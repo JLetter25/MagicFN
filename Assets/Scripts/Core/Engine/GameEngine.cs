@@ -1,0 +1,352 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    /// <summary>
+    /// Runs a game of Commander for 2 to 4 players. Create it, subscribe to <see cref="EventRaised"/>, call
+    /// <see cref="Start"/>, and then answer every decision with <see cref="SubmitAction"/>.
+    /// </summary>
+    /// <remarks>
+    /// The same seed, seats and actions always give the same game. A spell or effect that stops in the middle to
+    /// ask a player something is kept by the engine and not in <see cref="State"/>, so a saved game is its seed,
+    /// seats and actions, played again.
+    /// </remarks>
+    public sealed partial class GameEngine : IGameEffects
+    {
+        public const int MinimumPlayers = 2;
+        public const int MaximumPlayers = 4;
+        public const int OpeningHandSize = 7;
+        public const int CommanderTaxStep = 2;
+        public const int LethalPoison = 10;
+        public const int LethalCommanderDamage = 21;
+
+        private readonly GameOptions _options;
+        private readonly IEffectResolver _effects;
+        private readonly LoopGuard _guard;
+        private readonly List<string> _log = new List<string>();
+        private readonly Queue<GameEvent> _undelivered = new Queue<GameEvent>();
+        private int _eventCount;
+        private bool _isRunning;
+        private bool _isDelivering;
+
+        // Something that may have to ask players in between: casting, resolving, or putting a trigger on the stack.
+        private IEnumerator<ChoiceRequest> _process;
+        private int _processOwnerId;
+        private ChoiceRequest _request;
+
+        /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
+        /// <param name="seats">2 to 4 players in turn order.</param>
+        /// <param name="options">Leave out for the default rules.</param>
+        /// <param name="effects">Leave out to carry out what the cards say, as far as the engine knows them.</param>
+        public GameEngine(int seed, IReadOnlyList<PlayerSeat> seats, GameOptions options = null, IEffectResolver effects = null)
+        {
+            if (seats == null) throw new ArgumentNullException(nameof(seats));
+            if (seats.Count < MinimumPlayers || seats.Count > MaximumPlayers)
+            {
+                throw new ArgumentException($"A game needs {MinimumPlayers} to {MaximumPlayers} players.", nameof(seats));
+            }
+            _options = options ?? new GameOptions();
+            if (_options.StartingPlayerId < 0 || _options.StartingPlayerId >= seats.Count)
+            {
+                throw new ArgumentException("The starting player is not in the game.", nameof(options));
+            }
+            _effects = effects ?? new CardEffectResolver();
+            _guard = new LoopGuard(_options.Limits);
+
+            State = new GameState(seed, seats.Select((seat, i) => new PlayerState(i, seat.Name)).ToList());
+            State.Recalculating = () =>
+            {
+                // Only what the engine does itself can loop. Anyone may read the state as often as they like.
+                if (_isRunning) _guard.Count(nameof(GameLimits.Recalculations), _guard.Limits.Recalculations, DescribeSituation);
+            };
+            for (var i = 0; i < seats.Count; i++)
+            {
+                foreach (var card in seats[i].Commanders) CreateCard(i, card, ZoneType.Command, isCommander: true);
+                foreach (var card in seats[i].Library) CreateCard(i, card, ZoneType.Library);
+                State.GetPlayer(i).CommanderColorIdentity = seats[i].Commanders.SelectMany(c => c.ColorIdentity).Distinct().ToList();
+            }
+        }
+
+        public GameState State { get; }
+
+        /// <summary>The game so far in words, one line per entry.</summary>
+        public IReadOnlyList<string> Log => _log;
+
+        /// <summary>
+        /// Raised for each event once the current action is completely done, so listeners always see a
+        /// consistent state and may submit the next action themselves.
+        /// </summary>
+        public event Action<GameEvent> EventRaised;
+
+        /// <summary>Shuffles, deals opening hands, and stops at the first mulligan decision.</summary>
+        public void Start()
+        {
+            if (State.TurnNumber > 0 || State.Decision != DecisionType.None || State.IsGameOver)
+            {
+                throw new InvalidOperationException("The game has already started.");
+            }
+
+            Run(() =>
+            {
+                State.StartingPlayerId = _options.StartingPlayerId ?? State.Random.Next(State.Players.Count);
+                WriteLog($"{State.GetPlayer(State.StartingPlayerId).Name} goes first.");
+                foreach (var player in State.TurnOrderFrom(State.StartingPlayerId))
+                {
+                    State.Random.Shuffle(player.MutableZone(ZoneType.Library));
+                    DrawCards(player, OpeningHandSize);
+                }
+            });
+        }
+
+        /// <summary>The only way to change a running game. An action that is not allowed changes nothing.</summary>
+        public ActionResult SubmitAction(GameAction action)
+        {
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            var error = ActionRules.GetError(State, action);
+            if (error != null) return ActionResult.Rejected(error);
+
+            Run(() => Execute(action));
+            return ActionResult.Accepted;
+        }
+
+        /// <summary>Does something, carries the game on to the next decision, and then tells the listeners.</summary>
+        private void Run(Action start)
+        {
+            _guard.Reset(nameof(GameLimits.StepsPerAction), nameof(GameLimits.Recalculations));
+            _isRunning = true;
+            try
+            {
+                start();
+                Advance();
+            }
+            catch (GameLoopException loop)
+            {
+                StopLoop(loop);
+            }
+            finally
+            {
+                _isRunning = false;
+            }
+            DeliverEvents();
+        }
+
+        private void Execute(GameAction action)
+        {
+            var player = State.GetPlayer(action.PlayerId);
+            var choice = State.PendingChoice;
+            State.Decision = DecisionType.None;
+            State.PendingChoice = null;
+            State.AssigningCardId = null;
+
+            switch (action)
+            {
+                case PassPriority _:
+                    player.HasPassedPriority = true;
+                    State.NextPriorityPlayerId = (player.PlayerId + 1) % State.Players.Count;
+                    break;
+                case PlayLand play:
+                    KeepPriority(player);
+                    StartProcess(player, ExecutePlayLand(player, play));
+                    break;
+                case TapForMana tap:
+                    KeepPriority(player);
+                    var source = State.GetCard(tap.CardId);
+                    StartProcess(player, UseManaAbility(player, source, source.Effective.ManaOptions[tap.OptionIndex]));
+                    break;
+                case CastSpell cast:
+                    StartProcess(player, Cast(player, cast));
+                    break;
+                case ActivateAbility activate:
+                    StartProcess(player, Activate(player, activate));
+                    break;
+                case DeclareAttackers attack:
+                    ExecuteDeclareAttackers(player, attack);
+                    break;
+                case DeclareBlockers block:
+                    ExecuteDeclareBlockers(player, block);
+                    break;
+                case AssignDamage assign:
+                    State.Combat.Attackers.First(a => a.CardId == assign.AttackerId).Assignment = assign.Parts;
+                    break;
+                case ResolveChoice answer:
+                    ExecuteChoice(player, choice, answer.OptionIndex);
+                    break;
+                case Concede _:
+                    // Whatever the game was waiting for is worked out again without this player.
+                    LosePlayers(new[] { (player, "conceded") });
+                    break;
+                default:
+                    throw new NotSupportedException($"Unknown action {action.GetType().Name}.");
+            }
+        }
+
+        /// <summary>
+        /// Carries the game forward until somebody has to decide something. The order matters: whatever is half
+        /// done comes first, then the actions a step begins with, state-based actions, triggered abilities, and
+        /// only then priority.
+        /// </summary>
+        private void Advance()
+        {
+            while (!State.IsGameOver && State.Decision == DecisionType.None)
+            {
+                CountStep();
+                if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
+                else if (_process != null) ContinueProcess();
+                else if (State.Step == TurnStep.Setup) AdvanceSetup();
+                else if (!State.HasTakenTurnBasedActions) TakeTurnBasedActions();
+                else if (State.Step == TurnStep.Untap) AdvanceStep();
+                else if (!RunStateBasedActions()) continue;
+                else if (State.PendingTriggers.Count > 0) PutNextTriggerOnStack();
+                else if (State.Step == TurnStep.Cleanup && !State.CleanupNeedsPriority) AdvanceStep();
+                else if (State.LivingPlayers.All(p => p.HasPassedPriority)) FinishPriorityRound();
+                else GivePriority();
+            }
+        }
+
+        // ---------------------------------------------------------------- Loop guard
+
+        private void CountStep() => _guard.Count(nameof(GameLimits.StepsPerAction), _guard.Limits.StepsPerAction, DescribeSituation);
+
+        private string DescribeSituation()
+        {
+            var top = State.Stack.LastOrDefault();
+            return $"Turn {State.TurnNumber}, {State.Step}, {State.Battlefield.Count()} permanents, {State.PendingTriggers.Count} waiting triggers, " +
+                   $"{State.Stack.Count} on the stack{(top == null ? "" : $" (top: {top.Describe()})")}. " +
+                   $"Last: {string.Join(" | ", _log.Skip(Math.Max(0, _log.Count - 5)))}";
+        }
+
+        /// <summary>Ends a game that is stuck, so that it stays in a state everyone can still look at.</summary>
+        private void StopLoop(GameLoopException loop)
+        {
+            _guard.Reset(nameof(GameLimits.StepsPerAction), nameof(GameLimits.Recalculations));
+            _process = null;
+            _request = null;
+            State.Decision = DecisionType.None;
+            State.PendingChoice = null;
+            State.AssigningCardId = null;
+            State.Touch();
+            State.IsGameOver = true;
+            State.WinnerId = null;
+            Raise(new LoopGuardTripped(loop.Limit, loop.Value, loop.Message), "Loop guard: " + loop.Message);
+            Raise(new GameEnded(null), "The game is a draw, because it was stuck in a loop.");
+        }
+
+        // ---------------------------------------------------------------- Processes
+
+        private void StartProcess(PlayerState owner, IEnumerable<ChoiceRequest> steps)
+        {
+            if (_process != null) throw new InvalidOperationException("Another spell or ability is not finished yet.");
+            _process = steps.GetEnumerator();
+            _processOwnerId = owner.PlayerId;
+        }
+
+        private void ContinueProcess()
+        {
+            if (_request == null)
+            {
+                if (_process.MoveNext()) _request = _process.Current;
+                else _process = null;
+                return; // If a commander has to be moved, its owner is asked about that first.
+            }
+
+            // Players may have left the game since the question came up.
+            var options = _request.Options.Where(IsStillThere).ToList();
+            if (options.Count == 0) options = _request.Options.ToList();
+            if (options.Count == 0) throw new InvalidOperationException($"\"{_request.Prompt}\" has no possible answer.");
+
+            var player = State.GetPlayer(_request.PlayerId);
+            if (player.HasLost || (options.Count == 1 && !options[0].IsCancel))
+            {
+                // Options for doing nothing always come last.
+                Answer(options[options.Count - 1]);
+                return;
+            }
+            Ask(_request.Type, player, _request.Prompt, options, _request.SubjectCardId, _request);
+        }
+
+        private bool IsStillThere(ChoiceOption option) =>
+            !(option.CardId is int cardId && State.GetCard(cardId).HasLeftGame) &&
+            !(option.Target.CardId is int targetId && State.GetCard(targetId).HasLeftGame) &&
+            !(option.Target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost);
+
+        private void Answer(ChoiceOption option)
+        {
+            _request.Answer = option;
+            _request = null;
+        }
+
+        // ---------------------------------------------------------------- Priority
+
+        private void GivePriority()
+        {
+            var player = State.TurnOrderFrom(State.NextPriorityPlayerId).First();
+            State.NextPriorityPlayerId = player.PlayerId;
+            State.DecisionPlayerId = player.PlayerId;
+            State.Decision = DecisionType.Priority;
+            Raise(new PriorityChanged(player.PlayerId));
+        }
+
+        /// <summary>A player who acts gets priority back, and everyone else has to pass again.</summary>
+        private void KeepPriority(PlayerState player)
+        {
+            ClearPasses();
+            State.NextPriorityPlayerId = player.PlayerId;
+        }
+
+        private void ClearPasses()
+        {
+            foreach (var player in State.Players) player.HasPassedPriority = false;
+        }
+
+        private void FinishPriorityRound()
+        {
+            ClearPasses();
+            State.NextPriorityPlayerId = State.ActivePlayerId;
+            if (State.Stack.Count == 0)
+            {
+                AdvanceStep();
+                return;
+            }
+            var top = State.Stack[State.Stack.Count - 1];
+            StartProcess(State.GetPlayer(top.ControllerId), Resolve(top));
+        }
+
+        // ---------------------------------------------------------------- Events
+
+        private void Raise(GameEvent gameEvent, string text = null)
+        {
+            CountStep();
+            gameEvent.Sequence = ++_eventCount;
+            gameEvent.Text = text;
+            if (text != null) WriteLog(text);
+            _undelivered.Enqueue(gameEvent);
+        }
+
+        private void WriteLog(string text) => _log.Add(text);
+
+        private void DeliverEvents()
+        {
+            // A listener that submits an action gets here again; the outer call then delivers those events too.
+            if (_isDelivering) return;
+            _isDelivering = true;
+            try
+            {
+                while (_undelivered.Count > 0)
+                {
+                    // Not inside the Invoke call: without a listener, ?. would skip the Dequeue as well.
+                    var next = _undelivered.Dequeue();
+                    EventRaised?.Invoke(next);
+                }
+            }
+            finally
+            {
+                _isDelivering = false;
+            }
+        }
+    }
+}

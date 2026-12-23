@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    // Triggered abilities, and what happens to the stack.
+    public sealed partial class GameEngine
+    {
+        // ---------------------------------------------------------------- Triggers
+
+        /// <summary>
+        /// Finds every ability that this event sets off. They wait in State.PendingTriggers until the next time
+        /// a player would get priority.
+        /// </summary>
+        private void Trigger(TriggerEvent happened)
+        {
+            var sources = State.Battlefield.ToList();
+            // A spell can trigger when it is cast itself, and a card when it is discarded.
+            if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield) sources.Add(happened.Card);
+            foreach (var source in sources)
+            {
+                foreach (var ability in source.Effective.Triggers)
+                {
+                    if (IsTriggered(ability, source, happened)) AddTrigger(ability, source, happened);
+                }
+            }
+        }
+
+        private void AddTrigger(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
+        {
+            _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
+            if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
+            State.PendingTriggers.Add(new PendingTrigger(ability, source, source.ControllerId, happened));
+        }
+
+        private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
+        {
+            var when = ability.When;
+            var type = when.Type == TriggerType.OpponentCastsSpell ? TriggerType.CastSpell
+                : when.Type == TriggerType.Landfall ? TriggerType.EntersBattlefield : when.Type;
+            if (happened.Type != type) return false;
+
+            var side = when.Type == TriggerType.OpponentCastsSpell ? Side.Opponent : when.Player;
+            if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
+            if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle)) return false;
+            if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
+            if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;
+            if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source) return false;
+
+            var context = new EffectContext(State, source, source.ControllerId);
+            if (when.Type == TriggerType.Landfall)
+            {
+                if (!happened.Card.Effective.HasType("Land") || happened.Card.ControllerId != source.ControllerId) return false;
+            }
+            else if (!FitsSubject(when, source, happened, context))
+            {
+                return false;
+            }
+            return ability.Condition?.IsMet(context) != false && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability));
+        }
+
+        private static bool FitsSubject(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)
+        {
+            switch (when.Subject)
+            {
+                case TriggerSubject.Source: return happened.Card == source;
+                case TriggerSubject.Attached: return happened.Card != null && happened.Card.InstanceId == source.AttachedToId;
+                case TriggerSubject.Matching: return happened.Card != null && when.Cards.Matches(happened.Card, context);
+                // "Whenever you attack" happens once per combat, and has no card.
+                default: return when.Type != TriggerType.Attacks || happened.Card == null;
+            }
+        }
+
+        /// <summary>
+        /// Abilities that triggered together go on the stack in turn order, beginning with the active player, so
+        /// the last player's abilities resolve first. Everyone orders their own.
+        /// </summary>
+        private void PutNextTriggerOnStack()
+        {
+            State.PendingTriggers.RemoveAll(t => State.GetPlayer(t.ControllerId).HasLost);
+            if (State.Step == TurnStep.Cleanup) State.CleanupNeedsPriority = true;
+            var player = State.TurnOrderFrom(State.ActivePlayerId).FirstOrDefault(p => State.PendingTriggers.Any(t => t.ControllerId == p.PlayerId));
+            if (player != null) StartProcess(player, PutTriggerOnStack(player));
+        }
+
+        private IEnumerable<ChoiceRequest> PutTriggerOnStack(PlayerState player)
+        {
+            var own = State.PendingTriggers.Where(t => t.ControllerId == player.PlayerId).ToList();
+            var trigger = own[0];
+            // The order of several copies of the same ability makes no difference.
+            var different = own.GroupBy(t => (t.Ability, t.Source.Name)).Select(g => g.First()).ToList();
+            if (different.Count > 1)
+            {
+                var ask = new ChoiceRequest(ChoiceType.TriggerOrder, player.PlayerId,
+                    $"{own.Count} of your abilities triggered. Which one goes on the stack next? The last one resolves first.",
+                    different.Select((t, i) => new ChoiceOption($"{t.Source.Name}: {t.Ability.Text}", t.Source.InstanceId, i)));
+                yield return ask;
+                trigger = different[ask.Value];
+            }
+            State.PendingTriggers.Remove(trigger);
+
+            var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability);
+            var choices = new Outcome();
+            foreach (var request in MakeChoices(announcement, Array.Empty<int>(), null, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
+            if (!choices.IsSuccess)
+            {
+                WriteLog($"{trigger.Source.Name}'s ability has no legal target.");
+                yield break;
+            }
+
+            var item = PutOnStack(announcement, StackItemKind.Ability);
+            item.Trigger = trigger.Event;
+            item.SourceSnapshot = trigger.SourceSnapshot;
+            Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
+            TriggerTargets(item);
+        }
+
+        /// <summary>Tells permanents that something targets them, which is what ward waits for.</summary>
+        private void TriggerTargets(StackItem item)
+        {
+            foreach (var id in item.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct())
+            {
+                var card = State.GetCard(id);
+                if (card.Zone != ZoneType.Battlefield) continue;
+                var happened = new TriggerEvent(TriggerType.BecomesTarget) { Card = card, PlayerId = item.ControllerId, Item = item };
+                Trigger(happened);
+                if (card.ControllerId == item.ControllerId) continue;
+                foreach (var ward in card.Effective.Keywords.Select(Ward.Parse).Where(w => w != null)) AddTrigger(ward, card, happened);
+            }
+        }
+
+        // ---------------------------------------------------------------- Resolving
+
+        private IEnumerable<ChoiceRequest> Resolve(StackItem item)
+        {
+            var card = State.GetCard(item.SourceCardId);
+            item.LegalTargets = FindLegalTargets(item, card);
+            if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
+            {
+                RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.");
+                yield break;
+            }
+            if (item.Ability is TriggeredAbility triggered && triggered.Condition?.IsMet(new EffectContext(this, item, item.LegalTargets)) == false)
+            {
+                RemoveFromStack(item, isCountered: false, $"{item.Name}'s ability no longer applies.");
+                yield break;
+            }
+
+            Raise(new StackResolved(item), $"{item.Describe()} resolves.");
+            if (item.Kind == StackItemKind.Spell && card.Face.IsPermanent)
+            {
+                foreach (var request in EnterBattlefield(card, item.ControllerId, false, card.CurrentFaceIndex, item)) yield return request;
+            }
+            else
+            {
+                if (item.Kind == StackItemKind.Spell) ReportMissingRules(card);
+                foreach (var request in _effects.Resolve(item, this)) yield return request;
+            }
+            // An effect may have moved the card already. A permanent that cannot enter goes to the graveyard, too.
+            if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card);
+            State.MutableStack.Remove(item);
+            State.Touch();
+        }
+
+        private void FinishSpell(CardInstance card)
+        {
+            if (card.Face.HasType("Adventure"))
+            {
+                MoveCard(card, ZoneType.Exile, text: $"{card.GetFace(0).Name} goes on an adventure.");
+                card.IsOnAdventure = card.Zone == ZoneType.Exile;
+            }
+            else if (card.Face.HasType("Omen"))
+            {
+                MoveCard(card, ZoneType.Library);
+                Shuffle(State.GetPlayer(card.OwnerId));
+            }
+            else
+            {
+                MoveCard(card, ZoneType.Graveyard);
+            }
+        }
+
+        /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
+        private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
+        {
+            var context = new EffectContext(State, source, item.ControllerId);
+            return item.Targets.Select((target, i) =>
+            {
+                if (target.CardId is int id && (!State.TryGetCard(id, out var card) || card.ZoneChangeCount != item.TargetZoneChanges[i])) return GameTarget.None;
+                if (i < item.TargetSpecs.Count) return Targeting.GetError(item.TargetSpecs[i], target, context) == null ? target : GameTarget.None;
+                return target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost ? GameTarget.None : target;
+            }).ToList();
+        }
+
+        /// <summary>For something that is countered or has no legal targets.</summary>
+        private void RemoveFromStack(StackItem item, bool isCountered, string text)
+        {
+            Raise(new StackItemRemoved(item, isCountered), text);
+            State.MutableStack.Remove(item);
+            State.Touch();
+            var card = State.GetCard(item.SourceCardId);
+            if (item.Kind == StackItemKind.Spell && !card.HasLeftGame) MoveCard(card, ZoneType.Graveyard);
+        }
+
+        private void Counter(StackItem item)
+        {
+            if (item == null) return;
+            if (item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered))
+            {
+                WriteLog($"{item.Name} can't be countered.");
+                return;
+            }
+            RemoveFromStack(item, isCountered: true, $"{item.Name} is countered.");
+        }
+    }
+}

@@ -1,0 +1,267 @@
+using System;
+using System.Collections.Generic;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Cards
+{
+    /// <summary>One way a spell or ability can go: its targets, and what it does to them.</summary>
+    public sealed class Mode
+    {
+        public Mode(string text, Effect effect, params TargetSpec[] targets)
+        {
+            Text = text;
+            Effect = effect;
+            Targets = targets;
+        }
+
+        public string Text { get; internal set; }
+        public Effect Effect { get; }
+        public IReadOnlyList<TargetSpec> Targets { get; }
+    }
+
+    /// <summary>
+    /// Something that uses the stack. It has one mode unless the card says "choose one", and all choices are
+    /// made when it goes on the stack.
+    /// </summary>
+    public abstract class Ability
+    {
+        protected Ability(string text, params Mode[] modes)
+        {
+            Text = text;
+            Modes = modes;
+        }
+
+        /// <summary>What the player reads.</summary>
+        public string Text { get; internal set; }
+        public IReadOnlyList<Mode> Modes { get; }
+        public int MinimumModes { get; internal set; } = 1;
+        public int MaximumModes { get; internal set; } = 1;
+        public bool IsModal => Modes.Count > 1;
+
+        public override string ToString() => Text;
+    }
+
+    /// <summary>What an instant or sorcery does. Permanent spells have none, and Auras only use its target.</summary>
+    public sealed class SpellAbility : Ability
+    {
+        public SpellAbility(string text, params Mode[] modes) : base(text, modes) { }
+
+        public SpellAbility(Effect effect, params TargetSpec[] targets) : base("", new Mode("", effect, targets)) { }
+    }
+
+    public sealed class ActivatedAbility : Ability
+    {
+        public ActivatedAbility(string text, Cost cost, params Mode[] modes) : base(text, modes)
+        {
+            Cost = cost;
+        }
+
+        public Cost Cost { get; }
+
+        /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
+        public bool IsSorcerySpeed { get; internal set; }
+        public bool IsOncePerTurn { get; internal set; }
+        public bool IsLoyalty => Cost.IsLoyalty;
+
+        /// <summary>Where the card has to be. Cycling works from the hand.</summary>
+        public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
+
+        /// <summary>For "Activate only if ...". Null means always.</summary>
+        public Condition Condition { get; internal set; }
+    }
+
+    public sealed class TriggeredAbility : Ability
+    {
+        public TriggeredAbility(string text, TriggerCondition when, params Mode[] modes) : base(text, modes)
+        {
+            When = when;
+        }
+
+        public TriggerCondition When { get; }
+        public bool IsOncePerTurn { get; internal set; }
+
+        /// <summary>"Whenever ..., if ..., ...": checked when it triggers and again when it resolves.</summary>
+        public Condition Condition { get; internal set; }
+    }
+
+    public enum TriggerType
+    {
+        EntersBattlefield,
+        LeavesBattlefield,
+        /// <summary>From the battlefield to the graveyard.</summary>
+        Dies,
+        CastSpell,
+        /// <summary>A shorthand for CastSpell by an opponent.</summary>
+        OpponentCastsSpell,
+        Attacks,
+        Blocks,
+        BecomesBlocked,
+        DealsCombatDamage,
+        DealsDamage,
+        BeginningOfUpkeep,
+        DrawStep,
+        PrecombatMain,
+        BeginningOfCombat,
+        EndStep,
+        GainLife,
+        LoseLife,
+        DrawsCard,
+        Discards,
+        /// <summary>A shorthand for EntersBattlefield of a land you control.</summary>
+        Landfall,
+        CounterPlaced,
+        BecomesTarget,
+        BecomesTapped,
+        Sacrificed,
+        /// <summary>The last defense counter was removed from a battle.</summary>
+        Defeated,
+        /// <summary>A Saga reached the chapter in <see cref="TriggerCondition.Chapter"/>.</summary>
+        ChapterReached
+    }
+
+    /// <summary>Which card a trigger watches.</summary>
+    public enum TriggerSubject
+    {
+        /// <summary>The event has no card, or it does not matter.</summary>
+        Anything,
+        /// <summary>"When this creature ..."</summary>
+        Source,
+        /// <summary>"Whenever equipped creature ..."</summary>
+        Attached,
+        /// <summary>"Whenever a creature you control ...": see <see cref="TriggerCondition.Cards"/>.</summary>
+        Matching
+    }
+
+    /// <summary>The "When", "Whenever" or "At" part of a triggered ability.</summary>
+    public sealed class TriggerCondition
+    {
+        public TriggerCondition(TriggerType type, TriggerSubject subject = TriggerSubject.Anything, CardFilter cards = null)
+        {
+            Type = type;
+            Subject = subject;
+            Cards = cards;
+        }
+
+        public TriggerType Type { get; }
+        public TriggerSubject Subject { get; }
+        public CardFilter Cards { get; }
+
+        /// <summary>
+        /// Who it has to happen to or be done by: whose step begins, who casts, who draws, or who is dealt
+        /// combat damage.
+        /// </summary>
+        public Side Player { get; internal set; }
+
+        /// <summary>For DealsDamage and DealsCombatDamage: only damage to a player counts.</summary>
+        public bool OnlyToPlayers { get; internal set; }
+
+        /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or battle".</summary>
+        public bool OrToBattles { get; internal set; }
+
+        /// <summary>For CounterPlaced.</summary>
+        public string CounterType { get; internal set; }
+
+        /// <summary>For ChapterReached.</summary>
+        public int Chapter { get; internal set; }
+    }
+
+    public enum ReplacementType
+    {
+        /// <summary>The number of cards for each card that would be drawn.</summary>
+        Draw,
+        GainLife,
+        CreateTokens,
+        PlaceCounters,
+        /// <summary>Matching permanents enter tapped.</summary>
+        EntersTapped,
+        /// <summary>Matching cards are exiled instead of going to a graveyard.</summary>
+        ExileInsteadOfGraveyard
+    }
+
+    /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>
+    public sealed class ReplacementEffect
+    {
+        public ReplacementEffect(ReplacementType type)
+        {
+            Type = type;
+        }
+
+        public ReplacementType Type { get; }
+
+        /// <summary>Which player it is about.</summary>
+        public Side Player { get; internal set; }
+
+        /// <summary>Which cards it is about, or null for all.</summary>
+        public CardFilter Cards { get; internal set; }
+        public string CounterType { get; internal set; }
+        public int Times { get; internal set; } = 1;
+        public int Plus { get; internal set; }
+    }
+
+    /// <summary>What a static ability or a lasting effect changes about a permanent.</summary>
+    public sealed class Modification
+    {
+        public Amount Power { get; internal set; }
+        public Amount Toughness { get; internal set; }
+
+        /// <summary>For "has base power and toughness X/Y".</summary>
+        public Amount SetPower { get; internal set; }
+        public Amount SetToughness { get; internal set; }
+        public IReadOnlyList<string> Keywords { get; internal set; } = Array.Empty<string>();
+        public bool RemovesAbilities { get; internal set; }
+        public IReadOnlyList<string> AddTypes { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>Replaces all colors when it is not null.</summary>
+        public IReadOnlyList<ManaType> SetColors { get; internal set; }
+
+        /// <summary>Abilities in quotation marks, as in "Lands you control have '{T}: Add one mana of any color.'"</summary>
+        public CardBehavior Abilities { get; internal set; }
+    }
+
+    /// <summary>Changes what spells cost.</summary>
+    public sealed class CostChange
+    {
+        public CostChange(CardFilter spells, Side caster, ManaCost less, ManaCost more = null)
+        {
+            Spells = spells;
+            Caster = caster;
+            Less = less;
+            More = more;
+        }
+
+        public CardFilter Spells { get; }
+        public Side Caster { get; }
+        public ManaCost Less { get; }
+        public ManaCost More { get; }
+    }
+
+    /// <summary>Something that is simply true while the card is on the battlefield. Only the set parts apply.</summary>
+    public sealed class StaticAbility
+    {
+        public StaticAbility(string text)
+        {
+            Text = text;
+        }
+
+        public string Text { get; }
+
+        /// <summary>Which permanents <see cref="Change"/> applies to: Source, Attached or Matching.</summary>
+        public TriggerSubject AppliesTo { get; internal set; }
+        public CardFilter Cards { get; internal set; }
+        public Modification Change { get; internal set; }
+
+        /// <summary>For "You control enchanted creature."</summary>
+        public bool GrantsControl { get; internal set; }
+        public CostChange CostChange { get; internal set; }
+        public ReplacementEffect Replacement { get; internal set; }
+        public bool RemovesMaximumHandSize { get; internal set; }
+        public int ExtraLandPlays { get; internal set; }
+
+        /// <summary>For "As long as ...". Null means always.</summary>
+        public Condition Condition { get; internal set; }
+
+        public override string ToString() => Text;
+    }
+}

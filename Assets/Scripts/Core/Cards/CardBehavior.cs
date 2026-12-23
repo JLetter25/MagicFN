@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Effects;
+using Commander.Core.State;
+
+namespace Commander.Core.Cards
+{
+    /// <summary>How a permanent enters the battlefield.</summary>
+    public sealed class EntersRule
+    {
+        public bool IsTapped { get; internal set; }
+
+        /// <summary>For "unless you control ...". Only matters with <see cref="IsTapped"/>.</summary>
+        public Condition UntappedIf { get; internal set; }
+
+        /// <summary>For "you may pay 2 life. If you don't, it enters tapped."</summary>
+        public int LifeToEnterUntapped { get; internal set; }
+        public string CounterType { get; internal set; }
+        public Amount CounterCount { get; internal set; }
+    }
+
+    /// <summary>
+    /// A way to cast a spell other than just paying its mana cost: an alternative cost such as overload, or an
+    /// optional extra such as kicker.
+    /// </summary>
+    public sealed class CastingOption
+    {
+        public CastingOption(string name)
+        {
+            Name = name;
+        }
+
+        public string Name { get; }
+
+        /// <summary>Paid instead of the mana cost. Null keeps the mana cost.</summary>
+        public ManaCost InsteadOfMana { get; internal set; }
+
+        /// <summary>For "without paying its mana cost" and costs without mana.</summary>
+        public bool IsWithoutMana { get; internal set; }
+        public Cost Extra { get; internal set; }
+
+        /// <summary>What the spell does when it is cast this way. Null means the same as always.</summary>
+        public SpellAbility Ability { get; internal set; }
+        public Condition Condition { get; internal set; }
+    }
+
+    /// <summary>
+    /// Everything one face of a card does, in a form the engine can carry out. It comes from
+    /// <see cref="CardRegistry"/> when somebody has written it by hand, and otherwise from <see cref="OracleParser"/>.
+    /// </summary>
+    public sealed class CardBehavior
+    {
+        public List<string> Keywords { get; } = new List<string>();
+        public SpellAbility Spell { get; internal set; }
+        public List<TriggeredAbility> Triggers { get; } = new List<TriggeredAbility>();
+        public List<ActivatedAbility> Activated { get; } = new List<ActivatedAbility>();
+        public List<StaticAbility> Statics { get; } = new List<StaticAbility>();
+        public List<ManaOption> ManaOptions { get; } = new List<ManaOption>();
+        public EntersRule Enters { get; internal set; }
+
+        /// <summary>For Auras: what they can enchant.</summary>
+        public TargetSpec Enchant { get; internal set; }
+        public Cost AdditionalCost { get; internal set; }
+        public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
+
+        /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
+        public Amount CostsLess { get; internal set; }
+
+        /// <summary>For a power or toughness of "*". These work in every zone.</summary>
+        public Amount Power { get; internal set; }
+        public Amount Toughness { get; internal set; }
+
+        /// <summary>The number of the last chapter of a Saga, otherwise 0.</summary>
+        public int LastChapter { get; internal set; }
+
+        /// <summary>Lines of rules text that the engine carries out.</summary>
+        public List<string> ImplementedLines { get; } = new List<string>();
+
+        /// <summary>Lines of rules text that have no effect in the game.</summary>
+        public List<string> UnimplementedLines { get; } = new List<string>();
+
+        public bool IsRegistered { get; internal set; }
+
+        /// <summary>Adds everything another behavior does to this one.</summary>
+        internal void Include(CardBehavior other)
+        {
+            Keywords.AddRange(other.Keywords);
+            Triggers.AddRange(other.Triggers);
+            Activated.AddRange(other.Activated);
+            Statics.AddRange(other.Statics);
+            ManaOptions.AddRange(other.ManaOptions);
+            ImplementedLines.AddRange(other.ImplementedLines);
+            UnimplementedLines.AddRange(other.UnimplementedLines);
+        }
+
+        /// <summary>Both halves of a split card at once.</summary>
+        internal static CardBehavior Fuse(CardBehavior first, CardBehavior second)
+        {
+            var modes = new[] { first.Spell, second.Spell }.Where(s => s != null).SelectMany(s => s.Modes).ToArray();
+            var fused = new CardBehavior();
+            // Both halves happen in order, which is what choosing exactly two of two modes means.
+            if (modes.Length > 0) fused.Spell = new SpellAbility("Fuse", modes) { MinimumModes = modes.Length, MaximumModes = modes.Length };
+            fused.Include(first);
+            fused.Include(second);
+            return fused;
+        }
+    }
+}

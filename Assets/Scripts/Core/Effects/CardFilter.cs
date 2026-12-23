@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>A side of the table, seen from the controller of the ability.</summary>
+    public enum Side { Any, You, Opponent }
+
+    /// <summary>
+    /// Describes cards the way rules text does: "another untapped nonland permanent you control". Everything that
+    /// is left at its default does not matter.
+    /// </summary>
+    public sealed class CardFilter
+    {
+        public CardFilter(string text, params string[] anyOf)
+        {
+            Text = text;
+            AnyOf = anyOf;
+        }
+
+        public string Text { get; }
+
+        /// <summary>At least one of these card types, supertypes or subtypes. Empty allows all.</summary>
+        public IReadOnlyList<string> AnyOf { get; internal set; }
+        public IReadOnlyList<string> AllOf { get; internal set; } = Array.Empty<string>();
+        public IReadOnlyList<string> NoneOf { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>Who controls the card or, outside the battlefield and stack, who owns it.</summary>
+        public Side Side { get; internal set; }
+
+        /// <summary>For "another" and "other".</summary>
+        public bool ExcludesSource { get; internal set; }
+
+        /// <summary>At least one of these colors.</summary>
+        public IReadOnlyList<ManaType> Colors { get; internal set; } = Array.Empty<ManaType>();
+        public IReadOnlyList<ManaType> NotColors { get; internal set; } = Array.Empty<ManaType>();
+        public bool? IsTapped { get; internal set; }
+        public bool? IsToken { get; internal set; }
+        public bool? IsAttacking { get; internal set; }
+        public bool? IsBlocking { get; internal set; }
+
+        /// <summary>For "permanent card" outside the battlefield.</summary>
+        public bool IsPermanentCard { get; internal set; }
+        public int? MinManaValue { get; internal set; }
+        public int? MaxManaValue { get; internal set; }
+        public int? MinPower { get; internal set; }
+        public int? MaxPower { get; internal set; }
+        public int? MaxToughness { get; internal set; }
+        public string WithKeyword { get; internal set; }
+        public string WithoutKeyword { get; internal set; }
+
+        /// <summary>For anything the other properties cannot say.</summary>
+        internal Func<CardInstance, EffectContext, bool> Where { get; set; }
+
+        public static CardFilter Creature => new CardFilter("creatures", "Creature");
+        public static CardFilter YourCreatures => new CardFilter("creatures you control", "Creature") { Side = Side.You };
+        public static CardFilter BasicLand => new CardFilter("basic land card") { AllOf = new[] { "Basic", "Land" } };
+
+        public bool Matches(CardInstance card, EffectContext context)
+        {
+            if (ExcludesSource && context.Source == card) return false;
+            if (Side != Side.Any && (card.ControllerId == context.ControllerId) != (Side == Side.You)) return false;
+
+            var looks = card.Effective;
+            if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
+            if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType)) return false;
+            if (Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) return false;
+            if (NotColors.Any(looks.Colors.Contains)) return false;
+            if (IsPermanentCard && !looks.IsPermanent) return false;
+            if (IsTapped != null && card.IsTapped != IsTapped) return false;
+            if (IsToken != null && card.IsToken != IsToken) return false;
+            if (IsAttacking != null || IsBlocking != null)
+            {
+                var attackers = context.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>();
+                var fits = (IsAttacking == true && attackers.Any(a => a.CardId == card.InstanceId)) ||
+                           (IsBlocking == true && attackers.Any(a => a.BlockerIds.Contains(card.InstanceId)));
+                if (!fits) return false;
+            }
+            if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
+            if (looks.Power < MinPower || looks.Power > MaxPower || looks.Toughness > MaxToughness) return false;
+            if (WithKeyword != null && !card.HasKeyword(WithKeyword)) return false;
+            if (WithoutKeyword != null && card.HasKeyword(WithoutKeyword)) return false;
+            return Where == null || Where(card, context);
+        }
+
+        /// <summary>All matching cards in a zone, in turn order of the players they belong to.</summary>
+        public IEnumerable<CardInstance> FindIn(ZoneType zone, EffectContext context)
+        {
+            var cards = zone == ZoneType.Stack
+                ? context.State.Stack.Where(i => i.Kind == StackItemKind.Spell).Select(i => context.State.GetCard(i.SourceCardId))
+                : context.State.LivingPlayers.SelectMany(p => p.GetZone(zone));
+            return cards.Where(card => Matches(card, context));
+        }
+
+        public override string ToString() => Text;
+    }
+
+    /// <summary>The cards an effect works on.</summary>
+    public sealed class CardSet
+    {
+        private readonly Func<EffectContext, IEnumerable<CardInstance>> _find;
+        private readonly Func<EffectContext, IEnumerable<CardInstance>> _recall;
+
+        /// <param name="text">For descriptions.</param>
+        /// <param name="find">The cards that an effect can still do something to.</param>
+        /// <param name="recall">The same cards including those that have moved on, if that makes a difference.</param>
+        public CardSet(string text, Func<EffectContext, IEnumerable<CardInstance>> find, Func<EffectContext, IEnumerable<CardInstance>> recall = null)
+        {
+            Text = text;
+            _find = find;
+            _recall = recall ?? find;
+        }
+
+        public string Text { get; }
+
+        /// <summary>A copy, so that the effect can move cards while going through them.</summary>
+        public List<CardInstance> Find(EffectContext context) => _find(context).Where(c => !c.HasLeftGame).ToList();
+
+        /// <summary>
+        /// For questions about the cards, such as "its power" or "its controller". The answer is remembered even if
+        /// the card is somewhere else by now, or was a token that no longer exists.
+        /// </summary>
+        public List<CardInstance> Recall(EffectContext context) => _recall(context).ToList();
+
+        /// <summary>The card itself, unless it has changed zones since.</summary>
+        public static CardSet Source => new CardSet("this", c => c.IsSourceStillThere ? new[] { c.Source } : Array.Empty<CardInstance>(), c => new[] { c.Source });
+
+        public static CardSet Target(int index = 0) => new CardSet("target " + (index + 1), c =>
+            index < c.Targets.Count && c.Targets[index].CardId is int id ? new[] { c.State.GetCard(id) } : Array.Empty<CardInstance>());
+
+        /// <summary>The card that set off the trigger.</summary>
+        public static CardSet TriggerCard => new CardSet("that card",
+            c => c.IsTriggerCardStillThere ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>(),
+            c => c.Trigger?.Card != null ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>());
+
+        /// <summary>The permanent that this Aura or Equipment is attached to.</summary>
+        public static CardSet Attached => new CardSet("the attached permanent", c =>
+            c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var card) ? new[] { card } : Array.Empty<CardInstance>());
+
+        /// <summary>What an earlier effect found, chose or created.</summary>
+        public static CardSet Selected => new CardSet("those cards", c => c.Selected.Select(c.State.GetCard));
+
+        public static CardSet All(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>
+            new CardSet("all " + filter.Text, c => filter.FindIn(zone, c));
+
+        public override string ToString() => Text;
+    }
+
+    /// <summary>The players an effect works on.</summary>
+    public sealed class PlayerSet
+    {
+        private readonly Func<EffectContext, IEnumerable<PlayerState>> _find;
+
+        public PlayerSet(string text, Func<EffectContext, IEnumerable<PlayerState>> find)
+        {
+            Text = text;
+            _find = find;
+        }
+
+        public string Text { get; }
+
+        public List<PlayerState> Find(EffectContext context) => _find(context).Where(p => !p.HasLost).ToList();
+
+        public static PlayerSet You => new PlayerSet("you", c => new[] { c.Controller });
+
+        /// <summary>Inside "each player may ...": the one who does it right now.</summary>
+        internal static PlayerSet Deciding => new PlayerSet("the player who decides", c =>
+            c.DecidingPlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+        public static PlayerSet Everyone => new PlayerSet("each player", c => c.State.TurnOrderFrom(c.State.ActivePlayerId));
+        public static PlayerSet Opponents => new PlayerSet("each opponent",
+            c => c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => p.PlayerId != c.ControllerId));
+
+        public static PlayerSet Target(int index = 0) => new PlayerSet("target player", c =>
+            index < c.Targets.Count && c.Targets[index].PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+
+        /// <summary>The player in the event that set off the trigger, such as whoever cast the spell.</summary>
+        public static PlayerSet TriggerPlayer => new PlayerSet("that player", c =>
+            c.Trigger?.PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+
+        public static PlayerSet ControllerOf(CardSet cards) =>
+            new PlayerSet("controller of " + cards.Text, c => cards.Recall(c).Select(card => c.State.GetPlayer(c.Remember(card).ControllerId)).Distinct());
+
+        public static PlayerSet OwnerOf(CardSet cards) =>
+            new PlayerSet("owner of " + cards.Text, c => cards.Recall(c).Select(card => c.State.GetPlayer(card.OwnerId)).Distinct());
+
+        public override string ToString() => Text;
+    }
+}

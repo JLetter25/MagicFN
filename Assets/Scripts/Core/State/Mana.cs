@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Commander.Core.State
+{
+    public enum ManaType { W, U, B, R, G, C }
+
+    /// <summary>What mana is about to be spent on. Exactly one of the two is set.</summary>
+    public sealed class ManaPurpose
+    {
+        private ManaPurpose(CardCharacteristics spell, CardInstance abilitySource)
+        {
+            Spell = spell;
+            AbilitySource = abilitySource;
+        }
+
+        public CardCharacteristics Spell { get; }
+        public CardInstance AbilitySource { get; }
+
+        public static ManaPurpose Cast(CardCharacteristics spell) => new ManaPurpose(spell, null);
+        public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, source);
+    }
+
+    /// <summary>A limit on what mana may pay for, as in "Spend this mana only to cast creature spells."</summary>
+    public sealed class ManaRestriction
+    {
+        private readonly Func<ManaPurpose, bool> _allows;
+
+        public ManaRestriction(string text, Func<ManaPurpose, bool> allows)
+        {
+            Text = text;
+            _allows = allows;
+        }
+
+        public string Text { get; }
+
+        /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
+        public bool Allows(ManaPurpose purpose) => purpose != null && _allows(purpose);
+
+        public static ManaRestriction ToCast(string type) =>
+            new ManaRestriction($"only to cast {type.ToLowerInvariant()} spells", p => p.Spell != null && p.Spell.HasType(type));
+    }
+
+    /// <summary>One unit of mana together with what the rules still need to know about where it came from.</summary>
+    public readonly struct ManaUnit
+    {
+        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null)
+        {
+            Type = type;
+            IsSnow = isSnow;
+            Restriction = restriction;
+        }
+
+        public ManaType Type { get; }
+
+        /// <summary>Produced by a snow permanent, so it can pay {S}.</summary>
+        public bool IsSnow { get; }
+        public ManaRestriction Restriction { get; }
+
+        internal bool IsSameAs(ManaUnit other) =>
+            Type == other.Type && IsSnow == other.IsSnow && Restriction?.Text == other.Restriction?.Text;
+    }
+
+    /// <summary>A player's unspent mana.</summary>
+    public sealed class ManaPool
+    {
+        private readonly List<ManaUnit> _units = new List<ManaUnit>();
+
+        public int this[ManaType type] => _units.Count(u => u.Type == type);
+        public int Total => _units.Count;
+        public IReadOnlyList<ManaUnit> Units => _units;
+
+        internal void Add(ManaType type) => _units.Add(new ManaUnit(type));
+        internal void Add(ManaUnit unit) => _units.Add(unit);
+        internal void Clear() => _units.Clear();
+
+        internal void Spend(IEnumerable<ManaUnit> mana)
+        {
+            foreach (var unit in mana) _units.RemoveAt(_units.FindIndex(u => u.IsSameAs(unit)));
+        }
+
+        public override string ToString()
+        {
+            var free = ManaCost.Format(_units.Where(u => u.Restriction == null).Select(u => u.Type).OrderBy(t => t));
+            var limited = _units.Where(u => u.Restriction != null).GroupBy(u => u.Restriction.Text)
+                .Select(g => $"{ManaCost.Format(g.Select(u => u.Type).OrderBy(t => t))} {g.Key}");
+            return string.Join(", ", new[] { free }.Concat(limited).Where(t => t.Length > 0));
+        }
+    }
+
+    /// <summary>The decisions and circumstances that change what a mana cost comes to.</summary>
+    public sealed class PaymentTerms
+    {
+        /// <summary>Added to the generic part, for example commander tax. Negative for cost reductions.</summary>
+        public int ExtraGeneric { get; set; }
+
+        /// <summary>The value chosen for {X}.</summary>
+        public int X { get; set; }
+
+        /// <summary>How many Phyrexian symbols are paid with 2 life each instead of mana.</summary>
+        public int PhyrexianPaidWithLife { get; set; }
+        public ManaPurpose Purpose { get; set; }
+    }
+
+    /// <summary>A mana cost such as "{X}{2}{G}{W/U}{B/P}{S}".</summary>
+    /// <remarks>A cost with a symbol the engine does not know is not supported and can never be paid.</remarks>
+    public sealed class ManaCost
+    {
+        public const int LifePerPhyrexianSymbol = 2;
+
+        private static readonly Regex SymbolText = new Regex(@"\{([^}]*)\}", RegexOptions.CultureInvariant);
+
+        private readonly List<Symbol> _symbols = new List<Symbol>();
+
+        private ManaCost(string text)
+        {
+            Text = text;
+            foreach (Match match in SymbolText.Matches(text)) IsSupported &= TryAdd(match.Groups[1].Value);
+            // Symbols with the fewest ways to pay go first, which keeps the search in TryPay short.
+            _symbols.Sort((a, b) => a.Types.Count.CompareTo(b.Types.Count));
+        }
+
+        public string Text { get; }
+        public int Generic { get; private set; }
+
+        /// <summary>How many {X} symbols the cost has.</summary>
+        public int XCount { get; private set; }
+        public int PhyrexianCount => _symbols.Count(s => s.IsPhyrexian);
+        public bool IsSupported { get; private set; } = true;
+
+        /// <summary>The mana value with X counted as 0.</summary>
+        public int ManaValue => Generic + _symbols.Sum(s => Math.Max(1, s.GenericAlternative));
+
+        public IEnumerable<ManaType> Colors => _symbols.SelectMany(s => s.Types).Where(t => t != ManaType.C).Distinct();
+
+        /// <summary>Returns null for an empty text: a card without a mana cost cannot be cast by paying one.</summary>
+        public static ManaCost Parse(string text) => string.IsNullOrWhiteSpace(text) ? null : new ManaCost(text);
+
+        public static string Format(IEnumerable<ManaType> mana) => string.Concat(mana.Select(m => "{" + m + "}"));
+
+        public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
+
+        /// <summary>
+        /// Takes a reduction off this cost. Colored mana that the cost does not contain reduces the generic part
+        /// instead, and nothing goes below zero.
+        /// </summary>
+        public ManaCost Minus(ManaCost reduction)
+        {
+            var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
+            var generic = Generic - reduction.Generic;
+            foreach (var symbol in reduction._symbols.Select(s => s.Types[0].ToString()))
+            {
+                if (!symbols.Remove(symbol)) generic--;
+            }
+            return new ManaCost((generic > 0 || symbols.Count == 0 ? "{" + Math.Max(0, generic) + "}" : "") +
+                                string.Concat(symbols.Select(s => "{" + s + "}")));
+        }
+
+        /// <summary>Works out which mana to spend.</summary>
+        /// <param name="pool">The mana that is available.</param>
+        /// <param name="extraGeneric">Added to the cost, for example commander tax.</param>
+        /// <param name="payment">The mana to spend, or null when the pool cannot pay.</param>
+        public bool TryPay(ManaPool pool, int extraGeneric, out List<ManaUnit> payment) =>
+            TryPay(pool, new PaymentTerms { ExtraGeneric = extraGeneric }, out payment);
+
+        /// <inheritdoc cref="TryPay(ManaPool, int, out List{ManaUnit})"/>
+        public bool TryPay(ManaPool pool, PaymentTerms terms, out List<ManaUnit> payment)
+        {
+            payment = null;
+            if (!IsSupported || terms.PhyrexianPaidWithLife > PhyrexianCount) return false;
+            var generic = Math.Max(0, Generic + terms.X * XCount + terms.ExtraGeneric);
+            var usable = pool.Units.Where(u => u.Restriction == null || u.Restriction.Allows(terms.Purpose)).ToList();
+            if (usable.Count < generic + _symbols.Count - terms.PhyrexianPaidWithLife) return false;
+
+            var spent = new List<ManaUnit>();
+            if (!Pay(0, Pile.Sort(usable), generic, terms.PhyrexianPaidWithLife, spent)) return false;
+            payment = spent;
+            return true;
+        }
+
+        private bool Pay(int index, List<Pile> piles, int generic, int lifeLeft, List<ManaUnit> payment)
+        {
+            if (index == _symbols.Count) return lifeLeft == 0 && PayGeneric(piles, generic, payment);
+
+            var symbol = _symbols[index];
+            foreach (var pile in piles)
+            {
+                if (pile.Count == 0 || !(symbol.IsSnow ? pile.Unit.IsSnow : symbol.Types.Contains(pile.Unit.Type))) continue;
+                pile.Count--;
+                payment.Add(pile.Unit);
+                if (Pay(index + 1, piles, generic, lifeLeft, payment)) return true;
+                payment.RemoveAt(payment.Count - 1);
+                pile.Count++;
+            }
+            if (symbol.IsPhyrexian && lifeLeft > 0 && Pay(index + 1, piles, generic, lifeLeft - 1, payment)) return true;
+            return symbol.GenericAlternative > 0 &&
+                   Pay(index + 1, piles, generic + symbol.GenericAlternative, lifeLeft, payment);
+        }
+
+        /// <summary>Spends restricted mana first, then colorless mana, and then whichever color there is most of.</summary>
+        private static bool PayGeneric(List<Pile> piles, int generic, List<ManaUnit> payment)
+        {
+            if (piles.Sum(p => p.Count) < generic) return false;
+            var left = piles.ToDictionary(p => p, p => p.Count);
+            for (; generic > 0; generic--)
+            {
+                var pile = piles.Where(p => left[p] > 0).OrderByDescending(p => p.Unit.Restriction != null)
+                    .ThenByDescending(p => p.Unit.Type == ManaType.C).ThenBy(p => p.Unit.IsSnow).ThenByDescending(p => left[p]).First();
+                left[pile]--;
+                payment.Add(pile.Unit);
+            }
+            return true;
+        }
+
+        private bool TryAdd(string text)
+        {
+            if (text == "X")
+            {
+                XCount++;
+                return true;
+            }
+            if (int.TryParse(text, out var number))
+            {
+                Generic += number;
+                return true;
+            }
+
+            var symbol = new Symbol { IsSnow = text == "S" };
+            foreach (var part in symbol.IsSnow ? Array.Empty<string>() : text.Split('/'))
+            {
+                if (TryParseType(part, out var type)) symbol.Types.Add(type);
+                else if (int.TryParse(part, out var alternative)) symbol.GenericAlternative = alternative;
+                else if (part == "P") symbol.IsPhyrexian = true;
+                else return false;
+            }
+            _symbols.Add(symbol);
+            return symbol.IsSnow || symbol.Types.Count > 0;
+        }
+
+        internal static bool TryParseType(string text, out ManaType type)
+        {
+            type = default;
+            var index = text.Length == 1 ? "WUBRGC".IndexOf(text[0]) : -1;
+            if (index < 0) return false;
+            type = (ManaType)index;
+            return true;
+        }
+
+        public override string ToString() => Text;
+
+        private sealed class Symbol
+        {
+            public readonly List<ManaType> Types = new List<ManaType>();
+            /// <summary>For symbols such as {2/W}: how much generic mana pays for it instead.</summary>
+            public int GenericAlternative;
+            public bool IsPhyrexian;
+            public bool IsSnow;
+        }
+
+        /// <summary>Interchangeable units of mana, so that the search does not try each one separately.</summary>
+        private sealed class Pile
+        {
+            public ManaUnit Unit;
+            public int Count;
+
+            /// <summary>Restricted mana comes first, because it is the hardest to use up later, and snow mana last.</summary>
+            public static List<Pile> Sort(IEnumerable<ManaUnit> units)
+            {
+                var piles = new List<Pile>();
+                foreach (var unit in units)
+                {
+                    var pile = piles.Find(p => p.Unit.IsSameAs(unit));
+                    if (pile == null) piles.Add(pile = new Pile { Unit = unit });
+                    pile.Count++;
+                }
+                return piles.OrderByDescending(p => p.Unit.Restriction != null).ThenBy(p => p.Unit.IsSnow).ToList();
+            }
+        }
+    }
+
+    /// <summary>One thing a mana ability can produce. A choice of colors gives one option per color.</summary>
+    public sealed class ManaOption
+    {
+        internal ManaOption(params ManaType[] produces)
+        {
+            Produces = produces;
+        }
+
+        /// <summary>What it adds, or what it adds per unit of <see cref="CountOf"/>.</summary>
+        public IReadOnlyList<ManaType> Produces { get; }
+
+        /// <summary>Mana to pay besides tapping, as on Signets, or null.</summary>
+        public ManaCost Cost { get; internal set; }
+
+        /// <summary>False for "Sacrifice this creature: Add {C}."</summary>
+        public bool TapsSource { get; internal set; } = true;
+
+        /// <summary>As on Ancient Tomb and the "pain lands".</summary>
+        public int DamageToController { get; internal set; }
+        public int LifeCost { get; internal set; }
+
+        /// <summary>As on Treasure tokens.</summary>
+        public bool SacrificesSource { get; internal set; }
+
+        /// <summary>For "Sacrifice a creature: Add {C}{C}." The player picks one.</summary>
+        public Effects.CardFilter Sacrifice { get; internal set; }
+
+        /// <summary>Only for colors in the commander's color identity, as on Command Tower.</summary>
+        public bool NeedsCommanderColor { get; internal set; }
+
+        /// <summary>Only for colors that a land of an opponent could produce, as on Fellwar Stone.</summary>
+        public bool NeedsOpponentLandColor { get; internal set; }
+        public ManaRestriction Restriction { get; internal set; }
+
+        /// <summary>For "Add {G} for each creature you control". Null means once.</summary>
+        internal Effects.Amount CountOf { get; set; }
+
+        /// <summary>For "Activate only if ...". Null means always.</summary>
+        internal Effects.Condition Condition { get; set; }
+    }
+}

@@ -1,0 +1,359 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Cards
+{
+    /// <summary>
+    /// Turns rules text into a <see cref="CardBehavior"/>. It knows a limited set of standard wordings and is
+    /// strict about them: a line of text works completely or not at all, and every line that was not understood is
+    /// kept in <see cref="CardBehavior.UnimplementedLines"/>.
+    /// </summary>
+    /// <remarks>
+    /// One parser handles one face. The sentence patterns are in tables in the other parts of this class, so that
+    /// a new wording is usually one more line in one of them.
+    /// </remarks>
+    internal sealed partial class OracleParser
+    {
+        private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
+
+        private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
+        private static readonly Regex ThisCard = new Regex(
+            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle)\b", Options);
+
+        // Words in front of an ability that mean nothing by themselves. Others, such as "Solved" and "Max speed",
+        // are conditions, so they are left in and the line is not understood.
+        private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
+            @"Fateful hour|Ferocious|Flurry|Formidable|Hellbent|Heroic|Inspired|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Radiance|Raid|Rally|Revolt|Spell mastery|" +
+            @"Survival|Threshold|Undergrowth|Valiant|Vivid|Void) — |(?!Solved|To solve|Max speed|Boast|Exhaust|Channel)[A-Z][\w'\-]*(?: [\w'\-]+){0,4} — (?=(?:When|Whenever|At) ))", RegexOptions.CultureInvariant);
+
+        // Below such a line, abilities only count once the permanent has reached that level.
+        private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
+        private static readonly Regex ChapterLine = new Regex(@"^(?<numbers>[IV]+(?:, [IV]+)*) — (?<text>.+)$", RegexOptions.CultureInvariant);
+        private static readonly Regex LoyaltyLine = new Regex(@"^(?<cost>\+\d+|-\d+|-X|0): (?<text>.+)$", RegexOptions.CultureInvariant);
+        private static readonly Regex ActivatedLine = new Regex(@"^(?<cost>[^:""]+): (?<text>.+)$", RegexOptions.CultureInvariant);
+
+        private readonly string _name;
+        private readonly string _typeLine;
+        private readonly bool _isSpell;
+        private readonly bool _hasX;
+        private readonly CardBehavior _behavior = new CardBehavior();
+        private readonly List<Mode> _spellModes = new List<Mode>();
+        private Scope _scope = new Scope();
+        private bool _isBelowLevelLine;
+
+        private OracleParser(string name, string manaCost, string typeLine)
+        {
+            _name = name;
+            _typeLine = typeLine;
+            _isSpell = typeLine.Contains("Instant") || typeLine.Contains("Sorcery");
+            _hasX = manaCost.Contains("{X}");
+        }
+
+        /// <summary>What sentences refer to with "it", "that player" and so on. Each ability starts with a new one.</summary>
+        private sealed class Scope
+        {
+            public List<TargetSpec> Targets = new List<TargetSpec>();
+
+            /// <summary>Things to do before the current effect, such as choosing a card.</summary>
+            public List<Effect> Before = new List<Effect>();
+            public CardSet This = CardSet.Source;
+
+            /// <summary>What "it" means: the card that was mentioned last.</summary>
+            public CardSet It;
+
+            /// <summary>What "that creature" means: the same, but never the card itself after "put a counter on ~".</summary>
+            public CardSet That;
+            public PlayerSet ThatPlayer;
+
+            /// <summary>Who the last sentence was about, for "... and loses 2 life".</summary>
+            public PlayerSet Subject = PlayerSet.You;
+            public Amount ThatMuch;
+
+            /// <summary>For "where X is ...".</summary>
+            public Amount X;
+            public bool UsesX;
+
+            /// <summary>For "for each ...".</summary>
+            public Amount Factor;
+            public bool UsesFactor;
+
+            public CardSet Mention(CardSet cards) => It = That = cards;
+
+            public Scope Copy()
+            {
+                var copy = (Scope)MemberwiseClone();
+                copy.Targets = new List<TargetSpec>(Targets);
+                copy.Before = new List<Effect>(Before);
+                return copy;
+            }
+        }
+
+        /// <summary>Marks lines on which the parser itself failed. The tests make sure that no known card has one.</summary>
+        internal const string ParserError = "[Parser error";
+
+        public static CardBehavior Parse(string name, string manaCost, string typeLine, string oracleText)
+        {
+            var parser = new OracleParser(name, manaCost ?? "", typeLine);
+            parser.AddBasicLandTypes();
+            if (typeLine.Contains("Siege"))
+            {
+                // Every Siege has this, but it is only written in its reminder text.
+                parser._behavior.Triggers.Add(new TriggeredAbility("When this Siege is defeated, exile it, then cast it transformed.",
+                    new TriggerCondition(TriggerType.Defeated, TriggerSubject.Source), new Mode("", new ExileAndReturnTransformed(CardSet.Source))));
+            }
+            foreach (var line in SplitLines(oracleText)) parser.ParseLine(line);
+            return parser.Finish();
+        }
+
+        /// <summary>Abilities in quotation marks, as in "Creatures you control have '{T}: Add {G}.'"</summary>
+        private static CardBehavior ParseQuoted(string text)
+        {
+            var parser = new OracleParser("", "", "Creature");
+            parser.ParseLine(text);
+            WriteNames(parser._behavior, "this permanent");
+            return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Statics.Count == 0 && parser._behavior.Enters == null ? parser._behavior : null;
+        }
+
+        /// <summary>One entry per ability: the bullet points of "choose one" belong to the line before them.</summary>
+        internal static IEnumerable<string> SplitLines(string oracleText)
+        {
+            var lines = new List<string>();
+            foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
+            {
+                if (line.StartsWith("•", StringComparison.Ordinal) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                else if (line.Length > 0) lines.Add(line);
+            }
+            return lines;
+        }
+
+        private CardBehavior Finish()
+        {
+            // Several lines of a spell happen one after the other. Each has its own targets, which is just how modes work.
+            if (_spellModes.Count > 0 && _behavior.Spell == null)
+            {
+                _behavior.Spell = new SpellAbility(string.Join(" ", _spellModes.Select(m => m.Text)), _spellModes.ToArray())
+                {
+                    MinimumModes = _spellModes.Count,
+                    MaximumModes = _spellModes.Count
+                };
+            }
+            WriteNames(_behavior, _name);
+            return _behavior;
+        }
+
+        /// <summary>Players read these texts, so they get the name back that was replaced by "~".</summary>
+        private static void WriteNames(CardBehavior behavior, string name)
+        {
+            var abilities = new Ability[] { behavior.Spell }.Concat(behavior.CastingOptions.Select(o => o.Ability)).Concat(behavior.Activated).Concat(behavior.Triggers);
+            foreach (var ability in abilities.Where(a => a != null))
+            {
+                ability.Text = ability.Text.Replace("~", name);
+                foreach (var mode in ability.Modes) mode.Text = mode.Text.Replace("~", name);
+            }
+        }
+
+        /// <summary>In the order of <see cref="ManaType"/>, because each makes one color.</summary>
+        private static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
+
+        private void AddBasicLandTypes()
+        {
+            var types = _typeLine.Split(' ');
+            if (!types.Contains("Land")) return;
+            for (var i = 0; i < BasicLandTypes.Length; i++)
+            {
+                if (types.Contains(BasicLandTypes[i])) _behavior.ManaOptions.Add(new ManaOption((ManaType)i));
+            }
+        }
+
+        private void ParseLine(string original)
+        {
+            var line = Normalize(original);
+            if (line.Length == 0) return; // Nothing but reminder text.
+            _isBelowLevelLine |= LevelLine.IsMatch(line);
+            if (_isBelowLevelLine)
+            {
+                _behavior.UnimplementedLines.Add(original);
+                return;
+            }
+            if (TryKeywordLine(line, original)) return;
+
+            _scope = new Scope();
+            try
+            {
+                (TryLine(line) ? _behavior.ImplementedLines : _behavior.UnimplementedLines).Add(original);
+            }
+            catch (Exception exception) when (!(exception is OutOfMemoryException))
+            {
+                // New cards bring new wordings. One that trips up the parser must not keep a whole deck from loading.
+                _behavior.UnimplementedLines.Add($"{original} {ParserError}: {exception.Message}]");
+            }
+        }
+
+        /// <summary>Removes reminder text and ability words, and writes "~" for the card itself.</summary>
+        private string Normalize(string line)
+        {
+            line = Reminder.Replace(line, "").Replace('\u2212', '-').Replace('’', '\'').Replace('“', '"').Replace('”', '"').Trim();
+            if (_name.Length > 0)
+            {
+                line = line.Replace(_name, "~");
+                // Legends are often called by the first part of their name.
+                var comma = _name.IndexOf(',');
+                var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? _name.Split(' ')[0] : null;
+                if (shortName != null && shortName.Length > 2 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
+            }
+            line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
+            return AbilityWord.Replace(line, "");
+        }
+
+        private bool TryLine(string line)
+        {
+            // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
+            var chapter = ChapterLine.Match(line);
+            if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
+            if (TryCastingLine(line)) return true;
+            if (_isSpell) return TrySpellLine(line);
+
+            var loyalty = LoyaltyLine.Match(line);
+            if (loyalty.Success && _typeLine.Contains("Planeswalker")) return TryLoyalty(loyalty, line);
+            if (TryEntersLine(line)) return true;
+            if (TryTrigger(line)) return true;
+            if (TryStatic(line)) return true;
+
+            var activated = ActivatedLine.Match(line);
+            return activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line);
+        }
+
+        // ---------------------------------------------------------------- Whole lines
+
+        private bool TrySpellLine(string line)
+        {
+            // A modal spell with more text around its modes would need both at once.
+            if (_behavior.Spell != null) return false;
+            var modes = ParseModes(line, out var minimum, out var maximum);
+            if (modes == null || (_scope.UsesX && !_hasX && _scope.X == null)) return false;
+            if (modes.Count > 1)
+            {
+                if (_spellModes.Count > 0) return false;
+                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum };
+                return true;
+            }
+            _spellModes.Add(modes[0]);
+            return true;
+        }
+
+        private bool TryChapter(Match match)
+        {
+            var modes = ParseModes(match.Groups["text"].Value, out var minimum, out var maximum);
+            if (modes == null || _scope.UsesX) return false;
+            foreach (var numeral in match.Groups["numbers"].Value.Split(new[] { ", " }, StringSplitOptions.None))
+            {
+                var number = Array.IndexOf(new[] { "", "I", "II", "III", "IV", "V", "VI", "VII" }, numeral);
+                if (number < 1) return false;
+                _behavior.Triggers.Add(new TriggeredAbility(match.Value, new TriggerCondition(TriggerType.ChapterReached, TriggerSubject.Source) { Chapter = number }, modes.ToArray())
+                {
+                    MinimumModes = minimum,
+                    MaximumModes = maximum
+                });
+                _behavior.LastChapter = Math.Max(_behavior.LastChapter, number);
+            }
+            return true;
+        }
+
+        private bool TryLoyalty(Match match, string line)
+        {
+            var text = match.Groups["cost"].Value;
+            var cost = text == "-X" ? new Cost { IsLoyaltyX = true } : new Cost { Loyalty = int.Parse(text) };
+            var modes = ParseModes(match.Groups["text"].Value, out var minimum, out var maximum);
+            if (modes == null || (_scope.UsesX && !cost.IsLoyaltyX)) return false;
+            _behavior.Activated.Add(new ActivatedAbility(line, cost, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum });
+            return true;
+        }
+
+        private static readonly Regex OnlySorcery = new Regex(@" (?:Activate|Equip) only as a sorcery\.", Options);
+        private static readonly Regex OnlyOnce = new Regex(@" Activate only once each turn\.", Options);
+        private static readonly Regex OnlyYourTurn = new Regex(@" Activate only during your turn\.", Options);
+        private static readonly Regex OnlyIf = new Regex(@" Activate only if (?<condition>[^.]+)\.", Options);
+
+        private bool TryActivated(string costText, string text, string line)
+        {
+            bool Take(Regex pattern, out Match match)
+            {
+                match = pattern.Match(text);
+                if (match.Success) text = pattern.Replace(text, "");
+                return match.Success;
+            }
+
+            var isSorcerySpeed = Take(OnlySorcery, out _);
+            var isOnce = Take(OnlyOnce, out _);
+            var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;
+            if (Take(OnlyIf, out var only))
+            {
+                condition = ParseCondition(only.Groups["condition"].Value);
+                if (condition == null) return false;
+            }
+
+            var cost = ParseCost(costText);
+            if (cost == null) return false;
+            // "Sacrifice this creature: It deals 1 damage to any target."
+            if (costText.Contains("~")) _scope.It = _scope.This;
+            if (text.StartsWith("Add ", StringComparison.Ordinal)) return !isOnce && TryManaAbility(cost, text, condition);
+
+            var modes = ParseModes(text, out var minimum, out var maximum);
+            if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
+            _behavior.Activated.Add(new ActivatedAbility(line, cost, modes.ToArray())
+            {
+                MinimumModes = minimum,
+                MaximumModes = maximum,
+                IsSorcerySpeed = isSorcerySpeed,
+                IsOncePerTurn = isOnce,
+                Condition = condition
+            });
+            return true;
+        }
+
+        // ---------------------------------------------------------------- Modes
+
+        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|one or both|one or more|any number) —\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+
+        /// <summary>One mode for normal text, or several for "choose one".</summary>
+        private List<Mode> ParseModes(string text, out int minimum, out int maximum)
+        {
+            minimum = maximum = 1;
+            var choose = Choose.Match(text);
+            if (!choose.Success)
+            {
+                if (text.Contains("\n")) return null;
+                var effect = ParseEffect(text);
+                return effect == null ? null : new List<Mode> { new Mode(text, effect, _scope.Targets.ToArray()) };
+            }
+
+            var modes = new List<Mode>();
+            var start = _scope;
+            var usesX = false;
+            foreach (var option in choose.Groups["modes"].Value.Split('\n').Select(m => m.TrimStart('•', ' ')))
+            {
+                _scope = start.Copy();
+                // Newer cards give each mode a name.
+                var optionText = Regex.Replace(option, @"^[A-Z][^.]{1,40}? — ", "");
+                var effect = ParseEffect(optionText);
+                if (effect == null) return null;
+                usesX |= _scope.UsesX;
+                modes.Add(new Mode(option, effect, _scope.Targets.ToArray()));
+            }
+            _scope.UsesX = usesX;
+            switch (choose.Groups["count"].Value.ToLowerInvariant())
+            {
+                case "two": minimum = maximum = 2; break;
+                case "one or both": maximum = 2; break;
+                case "one or more": maximum = modes.Count; break;
+                case "any number": minimum = 0; maximum = modes.Count; break;
+            }
+            return modes;
+        }
+    }
+}

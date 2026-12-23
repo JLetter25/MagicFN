@@ -1,0 +1,110 @@
+using System;
+using System.Linq;
+
+namespace Commander.Core.State
+{
+    /// <summary>
+    /// The keywords the engine carries out. Those that end in "from" or "Ward" are followed by more text, such
+    /// as "Protection from red" or "Ward {2}".
+    /// </summary>
+    public static class Keyword
+    {
+        public const string Flying = "Flying";
+        public const string Reach = "Reach";
+        public const string Menace = "Menace";
+        public const string FirstStrike = "First strike";
+        public const string DoubleStrike = "Double strike";
+        public const string Deathtouch = "Deathtouch";
+        public const string Trample = "Trample";
+        public const string Lifelink = "Lifelink";
+        public const string Infect = "Infect";
+        public const string Wither = "Wither";
+        public const string Toxic = "Toxic";
+        public const string Vigilance = "Vigilance";
+        public const string Haste = "Haste";
+        public const string Defender = "Defender";
+        public const string Hexproof = "Hexproof";
+        public const string HexproofFrom = "Hexproof from ";
+        public const string Shroud = "Shroud";
+        public const string Indestructible = "Indestructible";
+        public const string Flash = "Flash";
+        public const string Fear = "Fear";
+        public const string Intimidate = "Intimidate";
+        public const string Shadow = "Shadow";
+        public const string Skulk = "Skulk";
+        public const string Horsemanship = "Horsemanship";
+        public const string ProtectionFrom = "Protection from ";
+        public const string Ward = "Ward";
+        public const string Fuse = "Fuse";
+        public const string Kicker = "Kicker";
+
+        // These are sentences on cards and not keywords, but they work the same way.
+        public const string CannotBeBlocked = "Can't be blocked";
+        public const string CannotBlock = "Can't block";
+        public const string CannotAttack = "Can't attack";
+        public const string MustAttack = "Attacks each combat if able";
+        public const string CannotBeCountered = "Can't be countered";
+        public const string DoesNotUntap = "Doesn't untap during your untap step";
+
+        /// <summary>Keywords without any further text, in the way cards write them.</summary>
+        internal static readonly string[] Simple =
+        {
+            Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
+            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship,
+            "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
+        };
+
+        /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>
+        internal static string GetLandwalkType(string keyword)
+        {
+            if (!keyword.EndsWith("walk", StringComparison.OrdinalIgnoreCase)) return null;
+            return keyword.Substring(0, 1).ToUpperInvariant() + keyword.Substring(1, keyword.Length - 5).ToLowerInvariant();
+        }
+
+        internal static bool Is(string text, string keyword) => string.Equals(text, keyword, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>What comes after "protection from" and "hexproof from".</summary>
+    internal static class Quality
+    {
+        /// <summary>False for a text the engine cannot check, such as "protection from the chosen color".</summary>
+        public static bool IsSupported(string quality) => Resolve(quality) != null;
+
+        /// <param name="quality">For example "red" or "creatures".</param>
+        /// <param name="source">What may have the quality.</param>
+        /// <param name="controllerId">Who controls the protected permanent.</param>
+        public static bool Matches(string quality, CardInstance source, int controllerId) => Resolve(quality)?.Invoke(source, controllerId) == true;
+
+        private static Func<CardInstance, int, bool> Resolve(string quality)
+        {
+            switch (quality.ToLowerInvariant())
+            {
+                case "white": return (c, _) => c.Effective.Colors.Contains(ManaType.W);
+                case "blue": return (c, _) => c.Effective.Colors.Contains(ManaType.U);
+                case "black": return (c, _) => c.Effective.Colors.Contains(ManaType.B);
+                case "red": return (c, _) => c.Effective.Colors.Contains(ManaType.R);
+                case "green": return (c, _) => c.Effective.Colors.Contains(ManaType.G);
+                case "each color":
+                case "all colors": return (c, _) => c.Effective.Colors.Count > 0;
+                case "colorless": return (c, _) => c.Effective.Colors.Count == 0;
+                case "monocolored": return (c, _) => c.Effective.Colors.Count == 1;
+                case "multicolored": return (c, _) => c.Effective.Colors.Count > 1;
+                case "everything": return (_, __) => true;
+                case "each of your opponents": return (c, controllerId) => c.ControllerId != controllerId;
+                case "artifacts": return (c, _) => c.Effective.HasType("Artifact");
+                case "creatures": return (c, _) => c.Effective.HasType("Creature");
+                case "enchantments": return (c, _) => c.Effective.HasType("Enchantment");
+                case "instants": return (c, _) => c.Effective.HasType("Instant");
+                case "sorceries": return (c, _) => c.Effective.HasType("Sorcery");
+                case "planeswalkers": return (c, _) => c.Effective.HasType("Planeswalker");
+                case "demons": return (c, _) => c.Effective.HasType("Demon");
+                case "dragons": return (c, _) => c.Effective.HasType("Dragon");
+                case "humans": return (c, _) => c.Effective.HasType("Human");
+                case "vampires": return (c, _) => c.Effective.HasType("Vampire");
+                case "werewolves": return (c, _) => c.Effective.HasType("Werewolf");
+                case "zombies": return (c, _) => c.Effective.HasType("Zombie");
+                default: return null;
+            }
+        }
+    }
+}

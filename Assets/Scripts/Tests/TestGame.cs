@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+using NUnit.Framework;
+
+namespace Commander.Tests
+{
+    /// <summary>
+    /// A game with all-Forest decks that is ready to play: player 0 goes first and everyone has kept. Positions
+    /// are set up directly, and everything after that goes through SubmitAction.
+    /// </summary>
+    public sealed class TestGame
+    {
+        public static CardDefinition Forest => MockDecks.BasicLand('G');
+        public static CardDefinition Bear => MockDecks.Creature("Bear", "{1}{G}", "Bear", 2, 2);
+
+        public TestGame(int players = 4, IEffectResolver effects = null, int librarySize = 60, GameOptions options = null)
+        {
+            var seats = Enumerable.Range(0, players)
+                .Select(i => new PlayerSeat("P" + i, new CardDefinition[0], Enumerable.Repeat(Forest, librarySize))).ToList();
+            options ??= new GameOptions { AutoAssignDamage = true };
+            options.StartingPlayerId = 0;
+            Engine = new GameEngine(1, seats, options, effects);
+            Engine.EventRaised += Events.Add;
+            Engine.Start();
+            while (State.PendingChoice?.Type == ChoiceType.Mulligan) Choose(0);
+        }
+
+        public GameEngine Engine { get; }
+        public GameState State => Engine.State;
+        public List<GameEvent> Events { get; } = new List<GameEvent>();
+
+        public PlayerState Player(int id) => State.GetPlayer(id);
+
+        /// <summary>Adds a card. Permanents are ready to attack.</summary>
+        public CardInstance Put(int player, CardDefinition card, ZoneType zone = ZoneType.Battlefield, bool isCommander = false)
+        {
+            var instance = Engine.CreateCard(player, card, zone, isCommander);
+            instance.SummoningSickness = false;
+            return instance;
+        }
+
+        public void GiveMana(int player, string mana)
+        {
+            foreach (var symbol in mana) Player(player).ManaPool.Add((ManaType)"WUBRGC".IndexOf(symbol));
+        }
+
+        public void Submit(GameAction action)
+        {
+            var result = Engine.SubmitAction(action);
+            Assert.That(result.Error, Is.Null, action.GetType().Name);
+        }
+
+        public void AssertRejected(GameAction action, string reason)
+        {
+            var result = Engine.SubmitAction(action);
+            Assert.That(result.IsAccepted, Is.False, action.GetType().Name + " should have been refused.");
+            Assert.That(result.Error, Does.Contain(reason));
+        }
+
+        public void Choose(int option) => Submit(new ResolveChoice(State.DecisionPlayerId, State.PendingChoice.Id, option));
+
+        /// <summary>Answers a question with the first option that contains a text.</summary>
+        public void Choose(ChoiceType type, string option, int? player = null)
+        {
+            Assert.That(State.PendingChoice, Is.Not.Null, $"Nobody is asked about \"{option}\".");
+            Assert.That(State.PendingChoice.Type, Is.EqualTo(type), State.PendingChoice.Prompt);
+            if (player != null) Assert.That(State.PendingChoice.PlayerId, Is.EqualTo(player), "The wrong player is asked.");
+            var labels = Options;
+            var index = labels.FindIndex(l => l.Contains(option));
+            Assert.That(index, Is.Not.Negative, $"\"{option}\" is not among: {string.Join(" | ", labels)}");
+            Choose(index);
+        }
+
+        /// <summary>The answers to the open question.</summary>
+        public List<string> Options => State.PendingChoice.Options.Select(o => o.Label).ToList();
+
+        /// <summary>Goes to the first main phase of a player.</summary>
+        public TestGame Main(int player = 0)
+        {
+            AdvanceTo(TurnStep.PrecombatMain, player);
+            return this;
+        }
+
+        /// <summary>Puts a card into a hand and casts it with exactly this mana. It is on the stack afterwards.</summary>
+        public CardInstance Cast(int player, CardDefinition card, string mana, params GameTarget[] targets)
+        {
+            var instance = Put(player, card, ZoneType.Hand);
+            GiveMana(player, mana);
+            Submit(new CastSpell(player, instance.InstanceId, targets: targets));
+            return instance;
+        }
+
+        /// <summary>Like Cast, and then everyone passes so that it resolves.</summary>
+        public CardInstance Resolve(int player, CardDefinition card, string mana, params GameTarget[] targets)
+        {
+            var instance = Cast(player, card, mana, targets);
+            PassAround();
+            return instance;
+        }
+
+        /// <summary>Lets the stack resolve until it is empty or somebody has to decide something.</summary>
+        public void ResolveStack()
+        {
+            while (State.Stack.Count > 0 && State.Decision == DecisionType.Priority) Pass();
+        }
+
+        /// <summary>Attacks and blocks, and stops when the attacker's controller has priority after blocks.</summary>
+        public void Fight(CardInstance attacker, GameTarget target, params CardInstance[] blockers)
+        {
+            Attack((attacker, target));
+            ResolveStack();
+            if (State.Step == TurnStep.DeclareAttackers) PassAround();
+            if (blockers.Length > 0 || State.Decision == DecisionType.DeclareBlockers)
+            {
+                Submit(new DeclareBlockers(State.DecisionPlayerId, blockers.Select(b => new BlockDeclaration(b.InstanceId, attacker.InstanceId)).ToArray()));
+            }
+        }
+
+        public void Pass()
+        {
+            Assert.That(State.Decision, Is.EqualTo(DecisionType.Priority));
+            Submit(new PassPriority(State.DecisionPlayerId));
+        }
+
+        /// <summary>Everyone passes once: the top of the stack resolves, or the step ends.</summary>
+        public void PassAround()
+        {
+            var round = State.LivingPlayers.Count();
+            for (var i = 0; i < round; i++) Pass();
+        }
+
+        /// <summary>
+        /// Passes until the given step begins, without attacks or blocks on the way. If it is that step already,
+        /// this goes on to the next time.
+        /// </summary>
+        public void AdvanceTo(TurnStep step, int? activePlayer = null)
+        {
+            var start = (State.TurnNumber, State.Step);
+            for (var i = 0; i < 2000; i++)
+            {
+                if (State.Step == step && (activePlayer == null || State.ActivePlayerId == activePlayer) && (State.TurnNumber, State.Step) != start) return;
+                switch (State.Decision)
+                {
+                    case DecisionType.Priority: Pass(); break;
+                    case DecisionType.DeclareAttackers: Submit(new DeclareAttackers(State.DecisionPlayerId)); break;
+                    case DecisionType.DeclareBlockers: Submit(new DeclareBlockers(State.DecisionPlayerId)); break;
+                    case DecisionType.Choice: Choose(0); break;
+                    default: Assert.Fail("The game stopped before reaching " + step); break;
+                }
+            }
+            Assert.Fail("Never reached " + step);
+        }
+
+        /// <summary>Goes to the attack declaration of the active player and attacks.</summary>
+        public void Attack(params (CardInstance Attacker, GameTarget Target)[] attacks)
+        {
+            if (State.Decision != DecisionType.DeclareAttackers) AdvanceTo(TurnStep.DeclareAttackers);
+            Submit(new DeclareAttackers(State.ActivePlayerId,
+                attacks.Select(a => new AttackDeclaration(a.Attacker.InstanceId, a.Target)).ToArray()));
+        }
+
+        public static GameTarget On(CardInstance card) => GameTarget.Card(card.InstanceId);
+
+        public T LastEvent<T>() where T : GameEvent => Events.OfType<T>().Last();
+        public int CountActions<T>(int player) where T : GameAction => LegalActionGenerator.GetLegalActions(State, player).OfType<T>().Count();
+    }
+}

@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Engine;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>What a card looked like at one moment. Effects use it when the card itself has moved on.</summary>
+    public sealed class CardSnapshot
+    {
+        internal CardSnapshot(CardInstance card)
+        {
+            CardId = card.InstanceId;
+            Name = card.Name;
+            ControllerId = card.ControllerId;
+            OwnerId = card.OwnerId;
+            Power = card.Power;
+            Toughness = card.Toughness;
+            ManaValue = card.ManaValue;
+            ZoneChangeCount = card.ZoneChangeCount;
+            CastingOption = card.CastingOption;
+            Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
+        }
+
+        public int CardId { get; }
+        public string Name { get; }
+        public int ControllerId { get; }
+        public int OwnerId { get; }
+        public int Power { get; }
+        public int Toughness { get; }
+
+        /// <summary>Includes the value of X while it was a spell.</summary>
+        public int ManaValue { get; }
+        public int ZoneChangeCount { get; }
+        internal string CastingOption { get; }
+        public IReadOnlyDictionary<string, int> Counters { get; }
+    }
+
+    /// <summary>
+    /// Everything an effect can refer to: whose effect it is, where it comes from, what it targets, and what the
+    /// effects before it have done.
+    /// </summary>
+    public sealed class EffectContext
+    {
+        private readonly Dictionary<int, CardSnapshot> _snapshots = new Dictionary<int, CardSnapshot>();
+
+        /// <summary>For rules questions that belong to a card but not to a stack item, such as static abilities.</summary>
+        internal EffectContext(GameState state, CardInstance source, int controllerId)
+        {
+            State = state;
+            Source = source;
+            ControllerId = controllerId;
+        }
+
+        /// <summary>For a spell or ability that resolves. Illegal targets have been replaced by GameTarget.None.</summary>
+        internal EffectContext(IGameEffects game, StackItem item, IReadOnlyList<GameTarget> targets)
+            : this(game.State, game.State.GetCard(item.SourceCardId), item.ControllerId)
+        {
+            Game = game;
+            Item = item;
+            Targets = targets;
+            Trigger = item.Trigger;
+            foreach (var target in targets)
+            {
+                if (target.CardId is int id && State.TryGetCard(id, out var card)) _snapshots[id] = new CardSnapshot(card);
+            }
+            if (Trigger?.Snapshot != null)
+            {
+                _snapshots[Trigger.Snapshot.CardId] = Trigger.Snapshot;
+                // These abilities remember the card as it was right before the event moved it.
+                var isMoved = Trigger.Type == TriggerType.Dies || Trigger.Type == TriggerType.LeavesBattlefield || Trigger.Type == TriggerType.Sacrificed;
+                IsTriggerCardStillThere = Trigger.Card.ZoneChangeCount == Trigger.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0);
+            }
+            if (item.SourceSnapshot != null && Source.ZoneChangeCount != item.SourceSnapshot.ZoneChangeCount &&
+                !_snapshots.ContainsKey(Source.InstanceId))
+            {
+                _snapshots[Source.InstanceId] = item.SourceSnapshot;
+            }
+        }
+
+        public GameState State { get; }
+
+        /// <summary>Null outside a resolution.</summary>
+        public IGameEffects Game { get; }
+
+        /// <summary>The card that the spell or ability comes from.</summary>
+        public CardInstance Source { get; }
+        public int ControllerId { get; }
+
+        /// <summary>Null outside a resolution.</summary>
+        public StackItem Item { get; }
+        public IReadOnlyList<GameTarget> Targets { get; } = new GameTarget[0];
+
+        /// <summary>What set off a triggered ability, otherwise null.</summary>
+        public TriggerEvent Trigger { get; }
+
+        /// <summary>The value chosen for {X}.</summary>
+        public int X => Item?.X ?? 0;
+
+        /// <summary>Cards that an earlier effect found, chose or created, for "that card" and "those cards".</summary>
+        public List<int> Selected { get; } = new List<int>();
+
+        /// <summary>The player who has just said yes to "each player may ...".</summary>
+        internal int? DecidingPlayerId { get; set; }
+
+        /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
+        public int LastAmount { get; set; }
+
+        /// <summary>
+        /// False when the card that triggered the ability has moved on since, for example when it was exiled from
+        /// the graveyard before "return it to its owner's hand".
+        /// </summary>
+        internal bool IsTriggerCardStillThere { get; }
+
+        /// <summary>False when the source has changed zones since the ability was put on the stack.</summary>
+        internal bool IsSourceStillThere => Item?.SourceSnapshot == null || Item.SourceSnapshot.ZoneChangeCount == Source.ZoneChangeCount;
+
+        /// <summary>The card as it was when it last mattered to this effect, or as it is if it has not moved.</summary>
+        public CardSnapshot Remember(CardInstance card) =>
+            _snapshots.TryGetValue(card.InstanceId, out var snapshot) && snapshot.ZoneChangeCount != card.ZoneChangeCount
+                ? snapshot
+                : new CardSnapshot(card);
+
+        public PlayerState Controller => State.GetPlayer(ControllerId);
+    }
+}

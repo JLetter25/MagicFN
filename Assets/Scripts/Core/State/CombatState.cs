@@ -1,0 +1,103 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Commander.Core.State
+{
+    /// <summary>One creature and the player or planeswalker it attacks.</summary>
+    public readonly struct AttackDeclaration
+    {
+        public AttackDeclaration(int attackerId, GameTarget target)
+        {
+            AttackerId = attackerId;
+            Target = target;
+        }
+
+        public int AttackerId { get; }
+        public GameTarget Target { get; }
+    }
+
+    /// <summary>One creature and the attacker it blocks.</summary>
+    public readonly struct BlockDeclaration
+    {
+        public BlockDeclaration(int blockerId, int attackerId)
+        {
+            BlockerId = blockerId;
+            AttackerId = attackerId;
+        }
+
+        public int BlockerId { get; }
+        public int AttackerId { get; }
+    }
+
+    /// <summary>A part of a creature's combat damage and who or what gets it.</summary>
+    public readonly struct DamageAssignment
+    {
+        public DamageAssignment(GameTarget target, int amount)
+        {
+            Target = target;
+            Amount = amount;
+        }
+
+        public GameTarget Target { get; }
+        public int Amount { get; }
+    }
+
+    public sealed class AttackingCreature
+    {
+        private readonly List<int> _blockerIds = new List<int>();
+
+        internal AttackingCreature(int cardId, GameTarget target, int defendingPlayerId)
+        {
+            CardId = cardId;
+            Target = target;
+            DefendingPlayerId = defendingPlayerId;
+        }
+
+        public int CardId { get; }
+        public GameTarget Target { get; }
+
+        /// <summary>The attacked player, the controller of the attacked planeswalker, or the protector of the attacked battle.</summary>
+        public int DefendingPlayerId { get; }
+
+        /// <summary>Stays true when all blockers leave combat, because the attacker remains blocked.</summary>
+        public bool IsBlocked { get; private set; }
+        public IReadOnlyList<int> BlockerIds => _blockerIds;
+
+        /// <summary>How the attacking player has divided the damage of the current step, or null.</summary>
+        internal IReadOnlyList<DamageAssignment> Assignment { get; set; }
+
+        internal void AddBlocker(int cardId)
+        {
+            IsBlocked = true;
+            _blockerIds.Add(cardId);
+        }
+
+        internal void RemoveBlocker(int cardId) => _blockerIds.Remove(cardId);
+    }
+
+    /// <summary>Who attacks and blocks whom in the current combat phase.</summary>
+    public sealed class CombatState
+    {
+        private readonly List<AttackingCreature> _attackers;
+
+        internal CombatState(IEnumerable<AttackingCreature> attackers, IEnumerable<int> defendersInTurnOrder)
+        {
+            _attackers = attackers.ToList();
+            DefendersToDeclare = defendersInTurnOrder.ToList();
+        }
+
+        public IReadOnlyList<AttackingCreature> Attackers => _attackers;
+
+        /// <summary>Attacked players who have not declared blockers yet, in turn order.</summary>
+        internal List<int> DefendersToDeclare { get; }
+
+        /// <summary>Creatures that had first strike or double strike when the first damage step began.</summary>
+        internal HashSet<int> FirstStrikers { get; } = new HashSet<int>();
+
+        internal void Remove(int cardId)
+        {
+            _attackers.RemoveAll(a => a.CardId == cardId);
+            foreach (var attacker in _attackers) attacker.RemoveBlocker(cardId);
+        }
+    }
+}

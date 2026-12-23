@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    // State-based actions, and what happens when players lose.
+    public sealed partial class GameEngine
+    {
+        /// <summary>Repeats all checks until none of them applies any more.</summary>
+        /// <returns>False when a player has to make a choice first, or when the game has ended.</returns>
+        private bool RunStateBasedActions()
+        {
+            var rounds = 0;
+            UpdateControl();
+            while (ApplyStateBasedActions())
+            {
+                if (State.IsGameOver) return false;
+                LoopGuard.Check(nameof(GameLimits.StateBasedActionRounds), ++rounds, _guard.Limits.StateBasedActionRounds, DescribeSituation);
+                UpdateControl();
+            }
+            return !AskStateBasedChoice();
+        }
+
+        /// <summary>Applies every check that needs no decision, all at the same time.</summary>
+        private bool ApplyStateBasedActions()
+        {
+            var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
+            var permanents = State.Battlefield.ToList();
+            var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
+            var detached = permanents.Where(IsOnIllegalHost).ToList();
+            var cancelling = permanents.Where(c => c.GetCounters(CounterType.PlusOnePlusOne) > 0 && c.GetCounters(CounterType.MinusOneMinusOne) > 0).ToList();
+            if (losers.Count + leaving.Count + detached.Count + cancelling.Count + State.StrayTokens.Count == 0) return false;
+
+            foreach (var card in cancelling)
+            {
+                var pairs = Math.Min(card.GetCounters(CounterType.PlusOnePlusOne), card.GetCounters(CounterType.MinusOneMinusOne));
+                ReportStateBasedAction(StateBasedAction.CounterCancellation, State.GetPlayer(card.ControllerId), card, null);
+                ChangeCounters(card, CounterType.PlusOnePlusOne, -pairs);
+                ChangeCounters(card, CounterType.MinusOneMinusOne, -pairs);
+            }
+            foreach (var card in detached)
+            {
+                card.AttachedToId = null;
+                ReportStateBasedAction(StateBasedAction.IllegalEquipment, State.GetPlayer(card.ControllerId), card, $"{card.Name} comes off.");
+                Raise(new PermanentAttached(card.InstanceId, null));
+            }
+            foreach (var (card, reason) in leaving)
+            {
+                ReportStateBasedAction(reason.Value, State.GetPlayer(card.ControllerId), card, DescribeDeath(card, reason.Value));
+            }
+            // Sacrificing is what "whenever you sacrifice" looks for, so it is not the same as just dying.
+            SacrificeCards(leaving.Where(l => l.Reason == StateBasedAction.SagaFinished).Select(l => l.Card).ToList());
+            MoveTogether(leaving.Where(l => l.Reason != StateBasedAction.SagaFinished).Select(l => l.Card).ToList(), ZoneType.Graveyard);
+            RemoveStrayTokens();
+
+            foreach (var (player, loss) in losers) ReportStateBasedAction(loss.Value.Action, player, null, null);
+            if (losers.Count > 0) LosePlayers(losers.Select(l => (l.Player, l.Loss.Value.Text)).ToList());
+            return true;
+        }
+
+        private static (StateBasedAction Action, string Text)? FindLoss(PlayerState player)
+        {
+            if (player.Life <= 0) return (StateBasedAction.ZeroLife, "has no life left");
+            if (player.AttemptedDrawFromEmptyLibrary) return (StateBasedAction.EmptyLibraryDraw, "drew from an empty library");
+            if (player.PoisonCounters >= LethalPoison) return (StateBasedAction.TenPoison, $"has {LethalPoison} poison counters");
+            if (player.CommanderDamageReceivedByCardId.Values.Any(damage => damage >= LethalCommanderDamage))
+            {
+                return (StateBasedAction.CommanderDamage, $"took {LethalCommanderDamage} combat damage from one commander");
+            }
+            return null;
+        }
+
+        private StateBasedAction? FindReasonToLeave(CardInstance card)
+        {
+            if (card.IsCreature)
+            {
+                // A "*" that the engine cannot work out does not kill the creature.
+                if (card.Toughness <= 0 && !card.Effective.HasUnknownToughness) return StateBasedAction.ZeroToughness;
+                var isLethal = card.DamageMarked > 0 && (card.DamageMarked >= card.Toughness || card.HasDeathtouchDamage);
+                if (isLethal && !card.HasKeyword(Keyword.Indestructible)) return StateBasedAction.LethalDamage;
+            }
+            if (card.IsPlaneswalker && card.Loyalty <= 0) return StateBasedAction.ZeroLoyalty;
+            // The "when defeated" ability still needs the battle, and the last chapter still needs the Saga.
+            if (card.IsBattle && card.Defense <= 0 && !HasOpenTrigger(card, TriggerType.Defeated)) return StateBasedAction.ZeroDefense;
+            if (card.Face.Behavior.LastChapter > 0 && card.GetCounters(CounterType.Lore) >= card.Face.Behavior.LastChapter &&
+                !HasOpenTrigger(card, TriggerType.ChapterReached))
+            {
+                return StateBasedAction.SagaFinished;
+            }
+            return card.IsAura && card.Face.Behavior.Enchant != null && !HasLegalHost(card) ? StateBasedAction.IllegalAura : (StateBasedAction?)null;
+        }
+
+        private bool HasOpenTrigger(CardInstance card, TriggerType type) =>
+            State.PendingTriggers.Any(t => t.Source == card && t.Event.Type == type) ||
+            State.Stack.Any(i => i.SourceCardId == card.InstanceId && i.Trigger?.Type == type);
+
+        private bool HasLegalHost(CardInstance aura) =>
+            aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
+            aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
+
+        /// <summary>Equipment only stays on creatures, and nothing stays on a permanent with protection from it.</summary>
+        private bool IsOnIllegalHost(CardInstance card) =>
+            card.IsEquipment && card.AttachedToId is int id && State.TryGetCard(id, out var host) && (!host.IsCreature || host.IsProtectedFrom(card));
+
+        private void RemoveStrayTokens()
+        {
+            foreach (var token in State.StrayTokens)
+            {
+                RemoveFromZone(token);
+                token.HasLeftGame = true;
+                ReportStateBasedAction(StateBasedAction.TokenCeased, State.GetPlayer(token.OwnerId), token, null);
+            }
+            State.StrayTokens.Clear();
+        }
+
+        private static string DescribeDeath(CardInstance card, StateBasedAction reason)
+        {
+            switch (reason)
+            {
+                case StateBasedAction.ZeroToughness: return $"{card.Name} dies with toughness {card.Toughness}.";
+                case StateBasedAction.ZeroLoyalty: return $"{card.Name} has no loyalty left.";
+                case StateBasedAction.ZeroDefense: return $"{card.Name} has no defense left.";
+                case StateBasedAction.IllegalAura: return $"{card.Name} has nothing to enchant.";
+                case StateBasedAction.SagaFinished: return $"{card.Name} is finished.";
+                default: return $"{card.Name} is destroyed.";
+            }
+        }
+
+        /// <summary>Asks the first open question, going around the table from the active player.</summary>
+        private bool AskStateBasedChoice()
+        {
+            foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
+            {
+                var legends = player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).FirstOrDefault(g => g.Count() > 1);
+                if (legends != null)
+                {
+                    Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",
+                        legends.Select(c => new ChoiceOption($"Keep {c}", c.InstanceId)));
+                    return true;
+                }
+
+                var commander = player.Graveyard.Concat(player.Exile).FirstOrDefault(c => c.AwaitsCommandZoneChoice);
+                if (commander != null)
+                {
+                    var place = commander.Zone == ZoneType.Exile ? "exile" : "the graveyard";
+                    Ask(ChoiceType.CommanderReturn, player, $"{commander.Name} is in {place}. Return it to the command zone?", new[]
+                    {
+                        new ChoiceOption("Return it to the command zone"),
+                        new ChoiceOption($"Leave it in {place}")
+                    }, commander.InstanceId);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void ReportStateBasedAction(StateBasedAction action, PlayerState player, CardInstance card, string text)
+        {
+            if (State.Step == TurnStep.Cleanup) State.CleanupNeedsPriority = true;
+            Raise(new SbaTriggered(action, player.PlayerId, card?.InstanceId), text);
+        }
+
+        // ---------------------------------------------------------------- Losing
+
+        private void LosePlayers(IReadOnlyCollection<(PlayerState Player, string Reason)> losers)
+        {
+            // Everyone is marked first, so that players who lose together end the game in a draw.
+            foreach (var (player, reason) in losers)
+            {
+                player.HasLost = true;
+                Raise(new PlayerLost(player.PlayerId, reason), $"{player.Name} loses the game: {reason}.");
+            }
+            State.Touch();
+            foreach (var (player, _) in losers) RemoveFromGame(player);
+
+            // Nobody is left to finish what one of them was doing.
+            if (_process != null && State.GetPlayer(_processOwnerId).HasLost)
+            {
+                _process = null;
+                _request = null;
+            }
+
+            var living = State.LivingPlayers.ToList();
+            if (living.Count > 1) return;
+            State.IsGameOver = true;
+            State.WinnerId = living.FirstOrDefault()?.PlayerId;
+            Raise(new GameEnded(State.WinnerId), living.Count == 1 ? $"{living[0].Name} wins the game." : "The game is a draw.");
+        }
+
+        /// <summary>
+        /// A player who leaves takes all their cards along. Permanents they had only gained control of go back;
+        /// anything else they controlled ceases to exist on the stack, or is exiled from the battlefield.
+        /// </summary>
+        private void RemoveFromGame(PlayerState player)
+        {
+            foreach (var card in State.Cards.Where(c => c.OwnerId == player.PlayerId && !c.HasLeftGame).ToList())
+            {
+                RemoveFromZone(card);
+                card.ResetForZoneChange();
+                card.HasLeftGame = true;
+            }
+            State.StrayTokens.RemoveAll(c => c.HasLeftGame);
+            State.PendingTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
+            State.MutableExtraTurns.RemoveAll(id => id == player.PlayerId);
+            State.MutableContinuousEffects.RemoveAll(e => e.NewControllerId == player.PlayerId);
+            State.Touch();
+            UpdateControl();
+
+            foreach (var item in State.Stack.Where(i => i.ControllerId == player.PlayerId).ToList())
+            {
+                var source = State.GetCard(item.SourceCardId);
+                if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) MoveCard(source, ZoneType.Exile);
+                State.MutableStack.Remove(item);
+            }
+            MoveTogether(player.Battlefield.ToList(), ZoneType.Exile);
+            State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);
+            player.ManaPool.Clear();
+
+            // Somebody else has to protect their battles.
+            foreach (var battle in State.Battlefield.Where(c => c.ProtectorId == player.PlayerId))
+            {
+                battle.ProtectorId = State.TurnOrderFrom(player.PlayerId).FirstOrDefault(p => p.PlayerId != battle.ControllerId)?.PlayerId;
+            }
+        }
+    }
+}

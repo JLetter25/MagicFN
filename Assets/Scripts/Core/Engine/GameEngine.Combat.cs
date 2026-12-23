@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    // Attacks, blocks and combat damage.
+    public sealed partial class GameEngine
+    {
+        private void ExecuteDeclareAttackers(PlayerState player, DeclareAttackers action)
+        {
+            State.HasTakenTurnBasedActions = true;
+            if (action.Attacks.Count == 0) return;
+
+            var attackers = action.Attacks.Select(a =>
+                new AttackingCreature(a.AttackerId, a.Target, ActionRules.GetDefendingPlayer(State, a.Target).Value)).ToList();
+            var defenders = State.TurnOrderFrom(player.PlayerId).Select(p => p.PlayerId)
+                .Where(id => attackers.Any(a => a.DefendingPlayerId == id));
+            State.Combat = new CombatState(attackers, defenders);
+            State.Touch();
+
+            foreach (var card in attackers.Select(a => State.GetCard(a.CardId)))
+            {
+                if (!card.HasKeyword(Keyword.Vigilance)) SetTapped(card, true);
+            }
+            Raise(new AttackersDeclared(player.PlayerId, action.Attacks), $"{player.Name}: {action.Describe(State)}.");
+
+            // Once for "whenever you attack", and once for each creature.
+            Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId });
+            foreach (var attack in attackers)
+            {
+                Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId });
+            }
+        }
+
+        private void ExecuteDeclareBlockers(PlayerState player, DeclareBlockers action)
+        {
+            State.Combat.DefendersToDeclare.Remove(player.PlayerId);
+            foreach (var block in action.Blocks)
+            {
+                State.Combat.Attackers.First(a => a.CardId == block.AttackerId).AddBlocker(block.BlockerId);
+            }
+            State.Touch();
+            Raise(new BlockersDeclared(player.PlayerId, action.Blocks),
+                action.Blocks.Count == 0 ? null : $"{player.Name}: {action.Describe(State)}.");
+
+            foreach (var blocker in action.Blocks.Select(b => State.GetCard(b.BlockerId)))
+            {
+                Trigger(new TriggerEvent(TriggerType.Blocks) { Card = blocker, PlayerId = player.PlayerId });
+            }
+            foreach (var attacker in action.Blocks.Select(b => b.AttackerId).Distinct().Select(State.GetCard))
+            {
+                Trigger(new TriggerEvent(TriggerType.BecomesBlocked) { Card = attacker, PlayerId = player.PlayerId });
+            }
+        }
+
+        /// <summary>The first strike step is left out when it would make no difference.</summary>
+        private bool NeedsFirstStrikeStep() =>
+            State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds)).Select(State.GetCard).Any(HasFirstStrike);
+
+        private static bool HasFirstStrike(CardInstance card) => card.HasKeyword(Keyword.FirstStrike) || card.HasKeyword(Keyword.DoubleStrike);
+
+        private bool DealsDamageNow(CardInstance card) => State.Step == TurnStep.FirstStrikeDamage
+            ? HasFirstStrike(card)
+            : !State.Combat.FirstStrikers.Contains(card.InstanceId) || card.HasKeyword(Keyword.DoubleStrike);
+
+        /// <summary>
+        /// Lets the attacking player divide the damage of every creature that is blocked by several others.
+        /// </summary>
+        /// <returns>False when the player has to decide first.</returns>
+        private bool AssignCombatDamage()
+        {
+            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && a.BlockerIds.Count > 1))
+            {
+                var attacker = State.GetCard(attack.CardId);
+                if (attacker.Power <= 0 || !DealsDamageNow(attacker)) continue;
+                if (_options.AutoAssignDamage)
+                {
+                    attack.Assignment = LegalActionGenerator.GetDefaultAssignment(State, attack);
+                    continue;
+                }
+                State.AssigningCardId = attack.CardId;
+                WaitFor(DecisionType.AssignDamage, State.GetPlayer(attacker.ControllerId));
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>All combat damage is worked out first and then dealt at once.</summary>
+        private void DealCombatDamage()
+        {
+            var hits = new List<(CardInstance Source, GameTarget Target, int Amount)>();
+            foreach (var attack in State.Combat.Attackers)
+            {
+                var attacker = State.GetCard(attack.CardId);
+                if (DealsDamageNow(attacker))
+                {
+                    if (attack.IsBlocked)
+                    {
+                        var parts = attack.Assignment ?? LegalActionGenerator.GetDefaultAssignment(State, attack);
+                        hits.AddRange(parts.Select(p => (attacker, p.Target, p.Amount)));
+                    }
+                    else if (ActionRules.GetDefendingPlayer(State, attack.Target) != null)
+                    {
+                        // Otherwise the attacked permanent or player is gone by now.
+                        hits.Add((attacker, attack.Target, attacker.Power));
+                    }
+                }
+                attack.Assignment = null;
+                hits.AddRange(attack.BlockerIds.Select(State.GetCard).Where(DealsDamageNow).Select(b => (b, GameTarget.Card(attacker.InstanceId), b.Power)));
+            }
+
+            if (State.Step == TurnStep.FirstStrikeDamage)
+            {
+                var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds));
+                State.Combat.FirstStrikers.UnionWith(fighters.Where(id => HasFirstStrike(State.GetCard(id))));
+            }
+            foreach (var hit in hits) DealDamage(hit.Source, hit.Target, hit.Amount, isCombatDamage: true);
+        }
+    }
+}

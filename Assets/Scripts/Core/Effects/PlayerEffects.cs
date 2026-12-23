@@ -1,0 +1,372 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    // Effects on players and their hands and libraries.
+
+    public sealed class DrawCards : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        private readonly Amount _count;
+
+        public DrawCards(PlayerSet who, Amount count)
+        {
+            _who = who;
+            _count = count;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in _who.Find(context)) context.Game.DrawCards(player.PlayerId, _count.Evaluate(context));
+        }
+    }
+
+    public sealed class DiscardCards : Effect
+    {
+        private readonly PlayerSet _who;
+        private readonly Amount _count;
+
+        /// <param name="who">Each of them chooses what to discard.</param>
+        /// <param name="count">Null for the whole hand.</param>
+        public DiscardCards(PlayerSet who, Amount count)
+        {
+            _who = who;
+            _count = count;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var total = 0;
+            foreach (var player in _who.Find(context))
+            {
+                var hand = player.Hand.ToList();
+                var count = _count?.Evaluate(context) ?? hand.Count;
+                var chosen = new List<CardInstance>();
+                while (chosen.Count < Math.Min(count, player.Hand.Count))
+                {
+                    var left = hand.Except(chosen).ToList();
+                    if (count >= hand.Count)
+                    {
+                        chosen.AddRange(left);
+                        break;
+                    }
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: discard a card ({count - chosen.Count} to go).", left, "Discard {0}");
+                    yield return ask;
+                    chosen.Add(context.State.GetCard(ask.CardId.Value));
+                }
+                context.Game.Discard(player.PlayerId, chosen.Select(c => c.InstanceId).ToList());
+                total += chosen.Count;
+            }
+            context.LastAmount = total;
+        }
+    }
+
+    public sealed class GainLife : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        private readonly Amount _amount;
+
+        public GainLife(PlayerSet who, Amount amount)
+        {
+            _who = who;
+            _amount = amount;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in _who.Find(context)) context.Game.ChangeLife(player.PlayerId, Math.Max(0, _amount.Evaluate(context)));
+        }
+    }
+
+    public sealed class LoseLife : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        private readonly Amount _amount;
+
+        public LoseLife(PlayerSet who, Amount amount)
+        {
+            _who = who;
+            _amount = amount;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            var amount = Math.Max(0, _amount.Evaluate(context));
+            var players = _who.Find(context);
+            foreach (var player in players) context.Game.ChangeLife(player.PlayerId, -amount);
+            context.LastAmount = amount * players.Count;
+        }
+    }
+
+    public sealed class DealDamage : SimpleEffect
+    {
+        private readonly Amount _amount;
+        private readonly int _targetIndex = -1;
+        private readonly CardSet _cards;
+        private readonly PlayerSet _players;
+
+        /// <summary>To a target that may be a player or a permanent.</summary>
+        public DealDamage(Amount amount, int targetIndex = 0)
+        {
+            _amount = amount;
+            _targetIndex = targetIndex;
+        }
+
+        public DealDamage(Amount amount, CardSet cards, PlayerSet players = null)
+        {
+            _amount = amount;
+            _cards = cards;
+            _players = players;
+        }
+
+        /// <summary>What deals the damage. Normally the card itself.</summary>
+        public CardSet From { get; internal set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            var source = From == null ? context.Source : From.Recall(context).FirstOrDefault();
+            if (source == null) return;
+            var amount = _amount.Evaluate(context);
+            var targets = new List<GameTarget>();
+            if (_targetIndex >= 0 && _targetIndex < context.Targets.Count) targets.Add(context.Targets[_targetIndex]);
+            if (_cards != null) targets.AddRange(_cards.Find(context).Select(c => GameTarget.Card(c.InstanceId)));
+            if (_players != null) targets.AddRange(_players.Find(context).Select(p => GameTarget.Player(p.PlayerId)));
+            targets.RemoveAll(t => t.IsNone);
+            foreach (var target in targets) context.Game.DealDamage(source.InstanceId, target, amount);
+            context.LastAmount = Math.Max(0, amount) * targets.Count;
+        }
+    }
+
+    public sealed class AddMana : Effect
+    {
+        private readonly ManaType[] _mana;
+        private readonly int _anyColor;
+
+        public AddMana(params ManaType[] mana) => _mana = mana;
+
+        /// <summary>That much mana, each of a color the player chooses.</summary>
+        public AddMana(int anyColor)
+        {
+            _mana = Array.Empty<ManaType>();
+            _anyColor = anyColor;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            context.Game.AddMana(context.ControllerId, _mana);
+            for (var i = 0; i < _anyColor; i++)
+            {
+                var colors = new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+                var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color of mana.",
+                    colors.Select(c => new ChoiceOption("{" + c + "}", value: (int)c)), context.Source.InstanceId);
+                yield return ask;
+                context.Game.AddMana(context.ControllerId, (ManaType)ask.Value);
+            }
+        }
+    }
+
+    public sealed class Mill : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        private readonly Amount _count;
+
+        public Mill(PlayerSet who, Amount count)
+        {
+            _who = who;
+            _count = count;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in _who.Find(context))
+            {
+                context.Game.MoveCards(player.Library.Take(Math.Max(0, _count.Evaluate(context))).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Finds cards in a library, puts them somewhere, and shuffles. The player may always find less than they
+    /// are allowed to.
+    /// </summary>
+    public sealed class SearchLibrary : Effect
+    {
+        private readonly CardFilter _filter;
+        private readonly ZoneType[] _destinations;
+
+        /// <param name="filter">What can be found.</param>
+        /// <param name="destinations">One per card that can be found, for example the battlefield and then the hand.</param>
+        public SearchLibrary(CardFilter filter, params ZoneType[] destinations)
+        {
+            _filter = filter;
+            _destinations = destinations;
+        }
+
+        /// <summary>Whose library. That player also makes the choice.</summary>
+        public PlayerSet Who { get; internal set; } = PlayerSet.You;
+
+        /// <summary>For cards that enter the battlefield.</summary>
+        public bool IsTapped { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            context.Selected.Clear();
+            foreach (var player in Who.Find(context))
+            {
+                var found = new List<CardInstance>();
+                for (var i = 0; i < _destinations.Length; i++)
+                {
+                    // Copies of the same card are interchangeable here, so each name is offered once.
+                    var options = player.Library.Except(found).Where(c => _filter.Matches(c, context)).GroupBy(c => c.Name).Select(g => g.First()).ToList();
+                    if (options.Count == 0) break;
+                    var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : "on top of your library";
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: search for a {_filter.Text} to put {place}.", options, "Find {0}", "Find nothing");
+                    yield return ask;
+                    if (ask.CardId == null) break;
+                    found.Add(context.State.GetCard(ask.CardId.Value));
+                }
+
+                var toTop = found.Where((_, i) => _destinations[i] == ZoneType.Library).ToList();
+                for (var i = 0; i < found.Count; i++)
+                {
+                    if (_destinations[i] == ZoneType.Battlefield)
+                    {
+                        foreach (var request in context.Game.PutOntoBattlefield(found[i].InstanceId, player.PlayerId, IsTapped)) yield return request;
+                    }
+                    else if (_destinations[i] != ZoneType.Library)
+                    {
+                        context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
+                    }
+                    context.Selected.Add(found[i].InstanceId);
+                }
+                context.Game.Shuffle(player.PlayerId);
+                foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
+            }
+        }
+    }
+
+    /// <summary>Looks at the top cards and puts any of them on the bottom, or into the graveyard for surveil.</summary>
+    public sealed class Scry : Effect
+    {
+        private readonly Amount _count;
+        private readonly bool _isSurveil;
+
+        public Scry(Amount count, bool isSurveil = false)
+        {
+            _count = count;
+            _isSurveil = isSurveil;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var player = context.Controller;
+            var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
+            var away = new List<int>();
+            foreach (var card in cards)
+            {
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {card.Name} is on top of your library.", card.InstanceId,
+                    _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top");
+                yield return ask;
+                if (ask.IsYes) away.Add(card.InstanceId);
+            }
+            // Those that stay keep their order.
+            context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
+        }
+    }
+
+    /// <summary>Looks at the top cards, takes some of them, and puts the rest away.</summary>
+    public sealed class TakeFromTop : Effect
+    {
+        private readonly Amount _count;
+        private readonly CardFilter _filter;
+        private readonly int _taken;
+
+        /// <param name="count">How many cards to look at.</param>
+        /// <param name="filter">What can be taken.</param>
+        /// <param name="taken">How many of them.</param>
+        public TakeFromTop(Amount count, CardFilter filter, int taken)
+        {
+            _count = count;
+            _filter = filter;
+            _taken = taken;
+        }
+
+        /// <summary>The hand or the battlefield.</summary>
+        public ZoneType Destination { get; internal set; } = ZoneType.Hand;
+
+        /// <summary>Where the others go: the graveyard or the bottom of the library.</summary>
+        public ZoneType Rest { get; internal set; } = ZoneType.Library;
+
+        /// <summary>For "you may".</summary>
+        public bool IsOptional { get; internal set; }
+        public bool IsTapped { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var player = context.Controller;
+            var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
+            var taken = new List<CardInstance>();
+            for (var i = 0; i < _taken; i++)
+            {
+                var options = cards.Except(taken).Where(c => _filter.Matches(c, context)).ToList();
+                if (options.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: take a {_filter.Text} from {string.Join(", ", cards.Select(c => c.Name))}.",
+                    options, "Take {0}", IsOptional ? "Take nothing" : null);
+                yield return ask;
+                if (ask.CardId == null) break;
+                taken.Add(context.State.GetCard(ask.CardId.Value));
+            }
+            foreach (var card in taken)
+            {
+                if (Destination != ZoneType.Battlefield) context.Game.MoveCard(card.InstanceId, Destination);
+                else foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, IsTapped)) yield return request;
+            }
+            context.Game.MoveCards(cards.Except(taken).Select(c => c.InstanceId).ToList(), Rest, toLibraryBottom: Rest == ZoneType.Library);
+        }
+    }
+
+    /// <summary>As on Chaos Warp: a permanent card on top of the library enters the battlefield, anything else stays.</summary>
+    public sealed class RevealTopCard : Effect
+    {
+        private readonly PlayerSet _who;
+        public RevealTopCard(PlayerSet who) => _who = who;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var player in _who.Find(context))
+            {
+                var card = player.Library.FirstOrDefault();
+                if (card == null) continue;
+                context.Game.Write($"{player.Name} reveals {card.Name}.");
+                if (!card.Effective.IsPermanent) continue;
+                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false)) yield return request;
+            }
+        }
+    }
+
+    public sealed class ShuffleLibrary : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        public ShuffleLibrary(PlayerSet who) => _who = who;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in _who.Find(context)) context.Game.Shuffle(player.PlayerId);
+        }
+    }
+
+    public sealed class AddExtraTurn : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        public AddExtraTurn(PlayerSet who) => _who = who;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in _who.Find(context)) context.Game.AddExtraTurn(player.PlayerId);
+        }
+    }
+}

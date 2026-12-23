@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    // Effects on permanents and other cards.
+
+    /// <summary>
+    /// "Return a land you control ...": lets a player pick cards without targeting them. Later effects find them
+    /// as <see cref="CardSet.Selected"/>.
+    /// </summary>
+    public sealed class ChooseCards : Effect
+    {
+        private readonly PlayerSet _who;
+        private readonly CardFilter _filter;
+        private readonly ZoneType _zone;
+        private readonly Amount _count;
+
+        public ChooseCards(PlayerSet who, CardFilter filter, ZoneType zone, Amount count)
+        {
+            _who = who;
+            _filter = filter;
+            _zone = zone;
+            _count = count;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            context.Selected.Clear();
+            foreach (var player in _who.Find(context))
+            {
+                for (var i = _count.Evaluate(context); i > 0; i--)
+                {
+                    var options = _filter.FindIn(_zone, context).Where(c => !context.Selected.Contains(c.InstanceId)).ToList();
+                    if (options.Count == 0) break;
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {_filter.Text}.", options, "Choose {0}");
+                    yield return ask;
+                    context.Selected.Add(ask.CardId.Value);
+                }
+            }
+        }
+    }
+
+    public sealed class DestroyPermanent : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public DestroyPermanent(CardSet cards) => _cards = cards;
+        protected override void Apply(EffectContext context) => context.Game.Destroy(_cards.Find(context).Select(c => c.InstanceId).ToList());
+    }
+
+    public sealed class ExilePermanent : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public ExilePermanent(CardSet cards) => _cards = cards;
+
+        /// <summary>Whether later effects find the exiled cards as <see cref="CardSet.Selected"/>.</summary>
+        public bool SelectsCards { get; internal set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            var cards = _cards.Find(context);
+            context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
+            if (!SelectsCards) return;
+            context.Selected.Clear();
+            context.Selected.AddRange(cards.Where(c => c.Zone == ZoneType.Exile).Select(c => c.InstanceId));
+        }
+    }
+
+    /// <summary>Returns cards to their owners' hands.</summary>
+    public sealed class ReturnToHand : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public ReturnToHand(CardSet cards) => _cards = cards;
+        protected override void Apply(EffectContext context) =>
+            context.Game.MoveCards(_cards.Find(context).Select(c => c.InstanceId).ToList(), ZoneType.Hand);
+    }
+
+    public sealed class MoveToZone : Effect
+    {
+        private readonly CardSet _cards;
+        private readonly ZoneType _zone;
+
+        public MoveToZone(CardSet cards, ZoneType zone)
+        {
+            _cards = cards;
+            _zone = zone;
+        }
+
+        public bool ToLibraryBottom { get; internal set; }
+
+        /// <summary>For cards that enter the battlefield.</summary>
+        public bool IsTapped { get; internal set; }
+
+        /// <summary>Otherwise cards enter under their owner's control.</summary>
+        public bool UnderYourControl { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var cards = _cards.Find(context);
+            if (_zone != ZoneType.Battlefield)
+            {
+                context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), _zone, ToLibraryBottom);
+                yield break;
+            }
+            foreach (var card in cards)
+            {
+                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped)) yield return request;
+            }
+        }
+    }
+
+    /// <summary>Puts permanents into their owners' libraries and shuffles those libraries.</summary>
+    public sealed class ShuffleIntoLibrary : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public ShuffleIntoLibrary(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            var cards = _cards.Find(context);
+            context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Library);
+            foreach (var owner in cards.Select(c => c.OwnerId).Distinct()) context.Game.Shuffle(owner);
+        }
+    }
+
+    public sealed class CounterSpell : SimpleEffect
+    {
+        private readonly CardSet _spells;
+        public CounterSpell(CardSet spells) => _spells = spells;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var spell in _spells.Find(context)) context.Game.CounterSpell(spell.InstanceId);
+        }
+    }
+
+    /// <summary>For ward and the like: counters whatever has just targeted something, be it a spell or an ability.</summary>
+    public sealed class CounterTriggeringItem : SimpleEffect
+    {
+        protected override void Apply(EffectContext context)
+        {
+            if (context.Trigger?.Item != null) context.Game.CounterStackItem(context.Trigger.Item.Id);
+        }
+    }
+
+    public sealed class CreateToken : SimpleEffect
+    {
+        private readonly CardDefinition _token;
+        private readonly Amount _count;
+        private readonly PlayerSet _who;
+
+        public CreateToken(CardDefinition token, Amount count, PlayerSet who = null)
+        {
+            _token = token;
+            _count = count;
+            _who = who ?? PlayerSet.You;
+        }
+
+        public bool IsTapped { get; internal set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            context.Selected.Clear();
+            foreach (var player in _who.Find(context))
+            {
+                context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, _token, _count.Evaluate(context), IsTapped));
+            }
+        }
+    }
+
+    public sealed class AddCounters : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly string _type;
+        private readonly Amount _amount;
+
+        public AddCounters(CardSet cards, string type, Amount amount)
+        {
+            _cards = cards;
+            _type = type;
+            _amount = amount;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, _amount.Evaluate(context));
+        }
+    }
+
+    public sealed class RemoveCounters : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly string _type;
+        private readonly Amount _amount;
+
+        public RemoveCounters(CardSet cards, string type, Amount amount)
+        {
+            _cards = cards;
+            _type = type;
+            _amount = amount;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, -_amount.Evaluate(context));
+        }
+    }
+
+    /// <summary>"... gets +X/+Y [and gains ...] until end of turn". The numbers are fixed when it resolves.</summary>
+    public sealed class ModifyStatsUntilEot : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly Amount _power;
+        private readonly Amount _toughness;
+        private readonly string[] _keywords;
+
+        public ModifyStatsUntilEot(CardSet cards, Amount power, Amount toughness, params string[] keywords)
+        {
+            _cards = cards;
+            _power = power;
+            _toughness = toughness;
+            _keywords = keywords;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification
+            {
+                Power = _power.Evaluate(context),
+                Toughness = _toughness.Evaluate(context),
+                Keywords = _keywords
+            }, Duration.EndOfTurn, context.ControllerId));
+        }
+    }
+
+    public sealed class GrantKeywordUntilEot : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly string[] _keywords;
+
+        public GrantKeywordUntilEot(CardSet cards, params string[] keywords)
+        {
+            _cards = cards;
+            _keywords = keywords;
+        }
+
+        protected override void Apply(EffectContext context) =>
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification { Keywords = _keywords },
+                Duration.EndOfTurn, context.ControllerId));
+    }
+
+    public sealed class GainControl : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly Duration _duration;
+
+        public GainControl(CardSet cards, Duration duration)
+        {
+            _cards = cards;
+            _duration = duration;
+        }
+
+        protected override void Apply(EffectContext context) =>
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification(), _duration, context.ControllerId)
+            {
+                NewControllerId = context.ControllerId
+            });
+    }
+
+    /// <summary>Sacrifices certain permanents, or lets players choose what to sacrifice.</summary>
+    public sealed class Sacrifice : Effect
+    {
+        private readonly CardSet _cards;
+        private readonly PlayerSet _who;
+        private readonly Amount _count;
+        private readonly CardFilter _filter;
+
+        public Sacrifice(CardSet cards) => _cards = cards;
+
+        /// <param name="who">Each of them chooses from their own permanents.</param>
+        /// <param name="count">How many each of them sacrifices.</param>
+        /// <param name="filter">What they can choose. The side is ignored.</param>
+        public Sacrifice(PlayerSet who, Amount count, CardFilter filter)
+        {
+            _who = who;
+            _count = count;
+            _filter = filter;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var chosen = new List<int>();
+            if (_cards != null)
+            {
+                // Only the controller of a permanent can sacrifice it.
+                chosen.AddRange(_cards.Find(context).Where(c => c.ControllerId == context.ControllerId).Select(c => c.InstanceId));
+            }
+            else
+            {
+                var count = _count.Evaluate(context);
+                foreach (var player in _who.Find(context))
+                {
+                    for (var i = 0; i < count; i++)
+                    {
+                        var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && _filter.Matches(c, context)).ToList();
+                        if (options.Count == 0) break;
+                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice a permanent.", options, "Sacrifice {0}");
+                        yield return ask;
+                        chosen.Add(ask.CardId.Value);
+                    }
+                }
+            }
+            context.LastAmount = chosen.Count;
+            context.Game.Sacrifice(chosen);
+        }
+    }
+
+    public sealed class TapPermanent : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public TapPermanent(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context)) context.Game.SetTapped(card.InstanceId, true);
+        }
+    }
+
+    public sealed class UntapPermanent : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public UntapPermanent(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context)) context.Game.SetTapped(card.InstanceId, false);
+        }
+    }
+
+    public sealed class AttachTo : SimpleEffect
+    {
+        private readonly CardSet _what;
+        private readonly CardSet _to;
+
+        public AttachTo(CardSet what, CardSet to)
+        {
+            _what = what;
+            _to = to;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            var to = _to.Find(context).FirstOrDefault();
+            foreach (var card in to == null ? new List<CardInstance>() : _what.Find(context)) context.Game.Attach(card.InstanceId, to.InstanceId);
+        }
+    }
+
+    /// <summary>Turns a double-faced permanent over.</summary>
+    public sealed class Transform : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public Transform(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context)) context.Game.Transform(card.InstanceId);
+        }
+    }
+
+    /// <summary>For a defeated Siege: it leaves and comes back with its other side up.</summary>
+    public sealed class ExileAndReturnTransformed : Effect
+    {
+        private readonly CardSet _cards;
+        public ExileAndReturnTransformed(CardSet cards) => _cards = cards;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context))
+            {
+                context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+                if (card.Zone != ZoneType.Exile || card.Definition.CardFaces.Length < 2) continue;
+                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, context.ControllerId, false, faceIndex: 1)) yield return request;
+            }
+        }
+    }
+
+    /// <summary>Two creatures deal damage equal to their power to each other.</summary>
+    public sealed class Fight : SimpleEffect
+    {
+        private readonly CardSet _first;
+        private readonly CardSet _second;
+
+        public Fight(CardSet first, CardSet second)
+        {
+            _first = first;
+            _second = second;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            var first = _first.Find(context).FirstOrDefault();
+            var second = _second.Find(context).FirstOrDefault();
+            // Nobody fights when one of them is gone.
+            if (first?.Zone != ZoneType.Battlefield || second?.Zone != ZoneType.Battlefield) return;
+            var (firstPower, secondPower) = (first.Power, second.Power);
+            context.Game.DealDamage(first.InstanceId, GameTarget.Card(second.InstanceId), firstPower);
+            context.Game.DealDamage(second.InstanceId, GameTarget.Card(first.InstanceId), secondPower);
+        }
+    }
+}

@@ -1,0 +1,257 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    /// <summary>
+    /// Something a player wants to do. Actions are plain data, so a game can be replayed from its seed,
+    /// its decks and its list of actions.
+    /// </summary>
+    public abstract class GameAction
+    {
+        protected GameAction(int playerId)
+        {
+            PlayerId = playerId;
+        }
+
+        public int PlayerId { get; }
+
+        /// <summary>A short label for buttons and logs.</summary>
+        public abstract string Describe(GameState state);
+    }
+
+    public sealed class PassPriority : GameAction
+    {
+        public PassPriority(int playerId) : base(playerId) { }
+
+        public override string Describe(GameState state) => "Pass priority";
+    }
+
+    public sealed class Concede : GameAction
+    {
+        public Concede(int playerId) : base(playerId) { }
+
+        public override string Describe(GameState state) => "Concede";
+    }
+
+    public sealed class PlayLand : GameAction
+    {
+        public PlayLand(int playerId, int cardId, int faceIndex = 0) : base(playerId)
+        {
+            CardId = cardId;
+            FaceIndex = faceIndex;
+        }
+
+        public int CardId { get; }
+        public int FaceIndex { get; }
+
+        public override string Describe(GameState state) => $"Play land: {state.GetCard(CardId).GetFace(FaceIndex).Name}";
+    }
+
+    public sealed class TapForMana : GameAction
+    {
+        /// <param name="playerId">The controller of the permanent.</param>
+        /// <param name="cardId">The permanent to tap.</param>
+        /// <param name="optionIndex">Position in the <see cref="Characteristics.ManaOptions"/> of <see cref="CardInstance.Effective"/>.</param>
+        public TapForMana(int playerId, int cardId, int optionIndex = 0) : base(playerId)
+        {
+            CardId = cardId;
+            OptionIndex = optionIndex;
+        }
+
+        public int CardId { get; }
+        public int OptionIndex { get; }
+
+        public override string Describe(GameState state)
+        {
+            var card = state.GetCard(CardId);
+            return Describe(card, card.Effective.ManaOptions[OptionIndex]);
+        }
+
+        internal static string Describe(CardInstance card, ManaOption option) =>
+            $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {ManaCost.Format(option.Produces)}" +
+            (option.CountOf == null ? "" : $" x {option.CountOf.Text}") +
+            (option.Restriction == null ? "" : " " + option.Restriction.Text) +
+            (option.Cost == null ? "" : $" (pay {option.Cost.Text})") +
+            (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
+            (option.SacrificesSource ? " (sacrifice it)" : "") +
+            (option.Sacrifice == null ? "" : $" (sacrifice {option.Sacrifice.Text})") +
+            (option.DamageToController == 0 ? "" : $" (take {option.DamageToController} damage)");
+    }
+
+    /// <summary>
+    /// Casts a spell. Choices that are left out are asked for one after the other, and the spell can be taken
+    /// back until it is paid for. When everything is given, it goes on the stack at once.
+    /// </summary>
+    public sealed class CastSpell : GameAction
+    {
+        /// <summary>The <see cref="Option"/> for paying just the mana cost.</summary>
+        public const string Normally = "Normally";
+
+        /// <param name="playerId">Who casts it.</param>
+        /// <param name="cardId">The card.</param>
+        /// <param name="faceIndex">See <see cref="CardInstance.PlayableFaces"/>.</param>
+        /// <param name="targets">One per target in the chosen modes, with GameTarget.None for "up to one" that is not used.</param>
+        /// <param name="modes">Positions of the modes of a "choose one" spell.</param>
+        /// <param name="option">The name of a <see cref="Cards.CastingOption"/> such as "Overload", or <see cref="Normally"/>.</param>
+        /// <param name="x">The value of {X}.</param>
+        /// <param name="phyrexianPaidWithLife">How many Phyrexian symbols are paid with 2 life each.</param>
+        public CastSpell(int playerId, int cardId, int faceIndex = 0, IReadOnlyList<GameTarget> targets = null,
+            IReadOnlyList<int> modes = null, string option = null, int? x = null, int? phyrexianPaidWithLife = null) : base(playerId)
+        {
+            CardId = cardId;
+            FaceIndex = faceIndex;
+            Targets = targets ?? Array.Empty<GameTarget>();
+            Modes = modes ?? Array.Empty<int>();
+            Option = option;
+            X = x;
+            PhyrexianPaidWithLife = phyrexianPaidWithLife;
+        }
+
+        public int CardId { get; }
+        public int FaceIndex { get; }
+
+        /// <summary>For a card the engine does not know, it only checks that each target exists.</summary>
+        public IReadOnlyList<GameTarget> Targets { get; }
+        public IReadOnlyList<int> Modes { get; }
+        public string Option { get; }
+        public int? X { get; }
+        public int? PhyrexianPaidWithLife { get; }
+
+        public override string Describe(GameState state)
+        {
+            var face = state.GetCard(CardId).GetFace(FaceIndex);
+            var tax = ActionRules.GetCommanderTax(state, PlayerId, CardId);
+            return $"Cast {face.Name} {face.ManaCost?.Text}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (Option == null ? "" : $" ({Option})");
+        }
+    }
+
+    /// <summary>
+    /// Uses an ability that goes on the stack, including loyalty, equip and cycling abilities. Missing choices are
+    /// asked for as with <see cref="CastSpell"/>. Mana abilities are <see cref="TapForMana"/> instead.
+    /// </summary>
+    public sealed class ActivateAbility : GameAction
+    {
+        /// <param name="playerId">The controller of the card.</param>
+        /// <param name="cardId">The card with the ability.</param>
+        /// <param name="abilityIndex">Position in the <see cref="Characteristics.Activated"/> of <see cref="CardInstance.Effective"/>.</param>
+        /// <param name="targets">One per target.</param>
+        /// <param name="modes">For "choose one".</param>
+        /// <param name="x">The value of {X}, or the loyalty for "-X".</param>
+        public ActivateAbility(int playerId, int cardId, int abilityIndex = 0, IReadOnlyList<GameTarget> targets = null,
+            IReadOnlyList<int> modes = null, int? x = null) : base(playerId)
+        {
+            CardId = cardId;
+            AbilityIndex = abilityIndex;
+            Targets = targets ?? Array.Empty<GameTarget>();
+            Modes = modes ?? Array.Empty<int>();
+            X = x;
+        }
+
+        public int CardId { get; }
+        public int AbilityIndex { get; }
+        public IReadOnlyList<GameTarget> Targets { get; }
+        public IReadOnlyList<int> Modes { get; }
+        public int? X { get; }
+
+        public override string Describe(GameState state)
+        {
+            var card = state.GetCard(CardId);
+            return $"{card.Name}: {card.Effective.Activated[AbilityIndex].Text}";
+        }
+    }
+
+    public sealed class DeclareAttackers : GameAction
+    {
+        /// <param name="playerId">The active player.</param>
+        /// <param name="attacks">Empty to attack with nothing.</param>
+        public DeclareAttackers(int playerId, params AttackDeclaration[] attacks) : base(playerId)
+        {
+            Attacks = attacks;
+        }
+
+        public IReadOnlyList<AttackDeclaration> Attacks { get; }
+
+        public override string Describe(GameState state)
+        {
+            if (Attacks.Count == 0) return "Attack with nothing";
+            return "Attack " + string.Join("; ", Attacks.GroupBy(a => a.Target).Select(group =>
+                $"{NameOf(state, group.Key)} with {string.Join(", ", group.Select(a => state.GetCard(a.AttackerId).Name))}"));
+        }
+
+        internal static string NameOf(GameState state, GameTarget target) => target.PlayerId is int playerId
+            ? state.GetPlayer(playerId).Name
+            : state.GetCard(target.CardId.Value).Name;
+    }
+
+    public sealed class DeclareBlockers : GameAction
+    {
+        /// <param name="playerId">The defending player.</param>
+        /// <param name="blocks">Empty to block nothing.</param>
+        public DeclareBlockers(int playerId, params BlockDeclaration[] blocks) : base(playerId)
+        {
+            Blocks = blocks;
+        }
+
+        public IReadOnlyList<BlockDeclaration> Blocks { get; }
+
+        public override string Describe(GameState state) => Blocks.Count == 0
+            ? "Block nothing"
+            : "Block: " + string.Join("; ", Blocks.Select(b =>
+                $"{state.GetCard(b.BlockerId).Name} blocks {state.GetCard(b.AttackerId).Name}"));
+    }
+
+    /// <summary>Divides an attacker's combat damage among several blockers and, with trample, what it attacks.</summary>
+    public sealed class AssignDamage : GameAction
+    {
+        public AssignDamage(int playerId, int attackerId, params DamageAssignment[] parts) : base(playerId)
+        {
+            AttackerId = attackerId;
+            Parts = parts;
+        }
+
+        public int AttackerId { get; }
+        public IReadOnlyList<DamageAssignment> Parts { get; }
+
+        public override string Describe(GameState state) => $"{state.GetCard(AttackerId).Name} deals " +
+            string.Join(", ", Parts.Select(p => $"{p.Amount} to {DeclareAttackers.NameOf(state, p.Target)}"));
+    }
+
+    public sealed class ResolveChoice : GameAction
+    {
+        /// <param name="playerId">The player who was asked.</param>
+        /// <param name="choiceId">The <see cref="PendingChoice.Id"/>, so that a late answer to an old question is refused.</param>
+        /// <param name="optionIndex">Position in <see cref="PendingChoice.Options"/>.</param>
+        public ResolveChoice(int playerId, int choiceId, int optionIndex) : base(playerId)
+        {
+            ChoiceId = choiceId;
+            OptionIndex = optionIndex;
+        }
+
+        public int ChoiceId { get; }
+        public int OptionIndex { get; }
+
+        public override string Describe(GameState state) => state.PendingChoice?.Id == ChoiceId
+            ? state.PendingChoice.Options[OptionIndex].Label
+            : $"Option {OptionIndex + 1}";
+    }
+
+    public readonly struct ActionResult
+    {
+        private ActionResult(string error)
+        {
+            Error = error;
+        }
+
+        /// <summary>Why the action is not allowed, or null when it was carried out.</summary>
+        public string Error { get; }
+        public bool IsAccepted => Error == null;
+
+        internal static ActionResult Accepted => default;
+        internal static ActionResult Rejected(string error) => new ActionResult(error);
+
+        public override string ToString() => Error ?? "Accepted";
+    }
+}

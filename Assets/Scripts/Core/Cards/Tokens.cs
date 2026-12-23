@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+
+namespace Commander.Core.Cards
+{
+    /// <summary>Makes definitions for tokens. What they do comes from their rules text, as with any card.</summary>
+    internal static class Tokens
+    {
+        /// <param name="subtypes">For example "Human Soldier", which is also the name.</param>
+        /// <param name="power">The power.</param>
+        /// <param name="toughness">The toughness.</param>
+        /// <param name="colors">Letters such as "W". Empty for colorless.</param>
+        /// <param name="text">Keywords or other rules text.</param>
+        /// <param name="otherTypes">For example "Artifact".</param>
+        public static CardDefinition Creature(string subtypes, int power, int toughness, string[] colors, string text = "", IReadOnlyList<string> otherTypes = null)
+        {
+            var types = string.Join(" ", new[] { "Token" }.Concat(otherTypes ?? Array.Empty<string>()).Concat(new[] { "Creature" }));
+            var token = Create(subtypes, $"{types} — {subtypes}", text);
+            token.Power = power.ToString();
+            token.Toughness = toughness.ToString();
+            token.Colors = colors;
+            return token;
+        }
+
+        /// <returns>Null for a name that is not known.</returns>
+        public static CardDefinition FindArtifact(string name)
+        {
+            switch (name)
+            {
+                case "Treasure": return Create(name, "Token Artifact — Treasure", "{T}, Sacrifice this artifact: Add one mana of any color.");
+                case "Food": return Create(name, "Token Artifact — Food", "{2}, {T}, Sacrifice this artifact: You gain 3 life.");
+                case "Clue": return Create(name, "Token Artifact — Clue", "{2}, Sacrifice this artifact: Draw a card.");
+                default: return null;
+            }
+        }
+
+        private static CardDefinition Create(string name, string typeLine, string text) => new CardDefinition
+        {
+            Id = "token:" + name,
+            OracleId = "token:" + name,
+            Name = name,
+            Layout = "token",
+            TypeLine = typeLine,
+            OracleText = text
+        };
+    }
+}

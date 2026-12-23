@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    // Opening hands, the order of steps, and what happens on its own at the start of each step.
+    public sealed partial class GameEngine
+    {
+        // ---------------------------------------------------------------- Opening hands
+
+        /// <summary>
+        /// Players decide in turn order, then everyone who mulligans draws a new hand, and so on until all have
+        /// kept. A kept hand gives up one card per mulligan that was not free (the London mulligan).
+        /// </summary>
+        private void AdvanceSetup()
+        {
+            var order = State.TurnOrderFrom(State.StartingPlayerId).ToList();
+
+            var owing = order.FirstOrDefault(p => p.CardsToPutOnBottom > 0);
+            if (owing != null)
+            {
+                Ask(ChoiceType.PutCardOnBottom, owing, $"Choose a card for the bottom of your library ({owing.CardsToPutOnBottom} to go).",
+                    owing.Hand.Select(c => new ChoiceOption($"Put {c.Name} on the bottom", c.InstanceId)));
+                return;
+            }
+
+            var undecided = order.FirstOrDefault(p => !p.HasKeptHand && !p.HasDecidedMulligan);
+            if (undecided != null)
+            {
+                var options = new List<ChoiceOption> { new ChoiceOption("Keep this hand") };
+                if (CountCardsOwed(undecided.MulligansTaken + 1) <= OpeningHandSize) options.Add(new ChoiceOption("Mulligan"));
+                var owed = CountCardsOwed(undecided.MulligansTaken);
+                Ask(ChoiceType.Mulligan, undecided, "Keep your opening hand?" +
+                    (owed == 0 ? "" : $" Keeping puts {owed} card(s) on the bottom."), options);
+                return;
+            }
+
+            var mulliganing = order.Where(p => !p.HasKeptHand).ToList();
+            if (mulliganing.Count == 0)
+            {
+                BeginTurn(order[0]);
+                return;
+            }
+            foreach (var player in mulliganing)
+            {
+                player.HasDecidedMulligan = false;
+                foreach (var card in player.Hand.ToList()) MoveCard(card, ZoneType.Library);
+                State.Random.Shuffle(player.MutableZone(ZoneType.Library));
+                DrawCards(player, OpeningHandSize);
+            }
+        }
+
+        private int CountCardsOwed(int mulligans) => Math.Max(0, mulligans - (_options.HasFreeFirstMulligan ? 1 : 0));
+
+        // ---------------------------------------------------------------- Turn structure
+
+        private void BeginTurn(PlayerState player, bool isExtraTurn = false)
+        {
+            _guard.Reset(nameof(GameLimits.TriggersPerTurn));
+            State.TurnNumber++;
+            State.ActivePlayerId = player.PlayerId;
+            if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
+            foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
+            foreach (var card in State.Battlefield) card.ForgetUses();
+            EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == player.PlayerId);
+            EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
+        }
+
+        /// <summary>
+        /// Extra turns come first, the latest one before the others. After them the normal order goes on where it
+        /// was interrupted.
+        /// </summary>
+        private void BeginNextTurn()
+        {
+            if (State.MutableExtraTurns.Count > 0)
+            {
+                var playerId = State.MutableExtraTurns[State.MutableExtraTurns.Count - 1];
+                State.MutableExtraTurns.RemoveAt(State.MutableExtraTurns.Count - 1);
+                BeginTurn(State.GetPlayer(playerId), isExtraTurn: true);
+                return;
+            }
+            BeginTurn(State.TurnOrderFrom((State.LastNormalTurnPlayerId + 1) % State.Players.Count).First());
+        }
+
+        private void EnterStep(TurnStep step, string text = null)
+        {
+            State.Step = step;
+            State.HasTakenTurnBasedActions = false;
+            State.CleanupNeedsPriority = false;
+            State.NextPriorityPlayerId = State.ActivePlayerId;
+            ClearPasses();
+            State.Touch();
+            Raise(new PhaseChanged(State.TurnNumber, State.ActivePlayerId, step), text ?? $"[{step}]");
+        }
+
+        private void AdvanceStep()
+        {
+            foreach (var player in State.Players) player.ManaPool.Clear();
+
+            switch (State.Step)
+            {
+                case TurnStep.DeclareAttackers when State.Combat == null:
+                    EnterStep(TurnStep.EndOfCombat); // Without attackers there are no blocks and no damage.
+                    break;
+                case TurnStep.DeclareBlockers when !NeedsFirstStrikeStep():
+                    EnterStep(TurnStep.CombatDamage);
+                    break;
+                case TurnStep.EndOfCombat:
+                    State.Combat = null;
+                    EnterStep(TurnStep.PostcombatMain);
+                    break;
+                case TurnStep.Cleanup when State.CleanupNeedsPriority:
+                    EnterStep(TurnStep.Cleanup); // Something happened during cleanup, so there is another one.
+                    break;
+                case TurnStep.Cleanup:
+                    BeginNextTurn();
+                    break;
+                default:
+                    EnterStep(State.Step + 1);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Does what the current step begins with. If that needs a decision, it asks and is called again after
+        /// the answer. If the active player has left the game, the turn goes on without them.
+        /// </summary>
+        private void TakeTurnBasedActions()
+        {
+            var active = State.GetPlayer(State.ActivePlayerId);
+            switch (State.Step)
+            {
+                case TurnStep.Untap:
+                    foreach (var card in active.Battlefield.ToList())
+                    {
+                        card.SummoningSickness = false;
+                        if (!card.HasKeyword(Keyword.DoesNotUntap)) SetTapped(card, false);
+                    }
+                    break;
+
+                case TurnStep.Draw:
+                    // Only in a two-player game does the starting player skip the first draw.
+                    var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
+                    if (!active.HasLost && !isSkipped) DrawCards(active, 1);
+                    break;
+
+                case TurnStep.PrecombatMain:
+                    foreach (var saga in active.Battlefield.Where(c => c.Face.Behavior.LastChapter > 0).ToList()) ChangeCounters(saga, CounterType.Lore, 1);
+                    break;
+
+                case TurnStep.DeclareAttackers:
+                    if (!active.HasLost && LegalActionGenerator.GetPossibleAttacks(State, active.PlayerId).Count > 0)
+                    {
+                        WaitFor(DecisionType.DeclareAttackers, active);
+                        return;
+                    }
+                    break;
+
+                case TurnStep.DeclareBlockers:
+                    var defenders = State.Combat.DefendersToDeclare;
+                    while (defenders.Count > 0)
+                    {
+                        var defender = State.GetPlayer(defenders[0]);
+                        if (!defender.HasLost && LegalActionGenerator.GetPossibleBlocks(State, defender.PlayerId).Count > 0)
+                        {
+                            WaitFor(DecisionType.DeclareBlockers, defender);
+                            return;
+                        }
+                        defenders.RemoveAt(0);
+                    }
+                    break;
+
+                case TurnStep.FirstStrikeDamage:
+                case TurnStep.CombatDamage:
+                    if (!AssignCombatDamage()) return;
+                    DealCombatDamage();
+                    break;
+
+                case TurnStep.Cleanup:
+                    if (!active.HasLost && active.Hand.Count > PlayerState.MaximumHandSize && !active.HasNoMaximumHandSize)
+                    {
+                        Ask(ChoiceType.DiscardToHandSize, active,
+                            $"Discard down to {PlayerState.MaximumHandSize} cards ({active.Hand.Count - PlayerState.MaximumHandSize} to go).",
+                            active.Hand.Select(c => new ChoiceOption($"Discard {c.Name}", c.InstanceId)));
+                        return;
+                    }
+                    foreach (var card in State.Battlefield)
+                    {
+                        card.DamageMarked = 0;
+                        card.HasDeathtouchDamage = false;
+                    }
+                    EndEffects(e => e.Duration == Duration.EndOfTurn);
+                    break;
+            }
+            State.HasTakenTurnBasedActions = true;
+            if (FindStepTrigger(State.Step) is TriggerType trigger) Trigger(new TriggerEvent(trigger) { PlayerId = State.ActivePlayerId });
+        }
+
+        private static TriggerType? FindStepTrigger(TurnStep step)
+        {
+            switch (step)
+            {
+                case TurnStep.Upkeep: return TriggerType.BeginningOfUpkeep;
+                case TurnStep.Draw: return TriggerType.DrawStep;
+                case TurnStep.PrecombatMain: return TriggerType.PrecombatMain;
+                case TurnStep.BeginningOfCombat: return TriggerType.BeginningOfCombat;
+                case TurnStep.EndStep: return TriggerType.EndStep;
+                default: return null;
+            }
+        }
+
+        private void WaitFor(DecisionType decision, PlayerState player)
+        {
+            State.Decision = decision;
+            State.DecisionPlayerId = player.PlayerId;
+        }
+
+        // ---------------------------------------------------------------- Choices
+
+        private void Ask(ChoiceType type, PlayerState player, string prompt, IEnumerable<ChoiceOption> options, int? cardId = null, ChoiceRequest request = null)
+        {
+            State.PendingChoice = new PendingChoice(State.NextId++, type, player.PlayerId, prompt, options.ToList(), cardId) { Request = request };
+            WaitFor(DecisionType.Choice, player);
+            Raise(new ChoiceRequested(State.PendingChoice));
+        }
+
+        private void ExecuteChoice(PlayerState player, PendingChoice choice, int optionIndex)
+        {
+            var option = choice.Options[optionIndex];
+            if (choice.Request != null)
+            {
+                Answer(option);
+                return;
+            }
+            switch (choice.Type)
+            {
+                case ChoiceType.Mulligan:
+                    if (optionIndex == 0)
+                    {
+                        player.HasKeptHand = true;
+                        // A tiny deck may not even fill the hand.
+                        player.CardsToPutOnBottom = Math.Min(player.Hand.Count, CountCardsOwed(player.MulligansTaken));
+                        WriteLog($"{player.Name} keeps.");
+                    }
+                    else
+                    {
+                        player.HasDecidedMulligan = true;
+                        player.MulligansTaken++;
+                        WriteLog($"{player.Name} takes a mulligan.");
+                    }
+                    break;
+
+                case ChoiceType.PutCardOnBottom:
+                    player.CardsToPutOnBottom--;
+                    MoveCard(State.GetCard(option.CardId.Value), ZoneType.Library, toBottom: true,
+                        text: $"{player.Name} puts a card on the bottom of their library.");
+                    break;
+
+                case ChoiceType.DiscardToHandSize:
+                    DiscardCards(player, new[] { State.GetCard(option.CardId.Value) });
+                    break;
+
+                case ChoiceType.LegendRule:
+                    var others = choice.Options.Where(o => o != option).Select(o => State.GetCard(o.CardId.Value)).ToList();
+                    foreach (var other in others) ReportStateBasedAction(StateBasedAction.LegendRule, player, other, $"The legend rule applies to {other.Name}.");
+                    MoveTogether(others, ZoneType.Graveyard);
+                    break;
+
+                case ChoiceType.CommanderReturn:
+                    var commander = State.GetCard(choice.CardId.Value);
+                    commander.AwaitsCommandZoneChoice = false;
+                    if (optionIndex == 0)
+                    {
+                        ReportStateBasedAction(StateBasedAction.CommanderReturn, player, commander,
+                            $"{player.Name} returns {commander.Name} to the command zone.");
+                        MoveCard(commander, ZoneType.Command);
+                    }
+                    break;
+
+                case ChoiceType.CommanderRedirect:
+                    var move = State.CommanderMoves[0];
+                    State.CommanderMoves.RemoveAt(0);
+                    var moving = State.GetCard(move.CardId);
+                    if (optionIndex == 0) MoveCard(moving, ZoneType.Command, text: $"{moving.Name} goes to the command zone instead.");
+                    else MoveCard(moving, move.Destination, move.ToBottom);
+                    break;
+            }
+        }
+    }
+}

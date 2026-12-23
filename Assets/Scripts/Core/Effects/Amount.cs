@@ -1,0 +1,94 @@
+using System;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>A number in an effect: fixed, chosen as {X}, or counted when it is needed.</summary>
+    public sealed class Amount
+    {
+        private readonly Func<EffectContext, int> _evaluate;
+
+        public Amount(string text, Func<EffectContext, int> evaluate)
+        {
+            Text = text;
+            _evaluate = evaluate;
+        }
+
+        public string Text { get; }
+
+        public static Amount X => new Amount("X", c => c.X);
+
+        /// <summary>What the effect before this one did, as in "Draw that many cards."</summary>
+        public static Amount ThatMany => new Amount("that many", c => c.LastAmount);
+
+        /// <summary>The number in the event that set off the trigger, such as the damage dealt.</summary>
+        public static Amount FromTrigger => new Amount("that much", c => c.Trigger?.Amount ?? 0);
+
+        public static implicit operator Amount(int number) => new Amount(number.ToString(), _ => number);
+
+        public int Evaluate(EffectContext context) => _evaluate(context);
+
+        public static Amount CountOf(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>
+            new Amount("the number of " + filter.Text, c => filter.FindIn(zone, c).Count());
+
+        public static Amount PowerOf(CardSet cards) =>
+            new Amount("power of " + cards.Text, c => cards.Recall(c).Select(card => Math.Max(0, c.Remember(card).Power)).DefaultIfEmpty(0).Sum());
+
+        public static Amount ToughnessOf(CardSet cards) =>
+            new Amount("toughness of " + cards.Text, c => cards.Recall(c).Select(card => Math.Max(0, c.Remember(card).Toughness)).DefaultIfEmpty(0).Sum());
+
+        public static Amount CountersOn(CardSet cards, string type) =>
+            new Amount($"{type} counters on {cards.Text}", c => cards.Recall(c).Sum(card => c.Remember(card).Counters.TryGetValue(type, out var n) ? n : 0));
+
+        public static Amount CardsInHand(PlayerSet players) =>
+            new Amount("cards in hand of " + players.Text, c => players.Find(c).Sum(p => p.Hand.Count));
+
+        public static Amount ManaValueOf(CardSet cards) =>
+            new Amount("mana value of " + cards.Text, c => cards.Recall(c).Sum(card => c.Remember(card).ManaValue));
+
+        public static Amount GreatestPowerOf(CardFilter filter) =>
+            new Amount("the greatest power among " + filter.Text, c => filter.FindIn(ZoneType.Battlefield, c).Select(card => card.Power).DefaultIfEmpty(0).Max());
+
+        public Amount Times(int factor) => new Amount($"{factor} x {Text}", c => factor * _evaluate(c));
+        public Amount Times(Amount factor) => new Amount($"{Text} x {factor.Text}", c => _evaluate(c) * factor.Evaluate(c));
+        public Amount Negate() => new Amount("-" + Text, c => -_evaluate(c));
+        public Amount Plus(int number) => new Amount($"{Text} + {number}", c => _evaluate(c) + number);
+
+        public override string ToString() => Text;
+    }
+
+    /// <summary>A yes-or-no question about the game, as in "if you control a Plains".</summary>
+    public sealed class Condition
+    {
+        private readonly Func<EffectContext, bool> _isMet;
+
+        public Condition(string text, Func<EffectContext, bool> isMet)
+        {
+            Text = text;
+            _isMet = isMet;
+        }
+
+        public string Text { get; }
+
+        public bool IsMet(EffectContext context) => _isMet(context);
+
+        public static Condition AtLeast(int number, CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>
+            new Condition($"{number} or more {filter.Text}", c => filter.FindIn(zone, c).Take(number).Count() == number);
+
+        public static Condition AtMost(int number, CardFilter filter) =>
+            new Condition($"{number} or fewer {filter.Text}", c => filter.FindIn(ZoneType.Battlefield, c).Take(number + 1).Count() <= number);
+
+        /// <summary>The spell was cast with this <see cref="Cards.CastingOption"/>.</summary>
+        /// <summary>For the spell itself while it resolves, and for abilities of the permanent it has become.</summary>
+        public static Condition CastWith(string option) => new Condition("cast with " + option,
+            c => (c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.Remember(c.Source).CastingOption) == option);
+
+        public static Condition YourTurn => new Condition("it is your turn", c => c.State.ActivePlayerId == c.ControllerId);
+
+        public Condition Not => new Condition("not: " + Text, c => !_isMet(c));
+
+        public override string ToString() => Text;
+    }
+}

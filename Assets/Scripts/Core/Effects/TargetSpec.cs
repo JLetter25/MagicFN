@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>One "target ..." in rules text. "Two target creatures" are two of these.</summary>
+    public sealed class TargetSpec
+    {
+        public TargetSpec(string text, CardFilter cards, ZoneType zone = ZoneType.Battlefield)
+        {
+            Text = text;
+            Cards = cards;
+            Zone = zone;
+        }
+
+        public string Text { get; }
+
+        /// <summary>Null when only players can be targeted.</summary>
+        public CardFilter Cards { get; }
+        public ZoneType Zone { get; }
+
+        /// <summary>Which players can be targeted, or null for none.</summary>
+        public Side? Players { get; internal set; }
+
+        /// <summary>For "up to one target".</summary>
+        public bool IsOptional { get; internal set; }
+
+        /// <summary>False when it may be the same target as another one, because the text says "target" again.</summary>
+        public bool IsDistinct { get; internal set; }
+
+        public static TargetSpec AnyTarget =>
+            new TargetSpec("any target", new CardFilter("any target", "Creature", "Planeswalker", "Battle")) { Players = Side.Any };
+
+        public static TargetSpec Player => new TargetSpec("target player", null) { Players = Side.Any };
+        public static TargetSpec Opponent => new TargetSpec("target opponent", null) { Players = Side.Opponent };
+        public static TargetSpec Creature => new TargetSpec("target creature", CardFilter.Creature);
+        public static TargetSpec YourCreature => new TargetSpec("target creature you control", CardFilter.YourCreatures);
+        public static TargetSpec Permanent => new TargetSpec("target permanent", new CardFilter("permanent"));
+
+        public static TargetSpec Spell(string text = "target spell", params string[] anyOf) =>
+            new TargetSpec(text, new CardFilter("spell", anyOf), ZoneType.Stack);
+    }
+
+    /// <summary>
+    /// Decides what may be targeted. It is asked when a target is chosen and again when the spell or ability
+    /// resolves, so both follow the same rules.
+    /// </summary>
+    internal static class Targeting
+    {
+        /// <returns>Why this is not a legal target, or null when it is.</returns>
+        public static string GetError(TargetSpec spec, GameTarget target, EffectContext context)
+        {
+            var state = context.State;
+            if (target.IsNone) return spec.IsOptional ? null : $"Choose {spec.Text}.";
+            if (target.PlayerId is int playerId)
+            {
+                if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";
+                var isRightSide = spec.Players == Side.Any || (spec.Players != null && (playerId == context.ControllerId) == (spec.Players == Side.You));
+                return isRightSide ? null : $"{state.GetPlayer(playerId).Name} is not {spec.Text}.";
+            }
+
+            if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
+            if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
+            return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context.Source, context.ControllerId) : null;
+        }
+
+        /// <summary>Hexproof, shroud and protection.</summary>
+        private static string GetProtectionError(CardInstance card, CardInstance source, int controllerId)
+        {
+            if (card.HasKeyword(Keyword.Shroud)) return $"{card.Name} has shroud.";
+            if (card.ControllerId != controllerId)
+            {
+                if (card.HasKeyword(Keyword.Hexproof)) return $"{card.Name} has hexproof.";
+                if (card.HasQualityKeyword(Keyword.HexproofFrom, source)) return $"{card.Name} has hexproof from {source.Name}.";
+            }
+            return card.IsProtectedFrom(source) ? $"{card.Name} has protection from {source.Name}." : null;
+        }
+
+        public static IEnumerable<GameTarget> GetLegalTargets(TargetSpec spec, EffectContext context, IReadOnlyList<GameTarget> chosen = null)
+        {
+            var players = spec.Players == null
+                ? Enumerable.Empty<GameTarget>()
+                : context.State.TurnOrderFrom(context.ControllerId).Select(p => GameTarget.Player(p.PlayerId));
+            var cards = spec.Cards == null
+                ? Enumerable.Empty<GameTarget>()
+                : spec.Cards.FindIn(spec.Zone, context).Select(c => GameTarget.Card(c.InstanceId));
+            return players.Concat(cards).Where(t => GetError(spec, t, context) == null &&
+                                                    !(spec.IsDistinct && chosen != null && chosen.Contains(t)));
+        }
+
+        /// <summary>True when every target that is not optional can be chosen.</summary>
+        public static bool CanChooseAll(IReadOnlyList<TargetSpec> specs, EffectContext context)
+        {
+            for (var i = 0; i < specs.Count; i++)
+            {
+                if (specs[i].IsOptional) continue;
+                // Distinct targets with the same wording share one pool, so it has to be large enough for all of them.
+                var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text) : 1;
+                if (GetLegalTargets(specs[i], context).Take(needed).Count() < needed) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Checks a complete list of targets, one per specification.</summary>
+        public static string GetError(IReadOnlyList<TargetSpec> specs, IReadOnlyList<GameTarget> targets, EffectContext context)
+        {
+            if (targets.Count != specs.Count) return $"It needs {specs.Count} target(s), not {targets.Count}.";
+            for (var i = 0; i < specs.Count; i++)
+            {
+                var error = GetError(specs[i], targets[i], context);
+                if (error != null) return error;
+                if (specs[i].IsDistinct && !targets[i].IsNone && targets.Take(i).Contains(targets[i])) return "Choose different targets.";
+            }
+            return null;
+        }
+    }
+}

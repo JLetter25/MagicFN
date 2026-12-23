@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    /// <summary>Lists what a player may do right now.</summary>
+    public static class LegalActionGenerator
+    {
+        /// <summary>
+        /// Every returned action is accepted by <see cref="GameEngine.SubmitAction"/>. A player who does not
+        /// have to act can only concede.
+        /// </summary>
+        /// <remarks>
+        /// The list is complete except for attacks, blocks and damage, where the number of combinations explodes.
+        /// For those it holds the smallest possible one first, then each single creature, and for attacks
+        /// everything at one opponent. Build other combinations from <see cref="GetPossibleAttacks"/> and
+        /// <see cref="GetPossibleBlocks"/>. Spells and abilities come without targets and other choices, because
+        /// the game asks for those afterwards.
+        /// </remarks>
+        public static IReadOnlyList<GameAction> GetLegalActions(GameState state, int playerId)
+        {
+            var candidates = new List<GameAction>();
+            if (state.DecisionPlayerId == playerId)
+            {
+                switch (state.Decision)
+                {
+                    case DecisionType.Choice:
+                        candidates.AddRange(state.PendingChoice.Options.Select((_, i) => new ResolveChoice(playerId, state.PendingChoice.Id, i)));
+                        break;
+                    case DecisionType.DeclareAttackers:
+                        AddAttacks(state, playerId, candidates);
+                        break;
+                    case DecisionType.DeclareBlockers:
+                        candidates.Add(new DeclareBlockers(playerId));
+                        candidates.AddRange(GetPossibleBlocks(state, playerId).Select(b => new DeclareBlockers(playerId, b)));
+                        break;
+                    case DecisionType.AssignDamage:
+                        AddAssignments(state, playerId, candidates);
+                        break;
+                    case DecisionType.Priority:
+                        AddPriorityActions(state, playerId, candidates);
+                        break;
+                }
+            }
+            candidates.Add(new Concede(playerId));
+            return candidates.Where(a => ActionRules.GetError(state, a) == null).ToList();
+        }
+
+        /// <summary>Every legal pair of an attacker and something it can attack.</summary>
+        public static IReadOnlyList<AttackDeclaration> GetPossibleAttacks(GameState state, int playerId)
+        {
+            var targets = state.LivingPlayers.Where(p => p.PlayerId != playerId).Select(p => GameTarget.Player(p.PlayerId))
+                .Concat(state.Battlefield.Where(c => c.IsPlaneswalker || c.IsBattle).Select(c => GameTarget.Card(c.InstanceId)))
+                .Where(t => ActionRules.GetDefendingPlayer(state, t) is int defender && defender != playerId).ToList();
+
+            return state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature)
+                .SelectMany(card => targets.Select(target => new AttackDeclaration(card.InstanceId, target)))
+                .Where(attack => ActionRules.GetAttackerError(state, playerId, attack) == null).ToList();
+        }
+
+        /// <summary>
+        /// Every pair of a blocker and an attacker it could block. An attacker with menace is included, although
+        /// it takes two blockers.
+        /// </summary>
+        public static IReadOnlyList<BlockDeclaration> GetPossibleBlocks(GameState state, int playerId)
+        {
+            if (state.Combat == null) return new List<BlockDeclaration>();
+            return state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature)
+                .SelectMany(card => state.Combat.Attackers.Select(a => new BlockDeclaration(card.InstanceId, a.CardId)))
+                .Where(block => ActionRules.GetBlockerError(state, playerId, block) == null).ToList();
+        }
+
+        /// <summary>
+        /// The usual way to divide an attacker's damage: lethal damage to each blocker in turn, and the rest to the
+        /// last one or, with trample, to whatever is attacked.
+        /// </summary>
+        public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, AttackingCreature attack)
+        {
+            var attacker = state.GetCard(attack.CardId);
+            var left = Math.Max(0, attacker.Power);
+            var parts = new List<DamageAssignment>();
+            foreach (var blocker in attack.BlockerIds.Select(state.GetCard))
+            {
+                var amount = Math.Min(left, ActionRules.GetLethalDamage(attacker, blocker));
+                parts.Add(new DamageAssignment(GameTarget.Card(blocker.InstanceId), amount));
+                left -= amount;
+            }
+
+            // An attacker with trample whose blockers are all gone deals its damage to what it attacks.
+            var tramples = attacker.HasKeyword(Keyword.Trample) && ActionRules.GetDefendingPlayer(state, attack.Target) != null;
+            if (tramples && left > 0) parts.Add(new DamageAssignment(attack.Target, left));
+            else if (parts.Count > 0) parts[parts.Count - 1] = new DamageAssignment(parts[parts.Count - 1].Target, parts[parts.Count - 1].Amount + left);
+            return parts;
+        }
+
+        private static void AddAttacks(GameState state, int playerId, List<GameAction> candidates)
+        {
+            var attacks = GetPossibleAttacks(state, playerId);
+            // Creatures that have to attack are part of every option.
+            var forcedIds = ActionRules.GetForcedAttackers(state, playerId).Select(c => c.InstanceId).ToList();
+            var forced = attacks.Where(a => forcedIds.Contains(a.AttackerId) && a.Target.PlayerId != null)
+                .GroupBy(a => a.AttackerId).Select(g => g.First()).ToList();
+
+            DeclareAttackers WithForced(IEnumerable<AttackDeclaration> chosen)
+            {
+                var list = chosen.ToList();
+                return new DeclareAttackers(playerId, forced.Where(f => list.All(a => a.AttackerId != f.AttackerId)).Concat(list).ToArray());
+            }
+
+            candidates.Add(WithForced(Enumerable.Empty<AttackDeclaration>()));
+            candidates.AddRange(attacks.GroupBy(a => a.Target).Where(g => g.Count() > 1).Select(WithForced));
+            candidates.AddRange(attacks.Select(a => WithForced(new[] { a })));
+        }
+
+        private static void AddAssignments(GameState state, int playerId, List<GameAction> candidates)
+        {
+            var attack = state.Combat.Attackers.First(a => a.CardId == state.AssigningCardId);
+            candidates.Add(new AssignDamage(playerId, attack.CardId, GetDefaultAssignment(state, attack).ToArray()));
+            var power = state.GetCard(attack.CardId).Power;
+            candidates.AddRange(attack.BlockerIds.Select(id => new AssignDamage(playerId, attack.CardId, new DamageAssignment(GameTarget.Card(id), power))));
+        }
+
+        private static void AddPriorityActions(GameState state, int playerId, List<GameAction> candidates)
+        {
+            var player = state.GetPlayer(playerId);
+            candidates.Add(new PassPriority(playerId));
+
+            // Whether a card can be played as a land or cast is left to the rules check.
+            var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure))
+                .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
+            candidates.AddRange(playable.Select(p => new PlayLand(playerId, p.InstanceId, p.Face)));
+            candidates.AddRange(playable.Select(p => new CastSpell(playerId, p.InstanceId, p.Face)));
+            candidates.AddRange(player.Battlefield.SelectMany(card =>
+                card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
+            candidates.AddRange(player.Battlefield.Concat(player.Hand).SelectMany(card =>
+                card.Effective.Activated.Select((_, i) => new ActivateAbility(playerId, card.InstanceId, i))));
+        }
+    }
+}

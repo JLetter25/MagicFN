@@ -1,0 +1,245 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using NUnit.Framework;
+
+namespace Commander.Tests
+{
+    public sealed class CommanderValidatorTests
+    {
+        private DeckList _deck;
+        private Dictionary<string, CardDefinition> _cards;
+
+        /// <summary>A legal mono-green deck: one commander and 99 Forests.</summary>
+        [SetUp]
+        public void CreateLegalDeck()
+        {
+            _deck = new DeckList();
+            _cards = new Dictionary<string, CardDefinition>();
+            AddCommander("Marwyn", "Legendary Creature — Elf Druid", "G");
+            AddCard("Forest", 99, "Basic Land — Forest", "G");
+        }
+
+        [Test]
+        public void LegalDeckPassesWithoutIssues()
+        {
+            var report = Validate();
+            Assert.That(report.IsValid, Is.True);
+            Assert.That(report.Issues, Is.Empty);
+        }
+
+        [TestCase(98, "1 short")]
+        [TestCase(100, "1 over")]
+        public void WrongDeckSizeIsAnError(int forests, string expected)
+        {
+            _deck.Mainboard[0].Quantity = forests;
+            AssertSingleError(ValidationRule.DeckSize, expected);
+        }
+
+        [Test]
+        public void MissingCommanderIsAnError()
+        {
+            _deck.Commanders.Clear();
+            _deck.Mainboard[0].Quantity = 100;
+            AssertSingleError(ValidationRule.CommanderCount, "no commander");
+        }
+
+        [Test]
+        public void DuplicatesAreCountedAcrossPrintings()
+        {
+            Swap("Llanowar Elves", 1, "Creature — Elf Druid", "G", printing: "1");
+            Swap("Llanowar Elves", 1, "Creature — Elf Druid", "G", printing: "2");
+            AssertSingleError(ValidationRule.Singleton, "Llanowar Elves appears 2 times");
+        }
+
+        [Test]
+        public void ACopyOfTheCommanderInTheMainboardIsAnError()
+        {
+            Swap("Marwyn", 1, "Legendary Creature — Elf Druid", "G", printing: "other");
+            AssertSingleError(ValidationRule.Singleton, "Marwyn appears 2 times");
+        }
+
+        [TestCase("A deck can have any number of cards named Hare Apparent.", 40, true)]
+        [TestCase("A deck can have up to seven cards named Seven Dwarves.", 7, true)]
+        [TestCase("A deck can have up to seven cards named Seven Dwarves.", 8, false)]
+        [TestCase("A deck can have up to nine cards named Nazgûl.", 9, true)]
+        [TestCase("A deck can have up to nine cards named Nazgûl.", 10, false)]
+        [TestCase("Trample", 2, false)]
+        public void OracleTextCanRaiseTheCopyLimit(string oracleText, int copies, bool isValid)
+        {
+            Swap("Test Card", copies, "Creature — Test", "G", oracleText);
+            Assert.That(Validate().IsValid, Is.EqualTo(isValid));
+        }
+
+        [TestCase("Basic Snow Land — Forest")]
+        [TestCase("Basic Land")]
+        public void AnyBasicLandCanRepeat(string typeLine)
+        {
+            Swap("Some Basic", 30, typeLine, "");
+            Assert.That(Validate().IsValid, Is.True);
+        }
+
+        [Test]
+        public void OffColorCardIsAnError()
+        {
+            Swap("Lightning Helix", 1, "Instant", "RW");
+            AssertSingleError(ValidationRule.ColorIdentity, "color identity WR, outside the commander's G");
+        }
+
+        [Test]
+        public void PartnersCombineTheirColorIdentities()
+        {
+            _cards.Values.First().OracleText = "Flying\nPartner (You can have two commanders if both have partner.)";
+            AddCommander("Second", "Legendary Creature — Human", "R", "Partner (Reminder.)");
+            _deck.Mainboard[0].Quantity = 98;
+            Swap("Lightning Bolt", 1, "Instant", "R");
+            Assert.That(Validate().Issues, Is.Empty);
+        }
+
+        [TestCase("Partner", "Partner", true)]
+        [TestCase("Partner", "", false)]
+        [TestCase("Partner with Second (Reminder.)", "Partner with Marwyn (Reminder.)", true)]
+        [TestCase("Partner with Somebody Else (Reminder.)", "Partner with Marwyn (Reminder.)", false)]
+        [TestCase("Partner—Friends forever (Reminder.)", "Partner—Friends forever (Reminder.)", true)]
+        [TestCase("Partner—Friends forever (Reminder.)", "Partner—Survivors (Reminder.)", false)]
+        [TestCase("Partner—Survivors (Reminder.)", "Partner (Reminder.)", false)]
+        public void UnrelatedCommandersGetAPairingWarning(string firstText, string secondText, bool canPair)
+        {
+            _cards.Values.First().OracleText = firstText;
+            AddCommander("Second", "Legendary Creature — Human", "G", secondText);
+            _deck.Mainboard[0].Quantity = 98;
+
+            var report = Validate();
+            Assert.That(report.IsValid, Is.True);
+            Assert.That(report.Warnings.Any(w => w.Rule == ValidationRule.CommanderPairing), Is.EqualTo(!canPair));
+        }
+
+        [Test]
+        public void BackgroundPairsWithChooseABackground()
+        {
+            _cards.Values.First().OracleText = "Choose a Background (Reminder.)";
+            AddCommander("Raised by Giants", "Legendary Enchantment — Background", "G");
+            _deck.Mainboard[0].Quantity = 98;
+            Assert.That(Validate().Issues, Is.Empty);
+        }
+
+        [TestCase("Legendary Planeswalker — Teferi", "Teferi can be your commander.", null, true)]
+        [TestCase("Legendary Artifact — Vehicle", "Crew 2", "4", true)]
+        [TestCase("Legendary Planeswalker — Grist",
+            "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.", null, true)]
+        [TestCase("Artifact", "{T}: Add {C}{C}.", null, false)]
+        [TestCase("Creature — Elf Druid", "", "1", false)]
+        [TestCase("Legendary Land // Legendary Creature — Demon", "", null, false)]
+        public void IneligibleCommanderGetsAWarning(string typeLine, string oracleText, string power, bool isEligible)
+        {
+            var commander = _cards.Values.First();
+            commander.TypeLine = typeLine;
+            commander.OracleText = oracleText;
+            commander.Power = power;
+
+            var report = Validate();
+            Assert.That(report.IsValid, Is.True);
+            Assert.That(report.Warnings.Any(w => w.Rule == ValidationRule.CommanderEligibility), Is.EqualTo(!isEligible));
+        }
+
+        [TestCase("banned", "is banned")]
+        [TestCase("not_legal", "is not legal")]
+        public void IllegalCardIsAnError(string status, string expected)
+        {
+            Swap("Mana Crypt", 1, "Artifact", "").Legalities = Legality(status);
+            AssertSingleError(ValidationRule.FormatLegality, expected);
+        }
+
+        [Test]
+        public void UnresolvedCardIsAnError()
+        {
+            Swap("Mystery Card", 1, "Artifact", "");
+            _cards.Remove(_deck.Mainboard.Last().LookupKey);
+            AssertSingleError(ValidationRule.UnresolvedCard, "Mystery Card could not be found");
+        }
+
+        [Test]
+        public void ColorChoosingCommanderAllowsOneExtraColor()
+        {
+            _cards.Values.First().OracleText = "If Marwyn is your commander, choose a color before the game begins.";
+            Swap("Shock", 1, "Instant", "R");
+            Assert.That(Validate().IsValid, Is.True);
+
+            Swap("Opt", 1, "Instant", "U");
+            Assert.That(Validate().IsValid, Is.False);
+        }
+
+        [Test]
+        public void RulebreakerTurnsColorIdentityErrorsIntoWarnings()
+        {
+            _cards.Values.First().OracleText =
+                "Rulebreaker — A deck with this commander can have Angel cards of any color identity and any basic land cards.";
+            Swap("Serra Angel", 1, "Creature — Angel", "W");
+
+            var report = Validate();
+            Assert.That(report.IsValid, Is.True);
+            Assert.That(report.Warnings.Single().Rule, Is.EqualTo(ValidationRule.ColorIdentity));
+        }
+
+        [Test]
+        public void NoMaximumDeckSizeOnlyLiftsTheUpperLimit()
+        {
+            _cards.Values.First().OracleText = "Rulebreaker — A deck with this commander has no maximum deck size.";
+            _deck.Mainboard[0].Quantity = 250;
+            Assert.That(Validate().IsValid, Is.True);
+
+            _deck.Mainboard[0].Quantity = 50;
+            Assert.That(Validate().IsValid, Is.False);
+        }
+
+        private ValidationReport Validate() => CommanderValidator.Validate(_deck, _cards);
+
+        private void AssertSingleError(ValidationRule rule, string expectedText)
+        {
+            var report = Validate();
+            Assert.That(report.IsValid, Is.False);
+            var error = report.Errors.Single();
+            Assert.That(error.Rule, Is.EqualTo(rule));
+            Assert.That(error.Message, Does.Contain(expectedText));
+        }
+
+        private void AddCommander(string name, string typeLine, string identity, string oracleText = "") =>
+            Add(_deck.Commanders, name, 1, typeLine, identity, oracleText, "commander");
+
+        private CardDefinition AddCard(string name, int quantity, string typeLine, string identity,
+            string oracleText = "", string printing = "1") =>
+            Add(_deck.Mainboard, name, quantity, typeLine, identity, oracleText, printing);
+
+        /// <summary>Adds cards and removes as many Forests, so that the deck stays at 100.</summary>
+        private CardDefinition Swap(string name, int quantity, string typeLine, string identity,
+            string oracleText = "", string printing = "1")
+        {
+            _deck.Mainboard[0].Quantity -= quantity;
+            return AddCard(name, quantity, typeLine, identity, oracleText, printing);
+        }
+
+        private CardDefinition Add(List<CardEntry> list, string name, int quantity, string typeLine, string identity,
+            string oracleText, string printing)
+        {
+            var entry = new CardEntry
+            {
+                Name = name, Quantity = quantity, SetCode = "tst", CollectorNumber = name + printing
+            };
+            var card = new CardDefinition
+            {
+                Name = name,
+                OracleId = "oracle-" + name,
+                TypeLine = typeLine,
+                OracleText = oracleText,
+                ColorIdentity = identity.Select(c => c.ToString()).ToArray(),
+                Legalities = Legality("legal")
+            };
+            list.Add(entry);
+            _cards[entry.LookupKey] = card;
+            return card;
+        }
+
+        private static Dictionary<string, string> Legality(string status) =>
+            new Dictionary<string, string> { ["commander"] = status };
+    }
+}

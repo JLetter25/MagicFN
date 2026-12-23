@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+
+namespace Commander.Core.State
+{
+    public static class CounterType
+    {
+        public const string PlusOnePlusOne = "+1/+1";
+        public const string MinusOneMinusOne = "-1/-1";
+        public const string Loyalty = "loyalty";
+
+        /// <summary>For battles.</summary>
+        public const string Defense = "defense";
+
+        /// <summary>For Sagas.</summary>
+        public const string Lore = "lore";
+    }
+
+    /// <summary>One physical card or token in a game. Two copies of the same card are two instances.</summary>
+    /// <remarks>
+    /// <see cref="InstanceId"/> stays the same for the whole game, because commander tax and commander
+    /// damage follow the card between zones. By the rules a card that changes zones becomes a new object,
+    /// so anything that must notice this, such as targets, should also compare <see cref="ZoneChangeCount"/>.
+    /// </remarks>
+    public sealed class CardInstance
+    {
+        private readonly GameState _state;
+        private readonly Dictionary<string, int> _counters = new Dictionary<string, int>();
+        private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<object> _usedThisTurn = new HashSet<object>();
+        private Characteristics _effective;
+        private int _effectiveVersion = -1;
+        private ZoneType _zone;
+        private int _controllerId;
+        private bool _isTapped;
+        private int _currentFaceIndex;
+        private int? _attachedToId;
+
+        internal CardInstance(GameState state, int instanceId, CardDefinition definition, int ownerId, bool isCommander, bool isToken)
+        {
+            _state = state;
+            InstanceId = instanceId;
+            Definition = definition;
+            OwnerId = ownerId;
+            _controllerId = ownerId;
+            IsCommander = isCommander;
+            IsToken = isToken;
+        }
+
+        public int InstanceId { get; }
+        public CardDefinition Definition { get; }
+        public int OwnerId { get; }
+        public bool IsCommander { get; }
+        public bool IsToken { get; }
+
+        // Everything that can change what permanents look like tells the game about it.
+        public int ControllerId { get => _controllerId; internal set => Change(ref _controllerId, value); }
+        public ZoneType Zone { get => _zone; internal set => Change(ref _zone, value); }
+        public bool IsTapped { get => _isTapped; internal set => Change(ref _isTapped, value); }
+        public int CurrentFaceIndex { get => _currentFaceIndex; internal set => Change(ref _currentFaceIndex, value); }
+
+        /// <summary>For Auras and Equipment: the permanent it is attached to.</summary>
+        public int? AttachedToId { get => _attachedToId; internal set => Change(ref _attachedToId, value); }
+
+        public int ZoneChangeCount { get; internal set; }
+
+        /// <summary>True once the owner has lost, or a token has ceased to exist. The card is then in no zone at all.</summary>
+        public bool HasLeftGame { get; internal set; }
+
+        /// <summary>True until the controller starts a turn with this permanent. It only restricts creatures.</summary>
+        public bool SummoningSickness { get; internal set; }
+        public int DamageMarked { get; internal set; }
+
+        /// <summary>For battles: the player who defends it.</summary>
+        public int? ProtectorId { get; internal set; }
+
+        /// <summary>The creature half of an adventurer card may be cast from exile after the adventure.</summary>
+        public bool IsOnAdventure { get; internal set; }
+        public IReadOnlyDictionary<string, int> Counters => _counters;
+
+        /// <summary>
+        /// Set when a commander reaches the graveyard or exile, and cleared once its owner has decided
+        /// whether to move it to the command zone.
+        /// </summary>
+        internal bool AwaitsCommandZoneChoice { get; set; }
+
+        /// <summary>Who controls the permanent when no effect says otherwise.</summary>
+        internal int BaseControllerId { get; set; }
+
+        /// <summary>Effects apply in the order in which they started: here, entered or were attached.</summary>
+        internal int Timestamp { get; set; }
+
+        /// <summary>Any damage from a source with deathtouch is lethal.</summary>
+        internal bool HasDeathtouchDamage { get; set; }
+
+        /// <summary>The X that was chosen for it as a spell. It counts for the mana value while on the stack.</summary>
+        internal int SpellX { get; set; }
+
+        /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
+        internal string CastingOption { get; set; }
+        internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
+
+        /// <summary>The printed characteristics of the face that is currently up.</summary>
+        public CardCharacteristics Face => GetFace(CurrentFaceIndex);
+
+        /// <summary>What the card looks like now, with all effects applied.</summary>
+        public Characteristics Effective
+        {
+            get
+            {
+                if (Zone == ZoneType.Battlefield && !HasLeftGame) _state.RefreshBattlefield();
+                if (_effective == null || (_effectiveVersion != _state.Version && (Zone != ZoneType.Battlefield || HasLeftGame)))
+                {
+                    LayerSystem.CalculateAlone(this, _state);
+                }
+                return _effective;
+            }
+        }
+
+        public string Name => Face.Name;
+        public int Power => Effective.Power;
+        public int Toughness => Effective.Toughness;
+        public int Loyalty => GetCounters(CounterType.Loyalty);
+        public int Defense => GetCounters(CounterType.Defense);
+        public bool IsCreature => Effective.HasType("Creature");
+        public bool IsPlaneswalker => Effective.HasType("Planeswalker");
+        public bool IsBattle => Effective.HasType("Battle");
+        public bool IsAura => Effective.HasType("Aura");
+        public bool IsEquipment => Effective.HasType("Equipment");
+
+        public int ManaValue
+        {
+            get
+            {
+                // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
+                if (Definition.Layout == "split" && Zone != ZoneType.Stack) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
+                var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
+                return ValueOf(face) + (Zone == ZoneType.Stack ? SpellX * (face.ManaCost?.XCount ?? 0) : 0);
+            }
+        }
+
+        private static int ValueOf(CardCharacteristics face) => face.ManaCost?.ManaValue ?? 0;
+
+        /// <summary>
+        /// Faces the owner may choose between when playing the card. One more than the last face stands for both
+        /// halves of a split card with fuse.
+        /// </summary>
+        public IEnumerable<int> PlayableFaces
+        {
+            get
+            {
+                if (IsOnAdventure) return new[] { 0 };
+                switch (Definition.Layout)
+                {
+                    case "modal_dfc":
+                    case "adventure":
+                    case "split":
+                        // A half with aftermath can only be cast from the graveyard.
+                        return Enumerable.Range(0, Definition.CardFaces.Length + (CardCharacteristics.CanFuse(Definition) ? 1 : 0))
+                            .Where(i => i >= Definition.CardFaces.Length || !Definition.CardFaces[i].OracleText.StartsWith("Aftermath", StringComparison.Ordinal));
+                    default:
+                        return new[] { 0 };
+                }
+            }
+        }
+
+        public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
+
+        public int GetCounters(string type) => _counters.TryGetValue(type, out var count) ? count : 0;
+
+        /// <summary>True when the card has the ability itself or was given it.</summary>
+        public bool HasKeyword(string keyword) => Effective.HasKeyword(keyword);
+
+        /// <summary>Checks abilities such as "protection from red" against the colors and types of another card.</summary>
+        /// <param name="prefix">For example <see cref="Keyword.ProtectionFrom"/>.</param>
+        /// <param name="source">What may have the quality.</param>
+        internal bool HasQualityKeyword(string prefix, CardInstance source) => Effective.Keywords.Any(k =>
+            k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(prefix.Length), source, ControllerId));
+
+        public bool IsProtectedFrom(CardInstance source) => HasQualityKeyword(Keyword.ProtectionFrom, source);
+
+        /// <summary>A permanent's {T} abilities and attacks need it to be rested, unless it is not a creature or has haste.</summary>
+        internal bool IsHeldBySummoningSickness => SummoningSickness && IsCreature && !HasKeyword(Keyword.Haste);
+
+        internal void GrantKeyword(string keyword)
+        {
+            _grantedKeywords.Add(keyword);
+            _state.Touch();
+        }
+
+        internal void AddCounters(string type, int amount)
+        {
+            var count = GetCounters(type) + amount;
+            if (count > 0) _counters[type] = count;
+            else _counters.Remove(type);
+            _state.Touch();
+        }
+
+        /// <summary>Remembers something that is limited to once per turn.</summary>
+        /// <returns>False when it had already been used.</returns>
+        internal bool UseOncePerTurn(object what) => _usedThisTurn.Add(what);
+        internal bool WasUsedThisTurn(object what) => _usedThisTurn.Contains(what);
+        internal void ForgetUses() => _usedThisTurn.Clear();
+
+        internal void SetEffective(Characteristics characteristics, int version)
+        {
+            _effective = characteristics;
+            _effectiveVersion = version;
+        }
+
+        /// <summary>Forgets everything that does not follow a card into another zone.</summary>
+        internal void ResetForZoneChange()
+        {
+            ControllerId = OwnerId;
+            IsTapped = false;
+            SummoningSickness = false;
+            DamageMarked = 0;
+            HasDeathtouchDamage = false;
+            CurrentFaceIndex = 0;
+            AttachedToId = null;
+            ProtectorId = null;
+            IsOnAdventure = false;
+            AwaitsCommandZoneChoice = false;
+            SpellX = 0;
+            CastingOption = null;
+            _counters.Clear();
+            _grantedKeywords.Clear();
+            _usedThisTurn.Clear();
+            _state.Touch();
+        }
+
+        private void Change<T>(ref T field, T value)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value)) return;
+            field = value;
+            _state.Touch();
+        }
+
+        public override string ToString() => $"{Name} (#{InstanceId})";
+    }
+}

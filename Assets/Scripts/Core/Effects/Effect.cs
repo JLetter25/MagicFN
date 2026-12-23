@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Engine;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>
+    /// One building block of what a card does. Effects are immutable data, so one instance is shared by every
+    /// copy of a card.
+    /// </summary>
+    /// <remarks>
+    /// Run is an iterator so that an effect can stop in the middle to ask a player something: it yields the
+    /// question, and reads the answer from it when the engine continues.
+    /// </remarks>
+    public abstract class Effect
+    {
+        public abstract IEnumerable<ChoiceRequest> Run(EffectContext context);
+    }
+
+    /// <summary>An effect that never has to ask anything.</summary>
+    public abstract class SimpleEffect : Effect
+    {
+        protected abstract void Apply(EffectContext context);
+
+        public sealed override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            Apply(context);
+            yield break;
+        }
+    }
+
+    /// <summary>Several effects, one after the other.</summary>
+    public sealed class Sequence : Effect
+    {
+        public Sequence(params Effect[] steps)
+        {
+            Steps = steps;
+        }
+
+        public IReadOnlyList<Effect> Steps { get; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Steps.SelectMany(step => step.Run(context));
+    }
+
+    /// <summary>For "if ..., do this" and "... instead".</summary>
+    public sealed class Conditional : Effect
+    {
+        private readonly Condition _condition;
+        private readonly Effect _then;
+        private readonly Effect _otherwise;
+
+        public Conditional(Condition condition, Effect then, Effect otherwise = null)
+        {
+            _condition = condition;
+            _then = then;
+            _otherwise = otherwise;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context) =>
+            (_condition.IsMet(context) ? _then : _otherwise)?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
+    }
+
+    /// <summary>"You may ..." and "You may pay ... If you do, ...".</summary>
+    public sealed class OptionalMay : Effect
+    {
+        private readonly string _question;
+        private readonly Effect _effect;
+
+        public OptionalMay(string question, Effect effect)
+        {
+            _question = question;
+            _effect = effect;
+        }
+
+        /// <summary>Who decides. Usually the controller.</summary>
+        public PlayerSet Who { get; internal set; } = PlayerSet.You;
+
+        /// <summary>What it costs to say yes, or null.</summary>
+        public Cost Cost { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var question = _question.Replace("~", context.Source.Name);
+            foreach (var player in Who.Find(context))
+            {
+                if (Cost != null)
+                {
+                    var payment = new Outcome();
+                    foreach (var request in context.Game.Pay(player.PlayerId, Cost, question, context.Source, payment)) yield return request;
+                    if (!payment.IsSuccess) continue;
+                }
+                else
+                {
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
+                    yield return ask;
+                    if (!ask.IsYes) continue;
+                }
+                context.DecidingPlayerId = player.PlayerId;
+                foreach (var request in _effect.Run(context)) yield return request;
+            }
+        }
+    }
+
+    /// <summary>"... unless that player pays ...": the effect happens when they do not.</summary>
+    public sealed class UnlessPays : Effect
+    {
+        private readonly PlayerSet _who;
+        private readonly Cost _cost;
+        private readonly Effect _otherwise;
+
+        public UnlessPays(PlayerSet who, Cost cost, Effect otherwise)
+        {
+            _who = who;
+            _cost = cost;
+            _otherwise = otherwise;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var payment = new Outcome();
+            foreach (var player in _who.Find(context))
+            {
+                foreach (var request in context.Game.Pay(player.PlayerId, _cost, $"Pay {_cost.Text}?", context.Source, payment)) yield return request;
+            }
+            if (payment.IsSuccess) yield break;
+            foreach (var request in _otherwise.Run(context)) yield return request;
+        }
+    }
+
+    /// <summary>
+    /// "Choose one" while the effect happens. Modes that are chosen when a spell is cast, as on Charms, are
+    /// <see cref="Ability.Modes"/> instead, because they decide the targets.
+    /// </summary>
+    public sealed class ModalChoice : Effect
+    {
+        private readonly PlayerSet _who;
+        private readonly (string Text, Effect Effect)[] _modes;
+
+        public ModalChoice(PlayerSet who, params (string Text, Effect Effect)[] modes)
+        {
+            _who = who;
+            _modes = modes;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var player in _who.Find(context))
+            {
+                var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: choose one.",
+                    _modes.Select((m, i) => new ChoiceOption(m.Text, value: i)), context.Source.InstanceId);
+                yield return ask;
+                foreach (var request in _modes[ask.Value].Effect.Run(context)) yield return request;
+            }
+        }
+    }
+
+    /// <summary>Tells the caller of an iterator how it went, because iterators cannot return a value.</summary>
+    public sealed class Outcome
+    {
+        public bool IsSuccess { get; set; }
+    }
+
+    /// <summary>
+    /// Carries out the abilities that cards are made of (<see cref="Ability"/>). This is what the engine uses
+    /// unless it is given another resolver.
+    /// </summary>
+    public sealed class CardEffectResolver : IEffectResolver
+    {
+        public IEnumerable<ChoiceRequest> Resolve(StackItem item, IGameEffects game)
+        {
+            if (item.Ability == null) yield break;
+
+            // Each chosen mode sees only its own targets.
+            var start = 0;
+            foreach (var mode in item.Modes.Select(index => item.Ability.Modes[index]))
+            {
+                var context = new EffectContext(game, item, item.LegalTargets.Skip(start).Take(mode.Targets.Count).ToList());
+                start += mode.Targets.Count;
+                foreach (var request in mode.Effect.Run(context)) yield return request;
+            }
+        }
+    }
+}

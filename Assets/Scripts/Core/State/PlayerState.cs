@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+
+namespace Commander.Core.State
+{
+    public sealed class PlayerState
+    {
+        public const int StartingLife = 40;
+        public const int MaximumHandSize = 7;
+
+        private readonly Dictionary<ZoneType, List<CardInstance>> _zones = new Dictionary<ZoneType, List<CardInstance>>();
+        private readonly Dictionary<int, int> _commanderTax = new Dictionary<int, int>();
+        private readonly Dictionary<int, int> _commanderDamage = new Dictionary<int, int>();
+
+        internal PlayerState(int playerId, string name)
+        {
+            PlayerId = playerId;
+            Name = name;
+            foreach (ZoneType zone in Enum.GetValues(typeof(ZoneType)))
+            {
+                if (zone != ZoneType.Stack) _zones[zone] = new List<CardInstance>();
+            }
+        }
+
+        /// <summary>The seat number, starting at 0. Turn order follows it.</summary>
+        public int PlayerId { get; }
+        public string Name { get; }
+
+        public int Life { get; internal set; } = StartingLife;
+        public int PoisonCounters { get; internal set; }
+        public int LandsPlayedThisTurn { get; internal set; }
+
+        /// <summary>One in the player's own turn, plus what their permanents allow.</summary>
+        public int LandPlaysRemaining => Game.ActivePlayerId != PlayerId ? 0
+            : Math.Max(0, 1 + Game.FindStatics(this, s => s.ExtraLandPlays > 0).Sum(s => s.ExtraLandPlays) - LandsPlayedThisTurn);
+
+        /// <summary>For "You have no maximum hand size."</summary>
+        public bool HasNoMaximumHandSize => Game.FindStatics(this, s => s.RemovesMaximumHandSize).Any();
+        public ManaPool ManaPool { get; } = new ManaPool();
+        public bool AttemptedDrawFromEmptyLibrary { get; internal set; }
+        public bool HasLost { get; internal set; }
+
+        /// <summary>Extra generic mana to cast each of this player's commanders from the command zone.</summary>
+        public IReadOnlyDictionary<int, int> CommanderTaxByCardId => _commanderTax;
+
+        /// <summary>Combat damage dealt to this player by each commander, never added up across commanders.</summary>
+        public IReadOnlyDictionary<int, int> CommanderDamageReceivedByCardId => _commanderDamage;
+
+        /// <summary>The first card is the top of the library.</summary>
+        public IReadOnlyList<CardInstance> Library => _zones[ZoneType.Library];
+        public IReadOnlyList<CardInstance> Hand => _zones[ZoneType.Hand];
+
+        /// <summary>The permanents this player controls, whoever owns them.</summary>
+        public IReadOnlyList<CardInstance> Battlefield => _zones[ZoneType.Battlefield];
+        public IReadOnlyList<CardInstance> Graveyard => _zones[ZoneType.Graveyard];
+        public IReadOnlyList<CardInstance> Exile => _zones[ZoneType.Exile];
+        public IReadOnlyList<CardInstance> CommandZone => _zones[ZoneType.Command];
+
+        public int MulligansTaken { get; internal set; }
+        public bool HasKeptHand { get; internal set; }
+
+        /// <summary>Colors in the combined color identity of this player's commanders.</summary>
+        public IReadOnlyCollection<string> CommanderColorIdentity { get; internal set; } = Array.Empty<string>();
+
+        internal GameState Game { get; set; }
+        internal bool HasDecidedMulligan { get; set; }
+        internal int CardsToPutOnBottom { get; set; }
+        internal bool HasPassedPriority { get; set; }
+
+        /// <summary>The stack is shared by all players, so it is not available here.</summary>
+        public IReadOnlyList<CardInstance> GetZone(ZoneType zone) => _zones[zone];
+
+        internal List<CardInstance> MutableZone(ZoneType zone) => _zones[zone];
+
+        internal void AddCommanderTax(int cardId, int amount) =>
+            _commanderTax[cardId] = (_commanderTax.TryGetValue(cardId, out var tax) ? tax : 0) + amount;
+
+        internal void AddCommanderDamage(int cardId, int amount) =>
+            _commanderDamage[cardId] = (_commanderDamage.TryGetValue(cardId, out var damage) ? damage : 0) + amount;
+
+        public override string ToString() => Name;
+    }
+}

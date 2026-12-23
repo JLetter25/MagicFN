@@ -1,0 +1,507 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Cards
+{
+    // Keywords, static abilities, how permanents enter, what spells cost, and mana abilities.
+    internal sealed partial class OracleParser
+    {
+        // ---------------------------------------------------------------- Keyword lines
+
+        /// <summary>
+        /// A line that is a list of keywords. If the engine knows only some of them, it uses those and reports the
+        /// others.
+        /// </summary>
+        private bool TryKeywordLine(string line, string original)
+        {
+            var parts = Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
+            if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' ]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?—.+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
+
+            var unknown = parts.Where(part => !TryAddKeyword(part.Trim())).ToList();
+            if (unknown.Count == 0) _behavior.ImplementedLines.Add(original);
+            else if (unknown.Count == parts.Length) _behavior.UnimplementedLines.Add(original);
+            else
+            {
+                _behavior.ImplementedLines.Add(string.Join(", ", parts.Except(unknown)));
+                _behavior.UnimplementedLines.Add(string.Join(", ", unknown));
+            }
+            return true;
+        }
+
+        private bool TryAddKeyword(string text)
+        {
+            var keywords = ParseKeyword(text);
+            if (keywords != null)
+            {
+                _behavior.Keywords.AddRange(keywords);
+                return true;
+            }
+            // These only matter when a deck is built, or are handled elsewhere.
+            if (Regex.IsMatch(text, "^(?:partner|friends forever|choose a background|doctor's companion|devoid|fuse)$", Options))
+            {
+                if (Keyword.Is(text, "devoid")) _behavior.Keywords.Add("Devoid");
+                return true;
+            }
+
+            var match = Regex.Match(text, "^enchant (?<what>.+)$", Options);
+            if (match.Success)
+            {
+                var filter = ParsePermanents(match.Groups["what"].Value);
+                if (filter != null) _behavior.Enchant = new TargetSpec("something to enchant", filter);
+                return filter != null;
+            }
+            match = Regex.Match(text, $"^equip(?: (?<cost>{Mana})|—(?<cost>.+?)\\.?)$", Options);
+            if (match.Success) return TryEquip(match.Groups["cost"].Value, TargetSpec.YourCreature, text);
+            match = Regex.Match(text, $"^equip (?<what>[a-z ]+?) (?<cost>{Mana})$", Options);
+            if (match.Success)
+            {
+                var filter = ParsePermanents(match.Groups["what"].Value);
+                if (filter == null) return false;
+                filter.Side = Side.You;
+                return TryEquip(match.Groups["cost"].Value, new TargetSpec($"target {match.Groups["what"].Value} you control", filter), text);
+            }
+            match = Regex.Match(text, $"^(?<what>[a-z ]*?)cycling(?: (?<cost>{Mana})|—(?<cost>.+?)\\.?)$", Options);
+            if (match.Success) return TryCycling(match.Groups["what"].Value, match.Groups["cost"].Value, text);
+            match = Regex.Match(text, $"^kicker(?: (?<cost>{Mana})|—(?<cost>.+?)\\.?)$", Options);
+            if (match.Success)
+            {
+                var cost = ParseCost(match.Groups["cost"].Value);
+                if (cost == null || cost.HasX) return false;
+                _behavior.CastingOptions.Add(new CastingOption(Keyword.Kicker) { Extra = cost });
+                return true;
+            }
+            match = Regex.Match(text, $"^overload (?<cost>{Mana})$", Options);
+            if (match.Success) return TryOverload(match.Groups["cost"].Value);
+            return TryTriggeredKeyword(text);
+        }
+
+        private bool TryEquip(string costText, TargetSpec target, string text)
+        {
+            var cost = ParseCost(costText);
+            if (cost == null) return false;
+            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, new AttachTo(CardSet.Source, CardSet.Target()), target)) { IsSorcerySpeed = true });
+            return true;
+        }
+
+        private bool TryCycling(string what, string costText, string text)
+        {
+            var cost = ParseCost(costText);
+            if (cost == null) return false;
+            cost.DiscardsSource = true;
+            Effect effect = new DrawCards(PlayerSet.You, 1);
+            if (what.Length > 0)
+            {
+                // "Forestcycling" is written as one word, "Basic landcycling" as two.
+                var noun = ParseNoun(what.Trim() + " card");
+                if (noun == null) return false;
+                effect = new SearchLibrary(noun.Filter, ZoneType.Hand);
+            }
+            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, effect)) { Zone = ZoneType.Hand });
+            return true;
+        }
+
+        /// <summary>Overload replaces "target" with "each". It comes after the line it changes.</summary>
+        private bool TryOverload(string cost)
+        {
+            if (_spellModes.Count != 1) return false;
+            _scope = new Scope();
+            var text = Regex.Replace(_spellModes[0].Text, @"\btarget\b", "each", Options);
+            var effect = ParseEffect(text);
+            if (effect == null || _scope.Targets.Count > 0) return false;
+            _behavior.CastingOptions.Add(new CastingOption("Overload") { InsteadOfMana = ManaCost.Parse(cost), Ability = new SpellAbility(text, new Mode(text, effect)) });
+            return true;
+        }
+
+        /// <summary>Keywords that are short for a triggered ability.</summary>
+        private bool TryTriggeredKeyword(string text)
+        {
+            var match = Regex.Match(text, @"^(?<name>prowess|extort|afterlife|annihilator|affinity for artifacts|undaunted)(?: (?<n>\d+))?$", Options);
+            if (!match.Success) return false;
+            var number = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 1;
+            void Add(TriggerCondition when, Effect effect) => _behavior.Triggers.Add(new TriggeredAbility(text, when, new Mode(text, effect)));
+            switch (match.Groups["name"].Value.ToLowerInvariant())
+            {
+                case "prowess":
+                    Add(new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, new CardFilter("noncreature spell") { NoneOf = new[] { "Creature" } }) { Player = Side.You },
+                        new ModifyStatsUntilEot(CardSet.Source, 1, 1));
+                    return true;
+                case "extort":
+                    Add(new TriggerCondition(TriggerType.CastSpell) { Player = Side.You }, new OptionalMay("Pay {W/B}?",
+                        new Sequence(new LoseLife(PlayerSet.Opponents, 1), new GainLife(PlayerSet.You, Amount.ThatMany))) { Cost = Cost.OfMana("{W/B}") });
+                    return true;
+                case "afterlife":
+                    Add(new TriggerCondition(TriggerType.Dies, TriggerSubject.Source), new CreateToken(Tokens.Creature("Spirit", 1, 1, new[] { "W", "B" }, "Flying"), number));
+                    return true;
+                case "annihilator":
+                    Add(new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Sacrifice(PlayerSet.TriggerPlayer, number, new CardFilter("permanent")));
+                    return true;
+                case "affinity for artifacts":
+                    _behavior.CostsLess = Amount.CountOf(new CardFilter("artifacts you control", "Artifact") { Side = Side.You });
+                    return true;
+                default:
+                    _behavior.CostsLess = ParseCount("opponent");
+                    return true;
+            }
+        }
+
+        // ---------------------------------------------------------------- Casting
+
+        /// <summary>Lines that change how or for how much the card itself is cast.</summary>
+        private bool TryCastingLine(string line)
+        {
+            if (Regex.IsMatch(line, @"^~ can't be countered(?: by spells or abilities)?\.$", Options))
+            {
+                _behavior.Keywords.Add(Keyword.CannotBeCountered);
+                return true;
+            }
+            if (Regex.IsMatch(line, @"^~ can be your commander\.$", Options)) return true;
+
+            var match = Regex.Match(line, @"^As an additional cost to cast ~, (?<cost>[^.]+)\.$", Options);
+            if (match.Success)
+            {
+                var cost = _behavior.AdditionalCost == null ? ParseCost(match.Groups["cost"].Value) : null;
+                if (cost == null || cost.HasX) return false;
+                _behavior.AdditionalCost = cost;
+                return true;
+            }
+            match = Regex.Match(line, @"^~ costs \{(?<n>\d+|X)\} less to cast(?: for each (?<each>[^.,]+)|, where X is (?<x>[^.]+)| if (?<if>[^.]+))\.$", Options);
+            if (match.Success)
+            {
+                Amount less = null;
+                if (match.Groups["each"].Success && match.Groups["n"].Value != "X") less = ParseCount(match.Groups["each"].Value)?.Times(int.Parse(match.Groups["n"].Value));
+                else if (match.Groups["x"].Success) less = ParseExpression(match.Groups["x"].Value);
+                else if (match.Groups["if"].Success && match.Groups["n"].Value != "X" && ParseCondition(match.Groups["if"].Value) is Condition condition)
+                {
+                    var number = int.Parse(match.Groups["n"].Value);
+                    less = new Amount(line, c => condition.IsMet(c) ? number : 0);
+                }
+                if (less == null) return false;
+                var before = _behavior.CostsLess;
+                _behavior.CostsLess = before == null ? less : new Amount(line, c => before.Evaluate(c) + less.Evaluate(c));
+                return true;
+            }
+            match = Regex.Match(line, @"^(?:If (?<if>[^,]+), )?you may (?<cost>.+?) rather than pay ~'s mana cost\.$", Options);
+            if (match.Success)
+            {
+                var isFree = match.Groups["cost"].Value == "cast ~ without paying its mana cost";
+                var condition = match.Groups["if"].Success ? ParseCondition(match.Groups["if"].Value) : null;
+                var cost = isFree ? new Cost() : ParseCost(match.Groups["cost"].Value);
+                if (cost == null || (match.Groups["if"].Success && condition == null)) return false;
+                _behavior.CastingOptions.Add(new CastingOption("Alternative cost") { InsteadOfMana = cost.Mana, IsWithoutMana = cost.Mana == null, Extra = WithoutMana(cost), Condition = condition });
+                return true;
+            }
+            match = Regex.Match(line, @"^If (?<if>[^,]+), you may cast ~ without paying its mana cost\.$", Options);
+            if (match.Success && ParseCondition(match.Groups["if"].Value) is Condition free)
+            {
+                _behavior.CastingOptions.Add(new CastingOption("Without paying its mana cost") { IsWithoutMana = true, Condition = free });
+                return true;
+            }
+            return false;
+        }
+
+        private static Cost WithoutMana(Cost cost)
+        {
+            cost.Mana = null;
+            return cost.Text.Length == 0 ? null : cost;
+        }
+
+        // ---------------------------------------------------------------- Entering
+
+        private bool TryEntersLine(string line)
+        {
+            var match = Regex.Match(line, @"^~ enters tapped(?: unless (?<unless>[^.]+))?\.$", Options);
+            if (match.Success)
+            {
+                var condition = match.Groups["unless"].Success ? ParseCondition(match.Groups["unless"].Value) : null;
+                if (_behavior.Enters != null || (match.Groups["unless"].Success && condition == null)) return false;
+                _behavior.Enters = new EntersRule { IsTapped = true, UntappedIf = condition };
+                return true;
+            }
+            match = Regex.Match(line, @"^As ~ enters, you may pay (?<life>\d+) life\. If you don't, it enters tapped\.$", Options);
+            if (match.Success)
+            {
+                if (_behavior.Enters != null) return false;
+                _behavior.Enters = new EntersRule { IsTapped = true, LifeToEnterUntapped = int.Parse(match.Groups["life"].Value) };
+                return true;
+            }
+            match = Regex.Match(line, $@"^~ enters with (?<n>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it(?: for each (?<each>[^.]+)|, where X is (?<x>[^.]+))?\.$", Options);
+            if (!match.Success || _behavior.Enters?.CounterType != null) return false;
+            if (match.Groups["x"].Success) _scope.X = ParseExpression(match.Groups["x"].Value);
+            if (match.Groups["each"].Success) _scope.Factor = ParseCount(match.Groups["each"].Value);
+            if ((match.Groups["x"].Success && _scope.X == null) || (match.Groups["each"].Success && _scope.Factor == null)) return false;
+            var count = ParseNumber(match.Groups["n"].Value);
+            if (count == null || (_scope.UsesX && _scope.X == null && !_hasX)) return false;
+            _behavior.Enters = _behavior.Enters ?? new EntersRule();
+            _behavior.Enters.CounterType = match.Groups["type"].Value;
+            _behavior.Enters.CounterCount = count;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- Static abilities
+
+        private static readonly Regex AsLongAs1 = new Regex(@"^As long as (?<if>[^,]+), (?<rest>.+)$", Options);
+        private static readonly Regex AsLongAs2 = new Regex(@"^(?<rest>[^""]+) as long as (?<if>[^,""]+)\.$", Options);
+
+        private bool TryStatic(string line)
+        {
+            var match = AsLongAs1.Match(line);
+            if (!match.Success) match = AsLongAs2.Match(line);
+            Condition condition = null;
+            var text = line;
+            if (match.Success)
+            {
+                condition = ParseCondition(match.Groups["if"].Value);
+                if (condition == null) return false;
+                text = match.Groups["rest"].Value.TrimEnd('.') + ".";
+                text = Regex.Replace(text, "^it ", "~ ", Options);
+            }
+            if (condition == null && TryRuleChange(line)) return true;
+
+            var ability = ParseModification(text.TrimEnd('.'), line);
+            if (ability == null) return false;
+            ability.Condition = condition;
+            _behavior.Statics.Add(ability);
+            return true;
+        }
+
+        /// <summary>"Creatures you control get +1/+1 and have flying" and the like.</summary>
+        private StaticAbility ParseModification(string text, string line)
+        {
+            var ability = new StaticAbility(line);
+            var change = new Modification();
+            bool SetSubject(string who)
+            {
+                var (subject, cards) = ParseSubject(who);
+                (ability.AppliesTo, ability.Cards, ability.Change) = (subject, cards, change);
+                return subject != TriggerSubject.Anything;
+            }
+
+            var match = Regex.Match(text, @"^(?<who>.+?) gets? (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X))(?: for each (?<each>[^,.]+?)|, where X is (?<x>[^,.]+))?(?: and (?:has|have) (?<keywords>[^""]+))?$", Options);
+            if (match.Success)
+            {
+                if (match.Groups["each"].Success && (_scope.Factor = ParseCount(match.Groups["each"].Value)) == null) return null;
+                if (match.Groups["x"].Success && (_scope.X = ParseExpression(match.Groups["x"].Value)) == null) return null;
+                change.Power = ParseBonus(match.Groups["p"].Value);
+                change.Toughness = ParseBonus(match.Groups["t"].Value);
+                if (_scope.UsesX && _scope.X == null) return null;
+                if (match.Groups["keywords"].Success)
+                {
+                    var keywords = ParseKeywords(match.Groups["keywords"].Value);
+                    if (keywords == null) return null;
+                    change.Keywords = keywords;
+                }
+                return SetSubject(match.Groups["who"].Value) ? ability : null;
+            }
+
+            match = Regex.Match(text, @"^(?<who>.+?) (?:has|have) base power and toughness (?<p>\d+)/(?<t>\d+)$", Options);
+            if (match.Success)
+            {
+                change.SetPower = int.Parse(match.Groups["p"].Value);
+                change.SetToughness = int.Parse(match.Groups["t"].Value);
+                return SetSubject(match.Groups["who"].Value) ? ability : null;
+            }
+
+            match = Regex.Match(text, @"^(?<who>.+?) (?:has|have) ""(?<quoted>.+)""$", Options);
+            if (match.Success)
+            {
+                change.Abilities = ParseQuoted(match.Groups["quoted"].Value);
+                return change.Abilities != null && SetSubject(match.Groups["who"].Value) ? ability : null;
+            }
+
+            match = Regex.Match(text, @"^(?<who>.+?) (?:has|have) (?<keywords>[^""]+)$", Options);
+            if (match.Success)
+            {
+                var keywords = ParseKeywords(match.Groups["keywords"].Value);
+                if (keywords == null) return null;
+                change.Keywords = keywords;
+                return SetSubject(match.Groups["who"].Value) ? ability : null;
+            }
+
+            match = Regex.Match(text, @"^(?<who>.+?) (?<what>can't attack or block|can't attack|can't block and can't be blocked|can't block|can't be blocked|attacks? each combat if able|loses? all abilities|(?:doesn't|don't) untap during (?:your|its controller's|their controllers') untap steps?)$", Options);
+            if (!match.Success) return null;
+            switch (Regex.Replace(match.Groups["what"].Value.ToLowerInvariant(), "^(?:attacks|loses|doesn't|don't) ", ""))
+            {
+                case "can't attack or block": change.Keywords = new[] { Keyword.CannotAttack, Keyword.CannotBlock }; break;
+                case "can't attack": change.Keywords = new[] { Keyword.CannotAttack }; break;
+                case "can't block and can't be blocked": change.Keywords = new[] { Keyword.CannotBlock, Keyword.CannotBeBlocked }; break;
+                case "can't block": change.Keywords = new[] { Keyword.CannotBlock }; break;
+                case "can't be blocked": change.Keywords = new[] { Keyword.CannotBeBlocked }; break;
+                case "each combat if able":
+                case "attack each combat if able": change.Keywords = new[] { Keyword.MustAttack }; break;
+                case "all abilities":
+                case "lose all abilities": change.RemovesAbilities = true; break;
+                default: change.Keywords = new[] { Keyword.DoesNotUntap }; break;
+            }
+            return SetSubject(match.Groups["who"].Value) ? ability : null;
+        }
+
+        /// <summary>Static abilities that change the rules or costs, and not what permanents look like.</summary>
+        private bool TryRuleChange(string line)
+        {
+            bool Add(StaticAbility ability)
+            {
+                _behavior.Statics.Add(ability);
+                return true;
+            }
+
+            if (Regex.IsMatch(line, @"^You have no maximum hand size\.$", Options)) return Add(new StaticAbility(line) { RemovesMaximumHandSize = true });
+            if (Regex.IsMatch(line, @"^You control enchanted creature\.$", Options)) return Add(new StaticAbility(line) { GrantsControl = true });
+
+            var match = Regex.Match(line, @"^Each land is an? (?<type>Plains|Island|Swamp|Mountain|Forest) in addition to its other land types\.$", Options);
+            if (match.Success)
+            {
+                var type = match.Groups["type"].Value;
+                var mana = new CardBehavior();
+                mana.ManaOptions.Add(new ManaOption((ManaType)Array.IndexOf(BasicLandTypes, type)));
+                return Add(new StaticAbility(line)
+                {
+                    AppliesTo = TriggerSubject.Matching,
+                    Cards = new CardFilter("lands", "Land"),
+                    Change = new Modification { AddTypes = new[] { type }, Abilities = mana }
+                });
+            }
+
+            match = Regex.Match(line, @"^You may play (?<n>an|two) additional lands? on each of your turns\.$", Options);
+            if (match.Success) return Add(new StaticAbility(line) { ExtraLandPlays = ParseWord(match.Groups["n"].Value.ToLowerInvariant()) });
+
+            match = Regex.Match(line, @"^~'s (?:(?<both>power and toughness are each)|power is) equal to (?<what>[^.]+?)(?<more> and its toughness is equal to that number plus (?<plus>\d+))?\.$", Options);
+            if (match.Success)
+            {
+                var amount = ParseExpression(match.Groups["what"].Value);
+                if (amount == null) return false;
+                _behavior.Power = amount;
+                if (match.Groups["both"].Success) _behavior.Toughness = amount;
+                if (match.Groups["more"].Success) _behavior.Toughness = amount.Plus(int.Parse(match.Groups["plus"].Value));
+                return true;
+            }
+
+            match = Regex.Match(line, $@"^(?<spells>.+?)(?<who> you cast| your opponents cast|) cost (?<cost>{Mana}) (?<how>less|more) to cast\.$", Options);
+            if (match.Success)
+            {
+                var noun = ParseNoun(match.Groups["spells"].Value);
+                var cost = ManaCost.Parse(match.Groups["cost"].Value);
+                if (noun == null || !noun.IsSpell || !cost.IsSupported || cost.XCount > 0) return false;
+                var caster = match.Groups["who"].Value.Contains("you cast") ? Side.You : match.Groups["who"].Length > 0 ? Side.Opponent : Side.Any;
+                var isLess = match.Groups["how"].Value == "less";
+                return Add(new StaticAbility(line) { CostChange = new CostChange(noun.Filter, caster, isLess ? cost : null, isLess ? null : cost) });
+            }
+
+            match = Regex.Match(line, @"^(?<cards>.+?) enter tapped\.$", Options);
+            if (match.Success)
+            {
+                var filter = ParsePermanents(match.Groups["cards"].Value);
+                return filter != null && Add(new StaticAbility(line) { Replacement = new ReplacementEffect(ReplacementType.EntersTapped) { Cards = filter } });
+            }
+            var replacement = ParseReplacement(line);
+            return replacement != null && Add(new StaticAbility(line) { Replacement = replacement });
+        }
+
+        private ReplacementEffect ParseReplacement(string line)
+        {
+            if (Regex.IsMatch(line, @"^If you would gain life, you gain twice that much life instead\.$", Options)) return new ReplacementEffect(ReplacementType.GainLife) { Player = Side.You, Times = 2 };
+            var match = Regex.Match(line, @"^If you would gain life, you gain that much life plus (?<n>\d+) instead\.$", Options);
+            if (match.Success) return new ReplacementEffect(ReplacementType.GainLife) { Player = Side.You, Plus = int.Parse(match.Groups["n"].Value) };
+            if (Regex.IsMatch(line, @"^If you would draw a card, draw two cards instead\.$", Options)) return new ReplacementEffect(ReplacementType.Draw) { Player = Side.You, Times = 2 };
+            if (Regex.IsMatch(line, @"^If (?:an effect would create one or more tokens under your control, it creates twice that many of those tokens instead|one or more tokens would be created under your control, twice that many of those tokens are created instead)\.$", Options))
+            {
+                return new ReplacementEffect(ReplacementType.CreateTokens) { Player = Side.You, Times = 2 };
+            }
+            match = Regex.Match(line, @"^If one or more \+1/\+1 counters would be put on (?<what>.+? you control), (?:(?<twice>twice that many)|that many plus one) \+1/\+1 counters are put on (?:it|that creature|that permanent) instead\.$", Options);
+            if (match.Success)
+            {
+                var filter = ParsePermanents(Regex.Replace(match.Groups["what"].Value, "^an? ", "", Options));
+                return filter == null ? null : new ReplacementEffect(ReplacementType.PlaceCounters)
+                {
+                    Cards = filter, CounterType = CounterType.PlusOnePlusOne, Times = match.Groups["twice"].Success ? 2 : 1, Plus = match.Groups["twice"].Success ? 0 : 1
+                };
+            }
+            match = Regex.Match(line, @"^If a card (?:or token )?would be put into (?<whose>a|an opponent's|your) graveyard from anywhere, exile (?:it|that card) instead\.$", Options);
+            if (!match.Success) return null;
+            var whose = match.Groups["whose"].Value.ToLowerInvariant();
+            return new ReplacementEffect(ReplacementType.ExileInsteadOfGraveyard) { Player = whose == "a" ? Side.Any : whose == "your" ? Side.You : Side.Opponent };
+        }
+
+        // ---------------------------------------------------------------- Mana abilities
+
+        private static readonly Regex DamageAfterMana = new Regex(@"^~ deals (?<n>\d+) damage to you\.$", Options);
+        private static readonly Regex Spend = new Regex(@"^Spend this mana only to cast (?<what>.+)\.$", Options);
+        private static readonly Regex AddFor = new Regex(@"^Add (?<mana>\{[WUBRGC]\}) for each (?<each>.+)$", Options);
+        private static readonly Regex AddEqual = new Regex(@"^Add an amount of (?<mana>\{[WUBRGC]\}) equal to (?<what>.+)$", Options);
+
+        private bool TryManaAbility(Cost cost, string text, Condition condition)
+        {
+            // Everything these costs can do has a counterpart in ManaOption, except the following.
+            if (cost.DiscardCount > 0 || cost.RemovesCounterType != null || cost.SacrificeCount > 1 || cost.HasX) return false;
+
+            var sentences = SplitSentences(text).ToList();
+            var options = ParseManaChoices(sentences[0].TrimEnd('.'));
+            if (options == null) return false;
+
+            var damage = 0;
+            ManaRestriction restriction = null;
+            foreach (var sentence in sentences.Skip(1))
+            {
+                var harm = DamageAfterMana.Match(sentence);
+                var spend = Spend.Match(sentence);
+                if (harm.Success) damage = int.Parse(harm.Groups["n"].Value);
+                else if (!spend.Success || (restriction = ParseRestriction(spend.Groups["what"].Value)) == null) return false;
+            }
+            foreach (var option in options)
+            {
+                option.Cost = cost.Mana;
+                option.TapsSource = cost.TapsSource;
+                option.LifeCost = cost.Life;
+                option.SacrificesSource = cost.SacrificesSource;
+                option.Sacrifice = cost.Sacrifice;
+                option.DamageToController = damage;
+                option.Restriction = restriction;
+                option.Condition = condition;
+            }
+            _behavior.ManaOptions.AddRange(options);
+            return true;
+        }
+
+        private List<ManaOption> ParseManaChoices(string text)
+        {
+            var colors = new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+            switch (text.ToLowerInvariant())
+            {
+                case "add one mana of any color": return colors.Select(c => new ManaOption(c)).ToList();
+                case "add one mana of any color in your commander's color identity": return colors.Select(c => new ManaOption(c) { NeedsCommanderColor = true }).ToList();
+                case "add one mana of any color that a land an opponent controls could produce": return colors.Select(c => new ManaOption(c) { NeedsOpponentLandColor = true }).ToList();
+                case "add two mana of any one color": return colors.Select(c => new ManaOption(c, c)).ToList();
+                case "add three mana of any one color": return colors.Select(c => new ManaOption(c, c, c)).ToList();
+                case "add two mana in any combination of colors": return colors.SelectMany(a => colors.Where(b => b >= a).Select(b => new ManaOption(a, b))).ToList();
+            }
+            var each = AddFor.Match(text);
+            var equal = AddEqual.Match(text);
+            if (each.Success || equal.Success)
+            {
+                _scope.Mention(CardSet.Source);
+                var count = each.Success ? ParseCount(each.Groups["each"].Value) : ParseExpression(equal.Groups["what"].Value);
+                return count == null ? null : new List<ManaOption> { new ManaOption(ParseMana((each.Success ? each : equal).Groups["mana"].Value)) { CountOf = count } };
+            }
+            if (!Regex.IsMatch(text, $@"^Add {Mana}(?:(?:,| or|, or) {Mana})*$", Options)) return null;
+            var options = Regex.Matches(text, Mana, Options).Cast<Match>().Select(m => ParseMana(m.Value)).ToList();
+            return options.Any(o => o == null) ? null : options.Select(o => new ManaOption(o)).ToList();
+        }
+
+        /// <summary>For "creature spells" and "artifact spells or activate abilities of artifacts".</summary>
+        private static ManaRestriction ParseRestriction(string text)
+        {
+            var match = Regex.Match(text, @"^(?:an? )?(?<type>[a-z]+) spells?(?:(?: or|,) (?:to )?activate (?:an )?abilit(?:y|ies) of (?:an? )?(?<source>[a-z]+)s?)?$", Options);
+            if (!match.Success) return null;
+            var type = ParseType(match.Groups["type"].Value);
+            if (type == null) return null;
+            if (!match.Groups["source"].Success) return ManaRestriction.ToCast(type);
+            var source = ParseType(match.Groups["source"].Value.TrimEnd('s'));
+            return source == null ? null : new ManaRestriction("only for " + text, p => p.Spell?.HasType(type) == true || p.AbilitySource?.Effective.HasType(source) == true);
+        }
+    }
+}

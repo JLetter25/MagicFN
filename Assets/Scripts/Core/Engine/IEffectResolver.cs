@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    /// <summary>
+    /// Carries out what instants, sorceries and abilities do. <see cref="CardEffectResolver"/> does this for all
+    /// cards the engine knows; pass another implementation to <see cref="GameEngine"/> to replace it.
+    /// </summary>
+    public interface IEffectResolver
+    {
+        /// <summary>
+        /// Called while a spell or ability resolves. A spell is still on the stack at this point; it goes to
+        /// its owner's graveyard afterwards, unless the effect has moved it elsewhere.
+        /// </summary>
+        /// <returns>
+        /// Questions for the players. The engine asks each one before it requests the next, so an iterator can
+        /// read the answer right after "yield return".
+        /// </returns>
+        IEnumerable<ChoiceRequest> Resolve(StackItem item, IGameEffects game);
+    }
+
+    /// <summary>
+    /// The changes an effect can make. State-based actions are checked after the whole effect is done, and
+    /// abilities that trigger wait until then as well.
+    /// </summary>
+    public interface IGameEffects
+    {
+        GameState State { get; }
+
+        void DealDamage(int sourceCardId, GameTarget target, int amount);
+        void ChangeLife(int playerId, int change);
+        void DrawCards(int playerId, int count);
+        void Discard(int playerId, IReadOnlyList<int> cardIds);
+        void AddMana(int playerId, params ManaType[] mana);
+
+        /// <summary>A negative amount removes counters.</summary>
+        void AddCounters(int cardId, string counterType, int amount);
+
+        /// <summary>
+        /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is
+        /// until its owner has decided whether it goes to the command zone instead.
+        /// </summary>
+        void MoveCard(int cardId, ZoneType destination, bool toLibraryBottom = false);
+
+        /// <summary>Moves several cards at the same time, so that their abilities see each other leave.</summary>
+        void MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom = false);
+
+        /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
+        IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
+
+        void Destroy(IReadOnlyList<int> cardIds);
+        void Sacrifice(IReadOnlyList<int> cardIds);
+        void CounterSpell(int cardId);
+        void CounterStackItem(int stackItemId);
+        IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
+        void SetTapped(int cardId, bool isTapped);
+        void Attach(int cardId, int toCardId);
+        void AddContinuousEffect(ContinuousEffect effect);
+        void AddExtraTurn(int playerId);
+        void Shuffle(int playerId);
+        void Transform(int cardId);
+
+        /// <summary>
+        /// Lets a player decide whether to pay a cost, and tap permanents for mana to do so. It does not ask when
+        /// the player cannot pay anyway.
+        /// </summary>
+        IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome);
+
+        /// <summary>Adds a line to the game log.</summary>
+        void Write(string text);
+    }
+
+    /// <summary>Lets every spell and ability resolve without doing anything. Useful for tests of the basic rules.</summary>
+    public sealed class NoEffectResolver : IEffectResolver
+    {
+        public IEnumerable<ChoiceRequest> Resolve(StackItem item, IGameEffects game) => Enumerable.Empty<ChoiceRequest>();
+    }
+}

@@ -1,0 +1,138 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Commander.Core.State
+{
+    public enum ChoiceType
+    {
+        Mulligan,
+        PutCardOnBottom,
+        DiscardToHandSize,
+        /// <summary>Which of several legendary permanents with the same name to keep.</summary>
+        LegendRule,
+        /// <summary>A commander went to the graveyard or exile and may move on to the command zone.</summary>
+        CommanderReturn,
+        /// <summary>A commander is about to go to its owner's hand or library and may go to the command zone instead.</summary>
+        CommanderRedirect,
+        /// <summary>Which way to cast a spell, for example normally or with overload or kicker.</summary>
+        CastingOption,
+        /// <summary>"Choose one".</summary>
+        Mode,
+        /// <summary>The value of {X}.</summary>
+        X,
+        Target,
+        /// <summary>How many Phyrexian mana symbols to pay with life.</summary>
+        PhyrexianPayment,
+        /// <summary>One of several cards or permanents, for example to discard, sacrifice or find.</summary>
+        Card,
+        /// <summary>"You may".</summary>
+        YesOrNo,
+        /// <summary>Whether to pay a cost while something resolves. Mana abilities are offered as well.</summary>
+        Payment,
+        Color,
+        /// <summary>Which of several abilities that triggered at the same time goes on the stack first.</summary>
+        TriggerOrder,
+        /// <summary>One of several opponents, for example the protector of a battle.</summary>
+        Player
+    }
+
+    public sealed class ChoiceOption
+    {
+        /// <param name="label">What the player reads.</param>
+        /// <param name="cardId">The card it stands for, if any.</param>
+        /// <param name="value">A number for whoever asked, such as the value of X.</param>
+        public ChoiceOption(string label, int? cardId = null, int value = 0)
+        {
+            Label = label;
+            CardId = cardId;
+            Value = value;
+        }
+
+        public string Label { get; }
+        public int? CardId { get; }
+        public int Value { get; }
+
+        /// <summary>Set for the options of a Target question, otherwise None.</summary>
+        public GameTarget Target { get; internal set; }
+
+        /// <summary>True for taking back a spell or ability before it is paid for.</summary>
+        public bool IsCancel { get; internal set; }
+    }
+
+    /// <summary>
+    /// A question that an effect asks in the middle of what it does. The effect yields it, and finds the answer
+    /// in it when it goes on.
+    /// </summary>
+    public sealed class ChoiceRequest
+    {
+        public ChoiceRequest(ChoiceType type, int playerId, string prompt, IEnumerable<ChoiceOption> options, int? subjectCardId = null)
+        {
+            Type = type;
+            PlayerId = playerId;
+            Prompt = prompt;
+            Options = options.ToList();
+            SubjectCardId = subjectCardId;
+        }
+
+        public ChoiceType Type { get; }
+        public int PlayerId { get; }
+        public string Prompt { get; }
+        public IReadOnlyList<ChoiceOption> Options { get; }
+
+        /// <summary>The card the question is about, if there is a single one.</summary>
+        public int? SubjectCardId { get; }
+
+        /// <summary>Null until the player has answered.</summary>
+        public ChoiceOption Answer { get; internal set; }
+
+        /// <summary>The chosen card, or null for an option such as "Find nothing".</summary>
+        public int? CardId => Answer.CardId;
+        public int Value => Answer.Value;
+        public bool IsYes => Answer.Value != 0;
+
+        public static ChoiceRequest YesOrNo(int playerId, string prompt, int? subjectCardId, string yes = "Yes", string no = "No") =>
+            new ChoiceRequest(ChoiceType.YesOrNo, playerId, prompt, new[] { new ChoiceOption(yes, value: 1), new ChoiceOption(no) }, subjectCardId);
+
+        /// <param name="playerId">Who chooses.</param>
+        /// <param name="prompt">The question.</param>
+        /// <param name="cards">What can be chosen.</param>
+        /// <param name="label">With {0} in place of the card's name.</param>
+        /// <param name="noneLabel">The text for choosing no card, or null if that is not allowed.</param>
+        public static ChoiceRequest ForCards(int playerId, string prompt, IEnumerable<CardInstance> cards, string label, string noneLabel = null)
+        {
+            var options = cards.Select(c => new ChoiceOption(string.Format(label, c.Name), c.InstanceId)).ToList();
+            if (noneLabel != null) options.Add(new ChoiceOption(noneLabel));
+            return new ChoiceRequest(ChoiceType.Card, playerId, prompt, options);
+        }
+    }
+
+    /// <summary>
+    /// A question that a player must answer before the game goes on. The answer is always one option; if
+    /// several cards have to be picked, the game asks several times.
+    /// </summary>
+    public sealed class PendingChoice
+    {
+        internal PendingChoice(int id, ChoiceType type, int playerId, string prompt, IReadOnlyList<ChoiceOption> options,
+            int? cardId = null)
+        {
+            Id = id;
+            Type = type;
+            PlayerId = playerId;
+            Prompt = prompt;
+            Options = options;
+            CardId = cardId;
+        }
+
+        public int Id { get; }
+        public ChoiceType Type { get; }
+        public int PlayerId { get; }
+        public string Prompt { get; }
+        public IReadOnlyList<ChoiceOption> Options { get; }
+
+        /// <summary>The card the question is about, if there is a single one.</summary>
+        public int? CardId { get; }
+
+        /// <summary>Set when an effect asked, and null for questions from the rules of the game.</summary>
+        internal ChoiceRequest Request { get; set; }
+    }
+}

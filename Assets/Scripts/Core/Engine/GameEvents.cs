@@ -1,0 +1,359 @@
+using System.Collections.Generic;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    /// <summary>
+    /// Something that happened in the game. Events carry their own data, because the game may already have
+    /// moved on by the time a listener receives them.
+    /// </summary>
+    public abstract class GameEvent
+    {
+        /// <summary>Counts up from 1 over the whole game.</summary>
+        public int Sequence { get; internal set; }
+
+        /// <summary>The line in the game log, or null for events that are too frequent to log.</summary>
+        public string Text { get; internal set; }
+    }
+
+    public sealed class PhaseChanged : GameEvent
+    {
+        internal PhaseChanged(int turnNumber, int activePlayerId, TurnStep step)
+        {
+            TurnNumber = turnNumber;
+            ActivePlayerId = activePlayerId;
+            Step = step;
+        }
+
+        public int TurnNumber { get; }
+        public int ActivePlayerId { get; }
+        public TurnStep Step { get; }
+        public TurnPhase Phase => Step.GetPhase();
+    }
+
+    public sealed class PriorityChanged : GameEvent
+    {
+        internal PriorityChanged(int playerId)
+        {
+            PlayerId = playerId;
+        }
+
+        public int PlayerId { get; }
+    }
+
+    public sealed class ChoiceRequested : GameEvent
+    {
+        internal ChoiceRequested(PendingChoice choice)
+        {
+            Choice = choice;
+        }
+
+        public PendingChoice Choice { get; }
+    }
+
+    public sealed class CardMoved : GameEvent
+    {
+        internal CardMoved(int cardId, int ownerId, ZoneType from, ZoneType to)
+        {
+            CardId = cardId;
+            OwnerId = ownerId;
+            From = from;
+            To = to;
+        }
+
+        public int CardId { get; }
+        public int OwnerId { get; }
+        public ZoneType From { get; }
+        public ZoneType To { get; }
+    }
+
+    public sealed class CardTapped : GameEvent
+    {
+        internal CardTapped(int cardId, bool isTapped)
+        {
+            CardId = cardId;
+            IsTapped = isTapped;
+        }
+
+        public int CardId { get; }
+
+        /// <summary>False when the card was untapped.</summary>
+        public bool IsTapped { get; }
+    }
+
+    public sealed class SpellCast : GameEvent
+    {
+        internal SpellCast(StackItem item)
+        {
+            Item = item;
+        }
+
+        public StackItem Item { get; }
+    }
+
+    /// <summary>An activated ability went on the stack. Mana abilities do not use the stack.</summary>
+    public sealed class AbilityActivated : GameEvent
+    {
+        internal AbilityActivated(StackItem item)
+        {
+            Item = item;
+        }
+
+        public StackItem Item { get; }
+    }
+
+    /// <summary>A triggered ability went on the stack.</summary>
+    public sealed class AbilityTriggered : GameEvent
+    {
+        internal AbilityTriggered(StackItem item)
+        {
+            Item = item;
+        }
+
+        public StackItem Item { get; }
+    }
+
+    /// <summary>A spell or ability left the stack without resolving.</summary>
+    public sealed class StackItemRemoved : GameEvent
+    {
+        internal StackItemRemoved(StackItem item, bool isCountered)
+        {
+            Item = item;
+            IsCountered = isCountered;
+        }
+
+        public StackItem Item { get; }
+
+        /// <summary>False when it had no legal targets left.</summary>
+        public bool IsCountered { get; }
+    }
+
+    public sealed class TokenCreated : GameEvent
+    {
+        internal TokenCreated(int cardId, int playerId)
+        {
+            CardId = cardId;
+            PlayerId = playerId;
+        }
+
+        public int CardId { get; }
+        public int PlayerId { get; }
+    }
+
+    public sealed class CountersChanged : GameEvent
+    {
+        internal CountersChanged(int cardId, string counterType, int count)
+        {
+            CardId = cardId;
+            CounterType = counterType;
+            Count = count;
+        }
+
+        public int CardId { get; }
+        public string CounterType { get; }
+
+        /// <summary>The new number of these counters.</summary>
+        public int Count { get; }
+    }
+
+    public sealed class PermanentAttached : GameEvent
+    {
+        internal PermanentAttached(int cardId, int? attachedToId)
+        {
+            CardId = cardId;
+            AttachedToId = attachedToId;
+        }
+
+        public int CardId { get; }
+
+        /// <summary>Null when it came off.</summary>
+        public int? AttachedToId { get; }
+    }
+
+    public sealed class ControlChanged : GameEvent
+    {
+        internal ControlChanged(int cardId, int controllerId)
+        {
+            CardId = cardId;
+            ControllerId = controllerId;
+        }
+
+        public int CardId { get; }
+        public int ControllerId { get; }
+    }
+
+    public sealed class CardTransformed : GameEvent
+    {
+        internal CardTransformed(int cardId, int faceIndex)
+        {
+            CardId = cardId;
+            FaceIndex = faceIndex;
+        }
+
+        public int CardId { get; }
+        public int FaceIndex { get; }
+    }
+
+    /// <summary>
+    /// The engine stopped a loop that would have gone on forever. The game ends as a draw, which is also what the
+    /// rules of Magic say about a loop that nobody can stop.
+    /// </summary>
+    public sealed class LoopGuardTripped : GameEvent
+    {
+        internal LoopGuardTripped(string limit, int value, string diagnostics)
+        {
+            Limit = limit;
+            Value = value;
+            Diagnostics = diagnostics;
+        }
+
+        /// <summary>The property of <see cref="GameLimits"/> that was reached.</summary>
+        public string Limit { get; }
+        public int Value { get; }
+
+        /// <summary>What was going on.</summary>
+        public string Diagnostics { get; }
+    }
+
+    public sealed class StackResolved : GameEvent
+    {
+        internal StackResolved(StackItem item)
+        {
+            Item = item;
+        }
+
+        public StackItem Item { get; }
+    }
+
+    public sealed class ManaAdded : GameEvent
+    {
+        internal ManaAdded(int playerId, int? sourceCardId, IReadOnlyList<ManaType> mana)
+        {
+            PlayerId = playerId;
+            SourceCardId = sourceCardId;
+            Mana = mana;
+        }
+
+        public int PlayerId { get; }
+        public int? SourceCardId { get; }
+        public IReadOnlyList<ManaType> Mana { get; }
+    }
+
+    public sealed class AttackersDeclared : GameEvent
+    {
+        internal AttackersDeclared(int playerId, IReadOnlyList<AttackDeclaration> attacks)
+        {
+            PlayerId = playerId;
+            Attacks = attacks;
+        }
+
+        public int PlayerId { get; }
+        public IReadOnlyList<AttackDeclaration> Attacks { get; }
+    }
+
+    public sealed class BlockersDeclared : GameEvent
+    {
+        internal BlockersDeclared(int playerId, IReadOnlyList<BlockDeclaration> blocks)
+        {
+            PlayerId = playerId;
+            Blocks = blocks;
+        }
+
+        public int PlayerId { get; }
+        public IReadOnlyList<BlockDeclaration> Blocks { get; }
+    }
+
+    public sealed class DamageDealt : GameEvent
+    {
+        internal DamageDealt(int sourceCardId, GameTarget target, int amount, bool isCombatDamage)
+        {
+            SourceCardId = sourceCardId;
+            Target = target;
+            Amount = amount;
+            IsCombatDamage = isCombatDamage;
+        }
+
+        public int SourceCardId { get; }
+        public GameTarget Target { get; }
+        public int Amount { get; }
+        public bool IsCombatDamage { get; }
+    }
+
+    public sealed class LifeChanged : GameEvent
+    {
+        internal LifeChanged(int playerId, int change, int life)
+        {
+            PlayerId = playerId;
+            Change = change;
+            Life = life;
+        }
+
+        public int PlayerId { get; }
+        public int Change { get; }
+
+        /// <summary>The new total.</summary>
+        public int Life { get; }
+    }
+
+    public enum StateBasedAction
+    {
+        ZeroLife,
+        EmptyLibraryDraw,
+        TenPoison,
+        CommanderDamage,
+        ZeroToughness,
+        LethalDamage,
+        ZeroLoyalty,
+        LegendRule,
+        CommanderReturn,
+        ZeroDefense,
+        /// <summary>An Aura that is not attached to anything it can enchant goes to the graveyard.</summary>
+        IllegalAura,
+        /// <summary>An Equipment on something that is not a creature comes off and stays on the battlefield.</summary>
+        IllegalEquipment,
+        /// <summary>+1/+1 and -1/-1 counters remove each other in pairs.</summary>
+        CounterCancellation,
+        /// <summary>A token outside the battlefield ceases to exist.</summary>
+        TokenCeased,
+        /// <summary>A Saga is sacrificed after its last chapter.</summary>
+        SagaFinished
+    }
+
+    public sealed class SbaTriggered : GameEvent
+    {
+        internal SbaTriggered(StateBasedAction action, int playerId, int? cardId)
+        {
+            Action = action;
+            PlayerId = playerId;
+            CardId = cardId;
+        }
+
+        public StateBasedAction Action { get; }
+        public int PlayerId { get; }
+        public int? CardId { get; }
+    }
+
+    public sealed class PlayerLost : GameEvent
+    {
+        internal PlayerLost(int playerId, string reason)
+        {
+            PlayerId = playerId;
+            Reason = reason;
+        }
+
+        public int PlayerId { get; }
+        public string Reason { get; }
+    }
+
+    public sealed class GameEnded : GameEvent
+    {
+        internal GameEnded(int? winnerId)
+        {
+            WinnerId = winnerId;
+        }
+
+        /// <summary>Null for a draw: the last players lost at the same time, or the game was stuck in a loop.</summary>
+        public int? WinnerId { get; }
+    }
+}

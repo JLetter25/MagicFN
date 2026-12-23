@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+
+namespace Commander.Core.State
+{
+    /// <summary>Something that a spell, ability or attack points at: a player or a card.</summary>
+    public readonly struct GameTarget : IEquatable<GameTarget>
+    {
+        private GameTarget(int? playerId, int? cardId)
+        {
+            PlayerId = playerId;
+            CardId = cardId;
+        }
+
+        public int? PlayerId { get; }
+        public int? CardId { get; }
+
+        /// <summary>For "up to one target" that was not used, and for targets that have become illegal.</summary>
+        public static GameTarget None => default;
+        public bool IsNone => PlayerId == null && CardId == null;
+
+        public static GameTarget Player(int playerId) => new GameTarget(playerId, null);
+        public static GameTarget Card(int cardId) => new GameTarget(null, cardId);
+
+        public bool Equals(GameTarget other) => PlayerId == other.PlayerId && CardId == other.CardId;
+        public override bool Equals(object obj) => obj is GameTarget other && Equals(other);
+        public override int GetHashCode() => (PlayerId ?? -1) * 397 ^ (CardId ?? -1);
+        public static bool operator ==(GameTarget left, GameTarget right) => left.Equals(right);
+        public static bool operator !=(GameTarget left, GameTarget right) => !left.Equals(right);
+    }
+
+    public enum StackItemKind { Spell, Ability }
+
+    /// <summary>A spell or ability waiting to resolve.</summary>
+    public sealed class StackItem
+    {
+        internal StackItem(int id, StackItemKind kind, int controllerId, CardInstance source, Ability ability = null)
+        {
+            Id = id;
+            Kind = kind;
+            ControllerId = controllerId;
+            SourceCardId = source.InstanceId;
+            Name = source.Name;
+            Ability = ability;
+        }
+
+        public int Id { get; }
+        public StackItemKind Kind { get; }
+        public int ControllerId { get; }
+
+        /// <summary>The spell itself, or the card the ability came from.</summary>
+        public int SourceCardId { get; }
+
+        /// <summary>The name of the source.</summary>
+        public string Name { get; }
+
+        /// <summary>What it does. Null for permanent spells and for cards the engine does not know.</summary>
+        public Ability Ability { get; }
+
+        /// <summary>One per target in the chosen modes, in order.</summary>
+        public IReadOnlyList<GameTarget> Targets { get; internal set; } = Array.Empty<GameTarget>();
+
+        /// <summary>The positions of the chosen modes in <see cref="Cards.Ability.Modes"/>.</summary>
+        public IReadOnlyList<int> Modes { get; internal set; } = Array.Empty<int>();
+
+        /// <summary>The value chosen for {X}.</summary>
+        public int X { get; internal set; }
+
+        /// <summary>The name of the alternative or optional cost that was used, such as "Overload", or null.</summary>
+        public string CastingOption { get; internal set; }
+        public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();
+        public int CommanderTaxPaid { get; internal set; }
+
+        /// <summary>What set off a triggered ability, otherwise null.</summary>
+        public TriggerEvent Trigger { get; internal set; }
+
+        /// <summary>The source as it was when an ability was put on the stack.</summary>
+        internal CardSnapshot SourceSnapshot { get; set; }
+
+        /// <summary>How often each targeted card had changed zones, because a card that has moved is a new object.</summary>
+        internal IReadOnlyList<int> TargetZoneChanges { get; set; } = Array.Empty<int>();
+
+        /// <summary>Set while it resolves: the targets, with GameTarget.None in place of illegal ones.</summary>
+        internal IReadOnlyList<GameTarget> LegalTargets { get; set; } = Array.Empty<GameTarget>();
+
+        /// <summary>The target specifications of the chosen modes, in the same order as <see cref="Targets"/>.</summary>
+        internal IReadOnlyList<TargetSpec> TargetSpecs { get; set; } = Array.Empty<TargetSpec>();
+
+        /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
+        public string Describe() => Kind == StackItemKind.Spell || Ability == null
+            ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null ? "" : $" ({CastingOption})")
+            : $"{Name}: {(Ability.IsModal ? string.Join(" ", Modes.Select(m => Ability.Modes[m].Text)) : Ability.Text)}";
+    }
+
+    /// <summary>Something that happened and may set off triggered abilities.</summary>
+    public sealed class TriggerEvent
+    {
+        internal TriggerEvent(TriggerType type)
+        {
+            Type = type;
+        }
+
+        public TriggerType Type { get; }
+
+        /// <summary>The card it happened to, or the source of damage.</summary>
+        public CardInstance Card { get; internal set; }
+
+        /// <summary>The card as it was at that moment, because it may have left the battlefield.</summary>
+        public CardSnapshot Snapshot { get; internal set; }
+
+        /// <summary>Whose step it is, or who cast, drew, gained life, attacked or was dealt damage.</summary>
+        public int? PlayerId { get; internal set; }
+        public int Amount { get; internal set; }
+
+        /// <summary>For combat damage that was dealt to a battle.</summary>
+        public bool IsToBattle { get; internal set; }
+        public string CounterType { get; internal set; }
+
+        /// <summary>The spell that was cast, or the spell or ability that targets the card.</summary>
+        public StackItem Item { get; internal set; }
+
+        /// <summary>For ChapterReached.</summary>
+        public int Chapter { get; internal set; }
+    }
+
+    /// <summary>A triggered ability that has not been put on the stack yet.</summary>
+    internal sealed class PendingTrigger
+    {
+        public PendingTrigger(TriggeredAbility ability, CardInstance source, int controllerId, TriggerEvent triggerEvent)
+        {
+            Ability = ability;
+            Source = source;
+            ControllerId = controllerId;
+            Event = triggerEvent;
+            SourceSnapshot = new CardSnapshot(source);
+        }
+
+        public TriggeredAbility Ability { get; }
+        public CardInstance Source { get; }
+        public CardSnapshot SourceSnapshot { get; set; }
+        public int ControllerId { get; }
+        public TriggerEvent Event { get; }
+    }
+}

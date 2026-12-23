@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+
+namespace Commander.Core.State
+{
+    /// <summary>What the game is waiting for.</summary>
+    public enum DecisionType
+    {
+        /// <summary>Nothing. Only the case before the game starts and after it ends.</summary>
+        None,
+        Priority,
+        Choice,
+        DeclareAttackers,
+        DeclareBlockers,
+        /// <summary>The attacking player divides the damage of <see cref="GameState.AssigningCardId"/>.</summary>
+        AssignDamage
+    }
+
+    /// <summary>
+    /// Everything there is to know about a game at one moment. It can be read from anywhere, but only
+    /// <see cref="Engine.GameEngine"/> changes it.
+    /// </summary>
+    public sealed class GameState
+    {
+        private readonly Dictionary<int, CardInstance> _cards = new Dictionary<int, CardInstance>();
+        private readonly List<StackItem> _stack = new List<StackItem>();
+        private int _battlefieldVersion = -1;
+
+        internal GameState(int seed, IReadOnlyList<PlayerState> players)
+        {
+            Seed = seed;
+            Random = new DeterministicRandom(seed);
+            Players = players;
+            foreach (var player in players) player.Game = this;
+        }
+
+        public int Seed { get; }
+
+        /// <summary>All players in turn order, including those who have lost.</summary>
+        public IReadOnlyList<PlayerState> Players { get; }
+        public IReadOnlyCollection<CardInstance> Cards => _cards.Values;
+
+        /// <summary>The last item is the top of the stack and resolves first.</summary>
+        public IReadOnlyList<StackItem> Stack => _stack;
+
+        public int StartingPlayerId { get; internal set; }
+
+        /// <summary>Counts every player's turn: in a four-player game the first player's second turn is turn 5.</summary>
+        public int TurnNumber { get; internal set; }
+        public int ActivePlayerId { get; internal set; }
+        public TurnStep Step { get; internal set; }
+        public TurnPhase Phase => Step.GetPhase();
+
+        /// <summary>Null when nobody is attacking.</summary>
+        public CombatState Combat { get; internal set; }
+
+        public DecisionType Decision { get; internal set; }
+
+        /// <summary>Who has to act now. Only meaningful while <see cref="Decision"/> is not None.</summary>
+        public int DecisionPlayerId { get; internal set; }
+
+        /// <summary>Set exactly while <see cref="Decision"/> is Choice.</summary>
+        public PendingChoice PendingChoice { get; internal set; }
+
+        /// <summary>The attacker whose damage has to be divided. Set exactly while <see cref="Decision"/> is AssignDamage.</summary>
+        public int? AssigningCardId { get; internal set; }
+        public int? PriorityPlayerId => Decision == DecisionType.Priority ? DecisionPlayerId : (int?)null;
+
+        /// <summary>What resolved spells and abilities have changed for a while.</summary>
+        public IReadOnlyList<ContinuousEffect> ContinuousEffects => MutableContinuousEffects;
+
+        /// <summary>Who takes extra turns after this one. The last one goes first.</summary>
+        public IReadOnlyList<int> ExtraTurns => MutableExtraTurns;
+
+        public bool IsGameOver { get; internal set; }
+
+        /// <summary>Null while the game is running, and after a draw.</summary>
+        public int? WinnerId { get; internal set; }
+
+        public IEnumerable<PlayerState> LivingPlayers => Players.Where(p => !p.HasLost);
+        public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
+
+        // The rest is the engine's place in the rules between two decisions.
+        internal DeterministicRandom Random { get; }
+        internal int NextId { get; set; } = 1;
+        internal bool HasTakenTurnBasedActions { get; set; }
+        internal int NextPriorityPlayerId { get; set; }
+        internal bool CleanupNeedsPriority { get; set; }
+        internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
+        internal List<StackItem> MutableStack => _stack;
+        internal List<ContinuousEffect> MutableContinuousEffects { get; } = new List<ContinuousEffect>();
+        internal List<int> MutableExtraTurns { get; } = new List<int>();
+        internal List<PendingTrigger> PendingTriggers { get; } = new List<PendingTrigger>();
+
+        /// <summary>Tokens outside the battlefield, which are about to cease to exist.</summary>
+        internal List<CardInstance> StrayTokens { get; } = new List<CardInstance>();
+
+        /// <summary>Whose turn it was before any extra turns, because the normal order goes on from there.</summary>
+        internal int LastNormalTurnPlayerId { get; set; }
+
+        /// <summary>
+        /// Goes up whenever something changes that characteristics can depend on. They are only worked out again
+        /// when somebody asks for them after that.
+        /// </summary>
+        internal int Version { get; private set; }
+
+        /// <summary>Lets the engine count recalculations.</summary>
+        internal Action Recalculating { get; set; }
+
+        public PlayerState GetPlayer(int playerId) => Players[playerId];
+        public CardInstance GetCard(int cardId) => _cards[cardId];
+
+        public bool TryGetCard(int cardId, out CardInstance card) =>
+            _cards.TryGetValue(cardId, out card) && !card.HasLeftGame;
+
+        /// <summary>Living players in turn order, beginning with the given player if they are still in the game.</summary>
+        public IEnumerable<PlayerState> TurnOrderFrom(int playerId) =>
+            Enumerable.Range(0, Players.Count).Select(i => Players[(playerId + i) % Players.Count]).Where(p => !p.HasLost);
+
+        internal void AddCard(CardInstance card) => _cards.Add(card.InstanceId, card);
+
+        internal void Touch() => Version++;
+
+        internal void RefreshBattlefield()
+        {
+            if (_battlefieldVersion == Version) return;
+            // Set first, because abilities that count permanents ask for characteristics during the calculation.
+            _battlefieldVersion = Version;
+            Recalculating?.Invoke();
+            LayerSystem.Recalculate(this);
+        }
+
+        /// <summary>The static abilities on the battlefield that currently apply, with their sources.</summary>
+        internal IEnumerable<(CardInstance Source, StaticAbility Ability)> FindStatics(Func<StaticAbility, bool> isWanted) =>
+            (from card in Battlefield
+             from ability in card.Effective.Statics
+             where isWanted(ability) && ability.Condition?.IsMet(new EffectContext(this, card, card.ControllerId)) != false
+             select (card, ability)).ToList();
+
+        /// <summary>The same for the permanents of one player.</summary>
+        internal IEnumerable<StaticAbility> FindStatics(PlayerState controller, Func<StaticAbility, bool> isWanted) =>
+            FindStatics(isWanted).Where(s => s.Source.ControllerId == controller.PlayerId).Select(s => s.Ability);
+    }
+
+    /// <summary>A commander on its way to its owner's hand or library, waiting for the owner's decision.</summary>
+    internal sealed class CommanderMove
+    {
+        public CommanderMove(int cardId, ZoneType destination, bool toBottom)
+        {
+            CardId = cardId;
+            Destination = destination;
+            ToBottom = toBottom;
+        }
+
+        public int CardId { get; }
+        public ZoneType Destination { get; }
+        public bool ToBottom { get; }
+    }
+}

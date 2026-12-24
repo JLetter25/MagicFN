@@ -94,6 +94,7 @@ namespace Commander.Core.Engine
         {
             if (card.IsExiledFromStack && card.Zone == ZoneType.Stack) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
+            if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
             return FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any() ? ZoneType.Exile : destination;
         }
 

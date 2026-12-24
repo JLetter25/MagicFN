@@ -229,7 +229,7 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, _amount.Evaluate(context));
+            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, Math.Max(0, _amount.Evaluate(context)));
         }
     }
 
@@ -276,7 +276,7 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, -_amount.Evaluate(context));
+            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, -Math.Max(0, _amount.Evaluate(context)));
         }
     }
 
@@ -493,8 +493,8 @@ namespace Commander.Core.Effects
         {
             var first = _first.Find(context).FirstOrDefault();
             var second = _second.Find(context).FirstOrDefault();
-            // Nobody fights when one of them is gone.
-            if (first?.Zone != ZoneType.Battlefield || second?.Zone != ZoneType.Battlefield) return;
+            // Nobody fights when one of them is gone or is no creature any more.
+            if (first?.Zone != ZoneType.Battlefield || second?.Zone != ZoneType.Battlefield || !first.IsCreature || !second.IsCreature) return;
             var (firstPower, secondPower) = (first.Power, second.Power);
             context.Game.DealDamage(first.InstanceId, GameTarget.Card(second.InstanceId), firstPower);
             context.Game.DealDamage(second.InstanceId, GameTarget.Card(first.InstanceId), secondPower);

@@ -92,13 +92,19 @@ namespace Commander.Core.Engine
         {
             State.PendingTriggers.RemoveAll(t => State.GetPlayer(t.ControllerId).HasLost);
             if (State.Step == TurnStep.Cleanup) State.CleanupNeedsPriority = true;
-            var player = State.TurnOrderFrom(State.ActivePlayerId).FirstOrDefault(p => State.PendingTriggers.Any(t => t.ControllerId == p.PlayerId));
+            // What triggers while these are put on the stack, such as ward, has to wait until all of them are there.
+            if (!State.PendingTriggers.Any(t => t.IsBeingPutOnStack))
+            {
+                foreach (var trigger in State.PendingTriggers) trigger.IsBeingPutOnStack = true;
+            }
+            var player = State.TurnOrderFrom(State.ActivePlayerId)
+                .FirstOrDefault(p => State.PendingTriggers.Any(t => t.IsBeingPutOnStack && t.ControllerId == p.PlayerId));
             if (player != null) StartProcess(player, PutTriggerOnStack(player));
         }
 
         private IEnumerable<ChoiceRequest> PutTriggerOnStack(PlayerState player)
         {
-            var own = State.PendingTriggers.Where(t => t.ControllerId == player.PlayerId).ToList();
+            var own = State.PendingTriggers.Where(t => t.IsBeingPutOnStack && t.ControllerId == player.PlayerId).ToList();
             var trigger = own[0];
             // The order of several copies of the same ability makes no difference.
             var different = own.GroupBy(t => (t.Ability, t.Source.Name)).Select(g => g.First()).ToList();

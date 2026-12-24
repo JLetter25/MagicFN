@@ -16,6 +16,15 @@ namespace Commander.Core.State
 
         /// <summary>For Sagas.</summary>
         public const string Lore = "lore";
+
+        /// <summary>Stays tapped: one of these is removed instead of untapping the permanent.</summary>
+        public const string Stun = "stun";
+
+        /// <summary>One of these is removed instead of damage, or instead of being destroyed by an effect.</summary>
+        public const string Shield = "shield";
+
+        /// <summary>The permanent is exiled instead of being put into a graveyard.</summary>
+        public const string Finality = "finality";
     }
 
     /// <summary>One physical card or token in a game. Two copies of the same card are two instances.</summary>
@@ -28,6 +37,7 @@ namespace Commander.Core.State
     {
         private readonly GameState _state;
         private readonly Dictionary<string, int> _counters = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> _keywordCounterTimestamps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<object> _usedThisTurn = new HashSet<object>();
         private Characteristics _effective;
@@ -109,6 +119,9 @@ namespace Commander.Core.State
         /// <summary>What it looked like when it last left the battlefield, or null.</summary>
         internal Effects.CardSnapshot LastKnown { get; set; }
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
+
+        /// <summary>Counters such as a flying counter, and when the last one of each kind was put on.</summary>
+        internal IReadOnlyDictionary<string, int> KeywordCounterTimestamps => _keywordCounterTimestamps;
 
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
         internal bool IsExiledFromStack { get; set; }
@@ -217,6 +230,8 @@ namespace Commander.Core.State
             var count = GetCounters(type) + amount;
             if (count > 0) _counters[type] = count;
             else _counters.Remove(type);
+            if (count > 0 && amount > 0 && Keyword.Simple.Any(k => Keyword.Is(k, type))) _keywordCounterTimestamps[type] = _state.NextId++;
+            else if (count <= 0) _keywordCounterTimestamps.Remove(type);
             _state.Touch();
         }
 
@@ -251,6 +266,7 @@ namespace Commander.Core.State
             CopiedFace = null;
             ChosenType = null;
             _counters.Clear();
+            _keywordCounterTimestamps.Clear();
             _grantedKeywords.Clear();
             _usedThisTurn.Clear();
             _state.Touch();

@@ -54,13 +54,30 @@ namespace Commander.Core.Engine
         private void DestroyCards(IReadOnlyList<CardInstance> cards)
         {
             var destroyed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.Indestructible)).ToList();
+            foreach (var card in destroyed.Where(c => c.GetCounters(CounterType.Shield) > 0).ToList())
+            {
+                destroyed.Remove(card);
+                UseShieldCounter(card);
+            }
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             MoveTogether(destroyed, ZoneType.Graveyard);
+        }
+
+        private void UseShieldCounter(CardInstance card)
+        {
+            WriteLog($"{card.Name} loses a shield counter instead.");
+            ChangeCounters(card, CounterType.Shield, -1);
         }
 
         private void SetTapped(CardInstance card, bool isTapped)
         {
             if (card.IsTapped == isTapped) return;
+            if (!isTapped && card.GetCounters(CounterType.Stun) > 0)
+            {
+                WriteLog($"{card.Name} loses a stun counter instead of untapping.");
+                ChangeCounters(card, CounterType.Stun, -1);
+                return;
+            }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
             if (isTapped) Trigger(new TriggerEvent(TriggerType.BecomesTapped) { Card = card, PlayerId = card.ControllerId });
@@ -111,13 +128,21 @@ namespace Commander.Core.Engine
         /// <param name="lastKnown">The only source as it last was, if it has left the battlefield since. Its keywords still count.</param>
         private void DealDamageTogether(IEnumerable<(CardInstance Source, GameTarget Target, int Amount)> hits, bool isCombatDamage, CardSnapshot lastKnown = null)
         {
+            var all = hits.ToList();
+            // One shield counter stops everything that is dealt at the same time.
+            var shielded = all.Where(h => h.Amount > 0 && h.Target.CardId != null).Select(h => (h.Source, Card: State.GetCard(h.Target.CardId.Value)))
+                .Where(h => h.Card.Zone == ZoneType.Battlefield && h.Card.GetCounters(CounterType.Shield) > 0 && !h.Card.IsProtectedFrom(h.Source))
+                .Select(h => h.Card).Distinct().ToList();
+            all.RemoveAll(h => shielded.Any(c => c.InstanceId == h.Target.CardId));
+            foreach (var card in shielded) UseShieldCounter(card);
+
             // Looked up first, because the damage itself may change them.
-            var sources = hits.GroupBy(h => h.Source)
+            var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
-            foreach (var (card, keywords, all) in sources)
+            foreach (var (card, keywords, dealtBySource) in sources)
             {
                 bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
-                var dealt = all.Where(h => TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage)).ToList();
+                var dealt = dealtBySource.Where(h => TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage)).ToList();
                 if (dealt.Count == 0) continue;
 
                 // Lifelink is part of the damage itself and does not use the stack.
@@ -366,6 +391,9 @@ namespace Commander.Core.Engine
         {
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || card.CopiedFace != null || card.Definition.Layout != "transform") return;
+            // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
+            var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
+            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");

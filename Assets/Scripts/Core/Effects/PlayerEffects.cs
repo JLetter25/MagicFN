@@ -41,7 +41,8 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var total = 0;
+            // Everybody chooses before anybody discards.
+            var discards = new List<(int PlayerId, List<int> CardIds)>();
             foreach (var player in _who.Find(context))
             {
                 var hand = player.Hand.ToList();
@@ -59,10 +60,10 @@ namespace Commander.Core.Effects
                     yield return ask;
                     chosen.Add(context.State.GetCard(ask.CardId.Value));
                 }
-                context.Game.Discard(player.PlayerId, chosen.Select(c => c.InstanceId).ToList());
-                total += chosen.Count;
+                discards.Add((player.PlayerId, chosen.Select(c => c.InstanceId).ToList()));
             }
-            context.LastAmount = total;
+            context.LastAmount = discards.Sum(d => d.CardIds.Count);
+            foreach (var (playerId, cardIds) in discards) context.Game.Discard(playerId, cardIds);
         }
     }
 

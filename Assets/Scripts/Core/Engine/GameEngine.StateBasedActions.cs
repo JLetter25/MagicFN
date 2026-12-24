@@ -91,7 +91,8 @@ namespace Commander.Core.Engine
             {
                 // A "*" that the engine cannot work out does not kill the creature.
                 if (card.Toughness <= 0 && !card.Effective.HasUnknownToughness) return StateBasedAction.ZeroToughness;
-                var isLethal = card.DamageMarked > 0 && (card.DamageMarked >= card.Toughness || card.HasDeathtouchDamage);
+                // Damage from a source with infect or wither is not marked, but deathtouch counts for it all the same.
+                var isLethal = card.HasDeathtouchDamage || (card.DamageMarked > 0 && card.DamageMarked >= card.Toughness);
                 if (isLethal && !card.HasKeyword(Keyword.Indestructible)) return StateBasedAction.LethalDamage;
             }
             if (card.IsPlaneswalker && card.Loyalty <= 0) return StateBasedAction.ZeroLoyalty;

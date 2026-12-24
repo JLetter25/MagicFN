@@ -149,5 +149,8 @@ namespace Commander.Core.State
         public CardSnapshot SourceSnapshot { get; set; }
         public int ControllerId { get; }
         public TriggerEvent Event { get; }
+
+        /// <summary>Set for all abilities that go on the stack in the same round. Later ones go on top of them.</summary>
+        public bool IsBeingPutOnStack { get; set; }
     }
 }

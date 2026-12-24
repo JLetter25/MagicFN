@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    // What resolved spells and abilities allow and forbid for a while, casting in the middle of an effect, and copies on the stack.
+    public sealed partial class GameEngine
+    {
+        // ---------------------------------------------------------------- Changes that last for a while
+
+        /// <param name="isOver">Gets the duration, whose effect it is, and the turn in which it started.</param>
+        private void EndTemporaryRules(Func<Duration, int, int, bool> isOver)
+        {
+            State.PlayPermissions.RemoveAll(p => isOver(p.Duration, p.PlayerId, p.Turn));
+            if (State.RuleEffects.RemoveAll(e => isOver(e.Duration, e.ControllerId, e.Turn)) > 0) State.Touch();
+            EndEffects(e => isOver(e.Duration, e.ControllerId, e.Turn));
+        }
+
+        void IGameEffects.AddRule(CardInstance source, int controllerId, StaticAbility ability, Duration duration)
+        {
+            State.RuleEffects.Add(new RuleEffect(source, controllerId, ability, duration, State.TurnNumber));
+            State.Touch();
+        }
+
+        void IGameEffects.AllowPlaying(PlayPermission permission)
+        {
+            permission.Turn = State.TurnNumber;
+            State.PlayPermissions.Add(permission);
+        }
+
+        private static void UsePermission(PlayPermission permission) => permission.OnceFrom?.UseOncePerTurn(permission.OnceKey);
+
+        void IGameEffects.AddExtraPhases(params TurnStep[] phases) => State.ExtraPhases.InsertRange(0, phases);
+
+        void IGameEffects.SkipNextUntap(int cardId)
+        {
+            if (State.TryGetCard(cardId, out var card) && card.Zone == ZoneType.Battlefield) card.SkipsNextUntap = true;
+        }
+
+        void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).HasNoMaximumHandSizeForever = true;
+
+        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem)
+        {
+            var card = CreateCard(playerId, emblem, ZoneType.Command);
+            card.IsEmblem = true;
+            State.Touch();
+            WriteLog($"{State.GetPlayer(playerId).Name} gets an emblem: {emblem.OracleText}");
+        }
+
+        // ---------------------------------------------------------------- Casting while something resolves
+
+        /// <summary>The ways in which an effect could let a player cast a card right now.</summary>
+        private List<Announcement> FindWaysToCast(PlayerState player, CardInstance card, PlayPermission permission, CardFilter spells) => card.PlayableFaces
+            .Where(i => i < Math.Max(1, card.Definition.CardFaces.Length) && !card.GetFace(i).IsLand)
+            .Where(i => spells?.MatchesSpell(card, i, new EffectContext(State, card, player.PlayerId)) != false && ActionRules.FindCastingBan(State, player, card, i) == null)
+            .SelectMany(i => ActionRules.GetWaysToCast(State, player, card, i, permission, tapsForMana: true)).Where(w => w.FindProblem() == null).ToList();
+
+        bool IGameEffects.CanCast(int playerId, int cardId, PlayPermission permission, CardFilter spells) =>
+            State.TryGetCard(cardId, out var card) && FindWaysToCast(State.GetPlayer(playerId), card, permission, spells).Count > 0;
+
+        IEnumerable<ChoiceRequest> IGameEffects.Cast(int playerId, int cardId, PlayPermission permission, CardFilter spells, Outcome outcome)
+        {
+            var player = State.GetPlayer(playerId);
+            if (player.HasLost || !State.TryGetCard(cardId, out var card)) return Enumerable.Empty<ChoiceRequest>();
+            return Cast(player, card, FindWaysToCast(player, card, permission, spells), null, outcome);
+        }
+
+        // ---------------------------------------------------------------- Copies on the stack
+
+        /// <summary>
+        /// Copies a spell or ability with all choices that were made for it. The copy was not cast or activated.
+        /// </summary>
+        IEnumerable<ChoiceRequest> IGameEffects.CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes)
+        {
+            if (State.GetPlayer(controllerId).HasLost) yield break;
+            _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
+            var card = State.GetCard(original.SourceCardId);
+            if (original.Kind == StackItemKind.Spell)
+            {
+                var spell = card;
+                card = new CardInstance(State, State.NextId++, spell.Definition, controllerId, isCommander: false, isToken: true)
+                {
+                    Zone = ZoneType.Stack,
+                    CurrentFaceIndex = spell.CurrentFaceIndex,
+                    CopiedFace = changes == null ? spell.CopiedFace : spell.Face.With(changes),
+                    SpellX = original.X
+                };
+                State.AddCard(card);
+            }
+            var copy = new StackItem(State.NextId++, original.Kind, controllerId, card, original.Ability)
+            {
+                IsCopy = true,
+                Modes = original.Modes,
+                X = original.X,
+                CastingOption = original.CastingOption,
+                Targets = original.Targets,
+                TargetSpecs = original.TargetSpecs,
+                TargetZoneChanges = original.TargetZoneChanges,
+                Trigger = original.Trigger,
+                SourceSnapshot = original.SourceSnapshot,
+                Memory = original.Memory,
+                PaidCards = original.PaidCards,
+                TimesPaid = original.TimesPaid
+            };
+            if (mayChooseTargets)
+            {
+                foreach (var request in ChooseNewTargets(copy, controllerId)) yield return request;
+            }
+            State.MutableStack.Add(copy);
+            State.Touch();
+            WriteLog($"{State.GetPlayer(controllerId).Name} copies {copy.Describe()}{DescribeTargets(copy)}.");
+            if (copy.Kind == StackItemKind.Spell) Trigger(new TriggerEvent(TriggerType.CopiesSpell) { Card = card, PlayerId = controllerId, Item = copy });
+            TriggerTargets(copy);
+        }
+
+        IEnumerable<ChoiceRequest> IGameEffects.ChooseNewTargets(StackItem item, int playerId)
+        {
+            foreach (var request in ChooseNewTargets(item, playerId)) yield return request;
+            TriggerTargets(item);
+        }
+
+        /// <summary>Each target can stay as it is, even one that is not legal any more.</summary>
+        private IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId)
+        {
+            var targets = item.Targets.ToList();
+            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            for (var i = 0; i < targets.Count && i < item.TargetSpecs.Count; i++)
+            {
+                if (targets[i].IsNone) continue;
+                var others = targets.Where((_, n) => n != i).ToList();
+                var options = Targeting.GetLegalTargets(item.TargetSpecs[i], context, others).Where(t => t != targets[i]).Select(CreateTargetOption).ToList();
+                if (options.Count == 0) continue;
+                options.Insert(0, new ChoiceOption("Keep " + State.NameOf(targets[i])) { Target = targets[i] });
+                var ask = new ChoiceRequest(ChoiceType.Target, playerId, $"{item.Name}: choose {item.TargetSpecs[i].Text}.", options, item.SourceCardId);
+                yield return ask;
+                targets[i] = ask.Answer.Target;
+            }
+            item.Targets = targets;
+            item.TargetZoneChanges = targets.Select((t, i) => t.CardId is int id ? (t == item.Targets[i] && i < item.TargetZoneChanges.Count && item.TargetZoneChanges[i] != State.GetCard(id).ZoneChangeCount
+                && Targeting.GetError(item.TargetSpecs[i], t, context) != null ? item.TargetZoneChanges[i] : State.GetCard(id).ZoneChangeCount) : 0).ToList();
+        }
+    }
+}

@@ -388,7 +388,7 @@ namespace Commander.Core.Cards
                 p._scope.Mention(CardSet.Selected);
                 return !p.IsYou || type == null ? null : p.With(m, n => new Amass(type, n));
             }),
-            new Rule("gain (?<n>#) life",(p, m) => p.With(m, n => new GainLife(p._who, n))),
+            new Rule("gain (?<n>#) life", (p, m) => p.With(m, n => new GainLife(p._who, n))),
             new Rule("gain life equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => new GainLife(p._who, n))),
             new Rule("lose (?<n>#) life", (p, m) => p.With(m, n => p.Remembering(new LoseLife(p._who, n)))),
             new Rule("lose life equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => p.Remembering(new LoseLife(p._who, n)))),

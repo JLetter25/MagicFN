@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -149,15 +150,27 @@ namespace Commander.Core.Engine
         private static IEnumerable<GameAction> GetCardPlays(GameState state, PlayerState player, bool tapsForMana)
         {
             var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure))
-                .Concat(player.Graveyard.Where(c => c.HasFlashback))
+                .Concat(player.Graveyard.Where(c => c.HasFlashback)).Concat(FindPermittedCards(state, player)).Distinct()
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
             return playable.Select(p => (GameAction)new PlayLand(player.PlayerId, p.InstanceId, p.Face))
                 .Concat(playable.Select(p => new CastSpell(player.PlayerId, p.InstanceId, p.Face,
-                    option: state.GetCard(p.InstanceId).Zone == ZoneType.Graveyard ? Keyword.Flashback : null) { TapsForMana = tapsForMana }));
+                    option: state.GetCard(p.InstanceId) is CardInstance card && card.Zone == ZoneType.Graveyard && card.HasFlashback &&
+                        !ActionRules.FindPermissions(state, player, card, card.GetFace(p.Face)).Any() ? Keyword.Flashback : null) { TapsForMana = tapsForMana }));
+        }
+
+        /// <summary>Cards that something allows the player to play from an unusual place.</summary>
+        private static IEnumerable<CardInstance> FindPermittedCards(GameState state, PlayerState player)
+        {
+            var cards = state.PlayPermissions.Where(p => p.PlayerId == player.PlayerId && state.TryGetCard(p.CardId, out var card) && p.IsFor(card)).Select(p => state.GetCard(p.CardId)).ToList();
+            foreach (var zone in state.FindRules(RuleType.PlayFromZone, player).Select(r => r.Ability.Rule.Zone.Value).Distinct())
+            {
+                cards.AddRange(zone == ZoneType.Library ? player.Library.Take(1) : player.GetZone(zone));
+            }
+            return cards;
         }
 
         private static IEnumerable<GameAction> GetAbilities(PlayerState player, bool tapsForMana) =>
-            player.Battlefield.Concat(player.Hand).SelectMany(card => card.Effective.Activated.Select((_, i) =>
+            player.Battlefield.Concat(player.Hand).Concat(player.Graveyard).SelectMany(card => card.Effective.Activated.Select((_, i) =>
                 new ActivateAbility(player.PlayerId, card.InstanceId, i) { TapsForMana = tapsForMana }));
     }
 }

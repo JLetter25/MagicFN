@@ -25,6 +25,9 @@ namespace Commander.Core.Effects
         /// <summary>Which players can be targeted, or null for none.</summary>
         public Side? Players { get; internal set; }
 
+        /// <summary>For "target activated or triggered ability": which abilities on the stack can be targeted. Null for none.</summary>
+        internal Func<StackItem, EffectContext, bool> Abilities { get; set; }
+
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
 
@@ -65,7 +68,16 @@ namespace Commander.Core.Effects
             {
                 if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";
                 var isRightSide = spec.Players == Side.Any || (spec.Players != null && (playerId == context.ControllerId) == (spec.Players == Side.You));
-                return isRightSide ? null : $"{state.GetPlayer(playerId).Name} is not {spec.Text}.";
+                if (!isRightSide) return $"{state.GetPlayer(playerId).Name} is not {spec.Text}.";
+                var player = state.GetPlayer(playerId);
+                if (player.HasKeyword(Keyword.Shroud)) return $"{player.Name} has shroud.";
+                if (playerId != context.ControllerId && player.HasKeyword(Keyword.Hexproof)) return $"{player.Name} has hexproof.";
+                return player.IsProtectedFrom(context.Source) ? $"{player.Name} has protection from {context.Source.Name}." : null;
+            }
+            if (target.AbilityId is int abilityId)
+            {
+                var item = state.Stack.FirstOrDefault(i => i.Id == abilityId && i.Kind == StackItemKind.Ability);
+                return item != null && spec.Abilities?.Invoke(item, context) == true ? null : $"That is not {spec.Text}.";
             }
 
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
@@ -93,7 +105,9 @@ namespace Commander.Core.Effects
             var cards = spec.Cards == null
                 ? Enumerable.Empty<GameTarget>()
                 : spec.Cards.FindIn(spec.Zone, context).Select(c => GameTarget.Card(c.InstanceId));
-            return players.Concat(cards).Where(t => GetError(spec, t, context) == null &&
+            var abilities = spec.Abilities == null ? Enumerable.Empty<GameTarget>()
+                : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
+            return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
                                                     !(spec.IsDistinct && chosen != null && chosen.Contains(t)));
         }
 

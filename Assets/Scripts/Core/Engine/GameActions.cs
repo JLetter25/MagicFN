@@ -194,9 +194,7 @@ namespace Commander.Core.Engine
                 $"{NameOf(state, group.Key)} with {string.Join(", ", group.Select(a => state.GetCard(a.AttackerId).Name))}"));
         }
 
-        internal static string NameOf(GameState state, GameTarget target) => target.PlayerId is int playerId
-            ? state.GetPlayer(playerId).Name
-            : state.GetCard(target.CardId.Value).Name;
+        internal static string NameOf(GameState state, GameTarget target) => state.NameOf(target);
     }
 
     public sealed class DeclareBlockers : GameAction

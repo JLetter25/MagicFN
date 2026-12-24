@@ -11,6 +11,9 @@ namespace Commander.Core.State
         public const string MinusOneMinusOne = "-1/-1";
         public const string Loyalty = "loyalty";
 
+        /// <summary>Removed instead of untapping the permanent.</summary>
+        public const string Stun = "stun";
+
         /// <summary>For battles.</summary>
         public const string Defense = "defense";
 
@@ -57,6 +60,10 @@ namespace Commander.Core.State
         public bool IsCommander { get; }
         public bool IsToken { get; }
 
+        /// <summary>An emblem only has abilities. It stays in the command zone for the rest of the game.</summary>
+        public bool IsEmblem { get; internal set; }
+        internal GameState Game => _state;
+
         // Everything that can change what permanents look like tells the game about it.
         public int ControllerId { get => _controllerId; internal set => Change(ref _controllerId, value); }
         public ZoneType Zone { get => _zone; internal set => Change(ref _zone, value); }
@@ -77,6 +84,9 @@ namespace Commander.Core.State
         /// <summary>True until the controller starts a turn with this permanent. It only restricts creatures.</summary>
         public bool SummoningSickness { get; internal set; }
         public int DamageMarked { get; internal set; }
+
+        /// <summary>For exert and "doesn't untap during its controller's next untap step".</summary>
+        internal bool SkipsNextUntap { get; set; }
 
         /// <summary>For battles: the player who defends it.</summary>
         public int? ProtectorId { get; internal set; }
@@ -108,6 +118,9 @@ namespace Commander.Core.State
 
         /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
         internal bool WasCast { get; set; }
+
+        /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
+        internal ZoneType? CastFrom { get; set; }
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
 
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
@@ -248,6 +261,8 @@ namespace Commander.Core.State
             SpellX = 0;
             CastingOption = null;
             WasCast = false;
+            CastFrom = null;
+            SkipsNextUntap = false;
             IsExiledFromStack = false;
             CopiedFace = null;
             ChosenType = null;

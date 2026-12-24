@@ -18,6 +18,8 @@ namespace Commander.Core.Engine
             var drawn = 0;
             for (; drawn < count; drawn++)
             {
+                var limits = State.Step == TurnStep.Setup ? null : State.FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
+                if (limits?.Count > 0 && State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) >= limits.Min()) break;
                 var card = player.Library.FirstOrDefault(c => !IsAwaitingMove(c));
                 if (card == null)
                 {
@@ -61,6 +63,11 @@ namespace Commander.Core.Engine
         private void SetTapped(CardInstance card, bool isTapped)
         {
             if (card.IsTapped == isTapped) return;
+            if (!isTapped && card.GetCounters(CounterType.Stun) > 0)
+            {
+                ChangeCounters(card, CounterType.Stun, -1);
+                return;
+            }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
             if (isTapped) Trigger(new TriggerEvent(TriggerType.BecomesTapped) { Card = card, PlayerId = card.ControllerId });
@@ -68,6 +75,8 @@ namespace Commander.Core.Engine
 
         private void ChangeLife(PlayerState player, int change)
         {
+            if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
+            if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change > 0) change = ReplaceAmount(ReplacementType.GainLife, player.PlayerId, null, change);
             if (change == 0 || player.HasLost) return;
             player.Life += change;
@@ -99,13 +108,44 @@ namespace Commander.Core.Engine
             if (type == CounterType.Defense && after == 0) Trigger(new TriggerEvent(TriggerType.Defeated) { Card = card });
         }
 
+        /// <summary>What permanents and earlier effects make of damage: less, more, or none at all.</summary>
+        private int ChangeDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage)
+        {
+            var harmedCard = target.CardId is int id ? State.GetCard(id) : null;
+            var harmed = State.GetPlayer(target.PlayerId ?? harmedCard.ControllerId);
+            var rules = State.FindRules(RuleType.Damage).Where(r =>
+            {
+                var rule = r.Ability.Rule;
+                if ((rule.OnlyCombat && !isCombatDamage) || (rule.OnlyNoncombat && isCombatDamage)) return false;
+                if ((rule.OnlyToPlayers && harmedCard != null) || (rule.OnlyToPermanents && harmedCard == null)) return false;
+                if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
+                if (rule.HarmedCards != null && (harmedCard == null || !r.Fits(rule.HarmedCards, harmedCard))) return false;
+                return r.Fits(rule.Cards, source);
+            }).ToList();
+            if (rules.Any(r => r.Ability.Rule.Prevents))
+            {
+                WriteLog($"The damage from {source.Name} is prevented.");
+                return 0;
+            }
+            // Whoever is dealt the damage may choose the order, and adding last is best for them.
+            foreach (var rule in rules) amount *= rule.Ability.Rule.Times;
+            return amount + rules.Sum(r => r.Ability.Rule.Number);
+        }
+
         private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage, object moment = null)
         {
+            if (amount <= 0 || (target.CardId is int harmedCardId && (!State.TryGetCard(harmedCardId, out var victim) || victim.Zone != ZoneType.Battlefield))) return;
+            if (target.PlayerId is int harmedPlayerId && State.GetPlayer(harmedPlayerId).HasLost) return;
+            amount = ChangeDamage(source, target, amount, isCombatDamage);
             if (amount <= 0) return;
             if (target.PlayerId is int playerId)
             {
                 var player = State.GetPlayer(playerId);
-                if (player.HasLost) return;
+                if (player.IsProtectedFrom(source))
+                {
+                    WriteLog($"{player.Name} has protection from {source.Name}.");
+                    return;
+                }
                 Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {player.Name}.");
                 if (isCombatDamage && source.IsCommander) player.AddCommanderDamage(source.InstanceId, amount);
 
@@ -281,6 +321,7 @@ namespace Commander.Core.Engine
         {
             if (effect.IsEmpty) return;
             effect.Timestamp = State.NextId++;
+            effect.Turn = State.TurnNumber;
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();

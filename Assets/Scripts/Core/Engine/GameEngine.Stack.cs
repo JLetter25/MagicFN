@@ -51,7 +51,7 @@ namespace Commander.Core.Engine
             var when = ability.When;
             var type = when.Type == TriggerType.OpponentCastsSpell ? TriggerType.CastSpell
                 : when.Type == TriggerType.Landfall ? TriggerType.EntersBattlefield : when.Type;
-            if (happened.Type != type) return false;
+            if (happened.Type != type && !(when.OrCopies && happened.Type == TriggerType.CopiesSpell)) return false;
 
             var side = when.Type == TriggerType.OpponentCastsSpell ? Side.Opponent : when.Player;
             if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
@@ -166,7 +166,7 @@ namespace Commander.Core.Engine
             Raise(new StackResolved(item), $"{item.Describe()} resolves.");
             if (item.Kind == StackItemKind.Spell && card.Face.IsPermanent)
             {
-                foreach (var request in EnterBattlefield(card, item.ControllerId, false, card.CurrentFaceIndex, item)) yield return request;
+                foreach (var request in EnterBattlefield(card, item.ControllerId, false, card.CurrentFaceIndex, item, copiedFace: card.CopiedFace)) yield return request;
             }
             else
             {
@@ -181,7 +181,11 @@ namespace Commander.Core.Engine
 
         private void FinishSpell(CardInstance card)
         {
-            if (card.Face.HasType("Adventure"))
+            if (card.IsToken)
+            {
+                RemoveCopy(card);
+            }
+            else if (card.Face.HasType("Adventure"))
             {
                 MoveCard(card, ZoneType.Exile, text: $"{card.GetFace(0).Name} goes on an adventure.");
                 card.IsOnAdventure = card.Zone == ZoneType.Exile;
@@ -197,12 +201,20 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>A copy of a spell just ceases to exist.</summary>
+        private void RemoveCopy(CardInstance card)
+        {
+            RemoveFromZone(card);
+            card.HasLeftGame = true;
+        }
+
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
             var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
             return item.Targets.Select((target, i) =>
             {
+                if (target.AbilityId is int abilityId && State.Stack.All(i2 => i2.Id != abilityId)) return GameTarget.None;
                 if (target.CardId is int id && (!State.TryGetCard(id, out var card) || card.ZoneChangeCount != item.TargetZoneChanges[i])) return GameTarget.None;
                 if (i < item.TargetSpecs.Count) return Targeting.GetError(item.TargetSpecs[i], target, context) == null ? target : GameTarget.None;
                 return target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost ? GameTarget.None : target;
@@ -216,13 +228,14 @@ namespace Commander.Core.Engine
             State.MutableStack.Remove(item);
             State.Touch();
             var card = State.GetCard(item.SourceCardId);
-            if (item.Kind == StackItemKind.Spell && !card.HasLeftGame) MoveCard(card, ZoneType.Graveyard);
+            if (item.Kind == StackItemKind.Spell && !card.HasLeftGame) if (card.IsToken) RemoveCopy(card); else MoveCard(card, ZoneType.Graveyard);
         }
 
         private void Counter(StackItem item)
         {
             if (item == null) return;
-            if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered)))
+            if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered) ||
+                State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
             {
                 WriteLog($"{item.Name} can't be countered.");
                 return;

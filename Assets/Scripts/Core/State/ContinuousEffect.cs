@@ -4,7 +4,7 @@ using Commander.Core.Cards;
 
 namespace Commander.Core.State
 {
-    public enum Duration { EndOfTurn, UntilYourNextTurn, Permanent }
+    public enum Duration { EndOfTurn, UntilYourNextTurn, UntilEndOfYourNextTurn, Permanent }
 
     /// <summary>
     /// A change to certain permanents that a resolved spell or ability leaves behind. Changes from static
@@ -35,6 +35,7 @@ namespace Commander.Core.State
 
         /// <summary>Effects apply in the order in which they started.</summary>
         internal int Timestamp { get; set; }
+        internal int Turn { get; set; }
         internal bool IsEmpty => _affected.Count == 0;
 
         /// <summary>A permanent that has left and come back is a new object, so the effect no longer applies.</summary>

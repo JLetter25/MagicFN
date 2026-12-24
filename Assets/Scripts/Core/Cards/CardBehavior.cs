@@ -110,6 +110,9 @@ namespace Commander.Core.Cards
         public Cost AdditionalCost { get; internal set; }
         public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
 
+        /// <summary>For "as an additional cost, ... or ...": every way to cast it is in <see cref="CastingOptions"/>.</summary>
+        public bool NeedsOption { get; internal set; }
+
         /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
         public Amount CostsLess { get; internal set; }
 
@@ -152,6 +155,7 @@ namespace Commander.Core.Cards
                 Enchant = Enchant,
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,
+                NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,
                 LastChapter = LastChapter,

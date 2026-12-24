@@ -106,8 +106,8 @@ namespace Commander.Core.Engine
             State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true).Where(s =>
             {
                 var replacement = s.Ability.Replacement;
-                if (replacement.Player != Side.Any && (playerId == s.Source.ControllerId) != (replacement.Player == Side.You)) return false;
-                return replacement.Cards == null || (card != null && replacement.Cards.Matches(card, new EffectContext(State, s.Source, s.Source.ControllerId)));
+                if (replacement.Player != Side.Any && (playerId == s.ControllerId) != (replacement.Player == Side.You)) return false;
+                return replacement.Cards == null || (card != null && replacement.Cards.Matches(card, new EffectContext(State, s.Source, s.ControllerId)));
             }).Select(s => s.Ability.Replacement);
 
         /// <summary>For "twice that many" and "that many plus one".</summary>
@@ -186,6 +186,12 @@ namespace Commander.Core.Engine
             var player = State.GetPlayer(controllerId);
             var face = copiedFace ?? card.GetFace(faceIndex);
             if (!face.IsPermanent || player.HasLost) yield break;
+            if ((card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Library) &&
+                State.FindRules(RuleType.CannotEnterFromGraveyardOrLibrary).FirstOrDefault(r => r.Fits(r.Ability.Rule.Cards, card)) is ActiveStatic ban && ban.Source != null)
+            {
+                WriteLog($"{card.Name} can't enter the battlefield because of {ban.Source.Name}.");
+                yield break;
+            }
 
             // What it copies comes first, because everything after that is about what it has become.
             CopyChanges changes = null;
@@ -252,7 +258,7 @@ namespace Commander.Core.Engine
             if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
             {
                 isTapped = true;
-                if (rule.LifeToEnterUntapped > 0 && player.Life >= rule.LifeToEnterUntapped)
+                if (rule.LifeToEnterUntapped > 0 && player.CanPayLife(rule.LifeToEnterUntapped))
                 {
                     var ask = ChoiceRequest.YesOrNo(controllerId, $"Pay {rule.LifeToEnterUntapped} life for {face.Name}?", card.InstanceId,
                         $"Pay {rule.LifeToEnterUntapped} life", "Let it enter tapped");
@@ -288,6 +294,7 @@ namespace Commander.Core.Engine
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
             card.WasCast = spell != null && !card.IsToken;
+            card.CastFrom = spell?.CastFrom;
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, counters);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())

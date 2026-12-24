@@ -106,6 +106,19 @@ namespace Commander.Core.Effects
             return Where == null || Where(context.State.GetCard(card.CardId), context);
         }
 
+        /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up.</summary>
+        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context)
+        {
+            if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
+            var face = card.GetFace(faceIndex);
+            if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
+            var manaValue = face.ManaCost?.ManaValue ?? 0;
+            return (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
+                   (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) &&
+                   !(manaValue < MinManaValue) && !(manaValue > MaxManaValue) && (!IsPermanentCard || face.IsPermanent) &&
+                   FitsChosenType(face.HasType, context.ChosenType) && (Where == null || Where(card, context));
+        }
+
         /// <summary>When no type was chosen, nothing is of the chosen type, and nothing is of another one either.</summary>
         internal bool FitsChosenType(Func<string, bool> hasType, string chosenType) =>
             IsOfChosenType == null || (chosenType != null && hasType(chosenType) == IsOfChosenType);

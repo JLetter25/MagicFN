@@ -74,16 +74,20 @@ namespace Commander.Core.Engine
         /// <param name="player">Who pays.</param>
         /// <param name="cost">The mana cost.</param>
         /// <param name="terms">What changes the cost, and what the mana is for.</param>
-        /// <param name="reserved">A permanent that is needed for the rest of the cost and must not be tapped, or null.</param>
+        /// <param name="reserved">Permanents that are needed for the rest of the cost and must not be tapped, or null.</param>
         /// <param name="canSacrifice">False when permanents such as Treasures have to stay for the rest of the cost.</param>
+        /// <param name="helpers">What could be tapped or exiled for convoke, improvise and delve, or null.</param>
+        /// <param name="onlyHelpers">True to leave out mana abilities.</param>
         /// <returns>The mana abilities to use, in order. Empty when the pool is enough, and null when nothing is.</returns>
         public static IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps(GameState state, PlayerState player, ManaCost cost,
-            PaymentTerms terms, CardInstance reserved = null, bool canSacrifice = true)
+            PaymentTerms terms, IReadOnlyCollection<CardInstance> reserved = null, bool canSacrifice = true,
+            IReadOnlyList<(CardInstance Card, ManaOption Option)> helpers = null, bool onlyHelpers = false)
         {
             if (cost.TryPay(player.ManaPool, terms, out _)) return Array.Empty<(CardInstance, ManaOption)>();
             if (!cost.IsSupported || terms.PhyrexianPaidWithLife > cost.PhyrexianCount) return null;
 
-            var sources = FindSources(state, player, terms, reserved, canSacrifice);
+            var sources = onlyHelpers ? new List<Source>() : FindSources(state, player, terms, reserved, canSacrifice);
+            if (helpers != null) AddHelpers(state, player, sources, helpers, reserved);
             // Permanents that need mana themselves make the search longer, so they only come in when they are needed.
             var plain = sources.Where(s => s.Uses.All(u => u.Price == 0)).ToList();
             return new ManaPlanner(state, player, cost, terms, plain).Find() ??
@@ -94,12 +98,12 @@ namespace Commander.Core.Engine
         public static int CountAvailable(GameState state, PlayerState player) => player.ManaPool.Total +
             FindSources(state, player, null, null, canSacrifice: true).Sum(s => s.Uses.Max(u => Math.Max(0, u.Mana.Count - u.Price)));
 
-        private static List<Source> FindSources(GameState state, PlayerState player, PaymentTerms terms, CardInstance reserved, bool canSacrifice)
+        private static List<Source> FindSources(GameState state, PlayerState player, PaymentTerms terms, IReadOnlyCollection<CardInstance> reserved, bool canSacrifice)
         {
             var sources = new List<Source>();
             foreach (var card in player.Battlefield)
             {
-                if (card == reserved) continue;
+                if (reserved?.Contains(card) == true) continue;
                 var uses = card.Effective.ManaOptions
                     .Where(o => o.Sacrifice == null && (o.TapsSource || o.SacrificesSource) && (canSacrifice || !o.SacrificesSource) &&
                                 ActionRules.GetManaError(state, player, card, o, ignoresMana: true) == null)
@@ -119,8 +123,24 @@ namespace Commander.Core.Engine
             return sources.OrderBy(s => s.Rank).ThenByDescending(s => s.Uses.SelectMany(u => u.Mana).Max(m => counts[m.Type])).ToList();
         }
 
+        /// <summary>A creature can be tapped for mana or for convoke, but not for both.</summary>
+        private static void AddHelpers(GameState state, PlayerState player, List<Source> sources, IReadOnlyList<(CardInstance Card, ManaOption Option)> helpers, IReadOnlyCollection<CardInstance> reserved)
+        {
+            foreach (var group in helpers.Where(h => reserved?.Contains(h.Card) != true).GroupBy(h => h.Card))
+            {
+                var uses = group.Select(h => new Use { Card = h.Card, Option = h.Option, Mana = GetMana(state, player, h.Card, h.Option).ToList() }).ToList();
+                var source = sources.Find(s => s.Uses[0].Card == group.Key);
+                if (source == null) sources.Add(source = new Source { Uses = new List<Use>(), Rank = 5 });
+                else sources.Remove(source); // It goes to the end with the others, so that lands are tapped first.
+                source.Uses.AddRange(uses);
+                source.Signature = string.Join("|", source.Uses.Select(Describe));
+                sources.Add(source);
+            }
+        }
+
         internal static IEnumerable<ManaUnit> GetMana(GameState state, PlayerState player, CardInstance card, ManaOption option)
         {
+            if (option.Help != null) return option.Produces.Select(type => new ManaUnit(type, isHelp: true));
             var units = Math.Max(0, option.CountOf?.Evaluate(new EffectContext(state, card, player.PlayerId)) ?? 1);
             var isSnow = card.Effective.HasType("Snow");
             var restriction = option.Restriction?.For(card);
@@ -139,7 +159,7 @@ namespace Commander.Core.Engine
             return rank;
         }
 
-        private static string Describe(Use use) => string.Concat(use.Mana.Select(m => m.Type)) + (use.Mana[0].IsSnow ? "s" : "") +
+        private static string Describe(Use use) => use.Option.Help + string.Concat(use.Mana.Select(m => m.Type)) + (use.Mana[0].IsSnow ? "s" : "") +
             $"{use.Mana[0].Restriction?.Text}/{use.Option.Cost?.Text}/{use.Life}/{use.Option.SacrificesSource}/{use.Card.IsCreature}";
 
         private static bool IsUsable(ManaUnit unit, PaymentTerms terms) => unit.Restriction == null || (terms != null && unit.Restriction.Allows(terms.Purpose));

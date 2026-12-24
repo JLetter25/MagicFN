@@ -67,7 +67,9 @@ namespace Commander.Core.Engine
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
             foreach (var card in State.Battlefield) card.ForgetUses();
             ForgetTurn();
-            EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == player.PlayerId);
+            State.ExtraPhases.Clear();
+            State.StepAfterExtraPhases = null;
+            EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
         }
 
@@ -113,7 +115,11 @@ namespace Commander.Core.Engine
                     break;
                 case TurnStep.EndOfCombat:
                     State.Combat = null;
-                    EnterStep(TurnStep.PostcombatMain);
+                    EnterNextPhase(TurnStep.PostcombatMain);
+                    break;
+                case TurnStep.PrecombatMain:
+                case TurnStep.PostcombatMain:
+                    EnterNextPhase(State.Step + 1);
                     break;
                 case TurnStep.Cleanup when State.CleanupNeedsPriority:
                     EnterStep(TurnStep.Cleanup); // Something happened during cleanup, so there is another one.
@@ -125,6 +131,22 @@ namespace Commander.Core.Engine
                     EnterStep(State.Step + 1);
                     break;
             }
+        }
+
+        /// <summary>Extra phases come before the one that would normally be next, and then the turn goes on there.</summary>
+        private void EnterNextPhase(TurnStep normal)
+        {
+            if (State.ExtraPhases.Count > 0)
+            {
+                State.StepAfterExtraPhases = State.StepAfterExtraPhases ?? normal;
+                var next = State.ExtraPhases[0];
+                State.ExtraPhases.RemoveAt(0);
+                EnterStep(next);
+                return;
+            }
+            var step = State.StepAfterExtraPhases ?? normal;
+            State.StepAfterExtraPhases = null;
+            EnterStep(step);
         }
 
         /// <summary>
@@ -140,14 +162,19 @@ namespace Commander.Core.Engine
                     foreach (var card in active.Battlefield.ToList())
                     {
                         card.SummoningSickness = false;
-                        if (!card.HasKeyword(Keyword.DoesNotUntap)) SetTapped(card, false);
+                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap) SetTapped(card, false);
+                        card.SkipsNextUntap = false;
+                    }
+                    foreach (var rule in State.FindRules(RuleType.UntapsInOtherTurns).Where(r => r.ControllerId != active.PlayerId))
+                    {
+                        foreach (var card in State.Battlefield.Where(c => c.IsTapped && rule.Fits(rule.Ability.Rule.Cards, c)).ToList()) SetTapped(card, false);
                     }
                     break;
 
                 case TurnStep.Draw:
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
-                    if (!active.HasLost && !isSkipped) DrawCards(active, 1);
+                    if (!active.HasLost && !isSkipped && !State.FindRules(RuleType.SkipsDrawStep, active).Any()) DrawCards(active, 1);
                     break;
 
                 case TurnStep.PrecombatMain:
@@ -195,7 +222,8 @@ namespace Commander.Core.Engine
                         card.DamageMarked = 0;
                         card.HasDeathtouchDamage = false;
                     }
-                    EndEffects(e => e.Duration == Duration.EndOfTurn);
+                    EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
+                        (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
                     State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
                     break;
             }

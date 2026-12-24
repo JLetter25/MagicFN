@@ -61,6 +61,9 @@ namespace Commander.Core.Cards
 
         public Cost Cost { get; }
 
+        /// <summary>For "This ability costs {1} less to activate for each ...".</summary>
+        public Amount CostsLess { get; internal set; }
+
         /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
@@ -81,6 +84,9 @@ namespace Commander.Core.Cards
         }
 
         public TriggerCondition When { get; }
+
+        /// <summary>Where the card has to be. Most abilities only work on the battlefield.</summary>
+        public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
         public bool IsOncePerTurn { get; internal set; }
 
         /// <summary>"Whenever ..., if ..., ...": checked when it triggers and again when it resolves.</summary>
@@ -94,6 +100,8 @@ namespace Commander.Core.Cards
         /// <summary>From the battlefield to the graveyard.</summary>
         Dies,
         CastSpell,
+        /// <summary>A copy of a spell was put on the stack.</summary>
+        CopiesSpell,
         /// <summary>A shorthand for CastSpell by an opponent.</summary>
         OpponentCastsSpell,
         Attacks,
@@ -169,6 +177,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For BecomesTarget: "of a spell" leaves out abilities.</summary>
         public bool OnlyFromSpells { get; internal set; }
+
+        /// <summary>For CastSpell: "cast or copy".</summary>
+        public bool OrCopies { get; internal set; }
 
         /// <summary>For CounterPlaced.</summary>
         public string CounterType { get; internal set; }
@@ -303,6 +314,13 @@ namespace Commander.Core.Cards
         public ReplacementEffect Replacement { get; internal set; }
         public bool RemovesMaximumHandSize { get; internal set; }
         public int ExtraLandPlays { get; internal set; }
+        public RuleChange Rule { get; internal set; }
+
+        /// <summary>For land plays and the maximum hand size: "each player" and not only "you".</summary>
+        public bool IsForEveryone { get; internal set; }
+
+        /// <summary>For "As long as this card is in your graveyard".</summary>
+        public bool WorksInGraveyard { get; internal set; }
 
         /// <summary>For "As long as ...". Null means always.</summary>
         public Condition Condition { get; internal set; }

@@ -1,0 +1,70 @@
+using Commander.Core.Cards;
+using Commander.Core.Models;
+
+namespace Commander.Core.State
+{
+    /// <summary>
+    /// Lets a player play a card that is not in their hand, or play it in an unusual way, as in "You may play that
+    /// card this turn" and "You may cast it without paying its mana cost".
+    /// </summary>
+    public sealed class PlayPermission
+    {
+        public int PlayerId { get; set; }
+
+        /// <summary>The card it is for. When the card moves, the permission is gone.</summary>
+        public int CardId { get; set; }
+        public int ZoneChanges { get; set; }
+        public bool ForLands { get; set; } = true;
+        public bool ForSpells { get; set; } = true;
+        public bool IsFree { get; set; }
+
+        /// <summary>For "you may spend mana as though it were mana of any color to cast it".</summary>
+        public bool SpendsAnyMana { get; set; }
+
+        /// <summary>For "If that spell would be put into a graveyard, exile it instead."</summary>
+        public bool ExilesAfterwards { get; set; }
+
+        /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
+        public bool PaysLifeInstead { get; set; }
+
+        /// <summary>Paid instead of the mana cost, or null. As for warp and plot.</summary>
+        public ManaCost InsteadOfMana { get; set; }
+        public Cost Extra { get; set; }
+
+        /// <summary>For flashback and the like that something else has given to the card. It becomes the way it was cast.</summary>
+        public string Name { get; set; }
+
+        /// <summary>For plot: only when a sorcery could be cast.</summary>
+        public bool IsSorcerySpeed { get; set; }
+
+        /// <summary>The turn on which it can be used first.</summary>
+        public int FirstTurn { get; set; }
+        public Duration Duration { get; set; } = Duration.EndOfTurn;
+        public int Turn { get; set; }
+
+        /// <summary>Set for "once each turn": the permanent that allows it.</summary>
+        public CardInstance OnceFrom { get; set; }
+        public object OnceKey { get; set; }
+
+        public bool IsFor(CardInstance card) => card.InstanceId == CardId && card.ZoneChangeCount == ZoneChanges;
+    }
+
+    /// <summary>A change to the rules that a resolved spell or ability leaves behind, such as "Your opponents can't cast spells this turn."</summary>
+    internal sealed class RuleEffect
+    {
+        public RuleEffect(CardInstance source, int controllerId, StaticAbility ability, Duration duration, int turn)
+        {
+            Source = source;
+            ControllerId = controllerId;
+            Ability = ability;
+            Duration = duration;
+            Turn = turn;
+        }
+
+        public CardInstance Source { get; }
+        public int ControllerId { get; }
+        public StaticAbility Ability { get; }
+        public Duration Duration { get; }
+        public int Turn { get; }
+    }
+}

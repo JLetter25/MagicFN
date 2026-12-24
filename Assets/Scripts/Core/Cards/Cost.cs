@@ -4,6 +4,9 @@ using Commander.Core.State;
 
 namespace Commander.Core.Cards
 {
+    /// <summary>What a player has to pick cards for.</summary>
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand }
+
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
     /// pay". Parts that are left at their default cost nothing.
@@ -15,11 +18,20 @@ namespace Commander.Core.Cards
         /// <summary>The {T} symbol.</summary>
         public bool TapsSource { get; internal set; }
         public int Life { get; internal set; }
+
+        /// <summary>For "pay life equal to ...", or null.</summary>
+        public Amount LifeAmount { get; internal set; }
+
+        /// <summary>For "pay X life".</summary>
+        public bool IsLifeX { get; internal set; }
         public bool SacrificesSource { get; internal set; }
 
         /// <summary>What to sacrifice, always from the player's own permanents.</summary>
         public CardFilter Sacrifice { get; internal set; }
         public int SacrificeCount { get; internal set; } = 1;
+
+        /// <summary>For "sacrifice X Treasures".</summary>
+        public bool IsSacrificeX { get; internal set; }
         public int DiscardCount { get; internal set; }
 
         /// <summary>Limits what can be discarded. Null allows every card.</summary>
@@ -30,6 +42,31 @@ namespace Commander.Core.Cards
 
         /// <summary>Which cards in hand can be exiled. Null when nothing is.</summary>
         public CardFilter Exile { get; internal set; }
+
+        /// <summary>For "exile a creature card from your graveyard".</summary>
+        public int GraveyardExileCount { get; internal set; }
+        public CardFilter GraveyardExile { get; internal set; }
+
+        /// <summary>For "tap two untapped creatures you control". Summoning sickness does not matter for these.</summary>
+        public int TapCount { get; internal set; }
+        public CardFilter Tap { get; internal set; }
+
+        /// <summary>For "return a land you control to its owner's hand".</summary>
+        public int ReturnCount { get; internal set; }
+        public CardFilter Return { get; internal set; }
+
+        /// <summary>For "discard your hand".</summary>
+        public bool DiscardsHand { get; internal set; }
+
+        /// <summary>For "exile this card from your graveyard".</summary>
+        public bool ExilesSource { get; internal set; }
+
+        /// <summary>For "put a -1/-1 counter on this creature".</summary>
+        public string AddsCounterType { get; internal set; }
+        public int AddsCounterCount { get; internal set; }
+
+        /// <summary>For "exert": the permanent does not untap in the next untap step.</summary>
+        public bool ExertsSource { get; internal set; }
 
         /// <summary>As in cycling.</summary>
         public bool DiscardsSource { get; internal set; }
@@ -46,7 +83,21 @@ namespace Commander.Core.Cards
 
         public static Cost OfMana(string mana) => new Cost { Mana = ManaCost.Parse(mana) };
 
-        public bool HasX => IsLoyaltyX || Mana?.XCount > 0;
+        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || Mana?.XCount > 0;
+
+        /// <summary>How many cards have to be picked for one part of the cost.</summary>
+        internal int GetCount(CostKind kind, int x)
+        {
+            switch (kind)
+            {
+                case CostKind.Sacrifice: return Sacrifice == null ? 0 : IsSacrificeX ? x : SacrificeCount;
+                case CostKind.Discard: return DiscardCount;
+                case CostKind.Exile: return ExileCount;
+                case CostKind.ExileFromGraveyard: return GraveyardExileCount;
+                case CostKind.Tap: return TapCount;
+                default: return ReturnCount;
+            }
+        }
 
         public string Text
         {
@@ -57,11 +108,20 @@ namespace Commander.Core.Cards
                 if (Mana != null) parts.Add(Mana.Text);
                 if (TapsSource) parts.Add("{T}");
                 if (Life > 0) parts.Add($"{Life} life");
+                if (IsLifeX) parts.Add("X life");
+                if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
                 if (SacrificesSource) parts.Add("sacrifice this");
-                if (Sacrifice != null) parts.Add($"sacrifice {SacrificeCount} {Sacrifice.Text}");
+                if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X" : SacrificeCount.ToString())} {Sacrifice.Text}");
                 if (DiscardsSource) parts.Add("discard this");
                 if (DiscardCount > 0) parts.Add($"discard {DiscardCount} {Discard?.Text ?? "card(s)"}");
                 if (ExileCount > 0) parts.Add($"exile {ExileCount} {Exile.Text}");
+                if (GraveyardExileCount > 0) parts.Add($"exile {GraveyardExileCount} {GraveyardExile.Text}");
+                if (TapCount > 0) parts.Add($"tap {TapCount} {Tap.Text}");
+                if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");
+                if (DiscardsHand) parts.Add("discard your hand");
+                if (ExilesSource) parts.Add("exile this");
+                if (ExertsSource) parts.Add("exert this");
+                if (AddsCounterType != null) parts.Add($"put {AddsCounterCount} {AddsCounterType} counter(s) on this");
                 if (RemovesCounterType != null) parts.Add($"remove {RemovesCounterCount} {RemovesCounterType} counter(s)");
                 return string.Join(", ", parts);
             }

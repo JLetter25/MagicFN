@@ -39,6 +39,9 @@ namespace Commander.Core.State
         public const string Kicker = "Kicker";
         public const string Flashback = "Flashback";
         public const string Evoke = "Evoke";
+        public const string Convoke = "Convoke";
+        public const string Delve = "Delve";
+        public const string Improvise = "Improvise";
 
         /// <summary>"This card is every creature type", in every zone.</summary>
         public const string Changeling = "Changeling";
@@ -49,13 +52,14 @@ namespace Commander.Core.State
         public const string CannotAttack = "Can't attack";
         public const string MustAttack = "Attacks each combat if able";
         public const string CannotBeCountered = "Can't be countered";
+        public const string AttacksDespiteDefender = "Can attack as though it didn't have defender";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
         internal static readonly string[] Simple =
         {
             Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
-            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling,
+            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
             "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };
 

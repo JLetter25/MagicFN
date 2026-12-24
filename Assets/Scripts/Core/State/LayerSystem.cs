@@ -86,11 +86,12 @@ namespace Commander.Core.State
         private static List<Applied> FindEffects(GameState state, List<CardInstance> permanents)
         {
             var effects = new List<Applied>();
-            foreach (var source in permanents)
+            var elsewhere = state.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c.Face.Behavior.Statics.Any(s => s.WorksInGraveyard)).ToList();
+            foreach (var source in permanents.Concat(elsewhere).Concat(state.Emblems))
             {
-                foreach (var ability in source.Effective.Statics)
+                foreach (var ability in source.Zone == ZoneType.Battlefield ? source.Effective.Statics : source.Face.Behavior.Statics)
                 {
-                    if (ability.Change == null) continue;
+                    if (ability.Change == null || ability.WorksInGraveyard != (source.Zone == ZoneType.Graveyard)) continue;
                     var context = new EffectContext(state, source, source.ControllerId);
                     effects.Add(new Applied
                     {
@@ -134,7 +135,7 @@ namespace Commander.Core.State
                 if (effect.Affected == null)
                 {
                     // An ability that has been removed no longer starts to apply, but one that already did goes on.
-                    if (layer >= Layer.Abilities && effect.Source?.Effective.HasLostAbilities == true) continue;
+                    if (layer >= Layer.Abilities && effect.Source?.Zone == ZoneType.Battlefield && effect.Source.Effective.HasLostAbilities) continue;
                     effect.Affected = effect.FindAffected().ToList();
                 }
                 foreach (var card in effect.Affected) change(card.Effective, effect.Change, effect.Context);

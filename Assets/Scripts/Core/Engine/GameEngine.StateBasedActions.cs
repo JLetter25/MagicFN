@@ -63,8 +63,15 @@ namespace Commander.Core.Engine
             return true;
         }
 
-        private static (StateBasedAction Action, string Text)? FindLoss(PlayerState player)
+        private (StateBasedAction Action, string Text)? FindLoss(PlayerState player)
         {
+            if (State.FindRules(RuleType.CannotLoseTheGame, player).Any())
+            {
+                // Those two are about a single moment. Life, poison and commander damage are looked at again later.
+                player.ReasonToLose = null;
+                player.AttemptedDrawFromEmptyLibrary = false;
+                return null;
+            }
             if (player.ReasonToLose != null) return (StateBasedAction.CardEffect, player.ReasonToLose);
             if (player.Life <= 0) return (StateBasedAction.ZeroLife, "has no life left");
             if (player.AttemptedDrawFromEmptyLibrary) return (StateBasedAction.EmptyLibraryDraw, "drew from an empty library");
@@ -209,6 +216,8 @@ namespace Commander.Core.Engine
             State.StrayTokens.RemoveAll(c => c.HasLeftGame);
             State.PendingTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
+            State.PlayPermissions.RemoveAll(p => p.PlayerId == player.PlayerId);
+            State.RuleEffects.RemoveAll(e => e.ControllerId == player.PlayerId);
             State.MutableExtraTurns.RemoveAll(id => id == player.PlayerId);
             State.MutableContinuousEffects.RemoveAll(e => e.NewControllerId == player.PlayerId);
             State.Touch();

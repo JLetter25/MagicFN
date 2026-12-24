@@ -384,7 +384,7 @@ namespace Commander.Client
             card.IsCreature ? $"{card.Name} {card.Power}/{card.Toughness}" : card.Name;
 
         private string NameOf(GameTarget target) =>
-            target.PlayerId is int player ? State.GetPlayer(player).Name : State.GetCard(target.CardId.Value).Name;
+            target.PlayerId is int player ? State.GetPlayer(player).Name : State.NameOf(target);
 
         private static string ToWords(TurnStep step) => Regex.Replace(step.ToString(), "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
 

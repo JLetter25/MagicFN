@@ -79,6 +79,42 @@ namespace Commander.Core.Engine
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
 
+        /// <summary>Changes the rules of the game for a while, as in "Your opponents can't cast spells this turn."</summary>
+        void AddRule(CardInstance source, int controllerId, StaticAbility ability, Duration duration);
+
+        /// <summary>For "you may play that card this turn".</summary>
+        void AllowPlaying(PlayPermission permission);
+
+        /// <summary>Puts phases after the current one.</summary>
+        void AddExtraPhases(params TurnStep[] phases);
+
+        /// <summary>The permanent stays tapped in its controller's next untap step.</summary>
+        void SkipNextUntap(int cardId);
+
+        /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
+        void RemoveMaximumHandSize(int playerId);
+        void CreateEmblem(int playerId, CardDefinition emblem);
+
+        /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
+        /// <param name="playerId">Who would cast it.</param>
+        /// <param name="cardId">The card, in any zone.</param>
+        /// <param name="permission">How it can be cast, for example without paying its mana cost.</param>
+        /// <param name="spells">What the spell has to be, or null for any.</param>
+        bool CanCast(int playerId, int cardId, PlayPermission permission, CardFilter spells);
+
+        /// <summary>Casts a card in the middle of an effect. The player can still decide against it.</summary>
+        IEnumerable<ChoiceRequest> Cast(int playerId, int cardId, PlayPermission permission, CardFilter spells, Outcome outcome);
+
+        /// <summary>Puts a copy of a spell or ability on the stack.</summary>
+        /// <param name="original">What to copy.</param>
+        /// <param name="controllerId">Who gets the copy.</param>
+        /// <param name="mayChooseTargets">For "You may choose new targets for the copy."</param>
+        /// <param name="changes">What is different about the copy, or null.</param>
+        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null);
+
+        /// <summary>For "You may choose new targets for target spell."</summary>
+        IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId);
+
         /// <summary>Sets up an ability that triggers later.</summary>
         void AddDelayedTrigger(DelayedTrigger trigger);
 

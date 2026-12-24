@@ -1,0 +1,139 @@
+using System.Linq;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Cards
+{
+    public enum RuleType
+    {
+        /// <summary>Players can't cast matching spells.</summary>
+        CannotCast,
+        /// <summary>Players can cast no more than <see cref="RuleChange.Number"/> matching spells each turn.</summary>
+        SpellLimit,
+        /// <summary>Abilities of matching permanents can't be activated.</summary>
+        CannotActivate,
+        /// <summary>Matching spells can be cast whenever an instant can.</summary>
+        CastAsThoughFlash,
+        SpellsCannotBeCountered,
+        /// <summary>Matching cards can be played from <see cref="RuleChange.Zone"/>, which is the graveyard or the top of the library.</summary>
+        PlayFromZone,
+        /// <summary>The player sees the top card of their library, or everybody does.</summary>
+        SeesTopOfLibrary,
+        /// <summary>The player has hexproof, shroud or protection.</summary>
+        PlayerHasKeyword,
+        /// <summary>Creatures can only attack the player when their controller pays <see cref="RuleChange.Amount"/> for each.</summary>
+        AttackTax,
+        /// <summary>No more than <see cref="RuleChange.Number"/> creatures can attack the player each combat. With 0, matching creatures can't attack them at all.</summary>
+        AttackLimit,
+        /// <summary>Matching permanents also untap during the untap steps of other players.</summary>
+        UntapsInOtherTurns,
+        LifeCannotChange,
+        CannotGainLife,
+        CannotLoseTheGame,
+        /// <summary>Damage from matching sources is multiplied, increased or prevented.</summary>
+        Damage,
+        /// <summary>Abilities with {T} of matching creatures can be used as if they had haste.</summary>
+        IgnoresSummoningSickness,
+        /// <summary>Matching attackers can only be blocked by creatures that fit <see cref="RuleChange.OtherCards"/>.</summary>
+        BlockRestriction,
+        /// <summary>Abilities of matching permanents cost <see cref="RuleChange.Amount"/> less.</summary>
+        AbilitiesCostLess,
+        /// <summary>Mana of any type can be spent as if it were any color.</summary>
+        SpendsManaAsAnyColor,
+        CannotSearchLibraries,
+        /// <summary>Players can draw no more than <see cref="RuleChange.Number"/> cards each turn.</summary>
+        DrawLimit,
+        SkipsDrawStep,
+        /// <summary>Matching cards can't enter the battlefield from graveyards and libraries.</summary>
+        CannotEnterFromGraveyardOrLibrary
+    }
+
+    /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
+    public sealed class RuleChange
+    {
+        public RuleChange(RuleType type)
+        {
+            Type = type;
+        }
+
+        public RuleType Type { get; }
+
+        /// <summary>Whom it is about, seen from the controller of the ability.</summary>
+        public Side Player { get; internal set; }
+
+        /// <summary>Which cards it is about. Null for all.</summary>
+        public CardFilter Cards { get; internal set; }
+
+        /// <summary>For BlockRestriction: what can still block.</summary>
+        public CardFilter OtherCards { get; internal set; }
+        public int Number { get; internal set; }
+        public Amount Amount { get; internal set; }
+        public string Keyword { get; internal set; }
+
+        /// <summary>For PlayFromZone. For CannotCast: the only zone that spells can still be cast from.</summary>
+        public ZoneType? Zone { get; internal set; }
+
+        /// <summary>For CannotCast: the zones it is about, or null for all.</summary>
+        public ZoneType[] NotFrom { get; internal set; }
+
+        /// <summary>For PlayFromZone: whether lands can be played, and whether spells can be cast.</summary>
+        public bool ForLands { get; internal set; }
+        public bool ForSpells { get; internal set; }
+
+        /// <summary>For PlayFromZone: "pay life equal to its mana value rather than pay its mana cost".</summary>
+        public bool PaysLifeInstead { get; internal set; }
+
+        /// <summary>For PlayFromZone: what has to be paid as well.</summary>
+        public Cost Extra { get; internal set; }
+
+        /// <summary>For PlayFromZone: "If a spell cast this way would be put into your graveyard, exile it instead."</summary>
+        public bool ExilesAfterwards { get; internal set; }
+
+        /// <summary>For PlayFromZone: only one card each turn.</summary>
+        public bool IsOncePerTurn { get; internal set; }
+
+        /// <summary>For CannotActivate: "unless they're mana abilities".</summary>
+        public bool AllowsMana { get; internal set; }
+
+        /// <summary>For SeesTopOfLibrary: all players see it.</summary>
+        public bool IsRevealed { get; internal set; }
+
+        // For Damage.
+        public int Times { get; internal set; } = 1;
+        public bool Prevents { get; internal set; }
+        public bool OnlyCombat { get; internal set; }
+        public bool OnlyNoncombat { get; internal set; }
+
+        /// <summary>For Damage: whom it is dealt to, or who controls the permanent it is dealt to.</summary>
+        public Side Harmed { get; internal set; }
+        public bool OnlyToPlayers { get; internal set; }
+        public bool OnlyToPermanents { get; internal set; }
+
+        /// <summary>For Damage: which permanents it is dealt to. Null for all.</summary>
+        public CardFilter HarmedCards { get; internal set; }
+
+        internal static bool IsAbout(Side side, int controllerId, int playerId) => side == Side.Any || (controllerId == playerId) == (side == Side.You);
+    }
+
+    /// <summary>A static ability that applies now: from a permanent, an emblem, or a spell that has resolved.</summary>
+    internal readonly struct ActiveStatic
+    {
+        public ActiveStatic(CardInstance source, StaticAbility ability, int controllerId)
+        {
+            Source = source;
+            Ability = ability;
+            ControllerId = controllerId;
+        }
+
+        public CardInstance Source { get; }
+        public StaticAbility Ability { get; }
+        public int ControllerId { get; }
+
+        public void Deconstruct(out CardInstance source, out StaticAbility ability) => (source, ability) = (Source, Ability);
+
+        public bool IsAbout(PlayerState player) => RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
+
+        public bool Fits(CardFilter cards, CardInstance card) => cards == null || cards.Matches(card, new EffectContext(card.Game, Source, ControllerId));
+    }
+}

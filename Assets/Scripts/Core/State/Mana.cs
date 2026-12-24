@@ -77,6 +77,13 @@ namespace Commander.Core.State
             Type = type;
             IsSnow = isSnow;
             Restriction = restriction;
+            IsHelp = false;
+        }
+
+        /// <summary>For convoke, improvise and delve. Colorless help only pays for generic mana.</summary>
+        internal ManaUnit(ManaType type, bool isHelp) : this(type)
+        {
+            IsHelp = isHelp;
         }
 
         public ManaType Type { get; }
@@ -85,8 +92,14 @@ namespace Commander.Core.State
         public bool IsSnow { get; }
         public ManaRestriction Restriction { get; }
 
+        /// <summary>Not really mana: a creature that was tapped for convoke, or a card that was exiled for delve.</summary>
+        internal bool IsHelp { get; }
+
+        /// <summary>For delve and improvise, which only pay for generic mana.</summary>
+        internal bool IsOnlyGeneric => IsHelp && Type == ManaType.C;
+
         internal bool IsSameAs(ManaUnit other) =>
-            Type == other.Type && IsSnow == other.IsSnow && Restriction?.Text == other.Restriction?.Text;
+            IsHelp == other.IsHelp && IsOnlyGeneric == other.IsOnlyGeneric && Type == other.Type && IsSnow == other.IsSnow && Restriction?.Text == other.Restriction?.Text;
     }
 
     /// <summary>A player's unspent mana.</summary>
@@ -169,6 +182,18 @@ namespace Commander.Core.State
 
         public static string Format(IEnumerable<ManaType> mana) => string.Concat(mana.Select(m => "{" + m + "}"));
 
+        /// <summary>For "you may spend mana as though it were mana of any color".</summary>
+        internal ManaCost WithAnyColors()
+        {
+            var cost = new ManaCost(Text);
+            foreach (var symbol in cost._symbols.Where(s => s.Types.Any(t => t != ManaType.C)))
+            {
+                symbol.Types.Clear();
+                symbol.Types.AddRange((ManaType[])Enum.GetValues(typeof(ManaType)));
+            }
+            return cost;
+        }
+
         public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
 
         /// <summary>
@@ -241,7 +266,7 @@ namespace Commander.Core.State
             var left = piles.ToDictionary(p => p, p => p.Count);
             for (; generic > 0; generic--)
             {
-                var pile = piles.Where(p => left[p] > 0).OrderByDescending(p => p.Unit.Restriction != null)
+                var pile = piles.Where(p => left[p] > 0).OrderByDescending(p => p.Unit.IsHelp).ThenByDescending(p => p.Unit.Restriction != null)
                     .ThenByDescending(p => p.Unit.Type == ManaType.C).ThenBy(p => p.Unit.IsSnow).ThenByDescending(p => left[p]).First();
                 left[pile]--;
                 payment.Add(pile.Unit);
@@ -293,7 +318,7 @@ namespace Commander.Core.State
             public bool IsPhyrexian;
             public bool IsSnow;
 
-            public bool Accepts(ManaUnit unit) => IsSnow ? unit.IsSnow : Types.Contains(unit.Type);
+            public bool Accepts(ManaUnit unit) => !unit.IsOnlyGeneric && (IsSnow ? unit.IsSnow : Types.Contains(unit.Type));
         }
 
         /// <summary>Interchangeable units of mana, so that the search does not try each one separately.</summary>
@@ -312,7 +337,7 @@ namespace Commander.Core.State
                     if (pile == null) piles.Add(pile = new Pile { Unit = unit });
                     pile.Count++;
                 }
-                return piles.OrderByDescending(p => p.Unit.Restriction != null).ThenBy(p => p.Unit.IsSnow).ToList();
+                return piles.OrderByDescending(p => p.Unit.IsHelp).ThenByDescending(p => p.Unit.Restriction != null).ThenBy(p => p.Unit.IsSnow).ToList();
             }
         }
     }
@@ -350,6 +375,9 @@ namespace Commander.Core.State
         /// <summary>Only for colors that a land of an opponent could produce, as on Fellwar Stone.</summary>
         public bool NeedsOpponentLandColor { get; internal set; }
         public ManaRestriction Restriction { get; internal set; }
+
+        /// <summary>For delve, convoke and improvise: not a mana ability, but something that helps to pay for one spell.</summary>
+        internal string Help { get; set; }
 
         /// <summary>For "Add {G} for each creature you control". Null means once.</summary>
         internal Effects.Amount CountOf { get; set; }

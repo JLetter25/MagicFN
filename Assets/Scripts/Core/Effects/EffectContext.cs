@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Effects
@@ -21,6 +22,7 @@ namespace Commander.Core.Effects
             ZoneChangeCount = card.ZoneChangeCount;
             CastingOption = card.CastingOption;
             WasCast = card.WasCast;
+            CastFrom = card.CastFrom;
             Looks = card.Effective;
             Face = card.Face;
             ChosenType = card.ChosenType;
@@ -39,6 +41,7 @@ namespace Commander.Core.Effects
         public int ZoneChangeCount { get; }
         internal string CastingOption { get; }
         internal bool WasCast { get; }
+        internal ZoneType? CastFrom { get; }
 
         /// <summary>Its types, colors and abilities at that moment.</summary>
         internal Characteristics Looks { get; }

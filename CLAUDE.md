@@ -1,9 +1,70 @@
 # MagicFN
 
 A Unity game for playing the Commander format of Magic: The Gathering with 2 to 4 players. Players share one screen;
-there is no online play and there are no computer opponents yet. Unity version: **6000.7.1f1**. The language is C# 9.
+there is no online play and there are no computer opponents. Unity version: **6000.7.1f1**. The language is C# 9.
 
 `README.md` was written before the card table and the Play Game button. Where the two differ, this file is newer.
+
+## The goal
+
+A desktop client for Commander only, automated like MTG Arena or YGO Omega: the game enforces the rules and carries out
+the cards. It is **not** a manual tabletop where players move cards themselves. Decks come from Archidekt links, and card
+data and images from Scryfall. "Built with AI" means that AI writes the code, not that the game needs an AI opponent.
+
+## Decisions to keep
+
+- **Rules apart from Unity.** `Core` is plain, deterministic C#: the same seed and decks give the same game.
+  `GameEngine.SubmitAction` is the only way to change a game, and `LegalActionGenerator` lists what is allowed.
+- **Honest coverage.** `DeckCoverageReport` says Full, Partial or Unimplemented and names the exact lines that do
+  nothing. Never let a card count as Full when a line of it does not work.
+- **Reusable mechanics** instead of one-off code per card. `CardRegistry` is for cards written down by hand.
+- **Loop guards stay on.** An endless loop once froze the Unity editor. `LoopGuard` ends a runaway game as a draw.
+- **Sideboards are left out by default**, with a warning and an "Include sideboard" checkbox. Tokens are recognised by
+  card type or Archidekt's own flag, not by category name, because people file real cards under "Tokens".
+- **Doubtful commanders and pairings are warnings, not errors.**
+- **Scryfall limits:** at least 500 ms between API requests, 75 cards per batch, a 30-second pause after HTTP 429, and
+  its required headers. Data is cached on disk. Do not crop or cover the artist and copyright lines on card images.
+- **Damage to several blockers** is divided freely, as in the current rules. There is no blocker order.
+- Work in small steps, with tests, and without compiler errors or warnings.
+
+## Roadmap
+
+| Step | What | Status |
+| --- | --- | --- |
+| 1 | Deck import, card data and images, deck validation | Done |
+| 2 | Rules engine: turns, priority, stack, mana, combat, state-based actions | Done |
+| 3A | Effects, triggers, keywords, costs, card text parser, coverage report | Done |
+| 3B | Remaining mechanics and more cards | **In progress**, see below |
+| 4 | The real client: hand fan, battlefield, stack, animations, targeting arrows, large card previews | Begun early by PR 3 |
+
+### Step 3B, checked against the combined branch on 2026-12-24
+
+Each mechanic was checked by running real cards through the coverage report.
+
+| Item | Status |
+| --- | --- |
+| Flashback | Done in PR 4. Granting it (Snapcaster Mage) is missing. |
+| Copies of permanents | Entering as a copy, and token copies: done in PR 4. Becoming a copy later (Thespian's Stage) is missing. |
+| Copying spells, with new targets | Missing |
+| Delayed triggers ("at the beginning of the next end step / upkeep / combat") | Missing |
+| Delve, convoke, cascade | Missing |
+| Changeling, and "choose a creature type" | Missing. Lords that name a type (Goblin Chieftain) work. |
+| Vehicles and crew | Missing |
+| Hideaway | Missing |
+| Card image preview on the rules screen | Missing there. The card table and the import screen have one. |
+| Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
+| Check of the 207 cards that were never cast in step 3A's bot games | No record that it was done |
+| Repeat of the bot games with 42 real decks | Not in the repository. `FullGameTests` plays only the built-in decks. |
+
+At the end of 3A, cards in real decks were on average 56% Full, 27% Partial and 17% Unimplemented. PR 4 measured
+differently: 607 of the 1,050 most played cards are Full, up from 576.
+
+### How the card table (PR 3) fits step 4
+
+It is a step towards the client, not a manual tabletop: every move goes through the rules engine and only legal actions
+are offered. It already has card images, all zones, spells on the stack, and a preview when pointing at a card. Still
+missing from step 4: animations, targeting arrows, a hand fan, and cards for abilities on the stack. Whether its look, a
+table seen at an angle, is right for an Arena-style client has not been decided.
 
 ## Where things stand (2026-12-24, check before relying on it)
 
@@ -69,8 +130,8 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 ## Known gaps
 
-- **Cards:** 607 of the 1,050 most played Commander cards are fully understood. The biggest missing piece is "As this
-  enters, choose a creature type / color / card name". PR 4's description lists the rest.
+- **Cards:** see step 3B above. The biggest missing piece among the most played cards is "As this enters, choose a
+  creature type / color / card name". PR 4's description lists more.
 - **Table:** cards move without animation, combat damage can only be divided in the usual way or all to one blocker, and
   abilities on the stack appear only in the side panel. Seating (opponents in a row across the top) and the layout were
   first guesses and can change.
@@ -81,5 +142,5 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 1. Play both scenes and fix what looks or works wrong.
 2. Merge the pull requests.
-3. Open the card table from Play Game, instead of the plain rules screen.
-4. Support "As this enters, choose ...".
+3. Finish step 3B. "Choose a creature type" with changeling, and delayed triggers, are good ones to start with.
+4. Continue step 4 from the card table, and open it from Play Game instead of the plain rules screen.

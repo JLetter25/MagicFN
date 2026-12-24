@@ -112,10 +112,8 @@ namespace Commander.Core.Effects
                 context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), _zone, ToLibraryBottom);
                 yield break;
             }
-            foreach (var card in cards)
-            {
-                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped)) yield return request;
-            }
+            foreach (var request in context.Game.PutOntoBattlefieldTogether(cards.Select(c => c.InstanceId).ToList(),
+                         card => UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped)) yield return request;
         }
     }
 

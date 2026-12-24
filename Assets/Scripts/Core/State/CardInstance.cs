@@ -105,6 +105,9 @@ namespace Commander.Core.State
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
+
+        /// <summary>What it looked like when it last left the battlefield, or null.</summary>
+        internal Effects.CardSnapshot LastKnown { get; set; }
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
 
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -53,6 +54,9 @@ namespace Commander.Core.Engine
 
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
+
+        /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
+        IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 
         void Destroy(IReadOnlyList<int> cardIds);
         void Sacrifice(IReadOnlyList<int> cardIds);

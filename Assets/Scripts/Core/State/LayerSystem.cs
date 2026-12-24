@@ -151,6 +151,8 @@ namespace Commander.Core.State
         {
             var behavior = card.Face.Behavior;
             var looks = card.Effective;
+            // Without the ability that says what it is, a star is zero, which is what the face has.
+            if (looks.HasLostAbilities) return;
             looks.HasUnknownToughness = card.Face.HasVariableToughness && behavior.Toughness == null;
             if (behavior.Power == null && behavior.Toughness == null) return;
             var context = new EffectContext(state, card, card.ControllerId);

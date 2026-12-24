@@ -145,6 +145,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> Resolve(StackItem item)
         {
             var card = State.GetCard(item.SourceCardId);
+            _resolving = item;
             item.LegalTargets = FindLegalTargets(item, card);
             if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {

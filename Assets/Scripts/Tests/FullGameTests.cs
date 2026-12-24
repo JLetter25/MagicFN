@@ -50,7 +50,7 @@ namespace Commander.Tests
             {
                 engine.SubmitAction(new ResolveChoice(1, engine.State.PendingChoice.Id, 1));
             }
-            Assert.That(engine.State.GetPlayer(1).MulligansTaken, Is.EqualTo(8), "One free mulligan and seven that cost a card.");
+            Assert.That(engine.State.GetPlayer(1).MulligansTaken, Is.EqualTo(7), "Between two players, each mulligan costs a card.");
         }
 
         [Test]

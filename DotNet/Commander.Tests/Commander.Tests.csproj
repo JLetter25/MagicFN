@@ -11,5 +11,6 @@
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
     <ProjectReference Include="../Commander.Core/Commander.Core.csproj" />
     <ProjectReference Include="../Commander.Services/Commander.Services.csproj" />
+    <ProjectReference Include="../Commander.Table3D.Model/Commander.Table3D.Model.csproj" />
   </ItemGroup>
 </Project>

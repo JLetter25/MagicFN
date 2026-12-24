@@ -37,6 +37,7 @@ namespace Commander.Core.State
         private bool _isTapped;
         private int _currentFaceIndex;
         private int? _attachedToId;
+        private CardCharacteristics _copiedFace;
 
         internal CardInstance(GameState state, int instanceId, CardDefinition definition, int ownerId, bool isCommander, bool isToken)
         {
@@ -102,8 +103,17 @@ namespace Commander.Core.State
         internal string CastingOption { get; set; }
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
 
-        /// <summary>The printed characteristics of the face that is currently up.</summary>
-        public CardCharacteristics Face => GetFace(CurrentFaceIndex);
+        /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
+        internal bool IsExiledFromStack { get; set; }
+
+        /// <summary>What it is a copy of, with any exceptions already applied. Null for a card that is only itself.</summary>
+        internal CardCharacteristics CopiedFace { get => _copiedFace; set => Change(ref _copiedFace, value); }
+
+        /// <summary>
+        /// The characteristics of the face that is currently up before any other effects apply: the printed ones,
+        /// or those of what it copies.
+        /// </summary>
+        public CardCharacteristics Face => CopiedFace ?? GetFace(CurrentFaceIndex);
 
         /// <summary>What the card looks like now, with all effects applied.</summary>
         public Characteristics Effective
@@ -134,6 +144,7 @@ namespace Commander.Core.State
         {
             get
             {
+                if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
                 if (Definition.Layout == "split" && Zone != ZoneType.Stack) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
                 var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
@@ -166,6 +177,10 @@ namespace Commander.Core.State
             }
         }
 
+        /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
+        internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard));
+
+        /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
         public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
 
         public int GetCounters(string type) => _counters.TryGetValue(type, out var count) ? count : 0;
@@ -225,6 +240,8 @@ namespace Commander.Core.State
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
             CastingOption = null;
+            IsExiledFromStack = false;
+            CopiedFace = null;
             _counters.Clear();
             _grantedKeywords.Clear();
             _usedThisTurn.Clear();

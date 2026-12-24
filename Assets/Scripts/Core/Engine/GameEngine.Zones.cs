@@ -41,25 +41,58 @@ namespace Commander.Core.Engine
                 var snapshot = new CardSnapshot(card);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId });
+                EndLinkedExiles(card);
             }
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId);
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card);
         }
 
-        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId)
+        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null)
         {
             var from = card.Zone;
             RemoveFromZone(card);
             card.ResetForZoneChange();
             card.ZoneChangeCount++;
+            card.CopiedFace = copiedFace;
             PutIntoZone(card, destination, toBottom, faceIndex, controllerId);
             card.AwaitsCommandZoneChoice = card.IsCommander && (destination == ZoneType.Graveyard || destination == ZoneType.Exile);
-            Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
+            // Tokens only ever enter the battlefield when they are created.
+            if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
+            else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
+        }
+
+        /// <summary>Cards that were exiled until this permanent leaves will return.</summary>
+        private void EndLinkedExiles(CardInstance source)
+        {
+            bool IsOver(LinkedExile link) => link.IsUntilSourceLeaves && link.SourceId == source.InstanceId && link.SourceZoneChanges == source.ZoneChangeCount;
+            State.CardsToReturn.AddRange(State.LinkedExiles.Where(IsOver));
+            State.LinkedExiles.RemoveAll(IsOver);
+        }
+
+        /// <summary>One owner at a time, because the others still get their cards when that player leaves the game.</summary>
+        private void ReturnNextExiledCards()
+        {
+            var ownerId = State.GetCard(State.CardsToReturn[0].CardId).OwnerId;
+            bool IsNext(LinkedExile link) => State.GetCard(link.CardId).OwnerId == ownerId;
+            var cards = State.CardsToReturn.Where(IsNext).Select(l => l.Find(State)).Where(c => c != null && !c.IsToken).ToList();
+            State.CardsToReturn.RemoveAll(IsNext);
+            StartProcess(State.GetPlayer(ownerId), ReturnToBattlefield(cards));
+        }
+
+        private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
+        {
+            var entered = new List<CardInstance>();
+            foreach (var card in cards)
+            {
+                foreach (var request in EnterBattlefield(card, card.OwnerId, false, 0, text: $"{card.Name} returns to the battlefield.", entered: entered)) yield return request;
+            }
+            foreach (var card in entered) AnnounceEntering(card);
         }
 
         /// <summary>For "exile it instead of putting it into a graveyard".</summary>
         private ZoneType ReplaceDestination(CardInstance card, ZoneType destination)
         {
+            if (card.IsExiledFromStack && card.Zone == ZoneType.Stack) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
             return FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any() ? ZoneType.Exile : destination;
         }
@@ -132,7 +165,7 @@ namespace Commander.Core.Engine
 
         /// <summary>
         /// Puts a card onto the battlefield, with everything that is decided "as it enters": whether it is tapped,
-        /// what an Aura enchants, who protects a battle, and which counters it has.
+        /// what it copies, what an Aura enchants, who protects a battle, and which counters it has.
         /// </summary>
         /// <param name="card">A card in any zone. Instants and sorceries stay where they are.</param>
         /// <param name="controllerId">Who will control it.</param>
@@ -140,17 +173,42 @@ namespace Commander.Core.Engine
         /// <param name="faceIndex">The face that is up.</param>
         /// <param name="spell">The spell that resolves, or null when an effect does this.</param>
         /// <param name="text">A line for the log.</param>
+        /// <param name="copiedFace">For tokens that are copies with exceptions.</param>
+        /// <param name="entered">
+        /// For permanents that enter together: gets the card, and the caller announces all of them afterwards.
+        /// </param>
         private IEnumerable<ChoiceRequest> EnterBattlefield(CardInstance card, int controllerId, bool isTapped, int faceIndex,
-            StackItem spell = null, string text = null)
+            StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null)
         {
             var player = State.GetPlayer(controllerId);
-            var face = card.GetFace(faceIndex);
+            var face = copiedFace ?? card.GetFace(faceIndex);
             if (!face.IsPermanent || player.HasLost) yield break;
+
+            // What it copies comes first, because everything after that is about what it has become.
+            CopyChanges changes = null;
+            if (face.Behavior.EntersAsCopy is CopyRule copy)
+            {
+                var originals = copy.Cards.FindIn(ZoneType.Battlefield, new EffectContext(State, card, controllerId)).ToList();
+                if (originals.Count > 0)
+                {
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it copies.", originals, "Copy {0}", "Copy nothing");
+                    yield return ask;
+                    if (ask.CardId != null)
+                    {
+                        changes = copy.Changes;
+                        var original = State.GetCard(ask.CardId.Value);
+                        WriteLog($"{face.Name} enters as a copy of {original.Name}.");
+                        face = copiedFace = original.Face.With(changes);
+                        isTapped |= copy.IsTapped;
+                    }
+                }
+            }
 
             int? attachTo = null;
             if (face.HasType("Aura") && face.Behavior.Enchant != null)
             {
-                if (spell != null)
+                // A copy of an Aura was not cast as one, so its spell has no target.
+                if (spell != null && copiedFace == null)
                 {
                     attachTo = spell.LegalTargets[0].CardId;
                 }
@@ -177,6 +235,7 @@ namespace Commander.Core.Engine
 
             var rule = face.Behavior.Enters;
             var enterContext = spell == null ? new EffectContext(State, card, controllerId) : new EffectContext(this, spell, spell.LegalTargets);
+            var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
             {
                 isTapped = true;
@@ -192,18 +251,37 @@ namespace Commander.Core.Engine
                     }
                 }
             }
+            if (isTapped && rule?.RevealToEnterUntapped != null && !isTappedAnyway)
+            {
+                var cards = player.Hand.Where(c => c != card && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
+                if (cards.Count > 0)
+                {
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: reveal a card so that it enters untapped?", cards, "Reveal {0}", "Let it enter tapped");
+                    yield return ask;
+                    if (ask.CardId != null)
+                    {
+                        WriteLog($"{player.Name} reveals {State.GetCard(ask.CardId.Value).Name}.");
+                        isTapped = false;
+                    }
+                }
+            }
             var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
 
             if (text != null) WriteLog(text);
-            Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId);
+            Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
             // Only now does the card have the controller that other permanents look at.
             card.IsTapped = isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, counters);
+            foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
+            {
+                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, 1);
+            }
             ReportMissingRules(card);
-            AnnounceEntering(card);
+            if (entered == null) AnnounceEntering(card);
+            else entered.Add(card);
             if (face.Behavior.LastChapter > 0) ChangeCounters(card, CounterType.Lore, 1);
         }
 
@@ -234,6 +312,32 @@ namespace Commander.Core.Engine
             if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
             foreach (var token in tokens) AnnounceEntering(token);
             return tokens;
+        }
+
+        private IEnumerable<ChoiceRequest> CreateTokenCopies(PlayerState player, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created)
+        {
+            if (player.HasLost) yield break;
+            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count);
+            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
+
+            // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
+            var definition = State.GetCard(original.CardId).Definition;
+            var face = original.Face.With(changes);
+            var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face)
+                .Select(i => (int?)i).FirstOrDefault();
+
+            if (count > 0) WriteLog($"{player.Name} creates {count} token{(count == 1 ? "" : "s")} copying {original.Name}.");
+            var entered = new List<CardInstance>();
+            for (var i = 0; i < count; i++)
+            {
+                var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
+                State.AddCard(token);
+                foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered)) yield return request;
+                // An Aura with nothing to enchant is not created at all.
+                if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
+            }
+            created.AddRange(entered.Select(c => c.InstanceId));
+            foreach (var token in entered) AnnounceEntering(token);
         }
 
         /// <summary>Attaches an Aura or Equipment, unless the permanent has protection from it.</summary>

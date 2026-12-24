@@ -78,6 +78,9 @@ namespace Commander.Core.Cards
             public Amount X;
             public bool UsesX;
 
+            /// <summary>Makes more of the last token, for "create five of those tokens instead".</summary>
+            public Func<Amount, Effect> ThoseTokens;
+
             /// <summary>For "for each ...".</summary>
             public Amount Factor;
             public bool UsesFactor;

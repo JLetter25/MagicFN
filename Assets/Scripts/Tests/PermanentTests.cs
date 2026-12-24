@@ -375,5 +375,40 @@ namespace Commander.Tests
             Assert.That(Tokens.FindArtifact("Treasure"), Is.Not.Null);
             Assert.That(Tokens.FindArtifact("Spaceship"), Is.Null);
         }
+
+        [Test]
+        public void ProliferateAddsOneCounterOfEachKind()
+        {
+            var game = new TestGame().Main();
+            var mine = game.Put(0, TestGame.Bear);
+            mine.AddCounters(CounterType.PlusOnePlusOne, 2);
+            mine.AddCounters("charge", 1);
+            var theirs = game.Put(1, TestGame.Bear);
+            theirs.AddCounters(CounterType.PlusOnePlusOne, 1);
+            game.Put(0, TestGame.Bear);
+            game.Player(2).PoisonCounters = 3;
+            game.Resolve(0, TestCards.Sorcery("Proliferate."), "G");
+            Assert.That(game.Options, Is.EqualTo(new[] { "Bear (P0)", "Bear (P1)", "P2", "Nothing more" }));
+            game.Choose(ChoiceType.Card, "Bear (P0)", 0);
+            game.Choose(ChoiceType.Card, "P2", 0);
+            game.Choose(ChoiceType.Card, "Nothing more", 0);
+            Assert.That((mine.GetCounters(CounterType.PlusOnePlusOne), mine.GetCounters("charge")), Is.EqualTo((3, 2)));
+            Assert.That((theirs.GetCounters(CounterType.PlusOnePlusOne), game.Player(2).PoisonCounters), Is.EqualTo((1, 4)));
+        }
+
+        [TestCase('B', "Reveal", false)]
+        [TestCase('B', "Let it enter tapped", true)]
+        [TestCase('R', null, true)]
+        public void SomeLandsAskForACardInHand(char basic, string answer, bool entersTapped)
+        {
+            var game = new TestGame().Main();
+            var card = MockDecks.Card("Choked Estuary", "", "Land",
+                "As this land enters, you may reveal an Island or Swamp card from your hand. If you don't, this land enters tapped.\n{T}: Add {U} or {B}.");
+            var land = game.Put(0, card, ZoneType.Hand);
+            game.Put(0, MockDecks.BasicLand(basic), ZoneType.Hand);
+            game.Submit(new PlayLand(0, land.InstanceId));
+            if (answer != null) game.Choose(ChoiceType.Card, answer, 0);
+            Assert.That((land.Zone, land.IsTapped), Is.EqualTo((ZoneType.Battlefield, entersTapped)));
+        }
     }
 }

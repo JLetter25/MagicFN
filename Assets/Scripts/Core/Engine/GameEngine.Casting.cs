@@ -81,6 +81,7 @@ namespace Commander.Core.Engine
             var isFromCommandZone = card.Zone == ZoneType.Command;
             MoveCard(card, ZoneType.Stack, faceIndex: action.FaceIndex);
             card.SpellX = spell.X;
+            card.IsExiledFromStack = spell.Option?.IsFromGraveyard == true;
             if (isFromCommandZone) player.AddCommanderTax(card.InstanceId, CommanderTaxStep);
 
             var item = PutOnStack(spell, StackItemKind.Spell);
@@ -230,24 +231,28 @@ namespace Commander.Core.Engine
             return new ChoiceOption($"{card.Name} ({State.GetPlayer(card.ControllerId).Name})", card.InstanceId) { Target = target };
         }
 
-        /// <summary>Lets the player pick what to sacrifice and discard. Nothing is paid yet.</summary>
+        /// <summary>Lets the player pick what to sacrifice, discard and exile. Nothing is paid yet.</summary>
         private IEnumerable<ChoiceRequest> ChooseCostCards(Announcement a, bool canCancel, Outcome outcome)
         {
             foreach (var cost in a.Costs)
             {
-                var sacrifices = cost.Sacrifice == null ? 0 : cost.SacrificeCount;
-                for (var i = 0; i < sacrifices + cost.DiscardCount; i++)
+                var kinds = new (string Verb, int Count, Func<Cost, IEnumerable<CardInstance>> FindOptions, List<int> Chosen)[]
                 {
-                    var isSacrifice = i < sacrifices;
-                    var cards = (isSacrifice ? a.GetSacrificeOptions(cost) : a.GetDiscardOptions(cost)).ToList();
+                    ("Sacrifice", cost.Sacrifice == null ? 0 : cost.SacrificeCount, a.GetSacrificeOptions, a.CardsToSacrifice),
+                    ("Discard", cost.DiscardCount, a.GetDiscardOptions, a.CardsToDiscard),
+                    ("Exile", cost.ExileCount, a.GetExileOptions, a.CardsToExile)
+                };
+                foreach (var kind in kinds.SelectMany(k => Enumerable.Repeat(k, k.Count)))
+                {
+                    var cards = kind.FindOptions(cost).ToList();
                     if (cards.Count == 0) yield break;
-                    var options = cards.Select(c => new ChoiceOption($"{(isSacrifice ? "Sacrifice" : "Discard")} {c.Name}", c.InstanceId)).ToList();
+                    var options = cards.Select(c => new ChoiceOption($"{kind.Verb} {c.Name}", c.InstanceId)).ToList();
                     if (canCancel) options.Add(CreateCancel());
                     var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId,
-                        $"{a.Card.Name}: choose what to {(isSacrifice ? "sacrifice" : "discard")} as a cost.", options, a.Card.InstanceId);
+                        $"{a.Card.Name}: choose what to {kind.Verb.ToLowerInvariant()} as a cost.", options, a.Card.InstanceId);
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
-                    (isSacrifice ? a.CardsToSacrifice : a.CardsToDiscard).Add(ask.CardId.Value);
+                    kind.Chosen.Add(ask.CardId.Value);
                 }
             }
             outcome.IsSuccess = true;
@@ -270,6 +275,12 @@ namespace Commander.Core.Engine
             }
             ChangeLife(a.Player, -life);
             if (a.CardsToDiscard.Count > 0) DiscardCards(a.Player, a.CardsToDiscard.Select(State.GetCard).ToList());
+            if (a.CardsToExile.Count > 0)
+            {
+                var exiled = a.CardsToExile.Select(State.GetCard).ToList();
+                WriteLog($"{a.Player.Name} exiles {string.Join(", ", exiled.Select(c => c.Name))}.");
+                MoveTogether(exiled, ZoneType.Exile);
+            }
             if (a.CardsToSacrifice.Count > 0) SacrificeCards(a.CardsToSacrifice.Select(State.GetCard).ToList());
         }
 

@@ -15,8 +15,44 @@ namespace Commander.Core.Cards
 
         /// <summary>For "you may pay 2 life. If you don't, it enters tapped."</summary>
         public int LifeToEnterUntapped { get; internal set; }
+
+        /// <summary>For "you may reveal an Island or Swamp card from your hand. If you don't, it enters tapped."</summary>
+        public CardFilter RevealToEnterUntapped { get; internal set; }
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
+    }
+
+    /// <summary>What is different about a copy: the part after "except". It belongs to what later copies copy.</summary>
+    public sealed class CopyChanges
+    {
+        /// <summary>For "it's an artifact in addition to its other types".</summary>
+        public List<string> AddTypes { get; } = new List<string>();
+        public bool IsNotLegendary { get; internal set; }
+
+        /// <summary>For "it has haste" and abilities in quotation marks.</summary>
+        public CardBehavior Abilities { get; } = new CardBehavior();
+
+        /// <summary>Counters it enters with. With a type, only if the copy has that type.</summary>
+        public List<(string Counter, string OnlyIfType)> Counters { get; } = new List<(string Counter, string OnlyIfType)>();
+    }
+
+    /// <summary>"You may have this creature enter as a copy of any creature on the battlefield."</summary>
+    public sealed class CopyRule
+    {
+        public CopyRule(CardFilter cards, CopyChanges changes = null)
+        {
+            Cards = cards;
+            Changes = changes;
+        }
+
+        /// <summary>The permanents that can be copied.</summary>
+        public CardFilter Cards { get; }
+
+        /// <summary>Null for an exact copy.</summary>
+        public CopyChanges Changes { get; }
+
+        /// <summary>It enters tapped when it copies something.</summary>
+        public bool IsTapped { get; internal set; }
     }
 
     /// <summary>
@@ -39,6 +75,9 @@ namespace Commander.Core.Cards
         public bool IsWithoutMana { get; internal set; }
         public Cost Extra { get; internal set; }
 
+        /// <summary>For flashback: it only works from the graveyard, and the card is exiled afterwards.</summary>
+        public bool IsFromGraveyard { get; internal set; }
+
         /// <summary>What the spell does when it is cast this way. Null means the same as always.</summary>
         public SpellAbility Ability { get; internal set; }
         public Condition Condition { get; internal set; }
@@ -57,6 +96,9 @@ namespace Commander.Core.Cards
         public List<StaticAbility> Statics { get; } = new List<StaticAbility>();
         public List<ManaOption> ManaOptions { get; } = new List<ManaOption>();
         public EntersRule Enters { get; internal set; }
+
+        /// <summary>For permanents that may enter as a copy of another one.</summary>
+        public CopyRule EntersAsCopy { get; internal set; }
 
         /// <summary>For Auras: what they can enchant.</summary>
         public TargetSpec Enchant { get; internal set; }
@@ -91,6 +133,28 @@ namespace Commander.Core.Cards
             ManaOptions.AddRange(other.ManaOptions);
             ImplementedLines.AddRange(other.ImplementedLines);
             UnimplementedLines.AddRange(other.UnimplementedLines);
+        }
+
+        /// <summary>The same behavior with more abilities, for copies with exceptions.</summary>
+        internal CardBehavior With(CardBehavior more)
+        {
+            var result = new CardBehavior
+            {
+                Spell = Spell,
+                Enters = Enters,
+                EntersAsCopy = EntersAsCopy,
+                Enchant = Enchant,
+                AdditionalCost = AdditionalCost,
+                CostsLess = CostsLess,
+                Power = Power,
+                Toughness = Toughness,
+                LastChapter = LastChapter,
+                IsRegistered = IsRegistered
+            };
+            result.CastingOptions.AddRange(CastingOptions);
+            result.Include(this);
+            result.Include(more);
+            return result;
         }
 
         /// <summary>Both halves of a split card at once.</summary>

@@ -112,11 +112,7 @@ namespace Commander.Core.Engine
                 var poison = isCombatDamage ? source.Effective.Keywords.Sum(ParseToxic) : 0;
                 if (source.HasKeyword(Keyword.Infect)) poison += amount;
                 else ChangeLife(player, -amount);
-                if (poison > 0)
-                {
-                    player.PoisonCounters += poison;
-                    WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
-                }
+                if (poison > 0) AddPoison(player, poison);
             }
             else
             {
@@ -144,6 +140,12 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.DealsDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount });
             var isToBattle = target.CardId is int damagedId && State.GetCard(damagedId).IsBattle;
             if (isCombatDamage) Trigger(new TriggerEvent(TriggerType.DealsCombatDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount, IsToBattle = isToBattle });
+        }
+
+        private void AddPoison(PlayerState player, int amount)
+        {
+            player.PoisonCounters += amount;
+            WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
         }
 
         private static int ParseToxic(string keyword) =>
@@ -224,6 +226,8 @@ namespace Commander.Core.Engine
             ChangeCounters(card, counterType, amount);
         }
 
+        void IGameEffects.AddPoison(int playerId, int amount) => AddPoison(State.GetPlayer(playerId), amount);
+
         void IGameEffects.MoveCard(int cardId, ZoneType destination, bool toLibraryBottom) =>
             ((IGameEffects)this).MoveCards(new[] { cardId }, destination, toLibraryBottom);
 
@@ -249,6 +253,21 @@ namespace Commander.Core.Engine
 
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>
             CreateTokens(State.GetPlayer(playerId), token, count, isTapped).Select(c => c.InstanceId).ToList();
+
+        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created) =>
+            CreateTokenCopies(State.GetPlayer(playerId), original, count, isTapped, changes, created);
+
+        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves) =>
+            State.LinkedExiles.AddRange(FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves)));
+
+        void IGameEffects.ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds)
+        {
+            var library = State.GetPlayer(playerId).MutableZone(ZoneType.Library);
+            var cards = FindCards(cardIds).Where(library.Contains).ToList();
+            library.RemoveAll(cards.Contains);
+            library.InsertRange(0, cards);
+            State.Touch();
+        }
 
         void IGameEffects.SetTapped(int cardId, bool isTapped)
         {
@@ -277,7 +296,7 @@ namespace Commander.Core.Engine
         void IGameEffects.Transform(int cardId)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || card.Definition.Layout != "transform") return;
+            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || card.CopiedFace != null || card.Definition.Layout != "transform") return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");

@@ -37,6 +37,8 @@ namespace Commander.Core.State
         public const string Ward = "Ward";
         public const string Fuse = "Fuse";
         public const string Kicker = "Kicker";
+        public const string Flashback = "Flashback";
+        public const string Evoke = "Evoke";
 
         // These are sentences on cards and not keywords, but they work the same way.
         public const string CannotBeBlocked = "Can't be blocked";

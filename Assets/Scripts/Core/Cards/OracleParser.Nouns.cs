@@ -269,6 +269,9 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = _scope.That;
             if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return CardSet.Attached;
 
+            // Only abilities of permanents keep track of what they have exiled.
+            if (Regex.IsMatch(lower, "^the exiled cards?$")) return _isSpell ? null : _scope.Mention(CardSet.ExiledWithSource);
+
             var target = TargetText.Match(text);
             if (target.Success) return AddCardTargets(target);
 
@@ -573,7 +576,7 @@ namespace Commander.Core.Cards
         private Cost ParseCost(string text)
         {
             var cost = new Cost();
-            foreach (var part in Regex.Split(text.Trim(), @", and |, | and (?=pay |sacrifice |discard )", Options).Select(p => p.Trim()))
+            foreach (var part in Regex.Split(text.Trim(), @", and |, | and (?=pay |sacrifice |discard |exile )", Options).Select(p => p.Trim()))
             {
                 if (Regex.IsMatch(part, $"^(?:pay )?{Mana}$", Options) && !part.Contains("{T}"))
                 {
@@ -615,6 +618,15 @@ namespace Commander.Core.Cards
                     cost.DiscardCount = ParseWord(match.Groups["count"].Value.ToLowerInvariant());
                     if (noun == null || !noun.IsCard || noun.HasZone || cost.DiscardCount < 1) return null;
                     cost.Discard = noun.Filter;
+                    continue;
+                }
+                match = Regex.Match(part, $@"^exile (?<count>{Number}) (?<noun>.+ from your hand)$", Options);
+                if (match.Success && cost.Exile == null)
+                {
+                    var noun = ParseNoun(match.Groups["noun"].Value);
+                    cost.ExileCount = ParseWord(match.Groups["count"].Value.ToLowerInvariant());
+                    if (noun == null || !noun.IsCard || noun.Zone != ZoneType.Hand || cost.ExileCount < 1) return null;
+                    cost.Exile = noun.Filter;
                     continue;
                 }
                 match = Regex.Match(part, $@"^remove (?<count>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? from ~$", Options);

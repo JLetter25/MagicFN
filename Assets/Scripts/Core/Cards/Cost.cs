@@ -25,6 +25,12 @@ namespace Commander.Core.Cards
         /// <summary>Limits what can be discarded. Null allows every card.</summary>
         public CardFilter Discard { get; internal set; }
 
+        /// <summary>For "exile a blue card from your hand".</summary>
+        public int ExileCount { get; internal set; }
+
+        /// <summary>Which cards in hand can be exiled. Null when nothing is.</summary>
+        public CardFilter Exile { get; internal set; }
+
         /// <summary>As in cycling.</summary>
         public bool DiscardsSource { get; internal set; }
         public string RemovesCounterType { get; internal set; }
@@ -55,6 +61,7 @@ namespace Commander.Core.Cards
                 if (Sacrifice != null) parts.Add($"sacrifice {SacrificeCount} {Sacrifice.Text}");
                 if (DiscardsSource) parts.Add("discard this");
                 if (DiscardCount > 0) parts.Add($"discard {DiscardCount} {Discard?.Text ?? "card(s)"}");
+                if (ExileCount > 0) parts.Add($"exile {ExileCount} {Exile.Text}");
                 if (RemovesCounterType != null) parts.Add($"remove {RemovesCounterCount} {RemovesCounterType} counter(s)");
                 return string.Join(", ", parts);
             }

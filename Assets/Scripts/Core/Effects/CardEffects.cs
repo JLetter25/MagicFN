@@ -60,10 +60,16 @@ namespace Commander.Core.Effects
         /// <summary>Whether later effects find the exiled cards as <see cref="CardSet.Selected"/>.</summary>
         public bool SelectsCards { get; internal set; }
 
+        /// <summary>For "until this enchantment leaves the battlefield".</summary>
+        public bool UntilSourceLeaves { get; internal set; }
+
         protected override void Apply(EffectContext context)
         {
+            // When the permanent has already left, that time is over before it began.
+            if (UntilSourceLeaves && (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield)) return;
             var cards = _cards.Find(context);
             context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
+            if (context.Item?.SourceSnapshot != null) context.Game.LinkExiledCards(context.Item, cards.Select(c => c.InstanceId).ToList(), UntilSourceLeaves);
             if (!SelectsCards) return;
             context.Selected.Clear();
             context.Selected.AddRange(cards.Where(c => c.Zone == ZoneType.Exile).Select(c => c.InstanceId));
@@ -172,6 +178,44 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Create a token that's a copy of ...".</summary>
+    public sealed class CreateTokenCopy : Effect
+    {
+        private readonly CardSet _cards;
+        private readonly Amount _count;
+        private readonly PlayerSet _who;
+        private readonly CopyChanges _changes;
+
+        /// <param name="cards">What to copy. A permanent that has left is copied as it last was.</param>
+        /// <param name="count">How many tokens for each of them.</param>
+        /// <param name="who">Who gets them.</param>
+        /// <param name="changes">The part after "except", or null.</param>
+        public CreateTokenCopy(CardSet cards, Amount count, PlayerSet who = null, CopyChanges changes = null)
+        {
+            _cards = cards;
+            _count = count;
+            _who = who ?? PlayerSet.You;
+            _changes = changes;
+        }
+
+        public bool IsTapped { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            // Looked up first, because the card to copy may itself be one of the selected ones.
+            var originals = _cards.Recall(context).Select(context.Remember).ToList();
+            var count = _count.Evaluate(context);
+            context.Selected.Clear();
+            foreach (var player in _who.Find(context))
+            {
+                foreach (var original in originals)
+                {
+                    foreach (var request in context.Game.CreateTokenCopies(player.PlayerId, original, count, IsTapped, _changes, context.Selected)) yield return request;
+                }
+            }
+        }
+    }
+
     public sealed class AddCounters : SimpleEffect
     {
         private readonly CardSet _cards;
@@ -188,6 +232,34 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, _amount.Evaluate(context));
+        }
+    }
+
+    /// <summary>Permanents and players of your choice get another counter of each kind they already have.</summary>
+    public sealed class Proliferate : Effect
+    {
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var state = context.State;
+            var left = state.Battlefield.Where(c => c.Counters.Count > 0)
+                .Select(c => new ChoiceOption($"{c.Name} ({state.GetPlayer(c.ControllerId).Name})", c.InstanceId) { Target = GameTarget.Card(c.InstanceId) })
+                .Concat(state.LivingPlayers.Where(p => p.PoisonCounters > 0).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })).ToList();
+            var chosen = new List<GameTarget>();
+            while (left.Count > 0)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Card, context.ControllerId, $"{context.Source.Name}: proliferate. Choose what gets another counter of each kind.",
+                    left.Append(new ChoiceOption("Nothing more")), context.Source.InstanceId);
+                yield return ask;
+                if (ask.Answer.Target.IsNone) break;
+                chosen.Add(ask.Answer.Target);
+                left.Remove(ask.Answer);
+            }
+
+            foreach (var target in chosen)
+            {
+                if (target.PlayerId is int playerId) context.Game.AddPoison(playerId, 1);
+                else foreach (var type in state.GetCard(target.CardId.Value).Counters.Keys.ToList()) context.Game.AddCounters(target.CardId.Value, type, 1);
+            }
         }
     }
 

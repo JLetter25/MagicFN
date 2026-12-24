@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Engine
@@ -129,9 +130,11 @@ namespace Commander.Core.Engine
 
             // Whether a card can be played as a land or cast is left to the rules check.
             var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure))
+                .Concat(player.Graveyard.Where(c => c.HasFlashback))
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
             candidates.AddRange(playable.Select(p => new PlayLand(playerId, p.InstanceId, p.Face)));
-            candidates.AddRange(playable.Select(p => new CastSpell(playerId, p.InstanceId, p.Face)));
+            candidates.AddRange(playable.Select(p => new CastSpell(playerId, p.InstanceId, p.Face,
+                option: state.GetCard(p.InstanceId).Zone == ZoneType.Graveyard ? Keyword.Flashback : null)));
             candidates.AddRange(player.Battlefield.SelectMany(card =>
                 card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
             candidates.AddRange(player.Battlefield.Concat(player.Hand).SelectMany(card =>

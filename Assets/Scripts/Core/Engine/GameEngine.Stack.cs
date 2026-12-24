@@ -53,6 +53,8 @@ namespace Commander.Core.Engine
 
             var side = when.Type == TriggerType.OpponentCastsSpell ? Side.Opponent : when.Player;
             if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
+            // Damage to several players and permanents at once is one event, except for abilities that ask who was dealt it.
+            if ((type == TriggerType.DealsDamage || type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle)) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
             if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;

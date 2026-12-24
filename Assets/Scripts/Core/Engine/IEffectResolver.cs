@@ -34,6 +34,9 @@ namespace Commander.Core.Engine
         GameState State { get; }
 
         void DealDamage(int sourceCardId, GameTarget target, int amount);
+
+        /// <summary>Deals this much to each of them at the same time.</summary>
+        void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
         void Discard(int playerId, IReadOnlyList<int> cardIds);

@@ -61,6 +61,18 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ReductionsAlsoLowerCommanderTax()
+        {
+            var game = new TestGame().Main();
+            var boss = game.Put(0, CommanderCard(), ZoneType.Command, isCommander: true);
+            game.Player(0).AddCommanderTax(boss.InstanceId, 4);
+            game.Put(0, Enchantment("Creature spells you cast cost {1} less to cast."));
+            game.GiveMana(0, "GGGG");
+            game.Submit(new CastSpell(0, boss.InstanceId));
+            Assert.That(game.Player(0).ManaPool.Total, Is.Zero, "{G} + 4 - 1.");
+        }
+
+        [Test]
         public void ACommanderDiesBeforeItGoesToTheCommandZone()
         {
             var game = new TestGame().Main();
@@ -178,6 +190,25 @@ namespace Commander.Tests
             game.Submit(new Concede(1));
             game.ResolveStack();
             Assert.That(game.Player(0).Life, Is.EqualTo(42));
+        }
+
+        [Test]
+        public void CombatGoesOnWithoutAnAttackedPlayerOrTheAttackingOne()
+        {
+            var game = new TestGame().Main();
+            var attackers = new[] { game.Put(0, Creature(2, 2)), game.Put(0, Creature(2, 2)) };
+            game.Attack((attackers[0], GameTarget.Player(1)), (attackers[1], GameTarget.Player(2)));
+            game.Submit(new Concede(1));
+            game.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That(game.Player(2).Life, Is.EqualTo(38));
+
+            game.AdvanceTo(TurnStep.DeclareAttackers, 0);
+            game.Attack((attackers[1], GameTarget.Player(2)));
+            game.Submit(new Concede(0));
+            game.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That(game.Player(2).Life, Is.EqualTo(38));
+            game.AdvanceTo(TurnStep.Upkeep);
+            Assert.That(game.State.ActivePlayerId, Is.EqualTo(2));
         }
 
         [Test]

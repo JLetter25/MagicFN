@@ -130,7 +130,7 @@ namespace Commander.Core.Engine
                 var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds));
                 State.Combat.FirstStrikers.UnionWith(fighters.Where(id => HasFirstStrike(State.GetCard(id))));
             }
-            foreach (var hit in hits) DealDamage(hit.Source, hit.Target, hit.Amount, isCombatDamage: true);
+            DealDamageTogether(hits, isCombatDamage: true);
         }
     }
 }

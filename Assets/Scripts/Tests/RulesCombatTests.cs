@@ -337,6 +337,46 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void DamageThatOneSourceDealsAtOnceIsOneEvent()
+        {
+            var game = new TestGame().Main();
+            var attacker = game.Put(0, Creature(5, 5, "Trample, lifelink\nWhenever this creature deals combat damage, draw a card."));
+            game.Put(0, Enchantment("Whenever you gain life, each opponent loses 1 life."));
+            var blockers = new[] { game.Put(1, Creature(1, 2)), game.Put(1, Creature(1, 2)) };
+            var hand = game.Player(0).Hand.Count;
+            game.Fight(attacker, GameTarget.Player(1), blockers);
+            game.PassAround();
+            if (game.State.PendingChoice != null) game.Choose(0);
+            game.ResolveStack();
+            Assert.That(game.Player(0).Life, Is.EqualTo(45));
+            Assert.That(game.Player(2).Life, Is.EqualTo(39), "Life was gained once.");
+            Assert.That(game.Player(0).Hand, Has.Count.EqualTo(hand + 1));
+        }
+
+        [Test]
+        public void SeveralSourcesWithLifelinkGainLifeSeparately()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Whenever you gain life, each opponent loses 1 life."));
+            var attackers = new[] { game.Put(0, Creature(1, 1, "Lifelink")), game.Put(0, Creature(1, 1, "Lifelink")) };
+            game.Attack((attackers[0], GameTarget.Player(1)), (attackers[1], GameTarget.Player(1)));
+            game.AdvanceTo(TurnStep.CombatDamage);
+            game.ResolveStack();
+            Assert.That(game.Player(2).Life, Is.EqualTo(38));
+        }
+
+        [Test]
+        public void ADamageTriggerForPlayersCountsEachPlayer()
+        {
+            var game = new TestGame().Main();
+            var pinger = game.Put(0, Creature(1, 1, "{T}: This creature deals 1 damage to each opponent.\nWhenever this creature deals damage to an opponent, you gain 1 life."));
+            game.Submit(new ActivateAbility(0, pinger.InstanceId));
+            game.PassAround();
+            game.ResolveStack();
+            Assert.That(game.Player(0).Life, Is.EqualTo(43));
+        }
+
+        [Test]
         public void ToxicAddsPoisonToTheNormalDamage()
         {
             var game = new TestGame().Main();

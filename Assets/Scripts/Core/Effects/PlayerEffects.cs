@@ -137,7 +137,7 @@ namespace Commander.Core.Effects
             if (_cards != null) targets.AddRange(_cards.Find(context).Select(c => GameTarget.Card(c.InstanceId)));
             if (_players != null) targets.AddRange(_players.Find(context).Select(p => GameTarget.Player(p.PlayerId)));
             targets.RemoveAll(t => t.IsNone);
-            foreach (var target in targets) context.Game.DealDamage(source.InstanceId, target, amount);
+            context.Game.DealDamage(source.InstanceId, targets, amount);
             context.LastAmount = Math.Max(0, amount) * targets.Count;
         }
     }

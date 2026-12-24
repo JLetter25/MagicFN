@@ -231,6 +231,26 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void SacrificesOfAllPlayersHappenTogether()
+        {
+            var game = new TestGame().Main();
+            foreach (var player in new[] { 1, 2 }) game.Put(player, Creature(1, 1, "Whenever another creature dies, you gain 1 life."));
+            game.Resolve(0, Sorcery("Each opponent sacrifices a creature."), "G");
+            game.ResolveStack();
+            Assert.That((game.Player(1).Life, game.Player(2).Life), Is.EqualTo((41, 41)));
+        }
+
+        [Test]
+        public void EachInstanceOfWardTriggers()
+        {
+            var game = new TestGame().Main();
+            var beast = game.Put(1, Creature(2, 2, "Ward {1}\nWard—Pay 2 life."));
+            game.Cast(0, TestCards.LightningBolt, "R", TestGame.On(beast));
+            if (game.State.PendingChoice != null) game.Choose(0);
+            Assert.That(game.State.Stack, Has.Count.EqualTo(3));
+        }
+
+        [Test]
         public void CostsArePaidBeforeAnyoneCanRespond()
         {
             var game = new TestGame().Main();

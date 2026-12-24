@@ -99,53 +99,79 @@ namespace Commander.Core.Engine
             if (type == CounterType.Defense && after == 0) Trigger(new TriggerEvent(TriggerType.Defeated) { Card = card });
         }
 
-        /// <param name="source">What deals the damage.</param>
-        /// <param name="target">A player or a permanent.</param>
-        /// <param name="amount">How much.</param>
+        private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage) =>
+            DealDamageTogether(new[] { (source, target, amount) }, isCombatDamage);
+
+        /// <summary>
+        /// Deals damage at the same moment. What one source does to several players and permanents then is one event: its
+        /// controller gains life once with lifelink, and "whenever this creature deals damage" triggers once.
+        /// </summary>
+        /// <param name="hits">What deals the damage, a player or a permanent, and how much.</param>
         /// <param name="isCombatDamage">Whether it comes from fighting in the combat damage step.</param>
-        /// <param name="lastKnown">The source as it last was, when it has left the battlefield since. Its keywords still count.</param>
-        private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage, CardSnapshot lastKnown = null)
+        /// <param name="lastKnown">The only source as it last was, if it has left the battlefield since. Its keywords still count.</param>
+        private void DealDamageTogether(IEnumerable<(CardInstance Source, GameTarget Target, int Amount)> hits, bool isCombatDamage, CardSnapshot lastKnown = null)
         {
-            bool Has(string keyword) => lastKnown == null ? source.HasKeyword(keyword) : lastKnown.Keywords.Any(k => Keyword.Is(k, keyword));
-            if (amount <= 0) return;
+            // Looked up first, because the damage itself may change them.
+            var sources = hits.GroupBy(h => h.Source)
+                .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
+            foreach (var (card, keywords, all) in sources)
+            {
+                bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
+                var dealt = all.Where(h => TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage)).ToList();
+                if (dealt.Count == 0) continue;
+
+                // Lifelink is part of the damage itself and does not use the stack.
+                var total = dealt.Sum(h => h.Amount);
+                if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? card.ControllerId), total);
+                foreach (var type in isCombatDamage ? new[] { TriggerType.DealsDamage, TriggerType.DealsCombatDamage } : new[] { TriggerType.DealsDamage })
+                {
+                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true });
+                    foreach (var hit in dealt)
+                    {
+                        var isToBattle = hit.Target.CardId is int id && State.GetCard(id).IsBattle;
+                        Trigger(new TriggerEvent(type) { Card = card, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsToBattle = isToBattle });
+                    }
+                }
+            }
+        }
+
+        /// <returns>False when no damage is dealt.</returns>
+        private bool TryDealDamage(CardInstance source, IReadOnlyList<string> keywords, GameTarget target, int amount, bool isCombatDamage)
+        {
+            bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
+            if (amount <= 0) return false;
             if (target.PlayerId is int playerId)
             {
                 var player = State.GetPlayer(playerId);
-                if (player.HasLost) return;
+                if (player.HasLost) return false;
                 Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {player.Name}.");
                 if (isCombatDamage && source.IsCommander) player.AddCommanderDamage(source.InstanceId, amount);
 
-                var poison = isCombatDamage ? source.Effective.Keywords.Sum(ParseToxic) : 0;
+                var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
                 if (Has(Keyword.Infect)) poison += amount;
                 else ChangeLife(player, -amount);
                 if (poison > 0) AddPoison(player, poison);
-            }
-            else
-            {
-                if (!State.TryGetCard(target.CardId.Value, out var card) || card.Zone != ZoneType.Battlefield) return;
-                if (card.IsProtectedFrom(source))
-                {
-                    WriteLog($"{card.Name} has protection from {source.Name}.");
-                    return;
-                }
-                Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
-                // Looked up first, because removing the last loyalty counter does not change what it was.
-                var (isPlaneswalker, isBattle) = (card.IsPlaneswalker, card.IsBattle);
-                if (card.IsCreature)
-                {
-                    if (Has(Keyword.Infect) || Has(Keyword.Wither)) ChangeCounters(card, CounterType.MinusOneMinusOne, amount);
-                    else card.DamageMarked += amount;
-                    if (Has(Keyword.Deathtouch)) card.HasDeathtouchDamage = true;
-                }
-                if (isPlaneswalker) ChangeCounters(card, CounterType.Loyalty, -amount);
-                if (isBattle) ChangeCounters(card, CounterType.Defense, -amount);
+                return true;
             }
 
-            // Lifelink is part of the damage itself and does not use the stack.
-            if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? source.ControllerId), amount);
-            Trigger(new TriggerEvent(TriggerType.DealsDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount });
-            var isToBattle = target.CardId is int damagedId && State.GetCard(damagedId).IsBattle;
-            if (isCombatDamage) Trigger(new TriggerEvent(TriggerType.DealsCombatDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount, IsToBattle = isToBattle });
+            if (!State.TryGetCard(target.CardId.Value, out var card) || card.Zone != ZoneType.Battlefield) return false;
+            if (card.IsProtectedFrom(source))
+            {
+                WriteLog($"{card.Name} has protection from {source.Name}.");
+                return false;
+            }
+            Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
+            // Looked up first, because removing the last loyalty counter does not change what it was.
+            var (isPlaneswalker, isBattle) = (card.IsPlaneswalker, card.IsBattle);
+            if (card.IsCreature)
+            {
+                if (Has(Keyword.Infect) || Has(Keyword.Wither)) ChangeCounters(card, CounterType.MinusOneMinusOne, amount);
+                else card.DamageMarked += amount;
+                if (Has(Keyword.Deathtouch)) card.HasDeathtouchDamage = true;
+            }
+            if (isPlaneswalker) ChangeCounters(card, CounterType.Loyalty, -amount);
+            if (isBattle) ChangeCounters(card, CounterType.Defense, -amount);
+            return true;
         }
 
         private void AddPoison(PlayerState player, int amount)
@@ -218,7 +244,13 @@ namespace Commander.Core.Engine
         private List<CardInstance> FindCards(IReadOnlyList<int> ids) => ids.Select(State.GetCard).Where(c => !c.HasLeftGame).ToList();
 
         void IGameEffects.DealDamage(int sourceCardId, GameTarget target, int amount) =>
-            DealDamage(State.GetCard(sourceCardId), target, amount, isCombatDamage: false, FindLastKnown(State.GetCard(sourceCardId)));
+            ((IGameEffects)this).DealDamage(sourceCardId, new[] { target }, amount);
+
+        void IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount)
+        {
+            var source = State.GetCard(sourceCardId);
+            DealDamageTogether(targets.Select(t => (source, t, amount)), isCombatDamage: false, FindLastKnown(source));
+        }
 
         /// <summary>
         /// The source of the ability that resolves, as it was on the battlefield, if it has left. Null when the card is still

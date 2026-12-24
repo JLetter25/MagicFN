@@ -58,6 +58,21 @@ namespace Commander.Core.Engine
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
+
+        /// <summary>Creates tokens that are copies of a permanent. They enter together, but may have to ask something.</summary>
+        /// <param name="playerId">Who gets them.</param>
+        /// <param name="original">What to copy.</param>
+        /// <param name="count">How many.</param>
+        /// <param name="isTapped">Whether they enter tapped.</param>
+        /// <param name="changes">What is different about the copies, or null.</param>
+        /// <param name="created">Gets the new tokens.</param>
+        IEnumerable<ChoiceRequest> CreateTokenCopies(int playerId, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created);
+
+        /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
+        void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves);
+
+        /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
+        void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
         void SetTapped(int cardId, bool isTapped);
         void Attach(int cardId, int toCardId);
         void AddContinuousEffect(ContinuousEffect effect);

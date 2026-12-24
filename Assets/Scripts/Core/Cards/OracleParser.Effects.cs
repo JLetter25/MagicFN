@@ -318,6 +318,8 @@ namespace Commander.Core.Cards
                 p._scope.Mention(null);
                 return filter == null || count == null ? null : new Sacrifice(p._who, count, filter);
             }),
+            new Rule("look at the top (?<n>#) cards of your library, then put them back in any order", (p, m) => p.IsYou ? p.With(m, n => new ArrangeTop(n)) : null),
+            new Rule("populate", (p, m) => p.ParseTokenCopy("a token that's a copy of a creature token you control")),
             new Rule("create (?<what>.+)", (p, m) => p.ParseToken(m.Groups["what"].Value)),
             new Rule("search (?:your|their) library for (?<what>[^,]+|an? (?:[A-Z][a-z]+, )+or [A-Z][a-z]+ card), (?:(?:reveal|reveals) (?:it|that card|those cards|them), )?put (?:it|that card|them|those cards) (?<to>into (?:your|their) hand|onto the battlefield|into (?:your|their) graveyard)(?<tapped> tapped)?, then shuffle",
                 (p, m) => p.ParseSearch(m)),
@@ -385,8 +387,30 @@ namespace Commander.Core.Cards
         private static readonly Regex TokenText = new Regex($@"^(?<tapped>tapped )?(?<power>\d+|X)/(?<toughness>\d+|X) (?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) " +
             @"(?<types>[A-Z][A-Za-z' ]*?(?:artifact |enchantment )?)(?<creature>creature )tokens?(?: with (?<keywords>[^""]+))?$", RegexOptions.CultureInvariant);
 
+        /// <summary>"A token that's a copy of target creature" and, after that, "five of those tokens".</summary>
+        private Effect ParseTokenCopy(string text)
+        {
+            var more = Regex.Match(text, $"^(?<n>{Number}) of those tokens$", Options);
+            if (more.Success)
+            {
+                var number = _scope.ThoseTokens == null ? null : ParseNumber(more.Groups["n"].Value);
+                return number == null ? null : _scope.ThoseTokens(number);
+            }
+            var match = Regex.Match(text, $"^(?<n>{Number}) (?<tapped>tapped )?tokens? (?:that's a copy|that are copies) of (?<cards>.+?)(?:, except (?<except>.+))?$", Options);
+            if (!match.Success) return null;
+            var count = ParseNumber(match.Groups["n"].Value);
+            var changes = match.Groups["except"].Success ? ParseCopyChanges(match.Groups["except"].Value) : null;
+            var cards = count == null || (match.Groups["except"].Success && changes == null) ? null : ParseCards(match.Groups["cards"].Value);
+            if (cards == null) return null;
+            var who = _who;
+            _scope.ThoseTokens = n => new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success };
+            _scope.Mention(CardSet.Selected);
+            return _scope.ThoseTokens(count);
+        }
+
         private Effect ParseToken(string text)
         {
+            if (ParseTokenCopy(text) is Effect copy) return copy;
             var match = Regex.Match(text, $@"^(?<n>{Number}) (?<what>.+?)(?<attack> that's tapped and attacking| that are tapped and attacking)?$", Options);
             if (!match.Success || match.Groups["attack"].Success) return null;
             var count = ParseNumber(match.Groups["n"].Value);
@@ -431,6 +455,7 @@ namespace Commander.Core.Cards
                 p._scope.It = CardSet.Selected;
                 return new ExilePermanent(p._scope.This) { SelectsCards = true };
             }),
+            new Rule("exile (?<cards>.+) until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, c => new ExilePermanent(c) { UntilSourceLeaves = true })),
             new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c => new ExilePermanent(c))),
             new Rule("return (?<cards>.+) to (?:its owner's hand|their owner's hand|their owners' hands|your hand|its owner's hands)", (p, m) => p.On(m, c => new ReturnToHand(c))),
             new Rule("return (?<cards>.+) to the battlefield(?<tapped> tapped)?(?: under (?:(?<your>your)|its owner's|their owners') control)?(?<tapped2> tapped)?", (p, m) => p.On(m, c =>

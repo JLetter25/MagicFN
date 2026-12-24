@@ -258,9 +258,10 @@ namespace Commander.Core.Engine
         private static string GetCastError(GameState state, PlayerState player, CastSpell action)
         {
             if (!state.TryGetCard(action.CardId, out var card) || card.OwnerId != player.PlayerId ||
-                !(card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && card.IsOnAdventure)))
+                !(card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && card.IsOnAdventure) ||
+                  (card.Zone == ZoneType.Graveyard && card.HasFlashback)))
             {
-                return "You can only cast cards from your hand and your commanders from the command zone.";
+                return "You can only cast cards from your hand and your commanders from the command zone, and cards with flashback from your graveyard.";
             }
             if (!card.PlayableFaces.Contains(action.FaceIndex)) return "That side of the card cannot be cast.";
             if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && card.Zone != ZoneType.Hand) return "Only cards in your hand can be fused.";
@@ -288,6 +289,7 @@ namespace Commander.Core.Engine
             var behavior = card.GetFace(action.FaceIndex).Behavior;
             return new CastingOption[] { null }.Concat(behavior.CastingOptions)
                 .Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
+                .Where(o => (o?.IsFromGraveyard == true) == (card.Zone == ZoneType.Graveyard))
                 .Where(o => o?.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) != false)
                 .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o));
         }

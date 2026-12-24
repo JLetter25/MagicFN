@@ -197,6 +197,7 @@ namespace Commander.Core.Engine
                 CountStep();
                 if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
                 else if (_process != null) ContinueProcess();
+                else if (State.CardsToReturn.Count > 0) ReturnNextExiledCards();
                 else if (State.Step == TurnStep.Setup) AdvanceSetup();
                 else if (!State.HasTakenTurnBasedActions) TakeTurnBasedActions();
                 else if (State.Step == TurnStep.Untap) AdvanceStep();

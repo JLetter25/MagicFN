@@ -200,6 +200,7 @@ namespace Commander.Core.Engine
         {
             foreach (var card in State.Cards.Where(c => c.OwnerId == player.PlayerId && !c.HasLeftGame).ToList())
             {
+                if (card.Zone == ZoneType.Battlefield) EndLinkedExiles(card);
                 RemoveFromZone(card);
                 card.ResetForZoneChange();
                 card.HasLeftGame = true;

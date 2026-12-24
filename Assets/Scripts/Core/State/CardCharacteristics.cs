@@ -34,6 +34,23 @@ namespace Commander.Core.State
             Defense = ParseNumber(defense);
         }
 
+        /// <summary>A copy of another face with exceptions.</summary>
+        private CardCharacteristics(CardCharacteristics original, CopyChanges changes)
+        {
+            Name = original.Name;
+            ManaCost = original.ManaCost;
+            OracleText = original.OracleText;
+            Colors = original.Colors;
+            Power = original.Power;
+            Toughness = original.Toughness;
+            Loyalty = original.Loyalty;
+            Defense = original.Defense;
+            HasVariableToughness = original.HasVariableToughness;
+            _types = original._types.Where(t => !changes.IsNotLegendary || t != "Legendary").Union(changes.AddTypes).ToArray();
+            TypeLine = WriteTypeLine(_types);
+            Behavior = original.Behavior.With(changes.Abilities);
+        }
+
         public string Name { get; }
 
         /// <summary>Null for lands and other cards that cannot be cast for a mana cost.</summary>
@@ -104,6 +121,20 @@ namespace Commander.Core.State
             var face = card.CardFaces[faceIndex];
             return new CardCharacteristics(face.Name, face.ManaCost, face.TypeLine, face.OracleText, face.Colors,
                 face.Power, face.Toughness, face.Loyalty, face.Defense, CardRegistry.GetBehavior(card, faceIndex));
+        }
+
+        /// <param name="changes">Null for no changes.</param>
+        internal CardCharacteristics With(CopyChanges changes) => changes == null ? this : new CardCharacteristics(this, changes);
+
+        private static readonly string[] SuperAndCardTypes =
+        {
+            "Basic", "Legendary", "Snow", "World", "Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery", "Tribal"
+        };
+
+        private static string WriteTypeLine(IReadOnlyCollection<string> types)
+        {
+            var subtypes = types.Except(SuperAndCardTypes).ToList();
+            return string.Join(" ", SuperAndCardTypes.Where(types.Contains)) + (subtypes.Count == 0 ? "" : " — " + string.Join(" ", subtypes));
         }
 
         private static int ParseNumber(string text) => int.TryParse(text, out var number) ? number : 0;

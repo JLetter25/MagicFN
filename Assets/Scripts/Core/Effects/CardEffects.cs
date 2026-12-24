@@ -60,10 +60,16 @@ namespace Commander.Core.Effects
         /// <summary>Whether later effects find the exiled cards as <see cref="CardSet.Selected"/>.</summary>
         public bool SelectsCards { get; internal set; }
 
+        /// <summary>For "until this enchantment leaves the battlefield".</summary>
+        public bool UntilSourceLeaves { get; internal set; }
+
         protected override void Apply(EffectContext context)
         {
+            // When the permanent has already left, that time is over before it began.
+            if (UntilSourceLeaves && (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield)) return;
             var cards = _cards.Find(context);
             context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
+            if (context.Item?.SourceSnapshot != null) context.Game.LinkExiledCards(context.Item, cards.Select(c => c.InstanceId).ToList(), UntilSourceLeaves);
             if (!SelectsCards) return;
             context.Selected.Clear();
             context.Selected.AddRange(cards.Where(c => c.Zone == ZoneType.Exile).Select(c => c.InstanceId));
@@ -168,6 +174,44 @@ namespace Commander.Core.Effects
             foreach (var player in _who.Find(context))
             {
                 context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, _token, _count.Evaluate(context), IsTapped));
+            }
+        }
+    }
+
+    /// <summary>"Create a token that's a copy of ...".</summary>
+    public sealed class CreateTokenCopy : Effect
+    {
+        private readonly CardSet _cards;
+        private readonly Amount _count;
+        private readonly PlayerSet _who;
+        private readonly CopyChanges _changes;
+
+        /// <param name="cards">What to copy. A permanent that has left is copied as it last was.</param>
+        /// <param name="count">How many tokens for each of them.</param>
+        /// <param name="who">Who gets them.</param>
+        /// <param name="changes">The part after "except", or null.</param>
+        public CreateTokenCopy(CardSet cards, Amount count, PlayerSet who = null, CopyChanges changes = null)
+        {
+            _cards = cards;
+            _count = count;
+            _who = who ?? PlayerSet.You;
+            _changes = changes;
+        }
+
+        public bool IsTapped { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            // Looked up first, because the card to copy may itself be one of the selected ones.
+            var originals = _cards.Recall(context).Select(context.Remember).ToList();
+            var count = _count.Evaluate(context);
+            context.Selected.Clear();
+            foreach (var player in _who.Find(context))
+            {
+                foreach (var original in originals)
+                {
+                    foreach (var request in context.Game.CreateTokenCopies(player.PlayerId, original, count, IsTapped, _changes, context.Selected)) yield return request;
+                }
             }
         }
     }

@@ -19,7 +19,8 @@ namespace Commander.Core.Cards
         /// </summary>
         private bool TryKeywordLine(string line, string original)
         {
-            var parts = Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
+            var parts = Regex.IsMatch(line, "^(?:flashback|evoke)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
             if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' ]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?—.+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 
@@ -78,7 +79,32 @@ namespace Commander.Core.Cards
             }
             match = Regex.Match(text, $"^overload (?<cost>{Mana})$", Options);
             if (match.Success) return TryOverload(match.Groups["cost"].Value);
+            match = Regex.Match(text, $"^(?<name>flashback|evoke)(?: (?<cost>{Mana})|—(?<cost>.+?)\\.?)$", Options);
+            if (match.Success) return TryAlternativeCost(match.Groups["name"].Value, match.Groups["cost"].Value);
             return TryTriggeredKeyword(text);
+        }
+
+        /// <summary>Flashback and evoke: another cost with a consequence.</summary>
+        private bool TryAlternativeCost(string name, string costText)
+        {
+            var isFlashback = Keyword.Is(name, Keyword.Flashback);
+            var cost = ParseCost(costText);
+            if (cost == null || isFlashback != _isSpell) return false;
+            // These need a permanent, which the card is not at that time.
+            if (cost.TapsSource || cost.SacrificesSource || cost.RemovesCounterType != null) return false;
+            _behavior.CastingOptions.Add(new CastingOption(isFlashback ? Keyword.Flashback : Keyword.Evoke)
+            {
+                InsteadOfMana = cost.Mana,
+                IsWithoutMana = cost.Mana == null,
+                Extra = WithoutMana(cost),
+                IsFromGraveyard = isFlashback
+            });
+            if (isFlashback) return true;
+
+            const string sacrifice = "When ~ enters, if its evoke cost was paid, sacrifice it.";
+            _behavior.Triggers.Add(new TriggeredAbility(sacrifice, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source),
+                new Mode(sacrifice, new Sacrifice(CardSet.Source))) { Condition = Condition.CastWith(Keyword.Evoke) });
+            return true;
         }
 
         private bool TryEquip(string costText, TargetSpec target, string text)
@@ -213,8 +239,64 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Entering
 
+        /// <summary>"You may have ~ enter as a copy of any creature on the battlefield, except ..."</summary>
+        private bool TryEntersAsCopy(string line)
+        {
+            var match = Regex.Match(line, @"^You may have ~ enter(?<tapped> tapped)? as a copy of (?:any|an?) (?<cards>[^,.]+?)(?:, except (?<except>.+?))?(?:\.|(?<=""))$", Options);
+            if (!match.Success || _behavior.EntersAsCopy != null) return false;
+            var filter = ParsePermanents(match.Groups["cards"].Value);
+            var changes = match.Groups["except"].Success ? ParseCopyChanges(match.Groups["except"].Value) : null;
+            if (filter == null || (match.Groups["except"].Success && changes == null)) return false;
+            _behavior.EntersAsCopy = new CopyRule(filter, changes) { IsTapped = match.Groups["tapped"].Success };
+            return true;
+        }
+
+        /// <summary>What follows "a copy of ..., except". Null if any part of it is unknown.</summary>
+        private static CopyChanges ParseCopyChanges(string text)
+        {
+            var changes = new CopyChanges();
+            foreach (var part in Regex.Split(text.Trim(), @",? and (?=(?:it|the token)\b)|, (?=(?:it|the token)\b)", Options))
+            {
+                if (Regex.IsMatch(part, "^(?:it isn't|it's not|the token isn't|the token's not|they aren't|the tokens aren't) legendary$", Options))
+                {
+                    changes.IsNotLegendary = true;
+                    continue;
+                }
+                var match = Regex.Match(part, "^(?:it's|the token's|the token is) an? (?<types>[a-z ]+) in addition to its other (?:creature )?types$", Options);
+                if (match.Success)
+                {
+                    var types = match.Groups["types"].Value.Split(' ').Select(ParseType).ToList();
+                    if (types.Contains(null)) return null;
+                    changes.AddTypes.AddRange(types);
+                    continue;
+                }
+                match = Regex.Match(part, @"^(?:it|the token) enters with an additional (?<counter>[+-]1/[+-]1|[a-z]+) counter on it(?: if it's an? (?<type>[a-z]+))?$", Options);
+                if (match.Success)
+                {
+                    var type = match.Groups["type"].Success ? ParseType(match.Groups["type"].Value) : null;
+                    if (match.Groups["type"].Success && type == null) return null;
+                    changes.Counters.Add((match.Groups["counter"].Value, type));
+                    continue;
+                }
+                match = Regex.Match(part, @"^(?:it|the token) has (?:""(?<quoted>[^""]+)""|(?<keywords>[^""]+))$", Options);
+                if (!match.Success) return null;
+                if (match.Groups["quoted"].Success)
+                {
+                    var abilities = ParseQuoted(match.Groups["quoted"].Value);
+                    if (abilities == null) return null;
+                    changes.Abilities.Include(abilities);
+                    continue;
+                }
+                var keywords = ParseKeywords(match.Groups["keywords"].Value);
+                if (keywords == null) return null;
+                changes.Abilities.Keywords.AddRange(keywords);
+            }
+            return changes;
+        }
+
         private bool TryEntersLine(string line)
         {
+            if (TryEntersAsCopy(line)) return true;
             var match = Regex.Match(line, @"^~ enters tapped(?: unless (?<unless>[^.]+))?\.$", Options);
             if (match.Success)
             {
@@ -437,7 +519,7 @@ namespace Commander.Core.Cards
         private bool TryManaAbility(Cost cost, string text, Condition condition)
         {
             // Everything these costs can do has a counterpart in ManaOption, except the following.
-            if (cost.DiscardCount > 0 || cost.RemovesCounterType != null || cost.SacrificeCount > 1 || cost.HasX) return false;
+            if (cost.DiscardCount > 0 || cost.ExileCount > 0 || cost.RemovesCounterType != null || cost.SacrificeCount > 1 || cost.HasX) return false;
 
             var sentences = SplitSentences(text).ToList();
             var options = ParseManaChoices(sentences[0].TrimEnd('.'));

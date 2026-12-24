@@ -278,6 +278,29 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Look at the top three cards of your library, then put them back in any order."</summary>
+    public sealed class ArrangeTop : Effect
+    {
+        private readonly Amount _count;
+        public ArrangeTop(Amount count) => _count = count;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var player = context.Controller;
+            var left = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
+            var order = new List<int>();
+            while (left.Count > 0)
+            {
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose the card that goes {(order.Count == 0 ? "on top" : "next")}.", left, "Put {0} there");
+                // The last one has only one place left, and the engine answers questions with one option itself.
+                yield return ask;
+                order.Add(ask.CardId.Value);
+                left.RemoveAll(c => c.InstanceId == ask.CardId);
+            }
+            context.Game.ArrangeLibraryTop(player.PlayerId, order);
+        }
+    }
+
     /// <summary>Looks at the top cards, takes some of them, and puts the rest away.</summary>
     public sealed class TakeFromTop : Effect
     {

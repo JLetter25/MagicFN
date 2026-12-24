@@ -13,8 +13,8 @@ namespace Commander.Core.State
     /// GameEngine.UpdateControl.
     /// </summary>
     /// <remarks>
-    /// Simplified compared to the full rules: there are no copy or text-changing effects, and effects in the
-    /// same layer never depend on each other.
+    /// Simplified compared to the full rules: copies are made when a permanent enters and are part of
+    /// its face, there are no text-changing effects, and effects in the same layer never depend on each other.
     /// </remarks>
     internal static class LayerSystem
     {

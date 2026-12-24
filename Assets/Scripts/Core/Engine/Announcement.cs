@@ -96,6 +96,7 @@ namespace Commander.Core.Engine
         public List<GameTarget> Targets { get; set; } = new List<GameTarget>();
         public List<int> CardsToSacrifice { get; } = new List<int>();
         public List<int> CardsToDiscard { get; } = new List<int>();
+        public List<int> CardsToExile { get; } = new List<int>();
 
         /// <summary>False when the engine does not know what the spell does. It then accepts any targets.</summary>
         public bool IsKnown => Ability != null || Face == null || Face.IsPermanent;
@@ -152,6 +153,7 @@ namespace Commander.Core.Engine
                 }
                 if (cost.Sacrifice != null && GetSacrificeOptions(cost).Count() < cost.SacrificeCount) return "There is nothing you could sacrifice.";
                 if (GetDiscardOptions(cost).Count() < cost.DiscardCount) return "You do not have enough cards to discard.";
+                if (cost.ExileCount > 0 && GetExileOptions(cost).Count() < cost.ExileCount) return "You do not have the cards to exile from your hand.";
             }
             return null;
         }
@@ -160,7 +162,10 @@ namespace Commander.Core.Engine
             !CardsToSacrifice.Contains(c.InstanceId) && !(cost.SacrificesSource && c == Card) && cost.Sacrifice.Matches(c, Context));
 
         public IEnumerable<CardInstance> GetDiscardOptions(Cost cost) => Player.Hand.Where(c =>
-            c != Card && !CardsToDiscard.Contains(c.InstanceId) && cost.Discard?.Matches(c, Context) != false);
+            c != Card && !CardsToDiscard.Contains(c.InstanceId) && !CardsToExile.Contains(c.InstanceId) && cost.Discard?.Matches(c, Context) != false);
+
+        public IEnumerable<CardInstance> GetExileOptions(Cost cost) => Player.Hand.Where(c =>
+            c != Card && !CardsToDiscard.Contains(c.InstanceId) && !CardsToExile.Contains(c.InstanceId) && cost.Exile.Matches(c, Context));
 
         /// <summary>The largest X that can be paid.</summary>
         public int GetMaximumX()

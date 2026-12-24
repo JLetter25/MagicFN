@@ -94,6 +94,11 @@ namespace Commander.Core.State
         internal List<StackItem> MutableStack => _stack;
         internal List<ContinuousEffect> MutableContinuousEffects { get; } = new List<ContinuousEffect>();
         internal List<int> MutableExtraTurns { get; } = new List<int>();
+        /// <summary>What abilities of permanents have exiled, for "the exiled card" and "until ~ leaves the battlefield".</summary>
+        internal List<LinkedExile> LinkedExiles { get; } = new List<LinkedExile>();
+
+        /// <summary>Exiled cards whose time is up. They return before anything else happens.</summary>
+        internal List<LinkedExile> CardsToReturn { get; } = new List<LinkedExile>();
         internal List<PendingTrigger> PendingTriggers { get; } = new List<PendingTrigger>();
 
         /// <summary>Tokens outside the battlefield, which are about to cease to exist.</summary>
@@ -144,6 +149,29 @@ namespace Commander.Core.State
         /// <summary>The same for the permanents of one player.</summary>
         internal IEnumerable<StaticAbility> FindStatics(PlayerState controller, Func<StaticAbility, bool> isWanted) =>
             FindStatics(isWanted).Where(s => s.Source.ControllerId == controller.PlayerId).Select(s => s.Ability);
+    }
+
+    /// <summary>A card that an ability of a permanent has exiled. Both are new objects once they change zones.</summary>
+    internal sealed class LinkedExile
+    {
+        public LinkedExile(CardSnapshot source, CardInstance card, bool isUntilSourceLeaves)
+        {
+            SourceId = source.CardId;
+            SourceZoneChanges = source.ZoneChangeCount;
+            CardId = card.InstanceId;
+            CardZoneChanges = card.ZoneChangeCount;
+            IsUntilSourceLeaves = isUntilSourceLeaves;
+        }
+
+        public int SourceId { get; }
+        public int SourceZoneChanges { get; }
+        public int CardId { get; }
+        public int CardZoneChanges { get; }
+        public bool IsUntilSourceLeaves { get; }
+
+        /// <summary>The card if it is still in exile, otherwise null.</summary>
+        public CardInstance Find(GameState state) =>
+            state.TryGetCard(CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == CardZoneChanges ? card : null;
     }
 
     /// <summary>A commander on its way to its owner's hand or library, waiting for the owner's decision.</summary>

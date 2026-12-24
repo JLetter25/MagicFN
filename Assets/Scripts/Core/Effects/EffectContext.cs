@@ -20,6 +20,7 @@ namespace Commander.Core.Effects
             ManaValue = card.ManaValue;
             ZoneChangeCount = card.ZoneChangeCount;
             CastingOption = card.CastingOption;
+            Face = card.Face;
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
         }
 
@@ -34,6 +35,9 @@ namespace Commander.Core.Effects
         public int ManaValue { get; }
         public int ZoneChangeCount { get; }
         internal string CastingOption { get; }
+
+        /// <summary>What a copy of it looks like.</summary>
+        internal CardCharacteristics Face { get; }
         public IReadOnlyDictionary<string, int> Counters { get; }
     }
 

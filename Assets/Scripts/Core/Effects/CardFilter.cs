@@ -143,6 +143,12 @@ namespace Commander.Core.Effects
         /// <summary>What an earlier effect found, chose or created.</summary>
         public static CardSet Selected => new CardSet("those cards", c => c.Selected.Select(c.State.GetCard));
 
+        /// <summary>For "the exiled card": what other abilities of the same permanent have exiled.</summary>
+        internal static CardSet ExiledWithSource => new CardSet("the exiled card", c => c.Item?.SourceSnapshot == null
+            ? Enumerable.Empty<CardInstance>()
+            : c.State.LinkedExiles.Where(l => l.SourceId == c.Item.SourceSnapshot.CardId && l.SourceZoneChanges == c.Item.SourceSnapshot.ZoneChangeCount)
+                .Select(l => l.Find(c.State)).Where(card => card != null));
+
         public static CardSet All(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>
             new CardSet("all " + filter.Text, c => filter.FindIn(zone, c));
 

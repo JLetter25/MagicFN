@@ -1,0 +1,41 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Table3D
+{
+    /// <summary>Short words for what a permanent is doing, because its card alone does not show that.</summary>
+    internal static class CardNotes
+    {
+        public static string GetStats(CardInstance card)
+        {
+            if (card.IsCreature) return $"{card.Power}/{card.Toughness}";
+            if (card.Zone != ZoneType.Battlefield) return "";
+            return card.IsPlaneswalker ? card.Loyalty.ToString() : card.IsBattle ? card.Defense.ToString() : "";
+        }
+
+        public static IReadOnlyList<string> Get(GameState state, CardInstance card)
+        {
+            var notes = new List<string>();
+            if (card.Zone != ZoneType.Battlefield) return notes;
+
+            var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
+            if (attack != null) notes.Add($"attacks {NameOf(state, attack.Target)}");
+            var blocked = state.Combat?.Attackers.FirstOrDefault(a => a.BlockerIds.Contains(card.InstanceId));
+            if (blocked != null) notes.Add($"blocks {state.GetCard(blocked.CardId).Name}");
+            if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
+            notes.AddRange(card.Counters.Where(c => c.Value > 0 && c.Key != CounterType.Loyalty && c.Key != CounterType.Defense)
+                .Select(c => $"{c.Value} {c.Key}"));
+            if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");
+            if (card.IsCreature && card.SummoningSickness) notes.Add("new");
+            if (card.IsToken) notes.Add("token");
+            if (card.ProtectorId is int protector) notes.Add($"protected by {state.GetPlayer(protector).Name}");
+            if (card.ControllerId != card.OwnerId) notes.Add($"owned by {state.GetPlayer(card.OwnerId).Name}");
+            return notes;
+        }
+
+        public static string NameOf(GameState state, GameTarget target) =>
+            target.PlayerId is int player ? state.GetPlayer(player).Name : state.GetCard(target.CardId.Value).Name;
+    }
+}

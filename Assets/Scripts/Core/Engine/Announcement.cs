@@ -28,7 +28,8 @@ namespace Commander.Core.Engine
         /// <param name="card">Wherever it is now.</param>
         /// <param name="faceIndex">The face to cast.</param>
         /// <param name="option">An alternative or optional cost, or null for just the mana cost.</param>
-        public static Announcement ForSpell(GameState state, PlayerState player, CardInstance card, int faceIndex, CastingOption option)
+        /// <param name="tapsForMana">Whether permanents are tapped for mana that is not in the pool.</param>
+        public static Announcement ForSpell(GameState state, PlayerState player, CardInstance card, int faceIndex, CastingOption option, bool tapsForMana)
         {
             var face = card.GetFace(faceIndex);
             var behavior = face.Behavior;
@@ -38,27 +39,30 @@ namespace Commander.Core.Engine
                 FaceIndex = faceIndex,
                 Option = option,
                 Costs = new[] { behavior.AdditionalCost, option?.Extra }.Where(c => c != null).ToList(),
-                Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId)
+                Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId),
+                TapsForMana = tapsForMana
             };
             var mana = option?.IsWithoutMana == true ? ManaCost.Parse("{0}") : option?.InsteadOfMana ?? face.ManaCost;
             if (mana != null) spell.ApplyCostChanges(mana);
             return spell;
         }
 
-        public static Announcement ForActivated(GameState state, PlayerState player, CardInstance card, ActivatedAbility ability) =>
+        public static Announcement ForActivated(GameState state, PlayerState player, CardInstance card, ActivatedAbility ability, bool tapsForMana) =>
             new Announcement(state, player, card, ability)
             {
                 Costs = new[] { ability.Cost },
-                Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}")
+                Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}"),
+                TapsForMana = tapsForMana
             };
 
         /// <summary>For a cost that a player may pay while something resolves.</summary>
-        public static Announcement ForPayment(GameState state, PlayerState player, CardInstance source, Cost cost) =>
+        public static Announcement ForPayment(GameState state, PlayerState player, CardInstance source, Cost cost, bool tapsForMana = false) =>
             new Announcement(state, player, source, null)
             {
                 Costs = new[] { cost },
                 Mana = cost.Mana ?? ManaCost.Parse("{0}"),
-                IsOnlyPayment = true
+                IsOnlyPayment = true,
+                TapsForMana = tapsForMana
             };
 
         /// <param name="state">The game.</param>
@@ -90,6 +94,9 @@ namespace Commander.Core.Engine
         public int Tax { get; private set; }
 
         private bool IsOnlyPayment { get; set; }
+
+        /// <summary>True when mana that is not in the pool yet counts too, because permanents are tapped for it in the end.</summary>
+        private bool TapsForMana { get; set; }
 
         /// <summary>Commander tax plus cost increases minus reductions.</summary>
         private int ExtraGeneric { get; set; }
@@ -176,7 +183,8 @@ namespace Commander.Core.Engine
         public int GetMaximumX()
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
-            var x = Mana.XCount == 0 ? 0 : Player.ManaPool.Total / Mana.XCount + Math.Max(0, -ExtraGeneric);
+            var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;
+            var x = Mana.XCount == 0 ? 0 : available / Mana.XCount + Math.Max(0, -ExtraGeneric);
             while (x > 0 && !GetPhyrexianChoices(x).Any()) x--;
             return x;
         }
@@ -185,7 +193,15 @@ namespace Commander.Core.Engine
         public IEnumerable<int> GetPhyrexianChoices(int x) => Mana == null
             ? Enumerable.Empty<int>()
             : Enumerable.Range(0, Mana.PhyrexianCount + 1).Where(count =>
-                Costs.Sum(c => c.Life) + count * ManaCost.LifePerPhyrexianSymbol <= Player.Life && Mana.TryPay(Player.ManaPool, GetTerms(x, count), out _));
+                Costs.Sum(c => c.Life) + count * ManaCost.LifePerPhyrexianSymbol <= Player.Life && CanPayMana(GetTerms(x, count)));
+
+        private bool CanPayMana(PaymentTerms terms) => TapsForMana ? FindTaps(terms) != null : Mana.TryPay(Player.ManaPool, terms, out _);
+
+        /// <summary>What to tap for the mana that is still missing with the current choices, or null when that is not possible.</summary>
+        public IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps() => TapsForMana && Mana != null ? FindTaps(GetTerms(X, PhyrexianPaidWithLife)) : null;
+
+        private IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps(PaymentTerms terms) => ManaPlanner.FindTaps(State, Player, Mana, terms,
+            Costs.Any(c => c.TapsSource || c.SacrificesSource) ? Card : null, canSacrifice: Costs.All(c => c.Sacrifice == null));
 
         /// <summary>The mana to spend with the current choices, or null.</summary>
         public IReadOnlyList<ManaUnit> FindPayment() =>

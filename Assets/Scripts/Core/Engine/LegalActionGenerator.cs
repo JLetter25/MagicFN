@@ -49,6 +49,18 @@ namespace Commander.Core.Engine
             return candidates.Where(a => ActionRules.GetError(state, a) == null).ToList();
         }
 
+        /// <summary>
+        /// The lands, spells and abilities the player can use right now when the game taps for the mana. This is what
+        /// makes a difference to a player who has priority: passing, conceding and making mana are left out.
+        /// </summary>
+        public static IReadOnlyList<GameAction> GetPlays(GameState state, int playerId)
+        {
+            if (state.IsGameOver || state.PriorityPlayerId != playerId) return Array.Empty<GameAction>();
+            var player = state.GetPlayer(playerId);
+            var plays = GetCardPlays(state, player, tapsForMana: true).Concat(GetAbilities(player, tapsForMana: true));
+            return plays.Where(a => ActionRules.GetError(state, a) == null).ToList();
+        }
+
         /// <summary>Every legal pair of an attacker and something it can attack.</summary>
         public static IReadOnlyList<AttackDeclaration> GetPossibleAttacks(GameState state, int playerId)
         {
@@ -127,18 +139,25 @@ namespace Commander.Core.Engine
         {
             var player = state.GetPlayer(playerId);
             candidates.Add(new PassPriority(playerId));
+            candidates.AddRange(GetCardPlays(state, player, tapsForMana: false));
+            candidates.AddRange(player.Battlefield.SelectMany(card =>
+                card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
+            candidates.AddRange(GetAbilities(player, tapsForMana: false));
+        }
 
-            // Whether a card can be played as a land or cast is left to the rules check.
+        /// <summary>Whether a card can be played as a land or cast is left to the rules check.</summary>
+        private static IEnumerable<GameAction> GetCardPlays(GameState state, PlayerState player, bool tapsForMana)
+        {
             var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure))
                 .Concat(player.Graveyard.Where(c => c.HasFlashback))
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
-            candidates.AddRange(playable.Select(p => new PlayLand(playerId, p.InstanceId, p.Face)));
-            candidates.AddRange(playable.Select(p => new CastSpell(playerId, p.InstanceId, p.Face,
-                option: state.GetCard(p.InstanceId).Zone == ZoneType.Graveyard ? Keyword.Flashback : null)));
-            candidates.AddRange(player.Battlefield.SelectMany(card =>
-                card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
-            candidates.AddRange(player.Battlefield.Concat(player.Hand).SelectMany(card =>
-                card.Effective.Activated.Select((_, i) => new ActivateAbility(playerId, card.InstanceId, i))));
+            return playable.Select(p => (GameAction)new PlayLand(player.PlayerId, p.InstanceId, p.Face))
+                .Concat(playable.Select(p => new CastSpell(player.PlayerId, p.InstanceId, p.Face,
+                    option: state.GetCard(p.InstanceId).Zone == ZoneType.Graveyard ? Keyword.Flashback : null) { TapsForMana = tapsForMana }));
         }
+
+        private static IEnumerable<GameAction> GetAbilities(PlayerState player, bool tapsForMana) =>
+            player.Battlefield.Concat(player.Hand).SelectMany(card => card.Effective.Activated.Select((_, i) =>
+                new ActivateAbility(player.PlayerId, card.InstanceId, i) { TapsForMana = tapsForMana }));
     }
 }

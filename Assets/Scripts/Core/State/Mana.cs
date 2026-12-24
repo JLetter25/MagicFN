@@ -151,6 +151,9 @@ namespace Commander.Core.State
         public string Text { get; }
         public int Generic { get; private set; }
 
+        /// <summary>Everything but the generic part and {X}. Those with the fewest ways to pay come first.</summary>
+        internal IReadOnlyList<Symbol> Symbols => _symbols;
+
         /// <summary>How many {X} symbols the cost has.</summary>
         public int XCount { get; private set; }
         public int PhyrexianCount => _symbols.Count(s => s.IsPhyrexian);
@@ -219,7 +222,7 @@ namespace Commander.Core.State
             var symbol = _symbols[index];
             foreach (var pile in piles)
             {
-                if (pile.Count == 0 || !(symbol.IsSnow ? pile.Unit.IsSnow : symbol.Types.Contains(pile.Unit.Type))) continue;
+                if (pile.Count == 0 || !symbol.Accepts(pile.Unit)) continue;
                 pile.Count--;
                 payment.Add(pile.Unit);
                 if (Pay(index + 1, piles, generic, lifeLeft, payment)) return true;
@@ -282,13 +285,15 @@ namespace Commander.Core.State
 
         public override string ToString() => Text;
 
-        private sealed class Symbol
+        internal sealed class Symbol
         {
             public readonly List<ManaType> Types = new List<ManaType>();
             /// <summary>For symbols such as {2/W}: how much generic mana pays for it instead.</summary>
             public int GenericAlternative;
             public bool IsPhyrexian;
             public bool IsSnow;
+
+            public bool Accepts(ManaUnit unit) => IsSnow ? unit.IsSnow : Types.Contains(unit.Type);
         }
 
         /// <summary>Interchangeable units of mana, so that the search does not try each one separately.</summary>

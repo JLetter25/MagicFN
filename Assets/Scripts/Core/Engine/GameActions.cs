@@ -120,6 +120,12 @@ namespace Commander.Core.Engine
         public int? X { get; }
         public int? PhyrexianPaidWithLife { get; }
 
+        /// <summary>
+        /// The game taps permanents for the mana that is not in the pool, once everything else is settled. Taking the
+        /// spell back until then costs nothing.
+        /// </summary>
+        public bool TapsForMana { get; set; }
+
         public override string Describe(GameState state)
         {
             var face = state.GetCard(CardId).GetFace(FaceIndex);
@@ -159,6 +165,9 @@ namespace Commander.Core.Engine
         public IReadOnlyList<GameTarget> Targets { get; }
         public IReadOnlyList<int> Modes { get; }
         public int? X { get; }
+
+        /// <inheritdoc cref="CastSpell.TapsForMana"/>
+        public bool TapsForMana { get; set; }
 
         public override string Describe(GameState state)
         {

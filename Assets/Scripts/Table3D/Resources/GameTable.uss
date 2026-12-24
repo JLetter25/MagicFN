@@ -124,12 +124,6 @@
     margin: 0 8px 0 0;
 }
 
-.decks-field {
-    flex-grow: 0;
-    flex-shrink: 0;
-    margin: 0;
-}
-
 .table-side > .status {
     margin: 6px 0;
     font-size: 13px;

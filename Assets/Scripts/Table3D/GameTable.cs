@@ -1,12 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Commander.Client;
 using Commander.Core.Engine;
-using Commander.Core.Models;
-using Commander.Services;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -14,7 +9,7 @@ namespace Commander.Table3D
 {
     /// <summary>
     /// The game table for players who share one screen. It shows the rules engine's state with the card prefab, and
-    /// submits its legal actions. Only the hand of the player who has the screen is open.
+    /// submits its legal actions. Only the hand of the player who has the screen is open. The main menu comes first.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     [AddComponentMenu("Commander/Game Table")]
@@ -32,14 +27,12 @@ namespace Commander.Table3D
         [SerializeField, Range(30, 90), Tooltip("How steeply the camera looks down. 90 is straight from above.")]
         private float cameraAngle = 68;
 
-        [SerializeField, Range(GameEngine.MinimumPlayers, GameEngine.MaximumPlayers)]
-        private int players = GameEngine.MaximumPlayers;
+        [SerializeField, Tooltip("For repeating a game: the same seed and decks always give the same shuffles. 0 shuffles anew for every game.")]
+        private int fixedSeed;
 
-        [SerializeField, Tooltip("The same seed and decks always give the same shuffles.")]
-        private int seed = 1;
-
+        private readonly GameSetup _setup = new GameSetup();
         private DeckServices _services;
-        private CancellationTokenSource _loadCancellation;
+        private MainMenu _menu;
         private CardImages _images;
         private CardObjects _cardObjects;
         private GameObject _surface;
@@ -61,12 +54,13 @@ namespace Commander.Table3D
             _cardObjects = new CardObjects(cardPrefab, transform);
             CreateSurface();
             BuildInterface(GetComponent<UIDocument>().OpenScreen(StyleSheetResource));
-            NewGame();
+            OpenMenu();
         }
 
         private void OnDisable()
         {
-            CancelLoading();
+            _menu?.Dispose();
+            _menu = null;
             _game = null;
             _layout = null;
             _cardObjects?.Dispose();
@@ -96,65 +90,30 @@ namespace Commander.Table3D
             _surface.GetComponent<Renderer>().sharedMaterial = _surfaceMaterial;
         }
 
-        // ---------------------------------------------------------------- Starting a game
+        // ---------------------------------------------------------------- The menu
 
-        private async void NewGame()
+        /// <summary>A game that is not over waits at the table, and can be continued from the menu.</summary>
+        private void OpenMenu()
         {
-            CancelLoading();
-            var source = _loadCancellation = new CancellationTokenSource();
-            var token = source.Token;
-            _newGameButton.SetEnabled(false);
-            try
-            {
-                var seats = MockDecks.CreateSeats(players).ToList();
-                var links = _decksField.value.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
-                for (var i = 0; i < Math.Min(links.Length, seats.Count); i++)
-                {
-                    SetStatus($"Loading deck {i + 1} of {Math.Min(links.Length, seats.Count)}...");
-                    seats[i] = await LoadSeatAsync(seats[i].Name, links[i], token);
-                }
-                if (!int.TryParse(_seedField.value, out seed))
-                {
-                    SetStatus("The seed has to be a whole number.", isError: true);
-                    return;
-                }
-                _game = new TableGame(seed, seats);
-                _selected = null;
-                SetStatus(links.Length == 0 ? "Playing with the built-in mock decks." : "");
-                Refresh();
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                // The table was closed.
-            }
-            catch (ServiceException e)
-            {
-                SetStatus(e.Message, isError: true);
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e, this);
-                SetStatus("That did not work. See the Console for details.", isError: true);
-            }
-            finally
-            {
-                if (_loadCancellation == source) _newGameButton.SetEnabled(true);
-            }
+            _columns.style.display = DisplayStyle.None;
+            _menu.Open(canContinue: _game != null && !_game.State.IsGameOver);
         }
 
-        private async Task<PlayerSeat> LoadSeatAsync(string playerName, string link, CancellationToken token)
+        private void ShowTable()
         {
-            var deck = await _services.Importer.ImportAsync(link, null, token);
-            var cards = await _services.Scryfall.ResolveAsync(deck.AllEntries, null, token);
-            token.ThrowIfCancellationRequested();
-            return PlayerSeat.FromDeck(playerName, deck, cards.Cards);
+            _menu.Close();
+            _columns.style.display = DisplayStyle.Flex;
         }
 
-        private void CancelLoading()
+        private void StartGame()
         {
-            _loadCancellation?.Cancel();
-            _loadCancellation?.Dispose();
-            _loadCancellation = null;
+            var seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, 1000000);
+            _game = new TableGame(seed, _setup.CreateSeats());
+            _selected = null;
+            _logTitle.text = $"Log (newest first), seed {seed}";
+            SetStatus("");
+            ShowTable();
+            Refresh();
         }
 
         // ---------------------------------------------------------------- Acting

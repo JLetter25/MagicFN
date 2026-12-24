@@ -13,7 +13,7 @@ namespace Commander.Table3D
     /// <summary>Loads the images of the cards on the table in the background, and lets go of those not needed any more.</summary>
     internal sealed class CardImages : IDisposable
     {
-        /// <summary>A full-size card image takes about 3 MB.</summary>
+        /// <summary>A full-size card image takes about 4 MB.</summary>
         private const int MaximumImages = 80;
 
         private readonly ScryfallClient _scryfall;

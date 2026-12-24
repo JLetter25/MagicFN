@@ -114,6 +114,28 @@ namespace Commander.Services
             return deck;
         }
 
+        /// <summary>
+        /// The decks that were loaded before, the last one first. Nothing is downloaded. A saved copy that cannot be
+        /// read is logged and left out.
+        /// </summary>
+        public IReadOnlyList<DeckList> GetSavedDecks()
+        {
+            var decks = new List<DeckList>();
+            foreach (var deckId in _cache?.GetDeckIds() ?? Array.Empty<string>())
+            {
+                try
+                {
+                    var deck = ReadSavedCopy(deckId, new ArchidektImportOptions());
+                    if (deck != null) decks.Add(deck);
+                }
+                catch (ServiceException e)
+                {
+                    _log($"The saved copy of deck {deckId} cannot be used: {e.Message}");
+                }
+            }
+            return decks;
+        }
+
         private async Task<string> DownloadAsync(string deckId, CancellationToken cancellationToken)
         {
             try

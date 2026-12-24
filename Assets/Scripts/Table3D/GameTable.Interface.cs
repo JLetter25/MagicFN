@@ -24,11 +24,8 @@ namespace Commander.Table3D
         private TableCard _selected;
 
         private VisualElement _root;
+        private VisualElement _columns;
         private VisualElement _tableArea;
-        private Button _playerCount;
-        private TextField _seedField;
-        private TextField _decksField;
-        private Button _newGameButton;
         private Label _status;
         private Label _turn;
         private Label _prompt;
@@ -37,6 +34,7 @@ namespace Commander.Table3D
         private Button _nextTurn;
         private ScrollView _actions;
         private Label _stack;
+        private Label _logTitle;
         private Label _log;
         private Image _previewImage;
         private Label _previewText;
@@ -242,21 +240,12 @@ namespace Commander.Table3D
             _root = root;
             _cardLabels.Clear();
             _seatLabels.Clear();
-            var columns = root.Add(new VisualElement(), "table-columns");
-            _tableArea = columns.Add(new VisualElement { name = "table-area" }, "table-area");
+            _columns = root.Add(new VisualElement(), "table-columns");
+            _tableArea = _columns.Add(new VisualElement { name = "table-area" }, "table-area");
             _tableArea.RegisterCallback<GeometryChangedEvent>(_ => FrameTable());
 
-            var side = columns.Add(new VisualElement(), "table-side");
-            var setup = side.Add(new VisualElement(), "setup-row");
-            _playerCount = setup.Add(new Button(ChangePlayerCount) { text = $"Players: {players}", name = "player-count" }, "action-button");
-            _seedField = setup.Add(new TextField("Seed") { value = seed.ToString(), name = "seed" }, "text-field");
-            _newGameButton = setup.Add(new Button(NewGame) { text = "New Game", name = "new-game" }, "primary-button");
-            _decksField = side.Add(new TextField("Archidekt decks")
-            {
-                name = "decks",
-                tooltip = "Optional. Up to one link or ID per player, separated by spaces. Everyone else gets a mock deck."
-            }, "text-field");
-            _decksField.AddToClassList("decks-field");
+            var side = _columns.Add(new VisualElement(), "table-side");
+            side.Add(new Button(OpenMenu) { text = "Back to Menu", name = "back-to-menu" }, "action-button");
             _status = side.Add(new Label { name = "status" }, "status");
 
             _turn = side.Add(new Label { name = "turn" }, "side-heading");
@@ -273,15 +262,11 @@ namespace Commander.Table3D
             _previewText = preview.Add(new Label(), "table-preview-text");
             side.Add(new Label("Stack (top first)"), "hint");
             _stack = side.Add(new ScrollView(), "table-stack").Add(new Label { name = "stack" }, "small-text");
-            side.Add(new Label("Log (newest first)"), "hint");
+            _logTitle = side.Add(new Label { name = "log-title" }, "hint");
             _log = side.Add(new ScrollView(), "table-log").Add(new Label { name = "log" }, "small-text");
-        }
 
-        private void ChangePlayerCount()
-        {
-            players = players == GameEngine.MaximumPlayers ? GameEngine.MinimumPlayers : players + 1;
-            _playerCount.text = $"Players: {players}";
-            SetStatus("Select New Game to play with this many players.");
+            _menu = new MainMenu(_services, _setup, StartGame, ShowTable);
+            root.Add(_menu);
         }
     }
 }

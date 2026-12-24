@@ -99,16 +99,29 @@ namespace Commander.Table3D
                 if (_loopStop != null) return $"The loop guard has stopped the game. {_loopStop}";
                 if (State.IsGameOver) return State.WinnerId is int winner ? $"{State.GetPlayer(winner).Name} wins the game." : "The game is a draw.";
                 var name = State.GetPlayer(State.DecisionPlayerId).Name;
+                if (NeedsHandover) return $"{name} {DescribeWait()}. Give {name} the screen, then select the button below.";
                 switch (State.Decision)
                 {
-                    case DecisionType.Choice: return NeedsHandover ? $"{name} has to choose something." : $"{name}: {State.PendingChoice.Prompt}";
-                    case DecisionType.DeclareAttackers: return $"{name} declares attackers. Select a creature to change what it attacks.";
-                    case DecisionType.DeclareBlockers: return $"{name} declares blockers. Select a creature to change what it blocks.";
+                    case DecisionType.Choice: return $"{name}: {State.PendingChoice.Prompt}";
+                    case DecisionType.DeclareAttackers: return $"{name}: select each creature that attacks, then Declare attackers. Select it again to change what it attacks.";
+                    case DecisionType.DeclareBlockers: return $"{name}: select each creature that blocks, then Declare blockers. Select it again to change what it blocks.";
                     case DecisionType.AssignDamage:
                         var attacker = State.GetCard(State.AssigningCardId.Value);
-                        return $"{name} divides {attacker.Power} damage from {attacker.Name}.";
-                    default: return $"{name} has priority.";
+                        return $"{name}: divide {attacker.Power} damage from {attacker.Name}.";
+                    default: return $"{name}: select a card with a gold edge to use it, or pass priority.";
                 }
+            }
+        }
+
+        private string DescribeWait()
+        {
+            switch (State.Decision)
+            {
+                case DecisionType.Choice: return "has to choose something";
+                case DecisionType.DeclareAttackers: return "can attack";
+                case DecisionType.DeclareBlockers: return "can block";
+                case DecisionType.AssignDamage: return "has to divide combat damage";
+                default: return "can play something";
             }
         }
 

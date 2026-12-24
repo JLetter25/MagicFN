@@ -55,7 +55,7 @@ namespace Commander.Tests
             foreach (var request in _server.Requests)
             {
                 Assert.That(request.Url, Is.EqualTo("https://api.scryfall.com/cards/collection"));
-                Assert.That(request.UserAgent, Is.EqualTo("CommanderClient/0.1"));
+                Assert.That(request.UserAgent, Is.EqualTo(ServiceHttp.UserAgent));
                 Assert.That(request.Accept.Replace(" ", ""), Is.EqualTo("application/json;q=0.9,*/*;q=0.8"));
                 Assert.That(request.ContentType, Is.EqualTo("application/json"));
             }

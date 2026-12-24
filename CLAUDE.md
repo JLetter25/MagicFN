@@ -4,8 +4,8 @@ A Unity game for playing the Commander format of Magic: The Gathering with 2 to 
 bots. It is meant to become an online game, but there is no online play yet. Unity version: **6000.7.1f1**. The language
 is C# 9.
 
-`README.md` was written before the card table, the main menu, the bots and the Play Game button. Where the two differ,
-this file is newer.
+`README.md` says what works and how to run it, and `CHANGELOG.md` what each version contains and how versions are numbered.
+When a change affects either one, update it in the same commit: add a line under Unreleased in `CHANGELOG.md`.
 
 ## The goal
 

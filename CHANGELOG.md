@@ -1,0 +1,43 @@
+# Changelog
+
+What each version of MagicFN contains, newest first.
+
+## How versions work
+
+Versions look like `0.2.0`. The version of the code you have is the first numbered one below.
+
+- **The middle number** goes up when there is something new to play with, such as a screen, a mechanic or a batch of cards.
+- **The last number** goes up when a version only fixes things.
+- **1.0.0** is for the first version that is finished enough to give to other players.
+
+Changes are first listed under Unreleased. To make a version:
+
+1. Give the Unreleased list a number and a date, and start a new empty Unreleased list above it.
+2. Put the same number in `bundleVersion` in `ProjectSettings/ProjectSettings.asset` (in Unity: Project Settings > Player >
+   Version) and in `UserAgent` in `Assets/Scripts/Services/ServiceHttp.cs`.
+
+`VersionTests` fails when these three differ, or when the README names another Unity version than the project uses.
+
+## Unreleased
+
+## 0.2.0 - 2026-12-24
+
+The first version with a game against bots. It is on the branch `claude/project-thread-4uni4w` and not on `main`.
+
+- **Main menu** with saved decks, a look through each deck, and who plays which deck.
+- **Card table** seen from above, with card images, and turns that move on by themselves when there is nothing to do.
+- **Bots:** one to three opponents, and three practice decks of cards that all work fully.
+- **Automatic mana:** lands are tapped for whatever you play.
+- **More cards:** flashback, evoke, copies of permanents, linked exile, proliferate, changeling, and "choose a creature type"
+  with the cards that depend on it.
+- **Play Game** on the deck import screen opens the rules test screen.
+- **Tests without Unity**, which GitHub runs on pull requests.
+
+## 0.1.0 - 2026-12-23
+
+The first version, and what `main` still holds.
+
+- **Deck import** from Archidekt, card data and images from Scryfall, and a check against the Commander rules.
+- **Rules engine** for 2 to 4 players: turns, priority, the stack, mana, combat, commander tax and commander damage.
+- **Card text parser**, and a coverage report that says which lines of a card do nothing.
+- Two test screens, one for decks and one for the rules.

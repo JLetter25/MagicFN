@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Services;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace Commander.Client
 {
     /// <summary>
     /// Step 1 test screen: loads an Archidekt deck, looks its cards up, validates it, and previews cards.
+    /// Play Game opens the rules screen with the decks loaded here.
     /// Add it to an empty GameObject and press Play; it builds its whole interface itself.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
@@ -28,6 +30,9 @@ namespace Commander.Client
         private CancellationTokenSource _previewCancellation;
 
         private readonly List<Row> _rows = new List<Row>();
+
+        /// <summary>The last decks loaded, oldest first: one per seat of the next game.</summary>
+        private readonly List<LoadedDeck> _gameDecks = new List<LoadedDeck>();
         private CardDefinition _previewCard;
         private int _previewFace;
         private Texture2D _previewTexture;
@@ -36,6 +41,7 @@ namespace Commander.Client
         private Toggle _includeSideboard;
         private Toggle _useSavedCopy;
         private Button _loadButton;
+        private Button _playButton;
         private Label _status;
         private Label _deckName;
         private Label _commanders;
@@ -79,6 +85,7 @@ namespace Commander.Client
             _services = null;
             ReplacePreviewTexture(null);
             _rows.Clear();
+            _gameDecks.Clear();
         }
 
         // ---------------------------------------------------------------- Loading
@@ -90,6 +97,7 @@ namespace Commander.Client
             var token = source.Token;
 
             _loadButton.SetEnabled(false);
+            _playButton.SetEnabled(false);
             ClearDeck();
             try
             {
@@ -114,11 +122,13 @@ namespace Commander.Client
 
                 var report = CommanderValidator.Validate(deck, result.Cards);
                 ShowDeck(deck, result, report);
+                AddGameDeck(new LoadedDeck(deck, result.Cards));
 
                 var seconds = Time.realtimeSinceStartup - started;
                 SetStatus($"Loaded in {seconds:0.0} s: {result.FromNetwork} cards from Scryfall, " +
                           $"{result.FromCache} from the disk cache, {result.Unresolved.Count} not found." +
-                          (deck.SavedAt == null ? "" : $" Deck list saved on {deck.SavedAt:g}."));
+                          (deck.SavedAt == null ? "" : $" Deck list saved on {deck.SavedAt:g}.") +
+                          $" Play Game uses: {string.Join(", ", _gameDecks.Select(d => d.Deck.Name))}.");
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -135,7 +145,11 @@ namespace Commander.Client
             }
             finally
             {
-                if (_loadCancellation == source) _loadButton.SetEnabled(true);
+                if (_loadCancellation == source)
+                {
+                    _loadButton.SetEnabled(true);
+                    _playButton.SetEnabled(true);
+                }
             }
         }
 
@@ -194,6 +208,25 @@ namespace Commander.Client
         {
             _status.text = message;
             _status.EnableInClassList("status--error", isError);
+        }
+
+        // ---------------------------------------------------------------- Playing
+
+        /// <summary>Loading a deck again replaces it. When every seat has a deck, the oldest one makes room.</summary>
+        private void AddGameDeck(LoadedDeck loaded)
+        {
+            _gameDecks.RemoveAll(d => d.Deck.SourceUrl == loaded.Deck.SourceUrl);
+            if (_gameDecks.Count == GameEngine.MaximumPlayers) _gameDecks.RemoveAt(0);
+            _gameDecks.Add(loaded);
+            _playButton.text = $"Play Game ({_gameDecks.Count})";
+        }
+
+        /// <summary>Hides this screen, with everything loaded on it, until the game is closed.</summary>
+        private void PlayGame()
+        {
+            var root = GetComponent<UIDocument>().rootVisualElement;
+            root.style.display = DisplayStyle.None;
+            RulesTestHarnessUI.Open(_gameDecks, onClosed: () => root.style.display = DisplayStyle.Flex);
         }
 
         // ---------------------------------------------------------------- Card preview
@@ -301,8 +334,11 @@ namespace Commander.Client
             _includeSideboard = toolbar.Add(new Toggle { text = "Include sideboard", name = "include-sideboard" }, "option");
             _useSavedCopy = toolbar.Add(new Toggle { text = "Use saved copy", name = "use-saved-copy" }, "option");
             _loadButton = toolbar.Add(new Button(LoadDeck) { text = "Load Deck", name = "load-deck" }, "primary-button");
+            _playButton = toolbar.Add(new Button(PlayGame) { text = "Play Game", name = "play-game" }, "primary-button");
+            _playButton.AddToClassList("play-button");
 
-            _status = root.Add(new Label("Enter a public Archidekt deck link or ID, then select Load Deck."), "status");
+            _status = root.Add(new Label("Enter a public Archidekt deck link or ID, then select Load Deck. Load up to one deck per player, then select Play Game. " +
+                "Players without a deck get a mock deck."), "status");
 
             var columns = root.Add(new VisualElement(), "columns");
             var deckColumn = columns.Add(new VisualElement(), "deck-column");

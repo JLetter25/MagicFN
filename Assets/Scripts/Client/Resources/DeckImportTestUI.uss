@@ -1,3 +1,7 @@
+.play-button {
+    margin-left: 10px;
+}
+
 .flip-button {
     align-self: center;
     flex-shrink: 0;

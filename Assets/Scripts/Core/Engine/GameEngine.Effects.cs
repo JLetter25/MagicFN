@@ -112,11 +112,7 @@ namespace Commander.Core.Engine
                 var poison = isCombatDamage ? source.Effective.Keywords.Sum(ParseToxic) : 0;
                 if (source.HasKeyword(Keyword.Infect)) poison += amount;
                 else ChangeLife(player, -amount);
-                if (poison > 0)
-                {
-                    player.PoisonCounters += poison;
-                    WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
-                }
+                if (poison > 0) AddPoison(player, poison);
             }
             else
             {
@@ -144,6 +140,12 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.DealsDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount });
             var isToBattle = target.CardId is int damagedId && State.GetCard(damagedId).IsBattle;
             if (isCombatDamage) Trigger(new TriggerEvent(TriggerType.DealsCombatDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount, IsToBattle = isToBattle });
+        }
+
+        private void AddPoison(PlayerState player, int amount)
+        {
+            player.PoisonCounters += amount;
+            WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
         }
 
         private static int ParseToxic(string keyword) =>
@@ -223,6 +225,8 @@ namespace Commander.Core.Engine
             if (amount > 0) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
             ChangeCounters(card, counterType, amount);
         }
+
+        void IGameEffects.AddPoison(int playerId, int amount) => AddPoison(State.GetPlayer(playerId), amount);
 
         void IGameEffects.MoveCard(int cardId, ZoneType destination, bool toLibraryBottom) =>
             ((IGameEffects)this).MoveCards(new[] { cardId }, destination, toLibraryBottom);

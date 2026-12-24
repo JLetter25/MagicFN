@@ -40,6 +40,7 @@ namespace Commander.Core.Engine
 
         /// <summary>A negative amount removes counters.</summary>
         void AddCounters(int cardId, string counterType, int amount);
+        void AddPoison(int playerId, int amount);
 
         /// <summary>
         /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is

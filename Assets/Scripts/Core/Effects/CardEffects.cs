@@ -235,6 +235,34 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>Permanents and players of your choice get another counter of each kind they already have.</summary>
+    public sealed class Proliferate : Effect
+    {
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var state = context.State;
+            var left = state.Battlefield.Where(c => c.Counters.Count > 0)
+                .Select(c => new ChoiceOption($"{c.Name} ({state.GetPlayer(c.ControllerId).Name})", c.InstanceId) { Target = GameTarget.Card(c.InstanceId) })
+                .Concat(state.LivingPlayers.Where(p => p.PoisonCounters > 0).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })).ToList();
+            var chosen = new List<GameTarget>();
+            while (left.Count > 0)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Card, context.ControllerId, $"{context.Source.Name}: proliferate. Choose what gets another counter of each kind.",
+                    left.Append(new ChoiceOption("Nothing more")), context.Source.InstanceId);
+                yield return ask;
+                if (ask.Answer.Target.IsNone) break;
+                chosen.Add(ask.Answer.Target);
+                left.Remove(ask.Answer);
+            }
+
+            foreach (var target in chosen)
+            {
+                if (target.PlayerId is int playerId) context.Game.AddPoison(playerId, 1);
+                else foreach (var type in state.GetCard(target.CardId.Value).Counters.Keys.ToList()) context.Game.AddCounters(target.CardId.Value, type, 1);
+            }
+        }
+    }
+
     public sealed class RemoveCounters : SimpleEffect
     {
         private readonly CardSet _cards;

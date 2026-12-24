@@ -312,6 +312,14 @@ namespace Commander.Core.Cards
                 _behavior.Enters = new EntersRule { IsTapped = true, LifeToEnterUntapped = int.Parse(match.Groups["life"].Value) };
                 return true;
             }
+            match = Regex.Match(line, @"^As ~ enters, you may reveal an? (?<cards>[^.]+ from your hand)\. If you don't, (?:it|~) enters tapped\.$", Options);
+            if (match.Success)
+            {
+                var noun = ParseNoun(match.Groups["cards"].Value);
+                if (_behavior.Enters != null || noun == null || !noun.IsCard || noun.Zone != ZoneType.Hand) return false;
+                _behavior.Enters = new EntersRule { IsTapped = true, RevealToEnterUntapped = noun.Filter };
+                return true;
+            }
             match = Regex.Match(line, $@"^~ enters with (?<n>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it(?: for each (?<each>[^.]+)|, where X is (?<x>[^.]+))?\.$", Options);
             if (!match.Success || _behavior.Enters?.CounterType != null) return false;
             if (match.Groups["x"].Success) _scope.X = ParseExpression(match.Groups["x"].Value);

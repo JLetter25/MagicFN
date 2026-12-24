@@ -15,6 +15,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "you may pay 2 life. If you don't, it enters tapped."</summary>
         public int LifeToEnterUntapped { get; internal set; }
+
+        /// <summary>For "you may reveal an Island or Swamp card from your hand. If you don't, it enters tapped."</summary>
+        public CardFilter RevealToEnterUntapped { get; internal set; }
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
     }

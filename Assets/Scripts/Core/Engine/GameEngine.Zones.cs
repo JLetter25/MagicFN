@@ -235,6 +235,7 @@ namespace Commander.Core.Engine
 
             var rule = face.Behavior.Enters;
             var enterContext = spell == null ? new EffectContext(State, card, controllerId) : new EffectContext(this, spell, spell.LegalTargets);
+            var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
             {
                 isTapped = true;
@@ -246,6 +247,20 @@ namespace Commander.Core.Engine
                     if (ask.IsYes)
                     {
                         ChangeLife(player, -rule.LifeToEnterUntapped);
+                        isTapped = false;
+                    }
+                }
+            }
+            if (isTapped && rule?.RevealToEnterUntapped != null && !isTappedAnyway)
+            {
+                var cards = player.Hand.Where(c => c != card && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
+                if (cards.Count > 0)
+                {
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: reveal a card so that it enters untapped?", cards, "Reveal {0}", "Let it enter tapped");
+                    yield return ask;
+                    if (ask.CardId != null)
+                    {
+                        WriteLog($"{player.Name} reveals {State.GetCard(ask.CardId.Value).Name}.");
                         isTapped = false;
                     }
                 }

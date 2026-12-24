@@ -319,6 +319,7 @@ namespace Commander.Core.Cards
                 return filter == null || count == null ? null : new Sacrifice(p._who, count, filter);
             }),
             new Rule("look at the top (?<n>#) cards of your library, then put them back in any order", (p, m) => p.IsYou ? p.With(m, n => new ArrangeTop(n)) : null),
+            new Rule("proliferate", (p, m) => p.IsYou ? new Proliferate() : null),
             new Rule("populate", (p, m) => p.ParseTokenCopy("a token that's a copy of a creature token you control")),
             new Rule("create (?<what>.+)", (p, m) => p.ParseToken(m.Groups["what"].Value)),
             new Rule("search (?:your|their) library for (?<what>[^,]+|an? (?:[A-Z][a-z]+, )+or [A-Z][a-z]+ card), (?:(?:reveal|reveals) (?:it|that card|those cards|them), )?put (?:it|that card|them|those cards) (?<to>into (?:your|their) hand|onto the battlefield|into (?:your|their) graveyard)(?<tapped> tapped)?, then shuffle",

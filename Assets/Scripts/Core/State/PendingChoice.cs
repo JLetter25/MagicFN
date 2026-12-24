@@ -30,6 +30,8 @@ namespace Commander.Core.State
         /// <summary>Whether to pay a cost while something resolves. Mana abilities are offered as well.</summary>
         Payment,
         Color,
+        /// <summary>One of the creature types. The label of the option is the type.</summary>
+        CreatureType,
         /// <summary>Which of several abilities that triggered at the same time goes on the stack first.</summary>
         TriggerOrder,
         /// <summary>One of several opponents, for example the protector of a battle.</summary>
@@ -81,6 +83,11 @@ namespace Commander.Core.State
 
         /// <summary>The card the question is about, if there is a single one.</summary>
         public int? SubjectCardId { get; }
+
+        /// <summary>
+        /// True when the question tells the player something. It is then asked even if there is only one answer.
+        /// </summary>
+        public bool IsAlwaysAsked { get; internal set; }
 
         /// <summary>Null until the player has answered.</summary>
         public ChoiceOption Answer { get; internal set; }

@@ -31,10 +31,18 @@ namespace Commander.Core.State
             public List<CardInstance> Affected;
         }
 
-        /// <summary>A card outside the battlefield: only abilities that define its own power and toughness work there.</summary>
+        /// <summary>
+        /// A card outside the battlefield. Only two things work there: abilities that define its own power and
+        /// toughness, and effects such as "creature cards you own that aren't on the battlefield are Elves".
+        /// </summary>
         public static void CalculateAlone(CardInstance card, GameState state)
         {
-            card.SetEffective(new Characteristics(card.Face), state.Version);
+            var looks = new Characteristics(card.Face);
+            card.SetEffective(looks, state.Version);
+            if (looks.HasType("Creature") && !card.HasLeftGame)
+            {
+                foreach (var (source, change) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId)) looks.ChangeTypes(change, source.ChosenType);
+            }
             DefineStats(card, state);
         }
 
@@ -45,7 +53,7 @@ namespace Commander.Core.State
 
             var effects = FindEffects(state, permanents);
             foreach (var card in permanents) AddCounterKeywords(card);
-            Apply(Layer.Types, effects, c => c.AddTypes.Count > 0, (card, change, _) => card.AddTypes(change.AddTypes));
+            Apply(Layer.Types, effects, c => c.ChangesTypes, (card, change, context) => card.ChangeTypes(change, context?.Source.ChosenType));
             Apply(Layer.Colors, effects, c => c.SetColors != null, (card, change, _) => card.SetColors(change.SetColors));
             Apply(Layer.Abilities, effects, c => c.RemovesAbilities || c.Keywords.Count > 0 || c.Abilities != null, (card, change, _) =>
             {

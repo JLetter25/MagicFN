@@ -14,13 +14,13 @@ namespace Commander.Core.Engine
     /// </summary>
     internal sealed class Announcement
     {
-        private Announcement(GameState state, PlayerState player, CardInstance card, Ability ability)
+        private Announcement(GameState state, PlayerState player, CardInstance card, Ability ability, CardSnapshot snapshot = null)
         {
             State = state;
             Player = player;
             Card = card;
             Ability = ability;
-            Context = new EffectContext(state, card, player.PlayerId);
+            Context = new EffectContext(state, card, player.PlayerId, snapshot);
         }
 
         /// <param name="state">The game.</param>
@@ -61,8 +61,13 @@ namespace Commander.Core.Engine
                 IsOnlyPayment = true
             };
 
-        public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability) =>
-            new Announcement(state, player, card, ability);
+        /// <param name="state">The game.</param>
+        /// <param name="player">Who controls it.</param>
+        /// <param name="card">The card with the ability.</param>
+        /// <param name="ability">What triggered.</param>
+        /// <param name="snapshot">The card as it was at that moment, because it may have left since.</param>
+        public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability, CardSnapshot snapshot) =>
+            new Announcement(state, player, card, ability, snapshot);
 
         public GameState State { get; }
         public PlayerState Player { get; }
@@ -191,7 +196,7 @@ namespace Commander.Core.Engine
             X = x,
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
             ExtraGeneric = ExtraGeneric,
-            Purpose = IsOnlyPayment ? null : Face != null ? ManaPurpose.Cast(Face) : ManaPurpose.Activate(Card)
+            Purpose = IsOnlyPayment ? null : Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)
         };
 
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>
@@ -208,11 +213,11 @@ namespace Commander.Core.Engine
             }).Select(s => s.Ability.CostChange).ToList();
 
             foreach (var more in changes.Where(c => c.More != null)) mana = mana.Plus(more.More);
-            foreach (var less in changes.Where(c => c.Less != null).Select(c => c.Less))
+            foreach (var change in changes.Where(c => c.Less != null))
             {
                 // Generic reductions also count against commander tax and X, so they are kept apart.
-                if (less.Colors.Any()) mana = mana.Minus(less);
-                else ExtraGeneric -= less.Generic;
+                if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
+                else ExtraGeneric -= change.Less.Generic;
             }
             ExtraGeneric -= Face.Behavior.CostsLess?.Evaluate(Context) ?? 0;
             Mana = mana;
@@ -223,7 +228,8 @@ namespace Commander.Core.Engine
         {
             if (FaceIndex == Card.CurrentFaceIndex) return spells.Matches(Card, new EffectContext(State, source, Player.PlayerId));
             return (spells.AnyOf.Count == 0 || spells.AnyOf.Any(Face.HasType)) && spells.AllOf.All(Face.HasType) && !spells.NoneOf.Any(Face.HasType) &&
-                   (spells.Colors.Count == 0 || spells.Colors.Any(Face.Colors.Contains)) && !spells.NotColors.Any(Face.Colors.Contains);
+                   (spells.Colors.Count == 0 || spells.Colors.Any(Face.Colors.Contains)) && !spells.NotColors.Any(Face.Colors.Contains) &&
+                   spells.FitsChosenType(Face.HasType, source.ChosenType);
         }
     }
 }

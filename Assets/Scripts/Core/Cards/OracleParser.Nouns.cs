@@ -30,7 +30,8 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"(?<you>(?:that )?you control)|(?<you>you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
-            @"(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|" +
+            @"(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
+            @"of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
             @"with (?<stat>power|toughness|mana value) (?<number>\d+)(?<limit> or less| or greater|)|" +
             @"(?<counter>with a (?<type>[+-]1/[+-]1|[a-z]+) counter on (?:it|them))|with (?<keyword>[a-z ]+)|without (?<without>[a-z ]+)|" +
             @"(?:in|from) (?<zone>your graveyard|a graveyard|graveyards|all graveyards|your hand|an opponent's graveyard|a single graveyard|your opponents' graveyards))$", Options);
@@ -94,6 +95,13 @@ namespace Commander.Core.Cards
                 if (players == null) return false;
                 conditions.Add((card, context) => players.Find(context).Any(p => p.PlayerId == card.ControllerId));
             }
+            else if (match.Groups["other"].Success) filter.ExcludesSource = true;
+            else if (match.Groups["chosen"].Success || match.Groups["notchosen"].Success)
+            {
+                var type = (match.Groups["chosen"].Success ? match.Groups["chosen"] : match.Groups["notchosen"]).Value.ToLowerInvariant();
+                if (filter.IsOfChosenType != null || !FindChosenType(type)) return false;
+                filter.IsOfChosenType = match.Groups["chosen"].Success;
+            }
             else if (match.Groups["stat"].Success)
             {
                 var number = int.Parse(match.Groups["number"].Value);
@@ -136,6 +144,18 @@ namespace Commander.Core.Cards
                 else if (zone.Contains("opponent")) filter.Side = Side.Opponent;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Whether something chooses the creature type that a phrase refers to. The text may also be about a color or
+        /// a card type that was chosen, which the engine does not know.
+        /// </summary>
+        private bool FindChosenType(string phrase)
+        {
+            if (phrase != "the creature type of your choice") return _scope.ChoosesType || (phrase != "that type" && _behavior.ChoosesTypeFrom != null);
+            if (!_scope.CanAsk || _scope.ChoosesType) return false;
+            _scope.Before.Add(new ChooseCreatureType());
+            return _scope.ChoosesType = true;
         }
 
         private static bool AddWords(string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
@@ -302,6 +322,8 @@ namespace Commander.Core.Cards
         {
             var noun = ParseNoun(target.Groups["noun"].Value);
             if (noun == null || (noun.IsCard && !noun.HasZone)) return null;
+            // Targets are chosen before the spell or ability asks for a type.
+            if (_scope.ChoosesType && noun.Filter.IsOfChosenType != null) return null;
             if (target.Groups["other"].Success) noun.Filter.ExcludesSource = true;
 
             var count = target.Groups["count"].Success ? ParseWord(target.Groups["count"].Value.ToLowerInvariant()) : 1;

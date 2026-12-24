@@ -100,8 +100,9 @@ namespace Commander.Core.Engine
         /// <param name="type">What is about to happen.</param>
         /// <param name="playerId">Who it happens to.</param>
         /// <param name="card">The card it happens to, if any.</param>
-        private IEnumerable<ReplacementEffect> FindReplacements(ReplacementType type, int playerId, CardInstance card) =>
-            State.FindStatics(s => s.Replacement?.Type == type).Where(s =>
+        /// <param name="except">Permanents whose abilities do not count, or null.</param>
+        private IEnumerable<ReplacementEffect> FindReplacements(ReplacementType type, int playerId, CardInstance card, IReadOnlyCollection<CardInstance> except = null) =>
+            State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true).Where(s =>
             {
                 var replacement = s.Ability.Replacement;
                 if (replacement.Player != Side.Any && (playerId == s.Source.ControllerId) != (replacement.Player == Side.You)) return false;
@@ -165,7 +166,8 @@ namespace Commander.Core.Engine
 
         /// <summary>
         /// Puts a card onto the battlefield, with everything that is decided "as it enters": whether it is tapped,
-        /// what it copies, what an Aura enchants, who protects a battle, and which counters it has.
+        /// what it copies, which creature type is chosen, what an Aura enchants, who protects a battle, and which
+        /// counters it has.
         /// </summary>
         /// <param name="card">A card in any zone. Instants and sorceries stay where they are.</param>
         /// <param name="controllerId">Who will control it.</param>
@@ -204,6 +206,15 @@ namespace Commander.Core.Engine
                 }
             }
 
+            string chosenType = null;
+            if (face.Behavior.ChoosesTypeFrom != null)
+            {
+                var ask = ChooseCreatureType.CreateRequest(State, controllerId, card, face.Name, face.Behavior.ChoosesTypeFrom);
+                yield return ask;
+                chosenType = ask.Answer.Label;
+                WriteLog($"{player.Name} chooses {chosenType} for {face.Name}.");
+            }
+
             int? attachTo = null;
             if (face.HasType("Aura") && face.Behavior.Enchant != null)
             {
@@ -235,6 +246,7 @@ namespace Commander.Core.Engine
 
             var rule = face.Behavior.Enters;
             var enterContext = spell == null ? new EffectContext(State, card, controllerId) : new EffectContext(this, spell, spell.LegalTargets);
+            enterContext.ChosenType = chosenType;
             var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
             {
@@ -269,6 +281,7 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            card.ChosenType = chosenType;
             // Only now does the card have the controller that other permanents look at.
             card.IsTapped = isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
@@ -279,10 +292,22 @@ namespace Commander.Core.Engine
             {
                 if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, 1);
             }
+            AddCountersForEntering(card, entered);
             ReportMissingRules(card);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
             if (face.Behavior.LastChapter > 0) ChangeCounters(card, CounterType.Lore, 1);
+        }
+
+        /// <summary>For "Each other creature you control enters with an additional +1/+1 counter on it."</summary>
+        /// <param name="card">Has just entered.</param>
+        /// <param name="together">What entered at the same time. Those permanents were not there yet to have a say.</param>
+        private void AddCountersForEntering(CardInstance card, IReadOnlyCollection<CardInstance> together)
+        {
+            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).ToList())
+            {
+                ChangeCounters(card, replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, replacement.Plus, replacement.CounterType));
+            }
         }
 
         /// <summary>A card must not look as if it worked when some of its text does nothing.</summary>
@@ -307,6 +332,7 @@ namespace Commander.Core.Engine
                 var token = CreateCard(player.PlayerId, definition, ZoneType.Battlefield, isToken: true);
                 token.IsTapped = isTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any();
                 Raise(new TokenCreated(token.InstanceId, player.PlayerId));
+                AddCountersForEntering(token, tokens);
                 tokens.Add(token);
             }
             if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");

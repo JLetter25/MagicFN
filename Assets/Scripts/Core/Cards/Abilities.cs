@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Commander.Core.Effects;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -177,7 +178,11 @@ namespace Commander.Core.Cards
         /// <summary>Matching permanents enter tapped.</summary>
         EntersTapped,
         /// <summary>Matching cards are exiled instead of going to a graveyard.</summary>
-        ExileInsteadOfGraveyard
+        ExileInsteadOfGraveyard,
+        /// <summary>Matching permanents enter with more counters, as many as <see cref="ReplacementEffect.Plus"/>.</summary>
+        EntersWithCounters,
+        /// <summary>Triggered abilities of matching permanents trigger an additional time.</summary>
+        TriggersAgain
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>
@@ -213,6 +218,19 @@ namespace Commander.Core.Cards
         public bool RemovesAbilities { get; internal set; }
         public IReadOnlyList<string> AddTypes { get; internal set; } = Array.Empty<string>();
 
+        /// <summary>For "is the chosen type": the creature type chosen for the permanent with the ability.</summary>
+        public bool AddsChosenType { get; internal set; }
+
+        /// <summary>For "is every creature type".</summary>
+        public bool AddsEveryCreatureType { get; internal set; }
+
+        /// <summary>For "loses all creature types". It happens before any are added.</summary>
+        public bool RemovesCreatureTypes { get; internal set; }
+        
+        /// <summary>Changeling that is given to something also changes its types.</summary>
+        internal bool MakesEveryCreatureType => AddsEveryCreatureType || Keywords.Contains(Keyword.Changeling);
+        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes;
+
         /// <summary>Replaces all colors when it is not null.</summary>
         public IReadOnlyList<ManaType> SetColors { get; internal set; }
 
@@ -230,6 +248,9 @@ namespace Commander.Core.Cards
             Less = less;
             More = more;
         }
+
+        /// <summary>For "This effect reduces only the amount of colored mana you pay."</summary>
+        public bool ReducesOnlyColored { get; internal set; }
 
         public CardFilter Spells { get; }
         public Side Caster { get; }
@@ -251,6 +272,12 @@ namespace Commander.Core.Cards
         public TriggerSubject AppliesTo { get; internal set; }
         public CardFilter Cards { get; internal set; }
         public Modification Change { get; internal set; }
+
+        /// <summary>
+        /// For "The same is true for creature spells you control and creature cards you own that aren't on the
+        /// battlefield." Only the types in <see cref="Change"/> apply there.
+        /// </summary>
+        public bool AppliesInAllZones { get; internal set; }
 
         /// <summary>For "You control enchanted creature."</summary>
         public bool GrantsControl { get; internal set; }

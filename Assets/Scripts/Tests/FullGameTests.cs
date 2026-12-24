@@ -122,6 +122,18 @@ namespace Commander.Tests
             Play(engine, new Random(seed), (_, actions, random) => actions[random.Next(actions.Count)], 2500);
         }
 
+        /// <summary>Lands of all colors, so that nearly everything gets cast.</summary>
+        [Test]
+        public void CreatureTypeDecksCanBePlayed([Range(21, 24)] int seed)
+        {
+            var library = CreatureTypeTests.Deck.SelectMany(c => Enumerable.Repeat(c, 2)).Concat(Enumerable.Repeat(CreatureTypeTests.CavernOfSouls, 4))
+                .Concat("WUBRG".SelectMany(c => Enumerable.Repeat(MockDecks.BasicLand(c), 7))).ToList();
+            var engine = new GameEngine(seed, Enumerable.Range(0, 2 + seed % 3).Select(i => new PlayerSeat("P" + i, new[] { CreatureTypeTests.Morophon }, library)).ToList());
+            engine.Start();
+            Play(engine, new Random(seed), ChooseSensibly, 4000);
+            Assert.That(engine.Log, Has.Some.Contains(" chooses ").And.None.Contains("Loop guard"));
+        }
+
         [Test]
         public void ReplayingTheSameActionsGivesTheSameGame()
         {

@@ -261,7 +261,7 @@ namespace Commander.Core.Engine
             if (options.Count == 0) throw new InvalidOperationException($"\"{_request.Prompt}\" has no possible answer.");
 
             var player = State.GetPlayer(_request.PlayerId);
-            if (player.HasLost || (options.Count == 1 && !options[0].IsCancel))
+            if (player.HasLost || (options.Count == 1 && !options[0].IsCancel && !_request.IsAlwaysAsked))
             {
                 // Options for doing nothing always come last.
                 Answer(options[options.Count - 1]);

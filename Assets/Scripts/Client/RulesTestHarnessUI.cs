@@ -364,6 +364,7 @@ namespace Commander.Client
             var notes = new List<string>();
             if (card.IsToken) notes.Add("token");
             if (card.IsCreature) notes.AddRange(card.Effective.Keywords.Distinct().Select(k => k.ToLowerInvariant()));
+            if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.IsTapped) notes.Add("tapped");
             if (card.IsCreature && card.SummoningSickness) notes.Add("new");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");

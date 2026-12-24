@@ -85,6 +85,12 @@ namespace Commander.Core.Cards
             public Amount Factor;
             public bool UsesFactor;
 
+            /// <summary>An effect asks for a creature type, which "that type" and "the chosen type" then mean.</summary>
+            public bool ChoosesType;
+
+            /// <summary>True inside ParseSimple, the only place that takes notice of <see cref="Before"/>.</summary>
+            public bool CanAsk;
+
             public CardSet Mention(CardSet cards) => It = That = cards;
 
             public Scope Copy()
@@ -119,7 +125,8 @@ namespace Commander.Core.Cards
             var parser = new OracleParser("", "", "Creature");
             parser.ParseLine(text);
             WriteNames(parser._behavior, "this permanent");
-            return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Statics.Count == 0 && parser._behavior.Enters == null ? parser._behavior : null;
+            return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Statics.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
+                ? parser._behavior : null;
         }
 
         /// <summary>One entry per ability: the bullet points of "choose one" belong to the line before them.</summary>
@@ -304,7 +311,7 @@ namespace Commander.Core.Cards
             if (cost == null) return false;
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
-            if (text.StartsWith("Add ", StringComparison.Ordinal)) return !isOnce && TryManaAbility(cost, text, condition);
+            if (text.StartsWith("Add ", StringComparison.Ordinal) || AddOneColorEqual.IsMatch(text)) return !isOnce && TryManaAbility(cost, text, condition);
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;

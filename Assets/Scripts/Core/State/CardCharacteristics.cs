@@ -22,8 +22,10 @@ namespace Commander.Core.State
             TypeLine = typeLine;
             OracleText = oracleText;
             // "Token" is written there as well, but it is not a type.
-            _types = typeLine.Split(new[] { ' ', '—' }, StringSplitOptions.RemoveEmptyEntries).Where(t => t != "Token").ToArray();
+            _types = typeLine.Replace(Subtypes.TimeLord, "").Split(new[] { ' ', '—' }, StringSplitOptions.RemoveEmptyEntries).Where(t => t != "Token")
+                .Concat(typeLine.Contains(Subtypes.TimeLord) ? new[] { Subtypes.TimeLord } : Array.Empty<string>()).ToArray();
             Behavior = behavior;
+            IsEveryCreatureType = HasKeyword(Keyword.Changeling);
             Colors = colors.Count > 0 ? colors.Select(c => (ManaType)"WUBRG".IndexOf(c, StringComparison.Ordinal)).ToArray()
                 : ManaCost == null || behavior.Keywords.Contains("Devoid") ? Array.Empty<ManaType>() : ManaCost.Colors.ToArray();
 
@@ -49,6 +51,7 @@ namespace Commander.Core.State
             _types = original._types.Where(t => !changes.IsNotLegendary || t != "Legendary").Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
+            IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
         public string Name { get; }
@@ -75,6 +78,9 @@ namespace Commander.Core.State
         public IReadOnlyList<ManaOption> ManaOptions => Behavior.ManaOptions;
         public IReadOnlyList<string> Types => _types;
 
+        /// <summary>For changeling. <see cref="Types"/> only has the printed ones.</summary>
+        public bool IsEveryCreatureType { get; }
+
         public bool IsLand => HasType("Land");
         public bool IsCreature => HasType("Creature");
         public bool IsPlaneswalker => HasType("Planeswalker");
@@ -84,7 +90,7 @@ namespace Commander.Core.State
         internal static bool IsPermanentType(string typeLine) => !typeLine.Contains("Instant") && !typeLine.Contains("Sorcery");
 
         /// <summary>Checks supertypes, card types and subtypes alike.</summary>
-        public bool HasType(string type) => _types.Contains(type);
+        public bool HasType(string type) => _types.Contains(type) || (IsEveryCreatureType && Subtypes.IsCreatureType(type));
 
         /// <summary>
         /// True when the card itself has the ability. Cards that merely mention or grant it do not count,

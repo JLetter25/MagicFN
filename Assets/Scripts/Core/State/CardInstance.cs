@@ -38,6 +38,7 @@ namespace Commander.Core.State
         private int _currentFaceIndex;
         private int? _attachedToId;
         private CardCharacteristics _copiedFace;
+        private string _chosenType;
 
         internal CardInstance(GameState state, int instanceId, CardDefinition definition, int ownerId, bool isCommander, bool isToken)
         {
@@ -64,6 +65,9 @@ namespace Commander.Core.State
 
         /// <summary>For Auras and Equipment: the permanent it is attached to.</summary>
         public int? AttachedToId { get => _attachedToId; internal set => Change(ref _attachedToId, value); }
+
+        /// <summary>The creature type that was chosen as it entered, or null.</summary>
+        public string ChosenType { get => _chosenType; internal set => Change(ref _chosenType, value); }
 
         public int ZoneChangeCount { get; internal set; }
 
@@ -242,6 +246,7 @@ namespace Commander.Core.State
             CastingOption = null;
             IsExiledFromStack = false;
             CopiedFace = null;
+            ChosenType = null;
             _counters.Clear();
             _grantedKeywords.Clear();
             _usedThisTurn.Clear();

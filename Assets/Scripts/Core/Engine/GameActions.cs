@@ -73,7 +73,7 @@ namespace Commander.Core.Engine
         internal static string Describe(CardInstance card, ManaOption option) =>
             $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {ManaCost.Format(option.Produces)}" +
             (option.CountOf == null ? "" : $" x {option.CountOf.Text}") +
-            (option.Restriction == null ? "" : " " + option.Restriction.Text) +
+            (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
             (option.Cost == null ? "" : $" (pay {option.Cost.Text})") +
             (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
             (option.SacrificesSource ? " (sacrifice it)" : "") +

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -301,6 +302,111 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Choose a creature type." Effects after it can refer to "the chosen type".</summary>
+    public sealed class ChooseCreatureType : Effect
+    {
+        /// <summary>For "other than Wall", or null.</summary>
+        public string Except { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var ask = CreateRequest(context.State, context.ControllerId, context.Source, context.Source.Name, Subtypes.CreatureTypes.Where(t => t != Except));
+            yield return ask;
+            context.ChosenType = ask.Answer.Label;
+            context.Game.Write($"{context.Controller.Name} chooses {ask.Answer.Label} for {context.Source.Name}.");
+        }
+
+        /// <summary>
+        /// There are hundreds of types, so the likely ones come first: those of the player's own cards, most frequent
+        /// first, then those of other permanents, and then the rest in alphabetical order.
+        /// </summary>
+        /// <param name="state">The game.</param>
+        /// <param name="playerId">Who chooses.</param>
+        /// <param name="card">What the choice is for.</param>
+        /// <param name="name">Its name, which is another one if it enters as a copy.</param>
+        /// <param name="types">What can be chosen.</param>
+        internal static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, IEnumerable<string> types)
+        {
+            // All own cards count, wherever they are, so that the order says nothing about a hand or library.
+            var own = CountTypes(state.Cards.Where(c => c.OwnerId == playerId && !c.HasLeftGame));
+            var others = CountTypes(state.Battlefield);
+            int In(Dictionary<string, int> counts, string type) => counts.TryGetValue(type, out var count) ? count : 0;
+            var sorted = types.OrderByDescending(t => In(own, t)).ThenByDescending(t => In(others, t)).ThenBy(t => t, StringComparer.Ordinal);
+            return new ChoiceRequest(ChoiceType.CreatureType, playerId, $"{name}: choose a creature type.", sorted.Select(t => new ChoiceOption(t)), card.InstanceId);
+        }
+
+        private static Dictionary<string, int> CountTypes(IEnumerable<CardInstance> cards) =>
+            cards.SelectMany(c => c.Face.Types).Where(Subtypes.IsCreatureType).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    /// <summary>"Look at the top card of your library. If it's a creature card, you may reveal it and put it into your hand."</summary>
+    public sealed class TakeTopCard : Effect
+    {
+        private readonly CardFilter _filter;
+        public TakeTopCard(CardFilter filter) => _filter = filter;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var player = context.Controller;
+            var card = player.Library.FirstOrDefault();
+            if (card == null) yield break;
+            var options = new List<ChoiceOption> { new ChoiceOption("Leave it on top") };
+            if (_filter.Matches(card, context)) options.Insert(0, new ChoiceOption("Reveal it and put it into your hand", value: 1));
+            // The player gets to see the card even if there is nothing to decide.
+            var ask = new ChoiceRequest(ChoiceType.YesOrNo, player.PlayerId, $"{context.Source.Name}: {card.Name} is on top of your library.", options, card.InstanceId) { IsAlwaysAsked = true };
+            yield return ask;
+            if (!ask.IsYes) yield break;
+            context.Game.Write($"{player.Name} reveals {card.Name}.");
+            context.Game.MoveCard(card.InstanceId, ZoneType.Hand);
+        }
+    }
+
+    /// <summary>"Reveal cards from the top of your library until you reveal a creature card."</summary>
+    public sealed class RevealUntil : Effect
+    {
+        private readonly CardFilter _filter;
+        private readonly Amount _count;
+
+        /// <param name="filter">What to look for.</param>
+        /// <param name="count">How many of them.</param>
+        public RevealUntil(CardFilter filter, Amount count)
+        {
+            _filter = filter;
+            _count = count;
+        }
+
+        /// <summary>Where the cards go that were looked for: the hand or the battlefield.</summary>
+        public ZoneType Destination { get; internal set; } = ZoneType.Hand;
+
+        /// <summary>The other cards go to the bottom in a random order. Otherwise the library is shuffled.</summary>
+        public bool PutsRestOnBottom { get; internal set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var player = context.Controller;
+            var count = _count.Evaluate(context);
+            var found = new List<CardInstance>();
+            var others = new List<CardInstance>();
+            foreach (var card in player.Library.TakeWhile(_ => found.Count < count)) (_filter.Matches(card, context) ? found : others).Add(card);
+
+            if (found.Count + others.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", player.Library.Take(found.Count + others.Count).Select(c => c.Name))}.");
+            foreach (var card in found)
+            {
+                if (Destination != ZoneType.Battlefield) context.Game.MoveCard(card.InstanceId, Destination);
+                else foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false)) yield return request;
+            }
+            if (PutsRestOnBottom)
+            {
+                context.State.Random.Shuffle(others);
+                context.Game.MoveCards(others.Select(c => c.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
+            }
+            else
+            {
+                context.Game.Shuffle(player.PlayerId);
+            }
+        }
+    }
+
     /// <summary>Looks at the top cards, takes some of them, and puts the rest away.</summary>
     public sealed class TakeFromTop : Effect
     {
@@ -310,7 +416,7 @@ namespace Commander.Core.Effects
 
         /// <param name="count">How many cards to look at.</param>
         /// <param name="filter">What can be taken.</param>
-        /// <param name="taken">How many of them.</param>
+        /// <param name="taken">How many of them. <see cref="int.MaxValue"/> for any number.</param>
         public TakeFromTop(Amount count, CardFilter filter, int taken)
         {
             _count = count;
@@ -326,6 +432,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For "you may".</summary>
         public bool IsOptional { get; internal set; }
+
+        /// <summary>For "put all creature cards revealed this way into your hand". There is nothing to choose.</summary>
+        public bool TakesAll { get; internal set; }
         public bool IsTapped { get; internal set; }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
@@ -333,7 +442,12 @@ namespace Commander.Core.Effects
             var player = context.Controller;
             var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             var taken = new List<CardInstance>();
-            for (var i = 0; i < _taken; i++)
+            if (TakesAll)
+            {
+                if (cards.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", cards.Select(c => c.Name))}.");
+                taken.AddRange(cards.Where(c => _filter.Matches(c, context)));
+            }
+            for (var i = 0; i < _taken && !TakesAll; i++)
             {
                 var options = cards.Except(taken).Where(c => _filter.Matches(c, context)).ToList();
                 if (options.Count == 0) break;

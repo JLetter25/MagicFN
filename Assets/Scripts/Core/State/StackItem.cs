@@ -74,6 +74,9 @@ namespace Commander.Core.State
         public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();
         public int CommanderTaxPaid { get; internal set; }
 
+        /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>
+        public bool CannotBeCountered { get; internal set; }
+
         /// <summary>What set off a triggered ability, otherwise null.</summary>
         public TriggerEvent Trigger { get; internal set; }
 

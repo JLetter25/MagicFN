@@ -21,6 +21,7 @@ namespace Commander.Core.Effects
             ZoneChangeCount = card.ZoneChangeCount;
             CastingOption = card.CastingOption;
             Face = card.Face;
+            ChosenType = card.ChosenType;
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
         }
 
@@ -38,6 +39,7 @@ namespace Commander.Core.Effects
 
         /// <summary>What a copy of it looks like.</summary>
         internal CardCharacteristics Face { get; }
+        internal string ChosenType { get; }
         public IReadOnlyDictionary<string, int> Counters { get; }
     }
 
@@ -49,12 +51,19 @@ namespace Commander.Core.Effects
     {
         private readonly Dictionary<int, CardSnapshot> _snapshots = new Dictionary<int, CardSnapshot>();
 
+        private string _chosenType;
+
         /// <summary>For rules questions that belong to a card but not to a stack item, such as static abilities.</summary>
-        internal EffectContext(GameState state, CardInstance source, int controllerId)
+        /// <param name="state">The game.</param>
+        /// <param name="source">The card with the ability.</param>
+        /// <param name="controllerId">Whose ability it is.</param>
+        /// <param name="sourceSnapshot">The card as it was when the ability triggered or was used, if it may have moved since.</param>
+        internal EffectContext(GameState state, CardInstance source, int controllerId, CardSnapshot sourceSnapshot = null)
         {
             State = state;
             Source = source;
             ControllerId = controllerId;
+            if (sourceSnapshot != null && sourceSnapshot.ZoneChangeCount != source.ZoneChangeCount) _snapshots[source.InstanceId] = sourceSnapshot;
         }
 
         /// <summary>For a spell or ability that resolves. Illegal targets have been replaced by GameTarget.None.</summary>
@@ -107,6 +116,17 @@ namespace Commander.Core.Effects
 
         /// <summary>The player who has just said yes to "each player may ...".</summary>
         internal int? DecidingPlayerId { get; set; }
+
+        /// <summary>
+        /// The creature type that "the chosen type" means: from an effect that has just asked for one, or else from
+        /// when the source entered. Null when nothing was chosen.
+        /// </summary>
+        internal string ChosenType
+        {
+            get => _chosenType ?? (_snapshots.TryGetValue(Source.InstanceId, out var snapshot) && snapshot.ZoneChangeCount != Source.ZoneChangeCount
+                ? snapshot.ChosenType : Source.ChosenType);
+            set => _chosenType = value;
+        }
 
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }

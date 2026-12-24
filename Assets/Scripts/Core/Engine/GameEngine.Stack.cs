@@ -33,9 +33,15 @@ namespace Commander.Core.Engine
 
         private void AddTrigger(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
         {
-            _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
-            State.PendingTriggers.Add(new PendingTrigger(ability, source, source.ControllerId, happened));
+            // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
+            var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count());
+            for (var i = 0; i < times; i++)
+            {
+                _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
+                State.PendingTriggers.Add(new PendingTrigger(ability, source, source.ControllerId, happened));
+            }
         }
 
         private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
@@ -104,7 +110,7 @@ namespace Commander.Core.Engine
             }
             State.PendingTriggers.Remove(trigger);
 
-            var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability);
+            var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability, trigger.SourceSnapshot);
             var choices = new Outcome();
             foreach (var request in MakeChoices(announcement, Array.Empty<int>(), null, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
             if (!choices.IsSuccess)
@@ -188,7 +194,7 @@ namespace Commander.Core.Engine
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
-            var context = new EffectContext(State, source, item.ControllerId);
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot);
             return item.Targets.Select((target, i) =>
             {
                 if (target.CardId is int id && (!State.TryGetCard(id, out var card) || card.ZoneChangeCount != item.TargetZoneChanges[i])) return GameTarget.None;
@@ -210,7 +216,7 @@ namespace Commander.Core.Engine
         private void Counter(StackItem item)
         {
             if (item == null) return;
-            if (item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered))
+            if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered)))
             {
                 WriteLog($"{item.Name} can't be countered.");
                 return;

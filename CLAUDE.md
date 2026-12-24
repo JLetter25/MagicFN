@@ -39,7 +39,9 @@ data and images from Scryfall. "Built with AI" means that AI writes the code, no
 
 ### Step 3B, checked against the combined branch on 2026-12-24
 
-Each mechanic was checked by running real cards through the coverage report.
+Each mechanic was checked by running real cards through the coverage report. The rest is done in this order, one item at a
+time: card pictures and clipped labels on the rules screen, delayed triggers, copying spells, then delve, convoke and
+cascade, then vehicles and hideaway, and last the bot games and the cards that were never cast.
 
 | Item | Status |
 | --- | --- |
@@ -48,7 +50,7 @@ Each mechanic was checked by running real cards through the coverage report.
 | Copying spells, with new targets | Missing |
 | Delayed triggers ("at the beginning of the next end step / upkeep / combat") | Missing |
 | Delve, convoke, cascade | Missing |
-| Changeling, and "choose a creature type" | Missing. Lords that name a type (Goblin Chieftain) work. |
+| Changeling, and "choose a creature type" | Done, with the cards that depend on them: lords, cost reductions, mana for the chosen type, Arcane Adaptation, Roaming Throne, spells such as Kindred Dominance. "Shares a creature type" (Coat of Arms, Path of Ancestry) is missing. |
 | Vehicles and crew | Missing |
 | Hideaway | Missing |
 | Card image preview on the rules screen | Missing there. The card table and the import screen have one. |
@@ -57,7 +59,8 @@ Each mechanic was checked by running real cards through the coverage report.
 | Repeat of the bot games with 42 real decks | Not in the repository. `FullGameTests` plays only the built-in decks. |
 
 At the end of 3A, cards in real decks were on average 56% Full, 27% Partial and 17% Unimplemented. PR 4 measured
-differently: 607 of the 1,050 most played cards are Full, up from 576.
+differently: 607 of the 1,050 most played cards are Full, up from 576. With creature types it is 629, and 120 of 317 cards
+that mention creature types are Full, up from none.
 
 ### How the card table (PR 3) fits step 4
 
@@ -78,7 +81,9 @@ together, for trying them at once. **Stay on that branch** to see everything. `m
 | 3 | `claude/project-thread-f8sqgv` | The card table: `Assets/Scripts/Table3D` and `GameTable.unity` |
 | 4 | `claude/project-thread-caoqc9` | More cards that work: flashback, evoke, copies, linked exile, proliferate |
 
-- The combined branch compiles in Unity 6000.7.1f1, and all 441 Edit Mode tests pass there.
+- The combined branch compiled in Unity 6000.7.1f1 with all 441 Edit Mode tests passing before step 3B went on there. Since
+  then the tests have been run with `dotnet test` (491 pass), but not yet in the Unity Test Runner.
+- Work on step 3B is committed directly on the combined branch, so none of the four pull requests has it.
 - Neither scene has been confirmed by playing it. How the table looks and how clicking feels are still open.
 - If the PRs are merged one by one, PR 1 goes before PR 3. PR 3 then also needs `DotNet/Commander.Table3D.Model` and the
   reference to it in `DotNet/Commander.Tests/Commander.Tests.csproj`, or the GitHub tests do not compile. Only the
@@ -122,6 +127,8 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 - Rules text the parser does not understand does nothing and is reported as unsupported. Some tests require certain
   wordings to stay unsupported, such as "Draw two cards at the beginning of the next end step" in `OracleParserTests`.
+- "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a
+  card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.
 - Every file in `Assets` needs its `.meta` file committed with it.
 - Unity changes `.vscode/settings.json` and `ProjectSettings/ProjectSettings.asset` by itself. Leave those edits out of
@@ -130,8 +137,9 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 ## Known gaps
 
-- **Cards:** see step 3B above. The biggest missing piece among the most played cards is "As this enters, choose a
-  creature type / color / card name". PR 4's description lists more.
+- **Cards:** see step 3B above. "As this enters, choose a color / card name / card type / land type" is still missing. Only
+  creature types can be chosen. PR 4's description lists more.
+- **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Table:** cards move without animation, combat damage can only be divided in the usual way or all to one blocker, and
   abilities on the stack appear only in the side panel. Seating (opponents in a row across the top) and the layout were
   first guesses and can change.
@@ -142,5 +150,5 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 1. Play both scenes and fix what looks or works wrong.
 2. Merge the pull requests.
-3. Finish step 3B. "Choose a creature type" with changeling, and delayed triggers, are good ones to start with.
+3. Finish step 3B in the order given there.
 4. Continue step 4 from the card table, and open it from Play Game instead of the plain rules screen.

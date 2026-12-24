@@ -325,6 +325,25 @@ namespace Commander.Core.Effects
                 Duration.EndOfTurn, context.ControllerId));
     }
 
+    /// <summary>
+    /// Any other change until end of turn, such as "becomes a 4/4" or "gains all creature types". What exactly
+    /// changes is worked out when it resolves.
+    /// </summary>
+    public sealed class ChangeUntilEot : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly Func<EffectContext, Modification> _create;
+
+        public ChangeUntilEot(CardSet cards, Func<EffectContext, Modification> create)
+        {
+            _cards = cards;
+            _create = create;
+        }
+
+        protected override void Apply(EffectContext context) =>
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration.EndOfTurn, context.ControllerId));
+    }
+
     public sealed class GainControl : SimpleEffect
     {
         private readonly CardSet _cards;

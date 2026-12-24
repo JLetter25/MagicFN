@@ -52,6 +52,9 @@ namespace Commander.Core.Effects
         public string WithKeyword { get; internal set; }
         public string WithoutKeyword { get; internal set; }
 
+        /// <summary>For "of the chosen type", or false for "that aren't of the chosen type". Null does not matter.</summary>
+        public bool? IsOfChosenType { get; internal set; }
+
         /// <summary>For anything the other properties cannot say.</summary>
         internal Func<CardInstance, EffectContext, bool> Where { get; set; }
 
@@ -67,6 +70,7 @@ namespace Commander.Core.Effects
             var looks = card.Effective;
             if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
             if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType)) return false;
+            if (!FitsChosenType(looks.HasType, context.ChosenType)) return false;
             if (Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) return false;
             if (NotColors.Any(looks.Colors.Contains)) return false;
             if (IsPermanentCard && !looks.IsPermanent) return false;
@@ -85,6 +89,10 @@ namespace Commander.Core.Effects
             if (WithoutKeyword != null && card.HasKeyword(WithoutKeyword)) return false;
             return Where == null || Where(card, context);
         }
+
+        /// <summary>When no type was chosen, nothing is of the chosen type, and nothing is of another one either.</summary>
+        internal bool FitsChosenType(Func<string, bool> hasType, string chosenType) =>
+            IsOfChosenType == null || (chosenType != null && hasType(chosenType) == IsOfChosenType);
 
         /// <summary>All matching cards in a zone, in turn order of the players they belong to.</summary>
         public IEnumerable<CardInstance> FindIn(ZoneType zone, EffectContext context)

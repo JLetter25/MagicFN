@@ -29,6 +29,8 @@ namespace Commander.Core.State
         private readonly Dictionary<int, CardInstance> _cards = new Dictionary<int, CardInstance>();
         private readonly List<StackItem> _stack = new List<StackItem>();
         private int _battlefieldVersion = -1;
+        private int _typeChangesVersion = -1;
+        private IReadOnlyList<(CardInstance Source, Modification Change)> _typeChanges;
 
         internal GameState(int seed, IReadOnlyList<PlayerState> players)
         {
@@ -137,6 +139,25 @@ namespace Commander.Core.State
             _battlefieldVersion = Version;
             Recalculating?.Invoke();
             LayerSystem.Recalculate(this);
+        }
+
+        /// <summary>
+        /// What permanents do to the types of their controller's creature cards in other zones, in the order in which
+        /// they started. It reads the faces, because a permanent that loses its abilities still changes types: that
+        /// happens in an earlier layer.
+        /// </summary>
+        internal IReadOnlyList<(CardInstance Source, Modification Change)> TypeChangesInAllZones
+        {
+            get
+            {
+                if (_typeChangesVersion == Version) return _typeChanges;
+                _typeChangesVersion = Version;
+                return _typeChanges = (from card in Battlefield
+                                       from ability in card.Face.Behavior.Statics
+                                       where ability.AppliesInAllZones
+                                       orderby card.Timestamp
+                                       select (card, ability.Change)).ToList();
+            }
         }
 
         /// <summary>The static abilities on the battlefield that currently apply, with their sources.</summary>

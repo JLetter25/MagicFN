@@ -100,6 +100,11 @@ namespace Commander.Core.Cards
         /// <summary>For permanents that may enter as a copy of another one.</summary>
         public CopyRule EntersAsCopy { get; internal set; }
 
+        /// <summary>
+        /// For "As this enters, choose a creature type": the types to choose from. Null when nothing is chosen.
+        /// </summary>
+        public IReadOnlyList<string> ChoosesTypeFrom { get; internal set; }
+
         /// <summary>For Auras: what they can enchant.</summary>
         public TargetSpec Enchant { get; internal set; }
         public Cost AdditionalCost { get; internal set; }
@@ -143,6 +148,7 @@ namespace Commander.Core.Cards
                 Spell = Spell,
                 Enters = Enters,
                 EntersAsCopy = EntersAsCopy,
+                ChoosesTypeFrom = ChoosesTypeFrom,
                 Enchant = Enchant,
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,

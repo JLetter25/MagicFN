@@ -42,7 +42,8 @@ namespace Commander.Core.Engine
             if (option.TapsSource) SetTapped(card, true);
             ChangeLife(player, -option.LifeCost);
 
-            foreach (var type in mana) player.ManaPool.Add(new ManaUnit(type, isSnow, option.Restriction));
+            var restriction = option.Restriction?.For(card);
+            foreach (var type in mana) player.ManaPool.Add(new ManaUnit(type, isSnow, restriction));
             Raise(new ManaAdded(player.PlayerId, card.InstanceId, mana),
                 $"{player.Name} {(option.TapsSource ? "taps" : "uses")} {card.Name} for {ManaCost.Format(mana)}.");
             DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
@@ -87,6 +88,7 @@ namespace Commander.Core.Engine
             var item = PutOnStack(spell, StackItemKind.Spell);
             item.ManaSpent = payment.Select(u => u.Type).ToList();
             item.CommanderTaxPaid = spell.Tax;
+            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true);
             item.CastingOption = spell.Option?.Name;
             PayCosts(spell);
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +

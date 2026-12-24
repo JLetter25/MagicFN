@@ -4,6 +4,7 @@
     "references": [
         "Commander.Core",
         "Commander.Services",
+        "Commander.Table3D.Model",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

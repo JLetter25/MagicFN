@@ -1,0 +1,227 @@
+/* The table shows through, so unlike the test screens this one has no background. */
+.screen {
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.table-columns {
+    flex-direction: row;
+    flex-grow: 1;
+}
+
+.table-area {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    overflow: hidden;
+}
+
+/* Text on the table */
+.table-card {
+    position: absolute;
+    padding: 2px 3px;
+    border-width: 2px;
+    border-radius: 4px;
+    border-color: rgba(0, 0, 0, 0);
+    overflow: hidden;
+    font-size: 11px;
+    color: rgb(255, 255, 255);
+}
+
+.table-card > .unity-label {
+    margin: 0;
+    padding: 0;
+}
+
+.table-card:hover {
+    border-color: rgb(255, 255, 255);
+}
+
+.table-card--usable {
+    border-color: rgb(232, 186, 96);
+}
+
+.table-card--picked {
+    border-color: rgb(255, 110, 90);
+}
+
+.table-card-name {
+    flex-shrink: 0;
+    white-space: normal;
+    text-shadow: 1px 1px 1px rgb(0, 0, 0);
+}
+
+.table-card--commander > .table-card-name {
+    color: rgb(255, 222, 140);
+}
+
+.table-card-notes {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    overflow: hidden;
+    white-space: normal;
+    font-size: 10px;
+    color: rgb(255, 222, 140);
+    text-shadow: 1px 1px 1px rgb(0, 0, 0);
+}
+
+.table-card-count,
+.table-card-stats {
+    flex-shrink: 0;
+    font-size: 12px;
+    -unity-font-style: bold;
+    text-shadow: 1px 1px 1px rgb(0, 0, 0);
+}
+
+.seat {
+    position: absolute;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background-color: rgba(24, 26, 31, 0.75);
+}
+
+.seat > .unity-label {
+    margin: 0;
+    padding: 0;
+}
+
+.seat--deciding > .seat-name {
+    color: rgb(232, 186, 96);
+}
+
+.seat--lost {
+    opacity: 0.5;
+}
+
+.seat-name {
+    font-size: 16px;
+    -unity-font-style: bold;
+}
+
+.seat-details {
+    font-size: 12px;
+    color: rgb(170, 175, 186);
+}
+
+/* Side panel */
+.table-side {
+    flex-shrink: 0;
+    width: 380px;
+    padding: 12px;
+    background-color: rgb(24, 26, 31);
+}
+
+.setup-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.setup-row > .action-button {
+    flex-grow: 1;
+    margin: 0 8px 0 0;
+}
+
+.decks-field {
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.table-side > .status {
+    margin: 6px 0;
+    font-size: 13px;
+}
+
+.side-heading {
+    flex-shrink: 0;
+    font-size: 17px;
+    -unity-font-style: bold;
+    white-space: normal;
+}
+
+.side-prompt {
+    flex-shrink: 0;
+    margin: 4px 0 8px 0;
+    white-space: normal;
+}
+
+.open-hand {
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.action-button {
+    min-height: 30px;
+    margin: 0 0 4px 0;
+    padding: 4px 10px;
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: rgb(70, 75, 87);
+    background-color: rgb(46, 50, 60);
+    color: rgb(226, 228, 233);
+    -unity-text-align: middle-left;
+    white-space: normal;
+}
+
+.action-button:hover {
+    background-color: rgb(62, 68, 82);
+}
+
+.action-button:disabled {
+    opacity: 0.4;
+}
+
+.action-button--quiet {
+    color: rgb(255, 138, 128);
+}
+
+.table-actions {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.table-preview {
+    flex-shrink: 0;
+    height: 230px;
+    margin: 6px 0;
+    padding: 8px;
+    border-radius: 4px;
+    background-color: rgb(31, 34, 40);
+    overflow: hidden;
+}
+
+.table-preview-image {
+    flex-grow: 1;
+}
+
+.table-preview-text {
+    white-space: normal;
+    font-size: 14px;
+}
+
+.hint {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: rgb(170, 175, 186);
+    white-space: normal;
+}
+
+.table-stack {
+    flex-shrink: 0;
+    max-height: 60px;
+}
+
+.table-log {
+    flex-shrink: 0;
+    height: 110px;
+}
+
+.small-text {
+    font-size: 13px;
+    white-space: normal;
+}

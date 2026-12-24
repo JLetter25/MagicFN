@@ -6,7 +6,10 @@ using Commander.Core.Models;
 
 namespace Commander.Table3D
 {
-    /// <summary>What is settled before a game: how many players there are, and which deck each of them plays.</summary>
+    /// <summary>
+    /// What is settled before a game: which deck you play, how many bots there are, and what they play. A bot has a
+    /// practice deck unless you give it another one.
+    /// </summary>
     public sealed class GameSetup
     {
         private readonly Pick[] _picks = new Pick[GameEngine.MaximumPlayers];
@@ -17,39 +20,40 @@ namespace Commander.Table3D
             public IReadOnlyDictionary<string, CardDefinition> Cards;
         }
 
+        /// <summary>You and the bots.</summary>
         public int PlayerCount { get; private set; } = GameEngine.MinimumPlayers;
 
-        /// <summary>The player, counted from 0, who gets the next deck that is chosen.</summary>
-        public int ChoosingPlayer { get; private set; }
+        /// <summary>Who gets the next deck that is chosen: you, unless you have selected a bot.</summary>
+        public int ChoosingPlayer { get; private set; } = TableGame.You;
 
-        /// <summary>A game needs at least one chosen deck, so nobody ends up at the table with a deck they never saw.</summary>
-        public bool CanStart => Players.Any(HasDeck);
+        /// <summary>You need a deck of your own, so that nobody ends up at the table with cards they never saw.</summary>
+        public bool CanStart => HasDeck(TableGame.You);
 
-        /// <summary>What to do next, or what is still missing.</summary>
-        public string Hint
-        {
-            get
-            {
-                if (!CanStart) return "Open a deck on the left, look through it, then choose who plays it.";
-                var missing = Players.Where(p => !HasDeck(p)).Select(GetPlayerName).ToList();
-                return missing.Count == 0 ? "Everyone has a deck. To change one, select the player and choose again."
-                    : $"No deck yet: {string.Join(", ", missing)}. Without one, they play a simple built-in deck that has no card pictures.";
-            }
-        }
+        /// <summary>What to do next.</summary>
+        public string Hint => ChoosingPlayer != TableGame.You
+            ? $"Open a deck on the left to give it to {GetPlayerName(ChoosingPlayer)}. Select You to go back to your own deck."
+            : CanStart ? "Ready. To choose what a bot plays, select the bot first."
+            : "Open a deck on the left, look through it, then select Play This Deck.";
 
-        private IEnumerable<int> Players => Enumerable.Range(0, PlayerCount);
+        /// <summary>The practice decks that the bots of this game play. Their cards have to be looked up before it starts.</summary>
+        public IReadOnlyList<DeckList> PracticeDecks => Bots.Where(b => !HasDeck(b)).Select(CreatePracticeDeck).ToList();
 
-        public static string GetPlayerName(int player) => "Player " + (player + 1);
+        private IEnumerable<int> Bots => Enumerable.Range(1, PlayerCount - 1);
 
-        /// <summary>Null while the player has no deck.</summary>
-        public DeckList GetDeck(int player) => _picks[player]?.Deck;
+        /// <summary>The name in the game. The person at the screen is "You" wherever it is not part of a sentence.</summary>
+        public static string GetPlayerName(int player) => player == TableGame.You ? "Player 1" : "Bot " + player;
 
-        /// <summary>Players who drop out keep their deck, in case they come back.</summary>
+        public bool HasDeck(int player) => _picks[player] != null;
+
+        /// <summary>The name of the player's deck, or null if you have not chosen one.</summary>
+        public string GetDeckName(int player) => _picks[player]?.Deck.Name ?? (player == TableGame.You ? null : CreatePracticeDeck(player).Name);
+
+        /// <summary>Bots that drop out keep their deck, in case they come back.</summary>
         public void SetPlayerCount(int count)
         {
             if (count < GameEngine.MinimumPlayers || count > GameEngine.MaximumPlayers) throw new ArgumentOutOfRangeException(nameof(count));
             PlayerCount = count;
-            if (ChoosingPlayer >= count || HasDeck(ChoosingPlayer)) MoveOn();
+            if (ChoosingPlayer >= count) ChoosingPlayer = TableGame.You;
         }
 
         public void SelectPlayer(int player)
@@ -58,26 +62,35 @@ namespace Commander.Table3D
             ChoosingPlayer = player;
         }
 
-        /// <summary>Gives the choosing player this deck. Then it is the turn of the next player without one.</summary>
+        /// <summary>Gives the selected player this deck.</summary>
+        /// <param name="deck">The deck.</param>
         /// <param name="cards">Card data by <see cref="CardEntry.LookupKey"/>, as the Scryfall client returns it.</param>
-        public void Choose(DeckList deck, IReadOnlyDictionary<string, CardDefinition> cards)
+        public void Choose(DeckList deck, IReadOnlyDictionary<string, CardDefinition> cards) => _picks[ChoosingPlayer] = new Pick { Deck = deck, Cards = cards };
+
+        /// <summary>Gives the selected bot its practice deck back.</summary>
+        public void TakeBack()
         {
-            _picks[ChoosingPlayer] = new Pick { Deck = deck, Cards = cards };
-            MoveOn();
+            if (ChoosingPlayer != TableGame.You) _picks[ChoosingPlayer] = null;
         }
 
-        /// <summary>One seat per player, with a built-in deck for those who have none.</summary>
-        public IReadOnlyList<PlayerSeat> CreateSeats() => Players.Select(p => _picks[p] is Pick pick
-            ? PlayerSeat.FromDeck(GetPlayerName(p), pick.Deck, pick.Cards)
-            : MockDecks.CreateSeat(p, GetPlayerName(p))).ToList();
+        /// <summary>One seat per player, with you in the first one.</summary>
+        /// <param name="practiceCards">
+        /// Card data for <see cref="PracticeDecks"/>. A bot whose cards are not all there, as without a connection, gets a
+        /// simpler built-in deck that has no pictures.
+        /// </param>
+        public IReadOnlyList<PlayerSeat> CreateSeats(IReadOnlyDictionary<string, CardDefinition> practiceCards) =>
+            Enumerable.Range(0, PlayerCount).Select(player => CreateSeat(player, practiceCards)).ToList();
 
-        private bool HasDeck(int player) => _picks[player] != null;
-
-        private void MoveOn()
+        private PlayerSeat CreateSeat(int player, IReadOnlyDictionary<string, CardDefinition> practiceCards)
         {
-            var next = Players.Where(p => !HasDeck(p)).DefaultIfEmpty(-1).First();
-            if (next >= 0) ChoosingPlayer = next;
-            else if (ChoosingPlayer >= PlayerCount) ChoosingPlayer = 0;
+            var name = GetPlayerName(player);
+            if (_picks[player] is Pick pick) return PlayerSeat.FromDeck(name, pick.Deck, pick.Cards);
+            var practice = CreatePracticeDeck(player);
+            return practice.AllEntries.All(e => practiceCards.ContainsKey(e.LookupKey))
+                ? PlayerSeat.FromDeck(name, practice, practiceCards)
+                : MockDecks.CreateSeat(player - 1, name);
         }
+
+        private static DeckList CreatePracticeDeck(int bot) => Core.Engine.PracticeDecks.Create(bot - 1);
     }
 }

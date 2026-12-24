@@ -38,7 +38,7 @@ namespace Commander.Table3D
         /// <summary>Power and toughness, loyalty or defense, or nothing.</summary>
         public string Stats { get; private set; } = "";
 
-        /// <summary>What is special about it now, such as "new" or "2 damage".</summary>
+        /// <summary>What is special about it now, such as "summoning sick" or "2 damage".</summary>
         public IReadOnlyList<string> Notes { get; private set; } = Array.Empty<string>();
 
         /// <summary>For lands, the colors of mana they make.</summary>
@@ -113,7 +113,7 @@ namespace Commander.Table3D
         public bool IsActive { get; }
         public bool IsDeciding { get; }
 
-        /// <summary>The size of the hand, and any mana, poison, commander damage and tax.</summary>
+        /// <summary>The number of cards in the hand and library, and any mana, poison, commander damage and tax.</summary>
         public string Details { get; }
 
         public IReadOnlyList<TableCard> CommandZone { get; }
@@ -142,13 +142,13 @@ namespace Commander.Table3D
 
         private static string GetDetails(GameState state, PlayerState player)
         {
-            var details = new List<string> { $"Hand {player.Hand.Count}" };
+            var details = new List<string> { $"Hand {player.Hand.Count}", $"Library {player.Library.Count}" };
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
             if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
-            details.AddRange(player.CommanderDamageReceivedByCardId.Select(d => $"{d.Value} from {state.GetCard(d.Key).Name}"));
+            details.AddRange(player.CommanderDamageReceivedByCardId.Select(d => $"{d.Value} damage from {state.GetCard(d.Key).Name}"));
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
                 .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {state.GetCard(t.Key).Name}"));
-            return string.Join("  |  ", details);
+            return string.Join(", ", details);
         }
     }
 
@@ -156,8 +156,8 @@ namespace Commander.Table3D
     public sealed class TableView
     {
         /// <param name="state">The game.</param>
-        /// <param name="viewerId">Whose hand is open, or null for nobody's.</param>
-        public TableView(GameState state, int? viewerId)
+        /// <param name="viewerId">Who looks at it. Only their hand is open.</param>
+        public TableView(GameState state, int viewerId)
         {
             Seats = state.Players.Select(p => new SeatView(state, p, p.PlayerId == viewerId)).ToList();
             Stack = state.Stack.Where(i => i.Kind == StackItemKind.Spell && state.TryGetCard(i.SourceCardId, out _))

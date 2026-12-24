@@ -76,7 +76,7 @@
     margin: 8px 0 0 0;
 }
 
-/* Anything of which one is chosen: a saved deck, the number of players, a player. */
+/* Anything of which one is chosen: a saved deck, the number of bots, a player. */
 .menu-choice {
     margin: 0;
     padding: 8px 12px;
@@ -137,6 +137,12 @@
 
 .menu-choose > .primary-button {
     margin-right: 20px;
+}
+
+.menu-choose > .menu-choice {
+    height: 34px;
+    margin-right: 20px;
+    padding: 0 14px;
 }
 
 .primary-button:disabled {

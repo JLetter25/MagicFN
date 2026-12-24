@@ -24,6 +24,7 @@ namespace Commander.Table3D
 
         private readonly GameObject _prefab;
         private readonly Transform _parent;
+        private readonly Vector3 _size;
         private readonly Material _baseMaterial;
         private readonly Material _backMaterial;
         private readonly Dictionary<Color, Material> _colorMaterials = new Dictionary<Color, Material>();
@@ -34,6 +35,7 @@ namespace Commander.Table3D
         {
             _prefab = prefab;
             _parent = parent;
+            _size = prefab.transform.localScale;
             _baseMaterial = prefab.GetComponentInChildren<Renderer>().sharedMaterial;
             _backMaterial = CreateMaterial(BackColor, null);
         }
@@ -58,6 +60,8 @@ namespace Commander.Table3D
 
                 var place = placements[i];
                 card.localPosition = new Vector3(place.X, place.Y + TableLayout.CardThickness / 2, place.Z);
+                // The thickness stays, so that rows with cards of different sizes lie equally flat.
+                card.localScale = new Vector3(_size.x * place.Scale, _size.y, _size.z * place.Scale);
                 card.localRotation = Quaternion.Euler(0, place.Card.IsTapped ? 90 : 0, 0);
                 var image = images.Get(place.Card);
                 if (image != null) used.Add(image);

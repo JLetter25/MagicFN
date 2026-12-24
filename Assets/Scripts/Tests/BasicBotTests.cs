@@ -122,6 +122,17 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ItDoesNotGangUpOnOnePlayer()
+        {
+            var game = CreateMain();
+            game.Put(0, TestGame.Bear);
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            Assert.That(((DeclareAttackers)Choose(game)).Attacks.Single().Target.PlayerId, Is.EqualTo(1), "The next player.");
+            game.Player(1).Life = 38;
+            Assert.That(((DeclareAttackers)Choose(game)).Attacks.Single().Target.PlayerId, Is.EqualTo(2), "The one with the most life.");
+        }
+
+        [Test]
         public void ItStaysHomeWhenEveryAttackWouldBeALoss()
         {
             var game = CreateMain();
@@ -165,7 +176,7 @@ namespace Commander.Tests
 
         [TestCase(2, 31)]
         [TestCase(3, 32)]
-        [TestCase(4, 33)]
+        [TestCase(4, 36)]
         public void BotsPlayWholeGamesTheSameWayEveryTime(int players, int seed)
         {
             var first = Play(players, seed);

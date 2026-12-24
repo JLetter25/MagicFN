@@ -1,21 +1,29 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using Commander.Client;
 using Commander.Core.Engine;
+using Commander.Core.Models;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Commander.Table3D
 {
     /// <summary>
-    /// The game table for players who share one screen. It shows the rules engine's state with the card prefab, and
-    /// submits its legal actions. Only the hand of the player who has the screen is open. The main menu comes first.
+    /// The game table for one person against bots, seen from straight above. It shows the rules engine's state with the
+    /// card prefab, and submits its legal actions. The main menu comes first.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     [AddComponentMenu("Commander/Game Table")]
     public sealed partial class GameTable : MonoBehaviour
     {
         private const string StyleSheetResource = "GameTable";
+        private const float CameraHeight = 20;
+
+        /// <summary>A little room around the outermost cards.</summary>
+        private const float Margin = 1.01f;
+
+        /// <summary>A hiccup must not use up the time for a response.</summary>
+        private const float LongestFrame = 0.1f;
         private static readonly Color TableColor = new Color(0.10f, 0.20f, 0.17f);
 
         [SerializeField, Tooltip("Assets/Prefabs/CardPrefab")]
@@ -24,8 +32,11 @@ namespace Commander.Table3D
         [SerializeField, Tooltip("Leave empty for the main camera. The table moves it so that everything is in view.")]
         private Camera tableCamera;
 
-        [SerializeField, Range(30, 90), Tooltip("How steeply the camera looks down. 90 is straight from above.")]
-        private float cameraAngle = 68;
+        [SerializeField, Range(1, 15), Tooltip("How many seconds your cards glow for a response before the game goes on.")]
+        private float responseSeconds = 3;
+
+        [SerializeField, Range(0.1f, 5), Tooltip("How many seconds a bot waits before each thing it does.")]
+        private float botSeconds = 0.8f;
 
         [SerializeField, Tooltip("For repeating a game: the same seed and decks always give the same shuffles. 0 shuffles anew for every game.")]
         private int fixedSeed;
@@ -39,6 +50,8 @@ namespace Commander.Table3D
         private Material _surfaceMaterial;
         private TableGame _game;
         private TableLayout _layout;
+        private float _tableWidth = TableLayout.MinimumWidth;
+        private bool _isAtTable;
         private bool _needsRefresh;
 
         private void OnEnable()
@@ -59,6 +72,7 @@ namespace Commander.Table3D
 
         private void OnDisable()
         {
+            _isAtTable = false;
             _menu?.Dispose();
             _menu = null;
             _game = null;
@@ -76,7 +90,10 @@ namespace Commander.Table3D
 
         private void Update()
         {
-            if (_needsRefresh && _game != null) Refresh();
+            if (_game == null || !_isAtTable) return;
+            if (_game.Tick(Mathf.Min(Time.deltaTime, LongestFrame))) _needsRefresh = true;
+            if (_needsRefresh) Refresh();
+            ShowTime();
         }
 
         private void CreateSurface()
@@ -85,7 +102,7 @@ namespace Commander.Table3D
             _surface.name = "Table";
             _surface.transform.SetParent(transform, worldPositionStays: false);
             // Unity's plane is 10 units wide. The table goes on beyond the camera's view.
-            _surface.transform.localScale = new Vector3(TableLayout.TableWidth / 5, 1, TableLayout.TableDepth / 5);
+            _surface.transform.localScale = new Vector3(8, 1, 3);
             _surfaceMaterial = _cardObjects.CreateMaterial(TableColor, null);
             _surface.GetComponent<Renderer>().sharedMaterial = _surfaceMaterial;
         }
@@ -95,55 +112,69 @@ namespace Commander.Table3D
         /// <summary>A game that is not over waits at the table, and can be continued from the menu.</summary>
         private void OpenMenu()
         {
+            _isAtTable = false;
             _columns.style.display = DisplayStyle.None;
-            _menu.Open(canContinue: _game != null && !_game.State.IsGameOver);
+            _menu.Open(canContinue: _game != null && !_game.IsOver);
         }
 
         private void ShowTable()
         {
+            _isAtTable = true;
             _menu.Close();
             _columns.style.display = DisplayStyle.Flex;
         }
 
-        private void StartGame()
+        /// <param name="seats">You and the bots.</param>
+        /// <param name="note">Something to know about this game, or nothing.</param>
+        private void StartGame(IReadOnlyList<PlayerSeat> seats, string note)
         {
             var seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, 1000000);
-            _game = new TableGame(seed, _setup.CreateSeats());
+            _game = new TableGame(seed, seats, new TablePace { Response = responseSeconds, BotAction = botSeconds });
+            _logTitle.text = $"Log (newest first), you are Player 1, seed {seed}";
             _selected = null;
-            _logTitle.text = $"Log (newest first), seed {seed}";
-            SetStatus("");
+            _lastPreviewed = null;
+            SetStatus(note);
             ShowTable();
             Refresh();
         }
 
         // ---------------------------------------------------------------- Acting
 
-        private void Submit(GameAction action)
-        {
-            var result = _game.Submit(action);
-            SetStatus(result.IsAccepted ? "" : "Not allowed: " + result.Error, !result.IsAccepted);
-            Change(() => { });
-        }
+        private void Submit(TableAction action) => Do(() => _game.Submit(action.Action));
 
         /// <summary>Does something that changes what the table shows, and shows it at once.</summary>
-        private void Change(Action change)
+        private void Do(Func<ActionResult> act)
         {
-            change();
+            var result = act();
+            SetStatus(result.IsAccepted ? "" : "Not allowed: " + result.Error, !result.IsAccepted);
             _selected = null;
             Refresh();
         }
 
-        /// <summary>A card with a single use is used right away. Otherwise its uses are listed.</summary>
+        /// <summary>
+        /// A card is played right away when that is all it can do. The abilities of permanents are listed first, because
+        /// they can cost something, and so are the cards of a pile.
+        /// </summary>
         private void SelectCard(TableCard card)
         {
             var actions = _game.GetActions(card);
-            if (_game.CanPick(card)) Change(() => _game.Pick(card));
-            else if (actions.Count == 1) Submit(actions[0].Action);
-            else
+            if (actions.Count == 1 && !(actions[0].Action is ActivateAbility) && !IsPile(card))
             {
-                _selected = card.IsFaceUp ? card : null;
-                Refresh();
+                Submit(actions[0]);
+                return;
             }
+            if (_game.CanPick(card)) _game.Pick(card);
+            else _selected = card.IsFaceUp ? card : null;
+            if (actions.Count > 0) _game.Hold(); // Reading the list must not cost the time to respond.
+            Refresh();
+        }
+
+        private static bool IsPile(TableCard card) => card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Exile;
+
+        private void SelectPlayer(int playerId)
+        {
+            var actions = _game.GetActions(playerId);
+            if (actions.Count > 0) Submit(actions[0]);
         }
 
         // ---------------------------------------------------------------- Showing the state
@@ -152,14 +183,15 @@ namespace Commander.Table3D
         {
             _needsRefresh = false;
             var view = _game.GetView();
-            _layout = new TableLayout(view, _game.NearPlayerId);
+            _layout = new TableLayout(view, _tableWidth);
             _cardObjects.Show(_layout.Cards, _images);
-            _images.ReleaseUnused();
+            ShowTurn();
             ShowLabels(view);
             ShowPanel();
+            _images.ReleaseUnused();
         }
 
-        /// <summary>Moves the camera back until the whole table fits next to the side panel.</summary>
+        /// <summary>Points the camera straight down, and makes the table as wide as the space next to the side panel.</summary>
         private void FrameTable()
         {
             var screen = _root.worldBound;
@@ -168,27 +200,12 @@ namespace Commander.Table3D
             tableCamera.rect = new Rect((area.xMin - screen.xMin) / screen.width, (screen.yMax - area.yMax) / screen.height,
                 area.width / screen.width, area.height / screen.height);
 
-            const float halfWidth = TableLayout.TableWidth / 2;
-            const float halfDepth = TableLayout.TableDepth / 2;
-            var corners = new[]
-            {
-                new Vector3(-halfWidth, 0, -halfDepth), new Vector3(halfWidth, 0, -halfDepth),
-                new Vector3(-halfWidth, 0, halfDepth), new Vector3(halfWidth, 0, halfDepth)
-            }.Select(transform.TransformPoint).ToList();
-            var view = tableCamera.transform;
-            view.rotation = transform.rotation * Quaternion.Euler(cameraAngle, 0, 0);
-            for (var distance = 5f; distance < 60; distance += 0.1f)
-            {
-                view.position = transform.position - view.forward * distance;
-                if (corners.All(IsInView)) break;
-            }
-            if (_layout != null) PlaceLabels();
-        }
-
-        private bool IsInView(Vector3 point)
-        {
-            var place = tableCamera.WorldToViewportPoint(point);
-            return place.z > 0 && place.x >= 0 && place.x <= 1 && place.y >= 0 && place.y <= 1;
+            var shape = area.width / area.height;
+            _tableWidth = Mathf.Max(TableLayout.MinimumWidth, TableLayout.TableDepth * shape);
+            tableCamera.orthographic = true;
+            tableCamera.orthographicSize = Mathf.Max(TableLayout.TableDepth, _tableWidth / shape) / 2 * Margin;
+            tableCamera.transform.SetPositionAndRotation(transform.position + transform.up * CameraHeight, transform.rotation * Quaternion.Euler(90, 0, 0));
+            if (_game != null) Refresh();
         }
     }
 }

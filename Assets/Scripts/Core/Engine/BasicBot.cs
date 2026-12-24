@@ -203,7 +203,8 @@ namespace Commander.Core.Engine
             var possible = LegalActionGenerator.GetPossibleAttacks(state, _playerId).Where(a => a.Target.PlayerId != null).ToList();
             if (possible.Count == 0) return LegalActionGenerator.GetLegalActions(state, _playerId).First();
             var attackers = possible.Select(a => a.AttackerId).Distinct().Select(state.GetCard).ToList();
-            var opponents = possible.Select(a => a.Target.PlayerId.Value).Distinct().Select(state.GetPlayer).ToList();
+            // Whoever has the most life comes first, and then the next in turn order, so that the bots do not gang up on one player.
+            var opponents = state.TurnOrderFrom(_playerId).Where(p => possible.Any(a => a.Target.PlayerId == p.PlayerId)).OrderByDescending(p => p.Life).ToList();
 
             // Everything goes in when the opponent cannot block enough of it.
             var doomed = opponents.FirstOrDefault(o => attackers.Select(a => a.Power).OrderByDescending(p => p)
@@ -215,11 +216,8 @@ namespace Commander.Core.Engine
             var isInDanger = opponents.Any(o => o.Battlefield.Where(c => c.IsCreature).Sum(c => Math.Max(0, c.Power)) >= player.Life);
             if (isInDanger) foreach (var attacker in attackers.Where(a => !a.HasKeyword(Keyword.Vigilance))) good[attacker].Clear();
 
-            // One opponent gets most of it: the one that can be hurt most, or else the one with the least life.
-            var main = opponents.OrderByDescending(o => good.Where(g => g.Value.Contains(o)).Sum(g => g.Key.Power)).ThenBy(o => o.Life).First();
             var forced = ActionRules.GetForcedAttackers(state, _playerId).ToList();
-            return Declare(attackers.Where(a => good[a].Count > 0 || forced.Contains(a))
-                .Select(a => (a, good[a].Count == 0 || good[a].Contains(main) ? main : good[a][0])));
+            return Declare(attackers.Where(a => good[a].Count > 0 || forced.Contains(a)).Select(a => (a, good[a].FirstOrDefault() ?? opponents[0])));
 
             GameAction Declare(IEnumerable<(CardInstance Attacker, PlayerState Defender)> attacks)
             {

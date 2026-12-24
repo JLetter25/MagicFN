@@ -29,7 +29,7 @@ namespace Commander.Table3D
             notes.AddRange(card.Counters.Where(c => c.Value > 0 && c.Key != CounterType.Loyalty && c.Key != CounterType.Defense)
                 .Select(c => $"{c.Value} {c.Key}"));
             if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");
-            if (card.IsCreature && card.SummoningSickness) notes.Add("new");
+            if (card.IsCreature && card.SummoningSickness && !card.HasKeyword(Keyword.Haste)) notes.Add("summoning sick");
             if (card.IsToken) notes.Add("token");
             if (card.ProtectorId is int protector) notes.Add($"protected by {state.GetPlayer(protector).Name}");
             if (card.ControllerId != card.OwnerId) notes.Add($"owned by {state.GetPlayer(card.OwnerId).Name}");

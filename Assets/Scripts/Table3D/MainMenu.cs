@@ -13,8 +13,8 @@ using UnityEngine.UIElements;
 namespace Commander.Table3D
 {
     /// <summary>
-    /// The first screen: the saved decks, a look into each of them, and who plays which. No cards are dealt before
-    /// Start Game is selected.
+    /// The first screen: the saved decks, a look into each of them, which one you play, and how many bots there are. No
+    /// cards are dealt before Start Game is selected.
     /// </summary>
     internal sealed class MainMenu : VisualElement, IDisposable
     {
@@ -22,18 +22,21 @@ namespace Commander.Table3D
 
         private readonly DeckServices _services;
         private readonly GameSetup _setup;
+        private readonly Action<IReadOnlyList<PlayerSeat>, string> _onStart;
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
         private CancellationTokenSource _loading;
 
         /// <summary>The deck that is open, once all of it is loaded.</summary>
         private LoadedDeck _openDeck;
         private string _openDeckId;
+        private bool _isStarting;
 
         private readonly ScrollView _savedDecks;
         private readonly TextField _deckField;
         private readonly Button _addButton;
         private readonly Label _status;
         private readonly Button _chooseButton;
+        private readonly Button _practiceButton;
         private readonly Toggle _includeSideboard;
         private readonly DeckView _deckView;
         private readonly List<Button> _playerCounts = new List<Button>();
@@ -42,10 +45,15 @@ namespace Commander.Table3D
         private readonly Button _continueButton;
         private readonly Button _startButton;
 
-        public MainMenu(DeckServices services, GameSetup setup, Action onStart, Action onContinue)
+        /// <param name="services">For the decks and their cards.</param>
+        /// <param name="setup">What has been chosen so far. It stays when the table is shown.</param>
+        /// <param name="onStart">Gets everyone's name and deck, and something to know about the game or nothing.</param>
+        /// <param name="onContinue">Goes back to the game that is waiting.</param>
+        public MainMenu(DeckServices services, GameSetup setup, Action<IReadOnlyList<PlayerSeat>, string> onStart, Action onContinue)
         {
             _services = services;
             _setup = setup;
+            _onStart = onStart;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
             AddToClassList("menu");
 
@@ -71,6 +79,11 @@ namespace Commander.Table3D
             var right = middle.Add(new VisualElement(), "menu-deck");
             var choose = right.Add(new VisualElement(), "menu-choose");
             _chooseButton = choose.Add(new Button(ChooseDeck) { name = "choose-deck" }, "primary-button");
+            _practiceButton = choose.Add(new Button(() =>
+            {
+                _setup.TakeBack();
+                ShowSetup();
+            }) { text = "Back to Practice Deck", name = "practice-deck" }, "menu-choice");
             _includeSideboard = choose.Add(new Toggle { text = "Include sideboard", name = "include-sideboard" }, "option");
             _includeSideboard.RegisterValueChangedCallback(_ =>
             {
@@ -81,7 +94,7 @@ namespace Commander.Table3D
 
             var bottom = this.Add(new VisualElement(), "menu-bottom");
             var players = bottom.Add(new VisualElement(), "menu-players");
-            players.Add(new Label("Players"), "menu-players-label");
+            players.Add(new Label("Bots"), "menu-players-label");
             for (var count = GameEngine.MinimumPlayers; count <= GameEngine.MaximumPlayers; count++)
             {
                 var number = count;
@@ -89,10 +102,10 @@ namespace Commander.Table3D
                 {
                     _setup.SetPlayerCount(number);
                     ShowSetup();
-                }) { text = number.ToString(), name = "players-" + number }, "menu-choice"));
+                }) { text = (number - 1).ToString(), name = "bots-" + (number - 1) }, "menu-choice"));
             }
             _seats = bottom.Add(new VisualElement(), "menu-seats");
-            _startButton = bottom.Add(new Button(onStart) { text = "Start Game", name = "start-game" }, "primary-button");
+            _startButton = bottom.Add(new Button(StartGame) { text = "Start Game", name = "start-game" }, "primary-button");
             _startButton.AddToClassList("menu-start");
             _hint = this.Add(new Label { name = "menu-hint" }, "menu-hint");
 
@@ -258,10 +271,50 @@ namespace Commander.Table3D
             ShowSetup();
         }
 
+        /// <summary>
+        /// Looks up the cards of the bots' practice decks first. That takes a few seconds the first time, and works without a
+        /// connection afterwards.
+        /// </summary>
+        private async void StartGame()
+        {
+            if (_isStarting || !_setup.CanStart) return;
+            var token = _closing.Token;
+            var entries = _setup.PracticeDecks.SelectMany(d => d.AllEntries).ToList();
+            IReadOnlyDictionary<string, CardDefinition> cards = new Dictionary<string, CardDefinition>();
+            _isStarting = true;
+            ShowSetup();
+            try
+            {
+                if (entries.Count > 0)
+                {
+                    _hint.text = "Getting the bots' decks ready...";
+                    cards = (await _services.Scryfall.ResolveAsync(entries, null, token)).Cards;
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return; // The menu was closed.
+            }
+            catch (Exception e)
+            {
+                if (!(e is ServiceException)) Debug.LogException(e);
+            }
+            finally
+            {
+                _isStarting = false;
+            }
+            if (token.IsCancellationRequested) return;
+            ShowSetup();
+            _onStart(_setup.CreateSeats(cards), entries.All(e => cards.ContainsKey(e.LookupKey)) ? ""
+                : "The bots' decks could not be downloaded, so the bots play simpler ones without pictures.");
+        }
+
         private void ShowSetup()
         {
-            _chooseButton.text = $"{GameSetup.GetPlayerName(_setup.ChoosingPlayer)} plays this deck";
+            var choosing = _setup.ChoosingPlayer;
+            _chooseButton.text = choosing == TableGame.You ? "Play This Deck" : $"Give This Deck to {GameSetup.GetPlayerName(choosing)}";
             _chooseButton.SetEnabled(_openDeck != null && _openDeck.Cards.Count > 0);
+            _practiceButton.style.display = choosing != TableGame.You && _setup.HasDeck(choosing) ? DisplayStyle.Flex : DisplayStyle.None;
             _includeSideboard.SetEnabled(_openDeck != null);
             for (var i = 0; i < _playerCounts.Count; i++)
             {
@@ -278,11 +331,11 @@ namespace Commander.Table3D
                     ShowSetup();
                 }) { name = "seat-" + (player + 1) }, "menu-choice");
                 seat.AddToClassList("menu-seat");
-                seat.EnableInClassList("menu-choice--on", player == _setup.ChoosingPlayer);
-                seat.Add(new Label(GameSetup.GetPlayerName(player)), "menu-seat-name");
-                seat.Add(new Label(_setup.GetDeck(player)?.Name ?? "No deck yet"), "menu-seat-deck");
+                seat.EnableInClassList("menu-choice--on", player == choosing);
+                seat.Add(new Label(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player) + (_setup.HasDeck(player) ? "" : ", practice deck")), "menu-seat-name");
+                seat.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");
             }
-            _startButton.SetEnabled(_setup.CanStart);
+            _startButton.SetEnabled(_setup.CanStart && !_isStarting);
             _hint.text = _setup.Hint;
         }
     }

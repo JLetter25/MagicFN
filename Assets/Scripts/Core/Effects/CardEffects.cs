@@ -20,6 +20,12 @@ namespace Commander.Core.Effects
         private readonly ZoneType _zone;
         private readonly Amount _count;
 
+        /// <summary>For "up to three" and "any number of".</summary>
+        public bool IsUpTo { get; internal set; }
+
+        /// <summary>For "from among them": only cards that an effect before this one has found.</summary>
+        internal bool IsFromSelected { get; set; }
+
         public ChooseCards(PlayerSet who, CardFilter filter, ZoneType zone, Amount count)
         {
             _who = who;
@@ -30,15 +36,18 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            var among = IsFromSelected ? context.Selected.ToList() : null;
             context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
                 for (var i = _count.Evaluate(context); i > 0; i--)
                 {
-                    var options = _filter.FindIn(_zone, context).Where(c => !context.Selected.Contains(c.InstanceId)).ToList();
+                    var options = _filter.FindIn(_zone, context).Where(c => !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
+                        .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {_filter.Text}.", options, "Choose {0}");
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {_filter.Text}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
+                    if (ask.CardId == null) break;
                     context.Selected.Add(ask.CardId.Value);
                 }
             }
@@ -155,25 +164,38 @@ namespace Commander.Core.Effects
 
     public sealed class CreateToken : SimpleEffect
     {
-        private readonly CardDefinition _token;
+        private readonly Func<EffectContext, CardDefinition> _token;
         private readonly Amount _count;
         private readonly PlayerSet _who;
 
         public CreateToken(CardDefinition token, Amount count, PlayerSet who = null)
         {
-            _token = token;
+            _token = _ => token;
             _count = count;
             _who = who ?? PlayerSet.You;
         }
+
+        /// <summary>For tokens whose size is only known when they are created.</summary>
+        internal CreateToken(Func<EffectContext, CardDefinition> token, Amount count, PlayerSet who)
+        {
+            _token = token;
+            _count = count;
+            _who = who;
+        }
+
+        /// <summary>For the second kind of token in "create a Food token and a Treasure token".</summary>
+        internal bool IsInAddition { get; set; }
 
         public bool IsTapped { get; internal set; }
 
         protected override void Apply(EffectContext context)
         {
-            context.Selected.Clear();
+            if (!IsInAddition) context.Selected.Clear();
+            var token = _token(context);
             foreach (var player in _who.Find(context))
             {
-                context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, _token, _count.Evaluate(context), IsTapped));
+                context.CurrentPlayerId = player.PlayerId;
+                context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, token, Math.Max(0, _count.Evaluate(context)), IsTapped));
             }
         }
     }
@@ -340,8 +362,11 @@ namespace Commander.Core.Effects
             _create = create;
         }
 
+        /// <summary>For "until your next turn", and for changes that never end, such as "it gains haste".</summary>
+        public Duration Duration { get; internal set; }
+
         protected override void Apply(EffectContext context) =>
-            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration.EndOfTurn, context.ControllerId));
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration, context.ControllerId));
     }
 
     public sealed class GainControl : SimpleEffect

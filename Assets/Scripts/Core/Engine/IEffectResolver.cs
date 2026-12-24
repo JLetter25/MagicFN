@@ -78,6 +78,14 @@ namespace Commander.Core.Engine
         void Attach(int cardId, int toCardId);
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
+
+        /// <summary>Sets up an ability that triggers later.</summary>
+        void AddDelayedTrigger(DelayedTrigger trigger);
+
+        /// <summary>Puts a creature into the current combat as an attacker, which does not count as declaring it.</summary>
+        void PutIntoAttack(int cardId, GameTarget target);
+        void LoseGame(int playerId, string reason);
+        void WinGame(int playerId, string reason);
         void Shuffle(int playerId);
         void Transform(int cardId);
 

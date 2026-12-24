@@ -105,6 +105,10 @@ namespace Commander.Core.Cards
         DrawStep,
         PrecombatMain,
         BeginningOfCombat,
+        PostcombatMain,
+        /// <summary>Either main phase.</summary>
+        MainPhase,
+        EndOfCombat,
         EndStep,
         GainLife,
         LoseLife,
@@ -118,6 +122,8 @@ namespace Commander.Core.Cards
         Sacrificed,
         /// <summary>The last defense counter was removed from a battle.</summary>
         Defeated,
+        TokenCreated,
+        IsDealtDamage,
         /// <summary>A Saga reached the chapter in <see cref="TriggerCondition.Chapter"/>.</summary>
         ChapterReached
     }
@@ -161,11 +167,23 @@ namespace Commander.Core.Cards
         /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or battle".</summary>
         public bool OrToBattles { get; internal set; }
 
+        /// <summary>For BecomesTarget: "of a spell" leaves out abilities.</summary>
+        public bool OnlyFromSpells { get; internal set; }
+
         /// <summary>For CounterPlaced.</summary>
         public string CounterType { get; internal set; }
 
         /// <summary>For ChapterReached.</summary>
         public int Chapter { get; internal set; }
+
+        /// <summary>For "whenever one or more ...": once for everything that happens at the same time (to the same player).</summary>
+        public bool IsOncePerMoment { get; internal set; }
+
+        /// <summary>For "their second spell each turn". 0 for any.</summary>
+        public int NumberThisTurn { get; internal set; }
+
+        /// <summary>For "except the first one they draw in each of their draw steps".</summary>
+        public bool ExceptFirstInDrawStep { get; internal set; }
     }
 
     public enum ReplacementType

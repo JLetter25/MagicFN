@@ -28,6 +28,12 @@ namespace Commander.Core.Effects
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
 
+        /// <summary>For "X target creatures": the third of them is chosen when X is at least 3. 0 when X does not matter.</summary>
+        internal int NeedsX { get; set; }
+
+        /// <summary>For "up to X" and "any number of": the player may stop here even though X allows more.</summary>
+        internal bool CanStop { get; set; }
+
         /// <summary>False when it may be the same target as another one, because the text says "target" again.</summary>
         public bool IsDistinct { get; internal set; }
 
@@ -54,7 +60,7 @@ namespace Commander.Core.Effects
         public static string GetError(TargetSpec spec, GameTarget target, EffectContext context)
         {
             var state = context.State;
-            if (target.IsNone) return spec.IsOptional ? null : $"Choose {spec.Text}.";
+            if (target.IsNone) return spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop || spec.NeedsX > context.X) ? null : $"Choose {spec.Text}.";
             if (target.PlayerId is int playerId)
             {
                 if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";
@@ -102,6 +108,14 @@ namespace Commander.Core.Effects
                 if (GetLegalTargets(specs[i], context).Take(needed).Count() < needed) return false;
             }
             return true;
+        }
+
+        /// <summary>Whoever names fewer targets than "any number of" or "X" allows does not have to spell out the rest.</summary>
+        internal static List<GameTarget> FillUp(IReadOnlyList<TargetSpec> specs, IReadOnlyList<GameTarget> targets)
+        {
+            var all = targets.ToList();
+            while (all.Count < specs.Count && specs[all.Count].IsOptional) all.Add(GameTarget.None);
+            return all;
         }
 
         /// <summary>Checks a complete list of targets, one per specification.</summary>

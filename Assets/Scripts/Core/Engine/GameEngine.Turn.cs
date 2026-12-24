@@ -66,6 +66,7 @@ namespace Commander.Core.Engine
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
             foreach (var card in State.Battlefield) card.ForgetUses();
+            ForgetTurn();
             EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == player.PlayerId);
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
         }
@@ -89,6 +90,7 @@ namespace Commander.Core.Engine
         private void EnterStep(TurnStep step, string text = null)
         {
             State.Step = step;
+            if (step == TurnStep.BeginningOfCombat) State.CombatsThisTurn++;
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;
             State.NextPriorityPlayerId = State.ActivePlayerId;
@@ -194,10 +196,12 @@ namespace Commander.Core.Engine
                         card.HasDeathtouchDamage = false;
                     }
                     EndEffects(e => e.Duration == Duration.EndOfTurn);
+                    State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
                     break;
             }
             State.HasTakenTurnBasedActions = true;
             if (FindStepTrigger(State.Step) is TriggerType trigger) Trigger(new TriggerEvent(trigger) { PlayerId = State.ActivePlayerId });
+            if (State.Step.IsMainPhase()) Trigger(new TriggerEvent(TriggerType.MainPhase) { PlayerId = State.ActivePlayerId });
         }
 
         private static TriggerType? FindStepTrigger(TurnStep step)
@@ -208,6 +212,8 @@ namespace Commander.Core.Engine
                 case TurnStep.Draw: return TriggerType.DrawStep;
                 case TurnStep.PrecombatMain: return TriggerType.PrecombatMain;
                 case TurnStep.BeginningOfCombat: return TriggerType.BeginningOfCombat;
+                case TurnStep.EndOfCombat: return TriggerType.EndOfCombat;
+                case TurnStep.PostcombatMain: return TriggerType.PostcombatMain;
                 case TurnStep.EndStep: return TriggerType.EndStep;
                 default: return null;
             }

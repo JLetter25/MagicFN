@@ -19,6 +19,8 @@ namespace Commander.Core.Engine
         /// </summary>
         private void Trigger(TriggerEvent happened)
         {
+            Record(happened);
+            FireDelayedTriggers(happened);
             var sources = State.Battlefield.ToList();
             // A spell can trigger when it is cast itself, and a card when it is discarded.
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield) sources.Add(happened.Card);
@@ -54,6 +56,7 @@ namespace Commander.Core.Engine
             var side = when.Type == TriggerType.OpponentCastsSpell ? Side.Opponent : when.Player;
             if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle)) return false;
+            if (when.OnlyFromSpells && happened.Item?.Kind != StackItemKind.Spell) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
             if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;
             if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source) return false;
@@ -67,7 +70,8 @@ namespace Commander.Core.Engine
             {
                 return false;
             }
-            return ability.Condition?.IsMet(context) != false && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability));
+            return FitsHistory(when, source, happened, context) && ability.Condition?.IsMet(EffectContext.ForEvent(State, source, happened)) != false &&
+                   (!when.IsOncePerMoment || IsNewMoment(ability, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability));
         }
 
         private static bool FitsSubject(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)
@@ -122,6 +126,8 @@ namespace Commander.Core.Engine
             var item = PutOnStack(announcement, StackItemKind.Ability);
             item.Trigger = trigger.Event;
             item.SourceSnapshot = trigger.SourceSnapshot;
+            item.Memory = trigger.Memory;
+            if (trigger.Memory != null) item.X = trigger.Memory.X;
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
         }
@@ -194,7 +200,7 @@ namespace Commander.Core.Engine
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
-            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot);
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
             return item.Targets.Select((target, i) =>
             {
                 if (target.CardId is int id && (!State.TryGetCard(id, out var card) || card.ZoneChangeCount != item.TargetZoneChanges[i])) return GameTarget.None;

@@ -32,6 +32,9 @@ namespace Commander.Core.Cards
                 case "Treasure": return Create(name, "Token Artifact — Treasure", "{T}, Sacrifice this artifact: Add one mana of any color.");
                 case "Food": return Create(name, "Token Artifact — Food", "{2}, {T}, Sacrifice this artifact: You gain 3 life.");
                 case "Clue": return Create(name, "Token Artifact — Clue", "{2}, Sacrifice this artifact: Draw a card.");
+                case "Blood": return Create(name, "Token Artifact — Blood", "{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.");
+                case "Gold": return Create(name, "Token Artifact — Gold", "Sacrifice this artifact: Add one mana of any color.");
+                case "Lander": return Create(name, "Token Artifact — Lander", "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.");
                 default: return null;
             }
         }

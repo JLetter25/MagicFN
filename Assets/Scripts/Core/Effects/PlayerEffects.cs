@@ -22,7 +22,16 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var player in _who.Find(context)) context.Game.DrawCards(player.PlayerId, _count.Evaluate(context));
+            var total = 0;
+            foreach (var player in _who.Find(context))
+            {
+                context.CurrentPlayerId = player.PlayerId;
+                var count = Math.Max(0, _count.Evaluate(context));
+                context.Game.DrawCards(player.PlayerId, count);
+                total += count;
+            }
+            // "For each card drawn this way" is about what these players drew.
+            context.LastAmount = total;
         }
     }
 
@@ -42,6 +51,7 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var total = 0;
+            context.AmountByPlayer.Clear();
             foreach (var player in _who.Find(context))
             {
                 var hand = player.Hand.ToList();
@@ -61,6 +71,7 @@ namespace Commander.Core.Effects
                 }
                 context.Game.Discard(player.PlayerId, chosen.Select(c => c.InstanceId).ToList());
                 total += chosen.Count;
+                context.AmountByPlayer[player.PlayerId] = chosen.Count;
             }
             context.LastAmount = total;
         }

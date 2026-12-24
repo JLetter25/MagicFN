@@ -197,17 +197,23 @@ namespace Commander.Core.Engine
                 a.X = ask.Value;
             }
 
-            a.Targets = targets.ToList();
+            a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets);
             foreach (var spec in targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs)
             {
+                // "Any number of" and "X" targets have a specification for each of them.
+                if (spec.NeedsX > a.X || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && a.TargetSpecs[a.Targets.Count - 1].Cards == spec.Cards))
+                {
+                    a.Targets.Add(GameTarget.None);
+                    continue;
+                }
                 var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Select(CreateTargetOption).ToList();
-                if (options.Count == 0 && !spec.IsOptional) yield break;
+                if (options.Count == 0 && (!spec.IsOptional || (spec.NeedsX > 0 && !spec.CanStop))) yield break;
                 if (options.Count == 0)
                 {
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
-                if (spec.IsOptional) options.Add(new ChoiceOption("No target"));
+                if (spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop)) options.Add(new ChoiceOption("No target"));
                 var ask = Request(ChoiceType.Target, $"choose {spec.Text}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;

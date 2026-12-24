@@ -26,7 +26,7 @@ namespace Commander.Core.Engine
                     break;
                 }
                 MoveOrAsk(new[] { card }, ZoneType.Hand, toBottom: false);
-                if (State.Step != TurnStep.Setup) Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1 });
+                if (State.Step != TurnStep.Setup) Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
@@ -37,7 +37,7 @@ namespace Commander.Core.Engine
             if (discarded.Count == 0) return;
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
             MoveTogether(discarded, ZoneType.Graveyard);
-            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId });
+            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded });
         }
 
         private void SacrificeCards(IReadOnlyList<CardInstance> cards)
@@ -46,7 +46,7 @@ namespace Commander.Core.Engine
             foreach (var card in sacrificed)
             {
                 WriteLog($"{State.GetPlayer(card.ControllerId).Name} sacrifices {card.Name}.");
-                Trigger(new TriggerEvent(TriggerType.Sacrificed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId });
+                Trigger(new TriggerEvent(TriggerType.Sacrificed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, Moment = sacrificed });
             }
             MoveTogether(sacrificed, ZoneType.Graveyard);
         }
@@ -99,7 +99,7 @@ namespace Commander.Core.Engine
             if (type == CounterType.Defense && after == 0) Trigger(new TriggerEvent(TriggerType.Defeated) { Card = card });
         }
 
-        private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage)
+        private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage, object moment = null)
         {
             if (amount <= 0) return;
             if (target.PlayerId is int playerId)
@@ -137,9 +137,10 @@ namespace Commander.Core.Engine
 
             // Lifelink is part of the damage itself and does not use the stack.
             if (source.HasKeyword(Keyword.Lifelink)) ChangeLife(State.GetPlayer(source.ControllerId), amount);
-            Trigger(new TriggerEvent(TriggerType.DealsDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount });
+            Trigger(new TriggerEvent(TriggerType.DealsDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount, Moment = moment });
+            if (target.CardId is int harmedId) Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = State.GetCard(harmedId), PlayerId = State.GetCard(harmedId).ControllerId, Amount = amount, Moment = moment });
             var isToBattle = target.CardId is int damagedId && State.GetCard(damagedId).IsBattle;
-            if (isCombatDamage) Trigger(new TriggerEvent(TriggerType.DealsCombatDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount, IsToBattle = isToBattle });
+            if (isCombatDamage) Trigger(new TriggerEvent(TriggerType.DealsCombatDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount, IsToBattle = isToBattle, Moment = moment });
         }
 
         private void AddPoison(PlayerState player, int amount)

@@ -92,6 +92,9 @@ namespace Commander.Core.State
         /// <summary>The target specifications of the chosen modes, in the same order as <see cref="Targets"/>.</summary>
         internal IReadOnlyList<TargetSpec> TargetSpecs { get; set; } = Array.Empty<TargetSpec>();
 
+        /// <summary>For a delayed triggered ability: what the effect that set it up was about. Otherwise null.</summary>
+        internal EffectMemory Memory { get; set; }
+
         /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
         public string Describe() => Kind == StackItemKind.Spell || Ability == null
             ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null ? "" : $" ({CastingOption})")
@@ -127,6 +130,12 @@ namespace Commander.Core.State
 
         /// <summary>For ChapterReached.</summary>
         public int Chapter { get; internal set; }
+
+        /// <summary>The same for everything that happened at the same moment, for "whenever one or more ...".</summary>
+        internal object Moment { get; set; }
+
+        /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
+        internal bool IsFirstInDrawStep { get; set; }
     }
 
     /// <summary>A triggered ability that has not been put on the stack yet.</summary>
@@ -146,5 +155,8 @@ namespace Commander.Core.State
         public CardSnapshot SourceSnapshot { get; set; }
         public int ControllerId { get; }
         public TriggerEvent Event { get; }
+
+        /// <summary>See <see cref="StackItem.Memory"/>.</summary>
+        public EffectMemory Memory { get; set; }
     }
 }

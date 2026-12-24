@@ -35,16 +35,17 @@ namespace Commander.Core.Engine
         private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null)
         {
             var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: ReplaceDestination(c, destination))).ToList();
+            var moment = new object();
             foreach (var (card, to) in moves)
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
                 var snapshot = new CardSnapshot(card);
-                if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId });
-                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId });
+                if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
+                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);
             }
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId);
-            foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card);
+            foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
         }
 
         private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null)
@@ -86,7 +87,7 @@ namespace Commander.Core.Engine
             {
                 foreach (var request in EnterBattlefield(card, card.OwnerId, false, 0, text: $"{card.Name} returns to the battlefield.", entered: entered)) yield return request;
             }
-            foreach (var card in entered) AnnounceEntering(card);
+            foreach (var card in entered) AnnounceEntering(card, entered);
         }
 
         /// <summary>For "exile it instead of putting it into a graveyard".</summary>
@@ -286,6 +287,7 @@ namespace Commander.Core.Engine
             card.IsTapped = isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
+            card.WasCast = spell != null && !card.IsToken;
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, counters);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
@@ -317,8 +319,10 @@ namespace Commander.Core.Engine
             if (missing.Count > 0) WriteLog($"Not implemented on {card.Name}: {string.Join(" / ", missing.Select(l => l.Replace("\n", " ")))}");
         }
 
-        private void AnnounceEntering(CardInstance card) =>
-            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId });
+        /// <param name="card">Has just entered.</param>
+        /// <param name="moment">The same for everything that entered together, or null.</param>
+        private void AnnounceEntering(CardInstance card, object moment = null) =>
+            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment });
 
         private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
         {
@@ -336,7 +340,8 @@ namespace Commander.Core.Engine
                 tokens.Add(token);
             }
             if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
-            foreach (var token in tokens) AnnounceEntering(token);
+            foreach (var token in tokens) AnnounceEntering(token, tokens);
+            foreach (var token in tokens) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = tokens });
             return tokens;
         }
 
@@ -363,7 +368,8 @@ namespace Commander.Core.Engine
                 if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
             }
             created.AddRange(entered.Select(c => c.InstanceId));
-            foreach (var token in entered) AnnounceEntering(token);
+            foreach (var token in entered) AnnounceEntering(token, entered);
+            foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });
         }
 
         /// <summary>Attaches an Aura or Equipment, unless the permanent has protection from it.</summary>

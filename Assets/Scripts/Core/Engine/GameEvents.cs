@@ -317,7 +317,9 @@ namespace Commander.Core.Engine
         /// <summary>A token outside the battlefield ceases to exist.</summary>
         TokenCeased,
         /// <summary>A Saga is sacrificed after its last chapter.</summary>
-        SagaFinished
+        SagaFinished,
+        /// <summary>"You lose the game" and "you win the game".</summary>
+        CardEffect
     }
 
     public sealed class SbaTriggered : GameEvent

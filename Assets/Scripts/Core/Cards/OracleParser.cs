@@ -74,6 +74,9 @@ namespace Commander.Core.Cards
             public PlayerSet Subject = PlayerSet.You;
             public Amount ThatMuch;
 
+            /// <summary>Who has just discarded cards, for "then draws that many".</summary>
+            public PlayerSet DiscardedBy;
+
             /// <summary>For "where X is ...".</summary>
             public Amount X;
             public bool UsesX;
@@ -91,7 +94,14 @@ namespace Commander.Core.Cards
             /// <summary>True inside ParseSimple, the only place that takes notice of <see cref="Before"/>.</summary>
             public bool CanAsk;
 
-            public CardSet Mention(CardSet cards) => It = That = cards;
+            /// <summary>"Those creatures" after "for each creature you control".</summary>
+            public CardSet Those;
+
+            public CardSet Mention(CardSet cards)
+            {
+                Those = null;
+                return It = That = cards;
+            }
 
             public Scope Copy()
             {
@@ -245,6 +255,14 @@ namespace Commander.Core.Cards
             // A modal spell with more text around its modes would need both at once.
             if (_behavior.Spell != null) return false;
             var modes = ParseModes(line, out var minimum, out var maximum);
+            if (modes == null && _spellModes.Count > 0)
+            {
+                // "If you control three or more artifacts, exile that creature" is about the line before it.
+                _scope = new Scope();
+                modes = ParseModes(_spellModes[_spellModes.Count - 1].Text + " " + line, out minimum, out maximum);
+                if (modes == null || modes.Count > 1) return false;
+                _spellModes.RemoveAt(_spellModes.Count - 1);
+            }
             if (modes == null || (_scope.UsesX && !_hasX && _scope.X == null)) return false;
             if (modes.Count > 1)
             {

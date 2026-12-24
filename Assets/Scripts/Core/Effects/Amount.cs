@@ -23,6 +23,11 @@ namespace Commander.Core.Effects
         /// <summary>What the effect before this one did, as in "Draw that many cards."</summary>
         public static Amount ThatMany => new Amount("that many", c => c.LastAmount);
 
+        /// <summary>For "each player discards their hand, then draws that many cards": what the effect before did to this player.</summary>
+        internal static Amount ThatManyOfPlayer => new Amount("that many",
+            c => c.CurrentPlayerId is int id && c.AmountByPlayer.TryGetValue(id, out var n) ? n : 0);
+        internal static Amount GreatestOfPlayers => new Amount("the greatest number", c => c.AmountByPlayer.Values.DefaultIfEmpty(0).Max());
+
         /// <summary>The number in the event that set off the trigger, such as the damage dealt.</summary>
         public static Amount FromTrigger => new Amount("that much", c => c.Trigger?.Amount ?? 0);
 
@@ -54,6 +59,7 @@ namespace Commander.Core.Effects
         public Amount Times(int factor) => new Amount($"{factor} x {Text}", c => factor * _evaluate(c));
         public Amount Times(Amount factor) => new Amount($"{Text} x {factor.Text}", c => _evaluate(c) * factor.Evaluate(c));
         public Amount Negate() => new Amount("-" + Text, c => -_evaluate(c));
+        internal Amount Half(bool roundsUp) => new Amount("half " + Text, c => (Math.Max(0, _evaluate(c)) + (roundsUp ? 1 : 0)) / 2);
         public Amount Plus(int number) => new Amount($"{Text} + {number}", c => _evaluate(c) + number);
 
         public override string ToString() => Text;

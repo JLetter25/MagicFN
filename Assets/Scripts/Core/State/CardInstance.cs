@@ -105,6 +105,9 @@ namespace Commander.Core.State
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
+
+        /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
+        internal bool WasCast { get; set; }
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
 
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
@@ -244,6 +247,7 @@ namespace Commander.Core.State
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
             CastingOption = null;
+            WasCast = false;
             IsExiledFromStack = false;
             CopiedFace = null;
             ChosenType = null;

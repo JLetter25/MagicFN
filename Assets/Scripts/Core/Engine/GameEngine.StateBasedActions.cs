@@ -65,6 +65,7 @@ namespace Commander.Core.Engine
 
         private static (StateBasedAction Action, string Text)? FindLoss(PlayerState player)
         {
+            if (player.ReasonToLose != null) return (StateBasedAction.CardEffect, player.ReasonToLose);
             if (player.Life <= 0) return (StateBasedAction.ZeroLife, "has no life left");
             if (player.AttemptedDrawFromEmptyLibrary) return (StateBasedAction.EmptyLibraryDraw, "drew from an empty library");
             if (player.PoisonCounters >= LethalPoison) return (StateBasedAction.TenPoison, $"has {LethalPoison} poison counters");
@@ -207,6 +208,7 @@ namespace Commander.Core.Engine
             }
             State.StrayTokens.RemoveAll(c => c.HasLeftGame);
             State.PendingTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
+            State.DelayedTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
             State.MutableExtraTurns.RemoveAll(id => id == player.PlayerId);
             State.MutableContinuousEffects.RemoveAll(e => e.NewControllerId == player.PlayerId);
             State.Touch();

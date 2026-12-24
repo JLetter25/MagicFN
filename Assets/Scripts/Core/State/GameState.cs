@@ -102,6 +102,11 @@ namespace Commander.Core.State
         /// <summary>Exiled cards whose time is up. They return before anything else happens.</summary>
         internal List<LinkedExile> CardsToReturn { get; } = new List<LinkedExile>();
         internal List<PendingTrigger> PendingTriggers { get; } = new List<PendingTrigger>();
+        internal List<DelayedTrigger> DelayedTriggers { get; } = new List<DelayedTrigger>();
+
+        /// <summary>Everything that has happened this turn, for "if a creature died this turn" and "their second spell each turn".</summary>
+        internal List<TriggerEvent> History { get; } = new List<TriggerEvent>();
+        internal int CombatsThisTurn { get; set; }
 
         /// <summary>Tokens outside the battlefield, which are about to cease to exist.</summary>
         internal List<CardInstance> StrayTokens { get; } = new List<CardInstance>();

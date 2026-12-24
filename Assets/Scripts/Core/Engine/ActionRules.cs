@@ -315,10 +315,11 @@ namespace Commander.Core.Engine
             if (phyrexianPaidWithLife != null && !spell.GetPhyrexianChoices(x ?? 0).Contains(phyrexianPaidWithLife.Value)) return "You cannot pay that much life.";
             if (targets.Count == 0) return null;
 
-            var chosen = spell.Modes;
+            var (chosenModes, chosenX) = (spell.Modes, spell.X);
             spell.Modes = GetImpliedModes(spell.Ability, modes);
-            var error = spell.Modes == null ? "Choose the modes first." : Targeting.GetError(spell.TargetSpecs, targets, spell.Context);
-            spell.Modes = chosen;
+            spell.X = x ?? chosenX;
+            var error = spell.Modes == null ? "Choose the modes first." : Targeting.GetError(spell.TargetSpecs, Targeting.FillUp(spell.TargetSpecs, targets), spell.Context);
+            (spell.Modes, spell.X) = (chosenModes, chosenX);
             return error;
         }
 

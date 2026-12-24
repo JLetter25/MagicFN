@@ -103,7 +103,11 @@ namespace Commander.Core.Engine
 
         // What has been chosen so far.
         public List<int> Modes { get; set; } = new List<int>();
-        public int X { get; set; }
+        public int X
+        {
+            get => Context.AnnouncedX;
+            set => Context.AnnouncedX = value;
+        }
         public int PhyrexianPaidWithLife { get; set; }
         public List<GameTarget> Targets { get; set; } = new List<GameTarget>();
         public List<int> CardsToSacrifice { get; } = new List<int>();

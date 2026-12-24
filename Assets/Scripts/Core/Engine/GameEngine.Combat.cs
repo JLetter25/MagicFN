@@ -31,7 +31,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId });
             foreach (var attack in attackers)
             {
-                Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId });
+                Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = attackers });
             }
         }
 
@@ -117,7 +117,7 @@ namespace Commander.Core.Engine
                 var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds));
                 State.Combat.FirstStrikers.UnionWith(fighters.Where(id => HasFirstStrike(State.GetCard(id))));
             }
-            foreach (var hit in hits) DealDamage(hit.Source, hit.Target, hit.Amount, isCombatDamage: true);
+            foreach (var hit in hits) DealDamage(hit.Source, hit.Target, hit.Amount, isCombatDamage: true, moment: hits);
         }
     }
 }

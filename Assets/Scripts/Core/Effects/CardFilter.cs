@@ -90,6 +90,22 @@ namespace Commander.Core.Effects
             return Where == null || Where(card, context);
         }
 
+        /// <summary>Whether a card fitted at a certain moment, for questions about the past.</summary>
+        internal bool MatchesSnapshot(CardSnapshot card, EffectContext context)
+        {
+            if (card == null || (ExcludesSource && context.Source.InstanceId == card.CardId)) return false;
+            if (Side != Side.Any && (card.ControllerId == context.ControllerId) != (Side == Side.You)) return false;
+            var looks = card.Looks;
+            if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
+            if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType) || !FitsChosenType(looks.HasType, context.ChosenType)) return false;
+            if ((Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) || NotColors.Any(looks.Colors.Contains)) return false;
+            if ((IsPermanentCard && !looks.IsPermanent) || (IsToken != null && context.State.GetCard(card.CardId).IsToken != IsToken)) return false;
+            if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
+            if (card.Power < MinPower || card.Power > MaxPower || card.Toughness > MaxToughness) return false;
+            if ((WithKeyword != null && !looks.HasKeyword(WithKeyword)) || (WithoutKeyword != null && looks.HasKeyword(WithoutKeyword))) return false;
+            return Where == null || Where(context.State.GetCard(card.CardId), context);
+        }
+
         /// <summary>When no type was chosen, nothing is of the chosen type, and nothing is of another one either.</summary>
         internal bool FitsChosenType(Func<string, bool> hasType, string chosenType) =>
             IsOfChosenType == null || (chosenType != null && hasType(chosenType) == IsOfChosenType);
@@ -179,6 +195,8 @@ namespace Commander.Core.Effects
         public List<PlayerState> Find(EffectContext context) => _find(context).Where(p => !p.HasLost).ToList();
 
         public static PlayerSet You => new PlayerSet("you", c => new[] { c.Controller });
+
+        internal PlayerSet And(PlayerSet other) => new PlayerSet($"{Text} and {other.Text}", c => Find(c).Concat(other.Find(c)).Distinct());
 
         /// <summary>Inside "each player may ...": the one who does it right now.</summary>
         internal static PlayerSet Deciding => new PlayerSet("the player who decides", c =>

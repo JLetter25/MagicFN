@@ -42,6 +42,9 @@ namespace Commander.Core.State
         public bool AttemptedDrawFromEmptyLibrary { get; internal set; }
         public bool HasLost { get; internal set; }
 
+        /// <summary>Set by effects such as "you lose the game" and "you win the game", which make players lose.</summary>
+        internal string ReasonToLose { get; set; }
+
         /// <summary>Extra generic mana to cast each of this player's commanders from the command zone.</summary>
         public IReadOnlyDictionary<int, int> CommanderTaxByCardId => _commanderTax;
 

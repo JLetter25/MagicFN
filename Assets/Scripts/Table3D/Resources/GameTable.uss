@@ -528,7 +528,7 @@
     align-items: stretch;
 }
 
-.seat--long > .seat-text > .seat-details {
+.seat.seat--long > .seat-text > .seat-details {
     font-size: 11px;
 }
 

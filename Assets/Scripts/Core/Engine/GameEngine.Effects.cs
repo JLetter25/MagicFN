@@ -412,6 +412,7 @@ namespace Commander.Core.Engine
 
             // Looked up first, because the damage itself may change them.
             var dealtToPlayers = new Dictionary<int, int>();
+            var dealtToCards = new Dictionary<CardInstance, (int Amount, int Excess, CardInstance Source, int? DoneBy)>();
             var lost = _lostTogether = new Dictionary<int, int>();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
@@ -448,8 +449,14 @@ namespace Commander.Core.Engine
                 foreach (var hit in dealt.Where(h => h.Target.CardId != null))
                 {
                     var harmed = State.GetCard(hit.Target.CardId.Value);
+                    dealtToCards.TryGetValue(harmed, out var sum);
+                    dealtToCards[harmed] = (sum.Amount + hit.Amount, sum.Excess + excess[hit.Target], sum.Source ?? card, sum.DoneBy ?? card.ControllerId);
                     Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId });
                 }
+            }
+            foreach (var (harmed, sum) in dealtToCards.Select(p => (p.Key, p.Value)))
+            {
+                Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = sum.Amount, Excess = sum.Excess, IsAllDamage = true, Moment = moment, Source = sum.Source, IsCombatDamage = isCombatDamage, DoneBy = sum.DoneBy });
             }
             _lostTogether = null;
             foreach (var pair in lost) Trigger(new TriggerEvent(TriggerType.LoseLife) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment });
@@ -684,6 +691,8 @@ namespace Commander.Core.Engine
             State.TryGetCard(cardId, out var card) && !card.IsToken
                 ? card.ExiledWith.Count == 0 ? EnterBattlefield(card, controllerId, isTapped, faceIndex) : EnterWithExiledParts(card, controllerId, isTapped)
                 : Enumerable.Empty<ChoiceRequest>();
+
+        Action<CardInstance> IGameEffects.AsItEnters { get; set; }
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
         {

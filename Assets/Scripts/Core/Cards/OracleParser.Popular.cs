@@ -152,7 +152,7 @@ namespace Commander.Core.Cards
             var targets = _scope.Targets.Count;
             var isMet = first == null ? null : ParseCondition(condition);
             var second = isMet == null ? null : ParseEffect(other);
-            return second == null || _scope.Targets.Count != targets ? null : new Conditional(isMet, second, first);
+            return second == null || _scope.Targets.Count != targets ? null : Instead(isMet, second, first);
         }
 
         // ---------------------------------------------------------------- One sentence
@@ -451,7 +451,7 @@ namespace Commander.Core.Cards
                 _scope.Mention(CardSet.TriggerCard);
                 return One(new TriggerCondition(TriggerType.IsDealtDamage)
                 {
-                    Fits = (e, c) => e.IsCombatDamage && e.Card.IsCreature && e.Source != null && (isAttached ? e.Source.InstanceId == c.Source.AttachedToId : e.Source == c.Source)
+                    IsForEachSource = true, Fits = (e, c) => e.IsCombatDamage && e.Card.IsCreature && e.Source != null && (isAttached ? e.Source.InstanceId == c.Source.AttachedToId : e.Source == c.Source)
                 });
             }
             match = Regex.Match(text, "^(?<who>an opponent|a player) commits a crime$", Options);

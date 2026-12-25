@@ -572,6 +572,12 @@ namespace Commander.Tests
                     "Other Wolves and Werewolves you control get +1/+1.\nWhenever this creature attacks, add {R} or {G}. Until end of turn, you don't lose " +
                     "this mana as steps and phases end.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next " +
                     "turn.)", "3", "3")),
+            TestCards.TwoFaced("transform",
+                Card("Kuja, Genome Sorcerer", "{2}{B}{R}", "Legendary Creature — Human Mutant Wizard",
+                    "At the beginning of your end step, create a tapped 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token " +
+                    "deals 1 damage to each opponent.\" Then if you control four or more Wizards, transform Kuja.", "3", "4"),
+                Card("Trance Kuja, Fate Defied", "", "Legendary Creature — Avatar Wizard",
+                    "Flare Star — If a Wizard you control would deal damage to a permanent or player, it deals double that damage instead.", "4", "6")),
             TestCards.TwoFaced("split",
                 Card("Life", "{G}", "Sorcery",
                     "All lands you control become 1/1 creatures until end of turn. They're still lands."),

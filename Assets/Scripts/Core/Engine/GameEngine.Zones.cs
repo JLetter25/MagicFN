@@ -520,6 +520,7 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
             card.ChosenPlayerId = chosenPlayerId;
             (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);

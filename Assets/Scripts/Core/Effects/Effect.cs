@@ -42,7 +42,45 @@ namespace Commander.Core.Effects
 
         public IReadOnlyList<Effect> Steps { get; }
 
+        /// <summary>True for one sentence and all that come after it.</summary>
+        internal bool IsBySentence { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Steps.SelectMany(step => step.Run(context));
+    }
+
+    /// <summary>
+    /// "Return it to the battlefield. It's a Zombie in addition to its other types." It already is one as it enters
+    /// (611.2e), so whatever looks at what enters sees a Zombie.
+    /// </summary>
+    internal sealed class EnterAs : Effect
+    {
+        private readonly Effect _enter;
+        private readonly Effect _change;
+
+        public EnterAs(Effect enter, Effect change)
+        {
+            _enter = enter;
+            _change = change;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var hasChanged = false;
+            context.Game.AsItEnters = card =>
+            {
+                hasChanged = true;
+                var before = context.Selected.ToList();
+                context.Selected.Clear();
+                context.Selected.Add(card.InstanceId);
+                foreach (var _ in _change.Run(context)) throw new InvalidOperationException("Nothing can be asked while a card enters.");
+                context.Selected.Clear();
+                context.Selected.AddRange(before);
+            };
+            foreach (var request in _enter.Run(context)) yield return request;
+            context.Game.AsItEnters = null;
+            if (hasChanged) yield break;
+            foreach (var request in _change.Run(context)) yield return request;
+        }
     }
 
     /// <summary>For "if ..., do this" and "... instead".</summary>
@@ -83,6 +121,10 @@ namespace Commander.Core.Effects
 
         /// <summary>What it costs to say yes, or null.</summary>
         public Cost Cost { get; internal set; }
+
+        /// <summary>For "you may pay {1}. If you do, draw a card. If ..., draw two cards instead." The cost is the same.</summary>
+        internal OptionalMay With(Condition condition, Effect instead) =>
+            new OptionalMay(_question, new Conditional(condition, instead, _effect)) { Who = Who, IsOncePerTurn = IsOncePerTurn, Cost = Cost };
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {

@@ -294,10 +294,10 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Exile target permanent you control\. Return that card to the battlefield under its owner's control at the beginning of the next end step\. If it enters as a creature, it enters with an additional \+1/\+1 counter on it\.", (p, m) =>
                 p.On(Regex.Match("target permanent you control", "(?<cards>.+)"), cards => new Sequence(new ExilePermanent(cards) { SelectsCards = true },
-                    new SetUpTrigger("Return it to the battlefield.", new TriggerCondition(TriggerType.EndStep), new Script(c => RemainingScripts.ReturnGrown(c, _ => (CounterType.PlusOnePlusOne, "Creature"))))))),
+                    new SetUpTrigger("Return it to the battlefield.", new TriggerCondition(TriggerType.EndStep), new Script(c => RemainingScripts.ReturnGrown(c, (CounterType.PlusOnePlusOne, "Creature"))))))),
             new Rule(@"Exile any number of target creatures and/or planeswalkers you control\. At the beginning of the next end step, return each of them to the battlefield under its owner's control\. Each of them enters with an additional \+1/\+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker\.", (p, m) =>
                 p.On(Regex.Match("any number of target creatures and/or planeswalkers you control", "(?<cards>.+)"), cards => new Sequence(new ExilePermanent(cards) { SelectsCards = true },
-                    new SetUpTrigger("Return them to the battlefield.", new TriggerCondition(TriggerType.EndStep), new Script(c => RemainingScripts.ReturnGrown(c, card => card.IsCreature ? (CounterType.PlusOnePlusOne, "Creature") : ("loyalty", "Planeswalker"))))))),
+                    new SetUpTrigger("Return them to the battlefield.", new TriggerCondition(TriggerType.EndStep), new Script(c => RemainingScripts.ReturnGrown(c, (CounterType.PlusOnePlusOne, "Creature"), (CounterType.Loyalty, "Planeswalker"))))))),
             new Rule(@"Return it to the battlefield with one fewer (?<type>[a-z]+) counter on it at the beginning of the next end step\.", (p, m) =>
             {
                 var type = m.Groups["type"].Value.ToLowerInvariant();

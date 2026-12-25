@@ -182,7 +182,7 @@ namespace Commander.Core.Cards
                 _scope.ThatMuch = Amount.FromTrigger;
                 return One(new TriggerCondition(TriggerType.IsDealtDamage, hurt == null ? TriggerSubject.Attached : TriggerSubject.Matching, hurt)
                 {
-                    Fits = (e, c) => e.Source != null && (by == null ? e.Source.InstanceId == c.Source.AttachedToId : by.Matches(e.Source, c))
+                    IsForEachSource = true, Fits = (e, c) => e.Source != null && (by == null ? e.Source.InstanceId == c.Source.AttachedToId : by.Matches(e.Source, c))
                 });
             }
             if (ExactlyKills.IsMatch(text))
@@ -190,7 +190,7 @@ namespace Commander.Core.Cards
                 _scope.Mention(CardSet.TriggerCard);
                 return One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Matching, CardFilter.Creature)
                 {
-                    Fits = (e, c) => !e.IsCombatDamage && e.Source?.ControllerId == c.ControllerId && e.Amount == e.Snapshot.Toughness
+                    IsForEachSource = true, Fits = (e, c) => !e.IsCombatDamage && e.Source?.ControllerId == c.ControllerId && e.Amount == e.Snapshot.Toughness
                 });
             }
             match = HurtsMany.Match(text);

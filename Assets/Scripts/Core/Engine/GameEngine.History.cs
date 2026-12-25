@@ -90,6 +90,7 @@ namespace Commander.Core.Engine
             if (when.Player != Side.Any && (happened.PlayerId == delayed.ControllerId) != (when.Player == Side.You)) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null) return false;
             if ((when.Type == TriggerType.DealsDamage || when.Type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
+            if (when.Type == TriggerType.IsDealtDamage && when.IsForEachSource == happened.IsAllDamage) return false;
             var context = new EffectContext(State, delayed.Source, delayed.ControllerId);
             if (when.Fits != null && !when.Fits(happened, context)) return false;
             return when.Cards == null || (happened.Card != null && when.Cards.Matches(happened.Card, context));

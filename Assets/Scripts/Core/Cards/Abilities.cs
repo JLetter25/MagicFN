@@ -366,6 +366,12 @@ namespace Commander.Core.Cards
         /// <summary>For DealsDamage and DealsCombatDamage: only damage to a player counts.</summary>
         public bool OnlyToPlayers { get; internal set; }
 
+        /// <summary>
+        /// For "whenever a source deals damage to this creature". What only says "is dealt damage" triggers once for all
+        /// the damage of that moment, with its sum.
+        /// </summary>
+        public bool IsForEachSource { get; internal set; }
+
         /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or battle".</summary>
         public bool OrToBattles { get; internal set; }
 

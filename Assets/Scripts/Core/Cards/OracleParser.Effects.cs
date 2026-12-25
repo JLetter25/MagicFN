@@ -70,7 +70,7 @@ namespace Commander.Core.Cards
                 if (it != null && m.Groups["first"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (p._scope.It, p._scope.That) = (it, that);
                 var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
                 // A second set of targets would have to be chosen before anyone knows which half happens.
-                return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, new Conditional(condition, then, first));
+                return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, Instead(condition, then, first));
             }),
             new Rule(@"(?<first>[^.]+)\. (?<then>[^.]+) instead if (?<condition>[^.,]+)\.(?<rest>.*)", (p, m) =>
             {
@@ -78,7 +78,7 @@ namespace Commander.Core.Cards
                 var first = condition == null ? null : p.ParseSentence(m.Groups["first"].Value);
                 var targets = p._scope.Targets.Count;
                 var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, new Conditional(condition, then, first));
+                return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, Instead(condition, then, first));
             }),
             new Rule(@"(?<first>[^.]+)\. If (?<condition>[^.,]+), (?<then>[^.]+)\. Otherwise, (?<else>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.ParseEither(m))),
             new Rule(@"If (?<condition>[^.,]+), (?<then>[^.]+)\. Otherwise, (?<else>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.ParseEither(m))),
@@ -116,6 +116,10 @@ namespace Commander.Core.Cards
                 });
             })
         };
+
+        /// <summary>"Draw a card. If you control a Wizard, draw two cards instead." What had to be paid for the first has to be paid for the second as well.</summary>
+        private static Effect Instead(Condition condition, Effect then, Effect first) =>
+            first is OptionalMay may && may.Cost != null && !(then is OptionalMay) ? may.With(condition, then) : (Effect)new Conditional(condition, then, first);
 
         /// <summary>"If it's a land, do this. Otherwise, do that." with an optional sentence in front.</summary>
         private Effect ParseEither(Match m)
@@ -198,13 +202,21 @@ namespace Commander.Core.Cards
             return sentences.Count == 0 ? null : ParseSteps(sentences, 0);
         }
 
+        private static readonly Regex Enters = new Regex("\\b(?:return|put) .+ (?:to|onto) the battlefield\\b", Options);
+
+        /// <summary>What "becomes" something or "gains" something does so only after it has entered (611.2e).</summary>
+        private static readonly Regex IsSo = new Regex("^(?:If X is [^,]+, )?(?:(?:It|They) (?:is|are|has|have)|It's|They're|(?:That|This|Those) [a-z]+ (?:is|are|has|have)) (?!goaded)", Options);
+
         /// <summary>One sentence after the other. When that does not work, the rest may be a passage of its own.</summary>
         private Effect ParseSteps(IReadOnlyList<string> sentences, int start) => Try(() =>
         {
             var step = ParseSentence(sentences[start]);
             if (step == null || start == sentences.Count - 1) return step;
             var rest = ParseSteps(sentences, start + 1);
-            return rest == null ? null : new Sequence(step, rest);
+            if (rest == null) return null;
+            if (!Enters.IsMatch(sentences[start]) || !IsSo.IsMatch(sentences[start + 1])) return new Sequence(step, rest) { IsBySentence = true };
+            if (start + 1 == sentences.Count - 1) return new EnterAs(step, rest);
+            return rest is Sequence both && both.IsBySentence ? new Sequence(new EnterAs(step, both.Steps[0]), both.Steps[1]) { IsBySentence = true } : new Sequence(step, rest);
         }) ?? (start == 0 ? null : ParsePassage(string.Join(" ", sentences.Skip(start))));
 
         private Effect ParsePassage(string text)

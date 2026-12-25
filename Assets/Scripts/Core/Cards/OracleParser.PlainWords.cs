@@ -34,7 +34,6 @@ namespace Commander.Core.Cards
             (@"\bThe token created this way gains\b", "That token gains"),
             (@"^Mobilize X, where X is (its power|[^.]+)\.$", "Whenever ~ attacks, create X tapped and attacking 1/1 red Warrior creature tokens, where X is $1. Sacrifice them at the beginning of the next end step."),
             (@"\bcreate a token that's a copy of ([^.,]+?) and that's tapped and attacking\b", "create a tapped and attacking token that's a copy of $1"),
-            (@"\bthe (power|toughness|mana value) of the creature that died\b", "that creature's $1"),
             (@"\bChoose (any number of|up to [a-z]+) (target [^.]+?)\. Each of those creatures gains ", "$1 $2 gain "),
             (@"\bChoose (up to [a-z]+ target [^.]+? cards in your graveyard) that were put there from the battlefield this turn\. Return them to the battlefield( tapped)?\.", "Return $1 that were put there from the battlefield this turn to the battlefield$2."),
             (@"\ban? ([a-z]+) creature card or an? ([a-z]+) creature card from\b", "a $1 or $2 creature card from"),
@@ -58,8 +57,17 @@ namespace Commander.Core.Cards
         private static readonly Regex Greater = new Regex("^(?<one>the number of [^,]+?|your life total) or (?<two>the number of [^,]+), whichever is (?<how>greater|less)$", Options);
         private static readonly Regex Unspent = new Regex("^unspent (?:(?<color>white|blue|black|red|green|colorless) )?mana you have$", Options);
 
+        private static readonly Regex OfTheDead = new Regex("^the (?<stat>power|toughness|mana value) of the creature that died$", Options);
+
         private Amount ParsePlainAmount(string text)
         {
+            var dead = OfTheDead.Match(text);
+            if (dead.Success)
+            {
+                // Not "that creature", which can be a target by now.
+                var stat = dead.Groups["stat"].Value.ToLowerInvariant();
+                return new Amount(text, c => c.Trigger?.Card == null ? 0 : c.Remember(c.Trigger.Card) is CardSnapshot it ? stat == "power" ? it.Power : stat == "toughness" ? it.Toughness : it.ManaValue : 0);
+            }
             var match = Greater.Match(text);
             if (!match.Success) return null;
             var one = ParseExpression(match.Groups["one"].Value);
@@ -228,7 +236,9 @@ namespace Commander.Core.Cards
             if (!match.Success) return null;
             var isMay = match.Groups["may"].Success;
             var first = match.Groups["first"].Value;
-            var cost = isMay ? ParseCost(first) : null;
+            // "You may sacrifice it" can be about another creature than this one, which no cost can say.
+            var isAboutAnother = isMay && Regex.IsMatch(first, @"\b(?:it|that creature)$", Options) && _scope.It?.Text != CardSet.Source.Text;
+            var cost = isMay && !isAboutAnother ? ParseCost(first) : null;
             if (cost?.HasX == true) return null;
             var does = cost != null ? new Nothing() : ParseSentence(first);
             if (does == null) return null;
@@ -242,6 +252,7 @@ namespace Commander.Core.Cards
             _scope = outer;
             if (modes == null || usesX || _moreModesIf != null || _onlyNewModes) return null;
             var then = new WhenYouDo("When you do, " + match.Groups["modes"].Value, modes.ToArray()) { Number = (minimum, maximum) };
+            if (isAboutAnother) return new OptionalMay(UpperFirst(first) + "?", new Script(c => PlainScripts.IfMoved(c, does, then)));
             return !isMay ? new Sequence(does, then) : (Effect)new OptionalMay(UpperFirst(first) + "?", new Sequence(does, then)) { Cost = cost };
         }
 

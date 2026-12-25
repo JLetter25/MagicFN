@@ -90,7 +90,10 @@ namespace Commander.Core.Effects
         /// <summary>"Return it to the battlefield transformed under its owner's control."</summary>
         public static IEnumerable<ChoiceRequest> ReturnTransformed(EffectContext c, CardSet cards, bool isYours, bool isTapped)
         {
-            foreach (var card in cards.Find(c))
+            // "Exile it, then return it": it has moved, but only because this effect did that.
+            var there = cards.Find(c);
+            var moved = cards.Recall(c).Where(o => !there.Contains(o) && !o.HasLeftGame && c.MovedCards.Any(m => m.Card.CardId == o.InstanceId && m.To == o.Zone && m.Card.ZoneChangeCount == o.ZoneChangeCount - 1)).ToList();
+            foreach (var card in there.Concat(moved))
             {
                 // Something without another face stays where it is (712.14b).
                 if (card.Definition.CardFaces.Length < 2) continue;

@@ -20,6 +20,14 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **107 more cards work fully.** Of the 10,500 most played cards 8,545 are Full now, and of the first 3,500 it is 3,263.
+- **Craft** can be used on all 24 cards that have it (one of them, Unstable Glyphbridge, is still only partly read), and **meld** for all 7 pairs. Two melded cards are one permanent, and two cards again when it leaves.
+- **More kinds of sentences are understood:** "if you don't", "discard a card or sacrifice a land", modes after "when you do" (Caesar, Hylda),
+  "whichever is greater", a card at random from a graveyard, creatures that are exiled instead of dying, "return it transformed", odd and even
+  numbers, exchanges between two other players, coins that others flip, Krark's Thumb, additional upkeep steps (Obeka), and gifts on creatures.
+- **Fixes:** "that spell" is the spell that was cast, also after a sentence about the creature itself. "You may sacrifice it" is about the creature
+  that dealt the damage, and not about the card that says so.
+
 ## 0.7.0 - 2026-12-25
 
 - **1,821 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added

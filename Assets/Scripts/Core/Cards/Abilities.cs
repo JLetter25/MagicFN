@@ -159,6 +159,9 @@ namespace Commander.Core.Cards
         Defeated,
         TokenCreated,
         IsDealtDamage,
+
+        /// <summary>Damage that would have been dealt to a player.</summary>
+        DamagePrevented,
         /// <summary>A Class reached the level in <see cref="TriggerCondition.Chapter"/>.</summary>
         ReachesLevel,
 

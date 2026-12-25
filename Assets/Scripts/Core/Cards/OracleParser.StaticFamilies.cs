@@ -397,27 +397,7 @@ namespace Commander.Core.Cards
 
             // Damage.
             new StaticRule(DamageFrom + @"(?:it|that source|that creature|he|she) deals (?:(?<times>double|triple|twice|three times) that (?:much )?damage|that much damage plus (?:(?<plus>\d+)|an amount of damage equal to (?<amount>.+?)))(?: to (?:that|equipped|enchanted) [a-z ]+)? instead", (p, m) => new[] { Rules(m, p.ParseMoreDamage(m)) }),
-            new StaticRule("(?<times>double) all (?<kind>combat damage|noncombat damage|damage) (?:that )?(?<source>.+?) would deal", (p, m) => new[] { Rules(m, p.ParseMoreDamage(m)) }),
-            new StaticRule("(?<kind>combat )?damage(?: that would be dealt by (?<by>.+?))? can't be prevented", (p, m) =>
-            {
-                var by = m.Groups["by"].Success ? p.ParseDamageSource(m.Groups["by"].Value) : null;
-                return m.Groups["by"].Success && by == null ? null : Only(m, new RuleChange(RuleType.DamageCannotBePrevented) { OnlyCombat = m.Groups["kind"].Success, Cards = by });
-            }),
-            new StaticRule("prevent all (?<kind>combat |noncombat )?damage that would be dealt to (?:you and (?<others>.+)|(?<both>~ and dealt by|and dealt by) ~)", (p, m) =>
-            {
-                RuleChange Shield() => new RuleChange(RuleType.Damage)
-                {
-                    Prevents = true, OnlyCombat = m.Groups["kind"].Value.StartsWith("combat", StringComparison.OrdinalIgnoreCase), OnlyNoncombat = m.Groups["kind"].Value.StartsWith("non", StringComparison.OrdinalIgnoreCase)
-                };
-                var (first, second) = (Shield(), Shield());
-                if (m.Groups["both"].Success) (first.HarmedCards, second.Cards) = (p.ParseRuleCards("~"), p.ParseRuleCards("~"));
-                else
-                {
-                    (first.Harmed, first.OnlyToPlayers) = (Side.You, true);
-                    if ((second.HarmedCards = p.ParseRuleCards(m.Groups["others"].Value)) == null) return null;
-                }
-                return new[] { Rules(m, first), Rules(m, second) };
-            })
+            new StaticRule("(?<times>double) all (?<kind>combat damage|noncombat damage|damage) (?:that )?(?<source>.+?) would deal", (p, m) => new[] { Rules(m, p.ParseMoreDamage(m)) })
         };
 
         // ---------------------------------------------------------------- Nouns

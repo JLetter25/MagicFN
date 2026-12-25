@@ -84,6 +84,10 @@ Changes are first listed under Unreleased. To make a version:
 - Effects that last "for as long as you control" something (Sower of Temptation), permanents that you may leave tapped, and counters
   that can't be put on something (Solemnity, Melira).
 - "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
+- **Preventing damage works as the official rules say:** the next damage (Healing Salve), half of it (Gisela), all but 1 (Temple
+  Altisaur), the next time a source of your choice deals damage (Circle of Protection), and what else happens then (Nine Lives).
+  Damage that can't be prevented (Skullcrack) now also goes through protection and shield counters.
+- Phyrexian Unlife and Everlasting Torment. With the changes to damage, 22 more cards work fully.
 - **Only your own hand:** Smuggler's Surprise, Anticausal Vestige and Brass's Tunnel-Grinder offered the cards in your opponents'
   hands too, and Fable of the Mirror-Breaker did when you discarded for it. Silent-Blade Oni now casts from the hand of the player it hit.
 - "Discard up to two cards, then draw that many cards" works (Daretti, Scrap Savant).

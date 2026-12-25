@@ -60,11 +60,14 @@ namespace Commander.Core.Engine
             {
                 foreach (var ability in card.Effective.Triggers.Where(t => t.When.Type == TriggerType.StateHolds).ToList())
                 {
-                    if (HasOpenTrigger(card, TriggerType.StateHolds) || !ability.When.Fits(null, new EffectContext(State, card, card.ControllerId))) continue;
+                    if (IsWaiting(card, ability) || !ability.When.Fits(null, new EffectContext(State, card, card.ControllerId))) continue;
                     AddTrigger(ability, card, new TriggerEvent(TriggerType.StateHolds) { Card = card, PlayerId = card.ControllerId });
                 }
             }
         }
+
+        private bool IsWaiting(CardInstance card, TriggeredAbility ability) => State.PendingTriggers.Any(t => t.Source == card && t.Ability == ability) ||
+            State.Stack.Any(i => i.SourceCardId == card.InstanceId && i.Ability == ability);
 
         /// <summary>For "if a creature dying causes a triggered ability ... to trigger".</summary>
         private bool IsCausedBy(ReplacementEffect replacement, TriggerEvent happened, CardInstance source)

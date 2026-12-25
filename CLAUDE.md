@@ -162,7 +162,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   cards, better bots, the settings and the new look. `CHANGELOG.md` lists it.
 - On 2026-12-25 that pull request compiled in Unity 6000.7.1f1, and all its tests passed there. The menu, the board, its
   three views and the settings were looked at in pictures from a scripted game. Nobody has tried the mouse, the keys, the
-  sound or the resolution by hand yet. Unity's analyzer gives 44 warnings about static fields (UAL0010 and UAL0013).
+  sound or the resolution by hand yet. Unity's analyzer gives 45 warnings about static fields (UAL0010 and UAL0013).
+- The richer look after 0.3.0 (commander art, the fan of cards, the end screen) was looked at the same way, in 19 pictures.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.

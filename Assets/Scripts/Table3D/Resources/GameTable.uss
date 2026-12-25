@@ -355,7 +355,7 @@
     right: -14px;
     bottom: -8px;
     opacity: 0;
-    box-shadow: inset 0 0 120px 20px rgba(255, 40, 24, 0.75);
+    box-shadow: inset 0 0 90px 0 rgba(255, 40, 24, 0.50);
     transition-property: opacity;
     transition-duration: 0.6s;
 }
@@ -629,7 +629,7 @@
     right: -14px;
     margin: 0;
     padding: 0;
-    background-image: linear-gradient(to right, rgba(6, 8, 16, 0) 25%, rgba(6, 8, 16, 0.92) 40%, rgba(6, 8, 16, 0.92) 60%, rgba(6, 8, 16, 0) 75%);
+    background-image: radial-gradient(ellipse 26% 50% at center, rgba(6, 8, 16, 0.94), rgba(6, 8, 16, 0.86) 45%, rgba(6, 8, 16, 0));
     font-size: 46px;
     -unity-font-definition: resource("Fonts/Titling-Regular");
     -unity-text-align: middle-center;

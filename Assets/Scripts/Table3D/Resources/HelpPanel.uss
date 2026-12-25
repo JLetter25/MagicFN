@@ -47,7 +47,7 @@
 .help-key {
     flex-direction: row;
     flex-shrink: 0;
-    width: 50%;
+    width: 49%; /* Two of exactly half do not always fit, because of rounding. */
     margin-top: 6px;
 }
 

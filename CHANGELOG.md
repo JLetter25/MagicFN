@@ -21,7 +21,7 @@ Changes are first listed under Unreleased. To make a version:
 ## Unreleased
 
 - **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
-  When an opponent has too many for one row, they lie in two, so that every power and toughness can be read.
+  When a player has too many for one row, they lie in two or three, so that every power and toughness can be read.
   Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,
   with commander damage first.
 - **Sharper on large screens:** at 1440p, 4K and on wide screens there is more room for cards, and text grows with the screen

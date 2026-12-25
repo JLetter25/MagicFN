@@ -91,7 +91,7 @@ namespace Commander.Core.Engine
                 return null;
             }
             if (player.ReasonToLose != null) return (StateBasedAction.CardEffect, player.ReasonToLose);
-            if (player.Life <= 0) return (StateBasedAction.ZeroLife, "has no life left");
+            if (player.Life <= 0 && !State.FindRules(RuleType.SurvivesWithoutLife, player).Any()) return (StateBasedAction.ZeroLife, "has no life left");
             if (player.AttemptedDrawFromEmptyLibrary) return (StateBasedAction.EmptyLibraryDraw, "drew from an empty library");
             if (player.PoisonCounters >= State.Rules.LethalPoison) return (StateBasedAction.TenPoison, $"has {player.PoisonCounters} poison counters");
             if (player.CommanderDamageReceivedByCardId.Values.Any(damage => damage >= State.Rules.LethalCommanderDamage))

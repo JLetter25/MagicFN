@@ -70,6 +70,9 @@ namespace Commander.Network
         }
         private bool _isConnected = true;
 
+        /// <summary>What to show while the connection is lost.</summary>
+        internal string LossText { get; set; } = "The connection is lost.";
+
         private bool CanAct => _isConnected && !_isWaitingForHost;
 
         // ---------------------------------------------------------------- What there is to see
@@ -78,7 +81,7 @@ namespace Commander.Network
         public override IReadOnlyList<string> Log => _news.Log;
         public override TurnPart? Part => _news.Part;
         public override bool IsOver => _news.IsOver;
-        public override string Prompt => !_isConnected ? "The connection is lost. Trying to come back..." : Combat != null && _news.Decision != DecisionType.None ? Combat.Prompt : _news.Prompt;
+        public override string Prompt => !_isConnected ? LossText : Combat != null && _news.Decision != DecisionType.None ? Combat.Prompt : _news.Prompt;
         public override TableCard GetTopOfStack() => _news.TopOfStack;
         public override IReadOnlyList<TableCard> GetCards(TableCard pile) => pile.CardIds.Where(_news.InPiles.ContainsKey).Select(id => _news.InPiles[id]).ToList();
         public override TableCard GetCard(TableAction action) => _news.AnswerCards.TryGetValue(action, out var card) ? card : null;

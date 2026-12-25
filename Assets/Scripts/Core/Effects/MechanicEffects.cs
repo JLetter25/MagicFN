@@ -99,7 +99,7 @@ namespace Commander.Core.Effects
         {
             var cards = _cards.Find(context).Select(c => c.InstanceId).ToList();
             context.Selected.Clear();
-            context.Game.ExileFaceDown(cards);
+            context.Game.ExileFaceDown(cards, context.ControllerId);
             context.Selected.AddRange(cards);
         }
     }

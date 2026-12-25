@@ -21,6 +21,9 @@ namespace Commander.Tests
         /// <summary>While this is on, nobody can connect.</summary>
         public bool IsDown { get; set; }
 
+        /// <summary>What friends have to enter. It changes when the host was away for long.</summary>
+        public string Code { get; set; } = "TEST";
+
         /// <summary>Every message that guests have received.</summary>
         public List<byte[]> ToGuests { get; } = new List<byte[]>();
 
@@ -38,7 +41,7 @@ namespace Commander.Tests
             foreach (var end in _ends) end.IsSwallowing = true;
         }
 
-        public Task<IListener> HostAsync(CancellationToken cancellation) => Task.FromResult<IListener>(_listener = new Listener());
+        public Task<IListener> HostAsync(CancellationToken cancellation) => Task.FromResult<IListener>(_listener = new Listener(this));
 
         public Task<IConnection> JoinAsync(string code, CancellationToken cancellation)
         {
@@ -54,7 +57,9 @@ namespace Commander.Tests
         private sealed class Listener : IListener
         {
             public readonly Queue<IConnection> Waiting = new Queue<IConnection>();
-            public string Code => "TEST";
+            private readonly TestNetwork _network;
+            public Listener(TestNetwork network) => _network = network;
+            public string Code => _network.Code;
             public void Poll() { }
             public void Dispose() { }
 

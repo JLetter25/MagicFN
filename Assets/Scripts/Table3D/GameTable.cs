@@ -26,6 +26,9 @@ namespace Commander.Table3D
         /// <summary>A hiccup must not use up the time for a response.</summary>
         private const float LongestFrame = 0.1f;
 
+        /// <summary>The others are on real time, also while this window is hidden and drawn only now and then.</summary>
+        private const float LongestOnlineFrame = 1;
+
         [SerializeField, Tooltip("Assets/Prefabs/CardPrefab")]
         private GameObject cardPrefab;
 
@@ -101,7 +104,7 @@ namespace Commander.Table3D
         {
             ToggleSettingsWithEscape();
             var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
-            TickOnline(seconds);
+            TickOnline(Mathf.Min(Time.unscaledDeltaTime, LongestOnlineFrame));
             if (_game == null || !_isAtTable || IsWindowOpen) return;
             KeepKeysWorking();
             PressMainButtonWithSpace();

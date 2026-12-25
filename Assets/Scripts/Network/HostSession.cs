@@ -35,6 +35,7 @@ namespace Commander.Network
         private readonly List<Player> _players = new List<Player>();
         private readonly Queue<string> _notices = new Queue<string>();
         private float _untilLobby;
+        private string _knownCode;
 
         /// <summary>Lets a guest who comes back tell a new game from the one they know.</summary>
         private int _gameNumber = new Random().Next();
@@ -72,6 +73,7 @@ namespace Commander.Network
         public HostSession(IListener listener, GameSetup setup, string version, Func<DeckList, CancellationToken, Task<IReadOnlyDictionary<string, CardDefinition>>> findCards)
         {
             _listener = listener;
+            _knownCode = listener.Code;
             _setup = setup;
             _version = version;
             _findCards = findCards;
@@ -148,6 +150,12 @@ namespace Commander.Network
         public bool Tick(float seconds, float yourSeconds)
         {
             _listener.Poll();
+            if (_listener.Code != _knownCode)
+            {
+                _knownCode = _listener.Code;
+                _notices.Enqueue($"Your code has changed to {_knownCode}. Send it to whoever has lost the connection.");
+                _isChanged = true;
+            }
             LetIn(seconds);
             foreach (var player in _players.ToList()) Serve(player, seconds);
             if (IsGameRunning)
@@ -218,6 +226,7 @@ namespace Commander.Network
             if (IsGameRunning)
             {
                 Refuse(line, "This game has already started. Ask the host to let you into the next one.");
+                _notices.Enqueue($"{Visitors.CleanName(name, "Somebody")} wants to join, but this game is running. They can come into the next one.");
                 return true;
             }
             var taken = Enumerable.Range(0, _setup.PlayerCount).Select(_setup.NameOf).Concat(new[] { "You" });
@@ -254,6 +263,7 @@ namespace Commander.Network
             player.Gone = 0;
             player.HasLeft = false;
             player.Game.IsAway = false;
+            player.Game.IsLost = false;
             BeginSending(player);
             if (wasGone && IsGameRunning) Tell($"{player.Name} is back.", player);
         }
@@ -267,7 +277,11 @@ namespace Commander.Network
             _isChanged = true;
             if (player.Game == null) Leave(player);
             // Whoever is out, or was there until the end, may still come back to look.
-            else if (IsGameRunning && !player.Game.IsOver) Tell($"{player.Name} has lost the connection. The game waits up to {Patience:0} seconds for them.", player);
+            else if (IsGameRunning && !player.Game.IsOver)
+            {
+                player.Game.IsLost = true;
+                Tell($"{player.Name} has lost the connection. The game waits up to {Patience:0} seconds for them.", player);
+            }
         }
 
         /// <summary>For somebody who does not want to come back, or who is not needed any more.</summary>

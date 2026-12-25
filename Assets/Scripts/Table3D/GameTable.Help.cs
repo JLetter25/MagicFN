@@ -81,10 +81,13 @@ namespace Commander.Table3D
 
         // ---------------------------------------------------------------- The buttons
 
+        /// <summary>What the large button says, or null without one. When the game is over it goes back to the menu.</summary>
+        private string MainButtonText => _game.IsOver ? "Back to Menu" : _game.MainButton?.Text;
+
         /// <summary>Remembers when the large button became another one.</summary>
         private void WatchMainButton()
         {
-            var text = _game.MainButton?.Text ?? "";
+            var text = MainButtonText ?? "";
             if (text == _mainText) return;
             _mainText = text;
             _mainTextSince = Time.unscaledTime;
@@ -93,7 +96,8 @@ namespace Commander.Table3D
         private void PressMainButton()
         {
             if (_mainText.Length == 0 || Time.unscaledTime - _mainTextSince < ButtonGuard) return;
-            Do(() => _game.MainButton?.Press() ?? default);
+            if (_game.IsOver) OpenMenu();
+            else Do(() => _game.MainButton?.Press() ?? default);
         }
 
         private void PressSecondButton() => Do(() => _game.SecondButton?.Press() ?? default);

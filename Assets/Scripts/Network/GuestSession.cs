@@ -14,6 +14,9 @@ namespace Commander.Network
     {
         /// <summary>Between two tries to come back, in seconds.</summary>
         private const float RetryInterval = 3;
+
+        /// <summary>After so many seconds without a connection, the host may not come back.</summary>
+        private const float LongLoss = 20;
         private static readonly byte[] Ping = new MessageWriter(GuestMessage.Ping).ToMessage();
 
         private readonly Func<CancellationToken, Task<IConnection>> _connect;
@@ -27,6 +30,7 @@ namespace Commander.Network
         private Task<IConnection> _connecting;
         private PeerLine _line;
         private float _untilRetry;
+        private float _lostSeconds;
         private bool _wasWelcome;
         private DeckList _deck;
         private TableReceiver _receiver;
@@ -63,6 +67,10 @@ namespace Commander.Network
         }
 
         public bool IsConnected => _line != null && _wasWelcome;
+
+        /// <summary>What to tell about a lost connection. After a while it says what else can be done.</summary>
+        public string LossText => _lostSeconds < LongLoss ? "The connection is lost. Trying to come back..."
+            : "The connection is still lost. Ask the host whether the game is still open. If they have a new code, select Leave Game in the menu and join with that one. You get your place back.";
 
         /// <summary>Why it is over for good, or null while it is not.</summary>
         public string EndReason { get; private set; }
@@ -138,12 +146,21 @@ namespace Commander.Network
         {
             if (EndReason == null)
             {
+                CountLoss(seconds);
                 if (_line == null) TryToConnect(seconds);
                 else Listen(seconds);
             }
             var isChanged = _isChanged;
             _isChanged = false;
             return (Table?.Tick(seconds) ?? false) || isChanged;
+        }
+
+        private void CountLoss(float seconds)
+        {
+            var before = LossText;
+            _lostSeconds = IsConnected || Name == null ? 0 : _lostSeconds + seconds;
+            if (Table != null) Table.LossText = LossText;
+            if (LossText != before) _isChanged = true;
         }
 
         // ---------------------------------------------------------------- The connection

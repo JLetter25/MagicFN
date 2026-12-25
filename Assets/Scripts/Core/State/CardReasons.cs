@@ -22,7 +22,7 @@ namespace Commander.Core.State
             lines.AddRange(card.Face.Behavior.UnimplementedLines.Select(l => $"Does nothing in this game yet: \"{Wording.Shorten(l.Replace("\n", " "), MostText)}\""));
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return lines;
 
-            if (card.MergedCards.Count > 0) lines.Add($"Several cards in one, because of mutate: {string.Join(", ", card.MergedCards.Select(c => c.GetFace(0).Name))}. It has the abilities of all of them.");
+            if (card.MergedCards.Count > 0) lines.Add($"Several cards in one, because of mutate: {DescribeParts(card)}. It has the abilities of all of them.");
             else if (card.CopiedFace != null && !card.IsToken) lines.Add($"A copy. The card itself is {card.GetFace(card.CurrentFaceIndex).Name}.");
             AddControl(lines, state, card, viewerId);
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
@@ -46,6 +46,14 @@ namespace Commander.Core.State
             // A star can be any number, so it is never stronger or weaker than that.
             if (card.Zone != ZoneType.Battlefield || !card.IsCreature || !card.Face.HasType("Creature") || HasStar(card)) return 0;
             return Math.Sign(card.Power + card.Toughness - card.Face.Power - card.Face.Toughness);
+        }
+
+        /// <summary>All cards of a merged creature, the one on top first. A face-down one stays secret.</summary>
+        private static string DescribeParts(CardInstance card)
+        {
+            var others = new[] { card }.Concat(card.MergedCards).Where(c => c != card.TopPart);
+            string NameOf(CardInstance part) => part == card && card.IsFaceDown ? "a face-down card" : part.GetFace(0).Name;
+            return $"{NameOf(card.TopPart)} on top, with {string.Join(" and ", others.Select(NameOf))}";
         }
 
         private static bool HasStar(CardInstance card) => card.Face.Behavior.Power != null || card.Face.Behavior.Toughness != null;

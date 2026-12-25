@@ -70,6 +70,20 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void TheReasonsNameAllCardsAndTheOneOnTopFirst()
+        {
+            var game = Start();
+            var over = game.Put(0, Ox);
+            Mutate(game, "Gemrazer", "CGG", over);
+            game.ResolveStack("Gemrazer on top");
+            Assert.That(CardReasons.Get(game.State, over, 0), Has.Some.Contains("Gemrazer on top, with Ox."));
+            var under = game.Put(0, Ox);
+            Mutate(game, "Gemrazer", "CGG", under);
+            game.ResolveStack("Ox on top");
+            Assert.That(CardReasons.Get(game.State, under, 0), Has.Some.Contains("Ox on top, with Gemrazer."));
+        }
+
+        [Test]
         public void UnderneathOnlyItsAbilitiesCount()
         {
             var game = Start();

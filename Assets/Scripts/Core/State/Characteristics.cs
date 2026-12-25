@@ -5,6 +5,10 @@ using Commander.Core.Cards;
 
 namespace Commander.Core.State
 {
+    /// <summary>The kinds of characteristics, to find out what an effect looks at.</summary>
+    [Flags]
+    internal enum Aspects { None = 0, Types = 1, Colors = 2, Abilities = 4, Stats = 8 }
+
     /// <summary>
     /// What a card currently looks like, after all continuous effects. It is worked out from scratch whenever
     /// something has changed, so nothing ever has to be undone.
@@ -19,6 +23,21 @@ namespace Commander.Core.State
         private readonly List<StaticAbility> _statics;
         private readonly List<ManaOption> _manaOptions;
 
+        // Static abilities that an effect has given it, with the time of that effect.
+        private Dictionary<StaticAbility, int> _staticTimestamps;
+        private bool _hasLostRulesText;
+        private int _power;
+        private int _toughness;
+
+        /// <summary>What anybody has looked at. The layer system sets it back before it wants to know.</summary>
+        [ThreadStatic] internal static Aspects Reads;
+
+        private T Read<T>(T value, Aspects aspect)
+        {
+            Reads |= aspect;
+            return value;
+        }
+
         internal Characteristics(CardCharacteristics printed)
         {
             _types = new HashSet<string>(printed.Types);
@@ -28,36 +47,64 @@ namespace Commander.Core.State
             _activated = new List<ActivatedAbility>(printed.Behavior.Activated);
             _statics = new List<StaticAbility>(printed.Behavior.Statics);
             _manaOptions = new List<ManaOption>(printed.Behavior.ManaOptions);
-            IsEveryCreatureType = printed.IsEveryCreatureType;
-            Power = printed.Power;
-            Toughness = printed.Toughness;
+            _isEveryCreatureType = printed.IsEveryCreatureType;
+            _printed = printed;
+            _power = printed.Power;
+            _toughness = printed.Toughness;
         }
 
-        public IReadOnlyCollection<string> Types => _types;
+        private readonly CardCharacteristics _printed;
+
+        private Characteristics(Characteristics original)
+        {
+            _printed = original._printed;
+            _types = new HashSet<string>(original._types);
+            _colors = new HashSet<ManaType>(original._colors);
+            _keywords = new List<string>(original._keywords);
+            _triggers = new List<TriggeredAbility>(original._triggers);
+            _activated = new List<ActivatedAbility>(original._activated);
+            _statics = new List<StaticAbility>(original._statics);
+            _manaOptions = new List<ManaOption>(original._manaOptions);
+            _staticTimestamps = original._staticTimestamps == null ? null : new Dictionary<StaticAbility, int>(original._staticTimestamps);
+            _cannotHave = original._cannotHave?.ToList();
+            _hasLostRulesText = original._hasLostRulesText;
+            _isEveryCreatureType = original._isEveryCreatureType;
+            HasUnknownToughness = original.HasUnknownToughness;
+            HasLostAbilities = original.HasLostAbilities;
+            BasePower = original.BasePower;
+            _power = original._power;
+            _toughness = original._toughness;
+        }
+
+        /// <summary>To try out what an effect would do.</summary>
+        internal Characteristics Copy() => new Characteristics(this);
+
+        public IReadOnlyCollection<string> Types => Read(_types, Aspects.Types);
 
         /// <summary>For changeling and "is every creature type". <see cref="Types"/> does not list them.</summary>
-        public bool IsEveryCreatureType { get; private set; }
-        public IReadOnlyCollection<ManaType> Colors => _colors;
+        public bool IsEveryCreatureType => Read(_isEveryCreatureType, Aspects.Types);
+        private bool _isEveryCreatureType;
+        public IReadOnlyCollection<ManaType> Colors => Read(_colors, Aspects.Colors);
 
         /// <summary>The power before counters and effects such as "gets +1/+1". Only known on the battlefield.</summary>
         public int BasePower { get; internal set; }
-        public IReadOnlyList<string> Keywords => _keywords;
-        public IReadOnlyList<TriggeredAbility> Triggers => _triggers;
-        public IReadOnlyList<ActivatedAbility> Activated => _activated;
-        public IReadOnlyList<StaticAbility> Statics => _statics;
-        public IReadOnlyList<ManaOption> ManaOptions => _manaOptions;
-        public int Power { get; internal set; }
-        public int Toughness { get; internal set; }
+        public IReadOnlyList<string> Keywords => Read(_keywords, Aspects.Abilities);
+        public IReadOnlyList<TriggeredAbility> Triggers => Read(_triggers, Aspects.Abilities);
+        public IReadOnlyList<ActivatedAbility> Activated => Read(_activated, Aspects.Abilities);
+        public IReadOnlyList<StaticAbility> Statics => Read(_statics, Aspects.Abilities);
+        public IReadOnlyList<ManaOption> ManaOptions => Read(_manaOptions, Aspects.Abilities);
+        public int Power { get => Read(_power, Aspects.Stats); internal set => _power = value; }
+        public int Toughness { get => Read(_toughness, Aspects.Stats); internal set => _toughness = value; }
 
         /// <summary>True when the toughness is "*" and the engine does not know how to work it out.</summary>
         public bool HasUnknownToughness { get; internal set; }
         internal bool HasLostAbilities { get; private set; }
 
         /// <summary>Checks supertypes, card types and subtypes alike.</summary>
-        public bool HasType(string type) => _types.Contains(type) || (IsEveryCreatureType && Subtypes.IsCreatureType(type));
-        internal bool HasAnyCreatureType => IsEveryCreatureType || _types.Any(Subtypes.IsCreatureType);
+        public bool HasType(string type) => Types.Contains(type) || (IsEveryCreatureType && Subtypes.IsCreatureType(type));
+        internal bool HasAnyCreatureType => IsEveryCreatureType || Types.Any(Subtypes.IsCreatureType);
         public bool IsPermanent => !HasType("Instant") && !HasType("Sorcery");
-        public bool HasKeyword(string keyword) => _keywords.Any(k => Keyword.Is(k, keyword));
+        public bool HasKeyword(string keyword) => Keywords.Any(k => Keyword.Is(k, keyword));
 
         /// <param name="change">What to do.</param>
         /// <param name="chosenType">The creature type that was chosen for the source of the change, if any.</param>
@@ -68,23 +115,30 @@ namespace Commander.Core.State
             if (change.RemovesCreatureTypes)
             {
                 _types.RemoveWhere(Subtypes.IsCreatureType);
-                IsEveryCreatureType = false;
+                _isEveryCreatureType = false;
             }
             if (change.ReplacesTypes)
             {
                 _types.RemoveWhere(t => t != "Legendary" && t != "Basic" && t != "Snow" && t != "World");
-                IsEveryCreatureType = false;
+                _isEveryCreatureType = false;
             }
             foreach (var type in change.RemoveTypes) _types.Remove(type);
+            if (change.SetsLandTypes)
+            {
+                // The land forgets its old land types and its rules text with them (305.7).
+                _types.RemoveWhere(Subtypes.LandTypes.Contains);
+                RemoveAbilities();
+                _hasLostRulesText = true;
+            }
             // What is no creature has no creature types either.
             if (change.RemoveTypes.Contains("Creature") && !_types.Contains("Kindred"))
             {
                 _types.RemoveWhere(Subtypes.IsCreatureType);
-                IsEveryCreatureType = false;
+                _isEveryCreatureType = false;
             }
             _types.UnionWith(change.AddTypes);
             if (change.AddsChosenType) _types.Add(chosenType);
-            IsEveryCreatureType |= change.MakesEveryCreatureType;
+            _isEveryCreatureType |= change.MakesEveryCreatureType;
         }
 
         internal void SetColors(IEnumerable<ManaType> colors)
@@ -108,8 +162,28 @@ namespace Commander.Core.State
 
         private List<string> _cannotHave;
 
-        internal void AddAbilities(CardBehavior abilities)
+        /// <summary>Every land with a basic land type can be tapped for that mana, whatever is written on it (305.6).</summary>
+        internal void AddLandMana()
         {
+            if (!_types.Contains("Land")) return;
+            for (var i = 0; i < Subtypes.BasicLandTypes.Length; i++)
+            {
+                var type = Subtypes.BasicLandTypes[i];
+                if (_types.Contains(type) && (_hasLostRulesText || !_printed.HasType(type))) _manaOptions.Add(new ManaOption((ManaType)i));
+            }
+        }
+
+        internal bool HasStatic(StaticAbility ability) => _statics.Contains(ability);
+
+        /// <summary>When it got this ability from an effect, or 0 for its own.</summary>
+        internal int GetStaticTimestamp(StaticAbility ability) => _staticTimestamps != null && _staticTimestamps.TryGetValue(ability, out var timestamp) ? timestamp : 0;
+
+        /// <param name="abilities">The new abilities.</param>
+        /// <param name="timestamp">Of the effect that gives them.</param>
+        internal void AddAbilities(CardBehavior abilities, int timestamp)
+        {
+            _statics.AddRange(abilities.Statics);
+            foreach (var ability in abilities.Statics) (_staticTimestamps = _staticTimestamps ?? new Dictionary<StaticAbility, int>())[ability] = timestamp;
             _keywords.AddRange(abilities.Keywords);
             _triggers.AddRange(abilities.Triggers);
             _activated.AddRange(abilities.Activated);

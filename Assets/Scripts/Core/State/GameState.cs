@@ -209,6 +209,9 @@ namespace Commander.Core.State
         /// <summary>Players whose top card is not hidden, and whether everybody sees it or only they do.</summary>
         public IEnumerable<(int PlayerId, bool IsForEverybody)> TopCardViews => FindRules(RuleType.SeesTopOfLibrary).Select(r => (r.ControllerId, r.Ability.Rule.IsRevealed));
 
+        /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>
+        public int? MonarchId { get; internal set; }
+
         internal IEnumerable<CardInstance> Emblems => LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c.IsEmblem);
 
         /// <summary>The changes to the rules of one kind that apply now.</summary>

@@ -217,8 +217,14 @@ namespace Commander.Table3D
 
         public override bool IsOver => State.IsGameOver || State.GetPlayer(_seat).HasLost;
 
-        /// <summary>Goes up whenever there may be something else to see or to do than before.</summary>
+        /// <summary>Goes up whenever there may be something else to do than before.</summary>
         internal int Revision { get; private set; }
+
+        /// <summary>Goes up when only the time is different, as after Wait.</summary>
+        internal int TimeChanges { get; private set; }
+
+        /// <summary>How long a response may take, or 0 for as long as you like.</summary>
+        internal float ResponseSeconds => _pace.Response;
 
         /// <summary>While this is on, a bot plays for this person.</summary>
         internal bool IsAway
@@ -287,7 +293,7 @@ namespace Commander.Table3D
             if (_turnTimeLeft > 0) return false;
             if (TimeOutsLeft > 0)
             {
-                Revision++;
+                TimeChanges++;
                 _timeOutsLeft--;
                 _turnTimeLeft = _pace.TimeOut;
                 return true;
@@ -436,7 +442,7 @@ namespace Commander.Table3D
                     return State.Stack.Count == 0 && State.ActivePlayerId == State.DecisionPlayerId ? moment : $"{moment} Waiting for {name}.";
                 }
                 if (_isResponse) return $"{DescribeMoment()} Click a glowing card to {(State.ActivePlayerId == _seat ? "use it now" : "respond")}.";
-                if (_next != null) return DescribeMoment();
+                if (_next != null || !IsYourTurnToDecide) return DescribeMoment();
                 switch (State.Decision)
                 {
                     case DecisionType.Choice: return State.PendingChoice.Prompt;
@@ -519,7 +525,7 @@ namespace Commander.Table3D
 
         public override ActionResult Hold()
         {
-            if (_isResponse && !_isHeld) Revision++;
+            if (_isResponse && !_isHeld) TimeChanges++;
             _isHeld = _isResponse;
             return default;
         }
@@ -539,14 +545,19 @@ namespace Commander.Table3D
         public override IReadOnlyList<TableAction> GetActions(TableCard card)
         {
             if (!IsYourDecision || !card.IsFaceUp) return Array.Empty<TableAction>();
-            var actions = State.Decision == DecisionType.Priority ? Plays.Select(ToTableAction) : GetActions();
-            return actions.Where(a => a.CardId is int id && card.CardIds.Contains(id)).GroupBy(a => a.Text).Select(g => g.First()).ToList();
+            return SelectFor(card, State.Decision == DecisionType.Priority ? GetAllPlays() : GetActions());
         }
 
-        public override IReadOnlyList<TableAction> GetManaActions(TableCard card) => !IsYourDecision || State.Decision != DecisionType.Priority
-            ? Array.Empty<TableAction>()
-            : LegalActionGenerator.GetLegalActions(State, _seat).OfType<TapForMana>().Where(t => card.CardIds.Contains(t.CardId))
-                .Select(ToTableAction).GroupBy(a => a.Text).Select(g => g.First()).ToList();
+        public override IReadOnlyList<TableAction> GetManaActions(TableCard card) => SelectFor(card, GetAllManaActions());
+
+        /// <summary>What can be played by selecting a card.</summary>
+        internal IReadOnlyList<TableAction> GetAllPlays() =>
+            IsYourDecision && State.Decision == DecisionType.Priority ? Plays.Select(ToTableAction).ToList() : (IReadOnlyList<TableAction>)Array.Empty<TableAction>();
+
+        /// <summary>Every way to tap something for mana.</summary>
+        internal IReadOnlyList<TableAction> GetAllManaActions() => IsYourDecision && State.Decision == DecisionType.Priority
+            ? LegalActionGenerator.GetLegalActions(State, _seat).OfType<TapForMana>().Select(ToTableAction).ToList()
+            : (IReadOnlyList<TableAction>)Array.Empty<TableAction>();
 
         /// <summary>True while the game listens to you, which includes the time for a response.</summary>
         private bool IsYourDecision => !IsOver && !_isAway && State.DecisionPlayerId == _seat && (_next == null || _isResponse);

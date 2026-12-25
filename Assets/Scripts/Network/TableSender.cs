@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+using Commander.Table3D;
+
+namespace Commander.Network
+{
+    /// <summary>
+    /// Describes a game to one guest: what they see, and what they can do. It only looks at what their own
+    /// <see cref="TableGame"/> shows, so cards that are hidden from them, and the seed, never leave the host.
+    /// </summary>
+    /// <remarks>
+    /// Players are numbered anew, so that the guest is player 0. Texts of cards and lines of the log are only sent once per
+    /// connection, so every connection needs a new sender. <see cref="TableReceiver"/> is the other side.
+    /// </remarks>
+    internal sealed class TableSender
+    {
+        /// <summary>
+        /// The way to the host and back takes time, and so do the moving cards before it. So a response gets a little more than
+        /// the guest sees.
+        /// </summary>
+        public const float ResponseGrace = 1;
+
+        private readonly TableGame _game;
+        private readonly int _seat;
+        private readonly Dictionary<(CardDefinition, int, string, string, string, string), int> _faces = new Dictionary<(CardDefinition, int, string, string, string, string), int>();
+        private int _logLines;
+        private (int, int)? _sent;
+        private MessageWriter _writer;
+
+        public TableSender(TableGame game, int seat)
+        {
+            _game = game;
+            _seat = seat;
+            // What happened before this connection has been missed.
+            game.TakeSounds();
+            game.TakeEvents();
+        }
+
+        /// <summary>What the guest was offered last, by number.</summary>
+        public IReadOnlyList<TableAction> Offers { get; private set; } = Array.Empty<TableAction>();
+
+        /// <returns>Null when nothing has changed since the last time.</returns>
+        public byte[] Write()
+        {
+            var now = (_game.Revision, _game.TimeChanges);
+            if (_sent == now) return null;
+            _sent = now;
+            _writer = new MessageWriter(HostMessage.Table);
+            _writer.Write(_game.Revision);
+            WriteView(_game.GetView());
+            WriteSituation();
+            WriteOffers();
+            WriteCombat();
+            return _writer.ToMessage();
+        }
+
+        private int Renumber(int playerId) => Renumber(playerId, _seat, _game.State.Players.Count);
+
+        /// <summary>The numbers as the player in that seat sees them. The turn order stays the same.</summary>
+        internal static int Renumber(int playerId, int seat, int players) => (playerId - seat + players) % players;
+
+        // ---------------------------------------------------------------- What there is to see
+
+        private void WriteView(TableView view)
+        {
+            var players = view.Seats.Count;
+            _writer.Write(players);
+            for (var i = 0; i < players; i++) WriteSeat(view.Seats[(_seat + i) % players]);
+            _writer.WriteList(view.Stack, WriteCard);
+            _writer.WriteList(view.StackItems, item =>
+            {
+                _writer.Write(Renumber(item.PlayerId));
+                _writer.Write(item.IsSpell);
+                _writer.Write(item.Text);
+            });
+            var inPiles = view.Seats.SelectMany(s => new[] { s.Graveyard, s.Exile }).Where(p => p != null).SelectMany(_game.GetCards).ToList();
+            _writer.WriteList(inPiles, WriteCard);
+        }
+
+        private void WriteSeat(SeatView seat)
+        {
+            _writer.Write(seat.Name);
+            _writer.Write(seat.Life);
+            _writer.Write(seat.HasLost);
+            _writer.Write(seat.IsActive);
+            _writer.Write(seat.IsDeciding);
+            _writer.Write(seat.Details);
+            _writer.WriteList(seat.CommandZone, WriteCard);
+            _writer.WriteList(seat.Hand, WriteCard);
+            _writer.WriteList(seat.FrontRow, WriteCard);
+            _writer.WriteList(seat.BackRow, WriteCard);
+            WriteOptionalCard(seat.Library);
+            WriteOptionalCard(seat.Graveyard);
+            WriteOptionalCard(seat.Exile);
+        }
+
+        private void WriteOptionalCard(TableCard card)
+        {
+            _writer.Write(card != null);
+            if (card != null) WriteCard(card);
+        }
+
+        private void WriteCard(TableCard card)
+        {
+            _writer.Write((byte)Renumber(card.SeatId));
+            _writer.Write((byte)card.Zone);
+            _writer.Write(card.Count);
+            _writer.WriteList(card.CardIds, _writer.Write);
+            if (!card.IsFaceUp) return;
+            WriteFace(card);
+            _writer.Write(card.Stats);
+            _writer.WriteList(card.Notes, _writer.Write);
+            _writer.WriteList(card.Colors, c => _writer.Write((byte)c));
+            _writer.Write(card.IsTapped);
+            _writer.Write(card.IsCommander);
+        }
+
+        private void WriteFace(TableCard card)
+        {
+            var face = (card.Definition, card.ImageIndex, card.Name, card.TypeLine, card.Text, card.ManaCost);
+            var isKnown = _faces.TryGetValue(face, out var number);
+            if (!isKnown) _faces[face] = number = _faces.Count;
+            _writer.Write(number);
+            if (isKnown) return;
+            _writer.Write(card.Name);
+            _writer.Write(card.TypeLine);
+            _writer.Write(card.Text);
+            _writer.Write(card.ManaCost);
+            _writer.Write(card.Definition.Id);
+            _writer.Write(card.Definition.GetImageUris(card.ImageIndex)?.BestFullCard ?? "");
+            _writer.Write((byte)card.ImageIndex);
+        }
+
+        private void WriteSituation()
+        {
+            _writer.WriteOptional((int?)_game.Part);
+            _writer.Write(_game.IsOver);
+            _writer.Write(_game.Prompt);
+            WriteOptionalCard(_game.GetTopOfStack());
+            _writer.WriteList(_game.GameArrows.ToList(), arrow =>
+            {
+                _writer.Write((byte)arrow.Kind);
+                _writer.Write(arrow.FromCardId);
+                _writer.WriteOptional(arrow.ToCardId);
+                _writer.WriteOptional(arrow.ToPlayerId is int player ? Renumber(player) : (int?)null);
+            });
+            _writer.WriteList(_game.TakeSounds(), s => _writer.Write((byte)s));
+            _writer.WriteList(_game.TakeEvents(), WriteEvent);
+            _writer.WriteList(_game.Log.Skip(_logLines).ToList(), _writer.Write);
+            _logLines = _game.Log.Count;
+
+            _writer.Write(_game.IsWaitingForYou);
+            _writer.Write(_game.IsResponding);
+            var time = _game.ResponseSeconds - ResponseGrace;
+            _writer.Write(_game.ResponseLeft is float left ? Math.Max(0, left * _game.ResponseSeconds - ResponseGrace) : -1);
+            _writer.Write(time);
+            _writer.Write(_game.TurnTimeLeft ?? -1);
+            _writer.Write(_game.TimeOutsLeft);
+        }
+
+        private void WriteEvent(TableEvent happened)
+        {
+            _writer.Write((byte)happened.Kind);
+            _writer.Write((byte)Renumber(happened.PlayerId));
+            WriteOptionalCard(happened.Card);
+            WriteOptionalCard(happened.TargetCard);
+            _writer.WriteOptional(happened.TargetPlayerId is int player ? Renumber(player) : (int?)null);
+            _writer.Write((byte)happened.FromZone);
+            _writer.Write((byte)happened.ToZone);
+            _writer.Write(happened.Amount);
+            _writer.Write(happened.Text);
+            _writer.Write(happened.IsCombat);
+            _writer.Write(happened.IsRoutine);
+        }
+
+        // ---------------------------------------------------------------- What the guest can do
+
+        private void WriteOffers()
+        {
+            _writer.WriteOptional((int?)_game.YourDecision);
+            _writer.WriteOptional(_game.QuestionId);
+            // The texts of these depend on what is picked, so the guest's own computer works them out.
+            _writer.Write(_game.Combat == null ? _game.MainButton?.Text ?? "" : "");
+            _writer.Write(_game.Combat == null ? _game.SecondButton?.Text ?? "" : "");
+            var answers = _game.GetActions();
+            var plays = _game.GetAllPlays();
+            var mana = _game.GetAllManaActions();
+            _writer.Write(answers.Count);
+            _writer.Write(plays.Count);
+            Offers = answers.Concat(plays).Concat(mana).ToList();
+            _writer.WriteList(Offers, offer =>
+            {
+                _writer.Write(offer.Text);
+                _writer.WriteOptional(offer.CardId);
+                _writer.WriteOptional(offer.PlayerId is int player ? Renumber(player) : (int?)null);
+                _writer.Write(offer.IsQuiet);
+                _writer.Write(offer.IsAbility);
+            });
+            // Only questions can be about cards that are not on the table, such as those in the guest's library.
+            foreach (var answer in answers) WriteOptionalCard(_game.GetCard(answer));
+        }
+
+        private void WriteCombat()
+        {
+            var combat = _game.Combat;
+            _writer.Write(combat != null);
+            if (combat == null) return;
+            var picks = combat.Picks;
+            _writer.Write(picks.IsAttack);
+            _writer.WriteList(picks.Creatures.SelectMany(c => picks.GetPossibleTargets(c), (creature, target) => (creature, target)).ToList(), WritePair);
+            _writer.WriteList(picks.Start.Select(p => (p.Key, p.Value)).ToList(), WritePair);
+            _writer.WriteList(combat.Facts, fact =>
+            {
+                WriteTarget(fact.Target);
+                _writer.Write(fact.Name);
+                _writer.Write(fact.Note);
+                _writer.Write(fact.Damage);
+                _writer.Write(fact.IsYoursToBlock);
+                _writer.Write(fact.IsAttackingYou);
+            });
+            var you = _game.GetView().Seats[_seat];
+            var idle = you.FrontRow.Concat(you.BackRow).Select(c => (Id: c.CardIds[0], Reason: combat.ExplainWhyNot(c.CardIds[0]))).Where(c => c.Reason != null).ToList();
+            _writer.WriteList(idle, c =>
+            {
+                _writer.Write(c.Id);
+                _writer.Write(c.Reason);
+            });
+        }
+
+        private void WritePair((int CreatureId, GameTarget Target) pair)
+        {
+            _writer.Write(pair.CreatureId);
+            WriteTarget(pair.Target);
+        }
+
+        private void WriteTarget(GameTarget target) => WriteTarget(_writer, target.PlayerId is int player ? GameTarget.Player(Renumber(player)) : target);
+
+        internal static void WriteTarget(MessageWriter writer, GameTarget target)
+        {
+            writer.Write(target.PlayerId != null);
+            writer.Write(target.PlayerId ?? target.CardId ?? 0);
+        }
+
+        internal static GameTarget ReadTarget(MessageReader reader) => reader.ReadBoolean() ? GameTarget.Player(reader.ReadInt32()) : GameTarget.Card(reader.ReadInt32());
+    }
+}

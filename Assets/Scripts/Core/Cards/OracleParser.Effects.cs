@@ -184,7 +184,7 @@ namespace Commander.Core.Cards
         private Effect ParseEffect(string text)
         {
             text = text.Trim();
-            foreach (var passage in Passages.Concat(RarePassages))
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -260,7 +260,8 @@ namespace Commander.Core.Cards
                 var before = _scope.It;
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
-                // "Its power" after another creature was mentioned could be about either.
+                // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
+                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) _scope.It = before;
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 x = ParseExpression(where.Groups["what"].Value);
                 return x == null ? null : effect;
@@ -269,12 +270,12 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Condition1 = new Regex(@"^(?:then )?if (?<condition>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex Condition2 = new Regex(@"^(?<rest>.+) if (?<condition>[^,]+)$", Options);
-        private static readonly Regex Unless = new Regex(@"^(?<rest>.+) unless (?<who>its controller|that player|they|you) pays? (?<cost>[^,]+)$", Options);
+        private static readonly Regex Unless = new Regex(@"^(?<rest>.+) unless (?<who>its controller|that creature's controller|that player|target opponent|they|you) pays? (?<cost>[^,]+)$", Options);
         private static readonly Regex UnlessOther = new Regex(@"^(?<rest>.+) unless you (?<cost>(?:sacrifice|discard|return|exile|tap) [^,]+)$", Options);
         private static readonly Regex ForEach = new Regex(@"^(?:for each (?<noun>[^,]+), (?<rest>.+)|(?<rest>.+) for each (?<noun>[^,]+?)(?<tail> until end of turn)?)$", Options);
         private static readonly Regex May = new Regex(@"^(?<who>.+?) may (?<rest>.+)$", Options);
         private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
-            @"that (?:creature|permanent|spell|land)'s controller|defending player|the player|that opponent) (?<rest>[a-z]+(?: .+)?)$", Options);
+            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent) (?<rest>[a-z]+(?: .+)?)$", Options);
 
         /// <summary>A sentence or a part of one. Longer ones are taken apart until every part is known.</summary>
         private Effect ParseClause(string text)
@@ -306,6 +307,8 @@ namespace Commander.Core.Cards
                 var cost = rest == null ? null : ParseCost(match.Groups["cost"].Value);
                 return cost == null ? null : new UnlessPays(PlayerSet.You, cost, rest);
             }) is Effect other) return other;
+
+            if (Try(() => ParseMoreClause(text)) is Effect more) return more;
 
             if (Regex.IsMatch(text, "^you may play the exiled card without paying its mana cost$", Options))
                 return _isSpell ? null : new CastNow(CardSet.ExiledWithSource) { IncludesLands = true };
@@ -416,14 +419,14 @@ namespace Commander.Core.Cards
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text);
             _who = before;
             return effect;
         }
@@ -486,6 +489,8 @@ namespace Commander.Core.Cards
                 var count = isOther ? 1 : p.ParseNumber(m.Groups["n"].Value);
                 // Nothing keeps track of what was sacrificed, so "that creature" would be understood wrongly.
                 p._scope.Mention(null);
+                var isOne = isOther || Regex.IsMatch(m.Groups["n"].Value, "^(?:an?|one)$", Options);
+                if (isOne && p.IsYou && p._scope.Sacrificed == null) p._scope.Sacrificed = p._scope.Mention(CardSet.Sacrificed);
                 return filter == null || count == null ? null : new Sacrifice(p._who, count, filter);
             }),
             new Rule("look at the top (?<n>#) cards of your library, then put them back in any order", (p, m) => p.IsYou ? p.With(m, n => new ArrangeTop(n)) : null),
@@ -591,7 +596,7 @@ namespace Commander.Core.Cards
             if (ParseTokenCopy(text) is Effect copy) return copy;
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
-            foreach (Match split in Regex.Matches(text, " (?<how>or|and) (?=an? |one |two |three )", Options))
+            foreach (Match split in Regex.Matches(text, ",? (?<how>or|and) (?=an? |one |two |three |four |X |that many |\\d)", Options))
             {
                 if (text.Take(split.Index).Count(c => c == '"') % 2 != 0) continue;
                 var both = Try(() =>
@@ -644,8 +649,10 @@ namespace Commander.Core.Cards
                 return artifact == null ? null : new Func<EffectContext, CardDefinition>(_ => artifact);
             }
 
+            if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
             var quoted = Regex.Match(what, "^(?<rest>[^\"]+?) (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;
+            what = Regex.Replace(what, "(?<= named [^\"]*)~", _name);
             var named = Regex.Match(what, @"^(?<rest>.+?) named (?<name>[A-Z][A-Za-z', \-]*?)(?<with> with .+)?$", RegexOptions.CultureInvariant);
             if (named.Success) what = named.Groups["rest"].Value + named.Groups["with"].Value;
             var isLegendary = what.StartsWith("legendary ", StringComparison.Ordinal);
@@ -653,7 +660,8 @@ namespace Commander.Core.Cards
 
             var token = TokenText.Match(what);
             if (!token.Success) return null;
-            var keywords = token.Groups["keywords"].Success ? ParseKeywords(token.Groups["keywords"].Value) : new string[0];
+            // Abilities such as prowess are no plain keywords, but the token understands them itself. Behaves makes sure of that.
+            var keywords = token.Groups["keywords"].Success ? ParseKeywords(token.Groups["keywords"].Value) ?? Regex.Split(token.Groups["keywords"].Value, ",? and |, ").ToArray() : new string[0];
             if (keywords == null) return null;
             var types = token.Groups["types"].Value.Trim().Split(' ');
             var subtypes = string.Join(" ", types.Where(t => t.Length > 0 && char.IsUpper(t[0])));
@@ -876,6 +884,7 @@ namespace Commander.Core.Cards
         {
             to = to.Trim();
             var target = _scope.Targets.Count;
+            if (ParseMoreDamage(amount, to) is Effect more) return more;
             switch (to.ToLowerInvariant())
             {
                 case "any target":

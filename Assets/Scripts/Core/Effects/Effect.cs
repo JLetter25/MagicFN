@@ -78,11 +78,15 @@ namespace Commander.Core.Effects
         /// <summary>Who decides. Usually the controller.</summary>
         public PlayerSet Who { get; internal set; } = PlayerSet.You;
 
+        /// <summary>For "Do this only once each turn."</summary>
+        internal bool IsOncePerTurn { get; set; }
+
         /// <summary>What it costs to say yes, or null.</summary>
         public Cost Cost { get; internal set; }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            if (IsOncePerTurn && context.Source.WasUsedThisTurn(this)) yield break;
             var question = _question.Replace("~", context.Source.Name);
             foreach (var player in Who.Find(context))
             {
@@ -99,6 +103,7 @@ namespace Commander.Core.Effects
                     yield return ask;
                     if (!ask.IsYes) continue;
                 }
+                if (IsOncePerTurn) context.Source.UseOncePerTurn(this);
                 context.DecidingPlayerId = player.PlayerId;
                 foreach (var request in _effect.Run(context)) yield return request;
             }

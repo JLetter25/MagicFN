@@ -222,7 +222,7 @@ namespace Commander.Core.Effects
             if (SelectsCards) context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
-                var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).Select(c => c.InstanceId).ToList();
+                var cards = player.Library.Take(context.Game.FindMillCount(player.PlayerId, _count.Evaluate(context))).Select(c => c.InstanceId).ToList();
                 context.Game.MoveCards(cards, ZoneType.Graveyard);
                 if (SelectsCards) context.Selected.AddRange(cards);
             }

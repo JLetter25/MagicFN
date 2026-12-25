@@ -172,3 +172,6 @@ LightingData.asset     binary
 
 # The fonts of the interface are small, and must also arrive on computers without Git LFS.
 Assets/Scripts/Client/Resources/Fonts/*.ttf !filter !diff !merge binary
+
+# The icon of the app, for the same reason.
+Assets/Icon/*.png !filter !diff !merge binary

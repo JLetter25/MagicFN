@@ -342,7 +342,7 @@ namespace Commander.Core.Engine
 
             void AddGoodBlocks()
             {
-                foreach (var attacker in attackers.Where(a => IsUnblocked(a) && !a.HasKeyword(Keyword.Menace)))
+                foreach (var attacker in attackers.Where(a => IsUnblocked(a) && !a.HasKeyword(Keyword.Menace) && !a.HasKeyword(Keyword.NeedsThreeBlockers)))
                 {
                     var blocker = FindGoodBlocker(attacker, FreeBlockers(attacker).ToList());
                     if (blocker != null) blocks.Add(new BlockDeclaration(blocker.InstanceId, attacker.InstanceId));
@@ -358,9 +358,10 @@ namespace Commander.Core.Engine
                 {
                     if (!IsDeadly()) break;
                     var free = FreeBlockers(attacker).ToList();
-                    if (attacker.HasKeyword(Keyword.Menace))
+                    var needed = attacker.HasKeyword(Keyword.NeedsThreeBlockers) ? 3 : attacker.HasKeyword(Keyword.Menace) ? 2 : 1;
+                    if (needed > 1)
                     {
-                        if (free.Count > 1) blocks.AddRange(free.Take(2).Select(b => new BlockDeclaration(b.InstanceId, attacker.InstanceId)));
+                        if (free.Count >= needed) blocks.AddRange(free.Take(needed).Select(b => new BlockDeclaration(b.InstanceId, attacker.InstanceId)));
                     }
                     else if ((FindGoodBlocker(attacker, free) ?? free.FirstOrDefault()) is CardInstance blocker)
                     {

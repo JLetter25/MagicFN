@@ -53,6 +53,7 @@ namespace Commander.Core.Cards
                 ? (face.Name, face.ManaCost, face.TypeLine, face.OracleText)
                 : (card.Name, card.ManaCost, card.TypeLine, card.OracleText);
 
+            if (card.Layout == Designations.Layout) return Designations.CreateBehavior(card.Name);
             var behavior = Create(name);
             if (behavior != null)
             {

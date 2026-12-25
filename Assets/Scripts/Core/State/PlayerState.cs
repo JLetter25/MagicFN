@@ -30,6 +30,31 @@ namespace Commander.Core.State
 
         public int Life { get; internal set; } = StartingLife;
         public int PoisonCounters { get; internal set; }
+
+        private readonly Dictionary<string, int> _counters = new Dictionary<string, int>();
+
+        /// <summary>Energy, experience and other counters that players have, except for poison.</summary>
+        public IReadOnlyDictionary<string, int> Counters => _counters;
+
+        internal int GetCounters(string type) => _counters.TryGetValue(type, out var count) ? count : 0;
+
+        internal void ChangeCounters(string type, int amount) => _counters[type] = Math.Max(0, GetCounters(type) + amount);
+
+        /// <summary>For ascend: true for the rest of the game once this player has controlled ten permanents.</summary>
+        public bool HasCitysBlessing { get; internal set; }
+
+        /// <summary>For "start your engines!": from 1 to 4, or 0 for none.</summary>
+        public int Speed { get; internal set; }
+
+        /// <summary>How often the Ring has tempted this player.</summary>
+        public int TimesTempted { get; internal set; }
+
+        internal (int CardId, int ZoneChanges)? RingBearerChoice { get; set; }
+
+        /// <summary>The creature that carries the Ring, or null.</summary>
+        public CardInstance RingBearer => RingBearerChoice is (int CardId, int ZoneChanges) choice && Game.TryGetCard(choice.CardId, out var card) &&
+            card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == choice.ZoneChanges && card.ControllerId == PlayerId ? card : null;
+
         public int LandsPlayedThisTurn { get; internal set; }
 
         /// <summary>Counts the current one, if it is this player's.</summary>
@@ -50,6 +75,9 @@ namespace Commander.Core.State
 
         /// <summary>For "You have no maximum hand size."</summary>
         public bool HasNoMaximumHandSize => HasNoMaximumHandSizeForever || Game.FindStatics(this, s => s.RemovesMaximumHandSize).Any() || Game.FindStatics(s => s.RemovesMaximumHandSize && s.IsForEveryone).Any();
+
+        /// <summary>Seven, unless something changes it.</summary>
+        public int HandSizeLimit => Math.Max(0, MaximumHandSize + Game.FindStatics(s => s.MaximumHandSize != 0).Where(s => Cards.RuleChange.IsAbout(s.Ability.HandSizeOf, s.ControllerId, PlayerId)).Sum(s => s.Ability.MaximumHandSize));
 
         /// <summary>For "for the rest of the game".</summary>
         internal bool HasNoMaximumHandSizeForever { get; set; }

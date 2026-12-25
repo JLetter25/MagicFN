@@ -2,8 +2,8 @@
 
 [![Tests](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml/badge.svg)](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml)
 
-A desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play against one to three
-simple bots. The game enforces the rules and carries out the cards, so nobody moves cards by hand. Decks come from
+A desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play with friends on
+other computers, against simple bots, or both. The game enforces the rules and carries out the cards, so nobody moves cards by hand. Decks come from
 [Archidekt](https://archidekt.com), and card data and images from [Scryfall](https://scryfall.com).
 
 **It is an early version (0.x).** You can play a game from start to finish, but many cards only work in part or not at
@@ -21,7 +21,7 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | Settings | The rules of a match, such as mulligans, a turn timer, commander damage and poison, and your own volume, picture and time to respond. |
 | Sound | Simple sounds and music that the game works out itself. |
 | Cards | **Partly.** See below. |
-| Online play | Not built. |
+| Online play | **New.** Host a game for up to three friends, or join one with a code. A lost connection can come back. See below for its limits. |
 
 ### Cards
 
@@ -36,14 +36,15 @@ Full means that the game understood the text. It does not mean that somebody tes
 The main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
 **Coverage** button on the rules test screen described below. It is always up to date.
 
-Of the 1,050 most played Commander cards, 971 were Full on December 25, 2026. Among the things that do not work yet are morph
-and other face-down creatures, choosing a card name as a card enters, energy, the monarch, dungeons, dice and coins, player
-Curses, multikicker, bestow, ninjutsu, madness, suspend and foretell.
+Of the 1,050 most played Commander cards, 984 were Full on December 25, 2026. Among the things that do not work yet are morph
+and other face-down creatures, choosing a card name as a card enters, dungeons, coins and most dice, player Curses,
+multikicker, bestow, madness and dredge.
 [CLAUDE.md](CLAUDE.md) has the detailed list, the other known gaps and the roadmap.
 
 ## Play it
 
-There is no finished app to download. The game runs inside the Unity editor.
+There is no finished app to download. The game runs inside the Unity editor, which can also
+[make an app](#make-an-app-for-friends) for people who do not have Unity.
 
 1. Install Unity **6000.7.1f1** through Unity Hub.
 2. Clone the repository, and add its folder to Unity Hub as a project.
@@ -61,6 +62,40 @@ The side panel tells what everybody did since your last turn. Point at a line to
 
 Bots play ready-made decks unless you give them another deck. There are eight, each with a style of its own. The first game needs a connection to download cards.
 
+### Play with friends
+
+Everybody needs the same version of the game.
+
+1. One of you selects **Play Online** in the main menu, enters a name and selects **Host Online**.
+2. The host sends the code at the top of the menu to the others. They select **Play Online** too, enter it and select **Join**.
+3. Everybody opens a deck and selects **Play This Deck**. The host sets the number of bots and the match settings, and starts.
+
+**Host on This Network** connects computers in the same home directly. There the code is an address such as `192.168.1.20`.
+
+When somebody loses the connection, the game waits for up to a minute, and then a bot plays for them until they are back. The
+host's computer runs the game, so the game ends when the host leaves. That computer also knows all cards, so play with people
+you trust. A direct connection is not encrypted. There is no chat.
+
+**For your own copy of the project:** Host Online needs a Unity project that is linked under Edit > Project Settings >
+Services, with Relay turned on for it at [cloud.unity.com](https://cloud.unity.com).
+
+### Make an app for friends
+
+1. In Unity, select **MagicFN > Build App for Friends** in the menu at the top. The first time takes a while.
+2. The folder `Builds` opens, with a zip file for Mac and one for Windows. Send your friend the one they need.
+
+The Windows one is only made when **Windows Build Support (Mono)** is installed: Unity Hub > Installs > Add modules.
+
+The app is not signed by a developer known to Apple or Microsoft, so your friend gets a warning the first time. `Read me first.txt`
+in the zip file says what to do:
+
+- **Mac:** open the app once, then go to System Settings > Privacy & Security and select Open Anyway.
+- **Windows:** extract the zip file, open `MagicFN.exe`, then select More info and Run anyway. With Smart App Control on,
+  Windows does not allow it at all.
+
+Think before you share it widely. The [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy) of Wizards of
+the Coast does not allow their cards and pictures in other games, not even in free ones.
+
 ### The test screens
 
 `Assets/Scenes/SampleScene.unity` opens the deck import screen, for trying out decks and rules. **Play Game** there opens
@@ -75,6 +110,13 @@ Without Unity, using the [.NET 10 SDK](https://dotnet.microsoft.com/download):
 dotnet test DotNet/Commander.Tests
 ```
 
+Complete online games between separate programs, one of which crashes and one of which has a bad connection, take about two
+minutes:
+
+```
+dotnet run --project DotNet/Commander.NetPlay
+```
+
 In Unity, open Window > General > Test Runner and run the Edit Mode tests. They are the same tests.
 
 They cover the rules, the cards, the deck and card downloads, and the logic of the table and the menu. The parts that draw
@@ -82,6 +124,22 @@ the screens have no tests, so changes there have to be tried in Unity.
 
 GitHub runs the tests on every pull request and every push to `main`. It does not run them for commits pushed straight to
 another branch, unless that branch has an open pull request.
+
+## Measure cards and play test games
+
+`DotNet/Commander.Tools` is a small program for checking many cards and games at once. It needs the .NET 10 SDK, and the first
+run downloads the most played Commander cards from Scryfall.
+
+```
+cd DotNet/Commander.Tools
+dotnet run -c Release -- coverage 1050 2000 3500      how many of the most played cards are Full
+dotnet run -c Release -- lines 3500 lines.txt         every line of those cards that does nothing yet
+dotnet run -c Release -- play 40 1                    40 games with random legal moves, starting with seed 1
+dotnet run -c Release -- bots 40 1                    40 games of the bots with their own decks
+```
+
+The games are checked after every action, and the same seed gives the same game again. `play 40 1 3500 names.txt` makes half
+of each deck out of the cards in a list, which is how new cards are tried out.
 
 ## Versions of the tools
 
@@ -101,6 +159,8 @@ harmless error about `Assets/TutorialInfo/Icons/URP.png`.
 | `Assets/Scripts/Core` | The rules engine, the card text parser and the bots. No Unity code. |
 | `Assets/Scripts/Services` | Archidekt and Scryfall, with disk caches. No Unity code. |
 | `Assets/Scripts/Table3D` | The card table and the main menu. The logic is in `Model`, which has no Unity code. |
+| `Assets/Scripts/Network` | Online games: the host, the guests, and direct connections. No Unity code. |
+| `Assets/Scripts/Relay` | The connection through Unity's relay servers. |
 | `Assets/Scripts/Client` | The two test screens, and the deck view they share with the menu. |
 | `Assets/Scripts/Tests` | The tests. |
 | `DotNet` | Project files that build and test the code above without Unity. |

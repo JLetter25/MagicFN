@@ -12,7 +12,7 @@ namespace Commander.Table3D
     /// </remarks>
     public sealed class TableCard
     {
-        private TableCard(int seatId, ZoneType zone, int count, IReadOnlyList<int> cardIds)
+        internal TableCard(int seatId, ZoneType zone, int count, IReadOnlyList<int> cardIds)
         {
             SeatId = seatId;
             Zone = zone;
@@ -30,25 +30,25 @@ namespace Commander.Table3D
         public IReadOnlyList<int> CardIds { get; }
         public bool IsFaceUp => CardIds.Count > 0;
 
-        public string Name { get; private set; } = "";
-        public string TypeLine { get; private set; } = "";
-        public string Text { get; private set; } = "";
-        public string ManaCost { get; private set; } = "";
+        public string Name { get; internal set; } = "";
+        public string TypeLine { get; internal set; } = "";
+        public string Text { get; internal set; } = "";
+        public string ManaCost { get; internal set; } = "";
 
         /// <summary>Power and toughness, loyalty or defense, or nothing.</summary>
-        public string Stats { get; private set; } = "";
+        public string Stats { get; internal set; } = "";
 
         /// <summary>What is special about it now, such as "summoning sick" or "2 damage".</summary>
-        public IReadOnlyList<string> Notes { get; private set; } = Array.Empty<string>();
+        public IReadOnlyList<string> Notes { get; internal set; } = Array.Empty<string>();
 
         /// <summary>For lands, the colors of mana they make.</summary>
-        public IReadOnlyCollection<ManaType> Colors { get; private set; } = Array.Empty<ManaType>();
-        public bool IsTapped { get; private set; }
-        public bool IsCommander { get; private set; }
+        public IReadOnlyCollection<ManaType> Colors { get; internal set; } = Array.Empty<ManaType>();
+        public bool IsTapped { get; internal set; }
+        public bool IsCommander { get; internal set; }
 
         /// <summary>For finding the card's image. Null when face down.</summary>
-        public CardDefinition Definition { get; private set; }
-        public int ImageIndex { get; private set; }
+        public CardDefinition Definition { get; internal set; }
+        public int ImageIndex { get; internal set; }
 
         internal static TableCard FaceDown(int seatId, ZoneType zone, int count = 1) =>
             new TableCard(seatId, zone, count, Array.Empty<int>());
@@ -84,6 +84,12 @@ namespace Commander.Table3D
     /// <summary>What everyone can see of one player, and their hand if it is open.</summary>
     public sealed class SeatView
     {
+        /// <summary>For a view that comes from another computer.</summary>
+        internal SeatView(int playerId)
+        {
+            PlayerId = playerId;
+        }
+
         internal SeatView(GameState state, PlayerState player, int viewerId)
         {
             var isHandOpen = player.PlayerId == viewerId;
@@ -115,28 +121,28 @@ namespace Commander.Table3D
         }
 
         public int PlayerId { get; }
-        public string Name { get; }
-        public int Life { get; }
-        public bool HasLost { get; }
-        public bool IsActive { get; }
-        public bool IsDeciding { get; }
+        public string Name { get; internal set; }
+        public int Life { get; internal set; }
+        public bool HasLost { get; internal set; }
+        public bool IsActive { get; internal set; }
+        public bool IsDeciding { get; internal set; }
 
         /// <summary>The number of cards in the hand and library, and any mana, poison, commander damage and tax.</summary>
-        public string Details { get; }
+        public string Details { get; internal set; }
 
-        public IReadOnlyList<TableCard> CommandZone { get; }
-        public IReadOnlyList<TableCard> Hand { get; }
+        public IReadOnlyList<TableCard> CommandZone { get; internal set; }
+        public IReadOnlyList<TableCard> Hand { get; internal set; }
 
         /// <summary>The battlefield without the back row. Auras and Equipment follow what they are attached to.</summary>
-        public IReadOnlyList<TableCard> FrontRow { get; }
+        public IReadOnlyList<TableCard> FrontRow { get; internal set; }
 
         /// <summary>Lands, and artifacts and the like that make mana.</summary>
-        public IReadOnlyList<TableCard> BackRow { get; }
+        public IReadOnlyList<TableCard> BackRow { get; internal set; }
 
         /// <summary>These are piles, and null when empty.</summary>
-        public TableCard Library { get; }
-        public TableCard Graveyard { get; }
-        public TableCard Exile { get; }
+        public TableCard Library { get; internal set; }
+        public TableCard Graveyard { get; internal set; }
+        public TableCard Exile { get; internal set; }
 
         private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int viewerId)
         {
@@ -198,6 +204,14 @@ namespace Commander.Table3D
     /// <summary>The whole table as one player may see it.</summary>
     public sealed class TableView
     {
+        /// <summary>For a view that comes from another computer.</summary>
+        internal TableView(IReadOnlyList<SeatView> seats, IReadOnlyList<TableCard> stack, IReadOnlyList<TableStackItem> stackItems)
+        {
+            Seats = seats;
+            Stack = stack;
+            StackItems = stackItems;
+        }
+
         /// <param name="state">The game.</param>
         /// <param name="viewerId">Who looks at it. Only their hand is open.</param>
         public TableView(GameState state, int viewerId)

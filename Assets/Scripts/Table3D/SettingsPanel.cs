@@ -42,6 +42,7 @@ namespace Commander.Table3D
         private readonly ScrollView _rows;
         private bool _isMatchShown = true;
         private bool _isGameRunning;
+        private bool _isGuest;
 
         /// <param name="setup">Has the settings of the next match.</param>
         /// <param name="local">What only concerns you.</param>
@@ -76,8 +77,10 @@ namespace Commander.Table3D
         public bool IsOpen => style.display == DisplayStyle.Flex;
 
         /// <param name="isGameRunning">True when the match settings come too late for the game at the table.</param>
-        public void Open(bool isGameRunning)
+        /// <param name="isGuest">True when somebody else decides about the match.</param>
+        public void Open(bool isGameRunning, bool isGuest)
         {
+            _isGuest = isGuest;
             _isGameRunning = isGameRunning;
             style.display = DisplayStyle.Flex;
             // At the table, the match can no longer be changed.
@@ -95,7 +98,7 @@ namespace Commander.Table3D
             _isMatchShown = isMatch;
             _matchTab.EnableInClassList("choice--on", isMatch);
             _localTab.EnableInClassList("choice--on", !isMatch);
-            _note.text = isMatch ? _isGameRunning ? "These count from the next game." : "The rules of the next game." : "Only for you, and right away.";
+            _note.text = isMatch ? _isGuest ? "Your own rules count when you host or play alone. In this game the host's rules count." : _isGameRunning ? "These count from the next game." : "The rules of the next game." : "Only for you, and right away.";
             Rebuild();
         }
 
@@ -145,7 +148,7 @@ namespace Commander.Table3D
         private void BuildLocal()
         {
             AddChoices("Time to respond", ResponseTimes, () => _local.ResponseSeconds, value => ChangeLocal(() => _local.ResponseSeconds = value),
-                "How long your cards glow when you can answer a bot.");
+                "How long your cards glow when you can answer somebody else.");
             AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),
                 "How cards move. The game waits until they have arrived.");
             AddSlider("Volume", 0, 100, _local.Volume, value => ChangeLocal(() => _local.Volume = value));

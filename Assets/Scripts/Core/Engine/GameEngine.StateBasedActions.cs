@@ -16,6 +16,7 @@ namespace Commander.Core.Engine
         private bool RunStateBasedActions()
         {
             var rounds = 0;
+            UpdateDesignations();
             UpdateControl();
             RemoveNoncreaturesFromCombat();
             while (ApplyStateBasedActions())
@@ -24,6 +25,7 @@ namespace Commander.Core.Engine
                 LoopGuard.Check(nameof(GameLimits.StateBasedActionRounds), ++rounds, _guard.Limits.StateBasedActionRounds, DescribeSituation);
                 UpdateControl();
                 RemoveNoncreaturesFromCombat();
+                UpdateDesignations();
             }
             return !AskStateBasedChoice();
         }
@@ -40,6 +42,10 @@ namespace Commander.Core.Engine
             {
                 leaving.AddRange(permanents.Where(c => c != newestWorld && c.Effective.HasType("World") && leaving.All(l => l.Card != c))
                     .Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.WorldRule)));
+            }
+            foreach (var roles in permanents.Where(c => c.AttachedToId != null && c.Effective.HasType("Role")).GroupBy(c => (c.AttachedToId, c.ControllerId)).Where(g => g.Count() > 1))
+            {
+                leaving.AddRange(roles.OrderByDescending(c => c.Timestamp).Skip(1).Where(c => leaving.All(l => l.Card != c)).Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.IllegalAura)));
             }
             // Deathtouch only matters for damage since the last check.
             foreach (var card in permanents) card.HasDeathtouchDamage = false;
@@ -205,6 +211,7 @@ namespace Commander.Core.Engine
             }
             State.Touch();
             foreach (var (player, _) in losers) RemoveFromGame(player);
+            PassOnMonarchy();
 
             // Nobody is left to finish what one of them was doing.
             if (_process != null && State.GetPlayer(_processOwnerId).HasLost)

@@ -56,12 +56,13 @@ namespace Commander.Core.State
             foreach (var card in permanents) AddGrantedKeywords(card);
             Apply(Layer.Types, effects, c => c.ChangesTypes, (card, change, context) => card.ChangeTypes(change, context?.Source.ChosenType));
             Apply(Layer.Colors, effects, c => c.SetColors != null, (card, change, _) => card.SetColors(change.SetColors));
-            Apply(Layer.Abilities, effects, c => c.RemovesAbilities || c.Keywords.Count > 0 || c.RemoveKeywords.Count > 0 || c.Abilities != null, (card, change, _) =>
+            Apply(Layer.Abilities, effects, c => c.RemovesAbilities || c.Keywords.Count > 0 || c.RemoveKeywords.Count > 0 || c.Abilities != null || c.Goads, (card, change, context) =>
             {
                 if (change.RemovesAbilities) card.RemoveAbilities();
                 foreach (var keyword in change.RemoveKeywords) card.RemoveKeyword(keyword, change.RemovesForGood);
                 foreach (var keyword in change.Keywords) card.AddKeyword(keyword);
                 if (change.Abilities != null) card.AddAbilities(change.Abilities);
+                if (change.Goads && context != null) card.AddKeyword(Keyword.GoadedBy + context.ControllerId);
             });
 
             foreach (var card in permanents) DefineStats(card, state);

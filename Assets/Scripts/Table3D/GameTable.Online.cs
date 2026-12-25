@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+using Commander.Core.Models;
+using Commander.Network;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Commander.Table3D
+{
+    // Games with friends on other computers. An online game goes on while you look at the menu or the settings, because the
+    // others are still there.
+    public sealed partial class GameTable
+    {
+        private OnlinePlay _online;
+        private OnlinePanel _onlinePanel;
+
+        /// <summary>The online game that was shown last.</summary>
+        private Table _onlineGame;
+        private bool _wasOnline;
+        private bool _ranInBackground;
+
+        private bool IsOnlineGame => _game != null && _game == _onlineGame;
+
+        /// <summary>There is something to go back to at the table.</summary>
+        private bool CanContinue => _game != null && (!_game.IsOver || (IsOnlineGame && _online.IsGameRunning));
+
+        private void LoadOnline() => _online = new OnlinePlay(_setup, Application.version, FindCards);
+
+        private void UnloadOnline()
+        {
+            _online?.Dispose();
+            _online = null;
+            _onlineGame = null;
+            _onlinePanel = null;
+            StayAwake(false);
+        }
+
+        private void AddOnlinePanel(VisualElement root)
+        {
+            _onlinePanel = new OnlinePanel(_online, () => _local.ResponseSeconds);
+            root.Add(_onlinePanel);
+        }
+
+        private async Task<IReadOnlyDictionary<string, CardDefinition>> FindCards(DeckList deck, CancellationToken token) =>
+            (await _services.Scryfall.ResolveAsync(deck.AllEntries, null, token)).Cards;
+
+        /// <summary>Without this, the others would lose the connection as soon as you look at another window.</summary>
+        private void StayAwake(bool isOnline)
+        {
+            if (isOnline == _wasOnline) return;
+            _wasOnline = isOnline;
+            if (isOnline) _ranInBackground = Application.runInBackground;
+            Application.runInBackground = isOnline || _ranInBackground;
+        }
+
+        private void TickOnline(float seconds)
+        {
+            // Your own view waits until the cards have arrived. Nobody else has to wait for that, or for your settings.
+            var isWatching = _isAtTable && !_settings.IsOpen && _motion.IsBusy;
+            var isChanged = _online.Tick(seconds, isWatching ? 0 : seconds);
+            StayAwake(_online.IsOn);
+            while (_online.TakeNotice() is string notice)
+            {
+                SetStatus(notice);
+                _menu.Tell(notice);
+            }
+            if (!isChanged) return;
+
+            _needsRefresh = true;
+            var game = _online.Table;
+            if (game != null && game != _onlineGame) ShowOnlineGame(game, "");
+            else if (game == null && _onlineGame != null) EndOnlineGame();
+            else if (!_online.IsOn && _online.Problem != null && !_isAtTable) _onlinePanel.Open();
+            _onlinePanel.ShowState();
+            if (!_isAtTable) _menu.ShowSetup();
+        }
+
+        private void ShowOnlineGame(Table game, string note)
+        {
+            _onlineGame = game;
+            _onlinePanel.Close();
+            ShowGame(game, $"Newest first. You are {game.GetView().Seats[TableGame.You].Name}.", note);
+        }
+
+        /// <summary>The connection is over for good. The end of a game can still be looked at.</summary>
+        private void EndOnlineGame()
+        {
+            var wasShown = IsOnlineGame;
+            _onlineGame = null;
+            if (!wasShown) return;
+            if (_isAtTable && _game.IsOver)
+            {
+                SetStatus(_online.Problem ?? "");
+                return;
+            }
+            _game = null;
+            if (_isAtTable) OpenMenu();
+            if (_online.Problem != null) _onlinePanel.Open();
+        }
+
+        private bool StartOnlineGame(IReadOnlyDictionary<string, CardDefinition> practiceCards, string note)
+        {
+            if (!_online.StartGame(fixedSeed != 0 ? fixedSeed : CreateSecretSeed(), practiceCards, CreatePace())) return false;
+            ShowOnlineGame(_online.Table, note);
+            return true;
+        }
+
+        /// <summary>Whoever knows the seed knows everybody's cards, so it is not shown either.</summary>
+        private static int CreateSecretSeed()
+        {
+            var bytes = new byte[4];
+            using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
+            return BitConverter.ToInt32(bytes, 0);
+        }
+    }
+}

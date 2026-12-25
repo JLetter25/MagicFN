@@ -58,6 +58,12 @@ namespace Commander.Core.Cards
         public int ReturnCount { get; internal set; }
         public CardFilter Return { get; internal set; }
 
+        /// <summary>How many energy counters it takes.</summary>
+        internal int Energy { get; set; }
+
+        /// <summary>For "pay X {E}".</summary>
+        internal bool IsEnergyX { get; set; }
+
         /// <summary>For "discard your hand".</summary>
         public bool DiscardsHand { get; internal set; }
 
@@ -92,7 +98,7 @@ namespace Commander.Core.Cards
 
         public static Cost OfMana(string mana) => new Cost { Mana = ManaCost.Parse(mana) };
 
-        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || RemovesCounterX || Mana?.XCount > 0;
+        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || RemovesCounterX || IsEnergyX || Mana?.XCount > 0;
 
         /// <summary>How many cards have to be picked for one part of the cost.</summary>
         internal int GetCount(CostKind kind, int x)
@@ -116,6 +122,8 @@ namespace Commander.Core.Cards
                 if (IsLoyalty) parts.Add(IsLoyaltyX ? "-X" : Loyalty >= 0 ? "+" + Loyalty : Loyalty.ToString());
                 if (Mana != null) parts.Add(Mana.Text);
                 if (TapsSource) parts.Add("{T}");
+                if (Energy > 0) parts.Add($"{Energy} energy");
+                if (IsEnergyX) parts.Add("X energy");
                 if (Life > 0) parts.Add($"{Life} life");
                 if (IsLifeX) parts.Add("X life");
                 if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);

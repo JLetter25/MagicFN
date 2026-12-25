@@ -78,13 +78,14 @@ namespace Commander.Core.State
     /// <summary>One unit of mana together with what the rules still need to know about where it came from.</summary>
     public readonly struct ManaUnit
     {
-        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false)
+        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false, bool isForCombat = false)
         {
             Type = type;
             IsSnow = isSnow;
             Restriction = restriction;
             IsHelp = false;
             IsKept = isKept;
+            IsForCombat = isForCombat;
         }
 
         /// <summary>For convoke, improvise and delve. Colorless help only pays for generic mana.</summary>
@@ -105,11 +106,14 @@ namespace Commander.Core.State
         /// <summary>For "Until end of turn, you don't lose this mana as steps and phases end."</summary>
         internal bool IsKept { get; }
 
+        /// <summary>For firebending: "This mana lasts until end of combat."</summary>
+        internal bool IsForCombat { get; }
+
         /// <summary>For delve and improvise, which only pay for generic mana.</summary>
         internal bool IsOnlyGeneric => IsHelp && Type == ManaType.C;
 
         internal bool IsSameAs(ManaUnit other) =>
-            IsHelp == other.IsHelp && IsOnlyGeneric == other.IsOnlyGeneric && Type == other.Type && IsSnow == other.IsSnow && IsKept == other.IsKept && Restriction?.Text == other.Restriction?.Text;
+            IsHelp == other.IsHelp && IsOnlyGeneric == other.IsOnlyGeneric && Type == other.Type && IsSnow == other.IsSnow && IsKept == other.IsKept && IsForCombat == other.IsForCombat && Restriction?.Text == other.Restriction?.Text;
     }
 
     /// <summary>A player's unspent mana.</summary>
@@ -126,7 +130,7 @@ namespace Commander.Core.State
         internal void Clear() => _units.Clear();
 
         /// <summary>Mana is lost as each step ends, unless an effect keeps it until the turn does.</summary>
-        internal void EndStep(bool isEndOfTurn) => _units.RemoveAll(u => isEndOfTurn || !u.IsKept);
+        internal void EndStep(bool isEndOfTurn, bool isEndOfCombat) => _units.RemoveAll(u => isEndOfTurn || !(u.IsKept || (u.IsForCombat && !isEndOfCombat)));
 
         internal void Spend(IEnumerable<ManaUnit> mana)
         {

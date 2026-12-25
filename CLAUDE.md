@@ -1,7 +1,7 @@
 # MagicFN
 
-A Unity game for playing the Commander format of Magic: The Gathering with 2 to 4 players. One person plays against basic
-bots. It is meant to become an online game, but there is no online play yet. Unity version: **6000.7.1f1**. The language
+A Unity game for playing the Commander format of Magic: The Gathering with 2 to 4 players. You play against basic
+bots, with friends on other computers, or both. Unity version: **6000.7.1f1**. The language
 is C# 9.
 
 `README.md` says what works and how to run it, and `CHANGELOG.md` what each version contains and how versions are numbered.
@@ -13,8 +13,8 @@ A desktop client for Commander only, automated like MTG Arena or YGO Omega: the 
 the cards. It is **not** a manual tabletop where players move cards themselves. Decks come from Archidekt links, and card
 data and images from Scryfall.
 
-Later, people play each other online, each at their own screen. It is **not** a game for several people at one screen.
-Until then there are bots to test against. They only have to play simply, not well.
+People play each other online, each at their own screen. It is **not** a game for several people at one screen.
+Bots take the free places, and are there to test against. They only have to play simply, not well.
 
 ## Decisions to keep
 
@@ -52,12 +52,28 @@ Until then there are bots to test against. They only have to play simply, not we
   When you suddenly need your own cards, such as for a response, the full board comes back.
 - **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
-- **Fonts are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
+- **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit
+  or publish a build: Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice.
+- **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
+  so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
+- **The app contacts Unity only for online play** over the internet: signing in without a name, Relay, and the message channel
+  of the multiplayer package. It must not report how it is used. Its analytics are off in the settings, and `NoReports` in
+  `AppBuilder.cs` turns off, in every build, the diagnostics that Unity 6.7 turns on by itself for a project that is linked to
+  its cloud. Make apps with the menu item anyway, because only that adds the note and the zip file.
+- **Fonts and the app icon are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
 - **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
 - **A time-out gives 30 more seconds** when your turn time runs out, by itself. After the last one the turn ends, and
   `BasicBot` answers open questions. This meaning was chosen by Claude, so it may change.
-- **No controls that do nothing.** Chat settings wait for online play, and Two-Headed Giant for its rules.
+- **No controls that do nothing.** Chat settings wait for a chat, and Two-Headed Giant for its rules.
+- **One computer runs an online game.** The host has the only `GameEngine`. Every person has a `TableGame` on it, and a guest
+  is sent only what their own one shows (`TableSender`) and answers with the number of an offer. So a changed app can neither
+  see hidden cards nor break the rules. Guests send only the names of their cards, and the host looks them up.
+- **The way to connect can be exchanged.** `IOnlineService` is all that the rest knows. `OnlineWays` lists the ones there are:
+  Unity Relay for the internet (chosen because it is free for a small game, needs no server and works behind routers), and
+  direct TCP for the same network. `Protocol.Version` has to go up when the messages change, or when what a guest is shown does.
+- **An online game never stops for one person's screen.** It goes on while you look at the menu, the settings or an animation.
+  After 60 seconds without a connection a bot plays for the player until they are back.
 - **Scryfall limits:** at least 500 ms between API requests, 75 cards per batch, a 30-second pause after HTTP 429, and
   its required headers. Data is cached on disk. Do not crop or cover the artist and copyright lines on card images.
 - **Damage to several blockers** is divided freely, as in the current rules. There is no blocker order.
@@ -72,7 +88,7 @@ Until then there are bots to test against. They only have to play simply, not we
 | 3A | Effects, triggers, keywords, costs, card text parser, coverage report | Done |
 | 3B | Remaining mechanics and more cards | **Mostly done**, see below |
 | 4 | The real client: hand fan, battlefield, stack, animations, targeting arrows, large card previews | Begun early by PR 3. A main menu, bots, the flow of a turn and a new board were added on request. The rest waits for step 3B. |
-| Later | Online play | Not started, and not planned in detail |
+| Later | Online play | A first version: host, join with a code, drop out and come back. Not tried by two people yet. |
 
 ### Interface wishes from Javon's friend (2026-12-25)
 
@@ -86,12 +102,12 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 | Avatar (profile picture) | A place with a letter or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
 | Life counter large enough for 100 | Done as a plain number. |
 | Life counter themes: Swamp, a human skull with the counter in its eyes; Forest, a brown squirrel holding an acorn with the numbers on it; Island, an orange or pale crab with its pinchers up, snapping at the life; Mountain, a flaming torch with a brown oak handle; Plains, a rectangular green and black banner hanging from a bright silver handle | Later |
-| 1v1 life counter that turns towards whoever looks at it | Later, with online play |
+| 1v1 life counter that turns towards whoever looks at it | Later |
 | Match settings: mulligan rules, turn timers, time-outs, banned cards, commander damage and poison (on or off, and how much) | Done in the settings |
 | Free-for-all or Two-Headed Giant | Free-for-all is the game now. Two-Headed Giant: later, a large change of the rules |
 | Own settings: volume, sound effects, music, and each kind of sound (creature, damage to creatures, damage to players, board wipe, instant, sorcery) | Done in the settings |
 | Display: resolution and frame rate limit | Done in the settings |
-| Chat settings | Later, with online play |
+| Chat settings | Later, with a chat |
 
 ### Step 3B, checked on 2026-12-25
 
@@ -108,6 +124,9 @@ cards that need something of their own.
 | Changeling, and "choose a creature type" | Done |
 | Vehicles and crew, hideaway, Classes | Done |
 | Regeneration, phasing out, goad, emblems, extra phases, attack costs | Done |
+| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table does not show them in a place of their own yet. |
+| Suspend, foretell, plot, miracle, impending, ninjutsu, encore, gift, spree, tiered, escalate | Done. Gift only on instants and sorceries. |
+| Station, explore, divided damage, Roles, reconfigure, earthbend, airbend, firebending | Done |
 | Choosing a color as a card enters | Done. Choosing a card name is missing. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -116,13 +135,13 @@ cards that need something of their own.
 
 | Most played Commander cards | Full before | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 629 | 971 | 47 | 32 |
-| First 2,000 | 987 | 1,530 | 289 | 181 |
-| First 3,500 | 1,427 | 2,233 | 800 | 467 |
+| First 1,050 | 629 | 984 | 39 | 27 |
+| First 2,000 | 987 | 1,678 | 208 | 114 |
+| First 3,500 | 1,427 | 2,531 | 636 | 333 |
 
-The new Full cards were also played in random games, which found no errors, but not every one of them was cast. The most
-played cards that are still missing need their own work: Urza's Saga, Animate Dead, Mox Diamond, multikicker, spree, gift,
-manifest, dredge, and choosing a card name.
+The new Full cards were also played in random games, which found no errors, but not every one of them was cast. What is
+left are mostly cards with a wording of their own. The mechanics that would still help several cards are manifest, morph,
+dredge, multikicker, exert, "choose A or B" as a card enters, and choosing a card name.
 
 ### How the card table (PR 3) fits step 4
 
@@ -133,11 +152,11 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 6 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 15 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
-- What came after version 0.2.0 is listed under Unreleased in `CHANGELOG.md`: many cards, better bots, the settings and the
-  new look. Pull request 10 has the last three together.
+- Version 0.3.0 has everything up to pull request 15: online play, the app for friends, choosing attacks, animations, many more
+  cards, better bots, the settings and the new look. `CHANGELOG.md` lists it.
 - On 2026-12-25 that pull request compiled in Unity 6000.7.1f1, and all its tests passed there. The menu, the board, its
   three views and the settings were looked at in pictures from a scripted game. Nobody has tried the mouse, the keys, the
   sound or the resolution by hand yet. Unity's analyzer gives 44 warnings about static fields (UAL0010 and UAL0013).
@@ -149,12 +168,14 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 
 - `Assets/Scenes/GameTable.unity` is the game: press Play for the main menu, open a deck, press Play This Deck, choose 1, 2
   or 3 bots, then Start Game. The first start downloads the bots' cards. Menu keeps the game, and Continue Game goes
-  back to it. This scene is not in the build settings.
+  back to it. This is the only scene in the build settings.
 - The Settings button or Escape opens the settings: the rules of the next match, and your time to respond, sound and display.
 - Bot Seconds and Fixed Seed on the Game Table object change the speed of the bots and the shuffle. They count from the next
   Start Game.
 - `Assets/Scenes/SampleScene.unity` is for testing: press Play for the deck import screen, then Play Game for the rules
   screen, where all cards are face up. It works without loading a deck, because empty seats get mock decks.
+- Two players on one Mac: `dotnet run --project DotNet/Commander.NetPlay` plays without a screen. With screens, one plays in
+  the editor and one in the built app, and joins at `localhost` after Host on This Network.
 - Decks come from public Archidekt links.
 
 A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LFS is not installed. It is harmless.
@@ -164,7 +185,10 @@ A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LF
 - In Unity: Window > General > Test Runner, Edit Mode.
 - Without Unity, with the .NET 10 SDK: `dotnet test DotNet/Commander.Tests`
 
-The second one does not compile `Client` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
+- Coverage, missing lines, random games and bot games: `DotNet/Commander.Tools`, explained in `README.md`. After adding cards,
+  put their names in a file and run `play` with it. "Full" only means that the text was understood.
+
+The tests without Unity do not compile `Client`, `Relay` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
 cannot run tests from the command line on a folder that the editor has open.
 
 ## Where the code is
@@ -175,11 +199,14 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView` and `CardPreview`. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened. |
-| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
+| `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
+| `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
+| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 406 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
-screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
+screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
 
 ## Good to know when changing things
 
@@ -191,8 +218,8 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
   card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.
 - Every file in `Assets` needs its `.meta` file committed with it.
-- Unity changes `.vscode/settings.json` and `ProjectSettings/ProjectSettings.asset` by itself. Leave those edits out of
-  commits unless they are intended.
+- Unity changes `.vscode/settings.json` and `ProjectSettings/ProjectSettings.asset` by itself, and making an app also changes
+  files in `Assets/Settings` and `ProjectSettings`. Leave those edits out of commits unless they are intended.
 - The repository is public. Do not commit secrets or personal details.
 
 ## Known gaps
@@ -203,13 +230,15 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Responding:** you cannot respond to your own spells, and there is no pause to act in your own draw step or end step, in a
   bot's upkeep or draw step, or while a bot attacks another bot.
-- **Table:** combat damage can only be divided in the usual way or all to one blocker,
-  the stack shows only its top ability, and tokens have no pictures.
+- **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
+  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring have no place of their own.
 - **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as
   Fixed Seed on the Game Table object and choose the same decks.
-- **Not built:** online play.
+- **Online play:** when the host leaves, the game is over. The host's computer knows all cards and the seed, and the seed has
+  only 32 bits, so this is for people who trust each other. Direct connections are not encrypted. There is no chat and no list
+  of open games, and nobody can come into a running game who was not there at the start.
 
 ## Possible next steps (suggestions, nothing is decided)
 

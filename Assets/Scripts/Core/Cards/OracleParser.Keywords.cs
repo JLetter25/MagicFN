@@ -14,7 +14,7 @@ namespace Commander.Core.Cards
         private static readonly Regex LongKeyword = new Regex($@"^(?<name>[a-z][a-z' -]*?)(?: (?<n>\d+)| (?<cost>{Mana})|—(?<cost>.+?)\.?)?$", Options);
 
         /// <summary>Keywords that other cards can grant, because everything they need is on the permanent itself.</summary>
-        private static readonly Regex Grantable = new Regex(@"^(?:prowess|extort|afterlife \d+|annihilator \d+|exalted|evolve|mobilize \d+|myriad|battle cry|training|mentor|dethrone|melee|afflict \d+|cascade|storm)$", Options);
+        private static readonly Regex Grantable = new Regex(@"^(?:prowess|extort|afterlife \d+|annihilator \d+|exalted|evolve|mobilize \d+|myriad|battle cry|training|mentor|dethrone|melee|afflict \d+|firebending \d+|cascade|storm)$", Options);
 
         private bool TryLongKeyword(string text)
         {

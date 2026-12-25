@@ -1,0 +1,63 @@
+/* The window for playing with friends. Colors, buttons and fields come from Look.uss. */
+
+.online {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(5, 8, 15, 0.7);
+}
+
+.online-window {
+    width: 640px;
+    padding: 24px;
+}
+
+.online-top {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.online-window > .text-field {
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.online-part {
+    margin-top: 24px;
+}
+
+.online-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.online-row > .primary-button {
+    flex-shrink: 0;
+    min-width: 200px;
+}
+
+.online-row > .online-way {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    margin-left: 14px;
+}
+
+.online-status {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 40px;
+    margin: 8px 10px 0 0;
+    padding: 0;
+}

@@ -231,7 +231,7 @@ namespace Commander.Table3D
             label.style.backgroundImage = picture == null ? new StyleBackground(StyleKeyword.Null) : new StyleBackground(picture);
             // Bots differ by their number, and not by their first letter.
             var name = NameOf(playerId);
-            label.text = picture != null ? "" : playerId == TableGame.You ? name.Substring(0, 1) : name.Substring(0, 1) + name.Substring(name.Length - 1);
+            label.text = picture != null ? "" : GameSetup.GetInitials(name);
             for (var i = 0; i < GameEngine.MaximumPlayers; i++) label.EnableInClassList("player-color-" + i, i == playerId);
         }
 
@@ -632,8 +632,9 @@ namespace Commander.Table3D
             _mainButton = side.Add(new Button(() => Do(() => _game.MainButton?.Press() ?? default)) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
-            _menu = new MainMenu(_services, _setup, StartGame, ShowTable, OpenSettings);
+            _menu = new MainMenu(_services, _setup, _online, StartGame, () => CanContinue, ShowTable, OpenSettings, () => _onlinePanel.Open());
             root.Add(_menu);
+            AddOnlinePanel(root);
             AddSettingsPanel(root);
         }
     }

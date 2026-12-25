@@ -41,7 +41,7 @@ namespace Commander.Core.Engine
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
                 var snapshot = card.LastKnown = new CardSnapshot(card);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
-                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
+                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);
             }
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
@@ -118,7 +118,7 @@ namespace Commander.Core.Engine
             if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
             else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
             if (snapshot != null) Trigger(new TriggerEvent(TriggerType.LeavesGraveyard) { Card = card, Snapshot = snapshot, PlayerId = card.OwnerId, Moment = moment });
-            if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, IsFromBattlefield = from == ZoneType.Battlefield });
+            if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
         }
 
         /// <summary>Cards that were exiled until this permanent leaves will return.</summary>
@@ -179,13 +179,23 @@ namespace Commander.Core.Engine
         private int ReplaceAmount(ReplacementType type, int playerId, CardInstance card, int amount, string counterType = null,
             IReadOnlyCollection<CardInstance> except = null, CardDefinition token = null)
         {
-            foreach (var replacement in FindReplacements(type, playerId, card, except).OrderBy(r => r.Times))
+            // Who puts counters on something can be another player than the one who controls it.
+            var all = type != ReplacementType.PlaceCounters ? FindReplacements(type, playerId, card, except)
+                : FindReplacements(type, playerId, card, except).Where(r => !r.IsAboutWhoPuts).Concat(FindReplacements(type, ActingPlayerId, card, except).Where(r => r.IsAboutWhoPuts));
+            foreach (var replacement in all.OrderBy(r => r.IsHalved ? int.MaxValue : r.Times))
             {
+                if (replacement.IsHalved)
+                {
+                    amount /= 2;
+                    continue;
+                }
                 if ((replacement.OnlyTokenName != null && token?.Name != replacement.OnlyTokenName) || (replacement.OnlyCreatureTokens && token?.TypeLine.Contains("Creature") != true)) continue;
                 if (replacement.CounterType == null || replacement.CounterType == counterType) amount = amount * replacement.Times + replacement.Plus;
             }
             return amount;
         }
+
+        int IGameEffects.FindMillCount(int playerId, int count) => count <= 0 ? 0 : ReplaceAmount(ReplacementType.Mill, playerId, null, count);
 
         private void PutIntoZone(CardInstance card, ZoneType zone, bool toBottom, int faceIndex, int controllerId)
         {
@@ -358,6 +368,7 @@ namespace Commander.Core.Engine
                 }
             }
             var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
+            var moreCounters = (rule?.MoreCounters ?? new List<(string, Amount)>()).Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList();
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
@@ -376,6 +387,7 @@ namespace Commander.Core.Engine
             {
                 if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1));
             }
+            foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count));
             AddCountersForEntering(card, entered);
             if (card.HasKeyword(Keyword.Riot))
             {
@@ -395,7 +407,15 @@ namespace Commander.Core.Engine
         /// <param name="together">What entered at the same time. Those permanents were not there yet to have a say.</param>
         private void AddCountersForEntering(CardInstance card, IReadOnlyCollection<CardInstance> together)
         {
-            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).ToList())
+            // An amount such as "equal to its toughness" is about the permanent with the ability.
+            foreach (var active in State.FindStatics(s => s.Replacement?.Type == ReplacementType.EntersWithCounters && s.Replacement.Amount != null).Where(s => together?.Contains(s.Source) != true).ToList())
+            {
+                var context = new EffectContext(State, active.Source, active.ControllerId);
+                if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
+                var count = active.Ability.Replacement.Amount.Evaluate(context);
+                if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, count, active.Ability.Replacement.CounterType));
+            }
+            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null).ToList())
             {
                 ChangeCounters(card, replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, replacement.Plus, replacement.CounterType));
             }
@@ -423,7 +443,8 @@ namespace Commander.Core.Engine
             {
                 kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Token.Name) ? each.OneOfEach.Select(name => (Tokens.FindArtifact(name), k.Count)) : new[] { k }).ToList();
             }
-            foreach (var more in replacements.Where(r => r.ExtraToken != null)) kinds.Add((more.ExtraToken, more.IsExtraForEach ? count : 1));
+            foreach (var instead in replacements.Where(r => r.InsteadToken != null)) kinds = kinds.Select(k => k.Token.TypeLine.Contains("Creature") ? (instead.InsteadToken, k.Count) : k).ToList();
+            foreach (var more in replacements.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || definition.TypeLine.Contains(r.OnlyWithTokensOf))).ToList()) kinds.Add((more.ExtraToken, more.IsExtraForEach ? count : 1));
             return kinds.GroupBy(k => k.Token.Name).SelectMany(g => CreateSameTokens(player, g.First().Token, g.Sum(k => k.Count), isTapped)).ToList();
         }
 
@@ -480,7 +501,7 @@ namespace Commander.Core.Engine
         private void Attach(CardInstance card, CardInstance to)
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
-            if (to.IsProtectedFrom(card) || card.IsCreature || (card.IsEquipment && !to.IsCreature)) return;
+            if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature)) return;
             if (card.IsAura && card.Face.Behavior.Enchant != null && !CanEnchant(card, to)) return;
             card.AttachedToId = to.InstanceId;
             card.Timestamp = State.NextId++;

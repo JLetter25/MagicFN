@@ -152,6 +152,7 @@ namespace Commander.Core.Cards
 
         public static CardBehavior Parse(string name, string manaCost, string typeLine, string oracleText)
         {
+            if (oracleText?.Contains("Gift a") == true && ParseWithGift(name, manaCost, typeLine, oracleText) is CardBehavior gift) return gift;
             var parser = new OracleParser(name, manaCost ?? "", typeLine);
             parser.AddBasicLandTypes();
             if (typeLine.Contains("Siege"))
@@ -180,7 +181,7 @@ namespace Commander.Core.Cards
             var lines = new List<string>();
             foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
             {
-                if (line.StartsWith("•", StringComparison.Ordinal) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                if ((line.StartsWith("•", StringComparison.Ordinal) || line.StartsWith("+ {", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
                 else if (line.Length > 0) lines.Add(line);
             }
             return lines;
@@ -230,6 +231,11 @@ namespace Commander.Core.Cards
             var line = Normalize(original);
             if (line.Length == 0) return; // Nothing but reminder text.
             if (_typeLine.Contains("Class") && TryLevelLine(line, original)) return;
+            if (TryConditionalLine(original) is bool isConditional)
+            {
+                (isConditional ? _behavior.ImplementedLines : _behavior.UnimplementedLines).Add(original);
+                return;
+            }
             _isBelowLevelLine |= LevelLine.IsMatch(line);
             if (_isBelowLevelLine)
             {
@@ -264,7 +270,7 @@ namespace Commander.Core.Cards
                 if (shortName != null && shortName.Length > 2 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
             }
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
-            return AbilityWord.Replace(line, "");
+            return Reword(AbilityWord.Replace(line, ""));
         }
 
         private bool TryLine(string line)
@@ -272,7 +278,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCastingLine(line)) return true;
+            if (TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);
@@ -282,7 +288,7 @@ namespace Commander.Core.Cards
             if (TryStatic(line)) return true;
 
             var activated = ActivatedLine.Match(line);
-            return activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line);
+            return (activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) || TryLineInParts(line);
         }
 
         // ---------------------------------------------------------------- Whole lines
@@ -305,7 +311,7 @@ namespace Commander.Core.Cards
             if (modes.Count > 1)
             {
                 if (_spellModes.Count > 0) return false;
-                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum, MoreModesIf = _moreModesIf };
+                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum, MoreModesIf = _moreModesIf, Escalate = _escalate };
                 return true;
             }
             _spellModes.Add(modes[0]);

@@ -296,7 +296,7 @@ namespace Commander.Core.Effects
             var state = context.State;
             var left = state.Battlefield.Where(c => c.Counters.Count > 0)
                 .Select(c => new ChoiceOption($"{c.Name} ({state.GetPlayer(c.ControllerId).Name})", c.InstanceId) { Target = GameTarget.Card(c.InstanceId) })
-                .Concat(state.LivingPlayers.Where(p => p.PoisonCounters > 0).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })).ToList();
+                .Concat(state.LivingPlayers.Where(p => p.PoisonCounters > 0 || p.Counters.Values.Any(n => n > 0)).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })).ToList();
             var chosen = new List<GameTarget>();
             while (left.Count > 0)
             {
@@ -310,7 +310,11 @@ namespace Commander.Core.Effects
 
             foreach (var target in chosen)
             {
-                if (target.PlayerId is int playerId) context.Game.AddPoison(playerId, 1);
+                if (target.PlayerId is int playerId)
+                {
+                    if (state.GetPlayer(playerId).PoisonCounters > 0) context.Game.AddPoison(playerId, 1);
+                    foreach (var type in state.GetPlayer(playerId).Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList()) context.Game.AddPlayerCounters(playerId, type, 1);
+                }
                 else foreach (var type in state.GetCard(target.CardId.Value).Counters.Keys.ToList()) context.Game.AddCounters(target.CardId.Value, type, 1);
             }
         }

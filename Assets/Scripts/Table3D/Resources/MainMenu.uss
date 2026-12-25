@@ -26,6 +26,7 @@
     color: var(--accent);
 }
 
+#quit,
 .menu-top > .primary-button {
     margin-left: 10px;
 }
@@ -184,4 +185,52 @@
 .menu-hint {
     flex-shrink: 0;
     margin: 10px 0 0 4px;
+}
+
+.menu-play-online {
+    margin-right: 10px;
+}
+
+/* Playing with friends: the code for them, or whose game it is. */
+.menu-online {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 10px 16px;
+}
+
+.menu-online > .unity-label {
+    flex-shrink: 0;
+    margin: 0 12px 0 0;
+    padding: 0;
+}
+
+.menu-online > .menu-code {
+    font-size: 24px;
+    letter-spacing: 2px;
+    color: var(--accent);
+}
+
+.menu-online > .menu-notice {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    margin: 0 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A seat that belongs to somebody else, so it cannot be selected. */
+.menu-seat--guest {
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 10px;
+    background-color: var(--raised);
+}
+
+.menu-seat > .seat-text {
+    flex-shrink: 1;
+    min-width: 0;
 }

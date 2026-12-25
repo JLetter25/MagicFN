@@ -6,6 +6,8 @@
         "Commander.Services",
         "Commander.Client",
         "Commander.Table3D.Model",
+        "Commander.Network",
+        "Commander.Relay",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

@@ -15,6 +15,8 @@ namespace Commander.Core.Cards
         CannotActivate,
         /// <summary>Matching spells can be cast whenever an instant can.</summary>
         CastAsThoughFlash,
+        /// <summary>Matching players can cast spells only when they could cast a sorcery.</summary>
+        OnlySorceryTiming,
         SpellsCannotBeCountered,
         /// <summary>Matching cards can be played from <see cref="RuleChange.Zone"/>, which is the graveyard or the top of the library.</summary>
         PlayFromZone,

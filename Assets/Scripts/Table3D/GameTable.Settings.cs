@@ -57,12 +57,13 @@ namespace Commander.Table3D
 
         private void AddTurnTime(VisualElement bar) => _turnTime = bar.Add(new Label { name = "turn-time" }, "turn-time");
 
-        private void OpenSettings() => _settings.Open(isGameRunning: _isAtTable && !_game.IsOver);
+        private void OpenSettings() => _settings.Open(isGameRunning: _isAtTable && !_game.IsOver, isGuest: _online.IsGuest);
 
         private void ToggleSettingsWithEscape()
         {
             if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
             if (_settings.IsOpen) _settings.Close();
+            else if (_onlinePanel.IsOpen) _onlinePanel.Close();
             else OpenSettings();
         }
 
@@ -73,6 +74,7 @@ namespace Commander.Table3D
             Application.targetFrameRate = _local.FrameRate;
             _audio.ApplyVolume();
             if (_pace != null) _pace.Response = _local.ResponseSeconds;
+            _online?.SetResponseSeconds(_local.ResponseSeconds);
         }
 
         private void ApplyDisplay()

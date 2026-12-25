@@ -153,6 +153,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
             TriggerManaSpent(player, card, payment);
             TriggerTargets(item);
+            ReportCrime(item);
             outcome.IsSuccess = true;
         }
 
@@ -181,7 +182,7 @@ namespace Commander.Core.Engine
             : way.Option == null ? $"{CastSpell.Normally} for {way.Mana.Text}"
             : way.Option.InsteadOfMana != null || way.Option.IsWithoutMana
                 ? $"{way.Option.Name} {way.Option.InsteadOfMana?.Text}{(way.Option.Extra == null ? "" : " " + way.Option.Extra.Text)}"
-                : $"{way.Option.Name} ({way.Option.Extra?.Text} more)";
+                : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text} more)";
 
         private IEnumerable<ChoiceRequest> Activate(PlayerState player, ActivateAbility action)
         {
@@ -197,29 +198,42 @@ namespace Commander.Core.Engine
 
             KeepPriority(player);
             player.ManaPool.Spend(payment);
+            if (ability.IsSpecialAction)
+            {
+                PayCosts(announcement);
+                foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
+                yield break;
+            }
             var item = PutOnStack(announcement, StackItemKind.Ability);
             item.ManaSpent = payment.Select(u => u.Type).ToList();
             if (ability.IsLoyalty || ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
             PayCosts(announcement, item);
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
+            Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item });
+            if (ability.IsCycling) Trigger(new TriggerEvent(TriggerType.Cycles) { Card = card, PlayerId = player.PlayerId, Amount = item.X, Item = item });
             TriggerTargets(item);
+            ReportCrime(item);
         }
 
         private StackItem PutOnStack(Announcement announcement, StackItemKind kind)
         {
-            var item = new StackItem(State.NextId++, kind, announcement.Player.PlayerId, announcement.Card, announcement.Ability)
+            var item = CreateItem(announcement, kind);
+            State.MutableStack.Add(item);
+            State.Touch();
+            return item;
+        }
+
+        private StackItem CreateItem(Announcement announcement, StackItemKind kind) =>
+            new StackItem(State.NextId++, kind, announcement.Player.PlayerId, announcement.Card, announcement.Ability)
             {
                 Modes = announcement.Modes,
                 X = announcement.X,
                 Targets = announcement.Targets,
                 TargetSpecs = announcement.TargetSpecs,
                 TargetZoneChanges = announcement.Targets.Select(t => t.CardId is int id ? State.GetCard(id).ZoneChangeCount : 0).ToList(),
+                LegalTargets = announcement.Targets,
                 SourceSnapshot = kind == StackItemKind.Ability ? new CardSnapshot(announcement.Card) : null
             };
-            State.MutableStack.Add(item);
-            State.Touch();
-            return item;
-        }
 
         private string DescribeTargets(StackItem item)
         {
@@ -253,7 +267,7 @@ namespace Commander.Core.Engine
             a.Modes = impliedModes ?? new List<int>();
             while (impliedModes == null && a.Modes.Count < a.Ability.GetMaximumModes(a.Context))
             {
-                var options = a.GetPossibleModes().Except(a.Modes).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
+                var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
                 if (a.Modes.Count >= a.Ability.MinimumModes) options.Add(new ChoiceOption("No more modes", value: -1));
                 var ask = Request(ChoiceType.Mode, "choose a mode.", options);
@@ -479,6 +493,7 @@ namespace Commander.Core.Engine
             }
             foreach (var card in CardsFor(CostKind.Tap)) SetTapped(card, true);
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);
+            foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
             ChangeLife(a.Player, -life);
             DiscardCards(a.Player, CardsFor(CostKind.Discard));
             var exiled = CardsFor(CostKind.Exile).Concat(CardsFor(CostKind.ExileFromGraveyard)).ToList();

@@ -85,6 +85,7 @@ namespace Commander.Tests
             var setup = new GameSetup { YourName = "Hannah" };
             setup.Choose(Decks[seed % Decks.Count], PracticeCards.Find(Decks[seed % Decks.Count]));
             setup.SetPlayerCount(people + 1);
+            setup.Match.ResponseSeconds = (int)Pace.Response;
             return setup;
         }
 
@@ -119,7 +120,7 @@ namespace Commander.Tests
             var setup = CreateSetup(people, seed);
             using (var host = new HostSession(network.HostAsync(default).Result, setup, "1.0", (deck, _) => Task.FromResult(PracticeCards.Find(deck))))
             {
-                var guests = Enumerable.Range(0, people - 1).Select(i => new GuestSession(c => network.JoinAsync("TEST", c), "Guest " + (i + 1), GuestSession.CreateKey(), "1.0", 30)).ToList();
+                var guests = Enumerable.Range(0, people - 1).Select(i => new GuestSession(c => network.JoinAsync("TEST", c), "Guest " + (i + 1), GuestSession.CreateKey(), "1.0")).ToList();
                 void Pass(float seconds)
                 {
                     for (var time = 0f; time < seconds; time += Frame)

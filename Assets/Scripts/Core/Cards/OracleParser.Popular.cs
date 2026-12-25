@@ -358,7 +358,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var more = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : match.Groups["or"].Success ? 0 : 1;
-                return new Condition(text, c => c.Controller.Life >= PlayerState.StartingLife + more);
+                return new Condition(text, c => c.Controller.Life >= c.State.Rules.StartingLife + more);
             }
             match = Regex.Match(text, "^you have (?<n>[a-z]+) or more (?<what>[a-z ]*?cards) in your graveyard$", Options);
             if (match.Success)

@@ -17,8 +17,8 @@ Rules that are not listed have no effect on this game, such as those about the l
 
 ## Match settings
 
-Everything here is about the official rules, which every game has unless the players change the match settings: mulligans
-(103.5), poison (704.5c), commander damage (903.10a) and banned cards. `MatchRulesTests` checks what the changes do.
+Everything here is about the official rules, which every game has unless the players change the match settings: starting life
+(903.7), mulligans (103.5), poison (704.5c), commander damage (903.10a) and banned cards. `MatchRulesTests` checks what the changes do.
 
 ## Known differences
 

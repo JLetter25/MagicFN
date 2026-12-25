@@ -313,3 +313,129 @@
     flex-shrink: 1;
     min-width: 0;
 }
+
+/* A deck that may not be played in this match. The line below says why. */
+.menu-seat.menu-seat--problem {
+    border-color: rgba(255, 125, 125, 0.70);
+}
+
+.menu-seat--problem .menu-seat-name {
+    color: var(--danger);
+}
+
+/* Which bracket the open deck is. */
+.menu-bracket {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    min-height: 38px;
+    margin-bottom: 16px;
+}
+
+.menu-bracket > .strong {
+    flex-shrink: 0;
+    margin: 0 12px 0 0;
+    padding: 0;
+}
+
+.menu-bracket > .choice {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    margin-right: 6px;
+    padding: 0;
+    -unity-text-align: middle-center;
+}
+
+.menu-bracket > .choice:disabled {
+    opacity: 0.35;
+}
+
+.menu-bracket > .note {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin-left: 8px;
+}
+
+/* What counts in the match, see MatchPanel. */
+.menu-match {
+    flex-shrink: 0;
+    width: 330px;
+    margin-left: 14px;
+}
+
+.match-title {
+    margin-bottom: 2px;
+}
+
+.match-rows {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin: 8px -8px 0 -8px;
+}
+
+/* Room for the glow around what is chosen. */
+.match-rows .unity-scroll-view__content-container {
+    padding: 0 8px 4px 8px;
+}
+
+.match-name {
+    margin: 6px 0 6px 0;
+    padding: 0;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.match-choices {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin: 0 -6px 8px 0;
+}
+
+.match-choice {
+    flex-grow: 1;
+    height: 36px;
+    margin-right: 6px;
+    padding: 0 6px;
+    -unity-text-align: middle-center;
+}
+
+.match-explanation {
+    margin: -2px 0 8px 0;
+}
+
+.match-fact {
+    flex-direction: row;
+    flex-shrink: 0;
+    justify-content: space-between;
+    margin-top: 7px;
+}
+
+.match-fact > .unity-label {
+    margin: 0;
+    padding: 0;
+    font-size: 15px;
+}
+
+.match-fact > .match-fact-name {
+    flex-shrink: 0;
+    margin-right: 12px;
+    color: var(--muted);
+}
+
+.match-fact > .match-fact-value {
+    flex-shrink: 1;
+    white-space: normal;
+    -unity-text-align: upper-right;
+}
+
+.match-fact--changed > .match-fact-value {
+    color: var(--accent);
+}
+
+.match-more {
+    margin-top: 14px;
+}

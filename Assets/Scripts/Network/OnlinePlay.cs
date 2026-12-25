@@ -86,7 +86,9 @@ namespace Commander.Network
                 if (!_setup.HasDeck(TableGame.You)) return "Open a deck on the left, look through it, then select Play This Deck.";
                 if (!_guest.IsConnected) return Status;
                 if (!_guest.IsDeckChecked) return "The host is looking up your deck...";
-                var isIn = Lobby?.Players.Any(p => p.IsYou && p.DeckName != null) == true;
+                var you = Lobby?.Players.FirstOrDefault(p => p.IsYou);
+                if (you?.Problem != null) return $"{you.Problem} Choose another deck, or ask {Lobby.Players[0].Name} to change the match settings.";
+                var isIn = you?.DeckName != null;
                 var next = isIn ? $"Ready. {Lobby.Players[0].Name} starts the game." : "";
                 return _guest.DeckProblem == null ? next : $"{_guest.DeckProblem} {next}".Trim();
             }
@@ -110,13 +112,12 @@ namespace Commander.Network
         /// <param name="code">What the host has passed on.</param>
         /// <param name="name">What others should call you.</param>
         /// <param name="key">See <see cref="GuestSession.CreateKey"/>. The same one as last time gives you your place back.</param>
-        /// <param name="responseSeconds">Your time to respond.</param>
-        public void Join(IOnlineService service, string code, string name, string key, int responseSeconds)
+        public void Join(IOnlineService service, string code, string name, string key)
         {
             Stop();
             Problem = null;
             _setup.SelectPlayer(TableGame.You);
-            _guest = new GuestSession(token => Start(() => service.JoinAsync(code, token)), name, key, _version, responseSeconds);
+            _guest = new GuestSession(token => Start(() => service.JoinAsync(code, token)), name, key, _version);
             _guest.SetStopsEverywhere(_stopsEverywhere);
             if (_setup.GetDeck(TableGame.You) is DeckList deck) _guest.ChooseDeck(deck);
             _isChanged = true;
@@ -132,9 +133,7 @@ namespace Commander.Network
             _isChanged = true;
         }
 
-        public void SetResponseSeconds(int seconds) => _guest?.SetResponseSeconds(seconds);
-
-        /// <summary>The same for stopping at every step. It is remembered for the next game you join.</summary>
+        /// <summary>See <see cref="TablePace.StopsEverywhere"/>. It is remembered for the next game you join.</summary>
         public void SetStopsEverywhere(bool value)
         {
             _stopsEverywhere = value;

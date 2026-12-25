@@ -15,7 +15,7 @@ namespace Commander.Table3D
 {
     /// <summary>
     /// What comes after the main menu: the saved and the ready-made decks, a look into each of them, which one you play, and
-    /// how many bots there are. No cards are dealt before Start Game is selected. While you host a game or have joined one, it
+    /// how many bots there are, and what counts in the match. No cards are dealt before Start Game is selected. While you host a game or have joined one, it
     /// also shows who is there. It can be opened for the decks alone, too.
     /// </summary>
     internal sealed class MatchMenu : VisualElement, IDisposable
@@ -30,6 +30,8 @@ namespace Commander.Table3D
 
         private readonly DeckServices _services;
         private readonly GameSetup _setup;
+        private readonly LocalSettings _local;
+        private readonly Action _onSettingsChange;
         private readonly OnlinePlay _online;
         private readonly Action<IReadOnlyDictionary<string, CardDefinition>, string> _onStart;
         private readonly Func<bool> _canContinue;
@@ -62,6 +64,10 @@ namespace Commander.Table3D
         private readonly Button _practiceButton;
         private readonly Toggle _includeSideboard;
         private readonly DeckView _deckView;
+        private readonly VisualElement _bracket;
+        private readonly Label _bracketNote;
+        private readonly List<Button> _brackets = new List<Button>();
+        private readonly MatchPanel _match;
         private readonly List<Button> _playerCounts = new List<Button>();
         private readonly VisualElement _bots;
         private readonly VisualElement _seats;
@@ -77,6 +83,8 @@ namespace Commander.Table3D
 
         /// <param name="services">For the decks and their cards.</param>
         /// <param name="setup">What has been chosen so far. It stays when the table is shown.</param>
+        /// <param name="local">Remembers the brackets of your decks.</param>
+        /// <param name="onSettingsChange">After something for the match or a bracket was changed here.</param>
         /// <param name="online">The friends who play along.</param>
         /// <param name="art">For the pictures of the commanders.</param>
         /// <param name="onStart">Gets the cards for the bots' practice decks, and something to know about the game or nothing.</param>
@@ -84,11 +92,13 @@ namespace Commander.Table3D
         /// <param name="onContinue">Goes back to that game.</param>
         /// <param name="onSettings">Opens the settings.</param>
         /// <param name="onBack">Goes back to the main menu.</param>
-        public MatchMenu(DeckServices services, GameSetup setup, OnlinePlay online, CardArt art, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
+        public MatchMenu(DeckServices services, GameSetup setup, LocalSettings local, Action onSettingsChange, OnlinePlay online, CardArt art, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
             Func<bool> canContinue, Action onContinue, Action onSettings, Action onBack)
         {
             _services = services;
             _setup = setup;
+            _local = local;
+            _onSettingsChange = onSettingsChange;
             _online = online;
             _art = art;
             _onStart = onStart;
@@ -146,8 +156,21 @@ namespace Commander.Table3D
             {
                 if (_openDeckId != null) LoadDeck(_openDeckId, isDownload: false);
             });
+            _bracket = right.Add(new VisualElement { name = "deck-bracket" }, "menu-bracket");
+            _bracket.Add(new Label("This deck's bracket"), "strong");
+            for (var number = CommanderBrackets.Lowest; number <= CommanderBrackets.Highest; number++)
+            {
+                var bracket = number;
+                _brackets.Add(_bracket.Add(new Button(() => SetBracket(bracket)) { text = number.ToString(), name = "deck-bracket-" + number }, "choice"));
+            }
+            _bracketNote = _bracket.Add(new Label { name = "deck-bracket-note" }, "note");
             _deckView = new DeckView(services.Scryfall);
             right.Add(_deckView);
+            _match = middle.Add(new MatchPanel(setup, () =>
+            {
+                _onSettingsChange();
+                ShowSetup();
+            }, onSettings), "menu-match");
 
             var bottom = _players = this.Add(new VisualElement(), "menu-bottom");
             bottom.AddToClassList("panel");
@@ -383,6 +406,7 @@ namespace Commander.Table3D
                 var cards = await _services.Scryfall.ResolveAsync(list.AllEntries, progress, token);
                 token.ThrowIfCancellationRequested();
 
+                list.StatedBracket = _local.GetDeckBracket(list.SourceId);
                 _deckView.Show(list, cards);
                 _openDeck = new LoadedDeck(list, cards.Cards);
                 _openDeckId = list.SourceId;
@@ -459,6 +483,34 @@ namespace Commander.Table3D
             ShowSetup();
         }
 
+        /// <summary>What you say about the open deck. The chosen one, once more, takes it back.</summary>
+        private void SetBracket(int bracket)
+        {
+            var deck = _openDeck.Deck;
+            deck.StatedBracket = deck.StatedBracket == bracket ? (int?)null : bracket;
+            _local.SetDeckBracket(deck.SourceId, deck.StatedBracket);
+            _setup.SetBracket(deck.SourceId, deck.StatedBracket);
+            if (_setup.GetDeck(TableGame.You) is DeckList yours && yours.SourceId == deck.SourceId) _online.ChooseDeck(yours);
+            _onSettingsChange();
+            ShowSetup();
+        }
+
+        private void ShowBracket()
+        {
+            _bracket.style.display = _openDeck != null && _openDeck.Cards.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_openDeck == null) return;
+            var report = BracketReport.Create(_openDeck.Deck, _openDeck.Cards);
+            for (var i = 0; i < _brackets.Count; i++)
+            {
+                var number = CommanderBrackets.Lowest + i;
+                _brackets[i].SetEnabled(number >= report.LowestPossible);
+                _brackets[i].EnableInClassList("choice--on", report.IsStated && report.Stated == number);
+            }
+            var cards = report.LowestPossible == CommanderBrackets.Lowest ? "Its cards fit every bracket." : $"{report.LowestPossible} or higher, because of {report.Reason}.";
+            _bracketNote.text = (report.IsStated ? $"{CommanderBrackets.GetName(report.Bracket)}. " : "") + cards +
+                (report.IsStated ? "" : " Choose how strong it is meant to be. Combos are not checked.");
+        }
+
         /// <summary>
         /// Looks up the cards of the bots' practice decks first. That takes a few seconds the first time, and works without a
         /// connection afterwards.
@@ -521,21 +573,23 @@ namespace Commander.Table3D
                 _playerCounts[i].EnableInClassList("choice--on", count == _setup.PlayerCount);
             }
 
+            ShowBracket();
+            _match.style.display = _isForDecks ? DisplayStyle.None : DisplayStyle.Flex;
+            _match.Show(_online.IsGuest, _online.Lobby, _canContinue());
             ShowSeats(choosing);
             _bots.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
             _startButton.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
             _startButton.text = _isSureToStart && _canContinue() ? "End the Other Game?" : "Start Game";
             _startButton.SetEnabled(_setup.CanStart && !_isStarting && !_online.IsGameRunning);
-            var rules = _online.IsGuest ? _online.Lobby?.Rules ?? new string[0] : _setup.Match.Describe();
-            _hint.text = (_online.Hint ?? _setup.Hint) + (rules.Count == 0 ? "" : $" Match: {string.Join(", ", rules)}.");
+            _hint.text = _online.Hint ?? _setup.Hint;
         }
 
         /// <summary>They are only made anew when they differ, because news about the others must not take a click away.</summary>
         private void ShowSeats(int choosing)
         {
             var lobby = _online.IsGuest ? _online.Lobby?.Players : null;
-            var shown = lobby != null ? string.Join("|", lobby.Select(p => $"{p.Name}/{p.DeckName}/{p.IsBot}/{p.IsYou}"))
-                : _online.IsGuest ? "" : $"{choosing}|{_online.IsHost}|{string.Join("|", Enumerable.Range(0, _setup.PlayerCount).Select(p => $"{_setup.NameOf(p)}/{_setup.GetDeckName(p)}/{_setup.HasDeck(p)}/{_setup.IsBot(p)}"))}";
+            var shown = lobby != null ? string.Join("|", lobby.Select(p => $"{p.Name}/{p.DeckName}/{p.IsBot}/{p.IsYou}/{p.Bracket}/{p.Problem}"))
+                : _online.IsGuest ? "" : $"{choosing}|{_online.IsHost}|{string.Join("|", Enumerable.Range(0, _setup.PlayerCount).Select(p => $"{_setup.NameOf(p)}/{_setup.GetDeckName(p)}/{_setup.HasDeck(p)}/{_setup.IsBot(p)}/{_setup.GetBracketLabel(p)}/{_setup.FindProblem(p, false)}"))}";
             if (shown == _shownSetup) return;
             _shownSetup = shown;
             foreach (var picture in _seats.Query<Label>(className: "player-picture").ToList()) _art.Forget(picture);
@@ -544,7 +598,8 @@ namespace Commander.Table3D
             {
                 for (var i = 0; i < lobby.Count; i++)
                 {
-                    var place = AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."));
+                    var place = AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."),
+                        lobby[i].Bracket, lobby[i].Problem);
                     // Of the others, the host only tells the name of the deck.
                     if (lobby[i].IsYou && lobby[i].DeckName != null) _art.Show(place.Q<Label>(className: "player-picture"), FindCommanders(_setup.FindDeck(TableGame.You)).FirstOrDefault());
                 }
@@ -556,7 +611,7 @@ namespace Commander.Table3D
                 var player = i;
                 if (_setup.FindGuest(player) is GameSetup.Guest guest)
                 {
-                    var place = AddOtherSeat(player, guest.Name, guest.Deck?.Name ?? "Choosing a deck...");
+                    var place = AddOtherSeat(player, guest.Name, guest.Deck?.Name ?? "Choosing a deck...", _setup.GetBracketLabel(player), _setup.FindProblem(player, isYours: false));
                     var card = guest.Deck?.Commanders.Select(c => guest.Cards != null && guest.Cards.TryGetValue(c.LookupKey, out var found) ? found : null).FirstOrDefault(c => c != null);
                     _art.Show(place.Q<Label>(className: "player-picture"), card);
                     place.Add(CreateRemoveButton(guest, "remove-" + (player + 1)), "quiet-button").AddToClassList("danger");
@@ -569,23 +624,30 @@ namespace Commander.Table3D
                 }) { name = "seat-" + (player + 1) }, "choice");
                 seat.AddToClassList("menu-seat");
                 seat.EnableInClassList("choice--on", player == choosing);
+                var problem = _setup.FindProblem(player, isYours: player == TableGame.You);
+                seat.EnableInClassList("menu-seat--problem", problem != null);
                 var picture = seat.Add(new Label(player == TableGame.You ? "Y" : "B" + player), "player-picture");
                 picture.AddToClassList("player-color-" + player);
                 _art.Show(picture, FindCommanders(_setup.FindDeck(player)).FirstOrDefault());
                 var text = seat.Add(new VisualElement(), "seat-text");
-                text.Add(new Label(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player) + (_setup.HasDeck(player) ? "" : ", practice deck")), "menu-seat-name");
+                text.Add(new Label(Describe(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player), _setup.HasDeck(player) || !_setup.IsBot(player) ? _setup.GetBracketLabel(player) : "practice deck", problem)), "menu-seat-name");
                 text.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");
             }
         }
 
+        /// <summary>The first line of a seat, such as "Anna, bracket 3".</summary>
+        private static string Describe(string playerName, string bracket, string problem) =>
+            playerName + (bracket == null ? "" : ", " + bracket) + (problem == null ? "" : ", does not fit this match");
+
         /// <summary>A seat that cannot be selected.</summary>
-        private VisualElement AddOtherSeat(int player, string playerName, string deckName)
+        private VisualElement AddOtherSeat(int player, string playerName, string deckName, string bracket, string problem)
         {
             var seat = _seats.Add(new VisualElement { name = "seat-" + (player + 1) }, "menu-seat");
             seat.AddToClassList("menu-seat--guest");
+            seat.EnableInClassList("menu-seat--problem", problem != null);
             seat.Add(new Label(playerName == "You" ? "Y" : GameSetup.GetInitials(playerName)), "player-picture").AddToClassList("player-color-" + player);
             var text = seat.Add(new VisualElement(), "seat-text");
-            text.Add(new Label(playerName) { tooltip = playerName }, "menu-seat-name");
+            text.Add(new Label(Describe(playerName, bracket, problem)) { tooltip = playerName }, "menu-seat-name");
             text.Add(new Label(deckName), "menu-seat-deck");
             return seat;
         }

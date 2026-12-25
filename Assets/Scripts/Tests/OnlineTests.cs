@@ -36,9 +36,9 @@ namespace Commander.Tests
                 Pass(1);
             }
 
-            public GuestSession Join(string name, string key = null, int protocol = Protocol.Version, int response = 3)
+            public GuestSession Join(string name, string key = null, int protocol = Protocol.Version)
             {
-                var guest = new GuestSession(c => Network.JoinAsync("TEST", c), name, key ?? GuestSession.CreateKey(), "1.0", response, protocol);
+                var guest = new GuestSession(c => Network.JoinAsync("TEST", c), name, key ?? GuestSession.CreateKey(), "1.0", protocol);
                 Guests.Add(guest);
                 return guest;
             }
@@ -212,7 +212,7 @@ namespace Commander.Tests
             deck.Mainboard.Add(new CardEntry { Name = secret.Name, Quantity = 99 });
             setup.Choose(deck, cards);
             using (var host = new HostSession(network.HostAsync(default).Result, setup, "1", (d, _) => Task.FromResult(FindCards(d))))
-            using (var guest = new GuestSession(c => network.JoinAsync("", c), "Anna", GuestSession.CreateKey(), "1", 3))
+            using (var guest = new GuestSession(c => network.JoinAsync("", c), "Anna", GuestSession.CreateKey(), "1"))
             {
                 void Pass(int frames)
                 {
@@ -419,7 +419,8 @@ namespace Commander.Tests
                 {
                     ("Hannah", "Deck 0", false, false), ("Anna", null, false, false), ("anna 2", "Deck 2", false, true), ("bBen/b", null, false, false)
                 }));
-                Assert.That(lobby.Rules, Is.EqualTo(new[] { "5 poison" }));
+                Assert.That(lobby.Rules.Select(r => (r.Name, r.Value, r.IsChanged)), Is.EqualTo(meeting.Setup.Match.Describe().Select(r => (r.Name, r.Value, r.IsChanged))), "Guests see all settings.");
+                Assert.That(lobby.Rules.Where(r => r.IsChanged).Select(r => (r.Name, r.Value)), Is.EqualTo(new[] { ("Poison", "5 to lose") }));
 
                 var late = meeting.Join("Dora");
                 meeting.Pass(1);
@@ -444,8 +445,35 @@ namespace Commander.Tests
                 meeting.Setup.Match.BannedCards = new[] { "Tobias Andrion" };
                 meeting.Guests[0].ChooseDeck(CreateDeck(1).Deck);
                 meeting.Pass(1);
-                Assert.That(meeting.Guests[0].DeckProblem, Does.Contain("Tobias Andrion"));
+                Assert.That(meeting.Guests[0].Lobby.Players[1].Problem, Does.StartWith("Your deck").And.Contain("Tobias Andrion"));
                 Assert.That(meeting.Setup.CanStart, Is.False);
+            }
+        }
+
+        [Test]
+        public void AGuestSeesTheBracketLimitAndWhyTheirDeckDoesNotFit()
+        {
+            using (var meeting = new Meeting("Anna", "Ben"))
+            {
+                var deck = CreateDeck(1).Deck;
+                deck.StatedBracket = 4;
+                meeting.Guests[0].ChooseDeck(deck);
+                meeting.Guests[1].ChooseDeck(CreateDeck(2).Deck);
+                meeting.Pass(1);
+                Assert.That(meeting.Setup.CanStart, Is.True);
+                meeting.Setup.Match.HighestBracket = 3; // After everybody has chosen.
+                meeting.Pass(1);
+                Assert.That(meeting.Setup.CanStart, Is.False);
+                Assert.That(meeting.Setup.Hint, Does.StartWith("The deck of Anna is bracket 4, and this match is for brackets 1 to 3."));
+                var (anna, ben) = (meeting.Guests[0].Lobby, meeting.Guests[1].Lobby);
+                Assert.That(anna.Rules.Single(r => r.Name == "Brackets").Value, Is.EqualTo("1 to 3"));
+                Assert.That(anna.Players[1].Problem, Is.EqualTo("Your deck is bracket 4, and this match is for brackets 1 to 3. You gave it that bracket yourself."));
+                Assert.That((ben.Players[1].Bracket, ben.Players[2].Bracket, ben.Players[2].Problem), Is.EqualTo(("bracket 4", "bracket not set", (string)null)));
+
+                deck.StatedBracket = 3;
+                meeting.Guests[0].ChooseDeck(deck);
+                meeting.Pass(1);
+                Assert.That((meeting.Setup.CanStart, meeting.Guests[0].Lobby.Players[1].Problem), Is.EqualTo((true, (string)null)));
             }
         }
 
@@ -514,7 +542,6 @@ namespace Commander.Tests
                     hello.Write("1");
                     hello.Write("Eve");
                     hello.Write(key);
-                    hello.Write(3);
                     line.Send(hello.ToMessage());
                     host.Tick(Frame, Frame);
                 }
@@ -553,7 +580,7 @@ namespace Commander.Tests
             var walls = cards.ToDictionary(c => c.Key, c => c.Value.TypeLine.Contains("Legendary") || c.Value.TypeLine.Contains("Land") ? c.Value : wall);
             setup.Choose(deck, walls);
             using (var host = new HostSession(network.HostAsync(default).Result, setup, "1", (_, __) => Task.FromResult<IReadOnlyDictionary<string, CardDefinition>>(walls)))
-            using (var guest = new GuestSession(c => network.JoinAsync("TEST", c), "Anna", GuestSession.CreateKey(), "1", 3))
+            using (var guest = new GuestSession(c => network.JoinAsync("TEST", c), "Anna", GuestSession.CreateKey(), "1"))
             {
                 void Pass(float seconds)
                 {
@@ -599,16 +626,22 @@ namespace Commander.Tests
         private static int FindRevision(HostSession host) => host.Table.Revision;
 
         [Test]
-        public void ThePaceOfAGuestIsTheirOwn()
+        public void GuestsHaveTheTimeOfTheMatchToRespond([Values(0, 10)] int seconds)
         {
-            using (var meeting = new Meeting())
+            using (var meeting = new Meeting("Anna"))
             {
-                meeting.Join("Anna", response: 10);
-                meeting.Pass(1);
+                var (timed, untimed) = (0, 0);
                 meeting.Start();
-                Assert.That(meeting.Guests[0].Table.GetView().Seats[1].Name, Is.EqualTo("Hannah"));
-                meeting.Guests[0].SetResponseSeconds(0);
-                meeting.Pass(1);
+                meeting.Setup.Match.ResponseSeconds = seconds; // It also counts when the host changes it during the game.
+                meeting.Pass(0.5f);
+                meeting.Play(6000, _ =>
+                {
+                    var table = meeting.Guests[0].Table;
+                    if (!table.IsResponding) return;
+                    if (table.ResponseLeft == null) untimed++;
+                    else timed++;
+                });
+                Assert.That((timed > 0, untimed > 0), Is.EqualTo((seconds > 0, seconds == 0)));
                 Assert.That(meeting.Guests[0].EndReason, Is.Null);
             }
         }
@@ -701,7 +734,7 @@ namespace Commander.Tests
             Assert.That(host.IsReady && host.IsHost, Is.True);
             Assert.That(host.Code, Is.EqualTo("TEST"));
 
-            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey(), 3);
+            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey());
             Assert.That(guest.IsReady, Is.False);
             Pass(network, 2, host, guest);
             Assert.That(guest.Status, Is.EqualTo("You have joined Hannah's game as Gus."));
@@ -726,7 +759,7 @@ namespace Commander.Tests
         {
             var network = new TestNetwork { IsDown = true };
             using var guest = CreatePlay(null);
-            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey(), 3);
+            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey());
             Pass(network, 1, guest);
             Assert.That(guest.IsOn, Is.False);
             Assert.That(guest.Problem, Is.EqualTo("Nobody is there."));
@@ -742,7 +775,7 @@ namespace Commander.Tests
             using var guest = CreatePlay(1);
             host.Host(network, "Hannah");
             Pass(network, 1, host);
-            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey(), 3);
+            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey());
             Pass(network, 1, host, guest);
             Assert.That(setup.Guests.Count, Is.EqualTo(1));
             host.Stop();

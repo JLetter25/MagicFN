@@ -24,7 +24,7 @@ namespace Commander.Table3D
             }),
             ("How it ends", new[]
             {
-                "You start at 40 life and are out at 0. In the normal rules you are also out after 21 combat damage from the same commander, or when you have to draw from an empty deck. The last player wins.",
+                "You usually start at 40 life and are out at 0. In the normal rules you are also out after 21 combat damage from the same commander, or when you have to draw from an empty deck. The last player wins.",
                 "Your commander waits next to your cards. If it dies you can bring it back there and cast it again, for 2 more mana each time."
             })
         };

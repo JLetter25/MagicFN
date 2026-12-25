@@ -27,7 +27,7 @@ namespace Commander.Table3D
 
         private void LoadSettings()
         {
-            _setup.Match = MatchSettings.FromText(PlayerPrefs.GetString(MatchKey));
+            _setup.Match = MatchSettings.FromText(PlayerPrefs.GetString(MatchKey), PlayerPrefs.GetString(LocalKey));
             _local = LocalSettings.FromText(PlayerPrefs.GetString(LocalKey));
             _audio = new GameAudio(_local, gameObject);
             ApplyLocalSettings();
@@ -40,6 +40,13 @@ namespace Commander.Table3D
             _audio?.Dispose();
             _audio = null;
             _settings = null;
+        }
+
+        /// <summary>After a change in the lobby.</summary>
+        private void KeepLobbySettings()
+        {
+            ApplyLocalSettings(); // For the time to respond.
+            SaveSettings();
         }
 
         private void SaveSettings()
@@ -55,7 +62,7 @@ namespace Commander.Table3D
             _settings = new SettingsPanel(_setup, _local, ApplyLocalSettings, ApplyDisplay, _audio.Play, () =>
             {
                 SaveSettings();
-                _match.ShowSetup(); // Another list of banned cards can decide whether a game may start.
+                _match.ShowSetup(); // Another limit or list of banned cards can decide whether a game may start.
             }, () => _updater?.IsBeta == true);
             root.Add(_settings);
         }
@@ -80,8 +87,7 @@ namespace Commander.Table3D
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = _local.FrameRate;
             _audio.ApplyVolume();
-            if (_pace != null) (_pace.Response, _pace.StopsEverywhere) = (_local.ResponseSeconds, _local.StopsEverywhere);
-            _online?.SetResponseSeconds(_local.ResponseSeconds);
+            if (_pace != null) (_pace.Response, _pace.StopsEverywhere) = (_setup.Match.ResponseSeconds, _local.StopsEverywhere);
             _online?.SetStopsEverywhere(_local.StopsEverywhere);
             ShowEveryStep();
         }
@@ -114,7 +120,7 @@ namespace Commander.Table3D
 
         private TablePace CreatePace() => _pace = new TablePace
         {
-            Response = _local.ResponseSeconds, StopsEverywhere = _local.StopsEverywhere, BotAction = botSeconds, Turn = _setup.Match.TurnSeconds, TimeOuts = _setup.Match.TimeOuts
+            Response = _setup.Match.ResponseSeconds, StopsEverywhere = _local.StopsEverywhere, BotAction = botSeconds, Turn = _setup.Match.TurnSeconds, TimeOuts = _setup.Match.TimeOuts
         };
 
         private void PlaySounds()

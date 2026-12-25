@@ -232,12 +232,11 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   one), 61 (the main menu) and 62 (113 more cards, with passages that are read as a whole). `Protocol.Version` is still 8. There was no 0.9.1 on the Releases page.
 - Version 0.11.0 has pull request 64 (`Protocol.Version` is still 8): 36 more cards with wordings that less played cards share, among them all of two decks that are really played.
 - Version 0.12.0 has pull requests 66, the lobby with the rules of the match and the brackets, and 67, 53 more cards. `Protocol.Version` is 9. The lobby was looked at in Unity at 1080p and 1440p with scripted clicks.
-- After 0.12.0 comes a pull request for the rules that `RULES.md` listed as missing or shortened (`RulesGapTests`, `OracleParser.RulesGaps.cs`). `Protocol.Version` is 10, because a guest is asked new questions.
-- Also after 0.12.0: 177 more cards, most of them ranked 3,501 to 7,000 (`MiddleWordsTests`). They were not looked at in Unity.
-- Then comes a pull request with 283 more cards, nearly all of them between places 7,001 and 10,500 (`OracleParser.Seldom*.cs`, `SeldomWordsTests`). `Protocol.Version` stays.
-- Then comes a pull request that compares finished cards with their official rulings (`RulingTests` and five more classes, named at the end of `RULES.md`) and lets a player control another
-  player's turn. The small changes for that in four files of `Table3D` were compiled in Unity with the next pull request, but nobody has looked at such a turn on the screen.
-- After that come 102 more cards, all but one that were left of the 3,500 most played (`OracleParser.Last*.cs`, `LastStaplesTests`, `LastTextsTests`, `LastScenesTests`). `Protocol.Version` stays. With pull requests 69 to 72 it compiled in Unity 6000.7.1f1, and all tests passed there. It was not played by hand.
+- Version 0.13.0 has pull requests 69 to 73. `Protocol.Version` is 10, because a guest is asked new questions. All tests passed in Unity, and it was not played by hand. They are 69 (the rules
+  that `RULES.md` listed as missing or shortened: `RulesGapTests`, `OracleParser.RulesGaps.cs`), 70 (177 more cards, most of them ranked 3,501 to 7,000: `MiddleWordsTests`),
+  71 (283 more cards, nearly all of them between places 7,001 and 10,500: `OracleParser.Seldom*.cs`, `SeldomWordsTests`), 72 (finished cards compared with their official rulings: `RulingTests`
+  and five more classes, named at the end of `RULES.md`; and a player can control another player's turn, which nobody has looked at on the screen yet), and 73 (102 more cards, all but one
+  that were left of the 3,500 most played: `OracleParser.Last*.cs`, `LastStaplesTests`, `LastTextsTests`, `LastScenesTests`).
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

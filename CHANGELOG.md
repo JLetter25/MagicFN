@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-25
+
 - **Rules that were missing or shortened now work as written.** Damage and counters are divided while a spell is cast, so opponents can answer it. A card with
   miracle can stay hidden. A defeated Siege is cast, so it can be countered, and you may leave it in exile. Any card in exile can gain suspend.
 - **A player can control another player's turn** (Mindslaver, Emrakul, Sorin Markov, Worst Fears, Secret of Bloodbending). You see what they see and decide everything for

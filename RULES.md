@@ -45,7 +45,6 @@ These situations can come up with cards that count as Full, and the engine then 
   counter goes in another way stays in exile.
 - **Miracle** (702.94): whether you want to use it is asked when its ability resolves, so everyone sees the card first.
 - **Gifts** (702.174): the opponent who gets the gift is chosen as the spell or the ability of the permanent resolves, not while it is cast.
-- **Divided damage** (601.2d): the amounts are chosen as the spell or ability resolves, not when its targets are chosen.
 - **Very large boards** end the game as a draw, at 2,000 permanents or 2,000 triggers in one turn. This is the loop guard,
   and not a rule. Token decks with cards such as Krenko, Mob Boss can get there.
 
@@ -161,7 +160,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
 | 601 | Casting spells | Tested | `StackAndManaTests.CastingSpendsTheManaAndNeedsEnoughOfIt`, `StackAndManaTests.SorceriesNeedYourMainPhaseAndAnEmptyStack`, `CostTests.CancellingASpellChangesNothing` |
-| 601.2d | Dividing damage or counters among targets | Partly: see "Known differences" | `RealEffectTests.DistributedCountersGoWhereThePlayerWants`, `RealWordingTests.FuryDividesItsDamage` |
+| 601.2d | Dividing damage or counters among targets, as the spell is cast | Tested | `RealEffectTests.DistributedCountersGoWhereThePlayerWants`, `RealWordingTests.FuryDividesItsDamage`, `RulesGapTests.DamageIsDividedWhileTheSpellIsCast`, `RulesGapTests.ATargetThatIsGoneTakesItsShareWithIt`, `RulesGapTests.ASingleTargetGetsEverythingWithoutAQuestion` |
+| 707.10 | A copy of a spell keeps how it was divided | Tested | `RulesGapTests.ACopyKeepsTheDivision` |
 | 601.2f | Costs that grow with the number of targets (strive) | Tested | `LateFamilyTests.StriveCostsMoreForEveryTargetAfterTheFirst` |
 | 602 | Activating abilities | Tested | `TriggerTests.ActivatedAbilitiesPayTheirCosts`, `RulesSpellTests.AnAbilityStaysOnTheStackWhenItsSourceIsDestroyed`, `TriggerTests.AnAbilityResolvesAlthoughItsSourceIsGone` |
 | 602.2 | Abilities that any player may activate, and "activate only once" | Tested | `SharedWordsTests.FeralHydraGrowsForAnyPlayer`, `SharedWordsTests.InTheTrenchesWorksOnlyOnce`, `TableTests.YouCanUseAnAbilityOfAnOpponentsCardThatIsForEverybody` |

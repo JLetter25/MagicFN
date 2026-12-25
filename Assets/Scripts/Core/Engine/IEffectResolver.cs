@@ -37,6 +37,9 @@ namespace Commander.Core.Engine
 
         /// <summary>Deals this much to each of them at the same time.</summary>
         void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
+
+        /// <summary>Deals a different amount to each of them at the same time.</summary>
+        void DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
         void Discard(int playerId, IReadOnlyList<int> cardIds);

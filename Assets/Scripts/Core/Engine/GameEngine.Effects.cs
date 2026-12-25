@@ -576,6 +576,12 @@ namespace Commander.Core.Engine
             DealDamageTogether(targets.Select(t => (source, t, amount)), isCombatDamage: false, FindLastKnown(source));
         }
 
+        void IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits)
+        {
+            var source = State.GetCard(sourceCardId);
+            DealDamageTogether(hits.Select(h => (source, h.Target, h.Amount)), isCombatDamage: false, FindLastKnown(source));
+        }
+
         /// <summary>
         /// The source of the ability that resolves, as it was on the battlefield, if it has left. Null when the card is still
         /// the object that the ability means.

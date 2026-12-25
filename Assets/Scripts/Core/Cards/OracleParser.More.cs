@@ -441,12 +441,17 @@ namespace Commander.Core.Cards
             new Rule(@"double the number of (?:(?<type>[+-]1/[+-]1|[a-z]+) counters|(?<all>each kind of counter)) on (?<cards>.+)", (p, m) =>
                 p.On(m, c => new DoubleCounters(c, m.Groups["all"].Success ? null : m.Groups["type"].Value))),
             new Rule(@"distribute (?<n>two|three|four|five) (?<type>[+-]1/[+-]1) counters among (?<cards>one or two target .+|one, two, or three target .+|up to (?:two|three) target .+|any number of target .+)", (p, m) =>
-                p.On(m, c =>
+            {
+                var first = p._scope.Targets.Count;
+                return p.On(m, c =>
                 {
                     var count = ParseWord(m.Groups["n"].Value.ToLowerInvariant());
                     // Nobody can target more creatures than there are counters.
-                    return p._scope.Targets.Count(t => t.IsDistinct) > count ? null : new DistributeCounters(c, m.Groups["type"].Value, count);
-                })),
+                    if (p._scope.Targets.Count(t => t.IsDistinct) > count) return null;
+                    p.ShareAmongTargets(first, new Division(count, m.Groups["type"].Value + " counters"));
+                    return new DistributeCounters(c, m.Groups["type"].Value, count);
+                });
+            }),
             new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
             new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?: or a planeswalker they control)?", (p, m) =>
                 p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) : null),

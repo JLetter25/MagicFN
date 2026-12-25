@@ -1405,6 +1405,10 @@ namespace Commander.Tests
             Card("Cradle Clearcutter", "{6}", "Artifact Creature — Golem",
                 "Prototype {2}{G} — 1/3 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\n{T}: Add an amount " +
                 "of {G} equal to this creature's power.", "3", "6"),
+            Card("Crashing Wave", "{U}{U}", "Sorcery",
+                "As an additional cost to cast this spell, waterbend {X}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. " +
+                "Each one pays for {1}.)\nTap up to X target creatures, then distribute three stun counters among any number of tapped creatures your opponents " +
+                "control. (If a permanent with a stun counter would become untapped, remove one from it instead.)"),
             Card("Craterhoof Behemoth", "{5}{G}{G}{G}", "Creature — Beast",
                 "Haste\nWhen this creature enters, creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you " +
                 "control.", "5", "5"),
@@ -2023,6 +2027,8 @@ namespace Commander.Tests
             Card("Electroduplicate", "{2}{R}", "Sorcery",
                 "Create a token that's a copy of target creature you control, except it has haste and \"At the beginning of the end step, sacrifice this " +
                 "token.\"\nFlashback {2}{R}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"),
+            Card("Electrolyze", "{1}{U}{R}", "Instant",
+                "Electrolyze deals 2 damage divided as you choose among one or two targets.\nDraw a card."),
             Card("Elegy Acolyte", "{2}{B}{B}", "Creature — Human Cleric",
                 "Lifelink\nWhenever one or more creatures you control deal combat damage to a player, you draw a card and lose 1 life.\nVoid — At the beginning of " +
                 "your end step, if a nonland permanent left the battlefield this turn or a spell was warped this turn, create a 2/2 colorless Robot artifact " +
@@ -3234,6 +3240,9 @@ namespace Commander.Tests
             Card("Infantry Shield", "{2}{R}", "Artifact — Equipment",
                 "Equipped creature has menace and mobilize X, where X is its power. (Whenever it attacks, create X tapped and attacking 1/1 red Warrior creature " +
                 "tokens. Sacrifice them at the beginning of the next end step.)\nEquip {2}"),
+            Card("Inferno Titan", "{4}{R}{R}", "Creature — Giant",
+                "{R}: This creature gets +1/+0 until end of turn.\nWhenever this creature enters or attacks, it deals 3 damage divided as you choose among one, " +
+                "two, or three targets.", "6", "6"),
             Card("Infesting Radroach", "{2}{B}", "Creature — Insect Mutant",
                 "Flying\nThis creature can't block.\nWhenever this creature deals combat damage to a player, they get that many rad counters.\nWhenever an " +
                 "opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand.", "2", "2"),

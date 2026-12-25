@@ -207,7 +207,10 @@ namespace Commander.Core.Effects
             var start = 0;
             foreach (var mode in item.Modes.Select(index => item.Ability.Modes[index]))
             {
-                var context = new EffectContext(game, item, item.LegalTargets.Skip(start).Take(mode.Targets.Count).ToList());
+                var context = new EffectContext(game, item, item.LegalTargets.Skip(start).Take(mode.Targets.Count).ToList())
+                {
+                    Shares = item.Shares.Skip(start).Take(mode.Targets.Count).ToList()
+                };
                 start += mode.Targets.Count;
                 foreach (var request in mode.Effect.Run(context)) yield return request;
             }

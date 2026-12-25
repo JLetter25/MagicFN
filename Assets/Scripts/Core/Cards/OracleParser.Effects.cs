@@ -964,7 +964,13 @@ namespace Commander.Core.Cards
             {
                 for (var i = first; i < targets.Count; i++) targets[i].NeedsX = i - first + 1;
             }
+            ShareAmongTargets(first, new Division(amount, "damage"));
             return new DivideDamage(amount, first, targets.Count - first);
+        }
+
+        private void ShareAmongTargets(int first, Division division)
+        {
+            foreach (var target in _scope.Targets.Skip(first)) target.Division = division;
         }
 
         /// <summary>"+2", "-X" and so on, multiplied by "for each" if there is one.</summary>

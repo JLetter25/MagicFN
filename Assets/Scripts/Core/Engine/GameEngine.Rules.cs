@@ -150,6 +150,7 @@ namespace Commander.Core.Engine
                 X = original.X,
                 CastingOption = original.CastingOption,
                 Targets = original.Targets,
+                Shares = original.Shares,
                 TargetSpecs = original.TargetSpecs,
                 TargetZoneChanges = original.TargetZoneChanges,
                 Trigger = original.Trigger,

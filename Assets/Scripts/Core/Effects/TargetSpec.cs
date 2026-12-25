@@ -7,6 +7,21 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
+    /// <summary>Damage or counters that a player divides among targets while choosing them (601.2d).</summary>
+    internal sealed class Division
+    {
+        public Division(Amount total, string what)
+        {
+            Total = total;
+            What = what;
+        }
+
+        public Amount Total { get; }
+
+        /// <summary>"damage" or "+1/+1 counters".</summary>
+        public string What { get; }
+    }
+
     /// <summary>One "target ..." in rules text. "Two target creatures" are two of these.</summary>
     public sealed class TargetSpec
     {
@@ -54,6 +69,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For "up to X target creatures, where X is ...". Null for the X that was chosen for the cost.</summary>
         internal Amount Number { get; set; }
+
+        /// <summary>For "divided as you choose among": the same for all of these targets. Null when nothing is divided.</summary>
+        internal Division Division { get; set; }
 
         /// <summary>For "target creature with mana value X".</summary>
         internal bool DependsOnX { get; set; }

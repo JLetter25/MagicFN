@@ -33,6 +33,8 @@ Changes are first listed under Unreleased. To make a version:
   resolution and full screen. They are remembered. Escape or the Settings button opens them, and the game waits meanwhile.
 - **First sounds and music.** They are simple ones that the game works out itself, until there are better ones.
 - **Tests** with the official text of 354 cards.
+- **A tool for measuring** (`DotNet/Commander.Tools`): how many cards are Full, which lines are missing, and random games and
+  bot games that are checked after every action.
 - **A modern look** for all screens: new colors, rounder buttons, the Barlow font, and a tidier main menu.
 - **A new board:** a play mat with marked places for each kind of card, cards with round corners, large life totals that show
   what changed, a place for each player's picture, and a note about the spell or ability that is about to happen.

@@ -78,6 +78,22 @@ the screens have no tests, so changes there have to be tried in Unity.
 GitHub runs the tests on every pull request and every push to `main`. It does not run them for commits pushed straight to
 another branch, unless that branch has an open pull request.
 
+## Measure cards and play test games
+
+`DotNet/Commander.Tools` is a small program for checking many cards and games at once. It needs the .NET 10 SDK, and the first
+run downloads the most played Commander cards from Scryfall.
+
+```
+cd DotNet/Commander.Tools
+dotnet run -c Release -- coverage 1050 2000 3500      how many of the most played cards are Full
+dotnet run -c Release -- lines 3500 lines.txt         every line of those cards that does nothing yet
+dotnet run -c Release -- play 40 1                    40 games with random legal moves, starting with seed 1
+dotnet run -c Release -- bots 40 1                    40 games of the bots with their own decks
+```
+
+The games are checked after every action, and the same seed gives the same game again. `play 40 1 3500 names.txt` makes half
+of each deck out of the cards in a list, which is how new cards are tried out.
+
 ## Versions of the tools
 
 | Tool | Version | Set in |

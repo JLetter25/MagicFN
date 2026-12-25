@@ -159,7 +159,10 @@ A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LF
 - In Unity: Window > General > Test Runner, Edit Mode.
 - Without Unity, with the .NET 10 SDK: `dotnet test DotNet/Commander.Tests`
 
-The second one does not compile `Client` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
+- Coverage, missing lines, random games and bot games: `DotNet/Commander.Tools`, explained in `README.md`. After adding cards,
+  put their names in a file and run `play` with it. "Full" only means that the text was understood.
+
+The tests without Unity do not compile `Client` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
 cannot run tests from the command line on a folder that the editor has open.
 
 ## Where the code is

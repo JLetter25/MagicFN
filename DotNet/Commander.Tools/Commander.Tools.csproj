@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Measures how many cards work and plays many games with them. See Program.cs for the commands. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(ScriptsPath)Tests/GameChecks.cs" />
+    <ProjectReference Include="../Commander.Core/Commander.Core.csproj" />
+    <ProjectReference Include="../Commander.Services/Commander.Services.csproj" />
+  </ItemGroup>
+</Project>

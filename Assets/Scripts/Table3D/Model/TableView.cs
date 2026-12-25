@@ -56,8 +56,9 @@ namespace Commander.Table3D
         /// <param name="state">The game.</param>
         /// <param name="seatId">Whose card it is.</param>
         /// <param name="cards">The card to show, and those that share its place.</param>
+        /// <param name="viewerId">Who looks at it.</param>
         /// <param name="count">How many cards there are, if not all of them are known.</param>
-        internal static TableCard FaceUp(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int count = 0)
+        internal static TableCard FaceUp(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int viewerId, int count = 0)
         {
             var card = cards[0];
             return new TableCard(seatId, card.Zone, Math.Max(count, cards.Count), cards.Select(c => c.InstanceId).ToList())
@@ -67,7 +68,7 @@ namespace Commander.Table3D
                 Text = card.Face.OracleText,
                 ManaCost = card.Face.ManaCost?.Text ?? "",
                 Stats = CardNotes.GetStats(card),
-                Notes = CardNotes.Get(state, card),
+                Notes = CardNotes.Get(state, card, viewerId),
                 Colors = GetColors(card),
                 IsTapped = card.IsTapped,
                 IsCommander = card.IsCommander,
@@ -83,8 +84,9 @@ namespace Commander.Table3D
     /// <summary>What everyone can see of one player, and their hand if it is open.</summary>
     public sealed class SeatView
     {
-        internal SeatView(GameState state, PlayerState player, bool isHandOpen)
+        internal SeatView(GameState state, PlayerState player, int viewerId)
         {
+            var isHandOpen = player.PlayerId == viewerId;
             var id = player.PlayerId;
             PlayerId = id;
             Name = player.Name;
@@ -94,22 +96,22 @@ namespace Commander.Table3D
             IsDeciding = !state.IsGameOver && state.DecisionPlayerId == id;
             Details = GetDetails(state, player);
 
-            TableCard Single(CardInstance card) => TableCard.FaceUp(state, id, new[] { card });
+            TableCard Single(CardInstance card) => TableCard.FaceUp(state, id, new[] { card }, viewerId);
             CommandZone = player.CommandZone.Select(Single).ToList();
             Hand = player.Hand.Select(c => isHandOpen ? Single(c) : TableCard.FaceDown(id, ZoneType.Hand)).ToList();
             var seesTop = state.TopCardViews.Any(v => v.PlayerId == id && (v.IsForEverybody || isHandOpen));
             Library = player.Library.Count == 0 ? null
-                : seesTop ? TableCard.FaceUp(state, id, new[] { player.Library[0] }, player.Library.Count) : TableCard.FaceDown(id, ZoneType.Library, player.Library.Count);
-            Graveyard = Pile(state, id, player.Graveyard);
-            Exile = Pile(state, id, player.Exile);
+                : seesTop ? TableCard.FaceUp(state, id, new[] { player.Library[0] }, viewerId, player.Library.Count) : TableCard.FaceDown(id, ZoneType.Library, player.Library.Count);
+            Graveyard = Pile(state, id, player.Graveyard, viewerId);
+            Exile = Pile(state, id, player.Exile, viewerId);
 
             var isForMana = player.Battlefield.ToLookup(c => !c.IsCreature && (c.Effective.HasType("Land") || c.Effective.ManaOptions.Count > 0));
             FrontRow = WithAttachments(isForMana[false]).Select(Single).ToList();
             // Those that look exactly the same share a place, because late in a game there are too many to show.
             BackRow = WithAttachments(isForMana[true])
-                .GroupBy(c => (c.Name, c.IsTapped, Notes: string.Join("|", CardNotes.Get(state, c)),
+                .GroupBy(c => (c.Name, c.IsTapped, Notes: string.Join("|", CardNotes.Get(state, c, viewerId)),
                     Unique: player.Battlefield.Any(a => a.AttachedToId == c.InstanceId) ? c.InstanceId : 0))
-                .Select(g => TableCard.FaceUp(state, id, g.ToList())).ToList();
+                .Select(g => TableCard.FaceUp(state, id, g.ToList(), viewerId)).ToList();
         }
 
         public int PlayerId { get; }
@@ -136,12 +138,12 @@ namespace Commander.Table3D
         public TableCard Graveyard { get; }
         public TableCard Exile { get; }
 
-        private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards)
+        private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int viewerId)
         {
             if (cards.Count == 0) return null;
             // Cards that were exiled face down only count.
             var known = cards.Where(c => !c.IsHidden).Reverse().ToList();
-            return known.Count == 0 ? TableCard.FaceDown(seatId, cards[0].Zone, cards.Count) : TableCard.FaceUp(state, seatId, known, cards.Count);
+            return known.Count == 0 ? TableCard.FaceDown(seatId, cards[0].Zone, cards.Count) : TableCard.FaceUp(state, seatId, known, viewerId, cards.Count);
         }
 
         private static IEnumerable<CardInstance> WithAttachments(IEnumerable<CardInstance> cards)
@@ -174,9 +176,9 @@ namespace Commander.Table3D
         /// <param name="viewerId">Who looks at it. Only their hand is open.</param>
         public TableView(GameState state, int viewerId)
         {
-            Seats = state.Players.Select(p => new SeatView(state, p, p.PlayerId == viewerId)).ToList();
+            Seats = state.Players.Select(p => new SeatView(state, p, viewerId)).ToList();
             Stack = state.Stack.Where(i => i.Kind == StackItemKind.Spell && state.TryGetCard(i.SourceCardId, out _))
-                .Select(i => TableCard.FaceUp(state, i.ControllerId, new[] { state.GetCard(i.SourceCardId) })).ToList();
+                .Select(i => TableCard.FaceUp(state, i.ControllerId, new[] { state.GetCard(i.SourceCardId) }, viewerId)).ToList();
         }
 
         /// <summary>By player ID.</summary>

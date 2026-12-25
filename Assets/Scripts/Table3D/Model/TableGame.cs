@@ -79,13 +79,19 @@ namespace Commander.Table3D
     public enum TurnPart { Upkeep, Draw, Main1, Combat, Main2, End }
 
     /// <summary>
-    /// A game of one person against bots, with the flow of a turn: what needs no decision happens by itself, in your own
-    /// turn the game waits for you, and in a bot's turn you get a moment to respond if you can.
+    /// A game as one person plays it, with the flow of a turn: what needs no decision happens by itself, in your own turn
+    /// the game waits for you, and in another player's turn you get a moment to respond if you can.
     /// </summary>
-    /// <remarks>Time only passes in <see cref="Tick"/>, so tests do not have to wait.</remarks>
+    /// <remarks>
+    /// Time only passes in <see cref="Tick"/>, so tests do not have to wait. In an online game every person has one of these
+    /// on the host's computer, and all of them share one engine. See <see cref="CreateShared"/>.
+    /// </remarks>
     public sealed class TableGame
     {
-        /// <summary>The seat of the person at the screen. All the others are bots.</summary>
+        /// <summary>
+        /// The person at the screen, for everything that shows a table. In an online game the players are numbered anew for
+        /// each person before they are shown, so this fits everywhere.
+        /// </summary>
         public const int You = 0;
 
         /// <summary>A safety net, so that a rules bug cannot freeze Unity.</summary>
@@ -94,6 +100,12 @@ namespace Commander.Table3D
         private readonly GameEngine _engine;
         private readonly TablePace _pace;
         private readonly Dictionary<int, BasicBot> _bots;
+
+        /// <summary>Everybody's view of this game, with this one.</summary>
+        private readonly List<TableGame> _table;
+
+        /// <summary>The player this is for.</summary>
+        private readonly int _seat;
         private readonly Dictionary<int, GameTarget> _combatPicks = new Dictionary<int, GameTarget>();
         private IReadOnlyList<GameAction> _plays;
         private ILookup<int, GameTarget> _pickTargets;
@@ -109,7 +121,7 @@ namespace Commander.Table3D
         private int _endedTurn;
 
         // The turn whose time is counted, what is left of it, and the last turn in which it ran out.
-        private readonly BasicBot _standIn = new BasicBot(You);
+        private readonly BasicBot _standIn;
         private int _timedTurn = -1;
         private float _turnTimeLeft;
         private int _timedOutTurn = -1;
@@ -126,43 +138,95 @@ namespace Commander.Table3D
 
         /// <summary>Takes over a game that is already running, or starts it.</summary>
         internal TableGame(GameEngine engine, TablePace pace = null)
+            : this(engine, pace, You, engine.State.Players.Select(p => p.PlayerId).Where(id => id != You), new List<TableGame>())
+        {
+            Begin();
+        }
+
+        private TableGame(GameEngine engine, TablePace pace, int seat, IEnumerable<int> bots, List<TableGame> table)
         {
             _engine = engine;
             _pace = pace ?? new TablePace();
+            _seat = seat;
+            _table = table;
+            _table.Add(this);
+            _standIn = new BasicBot(seat);
             TimeOutsLeft = _pace.TimeOuts;
-            _bots = State.Players.Where(p => p.PlayerId != You).ToDictionary(p => p.PlayerId, p => new BasicBot(p.PlayerId));
+            _bots = bots.ToDictionary(id => id, id => new BasicBot(id));
             _engine.EventRaised += e =>
             {
                 if (e is LoopGuardTripped stop) _loopStop = stop.Diagnostics;
                 _sounds.Listen(e, State);
             };
+        }
+
+        /// <summary>One game for several people. The players that are not listed are bots.</summary>
+        /// <param name="seed">Decides the shuffles. Whoever knows it can work out everybody's cards.</param>
+        /// <param name="seats">All players.</param>
+        /// <param name="paces">The pace of each person, by player.</param>
+        /// <param name="options">The rules of the match.</param>
+        /// <returns>The game as each person plays it, by player. Time has to pass in all of them.</returns>
+        public static IReadOnlyDictionary<int, TableGame> CreateShared(int seed, IReadOnlyList<PlayerSeat> seats, IReadOnlyDictionary<int, TablePace> paces, GameOptions options = null) =>
+            CreateShared(new GameEngine(seed, seats, options), paces);
+
+        internal static IReadOnlyDictionary<int, TableGame> CreateShared(GameEngine engine, IReadOnlyDictionary<int, TablePace> paces)
+        {
+            if (paces.Count == 0) throw new ArgumentException("Somebody has to play.", nameof(paces));
+            var table = new List<TableGame>();
+            var bots = engine.State.Players.Select(p => p.PlayerId).Where(id => !paces.ContainsKey(id)).ToList();
+            // The bots only have to act once, so the first person's game lets them.
+            foreach (var pace in paces.OrderBy(p => p.Key)) new TableGame(engine, pace.Value, pace.Key, table.Count == 0 ? bots : new List<int>(), table);
+            table[0].Begin();
+            return table.ToDictionary(t => t._seat);
+        }
+
+        private void Begin()
+        {
             if (State.Decision == DecisionType.None && !State.IsGameOver) _engine.Start();
-            PlanNext();
+            foreach (var game in _table) game.PlanNext();
         }
 
         public GameState State => _engine.State;
         public IReadOnlyList<string> Log => _engine.Log;
-        public TableView GetView() => new TableView(State, You);
+        public TableView GetView() => new TableView(State, _seat);
 
         /// <summary>The card that the next thing to resolve comes from, or null.</summary>
         public TableCard GetTopOfStack()
         {
             var top = State.Stack.LastOrDefault();
             return top != null && State.TryGetCard(top.SourceCardId, out var card) && card.Zone != ZoneType.Hand && card.Zone != ZoneType.Library
-                ? TableCard.FaceUp(State, top.ControllerId, new[] { card })
+                ? TableCard.FaceUp(State, top.ControllerId, new[] { card }, _seat)
                 : null;
         }
 
         /// <summary>The cards of a pile one by one, with the top one first.</summary>
         public IReadOnlyList<TableCard> GetCards(TableCard pile) =>
-            pile.CardIds.Select(id => TableCard.FaceUp(State, pile.SeatId, new[] { State.GetCard(id) })).ToList();
+            pile.CardIds.Select(id => TableCard.FaceUp(State, pile.SeatId, new[] { State.GetCard(id) }, _seat)).ToList();
 
         /// <summary>The card an answer is about, which may be one from your library, or null.</summary>
         public TableCard GetCard(TableAction action) =>
-            action.CardId is int id && State.TryGetCard(id, out var card) ? TableCard.FaceUp(State, card.OwnerId, new[] { card }) : null;
+            action.CardId is int id && State.TryGetCard(id, out var card) ? TableCard.FaceUp(State, card.OwnerId, new[] { card }, _seat) : null;
 
-        /// <summary>True also when you are out and only bots are left.</summary>
-        public bool IsOver => State.IsGameOver || State.GetPlayer(You).HasLost;
+        /// <summary>True also when you are out. Only an online game goes on after that.</summary>
+        public bool IsOver => State.IsGameOver || State.GetPlayer(_seat).HasLost;
+
+        /// <summary>Goes up whenever there may be something else to see or to do than before.</summary>
+        internal int Revision { get; private set; }
+
+        /// <summary>While this is on, a bot plays for this person.</summary>
+        internal bool IsAway
+        {
+            get => _isAway;
+            set
+            {
+                if (_isAway == value) return;
+                _isAway = value;
+                PlanNext();
+            }
+        }
+        private bool _isAway;
+
+        private bool IsYourTurnToDecide => State.Decision != DecisionType.None && State.DecisionPlayerId == _seat;
 
         /// <summary>Null while the opening hands are decided.</summary>
         public TurnPart? Part
@@ -187,7 +251,7 @@ namespace Commander.Table3D
         // ---------------------------------------------------------------- What happens by itself
 
         /// <summary>True when nothing goes on before you do something.</summary>
-        public bool IsWaitingForYou => !IsOver && (_next == null || _isHeld);
+        public bool IsWaitingForYou => !IsOver && IsYourTurnToDecide && (_next == null || _isHeld);
 
         /// <summary>From 1 down to 0 while you can respond, and null when no time is running.</summary>
         public float? ResponseLeft => _isResponse && !_isHeld ? Math.Max(0, Math.Min(1, _wait / Math.Max(_pace.Response, 0.01f))) : (float?)null;
@@ -224,6 +288,7 @@ namespace Commander.Table3D
             if (_turnTimeLeft > 0) return false;
             if (TimeOutsLeft > 0)
             {
+                Revision++;
                 TimeOutsLeft--;
                 _turnTimeLeft = _pace.TimeOut;
                 return true;
@@ -249,13 +314,14 @@ namespace Commander.Table3D
         /// <summary>Decides what happens next, and after what time.</summary>
         private void PlanNext()
         {
+            Revision++;
             _plays = null;
             _pickTargets = null;
             _combatPicks.Clear();
             _next = null;
             _isResponse = _isHeld = false;
             var look = GetTimeToLook();
-            if (IsOver) return;
+            if (State.IsGameOver || (IsOver && _table.Count == 1)) return;
             if (_timedTurn != State.TurnNumber)
             {
                 _timedTurn = State.TurnNumber;
@@ -263,16 +329,18 @@ namespace Commander.Table3D
             }
 
             var delay = 0f;
-            if (State.DecisionPlayerId == You)
+            var bot = _isAway && State.DecisionPlayerId == _seat ? _standIn : _bots.TryGetValue(State.DecisionPlayerId, out var other) ? other : null;
+            if (bot != null)
+            {
+                _next = bot.Choose(State);
+                if (IsVisible(_next)) delay = _pace.BotAction;
+            }
+            else if (State.DecisionPlayerId == _seat)
             {
                 _next = FindAutomaticAction();
                 if (_isResponse) delay = _pace.Response;
             }
-            else
-            {
-                _next = _bots[State.DecisionPlayerId].Choose(State);
-                if (IsVisible(_next)) delay = _pace.BotAction;
-            }
+            else return; // Somebody else has to decide, and their game goes on by itself or waits for them.
             _wait = _isResponse ? delay : Math.Max(delay, look);
             if (_isResponse && _pace.Response <= 0) _isHeld = true;
 
@@ -289,13 +357,13 @@ namespace Commander.Table3D
             if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? GetSmallestAttack() : null;
             if (State.Decision != DecisionType.Priority) return null;
 
-            var pass = new PassPriority(You);
+            var pass = new PassPriority(_seat);
             if (State.Stack.Count > 0)
             {
-                _isResponse = State.Stack.Last().ControllerId != You && CanPlaySomething;
+                _isResponse = State.Stack.Last().ControllerId != _seat && CanPlaySomething;
                 return pass;
             }
-            if (State.ActivePlayerId == You)
+            if (State.ActivePlayerId == _seat)
             {
                 if (isEnding) return pass;
                 switch (State.Step)
@@ -309,7 +377,7 @@ namespace Commander.Table3D
                     default: return pass;
                 }
             }
-            var isAttacked = State.Combat?.Attackers.Any(a => a.DefendingPlayerId == You) == true;
+            var isAttacked = State.Combat?.Attackers.Any(a => a.DefendingPlayerId == _seat) == true;
             var isMoment = State.Step == TurnStep.EndStep || (isAttacked && (State.Step == TurnStep.DeclareAttackers || State.Step == TurnStep.DeclareBlockers));
             _isResponse = isMoment && CanPlaySomething;
             return pass;
@@ -320,10 +388,10 @@ namespace Commander.Table3D
         {
             switch (State.Decision)
             {
-                case DecisionType.Priority: return new PassPriority(You);
+                case DecisionType.Priority: return new PassPriority(_seat);
                 case DecisionType.DeclareAttackers: return GetSmallestAttack();
-                case DecisionType.DeclareBlockers: return new DeclareBlockers(You);
-                case DecisionType.Choice when State.PendingChoice.Type == ChoiceType.Mulligan: return new ResolveChoice(You, State.PendingChoice.Id, 0);
+                case DecisionType.DeclareBlockers: return new DeclareBlockers(_seat);
+                case DecisionType.Choice when State.PendingChoice.Type == ChoiceType.Mulligan: return new ResolveChoice(_seat, State.PendingChoice.Id, 0);
                 default: return _standIn.Choose(State);
             }
         }
@@ -347,7 +415,7 @@ namespace Commander.Table3D
             var time = _lookTime;
             _lookTime = 0;
             var top = State.Stack.LastOrDefault();
-            if (top != null && top.Id != _seenStackItem) time = Math.Max(time, top.ControllerId == You ? _pace.LookAtOwn : _pace.Look);
+            if (top != null && top.Id != _seenStackItem) time = Math.Max(time, top.ControllerId == _seat ? _pace.LookAtOwn : _pace.Look);
             _seenStackItem = top?.Id;
 
             var part = (State.TurnNumber, Part);
@@ -364,9 +432,16 @@ namespace Commander.Table3D
             get
             {
                 if (_loopStop != null) return $"The loop guard has stopped the game. {_loopStop}";
-                if (State.IsGameOver) return State.WinnerId is int winner ? winner == You ? "You win the game!" : $"{NameOf(winner)} wins the game." : "The game is a draw.";
+                if (State.IsGameOver) return State.WinnerId is int winner ? winner == _seat ? "You win the game!" : $"{NameOf(winner)} wins the game." : "The game is a draw.";
                 if (IsOver) return "You are out of the game.";
-                if (_isResponse) return $"{DescribeMoment()} Click a glowing card to {(State.ActivePlayerId == You ? "use it now" : "respond")}.";
+                if (WaitedFor is string name)
+                {
+                    if (State.Step == TurnStep.Setup) return $"{name} looks at an opening hand.";
+                    // Whoever is about to be named already is not named twice.
+                    var moment = DescribeMoment();
+                    return State.Stack.Count == 0 && State.ActivePlayerId == State.DecisionPlayerId ? moment : $"{moment} Waiting for {name}.";
+                }
+                if (_isResponse) return $"{DescribeMoment()} Click a glowing card to {(State.ActivePlayerId == _seat ? "use it now" : "respond")}.";
                 if (_next != null) return DescribeMoment();
                 switch (State.Decision)
                 {
@@ -375,7 +450,7 @@ namespace Commander.Table3D
                         return "Click each creature that should attack." + (State.LivingPlayers.Count() > 2 ? " Click it again to attack somebody else." : "");
                     case DecisionType.DeclareBlockers:
                         return "You are being attacked. Click a creature to block with it." +
-                               (State.Combat.Attackers.Count(a => a.DefendingPlayerId == You) > 1 ? " Click it again to block another attacker." : "");
+                               (State.Combat.Attackers.Count(a => a.DefendingPlayerId == _seat) > 1 ? " Click it again to block another attacker." : "");
                     case DecisionType.AssignDamage:
                         var attacker = State.GetCard(State.AssigningCardId.Value);
                         return $"{attacker.Name} is blocked by several creatures. Who gets its {attacker.Power} damage?";
@@ -384,6 +459,9 @@ namespace Commander.Table3D
                 return CanPlaySomething ? "Your turn. Click a glowing card to play it." : "Your turn. There is nothing you can play right now.";
             }
         }
+
+        /// <summary>The name of another person that the game waits for, or null. Bots answer at once.</summary>
+        private string WaitedFor => _table.Any(t => t != this && t._seat == State.DecisionPlayerId) ? NameOf(State.DecisionPlayerId) : null;
 
         private string DescribeMoment()
         {
@@ -394,7 +472,7 @@ namespace Commander.Table3D
             }
             if (State.Step == TurnStep.Setup) return "The others look at their opening hands.";
             var name = NameOf(State.ActivePlayerId);
-            var isYourTurn = State.ActivePlayerId == You;
+            var isYourTurn = State.ActivePlayerId == _seat;
             if (_isResponse && !isYourTurn)
             {
                 if (State.Step == TurnStep.EndStep) return $"{name} is about to end the turn.";
@@ -403,28 +481,28 @@ namespace Commander.Table3D
             return isYourTurn ? "Your turn." : $"{name} is playing.";
         }
 
-        private string NameOf(int playerId) => playerId == You ? "You" : State.GetPlayer(playerId).Name;
+        private string NameOf(int playerId) => playerId == _seat ? "You" : State.GetPlayer(playerId).Name;
 
         /// <summary>The button that moves the game on, or null when there is nothing to move on from.</summary>
         public TableButton MainButton
         {
             get
             {
-                if (IsOver || (_next != null && !_isResponse)) return null;
-                if (_isResponse) return new TableButton(State.ActivePlayerId == You && State.Stack.Count == 0 ? "Go to Draw" : "Don't Respond", () => Submit(_next));
+                if (IsOver || !IsYourTurnToDecide || (_next != null && !_isResponse)) return null;
+                if (_isResponse) return new TableButton(State.ActivePlayerId == _seat && State.Stack.Count == 0 ? "Go to Draw" : "Don't Respond", () => Submit(_next));
                 switch (State.Decision)
                 {
                     case DecisionType.Choice: return null;
                     case DecisionType.DeclareAttackers:
                         return new TableButton(_combatPicks.Count == 0 ? "Don't Attack" : $"Attack with {_combatPicks.Count}", () => Submit(
-                            new DeclareAttackers(You, _combatPicks.Select(p => new AttackDeclaration(p.Key, p.Value)).ToArray())));
+                            new DeclareAttackers(_seat, _combatPicks.Select(p => new AttackDeclaration(p.Key, p.Value)).ToArray())));
                     case DecisionType.DeclareBlockers:
                         return new TableButton(_combatPicks.Count == 0 ? "Don't Block" : $"Block with {_combatPicks.Count}", () => Submit(
-                            new DeclareBlockers(You, _combatPicks.Select(p => new BlockDeclaration(p.Key, p.Value.CardId.Value)).ToArray())));
-                    case DecisionType.AssignDamage: return new TableButton("Deal Damage", () => Submit(LegalActionGenerator.GetLegalActions(State, You)[0]));
+                            new DeclareBlockers(_seat, _combatPicks.Select(p => new BlockDeclaration(p.Key, p.Value.CardId.Value)).ToArray())));
+                    case DecisionType.AssignDamage: return new TableButton("Deal Damage", () => Submit(LegalActionGenerator.GetLegalActions(State, _seat)[0]));
                 }
-                if (State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("Go to Combat", () => Submit(new PassPriority(You)));
-                return State.Step == TurnStep.DeclareBlockers ? new TableButton("Deal Damage", () => Submit(new PassPriority(You))) : new TableButton("End Turn", EndTurn);
+                if (State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("Go to Combat", () => Submit(new PassPriority(_seat)));
+                return State.Step == TurnStep.DeclareBlockers ? new TableButton("Deal Damage", () => Submit(new PassPriority(_seat))) : new TableButton("End Turn", EndTurn);
             }
         }
 
@@ -433,7 +511,7 @@ namespace Commander.Table3D
         {
             get
             {
-                if (IsOver) return null;
+                if (IsOver || !IsYourTurnToDecide) return null;
                 if (_isResponse) return _isHeld ? null : new TableButton("Wait", Hold);
                 if (_next != null) return null;
                 if (State.Decision == DecisionType.Priority && State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("End Turn", EndTurn);
@@ -443,18 +521,19 @@ namespace Commander.Table3D
             }
         }
 
-        private bool CanAttack => LegalActionGenerator.GetPossibleAttacks(State, You).Count > 0;
+        private bool CanAttack => LegalActionGenerator.GetPossibleAttacks(State, _seat).Count > 0;
 
         /// <summary>Goes through the rest of the turn without attacking, unless a creature has to.</summary>
         private ActionResult EndTurn()
         {
             _endedTurn = State.TurnNumber;
-            return Submit(new PassPriority(You));
+            return Submit(new PassPriority(_seat));
         }
 
         /// <summary>Stops the time for a response, if there is any.</summary>
         public ActionResult Hold()
         {
+            if (_isResponse && !_isHeld) Revision++;
             _isHeld = _isResponse;
             return default;
         }
@@ -463,7 +542,7 @@ namespace Commander.Table3D
         public IReadOnlyList<TableAction> GetActions()
         {
             if (!IsYourDecision) return Array.Empty<TableAction>();
-            var legal = LegalActionGenerator.GetLegalActions(State, You);
+            var legal = LegalActionGenerator.GetLegalActions(State, _seat);
             switch (State.Decision)
             {
                 case DecisionType.Choice: return legal.OfType<ResolveChoice>().Select(ToTableAction).ToList();
@@ -488,16 +567,16 @@ namespace Commander.Table3D
         /// </summary>
         public IReadOnlyList<TableAction> GetManaActions(TableCard card) => !IsYourDecision || State.Decision != DecisionType.Priority
             ? Array.Empty<TableAction>()
-            : LegalActionGenerator.GetLegalActions(State, You).OfType<TapForMana>().Where(t => card.CardIds.Contains(t.CardId))
+            : LegalActionGenerator.GetLegalActions(State, _seat).OfType<TapForMana>().Where(t => card.CardIds.Contains(t.CardId))
                 .Select(ToTableAction).GroupBy(a => a.Text).Select(g => g.First()).ToList();
 
         /// <summary>True while the game listens to you, which includes the time for a response.</summary>
-        private bool IsYourDecision => !IsOver && State.DecisionPlayerId == You && (_next == null || _isResponse);
+        private bool IsYourDecision => !IsOver && !_isAway && State.DecisionPlayerId == _seat && (_next == null || _isResponse);
 
         private bool CanPlaySomething => Plays.Count > 0;
 
         /// <summary>They are worked out once per decision, because every card on the table asks for them.</summary>
-        private IReadOnlyList<GameAction> Plays => _plays ?? (_plays = LegalActionGenerator.GetPlays(State, You));
+        private IReadOnlyList<GameAction> Plays => _plays ?? (_plays = LegalActionGenerator.GetPlays(State, _seat));
 
         // ---------------------------------------------------------------- Attacks and blocks
 
@@ -533,7 +612,7 @@ namespace Commander.Table3D
         public string DescribePick(TableCard card)
         {
             if (!card.IsFaceUp || !_combatPicks.TryGetValue(card.CardIds[0], out var target)) return null;
-            return (State.Decision == DecisionType.DeclareAttackers ? "attacks " : "blocks ") + CardNotes.NameOf(State, target);
+            return (State.Decision == DecisionType.DeclareAttackers ? "attacks " : "blocks ") + CardNotes.NameOf(State, target, _seat);
         }
 
         private ILookup<int, GameTarget> GetPickTargets() => _pickTargets ?? (_pickTargets = FindPickTargets());
@@ -543,13 +622,13 @@ namespace Commander.Table3D
             var decision = IsYourDecision ? State.Decision : DecisionType.None;
             if (decision == DecisionType.DeclareAttackers)
             {
-                return LegalActionGenerator.GetPossibleAttacks(State, You).ToLookup(a => a.AttackerId, a => a.Target);
+                return LegalActionGenerator.GetPossibleAttacks(State, _seat).ToLookup(a => a.AttackerId, a => a.Target);
             }
-            var blocks = decision == DecisionType.DeclareBlockers ? LegalActionGenerator.GetPossibleBlocks(State, You) : Array.Empty<BlockDeclaration>();
+            var blocks = decision == DecisionType.DeclareBlockers ? LegalActionGenerator.GetPossibleBlocks(State, _seat) : Array.Empty<BlockDeclaration>();
             return blocks.ToLookup(b => b.BlockerId, b => GameTarget.Card(b.AttackerId));
         }
 
-        private DeclareAttackers GetSmallestAttack() => LegalActionGenerator.GetLegalActions(State, You).OfType<DeclareAttackers>().First();
+        private DeclareAttackers GetSmallestAttack() => LegalActionGenerator.GetLegalActions(State, _seat).OfType<DeclareAttackers>().First();
 
         // ---------------------------------------------------------------- Acting
 
@@ -558,13 +637,19 @@ namespace Commander.Table3D
             var isVisible = IsVisible(action);
             var result = _engine.SubmitAction(action);
             if (!result.IsAccepted) return result;
-            _sounds.FinishAction();
-            if (isVisible) _lookTime = action.PlayerId == You ? _pace.LookAtOwn : action is PlayLand ? 0 : _pace.Look;
-            PlanNext();
+            foreach (var game in _table) game.Follow(action, isVisible);
             return result;
         }
 
-        public ActionResult Concede() => Submit(new Concede(You));
+        /// <summary>Goes on after somebody has done something.</summary>
+        private void Follow(GameAction action, bool isVisible)
+        {
+            _sounds.FinishAction();
+            if (isVisible) _lookTime = action.PlayerId == _seat ? _pace.LookAtOwn : action is PlayLand ? 0 : _pace.Look;
+            PlanNext();
+        }
+
+        public ActionResult Concede() => Submit(new Concede(_seat));
 
         private TableAction ToTableAction(GameAction action)
         {
@@ -585,9 +670,9 @@ namespace Commander.Table3D
         /// <summary>Two Bears are not the same when one of them is tapped, so permanents come with their state.</summary>
         private string DescribeOption(ChoiceOption option, int? cardId)
         {
-            if (option.Target.PlayerId == You) return "You";
+            if (option.Target.PlayerId == _seat) return "You";
             if (!(cardId is int id) || !State.TryGetCard(id, out var card) || card.Zone != ZoneType.Battlefield) return option.Label;
-            var notes = new[] { CardNotes.GetStats(card), card.IsTapped ? "tapped" : "" }.Where(n => n.Length > 0).Concat(CardNotes.Get(State, card)).ToList();
+            var notes = new[] { CardNotes.GetStats(card), card.IsTapped ? "tapped" : "" }.Where(n => n.Length > 0).Concat(CardNotes.Get(State, card, _seat)).ToList();
             return option.Label + (notes.Count == 0 ? "" : $" [{string.Join(", ", notes)}]");
         }
     }

@@ -81,7 +81,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1i, 122.1j | Rad counters, hone counters | Missing | |
 | 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
 | 122.5 | Moving counters | Partly: only on single cards such as Forgotten Ancient | |
-| 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith` |
+| 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith`, `CardInteractionTests.WindingConstrictorAddsOneOfEachKindAlsoForPlayers` |
+| 122 | Counters that can't be put on something | Tested | `CardInteractionTests.SolemnityLetsAPersistentCreatureReturnEveryTime`, `CardInteractionTests.DarkDepthsUnderSolemnityWakesUpAtOnce`, `CardInteractionTests.SolemnityDoesNotTouchPlaneswalkers`, `CardInteractionTests.MeliraStopsPoisonAndCountersThatMakeCreaturesSmaller` |
 
 ## 2 to 4. Cards and zones
 
@@ -112,7 +113,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 500 | The order of steps and turns | Tested | `TurnAndPriorityTests.StepsFollowEachOtherAndTheTurnPassesToTheNextPlayer` |
 | 500.7 | Extra turns | Tested | `TriggerTests.ExtraTurnsAreTakenLastInFirstOut`, `RulesInteractionTests.AfterAnExtraTurnTheNormalOrderGoesOn` |
 | 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat` |
-| 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep` |
+| 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep`, `CardInteractionTests.RubiniaKeepsTheCreatureWhileSheStaysTapped` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
 | 506.3, 508.4 | Creatures that enter attacking or blocking | Partly: attacking works, blocking does not | `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents`, `RealZoneTests.VoiceOfVictorySacrificesItsWarriors` |
@@ -164,6 +165,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves` |
 | 611.3a | A static ability applies to whatever is there now | Tested | `RulesObjectTests.AStaticAbilityAlsoAffectsWhatComesLater` |
 | 612 | Changing text | Missing | |
+| 611.2b | Effects that last "for as long as" something is true | Tested | `CardInteractionTests.SowerGivesTheCreatureBackWhenItLeaves`, `CardInteractionTests.SowerThatIsAlreadyGoneTakesNothing` |
 | 613.1b | Layer 2: control | Tested | `RulesObjectTests.TheLatestControlEffectWinsAndTheEarlierOneIsStillThere` |
 | 613.1d, 613.1e | Layers 4 and 5: types and colors | Tested | `CardInteractionTests.AshayasCreaturesAreMountainsUnderBloodMoon`, `CreatureTypeTests.ConspiracyReplacesCreatureTypes`, `CreatureTypeTests.TypesCanChangeUntilEndOfTurn` |
 | 613.1f | Layer 6: abilities | Tested | `RulesObjectTests.AbilitiesGainedAfterLosingAllOfThemStay` |

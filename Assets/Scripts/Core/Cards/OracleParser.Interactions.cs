@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Commander.Core.Effects;
 using Commander.Core.State;
@@ -46,6 +47,34 @@ namespace Commander.Core.Cards
                 });
             }),
 
+            // Counters.
+            new StaticRule("Players can't get counters", (p, m) => Only(m, new RuleChange(RuleType.CannotGetCounters))),
+            new StaticRule("You can't get (?<type>[a-z]+) counters", (p, m) => Only(m, new RuleChange(RuleType.CannotGetCounters) { Player = Side.You, CounterType = m.Groups["type"].Value })),
+            new StaticRule("Counters can't be put on (?<what>[^.]+)", (p, m) =>
+            {
+                var kinds = Regex.Split(m.Groups["what"].Value, ", (?:and |or )?| or | and ").Select(p.ParsePermanents).ToList();
+                return kinds.Contains(null) ? null
+                    : Only(m, new RuleChange(RuleType.CannotGetCounters) { Cards = new CardFilter(m.Groups["what"].Value) { Where = (card, c) => kinds.Any(k => k.Matches(card, c)) } });
+            }),
+            new StaticRule(@"(?<what>.+?) can't have (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters put on (?:them|it)", (p, m) =>
+            {
+                var cards = p.ParseRuleCards(m.Groups["what"].Value);
+                return cards == null ? null : Only(m, new RuleChange(RuleType.CannotGetCounters) { Cards = cards, CounterType = m.Groups["type"].Success ? m.Groups["type"].Value : null });
+            }),
+            new StaticRule("If one or more counters would be put on an? (?<what>.+?), that many plus one of each of those kinds of counters are put on that permanent instead", (p, m) =>
+            {
+                var cards = p.ParsePermanents(m.Groups["what"].Value);
+                return cards == null ? null : new[] { new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Cards = cards, Plus = 1 } } };
+            }),
+            new StaticRule("If you would get one or more counters, you get that many plus one of each of those kinds of counters instead", (p, m) => new[]
+            {
+                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Player = Side.You, Plus = 1, IncludesPlayers = true, OnlyPlayers = true } }
+            }),
+            new StaticRule("You may choose not to untap ~ during your untap step", (p, m) => new[]
+            {
+                new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Source, Change = new Modification { Keywords = new[] { Keyword.MayStayTapped } } }
+            }),
+
             // Parts of a turn that are left out.
             new StaticRule($"(?<who>Players|Each player|Your opponents|Each opponent) skips? their {StepNames} steps?", (p, m) =>
                 Only(m, new RuleChange(RuleType.SkipsStep) { Player = ParseSide(m.Groups["who"].Value), Step = ParseStepName(m.Groups["step"].Value) })),
@@ -62,6 +91,14 @@ namespace Commander.Core.Cards
             new Rule("(?<cards>.+?) must be blocked this (?:turn|combat) if able", (p, m) => p.On(m, c => Give(c, Keyword.MustBeBlocked))),
             new Rule("(?<cards>.+?) blocks? this (?:turn|combat) if able", (p, m) => p.On(m, c => Give(c, Keyword.MustBlock), allowGroups: true)),
             new Rule("(?<cards>.+?) can attack this turn as though (?:it|they) didn't have defender", (p, m) => p.On(m, c => Give(c, Keyword.AttacksDespiteDefender), allowGroups: true)),
+            new Rule("(?<rest>.+?) for as long as (?<while>you control ~|~ remains on the battlefield|(?:you control ~ and (?:~|it) remains|~ remains) tapped)", (p, m) =>
+            {
+                var rest = m.Groups["rest"].Value;
+                var effect = p.Try(() => p.ParseSentence(rest + ".")) ?? p.ParseSentence(rest + " until end of turn.");
+                var time = m.Groups["while"].Value;
+                return effect == null ? null : new ForAsLongAs(effect, (card, controllerId) =>
+                    (card.IsTapped || !time.EndsWith("tapped", StringComparison.Ordinal)) && (card.ControllerId == controllerId || !time.StartsWith("you", StringComparison.OrdinalIgnoreCase)));
+            }),
             new Rule("end the turn", (p, m) => new EndTheTurn(null))
         };
 

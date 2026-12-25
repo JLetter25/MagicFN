@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Effects;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -91,6 +92,7 @@ namespace Commander.Core.Engine
         private void BeginTurn(PlayerState player, bool isExtraTurn = false)
         {
             _guard.Reset(nameof(GameLimits.TriggersPerTurn));
+            var before = State.ActivePlayerId;
             State.TurnNumber++;
             player.TurnsTaken++;
             State.ActivePlayerId = player.PlayerId;
@@ -98,6 +100,7 @@ namespace Commander.Core.Engine
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
             foreach (var card in State.Battlefield.Concat(State.Emblems)) card.ForgetUses();
             ForgetTurn();
+            State.LastActivePlayerId = before;
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
@@ -159,6 +162,7 @@ namespace Commander.Core.Engine
                 return;
             }
             if (step == TurnStep.BeginningOfCombat) State.CombatsThisTurn++;
+            if (step == TurnStep.EndStep) EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextEndStep && controllerId == State.ActivePlayerId);
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;
             State.NextPriorityPlayerId = State.ActivePlayerId;
@@ -237,6 +241,7 @@ namespace Commander.Core.Engine
             {
                 case TurnStep.Untap:
                     PhaseIn(active);
+                    CheckDayAndNight();
                     var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap).ToList();
                     if (choosable.Count > 0) StartProcess(active, AskWhetherToUntap(active, choosable));
                     foreach (var card in active.Battlefield.ToList())
@@ -255,7 +260,9 @@ namespace Commander.Core.Engine
                 case TurnStep.Draw:
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
-                    if (!active.HasLost && !isSkipped) DrawCards(active, 1);
+                    if (active.HasLost || isSkipped) break;
+                    if (Dredge.IsPossible(active)) StartProcess(active, Dredge.Draw(State, this, active, 1));
+                    else DrawCards(active, 1);
                     break;
 
                 case TurnStep.PrecombatMain:
@@ -307,6 +314,8 @@ namespace Commander.Core.Engine
                         card.DamageMarked = 0;
                         card.HasDeathtouchDamage = false;
                         card.RegenerationShields = 0;
+                        card.IsSaddled = false;
+                        card.SaddledBy.Clear();
                     }
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));

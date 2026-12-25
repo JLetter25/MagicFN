@@ -32,11 +32,17 @@ namespace Commander.Core.Cards
 
             /// <summary>A limit such as X, which is not known when targets are first looked for.</summary>
             public bool HasOpenLimit;
+
+            /// <summary>True when that limit is known, or announced as X, before targets are chosen.</summary>
+            public bool IsLimitKnownEarly;
+
+            /// <summary>For "mana value X or less", with the X that is chosen for the cost.</summary>
+            public bool LimitIsX;
         }
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"(?<you>(?:that )?you control)|(?<you>you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
-            @"(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
+            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
             @"(?<chosencolor>of the chosen color|that(?:'s| is| are) the chosen color)|of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
             @"(?:each )?with power (?<above>greater than its base power)|" +
             @"with (?<basic>a basic land type)|" +
@@ -109,6 +115,11 @@ namespace Commander.Core.Cards
             else if (match.Groups["above"].Success) conditions.Add((card, _) => card.Power > card.Effective.BasePower);
             else if (match.Groups["basic"].Success) conditions.Add((card, _) => BasicLandTypes.Any(card.Effective.HasType));
             else if (match.Groups["notyou"].Success) filter.Side = Side.Opponent;
+            else if (match.Groups["cursed"].Success)
+            {
+                var isAttacking = match.Groups["cursed"].Value.StartsWith("attacking", StringComparison.OrdinalIgnoreCase);
+                conditions.Add((card, context) => IsEnchanted(context, isAttacking ? context.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId)?.Target.PlayerId : card.ControllerId));
+            }
             else if (match.Groups["player"].Success)
             {
                 var players = _scope.ThatPlayer;
@@ -173,7 +184,7 @@ namespace Commander.Core.Cards
             {
                 var name = match.Groups["name"].Value == "~" ? _name : match.Groups["name"].Value;
                 if (name.Length == 0) return false;
-                conditions.Add((card, _) => card.Name == name);
+                conditions.Add((card, _) => !card.IsFaceDown && card.Name == name);
             }
             else if (match.Groups["keyword"].Success || match.Groups["without"].Success)
             {
@@ -202,20 +213,24 @@ namespace Commander.Core.Cards
                 limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your) ", Options) ? ParseExpression(match.Groups["than"].Value) : null;
                 // What the limit is about has to be the same for every card, wherever the phrase is used.
                 noun.HasOpenLimit = true;
+                noun.IsLimitKnownEarly = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s |the number of |your )", Options) && !match.Groups["than"].Value.Contains("this way");
             }
             else
             {
-                if (_scope.X == null) _scope.UsesX = true;
+                noun.LimitIsX = _scope.X == null;
+                _scope.UsesX = true;
                 limit = _scope.X ?? Amount.X;
-                noun.HasOpenLimit = true;
+                noun.HasOpenLimit = noun.IsLimitKnownEarly = true;
             }
             if (limit == null) return false;
+            var isAnnounced = noun.LimitIsX;
             var stat = match.Groups["stat"].Value.ToLowerInvariant();
             var how = match.Groups["limit"].Value.Trim();
             var allowsEqual = !match.Groups["than"].Success || match.Groups["orequal"].Success;
             var (allowsLess, allowsMore) = (how == "or less" || how == "less", how == "or greater" || how == "greater");
             conditions.Add((card, context) =>
             {
+                if (isAnnounced && context.IsXOpen) return true; // Some X will fit.
                 var value = stat == "power" ? card.Power : stat == "toughness" ? card.Toughness : card.ManaValue;
                 var difference = value.CompareTo(limit.Evaluate(context));
                 return difference == 0 ? allowsEqual : difference < 0 ? allowsLess : allowsMore;
@@ -269,6 +284,8 @@ namespace Commander.Core.Cards
                     case "untapped": filter.IsTapped = false; continue;
                     case "attacking": filter.IsAttacking = true; continue;
                     case "blocking": filter.IsBlocking = true; continue;
+                    case "face-down": filter.IsFaceDown = true; continue;
+                    case "face-up": filter.IsFaceDown = false; continue;
                     case "nontoken": filter.IsToken = false; continue;
                     case "token":
                     case "tokens": filter.IsToken = true; hasNoun = true; continue;
@@ -433,15 +450,16 @@ namespace Commander.Core.Cards
         private CardSet AddCardTargets(Match target)
         {
             var noun = ParseNoun(target.Groups["noun"].Value);
-            if (noun == null || (noun.IsCard && !noun.HasZone) || noun.HasOpenLimit) return null;
+            if (noun == null || (noun.IsCard && !noun.HasZone) || (noun.HasOpenLimit && !noun.IsLimitKnownEarly)) return null;
+            if (noun.HasOpenLimit && !noun.LimitIsX) _scope.TargetsNeedX = true;
             // Targets are chosen before the spell or ability asks for a type.
             if (_scope.ChoosesType && noun.Filter.IsOfChosenType != null) return null;
             if (target.Groups["other"].Success) noun.Filter.ExcludesSource = true;
 
             var number = target.Groups["count"].Value;
             var isX = number == "X";
-            if (isX && _scope.X != null) return null; // Targets are chosen before anything is counted.
             if (isX) _scope.UsesX = true;
+            if (isX && _scope.X != null) _scope.TargetsNeedX = true;
             var isAnyNumber = number.Equals("any number of", StringComparison.OrdinalIgnoreCase);
             var isSome = number.StartsWith("one or", StringComparison.OrdinalIgnoreCase) || number.StartsWith("one,", StringComparison.OrdinalIgnoreCase);
             var count = isX || isAnyNumber ? MaximumTargets : isSome ? number.EndsWith("two", StringComparison.OrdinalIgnoreCase) ? 2 : 3 : target.Groups["count"].Success ? ParseWord(number.ToLowerInvariant()) : 1;
@@ -452,6 +470,8 @@ namespace Commander.Core.Cards
                 {
                     IsOptional = target.Groups["upto"].Success || isX || isAnyNumber || (isSome && i > 0),
                     NeedsX = isX ? i + 1 : 0,
+                    Number = isX ? _scope.X : null,
+                    DependsOnX = noun.LimitIsX,
                     CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),
                     IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0)
                 });
@@ -490,6 +510,8 @@ namespace Commander.Core.Cards
                 case "its owner": return _scope.It == null ? null : PlayerSet.OwnerOf(_scope.It);
                 case "target player": return AddPlayerTarget(TargetSpec.Player);
                 case "target opponent": return AddPlayerTarget(TargetSpec.Opponent);
+                case "enchanted player":
+                case "enchanted opponent": return _scope.ThatPlayer = PlayerSet.Enchanted;
                 default: return ParseMorePlayers(text.Trim());
             }
         }
@@ -606,6 +628,8 @@ namespace Commander.Core.Cards
         /// <summary>What follows "for each" and "the number of".</summary>
         private Amount ParseCount(string text)
         {
+            if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid;
+            if (ParseVoteCount(text) is Amount votes) return votes;
             text = text.Trim();
             switch (text.ToLowerInvariant())
             {
@@ -614,10 +638,16 @@ namespace Commander.Core.Cards
                 case "card in that player's hand":
                 case "cards in that player's hand":
                 case "cards in their hand": return _scope.ThatPlayer == null ? null : Amount.CardsInHand(_scope.ThatPlayer);
+                case "opponent who can't":
+                case "opponent who doesn't":
+                case "opponent who didn't":
+                case "opponent who does":
+                    return ParsePlayersWho("each " + text) is PlayerSet some ? new Amount(text, c => some.Find(c).Count()) : null;
                 case "opponent":
                 case "opponents you have":
                 case "opponent you have": return new Amount("your opponents", c => c.State.LivingPlayers.Count(p => p.PlayerId != c.ControllerId));
-                case "creature in your party": return null;
+                case "creature in your party":
+                case "creatures in your party": return new Amount("creatures in your party", c => CountParty(c.Controller));
                 case "card in target opponent's hand":
                 case "cards in target opponent's hand": return Amount.CardsInHand(AddPlayerTarget(TargetSpec.Opponent));
                 case "card in target player's hand":
@@ -689,6 +719,12 @@ namespace Commander.Core.Cards
         private Condition ParseCondition(string text)
         {
             text = text.Trim();
+            if (ParseKnownCondition(text) is Condition known) return known;
+            return ParseFamilyCondition(text);
+        }
+
+        private Condition ParseKnownCondition(string text)
+        {
             if (ParseRareCondition(text) is Condition rare) return rare;
             switch (text.ToLowerInvariant())
             {
@@ -698,6 +734,9 @@ namespace Commander.Core.Cards
                 case "it was kicked":
                 case "he was kicked":
                 case "she was kicked": return _isSpell || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith(Keyword.Kicker) : null;
+                case "this spell was bargained":
+                case "~ was bargained":
+                case "it was bargained": return _isSpell || text.StartsWith("~") || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith("Bargain") : null;
                 case "you have no cards in hand": return new Condition(text, c => c.Controller.Hand.Count == 0);
                 case "you control your commander":
                 case "you control a commander":

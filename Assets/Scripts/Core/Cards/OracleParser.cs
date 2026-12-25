@@ -23,13 +23,12 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
-            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|artifact creature|enchantment creature)\b", Options);
+            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|room|mount|artifact creature|enchantment creature)\b", Options);
 
-        // Words in front of an ability that mean nothing by themselves. Others, such as "Solved" and "Max speed",
-        // are conditions, so they are left in and the line is not understood.
-        private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Channel|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
-            @"Fateful hour|Ferocious|Flurry|Formidable|Hellbent|Heroic|Inspired|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Radiance|Raid|Rally|Revolt|Spell mastery|" +
-            @"Stagger|Survival|Tempting [Oo]ffer|Parley|Threshold|Unlock Ability|Undergrowth|Valiant|Vivid|Void) — |(?!Solved|To solve|Max speed|Boast|Exhaust|Channel)[A-Z][\w'\-]*(?: [\w'\-]+){0,4} — (?=(?:When|Whenever|At) ))", RegexOptions.CultureInvariant);
+        // Words in front of an ability that mean nothing by themselves: ability words such as "Landfall", and the names that newer
+        // cards give their abilities. Those that do mean something are left in, so that a line is not understood without them.
+        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|" +
+            @"[IVX]+(?:, [IVX]+)* |[^—]*(?:faces a villainous choice|choose ))[A-Z][^—""•|{}:\n]{1,60}? — ", RegexOptions.CultureInvariant);
 
         // Below such a line, abilities only count once the permanent has reached that level.
         private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
@@ -68,6 +67,8 @@ namespace Commander.Core.Cards
             public List<TargetSpec> Targets = new List<TargetSpec>();
 
             /// <summary>Things to do before the current effect, such as choosing a card.</summary>
+            /// <summary>What players have just voted for, such as "time" and "money".</summary>
+            public string[] Votes = new string[0];
             public List<Effect> Before = new List<Effect>();
             public CardSet This = CardSet.Source;
 
@@ -91,6 +92,18 @@ namespace Commander.Core.Cards
             /// <summary>For "where X is ...".</summary>
             public Amount X;
             public bool UsesX;
+
+            /// <summary>Targets depend on this X, so it has to be something that is known when they are chosen.</summary>
+            public bool TargetsNeedX;
+
+            /// <summary>A die was rolled, so that "the result" means something.</summary>
+            public bool HasRolled;
+
+            /// <summary>Players did something, or could not, one by one, so that "each opponent who didn't" means something.</summary>
+            public bool EachActed;
+
+            /// <summary>"It's still a land" follows.</summary>
+            public bool StaysWhatItWas;
 
             /// <summary>Makes more of the last token, for "create five of those tokens instead".</summary>
             public Func<Amount, Effect> ThoseTokens;
@@ -161,7 +174,12 @@ namespace Commander.Core.Cards
                 parser._behavior.Triggers.Add(new TriggeredAbility("When this Siege is defeated, exile it, then cast it transformed.",
                     new TriggerCondition(TriggerType.Defeated, TriggerSubject.Source), new Mode("", new ExileAndReturnTransformed(CardSet.Source))));
             }
-            foreach (var line in SplitLines(oracleText)) parser.ParseLine(line);
+            // The brackets only matter for cleave.
+            var isCleave = oracleText?.StartsWith("Cleave ", StringComparison.Ordinal) == true;
+            var text = isCleave ? oracleText.Replace("[", "").Replace("]", "") : oracleText;
+            foreach (var line in SplitLines(text)) parser.ParseLine(line);
+            if (isCleave) parser.AddCleave(oracleText);
+            parser.AddBackup(oracleText);
             return parser.Finish();
         }
 
@@ -181,7 +199,7 @@ namespace Commander.Core.Cards
             var lines = new List<string>();
             foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
             {
-                if ((line.StartsWith("•", StringComparison.Ordinal) || line.StartsWith("+ {", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                if ((line.StartsWith("•", StringComparison.Ordinal) || DieRow.IsMatch(line) || line.StartsWith("+ {", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
                 else if (line.Length > 0) lines.Add(line);
             }
             return lines;
@@ -273,6 +291,8 @@ namespace Commander.Core.Cards
                 var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 if (shortName != null && shortName.Length > 2 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
             }
+            // Writers put the comma of a list inside the quotation marks.
+            line = Regex.Replace(line, ",\"(?= )", ".\",");
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
             return Reword(AbilityWord.Replace(line, ""));
         }
@@ -304,7 +324,8 @@ namespace Commander.Core.Cards
             if (TryStatic(line)) return true;
 
             var activated = ActivatedLine.Match(line);
-            return (activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) || TryLineInParts(line);
+            return (activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) ||
+                (activated.Success && TryActivatedEitherWay(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) || TryLineInParts(line);
         }
 
         // ---------------------------------------------------------------- Whole lines
@@ -370,6 +391,8 @@ namespace Commander.Core.Cards
 
         private static readonly Regex CostsLessToActivate = new Regex(@" This ability costs \{(?<n>\d+)\} less to activate for each (?<each>[^.]+)\.", Options);
 
+        private static readonly Regex SeveralLimits = new Regex(@" Activate only (?<first>[^.]+?),? and only (?<second>[^.]+)\.", Options);
+
         private bool TryActivated(string costText, string text, string line)
         {
             bool Take(Regex pattern, out Match match)
@@ -379,7 +402,8 @@ namespace Commander.Core.Cards
                 return match.Success;
             }
 
-            text = Regex.Replace(text, @" Activate only (?<first>(?:during|if) [^.]+) and only (?<second>once each turn|as a sorcery)\.", " Activate only ${first}. Activate only ${second}.", Options);
+            // "Activate only as a sorcery and only once each turn" has two limits, which are read one by one.
+            for (Match both; (both = SeveralLimits.Match(text)).Success;) text = SeveralLimits.Replace(text, " Activate only ${first}. Activate only ${second}.", 1);
             var isSorcerySpeed = Take(OnlySorcery, out _);
             var isOnce = Take(OnlyOnce, out _);
             var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;

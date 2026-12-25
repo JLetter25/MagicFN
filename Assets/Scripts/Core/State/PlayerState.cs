@@ -43,8 +43,14 @@ namespace Commander.Core.State
         /// <summary>For ascend: true for the rest of the game once this player has controlled ten permanents.</summary>
         public bool HasCitysBlessing { get; internal set; }
 
+        /// <summary>For storied: three or more artifacts, legendary permanents and Sagas at the same time, once in the game.</summary>
+        public bool HasEnduringStory { get; internal set; }
+
         /// <summary>For "start your engines!": from 1 to 4, or 0 for none.</summary>
         public int Speed { get; internal set; }
+
+        /// <summary>The names of the dungeons that this player has completed.</summary>
+        internal List<string> CompletedDungeons { get; } = new List<string>();
 
         /// <summary>How often the Ring has tempted this player.</summary>
         public int TimesTempted { get; internal set; }

@@ -7,6 +7,31 @@ using Commander.Core.Models;
 namespace Commander.Core.State
 {
     /// <summary>
+    /// What a card can look like besides its printed faces. They are used like the number of a face, so everything that works
+    /// with faces also works with them.
+    /// </summary>
+    internal static class SpecialFace
+    {
+        public const int First = 100;
+
+        /// <summary>A Room with both of its doors unlocked.</summary>
+        public const int RoomWithBothDoors = First;
+
+        /// <summary>A Room that was not cast, so both of its doors are locked.</summary>
+        public const int RoomWithoutDoors = First + 1;
+
+        /// <summary>A face-down spell or permanent. See <see cref="Cards.FaceDown"/>.</summary>
+        public const int FaceDown = First + 2;
+
+        /// <summary>The same with ward {2}, for disguise and cloak.</summary>
+        public const int FaceDownWithWard = First + 3;
+
+        /// <summary>For bestow, prototype and cleave. See <see cref="AlternateFace"/>.</summary>
+        public const int Alternate = First + 4;
+        public const int Count = 5;
+    }
+
+    /// <summary>
     /// The printed characteristics of one face of a card, in the form the rules engine needs. What a permanent
     /// currently looks like, with all effects applied, is <see cref="CardInstance.Effective"/>.
     /// </summary>
@@ -37,9 +62,9 @@ namespace Commander.Core.State
         }
 
         /// <summary>A copy of another face with exceptions.</summary>
-        private CardCharacteristics(CardCharacteristics original, CopyChanges changes)
+        private CardCharacteristics(CardCharacteristics original, CopyChanges changes, string ownName)
         {
-            Name = original.Name;
+            Name = changes.KeepsName ? ownName ?? original.Name : original.Name;
             ManaCost = changes.HasNoManaCost ? null : original.ManaCost;
             OracleText = original.OracleText;
             Colors = changes.Colors == null ? original.Colors : changes.AddsColors ? original.Colors.Union(changes.Colors).ToArray() : changes.Colors;
@@ -105,12 +130,39 @@ namespace Commander.Core.State
             card.Layout == "split" && card.CardFaces.Length == 2 && card.CardFaces.Any(f => f.OracleText.Contains(Keyword.Fuse));
 
         /// <param name="card">The card.</param>
-        /// <param name="faceIndex">A face, or the number of faces for both halves of a split card with fuse.</param>
+        /// <param name="faceIndex">A face, the number of faces for both halves of a split card with fuse, or one of <see cref="SpecialFace"/>.</param>
         public static CardCharacteristics Of(CardDefinition card, int faceIndex)
         {
             // All copies of a card share their definition, so this work is done once per card.
-            var cache = card.Characteristics ?? (card.Characteristics = new CardCharacteristics[card.CardFaces.Length + 1]);
-            return cache[faceIndex] ?? (cache[faceIndex] = Create(card, faceIndex));
+            var cache = card.Characteristics ?? (card.Characteristics = new CardCharacteristics[card.CardFaces.Length + 1 + SpecialFace.Count]);
+            var place = faceIndex >= SpecialFace.First ? card.CardFaces.Length + 1 + faceIndex - SpecialFace.First : faceIndex;
+            return cache[place] ?? (cache[place] = faceIndex >= SpecialFace.First ? CreateSpecial(card, faceIndex) : Create(card, faceIndex));
+        }
+
+        private static CardCharacteristics CreateSpecial(CardDefinition card, int faceIndex)
+        {
+            CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null) =>
+                new CardCharacteristics(name, mana, typeLine, text, colors, power, toughness, null, null, behavior);
+
+            var (left, right) = (Of(card, 0), card.CardFaces.Length > 1 ? Of(card, 1) : null);
+            switch (faceIndex)
+            {
+                // What a locked door says does not exist, but the ways to open it do.
+                case SpecialFace.RoomWithBothDoors:
+                    return Build(card.Name, left.ManaCost.Plus(right.ManaCost).Text, left.TypeLine, left.OracleText + "\n" + right.OracleText, Array.Empty<string>(),
+                        Doors.WithoutDoors(left.Behavior).With(Doors.WithoutDoors(right.Behavior)));
+                case SpecialFace.RoomWithoutDoors:
+                    return Build("", "", left.TypeLine, "", Array.Empty<string>(), Doors.CreateLocked(left, right));
+                case SpecialFace.FaceDown:
+                case SpecialFace.FaceDownWithWard:
+                    var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
+                    return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2", "2");
+                case SpecialFace.Alternate:
+                    var alternate = left.Behavior.Alternate;
+                    return Build(left.Name, alternate.ManaCost ?? left.ManaCost.Text, alternate.FindTypeLine(left), alternate.Text ?? left.OracleText, Array.Empty<string>(),
+                        alternate.CreateBehavior(left), alternate.Power, alternate.Toughness);
+                default: throw new ArgumentOutOfRangeException(nameof(faceIndex));
+            }
         }
 
         private static CardCharacteristics Create(CardDefinition card, int faceIndex)
@@ -132,7 +184,7 @@ namespace Commander.Core.State
         }
 
         /// <param name="changes">Null for no changes.</param>
-        internal CardCharacteristics With(CopyChanges changes) => changes == null ? this : new CardCharacteristics(this, changes);
+        internal CardCharacteristics With(CopyChanges changes, string ownName = null) => changes == null ? this : new CardCharacteristics(this, changes, ownName);
 
         private static readonly string[] SuperAndCardTypes =
         {

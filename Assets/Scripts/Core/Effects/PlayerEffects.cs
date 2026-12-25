@@ -9,7 +9,7 @@ namespace Commander.Core.Effects
 {
     // Effects on players and their hands and libraries.
 
-    public sealed class DrawCards : SimpleEffect
+    public sealed class DrawCards : Effect
     {
         private readonly PlayerSet _who;
         private readonly Amount _count;
@@ -20,14 +20,15 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var total = 0;
             foreach (var player in _who.Find(context))
             {
                 context.CurrentPlayerId = player.PlayerId;
                 var count = Math.Max(0, _count.Evaluate(context));
-                context.Game.DrawCards(player.PlayerId, count);
+                if (Dredge.IsPossible(player)) foreach (var request in Dredge.Draw(context.State, context.Game, player, count)) yield return request;
+                else context.Game.DrawCards(player.PlayerId, count);
                 total += count;
             }
             // "For each card drawn this way" is about what these players drew.
@@ -422,7 +423,9 @@ namespace Commander.Core.Effects
         {
             var player = context.Controller;
             var card = player.Library.FirstOrDefault();
+            context.Selected.Clear();
             if (card == null) yield break;
+            context.Selected.Add(card.InstanceId);
             var options = new List<ChoiceOption> { new ChoiceOption("Leave it on top") };
             if (_filter.Matches(card, context)) options.Insert(0, new ChoiceOption("Reveal it and put it into your hand", value: 1));
             // The player gets to see the card even if there is nothing to decide.

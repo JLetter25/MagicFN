@@ -34,6 +34,8 @@ namespace Commander.Core.Engine
         /// <summary>Applies every check that needs no decision, all at the same time.</summary>
         private bool ApplyStateBasedActions()
         {
+            CheckPreparedCopies();
+            if (EndBestow() || CompleteDungeons()) return true;
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
@@ -79,6 +81,19 @@ namespace Commander.Core.Engine
             foreach (var (player, loss) in losers) ReportStateBasedAction(loss.Value.Action, player, null, null);
             if (losers.Count > 0) LosePlayers(losers.Select(l => (l.Player, l.Loss.Value.Text)).ToList());
             return true;
+        }
+
+        /// <summary>A bestowed Aura that is on nothing any more becomes a creature instead of going to the graveyard (702.103f).</summary>
+        private bool EndBestow()
+        {
+            var fallen = State.Battlefield.Where(c => c.IsBestowed && !HasLegalHost(c)).ToList();
+            foreach (var card in fallen)
+            {
+                card.AttachedToId = null;
+                card.CurrentFaceIndex = 0;
+                WriteLog($"{card.Name} is a creature now.");
+            }
+            return fallen.Count > 0;
         }
 
         private (StateBasedAction Action, string Text)? FindLoss(PlayerState player)
@@ -130,8 +145,10 @@ namespace Commander.Core.Engine
         private static bool HasChapters(CardInstance card) =>
             card.Face.Behavior.LastChapter > 0 && card.Effective.Triggers.Any(t => t.When.Type == TriggerType.ChapterReached);
 
-        private bool HasLegalHost(CardInstance aura) =>
-            !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
+        private bool HasLegalHost(CardInstance aura) => aura.Face.Behavior.Enchant.Cards == null
+            ? !aura.IsCreature && aura.AttachedToPlayerId is int playerId && !State.GetPlayer(playerId).HasLost && !State.GetPlayer(playerId).IsProtectedFrom(aura) &&
+                (aura.Face.Behavior.Enchant.Players != Side.Opponent || playerId != aura.ControllerId)
+            : !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
             CanEnchant(aura, host);
 
         private bool CanEnchant(CardInstance aura, CardInstance host) =>
@@ -218,6 +235,7 @@ namespace Commander.Core.Engine
             foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
             foreach (var (player, _) in losers) RemoveFromGame(player);
             PassOnMonarchy();
+            PassOnInitiative();
 
             // Nobody is left to finish what one of them was doing.
             if (_process != null && State.GetPlayer(_processOwnerId).HasLost)

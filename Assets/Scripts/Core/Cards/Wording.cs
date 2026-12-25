@@ -23,6 +23,11 @@ namespace Commander.Core.Cards
         /// <summary>For example "1 card" or "2 cards".</summary>
         public static string Count(int number, string thing) => number == 1 ? $"1 {thing}" : $"{number} {thing}s";
 
+        private static readonly string[] Numbers = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten" };
+
+        /// <summary>"two" for 2, as rules text writes it.</summary>
+        public static string Number(int number) => number >= 0 && number < Numbers.Length ? Numbers[number] : number.ToString();
+
         public static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
         /// <summary>Long texts end after the last whole word that fits.</summary>

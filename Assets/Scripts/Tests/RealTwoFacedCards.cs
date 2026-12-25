@@ -1,0 +1,422 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+
+namespace Commander.Tests
+{
+    /// <summary>Cards with two faces or halves and their official text, as in <see cref="RealCards"/>. All of them have to stay Full.</summary>
+    internal static class RealTwoFacedCards
+    {
+        private static readonly Dictionary<string, CardDefinition> ByName = new[]
+        {
+            TestCards.TwoFaced("transform",
+                Card("Aclazotz, Deepest Betrayal", "{3}{B}{B}", "Legendary Creature — Bat God",
+                    "Flying, lifelink\nWhenever Aclazotz attacks, each opponent discards a card. For each opponent who can't, you draw a card.\nWhenever an " +
+                    "opponent discards a land card, create a 1/1 black Bat creature token with flying.\nWhen Aclazotz dies, return it to the battlefield tapped " +
+                    "and transformed under its owner's control.", "4", "4"),
+                Card("Temple of the Dead", "", "Land",
+                    "(Transforms from Aclazotz, Deepest Betrayal.)\n{T}: Add {B}.\n{2}{B}, {T}: Transform this land. Activate only if a player has one or fewer " +
+                    "cards in hand and only as a sorcery.")),
+            TestCards.TwoFaced("transform",
+                Card("Ashling, Rekindled", "{1}{R}", "Legendary Creature — Elemental Sorcerer",
+                    "Whenever this creature enters or transforms into Ashling, Rekindled, you may discard a card. If you do, draw a card.\nAt the beginning of " +
+                    "your first main phase, you may pay {U}. If you do, transform Ashling.", "1", "3"),
+                Card("Ashling, Rimebound", "", "Legendary Creature — Elemental Wizard",
+                    "Whenever this creature transforms into Ashling, Rimebound and at the beginning of your first main phase, add two mana of any one color. " +
+                    "Spend this mana only to cast spells with mana value 4 or greater.\nAt the beginning of your first main phase, you may pay {R}. If you do, " +
+                    "transform Ashling.", "1", "3")),
+            TestCards.TwoFaced("transform",
+                Card("Avabruck Caretaker", "{4}{G}{G}", "Creature — Human Werewolf",
+                    "Hexproof\nAt the beginning of combat on your turn, put two +1/+1 counters on another target creature you control.\nDaybound (If a player " +
+                    "casts no spells during their own turn, it becomes night next turn.)", "4", "4"),
+                Card("Hollowhenge Huntmaster", "", "Creature — Werewolf",
+                    "Hexproof\nOther permanents you control have hexproof.\nAt the beginning of combat on your turn, put two +1/+1 counters on each creature you " +
+                    "control.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "6", "6")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Blackbloom Rogue", "{2}{B}", "Creature — Human Rogue",
+                    "Menace (This creature can't be blocked except by two or more creatures.)\nThis creature gets +3/+0 as long as an opponent has eight or more " +
+                    "cards in their graveyard.", "2", "3"),
+                Card("Blackbloom Bog", "", "Land",
+                    "This land enters tapped.\n{T}: Add {B}.")),
+            TestCards.TwoFaced("prepare",
+                Card("Blazing Firesinger", "{2}{R}", "Creature — Dwarf Bard",
+                    "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "3"),
+                Card("Seething Song", "{2}{R}", "Instant",
+                    "Add {R}{R}{R}{R}{R}.")),
+            TestCards.TwoFaced("prepare",
+                Card("Bloodline Recollector", "{1}{B}", "Creature — Vampire Warlock",
+                    "At the beginning of each end step, if three or more creatures died this turn, this creature becomes prepared. (While it's prepared, you may " +
+                    "cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Ancestral Craving", "{B}", "Instant",
+                    "Target player draws three cards and loses 3 life.")),
+            TestCards.TwoFaced("split",
+                Card("Bottomless Pool", "{U}", "Enchantment — Room",
+                    "When you unlock this door, return up to one target creature to its owner's hand.\n(You may cast either half. That door unlocks on the " +
+                    "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Locker Room", "{4}{U}", "Enchantment — Room",
+                    "Whenever one or more creatures you control deal combat damage to a player, draw a card.\n(You may cast either half. That door unlocks on " +
+                    "the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("split",
+                Card("Cut", "{1}{R}", "Sorcery",
+                    "Cut deals 4 damage to target creature."),
+                Card("Ribbons", "{X}{B}{B}", "Sorcery",
+                    "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach opponent loses X life.")),
+            TestCards.TwoFaced("adventure",
+                Card("Decadent Dragon", "{2}{R}{R}", "Creature — Dragon",
+                    "Flying, trample\nWhenever this creature attacks, create a Treasure token.", "4", "4"),
+                Card("Expensive Taste", "{2}{B}", "Instant — Adventure",
+                    "Exile the top two cards of target opponent's library face down. You may look at and play those cards for as long as they remain exiled.")),
+            TestCards.TwoFaced("prepare",
+                Card("Defacing Duskmage", "{W}{B}", "Creature — Dog Warlock",
+                    "Deathtouch\nWhenever an opponent draws their second card each turn, this creature becomes prepared. (While it's prepared, you may cast a " +
+                    "copy of its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Vandal's Edit", "{1}{W}{B}", "Instant",
+                    "Draw two cards. Each player loses 2 life.")),
+            TestCards.TwoFaced("split",
+                Card("Defiled Crypt", "{3}{B}", "Enchantment — Room",
+                    "Whenever one or more cards leave your graveyard, create a 2/2 black Horror enchantment creature token. This ability triggers only once each " +
+                    "turn.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock " +
+                    "it.)"),
+                Card("Cadaver Lab", "{B}", "Enchantment — Room",
+                    "When you unlock this door, return target creature card from your graveyard to your hand.\n(You may cast either half. That door unlocks on " +
+                    "the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("split",
+                Card("Derelict Attic", "{2}{B}", "Enchantment — Room",
+                    "When you unlock this door, you draw two cards and you lose 2 life.\n(You may cast either half. That door unlocks on the battlefield. As a " +
+                    "sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Widow's Walk", "{3}{B}", "Enchantment — Room",
+                    "Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn.\n(You may cast either half. That door " +
+                    "unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Dion, Bahamut's Dominant", "{3}{W}", "Legendary Creature — Human Noble Knight",
+                    "Dragonfire Dive — During your turn, Dion and other Knights you control have flying.\nWhen Dion enters, create a 2/2 white Knight creature " +
+                    "token.\n{4}{W}{W}, {T}: Exile Dion, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery.", "3", "3"),
+                Card("Bahamut, Warden of Light", "", "Legendary Enchantment Creature — Saga Dragon",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI, II — Wings of Light — Put a +1/+1 counter on each other creature " +
+                    "you control. Those creatures gain flying until end of turn.\nIII — Gigaflare — Destroy target permanent. Exile Bahamut, then return it to " +
+                    "the battlefield (front face up).\nFlying", "5", "5")),
+            TestCards.TwoFaced("prepare",
+                Card("Dirgur Focusmage", "{2}{U}", "Creature — Djinn Monk",
+                    "Instant and sorcery spells you cast cost {1} less to cast.\nWhenever you cast an instant or sorcery spell with mana value 5 or greater from " +
+                    "your hand, this creature becomes prepared.", "1", "4"),
+                Card("Braingeyser", "{X}{U}{U}", "Sorcery",
+                    "Target player draws X cards.")),
+            TestCards.TwoFaced("split",
+                Card("Dusk", "{2}{W}{W}", "Sorcery",
+                    "Destroy all creatures with power 3 or greater."),
+                Card("Dawn", "{3}{W}{W}", "Sorcery",
+                    "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nReturn all creature cards with power 2 or less from your graveyard to " +
+                    "your hand.")),
+            TestCards.TwoFaced("prepare",
+                Card("Eccentric Pestfinder", "{2}{B}{G}", "Creature — Troll Druid",
+                    "Trample\nAt the beginning of each end step, if you gained life this turn, this creature becomes prepared. (While it's prepared, you may " +
+                    "cast a copy of its spell. Doing so unprepares it.)", "5", "5"),
+                Card("Turn Stones", "{B}{G}", "Sorcery",
+                    "For each opponent, you create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"")),
+            TestCards.TwoFaced("prepare",
+                Card("Eiganjo Dynastorian", "{2}{W}", "Creature — Fox Advisor",
+                    "Vigilance\nWhenever you attack with two or more creatures, this creature becomes prepared. (While it's prepared, you may cast a copy of its " +
+                    "spell. Doing so unprepares it.)", "2", "3"),
+                Card("Replenish", "{3}{W}", "Sorcery",
+                    "Return all enchantment cards from your graveyard to the battlefield.")),
+            TestCards.TwoFaced("prepare",
+                Card("Emeritus of Abundance", "{2}{G}", "Creature — Elf Druid",
+                    "Vigilance\nThis creature enters prepared.\nWhenever this creature attacks, if you control eight or more lands, this creature becomes " +
+                    "prepared.", "3", "4"),
+                Card("Regrowth", "{1}{G}", "Sorcery",
+                    "Return target card from your graveyard to your hand.")),
+            TestCards.TwoFaced("prepare",
+                Card("Emeritus of Conflict", "{1}{R}", "Creature — Human Wizard",
+                    "First strike\nWhenever you cast your third spell each turn, this creature becomes prepared. (While it's prepared, you may cast a copy of " +
+                    "its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Lightning Bolt", "{R}", "Instant",
+                    "Lightning Bolt deals 3 damage to any target.")),
+            TestCards.TwoFaced("prepare",
+                Card("Emeritus of Ideation", "{3}{U}{U}", "Creature — Human Wizard",
+                    "Flying, ward {2}\nThis creature enters prepared.\nWhenever this creature attacks, you may exile eight cards from your graveyard. If you do, " +
+                    "this creature becomes prepared.", "5", "5"),
+                Card("Ancestral Recall", "{U}", "Instant",
+                    "Target player draws three cards.")),
+            TestCards.TwoFaced("prepare",
+                Card("Emeritus of Truce", "{1}{W}{W}", "Creature — Cat Cleric",
+                    "When this creature enters, target player creates a 1/1 white and black Inkling creature token with flying. Then if an opponent controls " +
+                    "more creatures than you, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "3", "3"),
+                Card("Swords to Plowshares", "{W}", "Instant",
+                    "Exile target creature. Its controller gains life equal to its power.")),
+            TestCards.TwoFaced("prepare",
+                Card("Emeritus of Woe", "{3}{B}", "Creature — Vampire Warlock",
+                    "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\nAt the beginning of your " +
+                    "end step, if two or more creatures died this turn, this creature becomes prepared.", "5", "4"),
+                Card("Demonic Tutor", "{1}{B}", "Sorcery",
+                    "Search your library for a card, put that card into your hand, then shuffle.")),
+            TestCards.TwoFaced("split",
+                Card("Funeral Room", "{2}{B}", "Enchantment — Room",
+                    "Whenever a creature you control dies, each opponent loses 1 life and you gain 1 life.\n(You may cast either half. That door unlocks on the " +
+                    "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Awakening Hall", "{6}{B}{B}", "Enchantment — Room",
+                    "When you unlock this door, return all creature cards from your graveyard to the battlefield.\n(You may cast either half. That door unlocks " +
+                    "on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("split",
+                Card("Glassworks", "{2}{R}", "Enchantment — Room",
+                    "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.\n(You may cast either half. That door unlocks " +
+                    "on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Shattered Yard", "{4}{R}", "Enchantment — Room",
+                    "At the beginning of your end step, this Room deals 1 damage to each opponent.\n(You may cast either half. That door unlocks on the " +
+                    "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("prepare",
+                Card("Goblin Glasswright", "{1}{R}", "Creature — Goblin Sorcerer",
+                    "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Craft with Pride", "{R}", "Sorcery",
+                    "Create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")")),
+            TestCards.TwoFaced("prepare",
+                Card("Grave Researcher", "{2}{B}", "Creature — Troll Warlock",
+                    "At the beginning of your upkeep, surveil 1. Then if there are three or more creature cards in your graveyard, this creature becomes " +
+                    "prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "3", "3"),
+                Card("Reanimate", "{B}", "Sorcery",
+                    "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.")),
+            TestCards.TwoFaced("prepare",
+                Card("Harmonized Trio", "{U}", "Creature — Merfolk Bard Wizard",
+                    "{T}, Tap two untapped creatures you control: This creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing " +
+                    "so unprepares it.)", "1", "1"),
+                Card("Brainstorm", "{U}", "Instant",
+                    "Draw three cards, then put two cards from your hand on top of your library in any order.")),
+            TestCards.TwoFaced("transform",
+                Card("Hound Tamer", "{2}{G}", "Creature — Human Werewolf",
+                    "Trample\n{3}{G}: Put a +1/+1 counter on target creature.\nDaybound (If a player casts no spells during their own turn, it becomes night " +
+                    "next turn.)", "3", "3"),
+                Card("Untamed Pup", "", "Creature — Werewolf",
+                    "Trample\nOther Wolves and Werewolves you control have trample.\n{3}{G}: Put a +1/+1 counter on target creature.\nNightbound (If a player " +
+                    "casts at least two spells during their own turn, it becomes day next turn.)", "4", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Howlpack Piper", "{3}{G}", "Creature — Human Werewolf",
+                    "This spell can't be countered.\n{1}{G}, {T}: You may put a creature card from your hand onto the battlefield. If it's a Wolf or Werewolf, " +
+                    "untap this creature. Activate only as a sorcery.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "2", "2"),
+                Card("Wildsong Howler", "", "Creature — Werewolf",
+                    "Whenever this creature enters or transforms into Wildsong Howler, look at the top six cards of your library. You may reveal a creature card " +
+                    "from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\nNightbound (If a player casts at " +
+                    "least two spells during their own turn, it becomes day next turn.)", "4", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Ill-Tempered Loner", "{2}{R}{R}", "Creature — Human Werewolf",
+                    "Whenever this creature is dealt damage, it deals that much damage to any target.\n{1}{R}: This creature gets +2/+0 until end of " +
+                    "turn.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "3", "3"),
+                Card("Howlpack Avenger", "", "Creature — Werewolf",
+                    "Whenever a permanent you control is dealt damage, this creature deals that much damage to any target.\n{1}{R}: This creature gets +2/+0 " +
+                    "until end of turn.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "4", "4")),
+            TestCards.TwoFaced("prepare",
+                Card("Inspired Skypainter", "{U}{R}", "Creature — Lizard Wizard",
+                    "Flying\nWhen this creature enters and whenever one or more creature tokens you control deal combat damage to a player, this creature " +
+                    "becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Maestro's Gift", "{3}{U}{R}", "Sorcery",
+                    "Create a token that's a copy of target creature you control. That token gains haste until end of turn.")),
+            TestCards.TwoFaced("adventure",
+                Card("James, Wandering Dad", "{2}{U}", "Legendary Creature — Human Scientist",
+                    "{T}: Add {C}{C}. Spend this mana only to activate abilities.", "2", "4"),
+                Card("Follow Him", "{X}{U}{U}", "Instant — Adventure",
+                    "Investigate X times. (Then exile this card. You may cast the creature later from exile.)")),
+            TestCards.TwoFaced("prepare",
+                Card("Joined Researchers", "{1}{W}", "Creature — Human Cleric Wizard",
+                    "First strike\nAt the beginning of each end step, if an opponent has more cards in hand than you, this creature becomes prepared. (While " +
+                    "it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Secret Rendezvous", "{1}{W}{W}", "Sorcery",
+                    "You and target opponent each draw three cards.")),
+            TestCards.TwoFaced("transform",
+                Card("Katilda, Dawnhart Martyr", "{1}{W}{W}", "Legendary Creature — Spirit Warlock",
+                    "Flying, lifelink, protection from Vampires\nKatilda's power and toughness are each equal to the number of permanents you control that are " +
+                    "Spirits and/or enchantments.\nDisturb {3}{W}{W} (You may cast this card from your graveyard transformed for its disturb cost.)", "*", "*"),
+                Card("Katilda's Rising Dawn", "", "Legendary Enchantment — Aura",
+                    "Enchant creature\nEnchanted creature has flying, lifelink, and protection from Vampires, and it gets +X/+X, where X is the number of " +
+                    "permanents you control that are Spirits and/or enchantments.\nIf Katilda's Rising Dawn would be put into a graveyard from anywhere, exile " +
+                    "it instead.")),
+            TestCards.TwoFaced("split",
+                Card("Life", "{G}", "Sorcery",
+                    "All lands you control become 1/1 creatures until end of turn. They're still lands."),
+                Card("Death", "{1}{B}", "Sorcery",
+                    "Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value.")),
+            TestCards.TwoFaced("prepare",
+                Card("Lluwen, Exchange Student", "{2}{B}{G}", "Legendary Creature — Elf Druid",
+                    "Lluwen enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\nExile a creature card from your " +
+                    "graveyard: Lluwen becomes prepared. Activate only as a sorcery.", "3", "4"),
+                Card("Pest Friend", "{B/G}", "Sorcery",
+                    "Create a 1/1 black and green Pest creature token with \"Whenever this token attacks, you gain 1 life.\"")),
+            TestCards.TwoFaced("transform",
+                Card("Lunarch Veteran", "{W}", "Creature — Human Cleric",
+                    "Whenever another creature you control enters, you gain 1 life.\nDisturb {1}{W} (You may cast this card from your graveyard transformed for " +
+                    "its disturb cost.)", "1", "1"),
+                Card("Luminous Phantom", "", "Creature — Spirit Cleric",
+                    "Flying\nWhenever another creature you control leaves the battlefield, you gain 1 life.\nIf Luminous Phantom would be put into a graveyard " +
+                    "from anywhere, exile it instead.", "1", "1")),
+            TestCards.TwoFaced("transform",
+                Card("Malevolent Hermit", "{1}{U}", "Creature — Human Wizard",
+                    "{U}, Sacrifice this creature: Counter target noncreature spell unless its controller pays {3}.\nDisturb {2}{U} (You may cast this card from " +
+                    "your graveyard transformed for its disturb cost.)", "2", "1"),
+                Card("Benevolent Geist", "", "Creature — Spirit Wizard",
+                    "Flying\nNoncreature spells you control can't be countered.\nIf Benevolent Geist would be put into a graveyard from anywhere, exile it " +
+                    "instead.", "2", "2")),
+            TestCards.TwoFaced("transform",
+                Card("Matzalantli, the Great Door", "{3}", "Legendary Artifact",
+                    "{T}: Draw a card, then discard a card.\n{4}, {T}: Transform Matzalantli. Activate only if there are four or more permanent types among " +
+                    "cards in your graveyard. (Artifact, battle, creature, enchantment, land, and planeswalker are permanent types.)"),
+                Card("The Core", "", "Legendary Land",
+                    "(Transforms from Matzalantli.)\nFathomless descent — {T}: Add X mana of any one color, where X is the number of permanent cards in your " +
+                    "graveyard.")),
+            TestCards.TwoFaced("split",
+                Card("Meat Locker", "{2}{U}", "Enchantment — Room",
+                    "When you unlock this door, tap up to one target creature and put two stun counters on it. (If a permanent with a stun counter would become " +
+                    "untapped, remove one from it instead.)\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana " +
+                    "cost of a locked door to unlock it.)"),
+                Card("Drowned Diner", "{3}{U}{U}", "Enchantment — Room",
+                    "When you unlock this door, draw three cards, then discard a card.\n(You may cast either half. That door unlocks on the battlefield. As a " +
+                    "sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("split",
+                Card("Mirror Room", "{2}{U}", "Enchantment — Room",
+                    "When you unlock this door, create a token that's a copy of target creature you control, except it's a Reflection in addition to its other " +
+                    "creature types.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door " +
+                    "to unlock it.)"),
+                Card("Fractured Realm", "{5}{U}{U}", "Enchantment — Room",
+                    "If a triggered ability of a permanent you control triggers, that ability triggers an additional time.\n(You may cast either half. That door " +
+                    "unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Mirrorhall Mimic", "{3}{U}", "Creature — Spirit",
+                    "You may have this creature enter as a copy of any creature on the battlefield, except it's a Spirit in addition to its other " +
+                    "types.\nDisturb {3}{U}{U} (You may cast this card from your graveyard transformed for its disturb cost.)", "0", "0"),
+                Card("Ghastly Mimicry", "", "Enchantment — Aura",
+                    "Enchant creature\nAt the beginning of your upkeep, create a token that's a copy of enchanted creature, except it's a Spirit in addition to " +
+                    "its other types.\nIf Ghastly Mimicry would be put into a graveyard from anywhere, exile it instead.")),
+            TestCards.TwoFaced("adventure",
+                Card("My Precious", "{3}", "Legendary Artifact — Equipment",
+                    "Equipped creature has hexproof and can't be blocked.\nEquip—{2}, Pay 2 life."),
+                Card("Allure of Power", "{1}{B}", "Instant — Adventure",
+                    "As an additional cost to cast this spell, sacrifice a creature.\nDraw two cards.")),
+            TestCards.TwoFaced("prepare",
+                Card("Naktamun Lorespinner", "{2}{R}", "Creature — Jackal Wizard",
+                    "At the beginning of your upkeep, if a player has one or fewer cards in hand, this creature becomes prepared. (While it's prepared, you may " +
+                    "cast a copy of its spell. Doing so unprepares it.)", "3", "3"),
+                Card("Wheel of Fortune", "{2}{R}", "Sorcery",
+                    "Each player discards their hand, then draws seven cards.")),
+            TestCards.TwoFaced("transform",
+                Card("Outland Liberator", "{1}{G}", "Creature — Human Werewolf",
+                    "{1}, Sacrifice this creature: Destroy target artifact or enchantment.\nDaybound (If a player casts no spells during their own turn, it " +
+                    "becomes night next turn.)", "2", "2"),
+                Card("Frenzied Trapbreaker", "", "Creature — Werewolf",
+                    "{1}, Sacrifice this creature: Destroy target artifact or enchantment.\nWhenever this creature attacks, destroy target artifact or " +
+                    "enchantment defending player controls.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "3")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Pelakka Predation", "{2}{B}", "Sorcery",
+                    "Target opponent reveals their hand. You choose a card from it with mana value 3 or greater. That player discards that card."),
+                Card("Pelakka Caverns", "", "Land",
+                    "This land enters tapped.\n{T}: Add {B}.")),
+            TestCards.TwoFaced("adventure",
+                Card("Questing Druid", "{1}{G}", "Creature — Human Druid",
+                    "Whenever you cast a spell that's white, blue, black, or red, put a +1/+1 counter on this creature.", "1", "1"),
+                Card("Seek the Beast", "{1}{R}", "Instant — Adventure",
+                    "Exile the top two cards of your library. Until your next end step, you may play those cards.")),
+            TestCards.TwoFaced("transform",
+                Card("Reckless Stormseeker", "{2}{R}", "Creature — Human Werewolf",
+                    "At the beginning of combat on your turn, target creature you control gets +1/+0 and gains haste until end of turn.\nDaybound (If a player " +
+                    "casts no spells during their own turn, it becomes night next turn.)", "2", "3"),
+                Card("Storm-Charged Slasher", "", "Creature — Werewolf",
+                    "At the beginning of combat on your turn, target creature you control gets +2/+0 and gains trample and haste until end of turn.\nNightbound " +
+                    "(If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "4")),
+            TestCards.TwoFaced("split",
+                Card("Restricted Office", "{2}{W}{W}", "Enchantment — Room",
+                    "When you unlock this door, destroy all creatures with power 3 or greater.\n(You may cast either half. That door unlocks on the battlefield. " +
+                    "As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Lecture Hall", "{5}{U}{U}", "Enchantment — Room",
+                    "Other permanents you control have hexproof.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the " +
+                    "mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("split",
+                Card("Roaring Furnace", "{1}{R}", "Enchantment — Room",
+                    "When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an opponent controls.\n(You " +
+                    "may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Steaming Sauna", "{3}{U}{U}", "Enchantment — Room",
+                    "You have no maximum hand size.\nAt the beginning of your end step, draw a card.\n(You may cast either half. That door unlocks on the " +
+                    "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("prepare",
+                Card("Sanar, Unfinished Genius", "{U}{R}", "Legendary Creature — Goblin Sorcerer",
+                    "Sanar enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n{T}: Create a Treasure token. " +
+                    "Activate only if you've cast an instant or sorcery spell this turn.", "0", "4"),
+                Card("Wild Idea", "{3}{U}{R}", "Sorcery",
+                    "Search your library for an instant or sorcery card, reveal it, put it into your hand, then shuffle.")),
+            TestCards.TwoFaced("prepare",
+                Card("Scheming Silvertongue", "{1}{B}", "Creature — Vampire Warlock",
+                    "Flying, lifelink\nAt the beginning of your second main phase, if you gained 2 or more life this turn, this creature becomes prepared. " +
+                    "(While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "1", "3"),
+                Card("Sign in Blood", "{B}{B}", "Sorcery",
+                    "Target player draws two cards and loses 2 life.")),
+            TestCards.TwoFaced("transform",
+                Card("Sheoldred", "{3}{B}{B}", "Legendary Creature — Phyrexian Praetor",
+                    "Menace\nWhen Sheoldred enters, each opponent sacrifices a nontoken creature or planeswalker of their choice.\n{4}{B}: Exile Sheoldred, then " +
+                    "return it to the battlefield transformed under its owner's control. Activate only as a sorcery and only if an opponent has eight or more " +
+                    "cards in their graveyard.", "4", "5"),
+                Card("The True Scriptures", "", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — For each opponent, destroy up to one target creature or " +
+                    "planeswalker that player controls.\nII — Each opponent discards three cards, then mills three cards.\nIII — Put all creature cards from all " +
+                    "graveyards onto the battlefield under your control. Exile this Saga, then return it to the battlefield (front face up).")),
+            TestCards.TwoFaced("prepare",
+                Card("Skycoach Conductor", "{2}{U}", "Creature — Bird Pilot",
+                    "Flash\nFlying, vigilance\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "3"),
+                Card("All Aboard", "{U}", "Instant",
+                    "Exile target non-Pilot creature you control, then return that card to the battlefield under its owner's control.")),
+            TestCards.TwoFaced("split",
+                Card("Spiked Corridor", "{3}{R}", "Enchantment — Room",
+                    "When you unlock this door, create three 1/1 red Devil creature tokens with \"When this token dies, it deals 1 damage to any target.\"\n(You " +
+                    "may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Torture Pit", "{3}{R}", "Enchantment — Room",
+                    "If a source you control would deal noncombat damage to an opponent, it deals that much damage plus 2 instead.\n(You may cast either half. " +
+                    "That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("prepare",
+                Card("Striding Shotcaller", "{G}{U}", "Creature — Troll Druid",
+                    "Reach\nWhenever one or more creatures you control deal combat damage to a player, this creature becomes prepared. (While it's prepared, you " +
+                    "may cast a copy of its spell. Doing so unprepares it.)", "0", "4"),
+                Card("Run the Play", "{X}{G}{U}", "Sorcery",
+                    "Put a +1/+1 counter on each of up to X target creatures. Those creatures gain flying until end of turn. Draw a card.")),
+            TestCards.TwoFaced("prepare",
+                Card("Studious First-Year", "{G}", "Creature — Bear Wizard",
+                    "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "1", "1"),
+                Card("Rampant Growth", "{1}{G}", "Sorcery",
+                    "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.")),
+            TestCards.TwoFaced("split",
+                Card("Surgical Suite", "{1}{W}", "Enchantment — Room",
+                    "When you unlock this door, return target creature card with mana value 3 or less from your graveyard to the battlefield.\n(You may cast " +
+                    "either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Hospital Room", "{3}{W}", "Enchantment — Room",
+                    "Whenever you attack, put a +1/+1 counter on target attacking creature.\n(You may cast either half. That door unlocks on the battlefield. As " +
+                    "a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("prepare",
+                Card("Tam, Observant Sequencer", "{2}{G}{U}", "Legendary Creature — Gorgon Wizard",
+                    "Landfall — Whenever a land you control enters, Tam becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so " +
+                    "unprepares it.)", "4", "3"),
+                Card("Deep Sight", "{G}{U}", "Sorcery",
+                    "You draw a card and gain 1 life.")),
+            TestCards.TwoFaced("transform",
+                Card("Tovolar's Huntmaster", "{4}{G}{G}", "Creature — Human Werewolf",
+                    "When this creature enters, create two 2/2 green Wolf creature tokens.\nDaybound (If a player casts no spells during their own turn, it " +
+                    "becomes night next turn.)", "6", "6"),
+                Card("Tovolar's Packleader", "", "Creature — Werewolf",
+                    "Whenever this creature enters or attacks, create two 2/2 green Wolf creature tokens.\n{2}{G}{G}: Another target Wolf or Werewolf you " +
+                    "control fights target creature you don't control.\nNightbound (If a player casts at least two spells during their own turn, it becomes day " +
+                    "next turn.)", "7", "7")),
+            TestCards.TwoFaced("split",
+                Card("Unholy Annex", "{2}{B}", "Enchantment — Room",
+                    "At the beginning of your end step, draw a card. If you control a Demon, each opponent loses 2 life and you gain 2 life. Otherwise, you lose " +
+                    "2 life.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to " +
+                    "unlock it.)"),
+                Card("Ritual Chamber", "{3}{B}{B}", "Enchantment — Room",
+                    "When you unlock this door, create a 6/6 black Demon creature token with flying.\n(You may cast either half. That door unlocks on the " +
+                    "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Weaver of Blossoms", "{2}{G}", "Creature — Human Werewolf",
+                    "{T}: Add one mana of any color.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "2", "3"),
+                Card("Blossom-Clad Werewolf", "", "Creature — Werewolf",
+                    "{T}: Add two mana of any one color.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "4"))
+        }.ToDictionary(c => c.CardFaces[0].Name);
+
+        /// <summary>The names of the front faces.</summary>
+        public static IEnumerable<string> Names => ByName.Keys;
+
+        /// <summary>A card by the name of its front face.</summary>
+        public static CardDefinition Real(string name) => ByName[name];
+
+        private static CardDefinition Card(string name, string cost, string type, string text, string power = null, string toughness = null) => RealCards.Card(name, cost, type, text, power, toughness);
+    }
+}

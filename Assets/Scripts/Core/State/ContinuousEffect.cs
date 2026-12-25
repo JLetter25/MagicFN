@@ -5,7 +5,7 @@ using Commander.Core.Cards;
 
 namespace Commander.Core.State
 {
-    public enum Duration { EndOfTurn, UntilYourNextTurn, UntilEndOfYourNextTurn, Permanent }
+    public enum Duration { EndOfTurn, UntilYourNextTurn, UntilEndOfYourNextTurn, UntilYourNextEndStep, Permanent }
 
     /// <summary>
     /// A change to certain permanents that a resolved spell or ability leaves behind. Changes from static

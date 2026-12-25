@@ -74,7 +74,15 @@ namespace Commander.Core.Engine
             var discarded = cards.Where(c => c.Zone == ZoneType.Hand && !c.HasLeftGame).ToList();
             if (discarded.Count == 0) return;
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
-            MoveTogether(discarded, ZoneType.Graveyard);
+            // Madness: into exile first, and from there it can be cast.
+            var mad = discarded.Where(c => c.Face.Behavior.Madness != null).ToList();
+            MoveTogether(discarded.Except(mad).ToList(), ZoneType.Graveyard);
+            MoveTogether(mad, ZoneType.Exile);
+            foreach (var card in mad.Where(c => c.Zone == ZoneType.Exile))
+            {
+                AddTrigger(new TriggeredAbility("Madness", new TriggerCondition(TriggerType.Discards, TriggerSubject.Source), new Mode("Cast it for its madness cost, or put it into your graveyard.", new CastForMadness())),
+                    card, new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId });
+            }
             foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded });
         }
 
@@ -149,7 +157,7 @@ namespace Commander.Core.Engine
             }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
-            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId });
+            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId });
         }
 
         private void ChangeLife(PlayerState player, int change)
@@ -393,6 +401,20 @@ namespace Commander.Core.Engine
             FinishPrevention(prevented);
         }
 
+        /// <summary>Damage beyond what is lethal, or beyond the loyalty or defense counters. The greatest of these counts (120.4a).</summary>
+        private static int FindExcess(CardInstance card, int amount, bool isDeathtouch)
+        {
+            var limits = new List<int>();
+            if (card.IsCreature)
+            {
+                var lethal = Math.Max(0, card.Toughness - card.DamageMarked);
+                limits.Add(isDeathtouch ? Math.Min(1, lethal) : lethal);
+            }
+            if (card.IsPlaneswalker) limits.Add(card.Loyalty);
+            if (card.IsBattle) limits.Add(card.GetCounters(CounterType.Defense));
+            return limits.Count == 0 ? 0 : Math.Max(0, amount - limits.Min());
+        }
+
         /// <returns>False when no damage is dealt.</returns>
         private bool TryDealDamage(CardInstance source, IReadOnlyList<string> keywords, GameTarget target, int amount, bool isCombatDamage)
         {
@@ -427,6 +449,7 @@ namespace Commander.Core.Engine
             Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
             // Looked up first, because removing the last loyalty counter does not change what it was.
             var (isPlaneswalker, isBattle) = (card.IsPlaneswalker, card.IsBattle);
+            State.ExcessDamage += FindExcess(card, amount, Has(Keyword.Deathtouch));
             if (card.IsCreature)
             {
                 if (Has(Keyword.Infect) || Has(Keyword.Wither)) ChangeCounters(card, CounterType.MinusOneMinusOne, amount);
@@ -615,6 +638,9 @@ namespace Commander.Core.Engine
         void IGameEffects.CounterAndExile(int cardId) =>
             Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId), ZoneType.Exile);
 
+        void IGameEffects.CounterInto(int cardId, ZoneType zone) =>
+            Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId), zone);
+
         void IGameEffects.CounterStackItem(int stackItemId) => Counter(State.Stack.FirstOrDefault(i => i.Id == stackItemId));
 
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>
@@ -704,6 +730,13 @@ namespace Commander.Core.Engine
             // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
             if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
+            if (card.HasKeyword(Keyword.Daybound) || card.HasKeyword(Keyword.Nightbound)) return; // Only day and night turn these over.
+            TurnOver(card);
+        }
+
+        private void TurnOver(CardInstance card)
+        {
+            if (card.CopiedFace != null || card.Definition.Layout != "transform" || card.CurrentFaceIndex > 1) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             card.Timestamp = State.NextId++;

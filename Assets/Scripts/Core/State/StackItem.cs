@@ -89,6 +89,9 @@ namespace Commander.Core.State
         /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>
         public bool CannotBeCountered { get; internal set; }
 
+        /// <summary>What the mana that paid for it gives the permanent, such as haste.</summary>
+        internal IReadOnlyList<ManaGift> ManaGifts { get; set; } = System.Array.Empty<ManaGift>();
+
         /// <summary>What set off a triggered ability, otherwise null.</summary>
         public TriggerEvent Trigger { get; internal set; }
 
@@ -110,12 +113,15 @@ namespace Commander.Core.State
         /// <summary>What was sacrificed, discarded, exiled and so on to pay for it, as it was before that.</summary>
         internal IReadOnlyList<(CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(CostKind, CardSnapshot)>();
 
-        /// <summary>For a mode that was chosen as "if this spell was kicked" and the like: how often an extra cost was paid.</summary>
+        /// <summary>How often an extra cost such as multikicker or replicate was paid.</summary>
         internal int TimesPaid { get; set; }
+
+        /// <summary>For compleated: for how many Phyrexian symbols life was paid.</summary>
+        internal int PhyrexianPaidWithLife { get; set; }
 
         /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
         public string Describe() => Kind == StackItemKind.Spell || Ability == null
-            ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null ? "" : $" ({CastingOption})")
+            ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null || CastingOption == Cards.FaceDown.Option ? "" : $" ({CastingOption})")
             : $"{Name}: {(Ability.IsModal ? string.Join(" ", Modes.Select(m => Ability.Modes[m].Text)) : Ability.Text)}";
     }
 
@@ -164,6 +170,12 @@ namespace Commander.Core.State
 
         /// <summary>For SpendsMana: how much the player has spent this turn, with this.</summary>
         internal int Total { get; set; }
+
+        /// <summary>For the door of a Room: the name of the half that was unlocked.</summary>
+        internal string Door { get; set; }
+
+        /// <summary>For UnlocksDoor: whether both halves are unlocked now.</summary>
+        internal bool IsFullyUnlocked { get; set; }
 
         /// <summary>For cards put into a graveyard: whether they were permanents, and so died.</summary>
         internal bool IsFromBattlefield { get; set; }

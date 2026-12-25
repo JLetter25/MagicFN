@@ -18,6 +18,7 @@ namespace Commander.Core.Engine
 
         private void ForgetTurn()
         {
+            State.SpellsLastTurn = State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId != null).GroupBy(e => e.PlayerId.Value).ToDictionary(g => g.Key, g => g.Count());
             State.History.Clear();
             State.CombatsThisTurn = 0;
         }

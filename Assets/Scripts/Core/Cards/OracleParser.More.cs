@@ -457,7 +457,7 @@ namespace Commander.Core.Cards
                     // Nobody can target more creatures than there are counters.
                     return p._scope.Targets.Count(t => t.IsDistinct) > count ? null : new DistributeCounters(c, m.Groups["type"].Value, count);
                 })),
-            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
+            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
             new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?: or a planeswalker they control)?", (p, m) =>
                 p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) : null),
             new Rule("for each (?<what>.+? you control), create a token that's a copy of (?:that [a-z]+|it)", (p, m) =>
@@ -489,7 +489,7 @@ namespace Commander.Core.Cards
             new Rule("(?<cards>.+?) (?:loses?) all abilities until end of turn", (p, m) => p.On(m, c => new ChangeUntilEot(c, _ => new Modification { RemovesAbilities = true }), allowGroups: true)),
             new Rule("(?<cards>[a-z ]+ your opponents control) attack this turn if able", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }, Duration.EndOfTurn) : null),
-            new Rule("(?<cards>target .+?|that creature|it) attacks? (?:this turn|this combat) if able", (p, m) =>
+            new Rule("(?<cards>target .+?|that creature|it|that token|those tokens|those creatures|they) attacks? (?:this turn|this combat) if able", (p, m) =>
                 p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }), allowGroups: true)),
             new Rule("(?<cards>.+? your opponents control) attack each combat if able and attack a player other than you if able until your next turn", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, c => new Modification { Keywords = new[] { Keyword.GoadedBy + c.ControllerId } }, Duration.UntilYourNextTurn) : null),

@@ -88,8 +88,11 @@ namespace Commander.Core.Effects
         {
             if (IsOncePerTurn && context.Source.WasUsedThisTurn(this)) yield break;
             var question = _question.Replace("~", context.Source.Name);
-            foreach (var player in Who.Find(context))
+            // For "each opponent who doesn't": how much everybody did.
+            var did = new Dictionary<int, int>();
+            foreach (var player in Who.Find(context).ToList())
             {
+                did[player.PlayerId] = 0;
                 if (Cost != null)
                 {
                     var payment = new Outcome();
@@ -105,8 +108,13 @@ namespace Commander.Core.Effects
                 }
                 if (IsOncePerTurn) context.Source.UseOncePerTurn(this);
                 context.DecidingPlayerId = player.PlayerId;
+                context.AmountByPlayer.Clear();
                 foreach (var request in _effect.Run(context)) yield return request;
+                did[player.PlayerId] = context.AmountByPlayer.TryGetValue(player.PlayerId, out var amount) ? amount : 1;
             }
+            if (did.Count < 2 && Who.Text == PlayerSet.You.Text) yield break;
+            context.AmountByPlayer.Clear();
+            foreach (var pair in did) context.AmountByPlayer[pair.Key] = pair.Value;
         }
     }
 

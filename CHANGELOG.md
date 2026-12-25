@@ -20,6 +20,20 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **812 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 7,429 are Full now (6,617 before), and of the first 3,500 it is 2,975 (2,839 before).
+- **New mechanics:** Rooms, preparation cards, day and night, Mounts and saddle, monstrosity, exploit, devour, ravenous, madness,
+  dredge, multikicker, squad, replicate, casualty, entwine, demonstrate, emerge, disturb, aftermath, mayhem, harmonize, sunburst,
+  read ahead, bargain, sneak, radiation, Curses, flipping coins and rolling dice.
+- **Face-down cards:** morph, megamorph, disguise, manifest, manifest dread and cloak. Only their controller sees which card it is, and
+  turning it face up is a button on the card. That makes 41 more cards Full.
+- **Dungeons and the initiative:** you choose a dungeon and your path through its rooms, and Undercity comes with the initiative.
+- **Votes,** also with more votes than one, and **bestow, prototype, cleave and backup.** Sentences with "your choice of" ask you while they
+  happen.
+- Costs that depend on the target, on the mana spent or on exiled cards work, and so do exchanges of control and cards that
+  you may play from another player's library. The words on these cards are explained when you point at them.
+- Prossh makes Kobolds for all the mana spent on it, and cards that ask what happens "if you don't" take the right card.
+- Guests of an online game need this version too, because they are shown more than before.
 - **Some creatures can block several attackers at once**, as with Brave the Sands, High Ground, Palace Guard or Valor Made Real.
   Click the creature again to give it another attacker, or first the attackers and then the creature. You divide its damage. For
   online games everybody needs this version.

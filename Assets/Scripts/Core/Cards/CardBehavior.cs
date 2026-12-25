@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Effects;
@@ -21,6 +22,15 @@ namespace Commander.Core.Cards
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
 
+        /// <summary>For "enters prepared".</summary>
+        internal bool IsPrepared { get; set; }
+
+        /// <summary>For "If it's neither day nor night, it becomes day as this enters."</summary>
+        internal bool StartsDay { get; set; }
+
+        /// <summary>For devour: how many +1/+1 counters it gets for each creature that is sacrificed as it enters.</summary>
+        internal int Devours { get; set; }
+
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
         internal List<(string Type, Amount Count)> MoreCounters { get; } = new List<(string Type, Amount Count)>();
     }
@@ -43,6 +53,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For "in addition to its other colors".</summary>
         internal bool AddsColors { get; set; }
+
+        /// <summary>For "except his name is ~": the card that enters as the copy keeps its own name.</summary>
+        internal bool KeepsName { get; set; }
+
+        /// <summary>The kind of counter for "except it enters with X additional +1/+1 counters on it".</summary>
+        internal string CountersOfX { get; set; }
 
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();
@@ -102,6 +118,18 @@ namespace Commander.Core.Cards
         /// <summary>What the spell does when it is cast this way. Null means the same as always.</summary>
         public SpellAbility Ability { get; internal set; }
         public Condition Condition { get; internal set; }
+
+        /// <summary>For multikicker, replicate and squad: the extra cost can be paid any number of times.</summary>
+        internal bool IsRepeatable { get; set; }
+
+        /// <summary>For sneak: the spell can be cast then, even if it is no instant.</summary>
+        internal bool IsAnyTime { get; set; }
+
+        /// <summary>Taken off the generic mana.</summary>
+        internal Amount CostsLess { get; set; }
+
+        /// <summary>For emerge and harmonize: one way for each creature that can help to pay. They take the place of this one.</summary>
+        internal Func<EffectContext, IEnumerable<CastingOption>> Variants { get; set; }
     }
 
     /// <summary>
@@ -146,11 +174,29 @@ namespace Commander.Core.Cards
         public Cost AdditionalCost { get; internal set; }
         public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
 
+        /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
+        internal CastingOption Madness { get; set; }
+
+        /// <summary>For bestow, prototype and cleave: what else the card can be cast as. Null for cards without them.</summary>
+        internal AlternateFace Alternate { get; set; }
+
+        /// <summary>For morph, megamorph and disguise. Null for cards without them.</summary>
+        internal TurnUpRule TurnUp { get; set; }
+
+        /// <summary>For "As this creature is turned face up, put five +1/+1 counters on it."</summary>
+        internal int CountersWhenTurnedUp { get; set; }
+
+        /// <summary>For disturb and "more than meets the eye": how the back of the card is cast. Without it only the front can be.</summary>
+        internal CastingOption BackOption { get; set; }
+
         /// <summary>For "as an additional cost, ... or ...": every way to cast it is in <see cref="CastingOptions"/>.</summary>
         public bool NeedsOption { get; internal set; }
 
         /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
         public Amount CostsLess { get; internal set; }
+
+        /// <summary>For "This spell costs {2} less to cast if it targets a legendary creature."</summary>
+        internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
 
         /// <summary>For a power or toughness of "*". These work in every zone.</summary>
         public Amount Power { get; internal set; }
@@ -191,6 +237,7 @@ namespace Commander.Core.Cards
                 Enchant = Enchant,
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,
+                CostsLessForTarget = CostsLessForTarget,
                 NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,
@@ -200,7 +247,11 @@ namespace Commander.Core.Cards
                 ExiledInsteadOfGraveyard = ExiledInsteadOfGraveyard,
                 ExiledInsteadOfDying = ExiledInsteadOfDying,
                 MayBeginInPlay = MayBeginInPlay,
-                IsReconfigurable = IsReconfigurable
+                IsReconfigurable = IsReconfigurable,
+                Madness = Madness,
+                BackOption = BackOption,
+                TurnUp = TurnUp,
+                CountersWhenTurnedUp = CountersWhenTurnedUp
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

@@ -26,6 +26,9 @@ namespace Commander.Core.Effects
         /// <summary>For "from among them": only cards that an effect before this one has found.</summary>
         internal bool IsFromSelected { get; set; }
 
+        /// <summary>For "from their graveyard": everybody chooses among cards of their own.</summary>
+        internal bool IsFromOwn { get; set; }
+
         public ChooseCards(PlayerSet who, CardFilter filter, ZoneType zone, Amount count)
         {
             _who = who;
@@ -42,7 +45,7 @@ namespace Commander.Core.Effects
             {
                 for (var i = _count.Evaluate(context); i > 0; i--)
                 {
-                    var options = _filter.FindIn(_zone, context).Where(c => (_zone != ZoneType.Hand || c.OwnerId == player.PlayerId) && !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
+                    var options = _filter.FindIn(_zone, context).Where(c => ((_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId) && !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {Wording.One(_filter.Text)}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
@@ -173,12 +176,16 @@ namespace Commander.Core.Effects
         /// <summary>"If that spell is countered this way, exile it instead."</summary>
         internal bool Exiles { get; set; }
 
+        /// <summary>For "put it into its owner's hand instead of into that player's graveyard".</summary>
+        internal ZoneType? PutsInto { get; set; }
+
         protected override void Apply(EffectContext context)
         {
             foreach (var spell in _spells.Find(context).ToList())
             {
                 // One that cannot be countered stays where it is.
-                if (!Exiles) context.Game.CounterSpell(spell.InstanceId);
+                if (PutsInto != null) context.Game.CounterInto(spell.InstanceId, PutsInto.Value);
+                else if (!Exiles) context.Game.CounterSpell(spell.InstanceId);
                 else context.Game.CounterAndExile(spell.InstanceId);
             }
         }
@@ -464,8 +471,10 @@ namespace Commander.Core.Effects
             else
             {
                 var count = _count.Evaluate(context);
-                foreach (var player in _who.Find(context))
+                context.AmountByPlayer.Clear();
+                foreach (var player in _who.Find(context).ToList())
                 {
+                    context.AmountByPlayer[player.PlayerId] = 0;
                     for (var i = 0; i < count; i++)
                     {
                         var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)).ToList();
@@ -473,6 +482,7 @@ namespace Commander.Core.Effects
                         var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < int.MaxValue ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
                         yield return ask;
                         chosen.Add(ask.CardId.Value);
+                        context.AmountByPlayer[player.PlayerId]++;
                     }
                 }
             }

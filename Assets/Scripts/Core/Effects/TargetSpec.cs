@@ -38,6 +38,15 @@ namespace Commander.Core.Effects
         /// <summary>For "X target creatures": the third of them is chosen when X is at least 3. 0 when X does not matter.</summary>
         internal int NeedsX { get; set; }
 
+        /// <summary>For "up to X target creatures, where X is ...". Null for the X that was chosen for the cost.</summary>
+        internal Amount Number { get; set; }
+
+        /// <summary>For "target creature with mana value X".</summary>
+        internal bool DependsOnX { get; set; }
+
+        /// <summary>True for the fourth target when X is 3.</summary>
+        internal bool IsBeyondX(EffectContext context) => NeedsX > 0 && NeedsX > (Number?.Evaluate(context) ?? context.X);
+
         /// <summary>For "up to X" and "any number of": the player may stop here even though X allows more.</summary>
         internal bool CanStop { get; set; }
 
@@ -67,8 +76,8 @@ namespace Commander.Core.Effects
         public static string GetError(TargetSpec spec, GameTarget target, EffectContext context)
         {
             var state = context.State;
-            if (target.IsNone) return spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop || spec.NeedsX > context.X) ? null : $"Choose {spec.Text}.";
-            if (spec.NeedsX > context.X) return $"X is {context.X}, so there are not that many targets.";
+            if (target.IsNone) return spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop || spec.IsBeyondX(context)) ? null : $"Choose {spec.Text}.";
+            if (spec.IsBeyondX(context) && !target.IsNone) return $"X is {spec.Number?.Evaluate(context) ?? context.X}, so there are not that many targets.";
             if (target.PlayerId is int playerId)
             {
                 if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";
@@ -96,7 +105,8 @@ namespace Commander.Core.Effects
             context.State.FindRules(RuleType.TargetingCostsLife).Where(r => r.Source == card && r.ControllerId != context.ControllerId).Sum(r => r.Ability.Rule.Number);
 
         private static string GetPriceError(CardInstance card, EffectContext context) =>
-            !context.IsAnnouncing || context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? null : $"You cannot pay the life to target {card.Name}.";
+            context.IsAnnouncing && !context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? $"You cannot pay the life to target {card.Name}."
+                : context.CanPayWithTarget?.Invoke(card) == false ? $"You cannot pay the mana to target {card.Name}." : null;
 
         /// <summary>Hexproof, shroud and protection.</summary>
         private static string GetProtectionError(CardInstance card, CardInstance source, int controllerId)

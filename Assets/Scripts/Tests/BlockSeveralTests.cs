@@ -126,9 +126,9 @@ namespace Commander.Tests
             var attackers = Attack(game, (3, 3), (1, 1));
             game.Submit(new DeclareBlockers(1, Block(guard, attackers[0]), Block(guard, attackers[1]), Block(helper, attackers[0])));
             game.PassAround();
-            Assert.That((game.State.AssigningCardId, game.State.DecisionPlayerId), Is.EqualTo((attackers[0].InstanceId, 0)));
+            Assert.That((game.State.AssigningCardId.Value, game.State.DecisionPlayerId), Is.EqualTo((attackers[0].InstanceId, 0)));
             game.Submit(new AssignDamage(0, attackers[0].InstanceId, new DamageAssignment(TestGame.On(helper), 3)));
-            Assert.That((game.State.AssigningCardId, game.State.DecisionPlayerId), Is.EqualTo((guard.InstanceId, 1)));
+            Assert.That((game.State.AssigningCardId.Value, game.State.DecisionPlayerId), Is.EqualTo((guard.InstanceId, 1)));
             game.Submit(new AssignDamage(1, guard.InstanceId, new DamageAssignment(TestGame.On(attackers[1]), 1)));
             Assert.That((guard.DamageMarked, helper.DamageMarked, attackers[0].DamageMarked, attackers[1].Zone), Is.EqualTo((1, 3, 0, ZoneType.Graveyard)));
         }

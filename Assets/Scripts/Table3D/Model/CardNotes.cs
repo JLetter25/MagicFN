@@ -19,7 +19,7 @@ namespace Commander.Table3D
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
             var notes = new List<string>();
-            if (card.IsHidden) notes.Add("face down for others");
+            if (card.IsHidden || (card.IsFaceDown && card.IsKnownTo(viewerId))) notes.Add("face down for others");
             if (card.Zone == ZoneType.Exile) AddCounters(notes, card); // Such as the time counters of a suspended card.
             if (card.Zone != ZoneType.Battlefield) return notes;
 
@@ -30,7 +30,11 @@ namespace Commander.Table3D
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
             AddCounters(notes, card);
+            if (card.IsPrepared) notes.Add("prepared");
+            if (card.IsSaddled) notes.Add("saddled");
+            if (card.IsMonstrous) notes.Add("monstrous");
             if (state.GetPlayer(card.ControllerId).RingBearer == card) notes.Add("carries the Ring");
+            if (card.AttachedToPlayerId is int enchanted) notes.Add($"on {state.GetPlayer(enchanted).Name}");
             if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");
             if (card.IsCreature && card.SummoningSickness && !card.HasKeyword(Keyword.Haste)) notes.Add("summoning sick");
             if (card.IsToken) notes.Add("token");

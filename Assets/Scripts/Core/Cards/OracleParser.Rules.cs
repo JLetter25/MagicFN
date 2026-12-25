@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules))
+            foreach (var rule in TargetCostRules.Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -329,7 +329,7 @@ namespace Commander.Core.Cards
         }
 
         private static readonly Regex MayPlay = new Regex(@"^(?:(?:Until|Through) (?<until>end of turn|the end of your next turn|your next turn|your next end step), )?you may (?<verb>play|cast) (?<cards>that card|those cards|it|them|cards exiled this way|(?:any number of )?spells from among (?:those cards|them|those exiled cards)|the exiled cards?)" +
-            @"(?: (?<when>this turn|until (?:the )?end of (?:your next )?turn|for as long as (?:it|they) remains? exiled))?(?<free> without paying (?:its|their) mana costs?)?(?:(?:,)? and (?:you may spend )?mana of any type can be spent to cast (?:it|them|those spells|that spell)|(?<any>,? and you may spend mana as though it were mana of any (?:color|type) to cast (?:it|them|those spells|that spell)))?$", Options);
+            @"(?: (?<when>this turn|until (?:the )?end of (?:your next )?turn|until your next end step|for as long as (?:it|they) remains? exiled))?(?<free> without paying (?:its|their) mana costs?)?(?:(?:,)? and (?:you may spend )?mana of any type can be spent to cast (?:it|them|those spells|that spell)|(?<any>,? and you may spend mana as though it were mana of any (?:color|type) to cast (?:it|them|those spells|that spell)))?$", Options);
 
         /// <summary>"You may play that card this turn", which is something the player can do later and not a question now.</summary>
         private Effect ParsePermission(string text)
@@ -337,12 +337,12 @@ namespace Commander.Core.Cards
             var match = MayPlay.Match(text);
             if (!match.Success) return null;
             var when = (match.Groups["until"].Success ? match.Groups["until"].Value : match.Groups["when"].Value).ToLowerInvariant();
-            if (when.Length == 0 || when == "your next end step" || (match.Groups["until"].Success && match.Groups["when"].Success)) return null;
+            if (when.Length == 0 || (match.Groups["until"].Success && match.Groups["when"].Success)) return null;
             var phrase = match.Groups["cards"].Value.ToLowerInvariant();
             var isAmong = phrase.Contains("spells from among");
             var cards = isAmong || phrase == "cards exiled this way" ? OtherCards() : ParseCards(phrase);
             if (cards == null) return null;
-            var duration = when.Contains("as long as") ? Duration.Permanent : when.Contains("your next turn") ? when.Contains("end of") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn : Duration.EndOfTurn;
+            var duration = when.EndsWith("your next end step", StringComparison.Ordinal) ? Duration.UntilYourNextEndStep : when.Contains("as long as") ? Duration.Permanent : when.Contains("your next turn") ? when.Contains("end of") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn : Duration.EndOfTurn;
             return _scope.Permission = new AllowPlaying(cards, duration)
             {
                 OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, SpendsAnyMana = text.Contains("spend mana") || text.Contains("mana of any type")
@@ -391,7 +391,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Spells and abilities on the stack
 
-        private static readonly Regex OnStack = new Regex(@"^target (?<what>spell or ability|spell, activated ability, or triggered ability|instant or sorcery spell, activated ability, or triggered ability|activated or triggered ability|triggered ability|activated ability|[a-z, ]*?spell)(?<side> you control| you don't control)?(?<single> with a single target)?$", Options);
+        private static readonly Regex OnStack = new Regex(@"^target (?<what>spell or ability|activated ability, triggered ability, or (?:[a-z]+ )*spell|instant spell, sorcery spell, or triggered ability|triggered ability or (?:[a-z]+ )*spell|spell, activated ability, or triggered ability|instant or sorcery spell, activated ability, or triggered ability|activated or triggered ability|triggered ability|activated ability|[a-z, ]*?spell)(?<side> you control| you don't control)?(?: from an? (?:(?<from>[a-z]+) source))?(?<single> with a single target)?$", Options);
 
         /// <summary>Adds a target on the stack. Returns its number, or -1.</summary>
         private int AddStackTarget(string text)
@@ -401,6 +401,8 @@ namespace Commander.Core.Cards
             var what = match.Groups["what"].Value.ToLowerInvariant();
             var side = !match.Groups["side"].Success ? Side.Any : match.Groups["side"].Value.Contains("don't") ? Side.Opponent : Side.You;
             var isSingle = match.Groups["single"].Success;
+            CardFilter from = null;
+            if (match.Groups["from"].Success && (!what.Contains("ability") || what.Contains("spell") || (from = ParsePermanents(match.Groups["from"].Value + " permanents")) == null)) return -1;
             CardFilter spells = null;
             var spell = Regex.Match(what, @"^(?<noun>[a-z, ]*?spell)(?=$| or ability|, )", Options);
             if (spell.Success)
@@ -420,7 +422,7 @@ namespace Commander.Core.Cards
             {
                 var activated = what.Contains("activated") || what.Contains("or ability");
                 var triggered = what.Contains("triggered") || what.Contains("or ability");
-                spec.Abilities = (item, context) => (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
+                spec.Abilities = (item, context) => (from == null || from.MatchesSnapshot(item.SourceSnapshot, context)) && (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
                     (item.Ability is ActivatedAbility ? activated : triggered);
             }
             _scope.Targets.Add(spec);
@@ -493,14 +495,14 @@ namespace Commander.Core.Cards
                 return new Nothing();
             }),
 
-            new Rule(@"exile the top (?:card|(?<n>#) cards) of (?<whose>your library|each player's library|each opponent's library|that player's library|their library|target player's library|target opponent's library)", (p, m) =>
+            new Rule(@"exile the top (?:card|(?<n>#) cards) of (?<whose>your library|each player's library|each opponent's library|that player's library|their library|target player's library|target opponent's library)(?<hidden> face down)?", (p, m) =>
             {
                 var whose = m.Groups["whose"].Value.ToLowerInvariant().Replace("'s library", "");
                 var who = whose == "your library" ? PlayerSet.You : p.ParsePlayers(whose == "their library" ? "that player" : whose);
                 var count = m.Groups["n"].Success ? p.ParseNumber(m.Groups["n"].Value) : 1;
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
-                return new ExileTop(who, count);
+                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>
                 m.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat)),

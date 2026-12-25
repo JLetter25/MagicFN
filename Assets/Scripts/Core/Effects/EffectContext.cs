@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -21,8 +22,11 @@ namespace Commander.Core.Effects
             ManaValue = card.ManaValue;
             ZoneChangeCount = card.ZoneChangeCount;
             CastingOption = card.CastingOption;
+            TimesPaid = card.TimesPaid;
             WasCast = card.WasCast;
+            EnchantedPlayerId = card.AttachedToPlayerId;
             CastFrom = card.CastFrom;
+            ManaSpent = card.ManaSpent;
             Looks = card.Effective;
             Face = card.Face;
             ChosenType = card.ChosenType;
@@ -42,8 +46,11 @@ namespace Commander.Core.Effects
         public int ManaValue { get; }
         public int ZoneChangeCount { get; }
         internal string CastingOption { get; }
+        internal int TimesPaid { get; }
         internal bool WasCast { get; }
+        internal int? EnchantedPlayerId { get; }
         internal ZoneType? CastFrom { get; }
+        internal IReadOnlyList<ManaType> ManaSpent { get; }
 
         /// <summary>Its types, colors and abilities at that moment.</summary>
         internal Characteristics Looks { get; }
@@ -86,6 +93,7 @@ namespace Commander.Core.Effects
             : this(game.State, game.State.GetCard(item.SourceCardId), item.ControllerId)
         {
             Game = game;
+            ExcessBefore = State.ExcessDamage;
             Item = item;
             Targets = targets;
             Trigger = item.Trigger;
@@ -114,6 +122,8 @@ namespace Commander.Core.Effects
         {
             var context = new EffectContext(state, source, source.ControllerId) { Trigger = happened, IsTriggerCardStillThere = true };
             if (happened.Snapshot != null) context._snapshots[happened.Snapshot.CardId] = happened.Snapshot;
+            // "When ~ enters, if X is 5 or more" means the X that was paid for it.
+            if (happened.Type == TriggerType.EntersBattlefield && happened.Card == source) context.AnnouncedX = source.SpellX;
             return context;
         }
 
@@ -154,8 +164,14 @@ namespace Commander.Core.Effects
         /// <summary>X while the spell or ability is still being cast or used.</summary>
         internal int AnnouncedX { get; set; }
 
+        /// <summary>True as long as X can still become any number, so that every target that some X allows counts.</summary>
+        internal bool IsXOpen { get; set; }
+
         /// <summary>Cards that an earlier effect found, chose or created, for "that card" and "those cards".</summary>
         public List<int> Selected { get; } = new List<int>();
+
+        /// <summary>Who voted for what: the number of the word, or the id of the card.</summary>
+        internal List<(int PlayerId, int Choice)> Votes { get; } = new List<(int PlayerId, int Choice)>();
 
         /// <summary>The player who has just said yes to "each player may ...".</summary>
         internal int? DecidingPlayerId { get; set; }
@@ -174,6 +190,13 @@ namespace Commander.Core.Effects
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
 
+        /// <summary>How much excess damage there was in this game before this spell or ability began to resolve.</summary>
+        internal int ExcessBefore { get; }
+
+        /// <summary>What the dice of this effect show.</summary>
+        internal IReadOnlyList<int> DieResults { get; set; } = Array.Empty<int>();
+        internal int DieResult => DieResults.Sum();
+
         /// <summary>For cards that a later part of the same effect asks about by name, such as "a land card exiled this way".</summary>
         private readonly Dictionary<string, List<int>> _named = new Dictionary<string, List<int>>();
         internal void RememberAs(string name, IEnumerable<int> cardIds) => _named[name] = cardIds.ToList();
@@ -188,6 +211,9 @@ namespace Commander.Core.Effects
 
         /// <summary>While targets and costs of a spell are being chosen, and not later when it resolves.</summary>
         internal bool IsAnnouncing { get; set; }
+
+        /// <summary>For costs that depend on the target: whether they can be paid when this card is chosen.</summary>
+        internal System.Func<CardInstance, bool> CanPayWithTarget { get; set; }
 
         /// <summary>
         /// False when the card that triggered the ability has moved on since, for example when it was exiled from

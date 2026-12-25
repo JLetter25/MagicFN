@@ -25,7 +25,7 @@ namespace Commander.Core.Engine
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Exile)));
             // A spell can trigger when it is cast itself, and a card when it is discarded.
-            if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield) sources.Add(happened.Card);
+            if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield && !happened.Card.IsEmblem) sources.Add(happened.Card);
             foreach (var source in sources)
             {
                 foreach (var ability in source.Effective.Triggers)
@@ -43,8 +43,9 @@ namespace Commander.Core.Engine
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
             if (source.Zone == ZoneType.Battlefield && FindReplacements(ReplacementType.DoesNotTrigger, source.ControllerId, source).Any(r => IsCausedBy(r, happened, source))) return;
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
-            var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
-                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => r.Cause == null || IsCausedBy(r, happened, source)));
+            var isRoom = Dungeons.IsDungeon(source);
+            var times = 1 + ((source.Zone != ZoneType.Battlefield && !isRoom) || ability.IsOncePerTurn ? 0
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => (r.Cause == TriggerType.EntersRoom) == isRoom && (r.Cause == null || IsCausedBy(r, happened, source))));
             if (ability.When.IsForEach && !ability.IsOncePerTurn) times *= Math.Max(1, happened.Amount);
             for (var i = 0; i < times; i++)
             {
@@ -162,8 +163,10 @@ namespace Commander.Core.Engine
             State.PendingTriggers.Remove(trigger);
 
             var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability, trigger.SourceSnapshot, trigger.Event);
+            // "When this enters, each creature gets -X/-X" means the X that was paid for it.
+            var knownX = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : (int?)null);
             var choices = new Outcome();
-            foreach (var request in MakeChoices(announcement, Array.Empty<int>(), null, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
+            foreach (var request in MakeChoices(announcement, Array.Empty<int>(), knownX, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
             if (!choices.IsSuccess)
             {
                 WriteLog($"{trigger.Source.Name}'s ability has no legal target.");
@@ -174,8 +177,6 @@ namespace Commander.Core.Engine
             item.Trigger = trigger.Event;
             item.SourceSnapshot = trigger.SourceSnapshot;
             item.Memory = trigger.Memory;
-            // "When this enters, each creature gets -X/-X" means the X that was paid for it.
-            item.X = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : item.X);
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
             ReportCrime(item);
@@ -216,7 +217,9 @@ namespace Commander.Core.Engine
             var card = State.GetCard(item.SourceCardId);
             _resolving = item;
             item.LegalTargets = FindLegalTargets(item, card);
-            if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
+            // Without a legal target, a bestowed spell becomes a creature again (702.103e).
+            if (item.Kind == StackItemKind.Spell && card.IsBestowed && item.LegalTargets.All(t => t.IsNone)) card.CurrentFaceIndex = 0;
+            else if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {
                 RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.", hasLostTargets: true);
                 yield break;

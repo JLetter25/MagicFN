@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    // Face-down spells and permanents (708).
+    public sealed partial class GameEngine
+    {
+        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDown(int cardId, int controllerId, bool isCloaked)
+        {
+            var card = State.GetCard(cardId);
+            foreach (var request in EnterBattlefield(card, controllerId, false, isCloaked ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown)) yield return request;
+            if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) card.IsManifested = true;
+        }
+
+        void IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)
+        {
+            var card = State.GetCard(cardId);
+            if (card.Zone != ZoneType.Battlefield || !card.IsFaceDown) return;
+            var player = State.GetPlayer(card.ControllerId);
+            var front = card.CopiedFace ?? card.GetFace(card.FaceWhenUp);
+            if (!front.IsPermanent)
+            {
+                // It is shown and stays as it is (701.40g).
+                WriteLog($"{player.Name} reveals {front.Name}, which stays face down.");
+                return;
+            }
+            card.CurrentFaceIndex = card.FaceWhenUp;
+            card.IsManifested = false;
+            card.Timestamp = State.NextId++;
+            State.Touch();
+            Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{player.Name} turns {card.Name} face up.");
+            // These counters are put on it while it is turned, so nobody can respond before they are there (708.11).
+            var counters = (withCounter ? 1 : 0) + front.Behavior.CountersWhenTurnedUp;
+            if (counters > 0) ((IGameEffects)this).AddCounters(cardId, CounterType.PlusOnePlusOne, counters);
+            Trigger(new TriggerEvent(TriggerType.TurnedFaceUp) { Card = card, PlayerId = card.ControllerId, Amount = x });
+        }
+
+        void IGameEffects.TurnFaceDown(int cardId)
+        {
+            var card = State.GetCard(cardId);
+            // Double-faced cards cannot be turned face down (712.16).
+            if (card.Zone != ZoneType.Battlefield || card.IsFaceDown || card.Definition.Layout == "transform" || card.Definition.Layout == "modal_dfc") return;
+            var name = card.Name;
+            card.FaceWhenUp = card.CurrentFaceIndex;
+            card.CurrentFaceIndex = SpecialFace.FaceDown;
+            State.Touch();
+            WriteLog($"{name} is turned face down.");
+        }
+
+        /// <summary>When such a card goes anywhere but onto the battlefield, everybody sees which one it was (708.9).</summary>
+        private void RevealFaceDown(CardInstance card, ZoneType destination)
+        {
+            if (card.IsFaceDown && destination != ZoneType.Battlefield && !card.IsToken) WriteLog($"The face-down card was {card.GetFace(0).Name}.");
+        }
+    }
+}

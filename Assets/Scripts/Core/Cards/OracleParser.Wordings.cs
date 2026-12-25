@@ -25,6 +25,7 @@ namespace Commander.Core.Cards
             // Newer legends are "he" and "she".
             line = Regex.Replace(line, @"\b(?:his|her) owner's\b", "its owner's", Options);
             line = Regex.Replace(line, @"\b(on|from|of|to|with|sacrifice|exile|return|transform|untap|tap|flip) (?:him|her)\b", "$1 it", Options);
+            line = JoinFaceDown(JoinCopySentences(line));
             return line.Replace(" entering the battlefield causes ", " entering causes ");
         }
 
@@ -370,7 +371,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("lose life equal to the (?:amount of )?life (?:they|that player|you)(?:'ve)? lost this turn", (p, m) =>
                 p.Remembering(new ForEachOwnAmount(p._who, (o, c) => c.State.History.Where(e => e.Type == TriggerType.LoseLife && e.PlayerId == o.PlayerId).Sum(e => e.Amount), (o, n) => new LoseLife(o, n)))),
-            new Rule("exile the top (?<n>#) cards of (?:your|their) library", (p, m) => p.IsYou ? null : p.With(m, n => new ExileTop(p._who, n))),
+            new Rule("exile the top (?<n>#) cards of (?:your|their) library(?<hidden> face down)?", (p, m) => p.IsYou ? null : p.With(m, n => new ExileTop(p._who, n) { IsHidden = m.Groups["hidden"].Success })),
             new Rule("(?:exile|put) all (?:the )?cards from (?:your|their) graveyard on the bottom of (?:your|their) library in a random order", (p, m) =>
             {
                 var who = p._who;
@@ -507,6 +508,8 @@ namespace Commander.Core.Cards
                 var both = p._scope.Mention(new CardSet("all of them", c => first.Find(c).Concat(second.Find(c)).Distinct()));
                 return m.Groups["how"].Value.Equals("exile", StringComparison.OrdinalIgnoreCase) ? new ExilePermanent(both) : (Effect)(p._scope.Destroyed = new DestroyPermanent(both));
             }),
+            new Rule("(?<cards>.+?) can't attack until your next turn", (p, m) => p.On(m, c =>
+                new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.CannotAttack } }) { Duration = Duration.UntilYourNextTurn }, allowGroups: true)),
             new Rule("(?<cards>.+?) can't attack or block (?:this turn|until your next turn)", (p, m) => p.On(m, c =>
                 new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.CannotAttack, Keyword.CannotBlock } }) { Duration = m.Value.EndsWith("next turn", StringComparison.OrdinalIgnoreCase) ? Duration.UntilYourNextTurn : Duration.EndOfTurn }, allowGroups: true)),
             new Rule("(?<cards>.+?) gains? protection from colorless or from the color of your choice until end of turn", (p, m) => p.On(m, c => new Script(x => ProtectFrom(x, c)))),
@@ -573,6 +576,8 @@ namespace Commander.Core.Cards
                 var first = p._scope.Targets.Count;
                 return p.On(m, c => p.Divide(number, first));
             }),
+            new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?<what>the number of .+)", (p, m) =>
+                p.On(m, c => p.WithExpression(m, n => new AddCounters(c, m.Groups["type"].Value, n)), allowGroups: true)),
             new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?:that creature's|its) (?<stat>power|toughness)", (p, m) => p.On(m, c => new Act(x =>
             {
                 foreach (var (card, count) in c.Find(x).Select(o => (o, m.Groups["stat"].Value == "power" ? o.Power : o.Toughness)).ToList()) if (count > 0) x.Game.AddCounters(card.InstanceId, m.Groups["type"].Value, count);
@@ -640,7 +645,7 @@ namespace Commander.Core.Cards
                 case "that permanent's owner": return _scope.That == null ? null : PlayerSet.OwnerOf(_scope.That);
                 case "the attacking player":
                 case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
-                default: return null;
+                default: return ParsePlayersWho(text);
             }
         }
 
@@ -772,7 +777,9 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if ((ParsePopularExpression(text) ?? ParsePlaytestExpression(text)) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text)) is Amount popular) return popular;
+            if (Regex.IsMatch(text, "^(?:the amount of )?excess damage dealt (?:to (?:that creature|it) )?this way$", Options)) return Excess;
+            if (_scope.HasRolled && Regex.IsMatch(text, "^the (?:total |)result(?:s)?$", Options)) return new Amount(text, c => c.DieResult);
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
             if (match.Success) return ParseExpression(match.Groups["what"].Value)?.Plus(1);
             match = Regex.Match(text, "^the sacrificed (?:creature|permanent|artifact)'s mana value$", Options);
@@ -814,7 +821,7 @@ namespace Commander.Core.Cards
         private Condition ParseMoreCondition(string text)
         {
             if (ParsePopularCondition(text) is Condition popular) return popular;
-            if (ParseMechanicCondition(text) is Condition mechanic) return mechanic;
+            if ((ParseMechanicCondition(text) ?? ParseDungeonCondition(text) ?? ParseVoteCondition(text)) is Condition mechanic) return mechanic;
             var match = Regex.Match(text, "^~ is attached to a creature$", Options);
             if (match.Success) return new Condition(text, c => CardSet.Attached.Find(c).Any(o => o.IsCreature));
             match = Regex.Match(text, "^you have exactly (?<n>[a-z]+) cards? in your hand$", Options);
@@ -859,7 +866,8 @@ namespace Commander.Core.Cards
         private List<TriggerCondition> ParseMoreEvent(string text)
         {
             if (ParsePopularEvent(text) is List<TriggerCondition> popular) return popular;
-            if (ParseMechanicEvent(text) is List<TriggerCondition> mechanic) return mechanic;
+            if (ParseThirdEvent(text) is List<TriggerCondition> third) return third;
+            if ((ParseMechanicEvent(text) ?? ParseDungeonEvent(text)) is List<TriggerCondition> mechanic) return mechanic;
             var match = Regex.Match(text, "^you cycle ~$", Options);
             if (match.Success)
             {
@@ -1180,7 +1188,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryFamilyLine(line)) return true;
+            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

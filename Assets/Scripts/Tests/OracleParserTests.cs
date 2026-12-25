@@ -49,7 +49,7 @@ namespace Commander.Tests
         [TestCase("Creature — Elf", "Other Elves you control get +1/+1 on Tuesdays.")]
         [TestCase("Creature — Elf", "Protection from Tuesdays")]
         [TestCase("Creature — Elf", "Bananas, dances")]
-        [TestCase("Instant", "Kicker {X}")]
+        [TestCase("Instant", "Kicker {X} and sneeze")]
         [TestCase("Creature — Elf", "{T}: Add {G}. Then sneeze.")]
         public void AnythingElseIsReportedWordForWord(string typeLine, string text)
         {

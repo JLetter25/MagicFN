@@ -237,6 +237,13 @@ namespace Commander.Core.Cards
                 p._scope.Targets.Add(new TargetSpec("target " + m.Groups["what"].Value + " that targets " + aim, null) { AlsoSpells = spells, Abilities = m.Value.Contains("ability") ? Aims : (Func<StackItem, EffectContext, bool>)null });
                 return new CounterOnStack(p._scope.Targets.Count - 1);
             }),
+            // Wash Away
+            new Rule("counter target spell that wasn't cast from its owner's hand", (p, m) =>
+            {
+                var elsewhere = new CardFilter("spell that wasn't cast from its owner's hand") { Where = (card, c) => c.State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) is StackItem item && (item.CastFrom != ZoneType.Hand || item.ControllerId != card.OwnerId) };
+                p._scope.Targets.Add(new TargetSpec("target " + elsewhere.Text, null) { AlsoSpells = elsewhere });
+                return new CounterOnStack(p._scope.Targets.Count - 1);
+            }),
             // "Put a +1/+1 counter, a reach counter, and a deathtouch counter on target creature"
             new Rule("put (?<list>(?:(?:an?|two|three|four|\\d+) (?:[+-]1/[+-]1|[a-z]+(?: strike)?) counters?(?:, and |, | and )?){2,}) on (?<cards>.+)", (p, m) =>
             {
@@ -323,6 +330,7 @@ namespace Commander.Core.Cards
 
         private Condition ParsePopularCondition(string text)
         {
+            if ((ParsePhaseCondition(text) ?? ParseThirdCondition(text) ?? ParseSumCondition(text)) is Condition phase) return phase;
             if (Regex.IsMatch(text, "^it escaped$", Options)) return new Condition(text, c => c.Remember(c.Source).CastingOption == "Escape");
             if (Regex.IsMatch(text, "^it had no counters on it$", Options)) return new Condition(text, c => c.Trigger?.Snapshot != null && c.Trigger.Snapshot.Counters.Values.Sum() == 0);
             if (Regex.IsMatch(text, "^its toughness was less than 1$", Options)) return new Condition(text, c => c.Trigger?.Snapshot?.Toughness < 1);

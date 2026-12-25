@@ -17,6 +17,10 @@ namespace Commander.Core.Cards
 
     public enum RuleType
     {
+        /// <summary>The controller may vote one more time whenever they vote.</summary>
+        VotesAgain,
+        /// <summary>The controller chooses how each player votes.</summary>
+        ChoosesVotes,
         /// <summary>Players can't cast matching spells.</summary>
         CannotCast,
         /// <summary>Players can cast no more than <see cref="RuleChange.Number"/> matching spells each turn.</summary>
@@ -90,6 +94,12 @@ namespace Commander.Core.Cards
         /// <summary>"For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
         PaysLifeForBlack,
 
+        /// <summary>For Pilots: these creatures count as stronger when they crew a Vehicle or saddle a Mount.</summary>
+        CrewsWithMorePower,
+
+        /// <summary>For the Defilers: 2 life can be paid in place of one mana symbol of a spell.</summary>
+        PaysLifeForOneSymbol,
+
         /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast."</summary>
         TargetingCostsLife,
 
@@ -115,6 +125,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Whom it is about, seen from the controller of the ability.</summary>
         public Side Player { get; internal set; }
+
+        /// <summary>For Curses: only the player that the Aura enchants.</summary>
+        internal bool IsOnlyForEnchanted { get; set; }
 
         /// <summary>Which cards it is about. Null for all.</summary>
         public CardFilter Cards { get; internal set; }
@@ -164,6 +177,15 @@ namespace Commander.Core.Cards
 
         /// <summary>For SpellsHaveKeyword: from where the spell has to be cast, or null for anywhere.</summary>
         internal System.Func<ZoneType, bool> IsFrom { get; set; }
+
+        /// <summary>For "Target player can't cast spells this turn": the players it is about, or null.</summary>
+        internal System.Collections.Generic.IReadOnlyList<int> OnlyPlayerIds { get; set; }
+
+        /// <summary>For PaysLifeForOneSymbol, such as "{G}".</summary>
+        internal string ManaSymbol { get; set; }
+
+        /// <summary>For AbilitiesCostLess: only abilities that target one of these.</summary>
+        internal CardFilter IfTarget { get; set; }
 
         /// <summary>For AbilitiesCostLess: only equip abilities.</summary>
         internal bool OnlyEquip { get; set; }
@@ -271,7 +293,7 @@ namespace Commander.Core.Cards
 
         public void Deconstruct(out CardInstance source, out StaticAbility ability) => (source, ability) = (Source, Ability);
 
-        public bool IsAbout(PlayerState player) => RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
+        public bool IsAbout(PlayerState player) => Ability.Rule.OnlyPlayerIds != null ? Ability.Rule.OnlyPlayerIds.Contains(player.PlayerId) : Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
 
         public bool Fits(CardFilter cards, CardInstance card) => cards == null || cards.Matches(card, new EffectContext(card.Game, Source, ControllerId));
     }

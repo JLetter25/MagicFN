@@ -66,6 +66,16 @@ namespace Commander.Core.Cards
 
         private static readonly Dictionary<string, Func<OracleParser, Effect>> SingleTexts = new Dictionary<string, Func<OracleParser, Effect>>(StringComparer.OrdinalIgnoreCase)
         {
+            // Rooms of dungeons
+            ["exile the top two cards of your library. You may play them."] = p => p.Steps("exile the top two cards of your library. You may play them for as long as they remain exiled."),
+            ["draw three cards and reveal them. You may cast one of them without paying its mana cost."] = p => p.Run(DungeonScripts.DrawAndCast),
+            ["reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle."] = p => p.Run(DungeonScripts.Throne),
+            // Springheart Nantuko
+            ["you may pay {1}{G} if ~ is attached to a creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this way, create a 1/1 green Insect creature token."] = p =>
+            {
+                var insect = p.Steps("create a 1/1 green Insect creature token.");
+                return p.Run(c => SingleCards.CopyHostOrElse(c, ManaCost.Parse("{1}{G}"), insect));
+            },
             // Braids, Arisen Nightmare
             ["you may sacrifice an artifact, creature, enchantment, land, or planeswalker. If you do, each opponent may sacrifice a permanent of their choice that shares a card type with it. For each opponent who doesn't, that player loses 2 life and you draw a card."]
                 = p => p.Run(SingleCards.Braids),
@@ -184,7 +194,7 @@ namespace Commander.Core.Cards
             // Genesis Wave
             ["Reveal the top X cards of your library. You may put any number of permanent cards with mana value X or less from among them onto the battlefield. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard."] = p => { p._scope.UsesX = true; return p.Run(SingleCards.GenesisWave); },
             // Thousand-Year Storm
-            ["copy it for each other instant and sorcery spell you've cast before it this turn. You may choose new targets for the copies."] = p => new CopyOnStack(StackTargets.OfTrigger, new Amount("the spells before it", c =>
+            ["copy it for each other instant and sorcery spell you've cast before it this turn and you may choose new targets for the copies."] = p => new CopyOnStack(StackTargets.OfTrigger, new Amount("the spells before it", c =>
                 c.State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && (e.Card.Face.HasType("Instant") || e.Card.Face.HasType("Sorcery"))).TakeWhile(e => e.Item != c.Trigger?.Item).Count())) { MayChooseTargets = true },
             // Adagia, Windswept Bastion
             ["Create a token that's a copy of target artifact or enchantment you control, except it's legendary."] = p =>

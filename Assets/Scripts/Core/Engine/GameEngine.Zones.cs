@@ -108,6 +108,7 @@ namespace Commander.Core.Engine
         {
             var from = card.Zone;
             var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? new CardSnapshot(card) : null;
+            RevealFaceDown(card, destination);
             RemoveFromZone(card);
             card.ResetForZoneChange();
             card.ZoneChangeCount++;
@@ -280,6 +281,7 @@ namespace Commander.Core.Engine
             StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null)
         {
             var player = State.GetPlayer(controllerId);
+            if (copiedFace == null) faceIndex = FindFaceForEntering(card, faceIndex, wasCast: spell != null);
             var face = copiedFace ?? card.GetFace(faceIndex);
             if (!face.IsPermanent || player.HasLost) yield break;
             if ((card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Library) &&
@@ -308,7 +310,7 @@ namespace Commander.Core.Engine
                         copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
                         var original = State.GetCard(ask.CardId.Value);
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
-                        face = copiedFace = original.Face.With(changes);
+                        face = copiedFace = original.Face.With(changes, face.Name);
                         isTapped |= copy.IsTapped;
                         hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
                     }
@@ -325,12 +327,22 @@ namespace Commander.Core.Engine
             }
 
             int? attachTo = null;
+            int? enchantedPlayerId = null;
             if (face.HasType("Aura") && face.Behavior.Enchant != null)
             {
                 // A copy of an Aura was not cast as one, so its spell has no target.
                 if (spell != null && copiedFace == null)
                 {
                     attachTo = spell.LegalTargets[0].CardId;
+                    enchantedPlayerId = spell.LegalTargets[0].PlayerId;
+                }
+                else if (face.Behavior.Enchant.Cards == null)
+                {
+                    var players = State.TurnOrderFrom(controllerId).Where(p => face.Behavior.Enchant.Players != Side.Opponent || p != player).ToList();
+                    if (players.Count == 0) yield break;
+                    var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which player it enchants.", players.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+                    yield return ask;
+                    enchantedPlayerId = ask.Value;
                 }
                 else
                 {
@@ -389,6 +401,23 @@ namespace Commander.Core.Engine
             var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
             var moreCounters = (rule?.MoreCounters ?? new List<(string, Amount)>()).Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList();
 
+            var devoured = new List<CardInstance>();
+            while (rule?.Devours > 0)
+            {
+                // Creatures that enter at the same time cannot be devoured, because they are not there yet.
+                var prey = player.Battlefield.Where(c => c.IsCreature && !devoured.Contains(c) && entered?.Contains(c) != true && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+                if (prey.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: sacrifice a creature to devour it? It gets {rule.Devours} +1/+1 counter(s) for each.", prey, "Devour {0}", "Devour nothing more");
+                yield return ask;
+                if (ask.CardId == null) break;
+                devoured.Add(State.GetCard(ask.CardId.Value));
+            }
+            if (devoured.Count > 0)
+            {
+                SacrificeCards(devoured);
+                moreCounters.Add((CounterType.PlusOnePlusOne, devoured.Count * rule.Devours));
+            }
+
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
             card.ChosenType = chosenType;
@@ -397,14 +426,30 @@ namespace Commander.Core.Engine
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
+            card.TimesPaid = spell?.TimesPaid ?? 0;
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
+            card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
             card.SpellX = spell?.X ?? 0;
+            // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
+            if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);
+            if (enchantedPlayerId is int enchantedId)
+            {
+                card.AttachedToPlayerId = enchantedId;
+                WriteLog($"{card.Name} is attached to {State.GetPlayer(enchantedId).Name}.");
+            }
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters), controllerId);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
             {
                 if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1), controllerId);
+            }
+            if (changes?.CountersOfX != null && spell?.X > 0) ChangeCounters(card, changes.CountersOfX, CountOnEntering(card, changes.CountersOfX, spell.X), controllerId);
+            foreach (var gift in (spell?.ManaGifts ?? Array.Empty<ManaGift>()).Where(g => g.Counter != null)) ChangeCounters(card, gift.Counter, CountOnEntering(card, gift.Counter, 1), controllerId);
+            if (spell?.ManaGifts.Any(g => g.GivesHaste) == true)
+            {
+                var ends = spell.ManaGifts.Any(g => g.GivesHaste && !g.IsOnlyThisTurn) ? Duration.Permanent : Duration.EndOfTurn;
+                ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, ends, controllerId));
             }
             foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
             AddCountersForEntering(card, entered);
@@ -418,7 +463,24 @@ namespace Commander.Core.Engine
             ReportMissingRules(card);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
-            if (HasChapters(card)) ChangeCounters(card, CounterType.Lore, 1);
+            if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
+            if (HasChapters(card))
+            {
+                var chapter = 1;
+                if (card.HasKeyword("Read ahead"))
+                {
+                    var ask = new ChoiceRequest(ChoiceType.X, controllerId, $"{card.Name}: with which chapter does it start?", Enumerable.Range(1, card.Face.Behavior.LastChapter).Select(n => new ChoiceOption($"Chapter {n}", value: n)), card.InstanceId);
+                    yield return ask;
+                    chapter = ask.Value;
+                    // The chapters before it are skipped, so only this one triggers.
+                    card.AddCounters(CounterType.Lore, chapter - 1);
+                }
+                ChangeCounters(card, CounterType.Lore, 1);
+            }
+            if (spell != null && faceIndex < 2 && copiedFace == null && card.IsRoom) AnnounceDoor(card, faceIndex, isFull: false);
+            if (rule?.IsPrepared == true) ((IGameEffects)this).SetPrepared(card.InstanceId, true);
+            if (rule?.StartsDay == true && State.IsNight == null) ((IGameEffects)this).SetNight(false);
+            StartDayOrNight(card);
         }
 
         /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>

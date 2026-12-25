@@ -68,7 +68,7 @@ namespace Commander.Tests
                 if (canLose && ((player.Life <= 0 && !state.FindRules(RuleType.SurvivesWithoutLife, player).Any()) || player.PoisonCounters >= MatchRules.OfficialPoison)) return $"{player.Name} should have lost.";
                 if (canLose && player.CommanderDamageReceivedByCardId.Values.Any(d => d >= MatchRules.OfficialCommanderDamage)) return $"{player.Name} should have lost to a commander.";
                 if (!state.FindRules(RuleType.IgnoresLegendRule, player).Any() && player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).Any(g => g.Count() > 1)) return $"{player.Name} has the same legend twice.";
-                if (player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(player.Library).Any(c => c.IsToken)) return "A token exists outside the battlefield.";
+                if (player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(player.Library).Any(c => c.IsToken && !state.Battlefield.Any(o => o.PreparedCopyId == c.InstanceId))) return "A token exists outside the battlefield.";
             }
             if (state.Battlefield.Count(c => c.Effective.HasType("World")) > 1) return "There are two worlds.";
             foreach (var card in state.Battlefield)
@@ -78,7 +78,7 @@ namespace Commander.Tests
                 if (card.IsCreature && card.DamageMarked >= card.Toughness && !card.HasKeyword(Keyword.Indestructible)) return $"{card} should have died of its damage.";
                 if (card.IsPlaneswalker && card.Loyalty <= 0) return $"{card} has no loyalty.";
                 if (card.GetCounters(CounterType.PlusOnePlusOne) > 0 && card.GetCounters(CounterType.MinusOneMinusOne) > 0) return $"{card} has opposite counters.";
-                if (card.IsAura && card.AttachedToId == null) return $"{card} enchants nothing.";
+                if (card.IsAura && card.AttachedToId == null && card.AttachedToPlayerId == null) return $"{card} enchants nothing.";
                 if (card.AttachedToId is int host && state.GetCard(host).Zone != ZoneType.Battlefield) return $"{card} is attached to something that is gone.";
             }
             return null;

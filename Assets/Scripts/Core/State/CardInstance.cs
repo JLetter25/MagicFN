@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 
 namespace Commander.Core.State
@@ -27,6 +28,7 @@ namespace Commander.Core.State
         // For players.
         public const string Energy = "energy";
         public const string Experience = "experience";
+        public const string Rad = "rad";
 
         /// <summary>One of these is removed instead of damage, or instead of being destroyed by an effect.</summary>
         public const string Shield = "shield";
@@ -56,6 +58,7 @@ namespace Commander.Core.State
         private bool _isTapped;
         private int _currentFaceIndex;
         private int? _attachedToId;
+        private int? _attachedToPlayerId;
         private CardCharacteristics _copiedFace;
         private string _chosenType;
 
@@ -89,6 +92,9 @@ namespace Commander.Core.State
         /// <summary>For Auras and Equipment: the permanent it is attached to.</summary>
         public int? AttachedToId { get => _attachedToId; internal set => Change(ref _attachedToId, value); }
 
+        /// <summary>For Curses: the player it is attached to.</summary>
+        public int? AttachedToPlayerId { get => _attachedToPlayerId; internal set => Change(ref _attachedToPlayerId, value); }
+
         /// <summary>The creature type that was chosen as it entered, or null.</summary>
         public string ChosenType { get => _chosenType; internal set => Change(ref _chosenType, value); }
 
@@ -108,8 +114,20 @@ namespace Commander.Core.State
         internal int? HiddenFor { get; set; }
 
         /// <summary>False when it is exiled face down and this player may not look at it. Whoever may play it may also look at it.</summary>
-        public bool IsKnownTo(int playerId) => !IsHidden || HiddenFor == playerId ||
+        public bool IsKnownTo(int playerId) => IsFaceDown ? ControllerId == playerId : !IsHidden || HiddenFor == playerId ||
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
+
+        /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
+        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard;
+
+        /// <summary>Whether it was cast for its bestow cost and is still an Aura.</summary>
+        internal bool IsBestowed => CurrentFaceIndex == SpecialFace.Alternate && CopiedFace == null && GetFace(0).Behavior.Alternate?.Name == AlternateFace.Bestow;
+
+        /// <summary>For face-down permanents: it was manifested or cloaked, so a creature card can be turned face up for its mana cost.</summary>
+        internal bool IsManifested { get; set; }
+
+        /// <summary>For face-down permanents: the face that is up again when it is turned.</summary>
+        internal int FaceWhenUp { get; set; }
 
         /// <summary>For Classes. Every other permanent stays at 1.</summary>
         public int ClassLevel { get; internal set; } = 1;
@@ -154,17 +172,40 @@ namespace Commander.Core.State
         /// <summary>The X that was chosen for it as a spell. It counts for the mana value while on the stack.</summary>
         internal int SpellX { get; set; }
 
+        /// <summary>For a copy of a card that waits in exile to be cast, as with prepared creatures: the only face that it has. Null for everything else.</summary>
+        internal int? OnlyFace { get; set; }
+
+        /// <summary>For a prepared creature: the copy of its spell, which its controller may cast. Null when it is not prepared.</summary>
+        internal int? PreparedCopyId { get; set; }
+
+        /// <summary>Its controller may cast a copy of the spell on it.</summary>
+        public bool IsPrepared => PreparedCopyId != null;
+
+        /// <summary>For Mounts: whether it was saddled this turn, and by which creatures.</summary>
+        public bool IsSaddled { get; internal set; }
+        internal List<int> SaddledBy { get; } = new List<int>();
+
+        /// <summary>Whether it has become monstrous, which can happen only once.</summary>
+        public bool IsMonstrous { get; internal set; }
+        internal int MonstrousX { get; set; }
+
         /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
         internal int DrawnOnTurn { get; set; }
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
+        /// <summary>For permanents: how often multikicker or squad was paid.</summary>
+        internal int TimesPaid { get; set; }
+
         /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
         internal bool WasCast { get; set; }
 
         /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
         internal ZoneType? CastFrom { get; set; }
+
+        /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
+        internal IReadOnlyList<ManaType> ManaSpent { get; set; }
 
         /// <summary>The zone it was in before this one. Null for a new token.</summary>
         internal ZoneType? CameFrom { get; set; }
@@ -186,7 +227,7 @@ namespace Commander.Core.State
         /// The characteristics of the face that is currently up before any other effects apply: the printed ones,
         /// or those of what it copies.
         /// </summary>
-        public CardCharacteristics Face => CopiedFace ?? GetFace(CurrentFaceIndex);
+        public CardCharacteristics Face => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
 
         /// <summary>What the card looks like now, with all effects applied.</summary>
         public Characteristics Effective
@@ -224,9 +265,10 @@ namespace Commander.Core.State
         {
             get
             {
+                if (IsFaceDown) return 0;
                 if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
-                if (Definition.Layout == "split" && Zone != ZoneType.Stack) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
+                if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
                 var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
                 return ValueOf(face) + (Zone == ZoneType.Stack ? SpellX * (face.ManaCost?.XCount ?? 0) : 0);
             }
@@ -242,7 +284,19 @@ namespace Commander.Core.State
         {
             get
             {
+                // With morph or disguise it can be cast face down as well.
+                var turn = OnlyFace == null ? GetFace(0).Behavior.TurnUp : null;
+                if (OnlyFace == null && !IsOnAdventure && GetFace(0).Behavior.Alternate != null) return FaceUpFaces.Concat(new[] { SpecialFace.Alternate });
+                return turn == null || IsOnAdventure ? FaceUpFaces : FaceUpFaces.Concat(new[] { turn.IsDisguise ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown });
+            }
+        }
+
+        private IEnumerable<int> FaceUpFaces
+        {
+            get
+            {
                 if (IsOnAdventure) return new[] { 0 };
+                if (OnlyFace is int only) return new[] { only };
                 switch (Definition.Layout)
                 {
                     case "modal_dfc":
@@ -250,15 +304,17 @@ namespace Commander.Core.State
                     case "split":
                         // A half with aftermath can only be cast from the graveyard.
                         return Enumerable.Range(0, Definition.CardFaces.Length + (CardCharacteristics.CanFuse(Definition) ? 1 : 0))
-                            .Where(i => i >= Definition.CardFaces.Length || !Definition.CardFaces[i].OracleText.StartsWith("Aftermath", StringComparison.Ordinal));
+                            .Where(i => i >= Definition.CardFaces.Length || Zone == ZoneType.Graveyard || !Definition.CardFaces[i].OracleText.StartsWith("Aftermath", StringComparison.Ordinal));
                     default:
-                        return new[] { 0 };
+                        return GetFace(0).Behavior.BackOption is Cards.CastingOption back && back.IsFromGraveyard == (Zone == ZoneType.Graveyard) ? new[] { 0, 1 } : new[] { 0 };
                 }
             }
         }
 
         /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
-        internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard));
+        internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard)) || GetFace(0).Behavior.BackOption?.IsFromGraveyard == true;
+
+        internal bool IsRoom => Definition.Layout == "split" && CopiedFace == null && Face.HasType("Room");
 
         /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
         public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
@@ -332,6 +388,7 @@ namespace Commander.Core.State
             HasDeathtouchDamage = false;
             CurrentFaceIndex = 0;
             AttachedToId = null;
+            AttachedToPlayerId = null;
             ProtectorId = null;
             IsOnAdventure = false;
             AwaitsCommandZoneChoice = false;
@@ -341,10 +398,19 @@ namespace Commander.Core.State
             HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
+            TimesPaid = 0;
             WasCast = false;
             CastFrom = null;
+            ManaSpent = null;
             SkipsNextUntap = false;
             IsNewThisTurn = false;
+            PreparedCopyId = null;
+            IsSaddled = false;
+            SaddledBy.Clear();
+            IsMonstrous = false;
+            MonstrousX = 0;
+            IsManifested = false;
+            FaceWhenUp = 0;
             RegenerationShields = 0;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;

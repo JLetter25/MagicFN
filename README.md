@@ -36,9 +36,9 @@ Full means that the game understood the text. It does not mean that somebody tes
 The main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
 **Coverage** button on the rules test screen described below. It is always up to date.
 
-Of the 1,050 most played Commander cards, 1,016 were Full on December 25, 2026. Among the things that do not work yet are morph
-and other face-down creatures, choosing a card name as a card enters, dungeons, coins and most dice, player Curses,
-multikicker, bestow, madness and dredge.
+Of the 1,050 most played Commander cards, 1,026 were Full on December 25, 2026, and of the first 10,500 it was 7,429. Among the
+things that do not work yet are choosing a card name as a card enters, soulbond and
+mutate.
 [CLAUDE.md](CLAUDE.md) has the detailed list, the other known gaps and the roadmap.
 
 ## Play it

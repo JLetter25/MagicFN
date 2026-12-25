@@ -462,8 +462,7 @@ namespace Commander.Core.Engine
             }
             if (face.IsLand) return "Lands are played, not cast.";
             if (FindCastingBan(state, player, card, action.FaceIndex) is string ban) return ban;
-            if (!face.HasType("Instant") && !face.HasKeyword(Keyword.Flash) && !IsSorceryTime(state, player) &&
-                !state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, action.FaceIndex)))
+            if (!IsTimeToCast(state, player, card, action.FaceIndex) && !face.Behavior.CastingOptions.Any(o => o.IsAnyTime))
             {
                 return $"{face.Name} can only be cast in your main phase while the stack is empty.";
             }
@@ -559,13 +558,14 @@ namespace Commander.Core.Engine
         {
             var face = card.GetFace(action.FaceIndex);
             var ways = new List<Announcement>();
+            var isTime = IsTimeToCast(state, player, card, action.FaceIndex);
             if (IsCastableByItself(player, card))
             {
                 ways.AddRange(FindOptions(state, player, card, face, card.Zone == ZoneType.Graveyard)
-                    .Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
+                    .Where(o => isTime || o?.IsAnyTime == true).Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
                     .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, action.TapsForMana)));
             }
-            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells))
+            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells && isTime))
             {
                 ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
                     .Where(w => action.Option == null || action.Option == (permission.Name ?? w.Option?.Name ?? CastSpell.Normally)));
@@ -584,9 +584,21 @@ namespace Commander.Core.Engine
                 .Select(o => Announcement.ForSpell(state, player, card, faceIndex, o, tapsForMana, permission));
         }
 
-        private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback) =>
-            (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Where(o => (o?.IsFromGraveyard == true) == isFlashback)
-                .Where(o => o?.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) != false);
+        private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
+        {
+            var context = new EffectContext(state, card, player.PlayerId);
+            // The back of a card can only be cast in its own way.
+            var isBack = card.OnlyFace == null && card.Definition.Layout == "transform" && card.GetFace(0).Behavior.BackOption != null && face == card.GetFace(1);
+            var options = isBack ? new[] { card.GetFace(0).Behavior.BackOption }
+                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions);
+            return options.Where(o => (o?.IsFromGraveyard == true) == isFlashback && o?.Condition?.IsMet(context) != false)
+                .SelectMany(o => o?.Variants == null ? new[] { o } : o.Variants(context));
+        }
+
+        /// <summary>Instants and flash work at any time, and everything else when a sorcery could be cast.</summary>
+        private static bool IsTimeToCast(GameState state, PlayerState player, CardInstance card, int faceIndex) => IsSorceryTime(state, player) ||
+            card.GetFace(faceIndex).HasType("Instant") || card.GetFace(faceIndex).HasKeyword(Keyword.Flash) ||
+            state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, faceIndex));
 
         /// <summary>Checks the choices that came along with an action. The game asks for the others.</summary>
         public static string GetGivenChoicesError(Announcement spell, IReadOnlyList<GameTarget> targets, IReadOnlyList<int> modes, int? x, int? phyrexianPaidWithLife)
@@ -604,11 +616,12 @@ namespace Commander.Core.Engine
             if (phyrexianPaidWithLife != null && !spell.GetPhyrexianChoices(x ?? 0).Contains(phyrexianPaidWithLife.Value)) return "You cannot pay that much life.";
             if (targets.Count == 0) return null;
 
-            var (chosenModes, chosenX) = (spell.Modes, spell.X);
+            var (chosenModes, chosenX, wasOpen) = (spell.Modes, spell.X, spell.Context.IsXOpen);
             spell.Modes = GetImpliedModes(spell.Ability, modes);
             spell.X = x ?? chosenX;
             var error = spell.Modes == null ? "Choose the modes first." : Targeting.GetError(spell.TargetSpecs, Targeting.FillUp(spell.TargetSpecs, targets), spell.Context);
             (spell.Modes, spell.X) = (chosenModes, chosenX);
+            spell.Context.IsXOpen = wasOpen;
             return error;
         }
 
@@ -623,17 +636,18 @@ namespace Commander.Core.Engine
         private static string GetActivateError(GameState state, PlayerState player, ActivateAbility action)
         {
             if (!state.TryGetCard(action.CardId, out var card) || card.ControllerId != player.PlayerId) return "You do not control that card.";
-            if (IsFrozen(state)) return SplitSecondError;
             var abilities = card.Effective.Activated;
             if (action.AbilityIndex < 0 || action.AbilityIndex >= abilities.Count) return $"{card.Name} has no such ability.";
 
             var ability = abilities[action.AbilityIndex];
+            // Special actions are still possible with split second (702.61b).
+            if (!ability.IsByRules && IsFrozen(state)) return SplitSecondError;
             if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
             if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player))
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
-            if (state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
             if (card.WasUsedThisTurn(GetLimitKey(ability))) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";

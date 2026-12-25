@@ -132,11 +132,14 @@ namespace Commander.Core.Engine
         {
             var face = state.GetCard(CardId).GetFace(FaceIndex);
             var tax = ActionRules.GetCommanderTax(state, PlayerId, CardId);
+            if (face.Name == Cards.FaceDown.Name) return $"Cast {state.GetCard(CardId).GetFace(0).Name} face down {{3}}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax");
             // With another cost, the mana cost in the corner would be misleading.
-            var option = face.Behavior.CastingOptions.FirstOrDefault(o => o.Name == Option);
+            var name = Option ?? (face.Behavior.NeedsOption && face.Behavior.CastingOptions.Count == 1 ? face.Behavior.CastingOptions[0].Name : null);
+            var option = face.Behavior.CastingOptions.FirstOrDefault(o => o.Name == name);
+            if (name == null && FaceIndex == SpecialFace.Alternate) name = Cards.AlternateFace.Prototype;
             var cost = option?.InsteadOfMana == null && option?.IsWithoutMana != true ? face.ManaCost?.Text
                 : string.Join(", ", new[] { option.InsteadOfMana?.Text, option.Extra?.Text }.Where(t => t != null));
-            return $"Cast {face.Name} {cost}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (Option == null ? "" : $" ({Option})");
+            return $"Cast {face.Name} {cost}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (name == null ? "" : $" ({name})");
         }
     }
 

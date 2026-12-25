@@ -34,6 +34,12 @@ namespace Commander.Core.Engine
             foreach (var player in State.LivingPlayers.ToList())
             {
                 if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
+                if (!player.HasEnduringStory && player.Battlefield.Any(c => c.HasKeyword("Storied")) && player.Battlefield.Count(c => c.Effective.HasType("Artifact") || c.Effective.HasType("Legendary") || c.Effective.HasType("Saga")) >= 3)
+                {
+                    player.HasEnduringStory = true;
+                    AddDesignation(player, Designations.EnduringStory);
+                    WriteLog($"{player.Name} has an enduring story for the rest of the game.");
+                }
                 if (player.Speed == 0 && player.Battlefield.Any(c => c.HasKeyword(Keyword.StartYourEngines)))
                 {
                     AddDesignation(player, Designations.Speed);
@@ -115,8 +121,18 @@ namespace Commander.Core.Engine
             if (amount > 0 && type == CounterType.Energy) amount = ReplaceAmount(ReplacementType.GetEnergy, playerId, null, amount);
             if (amount == 0 || player.HasLost) return;
             player.ChangeCounters(type, amount);
+            if (type == CounterType.Rad && FindDesignation(player, Designations.Radiation) == null) AddDesignation(player, Designations.Radiation);
             State.Touch();
             WriteLog($"{player.Name} has {player.GetCounters(type)} {type}.");
+            if (amount > 0) Trigger(new TriggerEvent(TriggerType.GetsCounters) { PlayerId = playerId, Amount = amount, CounterType = type, DoneBy = ActingPlayerId });
+        }
+
+        void IGameEffects.LoseRadCounters(int playerId, int amount)
+        {
+            var player = State.GetPlayer(playerId);
+            player.ChangeCounters(CounterType.Rad, -Math.Min(amount, player.GetCounters(CounterType.Rad)));
+            State.Touch();
+            WriteLog($"{player.Name} has {player.GetCounters(CounterType.Rad)} rad.");
         }
 
         void IGameEffects.AddCombatMana(int playerId, ManaType type, int count)

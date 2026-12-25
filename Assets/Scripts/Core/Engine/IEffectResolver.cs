@@ -49,6 +49,12 @@ namespace Commander.Core.Engine
         /// <summary>Energy, experience and the like.</summary>
         void AddPlayerCounters(int playerId, string type, int amount);
         void BecomeMonarch(int playerId);
+        void TakeInitiative(int playerId);
+
+        /// <summary>Puts the player into a room, numbered from 1, of the dungeon they are in, or else of this new one.</summary>
+        void EnterRoom(int playerId, string dungeon, int number);
+        void CompleteDungeon(int playerId);
+        void LoseRadCounters(int playerId, int amount);
 
         /// <summary>One more ability for the Ring, before the player chooses who carries it.</summary>
         void ImproveRing(int playerId);
@@ -78,6 +84,13 @@ namespace Commander.Core.Engine
 
         /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
+
+        /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
+        IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked);
+
+        /// <summary>Nothing happens to a permanent that is face up already. Instants and sorceries stay face down.</summary>
+        void TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
+        void TurnFaceDown(int cardId);
 
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
         void Sacrifice(IReadOnlyList<int> cardIds);
@@ -181,6 +194,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Counters a spell and exiles it instead of putting it into a graveyard.</summary>
         void CounterAndExile(int cardId);
+        void CounterInto(int cardId, ZoneType zone);
 
         /// <summary>For "whenever an opponent searches their library".</summary>
         void ReportSearch(int playerId);
@@ -193,6 +207,19 @@ namespace Commander.Core.Engine
         void WinGame(int playerId, string reason);
         void Shuffle(int playerId);
         void Transform(int cardId);
+
+        /// <summary>For "becomes prepared": its controller may cast a copy of its spell. Nothing happens when it has no such spell.</summary>
+        void SetPrepared(int cardId, bool isPrepared);
+
+        /// <summary>Unlocks one half of a Room. Nothing happens when it is unlocked already.</summary>
+        void UnlockDoor(int cardId, int half);
+
+        /// <summary>Puts the counters on it and makes it monstrous, unless it is already.</summary>
+        void BecomeMonstrous(int cardId, int counters);
+        void Saddle(int cardId, IReadOnlyList<int> by);
+
+        /// <summary>Makes it day or night. Permanents with daybound and nightbound turn over.</summary>
+        void SetNight(bool isNight);
 
         /// <summary>
         /// Lets a player decide whether to pay a cost, and tap permanents for mana to do so. It does not ask when

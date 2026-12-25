@@ -81,6 +81,9 @@ namespace Commander.Core.Cards
         /// <summary>For "This ability costs {1} less to activate for each ...".</summary>
         public Amount CostsLess { get; internal set; }
 
+        /// <summary>For "This ability costs {1} less to activate for each color of the creature it targets."</summary>
+        internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
+
         /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
@@ -94,6 +97,15 @@ namespace Commander.Core.Cards
 
         /// <summary>For suspend, foretell and plot, which happen at once and do not use the stack.</summary>
         internal bool IsSpecialAction { get; set; }
+
+        /// <summary>For the door of a Room: which half it unlocks.</summary>
+        internal bool IsUnlock { get; set; }
+
+        /// <summary>For turning a face-down permanent face up.</summary>
+        internal bool IsTurnUp { get; set; }
+
+        /// <summary>Whether it belongs to the permanent by the rules and not by its text, so that it cannot be lost or forbidden.</summary>
+        internal bool IsByRules => IsUnlock || IsTurnUp;
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -186,6 +198,12 @@ namespace Commander.Core.Cards
         CommitsCrime,
         BecomesMonarch,
 
+        /// <summary>A player went into a room of a dungeon. The card is the dungeon, and the amount the number of the room.</summary>
+        EntersRoom,
+        CompletesDungeon,
+        /// <summary>Also when that player has it already.</summary>
+        TakesInitiative,
+
         /// <summary>The Ring tempts a player. The card is the creature that carries it.</summary>
         TemptedByRing,
 
@@ -217,7 +235,34 @@ namespace Commander.Core.Cards
         LosesGame,
 
         /// <summary>Mana was spent. See <see cref="TriggerEvent.Total"/>.</summary>
-        SpendsMana
+        SpendsMana,
+
+        /// <summary>A door of a Room was unlocked, also as it entered. The event has the name of that half.</summary>
+        UnlocksDoor,
+
+        /// <summary>A permanent became monstrous.</summary>
+        BecomesMonstrous,
+
+        /// <summary>Day became night, or night became day.</summary>
+        DayChanges,
+
+        /// <summary>A player got counters, such as energy. The event has their type and number.</summary>
+        GetsCounters,
+
+        /// <summary>A player flipped a coin. The amount is 1 when they won.</summary>
+        FlipsCoin,
+
+        /// <summary>A player rolled one or more dice. The amount is their total.</summary>
+        RollsDice,
+
+        /// <summary>A creature with exploit sacrificed another creature with it, or itself.</summary>
+        Exploits,
+
+        /// <summary>A Mount was saddled.</summary>
+        BecomesSaddled,
+
+        /// <summary>A face-down permanent was turned face up. The amount is the X that was paid for it.</summary>
+        TurnedFaceUp
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -481,6 +526,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "for each ...": how many times it counts. It is counted for whoever controls the permanent.</summary>
         internal Amount Times { get; set; }
+
+        /// <summary>For "Spells you cast that target a creature cost {2} less to cast."</summary>
+        internal CardFilter IfTarget { get; set; }
 
         /// <summary>For "during your turn" and "the first spell you cast each turn". It gets the permanent and the one who casts.</summary>
         internal Func<EffectContext, PlayerState, CardInstance, bool> Applies { get; set; }

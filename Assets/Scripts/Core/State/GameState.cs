@@ -123,6 +123,18 @@ namespace Commander.Core.State
         internal List<TriggerEvent> History { get; } = new List<TriggerEvent>();
         internal int CombatsThisTurn { get; set; }
 
+        /// <summary>All damage beyond what was lethal, in the whole game. Effects look at how much it grows.</summary>
+        internal int ExcessDamage { get; set; }
+
+        /// <summary>True at night, false by day, and null as long as nothing has asked for either.</summary>
+        public bool? IsNight { get; internal set; }
+
+        /// <summary>Whose turn it was before this one.</summary>
+        internal int LastActivePlayerId { get; set; } = -1;
+
+        /// <summary>How many spells each player cast during the turn before this one. Players who cast none are not in it.</summary>
+        internal IReadOnlyDictionary<int, int> SpellsLastTurn { get; set; } = new Dictionary<int, int>();
+
         /// <summary>For "after this phase, there is an additional combat phase".</summary>
         internal List<TurnStep> ExtraPhases { get; } = new List<TurnStep>();
         internal TurnStep? StepAfterExtraPhases { get; set; }
@@ -228,6 +240,9 @@ namespace Commander.Core.State
 
         /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>
         public int? MonarchId { get; internal set; }
+
+        /// <summary>The player who has the initiative, or null as long as nobody has taken it.</summary>
+        public int? InitiativeId { get; internal set; }
 
         internal IEnumerable<CardInstance> Emblems => LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c.IsEmblem);
 

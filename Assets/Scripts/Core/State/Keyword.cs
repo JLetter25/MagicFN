@@ -46,6 +46,8 @@ namespace Commander.Core.State
         public const string NonbasicLandwalk = "Nonbasic landwalk";
         public const string SplitSecond = "Split second";
         public const string Rebound = "Rebound";
+        public const string Daybound = "Daybound";
+        public const string Nightbound = "Nightbound";
         public const string Riot = "Riot";
         public const string Buyback = "Buyback";
 
@@ -91,7 +93,7 @@ namespace Commander.Core.State
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
         internal static readonly string[] Simple =
         {
-            Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
+            Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
             NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };

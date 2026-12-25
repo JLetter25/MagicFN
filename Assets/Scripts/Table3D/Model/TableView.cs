@@ -138,7 +138,7 @@ namespace Commander.Table3D
         public bool IsActive { get; internal set; }
         public bool IsDeciding { get; internal set; }
 
-        /// <summary>The number of cards in the hand and library, poison, commander damage and tax, any mana, other counters, and what the player is or has.</summary>
+        /// <summary>Poison, commander damage, the number of cards in the hand and library, commander tax, any mana, other counters, and what the player is or has.</summary>
         public string Details { get; internal set; }
 
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
@@ -172,12 +172,13 @@ namespace Commander.Table3D
 
         private static string GetDetails(GameState state, PlayerState player)
         {
-            var details = new List<string> { $"Hand {player.Hand.Count}", $"Library {player.Library.Count}" };
-            // What can end the game comes first, because a small label cannot show everything.
+            var details = new List<string>();
+            // What can end the game comes first, and numbers before names, because a small label cannot show everything.
             if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
             var damage = player.CommanderDamageReceivedByCardId.Where(d => d.Value > 0).OrderByDescending(d => d.Value).ToList();
-            if (damage.Count == 1) details.Add($"{damage[0].Value} damage from {GetShortName(state, damage[0].Key)}");
-            else if (damage.Count > 1) details.Add("Damage from " + string.Join(" / ", damage.Select(d => $"{GetShortName(state, d.Key)} {d.Value}")));
+            details.AddRange(damage.Select((d, i) => $"{d.Value}{(i == 0 ? " damage" : "")} from {GetShortName(state, d.Key)}"));
+            details.Add($"Hand {player.Hand.Count}");
+            details.Add($"Library {player.Library.Count}");
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
                 .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {GetShortName(state, t.Key)}"));
             var phasedOut = state.Cards.Count(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId);

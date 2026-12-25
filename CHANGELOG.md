@@ -42,6 +42,7 @@ Changes are first listed under Unreleased. To make a version:
 - With many cards in your hand they get smaller instead of covering each other's costs. The card you point at is as large as before.
 - Long names of players, decks and commanders fit on the end screen, in the lobby, in the menu and in the labels of the players.
 - Rules text in the menu has colored letters for mana instead of braces, and losing life flashes less.
+- Poison and commander damage come first in the label of a player, so that they are never cut off, and creatures that attack you say so.
 - A window is put in the middle of the screen when its size changes, so that none of its edges are out of reach.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 - **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question

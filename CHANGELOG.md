@@ -40,12 +40,12 @@ Changes are first listed under Unreleased. To make a version:
 - Damage by several creatures at the same time counts as one loss of life, as in the rules. Before, "whenever an opponent loses life" triggered for each of them.
 - **About 285 more cards work fully, most of them seldom played ones.** Among them are Hive Mind, Aluren, Contamination, Saffi Eriksdotter, Marvo, Lich's Mastery,
   Phyrexian Processor, Wizard's Spellbook and the Chancellors and other cards that you reveal from your opening hand. Clashes, foraging, learning and the end of a
-  combat phase are new. Of the 10,500 most played cards 9,362 are Full now.
+  combat phase are new.
 - Finished cards that did something wrong are fixed: Animal Friend counted itself, and "another target creature" could be the creature that set off the ability.
 - About 25 more cards work, such as Delay, Jhoira of the Ghitu, The Tenth Doctor, Deep Forest Hermit and Gideon's Sacrifice.
 - **102 more often played cards work fully,** so that only one of the 3,500 most played ones is left: Karn, the Great Creator.
   Among the new ones are Food Chain, Goblin Welder, Gilded Drake, The Chain Veil, Mycosynth Lattice, Serra Paragon, Wheel of Misfortune, Mimic Vat, Sunforger,
-  Library of Leng, Comet Storm, Druid Class and Deadpool, Trading Card. Of the 10,500 most played cards 9,464 are Full now.
+  Library of Leng, Comet Storm, Druid Class and Deadpool, Trading Card. Of the 10,500 most played cards 9,477 are Full now.
 - **New kinds of rules:** two permanents that exchange their controllers or their texts, creatures that are taxed when they block, creatures with defender that
   attack anyway, planeswalkers that act once more, somebody else who chooses the blocks, an attack that is turned around, and lands that can be played with mayhem.
 - **Fixed:** a planeswalker could use its abilities twice in a turn. A spell that was kicked several times affected only its first target. "Destroy target creature

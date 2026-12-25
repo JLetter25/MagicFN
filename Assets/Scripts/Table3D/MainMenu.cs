@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 namespace Commander.Table3D
 {
     /// <summary>
-    /// The first screen: the saved decks, a look into each of them, which one you play, and how many bots there are. No
+    /// The first screen: the saved and the ready-made decks, a look into each of them, which one you play, and how many bots there are. No
     /// cards are dealt before Start Game is selected.
     /// </summary>
     internal sealed class MainMenu : VisualElement, IDisposable
@@ -142,9 +142,12 @@ namespace Commander.Table3D
                 if (token.IsCancellationRequested) return;
 
                 _savedDecks.Clear();
-                if (decks.Count == 0) _savedDecks.Add(new Label("None yet. Add your first deck below."), "menu-note");
+                if (decks.Count == 0) _savedDecks.Add(new Label("None yet. Add your first deck below, or try a ready-made one."), "menu-note");
                 foreach (var deck in decks) _savedDecks.Add(CreateDeckButton(deck));
-                if (openFirst && decks.Count > 0 && _openDeckId == null) OpenSavedDeck(decks[0].SourceId);
+                var readyMade = PracticeDecks.CreateAll();
+                _savedDecks.Add(new Label("Ready-made decks"), "menu-heading").AddToClassList("menu-ready-made");
+                foreach (var deck in readyMade) _savedDecks.Add(CreateDeckButton(deck));
+                if (openFirst && _openDeckId == null) OpenSavedDeck((decks.Count > 0 ? decks : readyMade)[0].SourceId);
                 ShowOpenDeck();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -165,13 +168,13 @@ namespace Commander.Table3D
             button.AddToClassList("saved-deck");
             button.Add(new Label(deck.Name), "saved-deck-name");
             var commanders = deck.Commanders.Count == 0 ? "No commander" : string.Join(" + ", deck.Commanders.Select(c => c.Name));
-            button.Add(new Label($"{commanders}\n{deck.TotalCards} cards, saved on {deck.SavedAt:d}"), "saved-deck-details");
+            button.Add(new Label($"{commanders}\n{deck.TotalCards} cards{(deck.SavedAt == null ? "" : $", saved on {deck.SavedAt:d}")}"), "saved-deck-details");
             return button;
         }
 
         private void ShowOpenDeck()
         {
-            foreach (var button in _savedDecks.Children()) button.EnableInClassList("menu-choice--on", _openDeckId != null && Equals(button.userData, _openDeckId));
+            foreach (var button in _savedDecks.Children().OfType<Button>()) button.EnableInClassList("menu-choice--on", _openDeckId != null && Equals(button.userData, _openDeckId));
         }
 
         // ---------------------------------------------------------------- Loading
@@ -205,7 +208,7 @@ namespace Commander.Table3D
             {
                 SetStatus(isDownload ? "Getting the deck from Archidekt..." : "Opening the deck...");
                 var options = new ArchidektImportOptions { UseSavedCopy = !isDownload, IncludeSideboard = _includeSideboard.value };
-                var list = await _services.Importer.ImportAsync(deck, options, token);
+                var list = (isDownload ? null : PracticeDecks.Find(deck)) ?? await _services.Importer.ImportAsync(deck, options, token);
                 token.ThrowIfCancellationRequested();
 
                 // Created here so that progress is reported on the main thread. Late reports are dropped.

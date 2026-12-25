@@ -29,9 +29,11 @@ Until then there are bots to test against. They only have to play simply, not we
 - **Doubtful commanders and pairings are warnings, not errors.**
 - **The menu comes before the table.** You choose a deck and look through it before any cards are dealt, and a game cannot
   start without one. Bots play practice decks unless you give them another deck.
-- **Every card in the practice decks is Full**, so that a problem in a test game is not caused by a bot's card. This was
-  measured with real card data, last on 2026-12-25. No test checks it, so measure again after changing the decks or the
-  parser.
+- **Every card in the practice decks is Full**, so that a problem in a test game is not caused by a bot's card.
+  `PracticeDeckTests` checks this with the official text in `PracticeCards.cs`. A new card in a deck needs its text there. The
+  tests do not check color identity, so open a changed deck in the menu and see whether it is legal.
+- **Bots play simply, but always finish.** Highly competent bots are for another time. From round 12 on they accept even
+  trades, from 18 on they attack into full boards, and from 25 on everything attacks. See `BasicBot`.
 - **Bots spread their attacks.** They attack the opponent with the most life, so that they do not all go for the person.
 - **You set the pace of your own turn, and nobody passes priority by hand.** One button, named after what it does ("Go to
   Combat", "End Turn"), goes to the next part. Parts in which you can do nothing go by themselves, and a bar at the top
@@ -162,8 +164,8 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 - **Cards:** see step 3B above. "As this enters, choose a card name / card type / land type" is still missing.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
-- **Bots** never respond and never use activated abilities. Two of 16 games of four bots with the built-in mock decks ended in
-  a standstill. All games with the practice decks finished, and Red Raiders is the weakest of the three.
+- **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
+  They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Responding:** you cannot respond to your own spells, and there is no pause to act in your own draw step or end step, in a
   bot's upkeep or draw step, or while a bot attacks another bot.
 - **Table:** cards move without animation, combat damage can only be divided in the usual way or all to one blocker,

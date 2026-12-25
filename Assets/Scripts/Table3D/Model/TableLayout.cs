@@ -167,11 +167,13 @@ namespace Commander.Table3D
         {
             if (cards.Count == 0) return;
             var widths = cards.Select(c => (c.IsTapped ? CardDepth : CardWidth) * row.Scale).ToList();
-            var last = widths[widths.Count - 1];
-            var steps = widths.Take(widths.Count - 1).Sum(w => w + Gap);
-            var squeeze = steps == 0 ? 1 : Math.Min(1, Math.Max(0, right - left - last) / steps);
+            // Where each card would begin, counted from the first one. Tapped cards are wider, so any of them can be the one
+            // that reaches the end of the space first.
+            var starts = widths.Select((_, i) => widths.Take(i).Sum(w => w + Gap)).ToList();
+            var squeeze = Enumerable.Range(1, cards.Count - 1).Select(i => Math.Max(0, right - left - widths[i]) / starts[i]).Append(1).Min();
+            var total = widths.Select((w, i) => starts[i] * squeeze + w).Max();
 
-            var x = (left + right) / 2 - (steps * squeeze + last) / 2;
+            var x = (left + right - total) / 2;
             for (var i = 0; i < cards.Count; i++)
             {
                 var step = (widths[i] + Gap) * squeeze;

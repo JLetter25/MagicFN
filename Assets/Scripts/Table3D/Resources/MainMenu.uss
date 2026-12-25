@@ -53,6 +53,11 @@
     color: rgb(170, 175, 186);
 }
 
+/* The second heading inside the list. */
+.menu-ready-made {
+    margin-top: 14px;
+}
+
 .saved-decks {
     flex-grow: 1;
     flex-shrink: 1;

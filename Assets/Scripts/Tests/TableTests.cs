@@ -411,6 +411,30 @@ namespace Commander.Tests
             Assert.That(ScaleOf(0, ZoneType.Battlefield), Is.GreaterThan(ScaleOf(1, ZoneType.Battlefield)));
         }
 
+        [Test]
+        public void TappedCardsInAFullRowStayWithTheirPlayer()
+        {
+            var test = CreateMain();
+            for (var i = 0; i < 30; i++) test.Put(1, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1 + i % 3, 2)).IsTapped = i < 29;
+            CheckTable(new TableGame(test.Engine), 11);
+        }
+
+        [Test]
+        public void ABotCanCounterYourSpellAndThenItIsYourTurnAgain()
+        {
+            var test = CreateMain();
+            test.Put(1, MockDecks.BasicLand('U'));
+            test.Put(1, MockDecks.BasicLand('U'));
+            test.Put(1, TestCards.Counterspell, ZoneType.Hand);
+            var giant = test.Put(0, MockDecks.Creature("Giant", "{4}", "Giant", 5, 5), ZoneType.Hand);
+            test.GiveMana(0, "CCCC");
+            var game = new TableGame(test.Engine);
+            Assert.That(game.Submit(new CastSpell(TableGame.You, giant.InstanceId)).Error, Is.Null);
+            for (var i = 0; i < 50 && !game.IsWaitingForYou; i++) game.Tick(1);
+            Assert.That(giant.Zone, Is.EqualTo(ZoneType.Graveyard));
+            Assert.That((test.State.ActivePlayerId, game.Part), Is.EqualTo((TableGame.You, (TurnPart?)TurnPart.Main1)));
+        }
+
         /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>
         [Test]
         public void AWholeGameCanBePlayedAtTheTable([Range(2, 4)] int players)

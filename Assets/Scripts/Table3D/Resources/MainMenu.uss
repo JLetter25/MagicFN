@@ -26,6 +26,7 @@
     color: var(--accent);
 }
 
+#quit,
 .menu-top > .primary-button {
     margin-left: 10px;
 }

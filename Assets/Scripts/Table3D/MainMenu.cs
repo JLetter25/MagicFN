@@ -65,6 +65,7 @@ namespace Commander.Table3D
             top.Add(new Label("MagicFN"), "title");
             top.Add(new Label("Commander"), "menu-format");
             top.Add(new Button(onSettings) { text = "Settings", name = "open-settings" }, "plain-button");
+            if (!Application.isEditor) top.Add(new Button(Application.Quit) { text = "Quit", name = "quit" }, "plain-button");
             _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
 
             var middle = this.Add(new VisualElement(), "menu-middle");

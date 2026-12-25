@@ -183,11 +183,20 @@ namespace Commander.Core.Engine
             return null;
         }
 
+        /// <summary>For "can't attack alone" and "can only attack alone".</summary>
+        private static string FindLonely(GameState state, IReadOnlyList<int> attackers)
+        {
+            if (attackers.Count == 0) return null;
+            var wrong = attackers.Select(state.GetCard).FirstOrDefault(c => c.HasKeyword(attackers.Count == 1 ? Keyword.CannotAttackAlone : Keyword.OnlyAttacksAlone));
+            return wrong == null ? null : attackers.Count == 1 ? $"{wrong.Name} can't attack alone." : $"{wrong.Name} can only attack alone.";
+        }
+
         private static string GetAttackError(GameState state, DeclareAttackers action)
         {
             if (HasDuplicates(action.Attacks.Select(a => a.AttackerId))) return "A creature can only attack once.";
             var error = action.Attacks.Select(a => GetAttackerError(state, action.PlayerId, a)).FirstOrDefault(e => e != null);
             if (error != null) return error;
+            if (FindLonely(state, action.Attacks.Select(a => a.AttackerId).ToList()) is string lonely) return lonely;
             var most = GetCombatLimit(state, "attack");
             if (action.Attacks.Count > most) return $"No more than {most} creature(s) can attack.";
 
@@ -331,6 +340,9 @@ namespace Commander.Core.Engine
             if (error != null) return error;
             var most = GetCombatLimit(state, "block") - state.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Count();
             if (action.Blocks.Select(b => b.BlockerId).Distinct().Count() > most) return $"No more than {GetCombatLimit(state, "block")} creature(s) can block.";
+
+            if (action.Blocks.Count > 0 && action.Blocks.Select(b => b.BlockerId).Concat(state.Combat.Attackers.SelectMany(a => a.BlockerIds)).Distinct().Count() == 1 &&
+                state.GetCard(action.Blocks[0].BlockerId) is CardInstance lonely && lonely.HasKeyword(Keyword.CannotBlockAlone)) return $"{lonely.Name} can't block alone.";
 
             foreach (var group in action.Blocks.GroupBy(b => b.AttackerId))
             {

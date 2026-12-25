@@ -174,7 +174,7 @@ namespace Commander.Core.Cards
                     var spec = new TargetSpec($"up to one {match.Groups["what"].Value} of opponent {i}", new CardFilter(filter.Text)
                     {
                         // Counted by seat, so that it stays the same opponent when another one leaves.
-                        Where = (card, c) => card.ControllerId == (c.ControllerId + number) % c.State.Players.Count && card.ControllerId != c.ControllerId && filter.Matches(card, c)
+                        Where = (card, c) => number < c.State.Players.Count && card.ControllerId == (c.ControllerId + number) % c.State.Players.Count && card.ControllerId != c.ControllerId && filter.Matches(card, c)
                     });
                     _scope.Targets.Add(Optional(spec));
                 }

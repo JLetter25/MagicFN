@@ -57,7 +57,7 @@ namespace Commander.Core.Cards
                 return true;
             }
 
-            if (TrySplice(text) || TryMechanicKeyword(text)) return true;
+            if (TryDevourKind(text) || TrySplice(text) || TryMechanicKeyword(text)) return true;
 
             if (TryEnchantPlayer(text)) return true;
             var match = Regex.Match(text, "^enchant (?<what>.+)$", Options);
@@ -289,7 +289,8 @@ namespace Commander.Core.Cards
             var changes = new CopyChanges();
             // Only outside of quotation marks.
             const string outside = "(?=[^\"]*(?:\"[^\"]*\"[^\"]*)*$)";
-            text = Regex.Replace(text.Trim(), "\\bthey're\\b", "it's", Options);
+            text = Regex.Replace(text.Trim(), "\\b(?:they're|he's|she's|the token is|the token's)\\b", "it's", Options);
+            text = Regex.Replace(text, "\\b(?:his|her) name\\b", "its name", Options);
             text = Regex.Replace(text, "(?<comma>, | and |, and )(?<verb>is|has) " + outside, m => m.Groups["comma"].Value + (m.Groups["verb"].Value.Equals("is", StringComparison.OrdinalIgnoreCase) ? "it's " : "it has "), Options);
             foreach (var part in Regex.Split(text, @",? and (?=(?:it|its|his|her|the token)\b)" + outside + @"|, (?=(?:it|its|his|her|the token)\b)" + outside, Options))
             {
@@ -709,11 +710,15 @@ namespace Commander.Core.Cards
                 return SetSubject(match.Groups["who"].Value) ? ability : null;
             }
 
-            match = Regex.Match(text, @"^(?<who>.+?) (?<what>can't attack or block|can't attack|can't block and can't be blocked|can't block|can't be blocked|attacks? each combat if able|loses? all abilities|(?:doesn't|don't) untap during (?:your|its controller's|their controllers') untap steps?)$", Options);
+            match = Regex.Match(text, @"^(?<who>.+?) (?<what>can't attack or block alone|can't attack alone|can't block alone|can only attack alone|can't attack or block|can't attack|can't block and can't be blocked|can't block|can't be blocked|attacks? each combat if able|loses? all abilities|(?:doesn't|don't) untap during (?:your|its controller's|their controllers') untap steps?)$", Options);
             if (!match.Success) return null;
             switch (Regex.Replace(match.Groups["what"].Value.ToLowerInvariant(), "^(?:attacks|loses|doesn't|don't) ", ""))
             {
                 case "can't attack or block": change.Keywords = new[] { Keyword.CannotAttack, Keyword.CannotBlock }; break;
+                case "can't attack or block alone": change.Keywords = new[] { Keyword.CannotAttackAlone, Keyword.CannotBlockAlone }; break;
+                case "can't attack alone": change.Keywords = new[] { Keyword.CannotAttackAlone }; break;
+                case "can't block alone": change.Keywords = new[] { Keyword.CannotBlockAlone }; break;
+                case "can only attack alone": change.Keywords = new[] { Keyword.OnlyAttacksAlone }; break;
                 case "can't attack": change.Keywords = new[] { Keyword.CannotAttack }; break;
                 case "can't block and can't be blocked": change.Keywords = new[] { Keyword.CannotBlock, Keyword.CannotBeBlocked }; break;
                 case "can't block": change.Keywords = new[] { Keyword.CannotBlock }; break;

@@ -131,6 +131,7 @@ namespace Commander.Core.Cards
         {
             var match = Regex.Match(part, "^(?:its|his|her) name is ~$", Options);
             if (match.Success) return changes.KeepsName = true;
+            if (ParseWiderCopyChange(part, changes)) return true;
             match = Regex.Match(part, "^it's (?<legend>legendary(?: and snow)?) in addition to its other types$", Options);
             if (match.Success)
             {

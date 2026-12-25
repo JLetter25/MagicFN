@@ -384,7 +384,7 @@ namespace Commander.Table3D
         /// <summary>The marked place for the zone, or the player's label if there is none.</summary>
         private static CardPose? FindPlace(TableLayout layout, ZoneType zone, int player)
         {
-            if (zone == ZoneType.Stack || zone == ZoneType.PhasedOut) return null;
+            if (zone == ZoneType.Stack || zone == ZoneType.PhasedOut || zone == ZoneType.Merged) return null;
             var kind = zone == ZoneType.Library ? MatArea.Library : zone == ZoneType.Graveyard ? MatArea.Graveyard : zone == ZoneType.Exile ? MatArea.Exile
                 : zone == ZoneType.Command ? MatArea.CommandZone : zone == ZoneType.Hand ? MatArea.Hand : MatArea.Creatures;
             foreach (var area in layout.Areas)

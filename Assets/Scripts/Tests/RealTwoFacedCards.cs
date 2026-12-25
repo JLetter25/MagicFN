@@ -305,6 +305,20 @@ namespace Commander.Tests
                     "You may have this creature enter as a copy of any creature card in a graveyard, except it's a 4/4 black Zombie in addition to its other " +
                     "colors and types.", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Kaldheim", "{3}{R}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
+                    "transformed.)\nWhen this Siege enters, exile all cards from your hand, then draw that many cards. Until the end of your next turn, you may " +
+                    "play cards exiled this way."),
+                Card("Pyre of the World Tree", "", "Enchantment",
+                    "Discard a land card: This enchantment deals 2 damage to any target.\nWhenever you discard a land card, exile the top card of your library. " +
+                    "You may play that card this turn.")),
+            TestCards.TwoFaced("transform",
+                Card("Invasion of Zendikar", "{3}{G}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
+                    "transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle."),
+                Card("Awakened Skyclave", "", "Creature — Elemental",
+                    "Vigilance, haste\nAs long as this creature is on the battlefield, it's a land in addition to its other types.\n{T}: Add one mana of any color.", "4", "4")),
+            TestCards.TwoFaced("transform",
                 Card("Jace, Vryn's Prodigy", "{1}{U}", "Legendary Creature — Human Wizard",
                     "{T}: Draw a card, then discard a card. If there are five or more cards in your graveyard, exile Jace, then return him to the battlefield " +
                     "transformed under his owner's control.", "0", "2"),
@@ -323,6 +337,14 @@ namespace Commander.Tests
                     "it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Secret Rendezvous", "{1}{W}{W}", "Sorcery",
                     "You and target opponent each draw three cards.")),
+            TestCards.TwoFaced("transform",
+                Card("Joshua, Phoenix's Dominant", "{1}{R}{W}", "Legendary Creature — Human Noble Wizard",
+                    "When Joshua enters, discard up to two cards, then draw that many cards.\n{3}{R}{W}, {T}: Exile Joshua, then return it to the battlefield " +
+                    "transformed under its owner's control. Activate only as a sorcery.", "3", "4"),
+                Card("Phoenix, Warden of Fire", "", "Legendary Enchantment Creature — Saga Phoenix",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI, II — Rising Flames — Phoenix deals 2 damage to each opponent.\nIII — " +
+                    "Flames of Rebirth — Return any number of target creature cards with total mana value 6 or less from your graveyard to the battlefield. Exile " +
+                    "Phoenix, then return it to the battlefield (front face up).\nFlying, lifelink", "4", "4")),
             TestCards.TwoFaced("transform",
                 Card("Katilda, Dawnhart Martyr", "{1}{W}{W}", "Legendary Creature — Spirit Warlock",
                     "Flying, lifelink, protection from Vampires\nKatilda's power and toughness are each equal to the number of permanents you control that are " +
@@ -523,6 +545,13 @@ namespace Commander.Tests
                 Card("Tergrid's Lantern", "{3}{B}", "Legendary Artifact",
                     "{T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.\n{3}{B}: Untap Tergrid's Lantern.")),
             TestCards.TwoFaced("transform",
+                Card("The Everflowing Well", "{2}{U}", "Legendary Artifact",
+                    "When The Everflowing Well enters, mill two cards, then draw two cards.\nDescend 8 — At the beginning of your upkeep, if there are eight or " +
+                    "more permanent cards in your graveyard, transform The Everflowing Well."),
+                Card("The Myriad Pools", "", "Legendary Artifact Land",
+                    "(Transforms from The Everflowing Well.)\n{T}: Add {U}.\nWhenever you cast a permanent spell using mana produced by The Myriad Pools, up to " +
+                    "one other target permanent you control becomes a copy of that spell until end of turn.")),
+            TestCards.TwoFaced("transform",
                 Card("Thousand Moons Smithy", "{2}{W}{W}", "Legendary Artifact",
                     "When Thousand Moons Smithy enters, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each " +
                     "equal to the number of artifacts and/or creatures you control.\"\nAt the beginning of your first main phase, you may tap five untapped " +
@@ -577,7 +606,17 @@ namespace Commander.Tests
                 Card("Weaver of Blossoms", "{2}{G}", "Creature — Human Werewolf",
                     "{T}: Add one mana of any color.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "2", "3"),
                 Card("Blossom-Clad Werewolf", "", "Creature — Werewolf",
-                    "{T}: Add two mana of any one color.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "4"))
+                    "{T}: Add two mana of any one color.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Welcome to . . .", "{1}{G}{G}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — For each opponent, up to one target noncreature artifact they " +
+                    "control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga.\nII — Create a 3/3 green Dinosaur creature " +
+                    "token with trample. It gains haste until end of turn.\nIII — Destroy all Walls. Exile this Saga, then return it to the battlefield " +
+                    "transformed under your control."),
+                Card("Jurassic Park", "", "Legendary Land",
+                    "(Transforms from Welcome to ....)\nEach Dinosaur card in your graveyard has escape. The escape cost is equal to the card's mana cost plus " +
+                    "exile three other cards from your graveyard. (You may cast cards from your graveyard for their escape cost.)\n{T}: Add {G} for each Dinosaur " +
+                    "you control."))
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

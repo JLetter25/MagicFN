@@ -29,7 +29,8 @@ namespace Commander.Core.Cards
 
         private bool TryAlternateLine(string line)
         {
-            if (Regex.IsMatch(line, @"^You may cast ~ from your graveyard using its bestow ability\.$", Options) && _behavior.Alternate?.Name == AlternateFace.Bestow)
+            var other = Regex.Match(line, @"^You may cast ~ from your graveyard using its (?<name>bestow|mutate) ability\.$", Options);
+            if (other.Success && string.Equals(_behavior.Alternate?.Name, other.Groups["name"].Value, StringComparison.OrdinalIgnoreCase))
             {
                 return _behavior.Alternate.IsFromGraveyardToo = true;
             }

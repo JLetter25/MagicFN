@@ -372,7 +372,14 @@ namespace Commander.Core.Engine
             foreach (var (card, keywords, dealtBySource) in sources)
             {
                 bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
-                var dealt = dealtBySource.Where(h => TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage)).ToList();
+                var excess = new Dictionary<GameTarget, int>();
+                var dealt = dealtBySource.Where(h =>
+                {
+                    var before = State.ExcessDamage;
+                    var isDealt = TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage);
+                    excess[h.Target] = State.ExcessDamage - before;
+                    return isDealt;
+                }).ToList();
                 if (dealt.Count == 0) continue;
                 foreach (var hit in dealt.Where(h => h.Target.PlayerId != null))
                 {
@@ -395,7 +402,7 @@ namespace Commander.Core.Engine
                 foreach (var hit in dealt.Where(h => h.Target.CardId != null))
                 {
                     var harmed = State.GetCard(hit.Target.CardId.Value);
-                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment, Source = card, IsCombatDamage = isCombatDamage });
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage });
                 }
             }
             foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
@@ -432,7 +439,7 @@ namespace Commander.Core.Engine
                     return false;
                 }
                 Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {player.Name}.");
-                if (isCombatDamage && source.IsCommander) player.AddCommanderDamage(source.InstanceId, amount);
+                if (isCombatDamage && source.IsCommander) player.AddCommanderDamage(source.CommanderPart.InstanceId, amount);
 
                 var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
                 if (Has(Keyword.Infect)) poison += amount;
@@ -616,13 +623,13 @@ namespace Commander.Core.Engine
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex) =>
             State.TryGetCard(cardId, out var card) && !card.IsToken
-                ? EnterBattlefield(card, controllerId, isTapped, faceIndex)
+                ? card.ExiledWith.Count == 0 ? EnterBattlefield(card, controllerId, isTapped, faceIndex) : EnterWithExiledParts(card, controllerId, isTapped)
                 : Enumerable.Empty<ChoiceRequest>();
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
         {
             var entered = new List<CardInstance>();
-            foreach (var card in FindCards(cardIds).Where(c => !c.IsToken))
+            foreach (var card in FindCards(cardIds).Where(c => !c.IsToken).SelectMany(WithExiledParts).Distinct().ToList())
             {
                 foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
             }

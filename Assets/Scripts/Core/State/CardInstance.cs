@@ -65,19 +65,51 @@ namespace Commander.Core.State
         internal CardInstance(GameState state, int instanceId, CardDefinition definition, int ownerId, bool isCommander, bool isToken)
         {
             _state = state;
+            TopPart = this;
             InstanceId = instanceId;
             Definition = definition;
             OwnerId = ownerId;
             _controllerId = ownerId;
-            IsCommander = isCommander;
-            IsToken = isToken;
+            _isCommander = isCommander;
+            _isToken = isToken;
         }
 
         public int InstanceId { get; }
         public CardDefinition Definition { get; }
         public int OwnerId { get; }
-        public bool IsCommander { get; }
-        public bool IsToken { get; }
+
+        /// <summary>A merged permanent is also a commander when one of its cards is (903.3d).</summary>
+        public bool IsCommander => CommanderPart != null;
+
+        /// <summary>A merged permanent is a token when the one on top is (731.2c).</summary>
+        public bool IsToken => (TopPart == this ? this : TopPart)._isToken;
+        private readonly bool _isCommander;
+        private readonly bool _isToken;
+
+        /// <summary>For mutate: the other cards that this permanent consists of, from the one on top to the lowest.</summary>
+        public IReadOnlyList<CardInstance> MergedCards => _mergedCards;
+        private readonly List<CardInstance> _mergedCards = new List<CardInstance>();
+
+        /// <summary>The card that is on top, whose name, types, size and picture count. The permanent itself, unless something mutated over it.</summary>
+        public CardInstance TopPart { get; private set; }
+
+        /// <summary>The card of a merged permanent that is a commander: itself, another one, or null.</summary>
+        internal CardInstance CommanderPart => _isCommander ? this : _mergedCards.FirstOrDefault(c => c._isCommander);
+
+        /// <summary>For "the number of times this creature has mutated".</summary>
+        public int TimesMutated { get; private set; }
+
+        /// <summary>The cards that were exiled as parts of the same permanent. What returns this one returns them as well (731.3).</summary>
+        internal IReadOnlyList<(CardInstance Card, int ZoneChanges)> ExiledWith { get; set; } = Array.Empty<(CardInstance, int)>();
+
+        internal void MergeWith(CardInstance card, bool isOnTop)
+        {
+            if (isOnTop) _mergedCards.Insert(0, card);
+            else _mergedCards.Add(card);
+            if (isOnTop) TopPart = card;
+            TimesMutated++;
+            _state.Touch();
+        }
 
         /// <summary>An emblem only has abilities. It stays in the command zone for the rest of the game.</summary>
         public bool IsEmblem { get; internal set; }
@@ -196,6 +228,10 @@ namespace Commander.Core.State
 
         /// <summary>For Animate Dead: the only creature that this Aura can enchant any more, as it is now. Null for other Auras.</summary>
         internal (int CardId, int ZoneChanges)? EnchantsOnly { get; set; }
+
+        /// <summary>Has menace and can't block. It stays suspected until it leaves (701.60).</summary>
+        public bool IsSuspected { get => _isSuspected; internal set => Change(ref _isSuspected, value); }
+        private bool _isSuspected;
         internal int MonstrousX { get; set; }
 
         /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
@@ -453,6 +489,7 @@ namespace Commander.Core.State
             SaddledBy.Clear();
             IsMonstrous = false;
             IsHarnessed = false;
+            IsSuspected = false;
             EnchantsOnly = null;
             MonstrousX = 0;
             IsManifested = false;
@@ -465,6 +502,10 @@ namespace Commander.Core.State
             ChosenType = null;
             ChosenPlayerId = null;
             _pairedWithId = null;
+            _mergedCards.Clear();
+            TopPart = this;
+            TimesMutated = 0;
+            ExiledWith = Array.Empty<(CardInstance, int)>();
             _counters.Clear();
             _keywordCounterTimestamps.Clear();
             _grantedKeywords.Clear();

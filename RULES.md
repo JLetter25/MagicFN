@@ -40,6 +40,7 @@ These situations can come up with cards that count as Full, and the engine then 
 - **Searches by several players** (701.23i) happen one after another.
 - **A defeated Siege** (310.12b) returns with its other side up. It is not cast, so nothing sees a spell.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
+- **Mutate** (731.3a): when a merged creature goes to a graveyard or library, you are not asked for the order of its cards.
 - **Suspend** (702.62): taking the last time counter off and casting the spell are one ability here, not two. A card whose last
   counter goes in another way stays in exile.
 - **Miracle** (702.94): whether you want to use it is asked when its ability resolves, so everyone sees the card first.
@@ -131,7 +132,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 506.3, 508.4 | Creatures that enter attacking or blocking | Partly: attacking works, blocking does not | `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents`, `RealZoneTests.VoiceOfVictorySacrificesItsWarriors` |
 | 506.4 | What removes a permanent from combat | Tested | `RulesCombatTests.ACreatureThatStopsBeingOneLeavesCombat`, `RulesCombatTests.AnAttackerThatChangesControllerLeavesCombat`, `RulesCombatTests.APlaneswalkerThatChangesControllerIsNotAttackedAnyMore`, `RulesCombatTests.TheControllerOfALostPlaneswalkerStillBlocks` |
 | 506.4b | Tapping a blocker does not stop it | Tested | `RulesCombatTests.TappingABlockerDoesNotStopItsBlockOrItsDamage` |
-| 506.5, 506.6 | Attacking or blocking alone | Partly: attacking alone works, blocking alone does not | `RealEffectTests.ExaltedOnlyCountsALoneAttacker` |
+| 506.5, 506.6 | Attacking or blocking alone | Tested | `RealEffectTests.ExaltedOnlyCountsALoneAttacker`, `WiderWordsTests.TheBeastNeedsCompany` |
 | 508.1c, 508.1d | Creatures that cannot attack or have to | Tested | `CombatKeywordTests.SomeCreaturesHaveToAttack` |
 | 508.1h, 509.1d | Costs to attack or block (Propaganda) | Tested | `RealCostTests.PropagandaTaxesEveryAttacker` |
 | 508.1m, 508.3a | Attack triggers | Tested | `RulesInteractionTests.AttackingTriggersOnceForEachCreatureAndOnceForThePlayer`, `WordingFamilyTests.HissingMiasmaOnlyHurtsWhoeverAttacksItsController`, `WordingFamilyTests.BattalionNeedsTwoOtherAttackers` |
@@ -224,6 +225,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
 | 701.53 | Incubate | Tested | `TailFamilyTests.AnIncubatorTransformsIntoAnArtifactCreature` |
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
+| 701.55 | Villainous choices | Tested | `WiderWordsTests.WhoFacesAVillainousChoiceDecides` |
+| 701.60 | Suspect | Tested | `WiderWordsTests.ASuspectedCreatureHasMenaceAndCannotBlock`, `WiderWordsTests.TheCaseIsSolvedWithoutASuspectedSkeleton` |
 | 701.63, 701.70 | Endure and recruit | Tested | `TailFamilyTests.EndureIsCountersOrASpirit`, `TailFamilyTests.RecruitGivesASoldierOnlyForANonlandCard` |
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
 | 701.37 | Monstrosity | Tested | `MechanicFamilyTests.ACreatureBecomesMonstrousOnlyOnce`, `MechanicFamilyTests.MonstrosityXCreatesXTokensOfThatSize` |
@@ -241,7 +244,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.19 | Trample | Tested, see "Known differences" | `CombatKeywordTests.TrampleSendsOnlyTheExcessThrough`, `CombatKeywordTests.TrampleGoesOnToTheAttackedPlaneswalker`, `RulesCombatTests.TrampleAndDeathtouchNeedOnlyOneDamagePerBlocker`, `RulesCombatTests.TrampleCountsDamageThatTheBlockerAlreadyHas`, `RulesCombatTests.TrampleIgnoresThatTheBlockerIsProtectedOrIndestructible`, `RulesCombatTests.ATramplerWhoseBlockerIsGoneDealsAllItsDamage` |
 | 702.20 | Vigilance | Tested | `RulesCombatTests.VigilanceLostAfterAttackingDoesNotTap` |
 | 702.21 | Ward | Tested | `CombatKeywordTests.WardCountersUnlessItsCostIsPaid`, `CombatKeywordTests.WardCanCostLifeAndIgnoresItsOwnController`, `RulesSpellTests.EachInstanceOfWardTriggers` |
-| 702.29, 702.33, 702.96 | Cycling, kicker, overload | Tested | `TriggerTests.CyclingWorksFromTheHand`, `CostTests.KickerIsOptionalAndRemembered`, `StapleCardTests.OverloadedCyclonicRiftReturnsEverythingOfTheOthers` |
+| 702.29, 702.33, 702.96 | Cycling, kicker, overload | Tested | `TriggerTests.CyclingWorksFromTheHand`, `CostTests.KickerIsOptionalAndRemembered`, `StapleCardTests.OverloadedCyclonicRiftReturnsEverythingOfTheOthers`, `WiderWordsTests.WindsOfAbandonGivesLandsForWhatItTakes`, `WiderWordsTests.CounterfluxCountersOnlyTheSpellsOfOthers` |
 | 702.34, 702.74 | Flashback and evoke | Tested | `AlternativeCostTests.FlashbackWorksOnceFromTheGraveyard`, `AlternativeCostTests.ACounteredFlashbackSpellIsExiledToo`, `AlternativeCostTests.EvokeSacrificesTheCreatureButKeepsTheCards` |
 | 702.73 | Changeling | Tested | `CreatureTypeTests.AChangelingIsEveryCreatureTypeInEveryZone` |
 | 702.80, 702.90, 702.164 | Wither, infect, toxic | Tested | `CombatKeywordTests.InfectGivesPoisonToPlayersAndCountersToCreatures`, `RulesCombatTests.ToxicAddsPoisonToTheNormalDamage` |
@@ -277,7 +280,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.47 | Splice onto Arcane | Tested | `StapleGapTests.DesperateRitualIsSplicedAndStaysInTheHand` |
 | 702.44 | Sunburst | Tested | `MechanicFamilyTests.SunburstCountsTheColorsOfTheManaSpent` |
 | 702.52 | Dredge | Tested, see "Known differences" | `MechanicFamilyTests.DredgeReplacesADraw`, `MechanicFamilyTests.DredgeNeedsEnoughCardsInTheLibrary` |
-| 702.82, 702.110 | Devour and exploit | Tested | `MechanicFamilyTests.DevourGivesCountersForEachCreatureAsItEnters`, `MechanicFamilyTests.ExploitIsAboutSacrificingAndDoesNothingWithoutIt` |
+| 702.58 | Graft | Tested | `WiderWordsTests.GraftMovesACounterToANewCreature` |
+| 702.82, 702.110 | Devour and exploit | Tested | `WiderWordsTests.LandsCanBeDevouredWhereItSaysSo`, `MechanicFamilyTests.DevourGivesCountersForEachCreatureAsItEnters`, `MechanicFamilyTests.ExploitIsAboutSacrificingAndDoesNothingWithoutIt` |
 | 702.119 | Emerge | Tested | `MechanicFamilyTests.EmergeCostsLessByTheManaValueOfTheSacrifice` |
 | 702.127, 702.146 | Aftermath and disturb | Tested | `MechanicFamilyTests.AftermathIsOnlyCastFromTheGraveyard`, `MechanicFamilyTests.DisturbReturnsTheOtherFaceAndExilesItAfterwards` |
 | 702.144, 702.153, 702.157 | Demonstrate, casualty and squad | Tested | `MechanicFamilyTests.DemonstrateGivesACopyToYouAndAnOpponent`, `MechanicFamilyTests.CasualtyCopiesTheSpellForASacrifice`, `MechanicFamilyTests.SquadCreatesATokenForEachPayment` |
@@ -290,7 +294,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.160, 718 | Prototype | Tested | `AlternateFaceTests.APrototypeIsSmallerColoredAndKeepsItsAbilities`, `AlternateFaceTests.APrototypeIsTheWholeCardAgainElsewhere` |
 | 702.165 | Backup | Tested | `AlternateFaceTests.BackupLendsTheAbilitiesBelowToAnotherCreature`, `AlternateFaceTests.BackupOnItselfOnlyAddsTheCounter` |
 | 702.95 | Soulbond | Tested | `LateFamilyTests.SoulbondPairsTwoCreaturesUntilOneLeaves`, `LateFamilyTests.APairedCreatureCannotBePairedAgain`, `LateFamilyTests.APairEndsWhenAnotherPlayerTakesOneOfThem` |
-| 702 | All other keywords, such as mutate and cipher | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
+| 702 | All other keywords, such as cipher and ripple | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
@@ -322,7 +326,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 726 | The monarch | Tested | `RulesMechanicTests.TheMonarchDrawsACardInTheirEndStep`, `RulesMechanicTests.CombatDamageToTheMonarchTakesTheCrown`, `RulesMechanicTests.OtherDamageDoesNotTakeTheCrown`, `RulesMechanicTests.TheActivePlayerIsTheMonarchWhenTheMonarchLeaves`, `RulesMechanicTests.TheNextPlayerIsTheMonarchWhenTheActiveMonarchLeaves`, `RulesMechanicTests.QueenMarchesaMakesAssassinsWhenAnOpponentIsTheMonarch`, `RulesMechanicTests.CourtOfGraceMakesAnAngelInsteadForTheMonarch` |
 | 727 | The initiative | Tested | `DungeonTests.TakingTheInitiativeEntersUndercityAtOnce`, `DungeonTests.TakingItAgainGoesOnToTheNextRoom`, `DungeonTests.SeveralCreaturesTakeTheInitiativeOnlyOnce`, `DungeonTests.TheInitiativeMovesOnWhenItsPlayerLeaves` |
 | 728, 730 | Restarting the game, subgames | Missing | |
-| 731 | Mutate | Missing | |
+| 702.140, 731 | Mutate and merged permanents | Tested | `MutateTests.TheCardOnTopGivesTheLooksAndBothGiveTheirAbilities`, `MutateTests.WithoutItsTargetItIsAnOrdinaryCreature`, `MutateTests.AllPartsDieTogetherButOnlyOneCreatureDies`, `MutateTests.AllPartsComeBackAsCreaturesOfTheirOwn`, `MutateTests.OnlyTheCommanderAmongThePartsGoesToTheCommandZone`, `MutateTests.ATokenUnderACardIsNoTokenAnyMore` |
 | 123, 714 | Stickers, substitute cards | Left out | |
 
 ## 8. More than two players

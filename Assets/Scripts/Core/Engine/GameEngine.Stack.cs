@@ -166,6 +166,7 @@ namespace Commander.Core.Engine
             State.PendingTriggers.Remove(trigger);
 
             var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability, trigger.SourceSnapshot, trigger.Event);
+            trigger.Memory?.RestoreAmounts(announcement.Context);
             // "When this enters, each creature gets -X/-X" means the X that was paid for it.
             var knownX = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : (int?)null);
             var choices = new Outcome();
@@ -222,6 +223,8 @@ namespace Commander.Core.Engine
             item.LegalTargets = FindLegalTargets(item, card);
             // Without a legal target, a bestowed spell becomes a creature again (702.103e).
             if (item.Kind == StackItemKind.Spell && card.IsBestowed && item.LegalTargets.All(t => t.IsNone)) card.CurrentFaceIndex = 0;
+            // So does one with mutate (702.140b).
+            else if (item.Kind == StackItemKind.Spell && card.Face.Behavior.IsMutating && item.LegalTargets.All(t => t.IsNone)) StopMutating(card);
             else if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {
                 RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.", hasLostTargets: true);
@@ -235,7 +238,11 @@ namespace Commander.Core.Engine
 
             Raise(new StackResolved(item), $"{item.Describe()} resolves.");
             if (item.Kind == StackItemKind.Ability) card.CountResolution(item.Ability);
-            if (item.Kind == StackItemKind.Spell && card.Face.IsPermanent)
+            if (item.Kind == StackItemKind.Spell && card.Face.Behavior.IsMutating)
+            {
+                foreach (var request in Mutate(card, item)) yield return request;
+            }
+            else if (item.Kind == StackItemKind.Spell && card.Face.IsPermanent)
             {
                 foreach (var request in EnterBattlefield(card, item.ControllerId, false, card.CurrentFaceIndex, item, copiedFace: card.CopiedFace)) yield return request;
             }

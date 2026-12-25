@@ -354,7 +354,7 @@ namespace Commander.Core.Engine
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
-                if (spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop)) options.Add(new ChoiceOption("No target"));
+                if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop)) options.Add(new ChoiceOption("No target"));
                 var ask = Request(ChoiceType.Target, $"choose {spec.Text}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;

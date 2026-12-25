@@ -59,7 +59,7 @@ namespace Commander.Core.Cards
             if (modes == null || _moreModesIf != null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
             foreach (var when in conditions)
             {
-                _behavior.Triggers.Add(new TriggeredAbility(line, when, modes.ToArray())
+                var ability = new TriggeredAbility(line, when, modes.ToArray())
                 {
                     MinimumModes = minimum,
                     MaximumModes = maximum,
@@ -69,7 +69,9 @@ namespace Commander.Core.Cards
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
                     Zone = isInExile ? ZoneType.Exile : FindZoneOfEffect(text) == ZoneType.Graveyard && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
-                });
+                };
+                _behavior.Triggers.Add(ability);
+                _scope.KeepsThisAbility?.Abilities.Triggers.Add(ability);
             }
             return true;
         }

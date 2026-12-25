@@ -43,7 +43,7 @@ namespace Commander.Core.Cards
                         new Act(c => c.Game.Saddle(c.Source.InstanceId, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => p.Card.CardId).ToList())))) { IsSorcerySpeed = true });
                     return true;
                 case "graft" when number > 0:
-                    return _behavior.Enters?.CounterType == null && Expand($"~ enters with {number} +1/+1 counters on it.",
+                    return _behavior.Enters?.CounterType == null && Expand($"~ enters with {(number == 1 ? "a +1/+1 counter" : Wording.Number(number) + " +1/+1 counters")} on it.",
                         "Whenever another creature enters, if ~ has a +1/+1 counter on it, you may move a +1/+1 counter from ~ onto that creature.");
                 case "devour" when number > 0:
                     if (_behavior.Enters?.CounterType != null || _behavior.Enters?.Devours > 0) return false;

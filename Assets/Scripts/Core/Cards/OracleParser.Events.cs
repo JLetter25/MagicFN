@@ -605,6 +605,14 @@ namespace Commander.Core.Cards
                 _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
                 return One(new TriggerCondition(TriggerType.Transforms, subject, cards));
             }
+            match = Regex.Match(text, "^(?<who>.+?) mutates$", Options);
+            if (match.Success)
+            {
+                var (subject, cards) = ParseSubject(match.Groups["who"].Value);
+                if (subject == TriggerSubject.Anything) return null;
+                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
+                return One(new TriggerCondition(TriggerType.Mutates, subject, cards));
+            }
             match = Regex.Match(text, "^(?<who>.+?) fights?$", Options);
             if (match.Success)
             {

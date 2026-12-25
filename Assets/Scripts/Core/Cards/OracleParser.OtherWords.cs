@@ -280,7 +280,7 @@ namespace Commander.Core.Cards
         private static readonly Regex NextAttack = new Regex(@"^when you next attack this turn, (?<then>.+)$", Options);
         private static readonly Regex OthersMana = new Regex(@"^(?<who>target player|target opponent|a player of your choice|that player|each player) adds (?:one mana of (?<any>any color)|(?<mana>(?:\{[WUBRGC]\})+))$", Options);
         private static readonly Regex ExilesMarked = new Regex(@"^exile (?<what>it|that card|~|target [^,.]+?) with (?<n>an?|two|three|four) (?<type>[a-z]+) counters? on it$", Options);
-        private static readonly Regex MovesOne = new Regex(@"^move (?:a|one) (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counter from (?<from>~|(?:another )?target .+?) (?:on)?to (?<to>~|(?:a second |another )?target .+)$", Options);
+        private static readonly Regex MovesOne = new Regex(@"^move (?:a|one) (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counter from (?<from>~|(?:another )?target .+?) (?:on)?to (?<to>~|that creature|(?:a second |another )?target .+)$", Options);
         private static readonly Regex MayPutOnOwn = new Regex(@"^(?<who>each player|each opponent) may put (?<n>an?|two|three) (?<type>[+-]1/[+-]1|[a-z]+) counters? on an? (?<what>[a-z ]+?) they control$", Options);
         private static readonly Regex PutsExiled = new Regex(@"^(?<may>you may )?put an? (?<what>(?:[a-z]+ )?card) exiled with ~ (?<where>onto the battlefield under your control|into its owner's (?:graveyard|hand))$", Options);
         private static readonly Regex PutsAllExiled = new Regex(@"^(?<rest>put each .+? onto the battlefield under your control) with an? (?<type>[^ ]+) counter on it$", Options);

@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Apps for Windows** are always made for normal PCs (x64). A Mac could make one that only starts on ARM processors.
+
 ## 0.4.0 - 2026-12-25
 
 - **Playing with friends, made clearer:** when somebody loses the connection, everybody reads why the game stands still. If you

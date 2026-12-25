@@ -330,6 +330,7 @@ namespace Commander.Core.State
         }
 
         /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
+        internal bool IsCastableFromExile => !IsFaceDown && Face.Behavior.IsCastFromExile;
         internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard)) || GetFace(0).Behavior.BackOption?.IsFromGraveyard == true;
 
         internal bool IsRoom => Definition.Layout == "split" && CopiedFace == null && Face.HasType("Room");

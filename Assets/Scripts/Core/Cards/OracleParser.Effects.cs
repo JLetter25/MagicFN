@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -249,6 +249,7 @@ namespace Commander.Core.Cards
             }
             else if (until.Success)
             {
+                if (Regex.IsMatch(sentence, "^until your next turn, when(?:ever)? ", Options)) return Try(() => ParseOtherClause(sentence));
                 var time = " until " + until.Groups["when"].Value.ToLowerInvariant();
                 if (Try(() => ParseTemporaryRule(until.Groups["rest"].Value + time) ?? ParsePermission(sentence)) is Effect rule) return rule;
                 // "Until your next turn, your life total can't change and you gain protection from everything."
@@ -281,8 +282,10 @@ namespace Commander.Core.Cards
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
+                var named = _scope.Those;
                 x = ParseExpression(where.Groups["what"].Value);
-                (_scope.It, _scope.That) = (after, those);
+                // "Look at the top X cards, where X is the number of lands you control": "those cards" are not the lands.
+                (_scope.It, _scope.That, _scope.Those) = (after, those, named);
                 return x == null ? null : effect;
             });
         }
@@ -427,6 +430,7 @@ namespace Commander.Core.Cards
             _scope.EachActed = !isYou;
             // "You may have that player lose 2 life"
             var have = Regex.Match(rest, "^have (?<other>(?:that player|target opponent|target player|each opponent|it|~) (?<verb>[a-z]+) .+)$", Options);
+            if (isYou && Regex.IsMatch(rest, "^have that player shuffle$", Options)) return _scope.ThatPlayer == null ? null : new OptionalMay("Have that player shuffle?", new ShuffleLibrary(_scope.ThatPlayer));
             if (isYou && have.Success)
             {
                 var plural = have.Groups["verb"].Value == "lose" ? "loses" : have.Groups["verb"].Value + "s";
@@ -472,7 +476,7 @@ namespace Commander.Core.Cards
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text) ?? Apply(FaceDownRules, text) ?? Apply(DungeonPlayerRules, text) ?? Apply(GraveyardPlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text) ?? Apply(FaceDownRules, text) ?? Apply(DungeonPlayerRules, text) ?? Apply(GraveyardPlayerRules, text) ?? Apply(PileRules, text);
             _who = before;
             return effect;
         }
@@ -965,9 +969,11 @@ namespace Commander.Core.Cards
         {
             to = to.Trim();
             var target = _scope.Targets.Count;
-            if (ParseMoreDamage(amount, to) is Effect more) return more;
+            if ((ParseMoreDamage(amount, to) ?? ParseDamageToAttacked(amount, to)) is Effect more) return more;
             switch (to.ToLowerInvariant())
             {
+                case "target opponent, creature an opponent controls, or planeswalker an opponent controls":
+                    return Aim(new TargetSpec(to, new CardFilter(to) { AnyOf = new[] { "Creature", "Planeswalker" }, Side = Side.Opponent }) { Players = Side.Opponent });
                 case "any target":
                     return Aim(TargetSpec.AnyTarget);
                 case "target player or planeswalker":

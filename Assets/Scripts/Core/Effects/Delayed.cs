@@ -26,6 +26,7 @@ namespace Commander.Core.Effects
             _zoneChanges = ids.Distinct().ToDictionary(id => id, id => context.State.GetCard(id).ZoneChangeCount);
             foreach (var id in _zoneChanges.Keys) Snapshots[id] = new CardSnapshot(context.State.GetCard(id));
             LastAmount = context.LastAmount;
+            Exiled = context.CountExiled();
             DieResults = context.DieResults;
             ChosenType = context.ChosenType;
             ChosenPlayerId = context.ChosenPlayerId;
@@ -35,6 +36,7 @@ namespace Commander.Core.Effects
         private List<int> Selected { get; }
         private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
         private int LastAmount { get; }
+        private int Exiled { get; }
         private IReadOnlyList<int> DieResults { get; }
         private string ChosenType { get; }
         private int? ChosenPlayerId { get; }
@@ -55,6 +57,7 @@ namespace Commander.Core.Effects
             if (!HasOwnTargets) now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
+            now.ExiledBefore = Exiled;
             now.DieResults = DieResults;
             now.ChosenType = ChosenType;
             now.ChosenPlayerId = ChosenPlayerId;
@@ -77,6 +80,9 @@ namespace Commander.Core.Effects
         /// <summary>For "whenever ... this turn". Otherwise it triggers once.</summary>
         public bool IsRepeated { get; internal set; }
         public bool IsOnlyThisTurn { get; internal set; }
+
+        /// <summary>For "until your next turn, whenever ...".</summary>
+        internal bool IsUntilYourNextTurn { get; set; }
     }
 
     /// <summary>"At the beginning of the next end step, ..." and "When that creature dies this turn, ...".</summary>
@@ -97,6 +103,7 @@ namespace Commander.Core.Effects
         public CardSet Cards { get; set; }
         public bool IsRepeated { get; set; }
         public bool IsOnlyThisTurn { get; set; }
+        public bool IsUntilYourNextTurn { get; set; }
 
         protected override void Apply(EffectContext context)
         {
@@ -118,7 +125,8 @@ namespace Commander.Core.Effects
                 ControllerId = context.ControllerId,
                 Memory = new EffectMemory(context) { KeepsNewEvent = Cards != null || _when.Subject != TriggerSubject.Anything },
                 IsRepeated = IsRepeated,
-                IsOnlyThisTurn = IsOnlyThisTurn
+                IsOnlyThisTurn = IsOnlyThisTurn,
+                IsUntilYourNextTurn = IsUntilYourNextTurn
             });
         }
     }

@@ -33,7 +33,12 @@ namespace Commander.Core.Engine
             State.PlayPermissions.Add(permission);
         }
 
-        private static void UsePermission(PlayPermission permission) => permission.OnceFrom?.UseOncePerTurn(permission.OnceKey);
+        private void UsePermission(PlayPermission permission)
+        {
+            permission.OnceFrom?.UseOncePerTurn(permission.OnceKey);
+            // "You may play one of those cards": the permission for the others is gone.
+            if (permission.OnceKey is PlayLimit limit && --limit.Left <= 0) State.PlayPermissions.RemoveAll(p => p.OnceKey == permission.OnceKey);
+        }
 
         void IGameEffects.AddExtraPhases(params TurnStep[] phases) => State.ExtraPhases.InsertRange(0, phases);
 

@@ -23,6 +23,13 @@ namespace Commander.Tests
                 Card("Agadeem, the Undercrypt", "", "Land",
                     "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.")),
             TestCards.TwoFaced("transform",
+                Card("Arlinn Kord", "{2}{R}{G}", "Legendary Planeswalker — Arlinn",
+                    "+1: Until end of turn, up to one target creature gets +2/+2 and gains vigilance and haste.\n0: Create a 2/2 green Wolf creature token. " +
+                    "Transform Arlinn Kord."),
+                Card("Arlinn, Embraced by the Moon", "", "Legendary Planeswalker — Arlinn",
+                    "+1: Creatures you control get +1/+1 and gain trample until end of turn.\n−1: Arlinn deals 3 damage to any target. Transform Arlinn.\n−6: You " +
+                    "get an emblem with \"Creatures you control have haste and '{T}: This creature deals damage equal to its power to any target.'\"")),
+            TestCards.TwoFaced("transform",
                 Card("Ashling, Rekindled", "{1}{R}", "Legendary Creature — Elemental Sorcerer",
                     "Whenever this creature enters or transforms into Ashling, Rekindled, you may discard a card. If you do, draw a card.\nAt the beginning of " +
                     "your first main phase, you may pay {U}. If you do, transform Ashling.", "1", "3"),
@@ -60,6 +67,12 @@ namespace Commander.Tests
                     "cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Ancestral Craving", "{B}", "Instant",
                     "Target player draws three cards and loses 3 life.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Bloodsoaked Insight", "{5}{B/R}{B/R}", "Sorcery",
+                    "This spell costs {1} less to cast for each 1 life your opponents have lost this turn.\nTarget opponent exiles the top three cards of their " +
+                    "library. Until the end of your next turn, you may play those cards. If you cast a spell this way, mana of any type can be spent to cast it."),
+                Card("Sanguine Morass", "", "Land",
+                    "This land enters tapped.\n{T}: Add {B} or {R}.")),
             TestCards.TwoFaced("split",
                 Card("Bottomless Pool", "{U}", "Enchantment — Room",
                     "When you unlock this door, return up to one target creature to its owner's hand.\n(You may cast either half. That door unlocks on the " +
@@ -67,6 +80,14 @@ namespace Commander.Tests
                 Card("Locker Room", "{4}{U}", "Enchantment — Room",
                     "Whenever one or more creatures you control deal combat damage to a player, draw a card.\n(You may cast either half. That door unlocks on " +
                     "the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Brass's Tunnel-Grinder", "{2}{R}", "Legendary Artifact",
+                    "When Brass's Tunnel-Grinder enters, discard any number of cards, then draw that many cards plus one.\nAt the beginning of your end step, if " +
+                    "you descended this turn, put a bore counter on Brass's Tunnel-Grinder. Then if there are three or more bore counters on it, remove those " +
+                    "counters and transform it. (You descended if a permanent card was put into your graveyard from anywhere.)"),
+                Card("Tecutlan, the Searing Rift", "", "Legendary Land — Cave",
+                    "(Transforms from Brass's Tunnel-Grinder.)\n{T}: Add {R}.\nWhenever you cast a permanent spell using mana produced by Tecutlan, discover X, " +
+                    "where X is that spell's mana value.")),
             TestCards.TwoFaced("split",
                 Card("Cut", "{1}{R}", "Sorcery",
                     "Cut deals 4 damage to target creature."),
@@ -226,6 +247,13 @@ namespace Commander.Tests
                     "prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "3", "3"),
                 Card("Reanimate", "{B}", "Sorcery",
                     "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Gwen Stacy", "{1}{R}", "Legendary Creature — Human Performer Hero",
+                    "When Gwen Stacy enters, exile the top card of your library. You may play that card for as long as you control this creature.\n{2}{U}{R}{W}: " +
+                    "Transform Gwen Stacy. Activate only as a sorcery.", "2", "1"),
+                Card("Ghost-Spider", "{2}{U}{R}{W}", "Legendary Creature — Spider Human Hero",
+                    "Flying, vigilance, haste\nWhenever you play a land from exile or cast a spell from exile, put a +1/+1 counter on Ghost-Spider.\nRemove two " +
+                    "counters from Ghost-Spider: Exile the top card of your library. You may play that card this turn.", "4", "4")),
             TestCards.TwoFaced("prepare",
                 Card("Harmonized Trio", "{U}", "Creature — Merfolk Bard Wizard",
                     "{T}, Tap two untapped creatures you control: This creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing " +
@@ -276,6 +304,14 @@ namespace Commander.Tests
                 Card("Lazotep Convert", "", "Creature — Zombie",
                     "You may have this creature enter as a copy of any creature card in a graveyard, except it's a 4/4 black Zombie in addition to its other " +
                     "colors and types.", "4", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Jace, Vryn's Prodigy", "{1}{U}", "Legendary Creature — Human Wizard",
+                    "{T}: Draw a card, then discard a card. If there are five or more cards in your graveyard, exile Jace, then return him to the battlefield " +
+                    "transformed under his owner's control.", "0", "2"),
+                Card("Jace, Telepath Unbound", "", "Legendary Planeswalker — Jace",
+                    "+1: Up to one target creature gets -2/-0 until your next turn.\n−3: You may cast target instant or sorcery card from your graveyard this " +
+                    "turn. If that spell would be put into your graveyard, exile it instead.\n−9: You get an emblem with \"Whenever you cast a spell, target " +
+                    "opponent mills five cards.\"")),
             TestCards.TwoFaced("adventure",
                 Card("James, Wandering Dad", "{2}{U}", "Legendary Creature — Human Scientist",
                     "{T}: Add {C}{C}. Spend this mana only to activate abilities.", "2", "4"),
@@ -486,6 +522,15 @@ namespace Commander.Tests
                     "battlefield under your control.", "4", "5"),
                 Card("Tergrid's Lantern", "{3}{B}", "Legendary Artifact",
                     "{T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.\n{3}{B}: Untap Tergrid's Lantern.")),
+            TestCards.TwoFaced("transform",
+                Card("Thousand Moons Smithy", "{2}{W}{W}", "Legendary Artifact",
+                    "When Thousand Moons Smithy enters, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each " +
+                    "equal to the number of artifacts and/or creatures you control.\"\nAt the beginning of your first main phase, you may tap five untapped " +
+                    "artifacts and/or creatures you control. If you do, transform Thousand Moons Smithy."),
+                Card("Barracks of the Thousand", "", "Legendary Artifact Land",
+                    "(Transforms from Thousand Moons Smithy.)\n{T}: Add {W}.\nWhenever you cast an artifact or creature spell using mana produced by Barracks of " +
+                    "the Thousand, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each equal to the number of " +
+                    "artifacts and/or creatures you control.\"")),
             TestCards.TwoFaced("adventure",
                 Card("Thranduil, Sindarin Liege", "{2}{G/U}{G/U}", "Legendary Creature — Elf Noble",
                     "Other Elves you control get +1/+1.\nLandfall — Whenever a land you control enters, create a 1/1 green Elf creature token.", "2", "3"),

@@ -41,7 +41,7 @@ namespace Commander.Core.Cards
         }
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
-            @"(?<you>(?:that )?you control)|(?<you>you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
+            @"(?<you>(?:that )?you control)|(?<own>(?:that )?you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
             @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
             @"(?<chosencolor>of the chosen color|that(?:'s| is| are) the chosen color)|of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
             @"(?:each )?with power (?<above>greater than its base power)|" +
@@ -113,6 +113,7 @@ namespace Commander.Core.Cards
         {
             var filter = noun.Filter;
             if (match.Groups["you"].Success) filter.Side = Side.You;
+            else if (match.Groups["own"].Success) conditions.Add((card, context) => card.OwnerId == context.ControllerId);
             else if (match.Groups["above"].Success) conditions.Add((card, _) => card.Power > card.Effective.BasePower);
             else if (match.Groups["basic"].Success) conditions.Add((card, _) => BasicLandTypes.Any(card.Effective.HasType));
             else if (match.Groups["notyou"].Success) filter.Side = Side.Opponent;

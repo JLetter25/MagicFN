@@ -72,7 +72,10 @@ namespace Commander.Core.State
             : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType).Replace(ChosenColor, "the color " + source.ChosenType.ToLowerInvariant()), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent, Gift = Gift };
 
         /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
-        public bool Allows(ManaPurpose purpose) => purpose != null && _allows(purpose, _chosenType);
+        public bool Allows(ManaPurpose purpose) => purpose == null ? AllowsOtherCosts : _allows(purpose, _chosenType);
+
+        /// <summary>For "this mana can't be spent to cast ...": it can still pay for "unless you pay {1}".</summary>
+        internal bool AllowsOtherCosts { get; set; }
 
         internal bool Allows(ManaPurpose purpose, string chosenType) => _allows(purpose, chosenType);
 
@@ -102,8 +105,10 @@ namespace Commander.Core.State
     /// <summary>One unit of mana together with what the rules still need to know about where it came from.</summary>
     public readonly struct ManaUnit
     {
-        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false, bool isForCombat = false, bool isFromTreasure = false)
+        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false, bool isForCombat = false, bool isFromTreasure = false, CardInstance from = null)
         {
+            From = from;
+            IsFromCreature = from?.IsCreature == true;
             IsFromTreasure = isFromTreasure;
             Type = type;
             IsSnow = isSnow;
@@ -127,6 +132,12 @@ namespace Commander.Core.State
 
         /// <summary>For cards that ask whether mana from a Treasure was spent.</summary>
         internal bool IsFromTreasure { get; }
+
+        /// <summary>The permanent that produced it, if a mana ability did.</summary>
+        internal CardInstance From { get; }
+
+        /// <summary>Whether that was a creature when it did.</summary>
+        internal bool IsFromCreature { get; }
 
         /// <summary>Not really mana: a creature that was tapped for convoke, or a card that was exiled for delve.</summary>
         internal bool IsHelp { get; }

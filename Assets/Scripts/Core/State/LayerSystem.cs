@@ -198,7 +198,7 @@ namespace Commander.Core.State
             {
                 case Layer.Types: return change.ChangesTypes;
                 case Layer.Colors: return change.SetColors != null;
-                case Layer.Abilities: return change.RemovesAbilities || change.Keywords.Any(k => !Keyword.IsRestriction(k)) || change.RemoveKeywords.Count > 0 || change.Abilities != null;
+                case Layer.Abilities: return change.RemovesAbilities || change.Keywords.Any(k => !Keyword.IsRestriction(k)) || change.RemoveKeywords.Count > 0 || change.Abilities != null || change.ActivatedOf != null;
                 case Layer.SetStats: return change.SetPower != null || change.SetToughness != null;
                 case Layer.ChangeStats: return change.Power != null || change.Toughness != null;
                 case Layer.SwitchStats: return change.SwitchesStats;
@@ -223,6 +223,11 @@ namespace Commander.Core.State
                     foreach (var keyword in change.RemoveKeywords) looks.RemoveKeyword(keyword, change.RemovesForGood);
                     foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k))) looks.AddKeyword(keyword);
                     if (change.Abilities != null) looks.AddAbilities(change.Abilities, effect.Timestamp);
+                    if (change.ActivatedOf != null)
+                    {
+                        // They only work on the battlefield, so abilities for the hand or the graveyard are of no use there.
+                        foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other.Zone == ZoneType.Battlefield ? other.Effective : new Characteristics(other.Face), change.OnlyLoyaltyOf);
+                    }
                     break;
                 case Layer.SetStats:
                     if (change.SetPower != null) looks.Power = change.SetPower.Evaluate(context);

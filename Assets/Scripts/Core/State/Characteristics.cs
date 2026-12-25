@@ -191,6 +191,13 @@ namespace Commander.Core.State
             _manaOptions.AddRange(abilities.ManaOptions);
         }
 
+        /// <summary>For "has all activated abilities of ...". Mana abilities are activated abilities, too.</summary>
+        internal void AddActivated(Characteristics other, bool onlyLoyalty)
+        {
+            _activated.AddRange(other._activated.Where(a => !a.IsByRules && (!onlyLoyalty || a.IsLoyalty)).ToList());
+            if (!onlyLoyalty) _manaOptions.AddRange(other._manaOptions.ToList());
+        }
+
         internal void RemoveAbilities()
         {
             HasLostAbilities = true;

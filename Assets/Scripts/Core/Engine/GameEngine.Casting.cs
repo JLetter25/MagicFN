@@ -65,7 +65,7 @@ namespace Commander.Core.Engine
                 {
                     var ask = AskForColor(player, card, option.AnyCombinationOf);
                     yield return ask;
-                    mana.Add(new ManaUnit((ManaType)ask.Value, card.Effective.HasType("Snow"), option.Restriction?.For(card)));
+                    mana.Add(new ManaUnit((ManaType)ask.Value, card.Effective.HasType("Snow"), option.Restriction?.For(card), from: card));
                 }
             }
 
@@ -150,7 +150,8 @@ namespace Commander.Core.Engine
             if (isFromCommandZone) player.AddCommanderTax(card.InstanceId, CommanderTaxStep);
 
             var item = PutOnStack(spell, StackItemKind.Spell);
-            item.ManaSpent = payment.Where(u => !u.IsHelp).Select(u => u.Type).ToList();
+            item.Payment = payment.Where(u => !u.IsHelp).ToList();
+            item.ManaSpent = item.Payment.Select(u => u.Type).ToList();
             // Known at once, for "When you cast ~, ... where X is the amount of mana spent to cast it" and for what it is worth as it enters.
             card.ManaSpent = item.ManaSpent;
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);

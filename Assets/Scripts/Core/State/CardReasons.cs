@@ -132,7 +132,7 @@ namespace Commander.Core.State
             return names.Count == 0 ? "colorless" : string.Join(" and ", names);
         }
 
-        private static string NameColor(ManaType color)
+        internal static string NameColor(ManaType color)
         {
             switch (color)
             {

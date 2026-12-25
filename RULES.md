@@ -27,11 +27,12 @@ These situations can come up with cards that count as Full, and the engine then 
 - Face-down cards are only shown to everybody when they leave the battlefield, and not when their owner loses or the game ends.
 - **Naming a card** (201.4): you choose from the cards that lie open and those of your own deck, not from all cards that exist. The names in
   other decks would tell you what is in them.
-- Dredge replaces normal draws, but not a draw that is part of an effect written for one single card.
+- Dredge and other things that happen instead of a draw replace normal draws, but not a draw that is part of an effect written for one single card.
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
 - Creatures and artifacts tapped for waterbending can also pay the generic mana in the cost of the spell itself.
 - **Order of replacement effects** (616.1): the affected player is not asked. The engine adds before it multiplies, which
   is almost always the better order.
+- **Mana for a player of your choice** (605.1a): Victory Chimes and cards like it use the stack, although they are mana abilities.
 - **The legend rule** (704.5j) is asked after all other state-based actions of the same check, not together with them.
 - **World permanents that enter together** (704.5k): one stays, although all of them should go.
 - **Trample over a single blocker** (702.19b): the blocker always gets just lethal damage. You cannot give it more.
@@ -182,6 +183,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 611.3a | A static ability applies to whatever is there now | Tested | `RulesObjectTests.AStaticAbilityAlsoAffectsWhatComesLater` |
 | 113.6b | Abilities that also work in the command zone (eminence) | Tested | `ConditionFamilyTests.EdgarMarkovMakesVampiresFromTheCommandZone`, `ConditionFamilyTests.OnlyTheOwnerHasEminence`, `ConditionFamilyTests.TheUrDragonMakesDragonsCheaperFromTheCommandZone` |
 | 612 | Changing text | Missing | |
+| 611.2 | Effects "until your next turn" | Tested | `OtherWordsTests.DontMoveEndsAtYourNextTurn` |
+| 108.3, 110.2 | The owner and the controller of a permanent are not the same | Tested | `OtherWordsTests.HarmlessOfferingGivesAPermanentAwayForGood`, `OtherWordsTests.ZedruuCountsWhatOthersControlOfYours` |
 | 611.2b | Effects that last "for as long as" something is true | Tested | `CardInteractionTests.SowerGivesTheCreatureBackWhenItLeaves`, `CardInteractionTests.SowerThatIsAlreadyGoneTakesNothing` |
 | 613.1b | Layer 2: control | Tested | `RulesObjectTests.TheLatestControlEffectWinsAndTheEarlierOneIsStillThere` |
 | 613.1d, 613.1e | Layers 4 and 5: types and colors | Tested | `CardInteractionTests.AshayasCreaturesAreMountainsUnderBloodMoon`, `CreatureTypeTests.ConspiracyReplacesCreatureTypes`, `CreatureTypeTests.TypesCanChangeUntilEndOfTurn` |
@@ -190,6 +193,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 613.4d | Switching power and toughness | Tested | `CardInteractionTests.SwitchingComesAfterEverythingElse` |
 | 613.8 | Dependency | Tested | `CardInteractionTests.UrborgIsOnlyAMountainUnderBloodMoon`, `CardInteractionTests.AshayasCreaturesAreLandsForEveryOtherEffect`, `CardInteractionTests.ALordSeesTypesThatAnotherCardGives`, `RulesInteractionTests.ALordThatLosesItsAbilitiesGivesNothingAnyMore`, `RulesInteractionTests.OfTwoCreaturesThatTakeAwayEachOthersAbilitiesTheOlderOneWins` |
 | 614 | Replacement effects | Partly: cards drawn, life gained, tokens, counters, entering tapped, exile instead of a graveyard, extra triggers, and draws that go to another player | `RulesReplacementTests.TwoPlayersWhoTakeEachOthersDrawsDoNotGoOnForever`, `PermanentTests.ReplacementEffectsChangeWhatHappens`, `RulesObjectTests.ACardThatIsExiledInsteadDoesNotDie`, `WordingFamilyTests.PrimalVigorHelpsEverybody`, `WordingFamilyTests.GloomshriekerIsExiledInsteadOfDying` |
+| 614.5, 614.11 | Something else happens instead of a draw, once for each draw | Tested, see "Known differences" | `OtherWordsTests.UnderrealmLichReplacesEachDrawAlone`, `OtherWordsTests.AbundanceAsksForEachDraw`, `OtherWordsTests.ReplacedDrawsDoNotLoseTheGameWithAnEmptyLibrary` |
 | 614.9 | Damage that is dealt to something else | Partly: all damage at once (Pariah), but not a part of it or the next damage | `CardInteractionTests.PariahTakesTheDamageOfItsOwner`, `CardInteractionTests.PariahOnTheAttackerTurnsItsDamageAround`, `CardInteractionTests.PalisadeGiantAlsoTakesTheDamageOfOtherPermanents`, `CardInteractionTests.TwoGiantsDoNotPassDamageOnForever` |
 | 614.10 | Skipping a turn, phase or step | Tested | `RealEffectTests.ASkippedDrawStepDrawsNothing`, `CardInteractionTests.StasisLeavesEverythingTapped`, `CardInteractionTests.ASkippedTurnDoesNotBegin`, `CardInteractionTests.StrangleholdTakesAwayExtraTurnsOfOpponents`, `CardInteractionTests.StonehornDignitaryTakesAwayOneCombatPhase` |
 | 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes`, `CardInteractionTests.ALandThatLosesItsAbilitiesEntersUntapped`, `CardInteractionTests.ACreatureThatLosesItsAbilitiesEntersWithoutItsCounters`, `WordingFamilyTests.VividCragEntersTappedAndWithCounters`, `WordingFamilyTests.HorizonExplorerLetsLandsEnterUntapped` |

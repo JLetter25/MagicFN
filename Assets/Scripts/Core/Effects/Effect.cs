@@ -87,6 +87,7 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             if (IsOncePerTurn && context.Source.WasUsedThisTurn(this)) yield break;
+            if (Cost == null && _effect is TakeFromPile take && !take.CanTake(context)) yield break;
             var question = _question.Replace("~", context.Source.Name);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();

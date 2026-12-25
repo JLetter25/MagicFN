@@ -112,6 +112,7 @@ namespace Commander.Core.Engine
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
+            State.DelayedTriggers.RemoveAll(d => d.IsUntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
         }
 
@@ -275,7 +276,7 @@ namespace Commander.Core.Engine
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
                     if (active.HasLost || isSkipped) break;
-                    if (Dredge.IsPossible(active)) StartProcess(active, Dredge.Draw(State, this, active, 1));
+                    if (Draws.CanBeReplaced(State, active, Array.Empty<RuleChange>())) StartProcess(active, Draws.Draw(State, this, active, 1, Array.Empty<RuleChange>()));
                     else DrawCards(active, 1);
                     break;
 

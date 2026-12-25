@@ -20,8 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **1,344 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 7,961 are Full now (6,617 before), and of the first 3,500 it is 3,198 (2,839 before).
+- **1,551 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 8,168 are Full now (6,617 before), and of the first 3,500 it is 3,232 (2,839 before).
+- **Cards from the top of a library:** whatever is looked at, revealed or exiled there is now understood sentence by sentence, so that new
+  combinations work without anybody adding them (Genesis Ultimatum, Atraxa, Chaos Wand, Primal Surge). Nobody is asked to take a card when none fits.
+- **Other things that work now:** drawing something else instead (Underrealm Lich, Abundance), casting a card from exile (Squee), abilities
+  borrowed from other cards (Necrotic Ooze), what the mana for a spell came from (Inga and Esika), paying {W}{U}{B}{R}{G} for any spell
+  (Fist of Suns), and giving your permanents to others (Harmless Offering).
+- **Fixes:** "you own" means the owner and no longer whoever controls it, "if you attacked with a ..." looks at your own attackers, an Equipment
+  that is found and attached goes onto the creature you choose, and "that many" is remembered until the end step.
 - **Soulbond, strive, Cases, Seasons and empower** work, and so do tables of die rolls, emblems for opponents, and "choose one that hasn't
   been chosen". The table shows which creatures are paired, whether a Case is solved, and which player a card has chosen.
 - **More rules of the kind "for everybody":** attacks that are not allowed, a limit on what untaps (Winter Orb, Smoke), loyalty abilities in the

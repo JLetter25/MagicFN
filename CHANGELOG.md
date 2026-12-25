@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-25
+
 - **1,821 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
   by itself. Of the 10,500 most played cards 8,438 are Full now (6,617 before), and of the first 3,500 it is 3,256 (2,839 before).
 - **Sentences close to ones that worked before:** "half the creatures they control", "with lesser power", "the least power", "the highest life total",

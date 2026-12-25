@@ -196,12 +196,12 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.6.0 has pull requests 23 to 39: the fixes from Javon's first game with a friend, questions in the middle of the table, reasons for
   changed cards, the layout for 1080p to 4K, sorted settings, and many cards and rules. `Protocol.Version` is 5. Trials of the finished Mac
   app played whole games against bots and online on one Mac. Full screen on and off could not be tried on the locked Mac.
-- Not in a version yet, listed under Unreleased in `CHANGELOG.md`: pull requests 41 (812 cards, dungeons, votes, face-down cards), 43 (blocking
+- Version 0.7.0 has pull requests 41 to 51. `Protocol.Version` is 6. They are 41 (812 cards, dungeons, votes, face-down cards), 43 (blocking
   several attackers), 44 (sentences about "this way", eminence and card names), 45 (more events, paradigm),
   46 (the last of the 1,050 most played cards), 47 (sentences that stopped many of the first 3,500),
   48 (soulbond, strive, Cases, Seasons, tables of die rolls),
   49 (cards from the top of a library, drawing something else, borrowed abilities),
-  50 (mutate, and sentences about several players or things at once), and 51 (wordings close to ones that worked before). `Protocol.Version` is 6.
+  50 (mutate, and sentences about several players or things at once), and 51 (wordings close to ones that worked before).
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

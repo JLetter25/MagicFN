@@ -46,8 +46,10 @@ namespace Commander.Core.Engine
             }
             // "Instead exile it with a void counter on it": found while whatever says so is still there.
             var marks = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, Type: FindExileInstead(m.Card).Select(r => r.CounterType).FirstOrDefault(t => t != null))).Where(m => m.Type != null).ToList();
+            var causes = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, By: FindExileSource(m.Card))).Where(m => m.By.Source != null).ToList();
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
             foreach (var (card, type) in marks.Where(m => m.Card.Zone == ZoneType.Exile && !m.Card.IsToken)) card.AddCounters(type, 1);
+            foreach (var (card, by) in causes) FinishExileInstead(card, by);
             // "Shuffle it into its owner's library instead."
             foreach (var ownerId in moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Library).Select(m => m.Card.OwnerId).Distinct()) Shuffle(State.GetPlayer(ownerId));
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
@@ -176,6 +178,21 @@ namespace Commander.Core.Engine
 
         private IEnumerable<ReplacementEffect> FindExileInstead(CardInstance card) =>
             FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Where(r => (!card.IsToken || !r.OnlyCards) && (!r.OnlyFromBattlefield || card.Zone == ZoneType.Battlefield));
+
+        /// <summary>The permanent whose ability exiles a card instead, for "exiled with" and what else that ability does.</summary>
+        private (CardInstance Source, int ControllerId, ReplacementEffect Effect, CardSnapshot Before) FindExileSource(CardInstance card)
+        {
+            var all = FindExileInstead(card).ToList();
+            var found = State.FindStatics(s => s.Replacement?.Type == ReplacementType.ExileInsteadOfGraveyard).FirstOrDefault(s => all.Contains(s.Ability.Replacement));
+            return found.Source == null ? default : (found.Source, found.ControllerId, found.Ability.Replacement, new CardSnapshot(found.Source));
+        }
+
+        private void FinishExileInstead(CardInstance card, (CardInstance Source, int ControllerId, ReplacementEffect Effect, CardSnapshot Before) by)
+        {
+            if (card.Zone == ZoneType.Exile && !card.IsToken) State.LinkedExiles.Add(new LinkedExile(by.Before, card, false));
+            if (by.Effect.AlsoGainsLife > 0) ((IGameEffects)this).ChangeLife(by.ControllerId, by.Effect.AlsoGainsLife);
+            if (by.Effect.WhenDone != null) State.PendingTriggers.Add(new PendingTrigger(by.Effect.WhenDone, by.Source, by.ControllerId, null) { SourceSnapshot = by.Before });
+        }
 
         /// <param name="type">What is about to happen.</param>
         /// <param name="playerId">Who it happens to.</param>
@@ -574,14 +591,14 @@ namespace Commander.Core.Engine
         private void AddCountersForEntering(CardInstance card, IReadOnlyCollection<CardInstance> together)
         {
             // An amount such as "equal to its toughness" is about the permanent with the ability.
-            foreach (var active in State.FindStatics(s => s.Replacement?.Type == ReplacementType.EntersWithCounters && s.Replacement.Amount != null).Where(s => together?.Contains(s.Source) != true).ToList())
+            foreach (var active in State.FindStatics(s => s.Replacement?.Type == ReplacementType.EntersWithCounters && (s.Replacement.Amount != null || s.Replacement.AmountFor != null)).Where(s => together?.Contains(s.Source) != true).ToList())
             {
                 var context = new EffectContext(State, active.Source, active.ControllerId);
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
-                var count = active.Ability.Replacement.Amount.Evaluate(context);
+                var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
                 if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, count, active.Ability.Replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
             }
-            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null).ToList())
+            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null && r.AmountFor == null).ToList())
             {
                 ChangeCounters(card, replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, replacement.Plus, replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
             }

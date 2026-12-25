@@ -147,6 +147,12 @@ namespace Commander.Core.State
         /// <summary>For "after this phase, there is an additional combat phase".</summary>
         internal List<TurnStep> ExtraPhases { get; } = new List<TurnStep>();
         internal TurnStep? StepAfterExtraPhases { get; set; }
+
+        /// <summary>How many more upkeep steps follow this one, for "an additional upkeep step after this step".</summary>
+        internal int MoreUpkeeps { get; set; }
+
+        /// <summary>For an upkeep step that was added after another phase. No draw step follows it.</summary>
+        internal bool IsLoneUpkeep { get; set; }
         internal List<RuleEffect> RuleEffects { get; } = new List<RuleEffect>();
         internal List<PlayPermission> PlayPermissions { get; } = new List<PlayPermission>();
 
@@ -280,6 +286,13 @@ namespace Commander.Core.State
             CardId = card.InstanceId;
             CardZoneChanges = card.ZoneChangeCount;
             IsUntilSourceLeaves = isUntilSourceLeaves;
+        }
+
+        /// <summary>For a permanent that is about to enter, with the zone changes that it will have by then.</summary>
+        public LinkedExile(int sourceId, int sourceZoneChanges, CardInstance card)
+        {
+            (SourceId, SourceZoneChanges) = (sourceId, sourceZoneChanges);
+            (CardId, CardZoneChanges) = (card.InstanceId, card.ZoneChangeCount);
         }
 
         public int SourceId { get; }

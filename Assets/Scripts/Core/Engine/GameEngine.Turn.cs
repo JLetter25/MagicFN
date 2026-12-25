@@ -112,6 +112,7 @@ namespace Commander.Core.Engine
             State.LastActivePlayerId = before;
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;
+            (State.MoreUpkeeps, State.IsLoneUpkeep) = (0, false);
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(d => d.IsUntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
@@ -204,6 +205,13 @@ namespace Commander.Core.Engine
                 case TurnStep.DeclareBlockers when !NeedsFirstStrikeStep():
                     EnterStep(TurnStep.CombatDamage);
                     break;
+                case TurnStep.Upkeep when State.MoreUpkeeps > 0:
+                    State.MoreUpkeeps--;
+                    EnterStep(TurnStep.Upkeep);
+                    break;
+                case TurnStep.Upkeep when State.IsLoneUpkeep:
+                    EnterNextPhase(TurnStep.PrecombatMain);
+                    break;
                 // The end of an additional beginning phase. The turn does not go back to its first main phase.
                 case TurnStep.Draw when State.StepAfterExtraPhases != null:
                     EnterNextPhase(TurnStep.PrecombatMain);
@@ -231,6 +239,8 @@ namespace Commander.Core.Engine
         /// <summary>Extra phases come before the one that would normally be next, and then the turn goes on there.</summary>
         private void EnterNextPhase(TurnStep normal)
         {
+            // Other effects add whole beginning phases, which begin with the untap step.
+            State.IsLoneUpkeep = State.ExtraPhases.Count > 0 && State.ExtraPhases[0] == TurnStep.Upkeep;
             if (State.ExtraPhases.Count > 0)
             {
                 State.StepAfterExtraPhases = State.StepAfterExtraPhases ?? normal;

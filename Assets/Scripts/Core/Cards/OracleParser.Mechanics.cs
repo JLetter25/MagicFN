@@ -238,6 +238,22 @@ namespace Commander.Core.Cards
         private static readonly Regex Gift = new Regex(@"^Gift (?<what>an? .+?)(?: \([^\n]*\))?$", Options | RegexOptions.Multiline);
         private static readonly Regex Promised = new Regex(@"If the gift (?<how>was|wasn't) promised, (?<instead>instead )?(?<text>[^.]+(?:\.""?|(?= instead)))(?<late> instead\.)?", Options);
 
+        /// <summary>A permanent with a gift gives it when it enters (702.174b).</summary>
+        private bool TryGiftOfPermanent(string line)
+        {
+            var gift = Gift.Match(line);
+            if (_isSpell || !gift.Success) return false;
+            var what = gift.Groups["what"].Value;
+            var present = ParsePresent(this, what);
+            if (present == null) return false;
+            _behavior.CastingOptions.Add(new CastingOption("Gift " + what));
+            AddTrigger(line, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new GiveGift(present), Condition.CastWith("Gift " + what));
+            return true;
+        }
+
+        private static Effect ParsePresent(OracleParser parser, string what) => parser.ParsePredicate(PlayerSet.Deciding, what == "a card" ? "draw a card" : what == "an extra turn" ? "take an extra turn after this one"
+            : what == "an Octopus" ? "create an 8/8 blue Octopus creature token" : $"create {what}{(what.Contains("Fish") ? "" : " token")}".Replace("a tapped Fish", "a tapped 1/1 blue Fish creature token"));
+
         /// <summary>
         /// A spell with a gift is read twice, once with the promise and once without it, because the promise can change its
         /// targets.
@@ -264,8 +280,7 @@ namespace Commander.Core.Cards
             var (without, with) = (Parse(name, manaCost, typeLine, Rewrite(false)), Parse(name, manaCost, typeLine, Rewrite(true)));
             var receiver = new OracleParser(name, manaCost, typeLine);
             var what = gift.Groups["what"].Value;
-            var present = receiver.ParsePredicate(PlayerSet.Deciding, what == "a card" ? "draw a card" : what == "an extra turn" ? "take an extra turn after this one" : $"create {what}{(what.Contains("Fish") ? "" : " token")}"
-                .Replace("a tapped Fish", "a tapped 1/1 blue Fish creature token"));
+            var present = ParsePresent(receiver, what);
             if (present == null || without.UnimplementedLines.Count + with.UnimplementedLines.Count > 0 || without.Spell == null || with.Spell == null || with.Spell.MinimumModes != with.Spell.Modes.Count) return null;
             var modes = new[] { new Mode($"Gift {what}", new GiveGift(present)) }.Concat(with.Spell.Modes).ToArray();
             without.CastingOptions.Add(new CastingOption("Gift " + what) { Ability = new SpellAbility(with.Spell.Text, modes) { MinimumModes = modes.Length, MaximumModes = modes.Length } });

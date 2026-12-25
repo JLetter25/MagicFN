@@ -119,7 +119,8 @@ namespace Commander.Core.Cards
 
         private Func<ManaPurpose, bool> ParseSpellPurpose(string text)
         {
-            // Whose spell it is, is not known here.
+            // Only the card knows whose it is and who is casting it.
+            if (Regex.IsMatch(text, "^spells you don't own$", Options)) return p => p.SpellCard != null && p.SpellCard.OwnerId != p.SpellCard.ControllerId;
             if (text.Contains("don't own")) return null;
             ZoneType? from = null;
             var where = Regex.Match(text, "^(?<rest>.+?spells?) from (?<zone>exile|your graveyard|(?<other>anywhere other than your hand))$", Options);
@@ -159,6 +160,7 @@ namespace Commander.Core.Cards
         private Func<ManaPurpose, bool> ParseAbilityPurpose(string text)
         {
             if (Regex.IsMatch(text, "^(?:an ability|abilities)$", Options)) return p => p.AbilitySource != null;
+            if (Regex.IsMatch(text, "^(?:an equip ability|equip abilities)$", Options)) return p => p.IsAbilityOf("Equipment");
             var match = Regex.Match(text, "^(?:an ability|abilities) of (?:an? )?(?<source>.+?)(?: sources?)?$", Options);
             if (!match.Success) return null;
             var types = Regex.Split(match.Groups["source"].Value, ",? or |, ").Select(t => ParseType(t) ?? ParseType(Regex.Replace(t, "s$", ""))).ToList();

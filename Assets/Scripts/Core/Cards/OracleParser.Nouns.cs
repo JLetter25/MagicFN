@@ -851,7 +851,7 @@ namespace Commander.Core.Cards
             return any.Count == 1 ? any[0] : new Condition(text, c => any.Any(a => a.IsMet(c)));
         }
 
-        private static readonly string[] CardTypes = { "Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery" };
+        internal static readonly string[] CardTypes = { "Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery" };
 
         /// <summary>Conditions that compare something that is counted with a number.</summary>
         private Condition ParseCountCondition(string text)

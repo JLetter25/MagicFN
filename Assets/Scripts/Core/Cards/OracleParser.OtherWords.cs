@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private static readonly Regex ExilesMarked = new Regex(@"^exile (?<what>it|that card|~|target [^,.]+?) with (?<n>an?|two|three|four) (?<type>[a-z]+) counters? on it$", Options);
         private static readonly Regex MovesOne = new Regex(@"^move (?:a|one) (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counter from (?<from>~|(?:another )?target .+?) (?:on)?to (?<to>~|that creature|(?:a second |another )?target .+)$", Options);
         private static readonly Regex MayPutOnOwn = new Regex(@"^(?<who>each player|each opponent) may put (?<n>an?|two|three) (?<type>[+-]1/[+-]1|[a-z]+) counters? on an? (?<what>[a-z ]+?) they control$", Options);
-        private static readonly Regex PutsExiled = new Regex(@"^(?<may>you may )?put an? (?<what>(?:[a-z]+ )?card) exiled with ~ (?<where>onto the battlefield under your control|into its owner's (?:graveyard|hand))$", Options);
+        private static readonly Regex PutsExiled = new Regex(@"^(?<may>you may )?put an? (?<what>(?:[a-z]+ )?card) exiled with ~ (?<where>onto the battlefield under your control(?<attacks> tapped and attacking)?|into its owner's (?:graveyard|hand))$", Options);
         private static readonly Regex PutsAllExiled = new Regex(@"^(?<rest>put each .+? onto the battlefield under your control) with an? (?<type>[^ ]+) counter on it$", Options);
         private static readonly Regex AnyGraveyards = new Regex(@"^until end of turn, you may cast (?<what>[a-z ]+ spells) from any graveyard$", Options);
 
@@ -389,7 +389,9 @@ namespace Commander.Core.Cards
                 var zone = where.StartsWith("onto", StringComparison.OrdinalIgnoreCase) ? ZoneType.Battlefield : where.EndsWith("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Graveyard;
                 var isOptional = match.Groups["may"].Success;
                 _scope.Mention(CardSet.Selected);
-                return new Script(c => OtherScripts.TakeExiledWith(c, noun.Filter, zone, isOptional));
+                var attacks = match.Groups["attacks"].Success;
+                var take = new Script(c => OtherScripts.TakeExiledWith(c, noun.Filter, zone, isOptional, attacks));
+                return attacks ? new Sequence(take, new JoinAttack(CardSet.Selected)) : (Effect)take;
             }
             match = PutsAllExiled.Match(text);
             if (match.Success)

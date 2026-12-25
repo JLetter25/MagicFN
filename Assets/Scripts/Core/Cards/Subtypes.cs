@@ -47,8 +47,13 @@ namespace Commander.Core.Cards
 
         internal static readonly string[] NonbasicLandTypes = LandTypes.Except(BasicLandTypes).ToArray();
 
+        /// <summary>Those that cards mention as a type. "Will" is missing because it is also a word.</summary>
+        private static readonly string[] PlaneswalkerTypes = (
+            "Ajani Aminatou Ashiok Bolas Chandra Daretti Davriel Domri Elspeth Garruk Gideon Jace Jaya Kaito Karn Kaya Koth Liliana Nahiri Narset Nissa Oko Ral Rowan Saheeli Sarkhan " +
+            "Sorin Tamiyo Teferi Tezzeret Tibalt Tyvar Ugin Vivien Vraska Wrenn").Split(' ');
+
         private static readonly HashSet<string> Creatures = new HashSet<string>(CreatureTypes);
-        private static readonly HashSet<string> All = new HashSet<string>(CreatureTypes.Concat(Others));
+        private static readonly HashSet<string> All = new HashSet<string>(CreatureTypes.Concat(Others).Concat(PlaneswalkerTypes));
 
         private static readonly string[] IrregularPlurals =
         {

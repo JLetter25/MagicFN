@@ -192,11 +192,20 @@ namespace Commander.Core.State
         }
 
         /// <summary>For "has all activated abilities of ...". Mana abilities are activated abilities, too.</summary>
-        internal void AddActivated(Characteristics other, bool onlyLoyalty)
+        internal void AddActivated(Characteristics other, bool onlyLoyalty, bool onceEach = false)
         {
-            _activated.AddRange(other._activated.Where(a => !a.IsByRules && (!onlyLoyalty || a.IsLoyalty)).ToList());
-            if (!onlyLoyalty) _manaOptions.AddRange(other._manaOptions.ToList());
+            var added = other._activated.Where(a => !a.IsByRules && (!onlyLoyalty || a.IsLoyalty)).ToList();
+            _activated.AddRange(added);
+            if (onceEach) _onceEach.UnionWith(added);
+            if (onlyLoyalty) return;
+            // The number keeps two abilities apart that say the same.
+            var before = _manaOptions.Count;
+            _manaOptions.AddRange(other._manaOptions.Select((o, i) => onceEach && o.OnceFor == null ? o.OnlyOnce($"mana ability {before + i + 1}") : o).ToList());
         }
+
+        /// <summary>Abilities that say nothing of a limit themselves, but were given with "only once each turn".</summary>
+        internal bool IsOnceEachTurn(ActivatedAbility ability) => ability.IsOncePerTurn || _onceEach.Contains(ability);
+        private readonly HashSet<ActivatedAbility> _onceEach = new HashSet<ActivatedAbility>();
 
         internal void RemoveAbilities()
         {

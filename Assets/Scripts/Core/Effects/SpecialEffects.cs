@@ -89,20 +89,23 @@ namespace Commander.Core.Effects
     internal sealed class WhenYouDo : SimpleEffect
     {
         private readonly string _text;
-        private readonly Mode _mode;
+        private readonly Mode[] _modes;
 
-        public WhenYouDo(string text, Mode mode)
+        public WhenYouDo(string text, params Mode[] modes)
         {
             _text = text;
-            _mode = mode;
+            _modes = modes;
         }
+
+        /// <summary>For "when you do, choose two".</summary>
+        public (int Minimum, int Maximum) Number { get; set; } = (1, 1);
 
         protected override void Apply(EffectContext context)
         {
             // What "it" and "that much" were stays known, but the targets are chosen now.
             context.Game.AddReflexiveTrigger(new DelayedTrigger
             {
-                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), new TriggerCondition(TriggerType.EndStep), _mode),
+                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), new TriggerCondition(TriggerType.EndStep), _modes) { MinimumModes = Number.Minimum, MaximumModes = Number.Maximum },
                 Source = context.Source,
                 SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
                 ControllerId = context.ControllerId,

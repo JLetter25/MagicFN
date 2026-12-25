@@ -306,7 +306,7 @@ namespace Commander.Core.Cards
             return HasAnyCounters.IsMatch(text) ? new Condition(text, c => c.Source.Counters.Any(n => n.Value > 0)) : null;
         }
 
-        private static readonly Regex DiedThisTurn = new Regex(@"^(?<rest>.+ graveyard) that was put there from the battlefield this turn$", Options);
+        private static readonly Regex DiedThisTurn = new Regex(@"^(?<rest>.+ graveyard) that (?:was|were) put there from the battlefield this turn$", Options);
 
         private static bool AddCostQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {

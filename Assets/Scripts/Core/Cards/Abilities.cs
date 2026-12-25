@@ -449,6 +449,15 @@ namespace Commander.Core.Cards
         /// <summary>For "if a card would be put into a graveyard": tokens are no cards, so they still die.</summary>
         internal bool OnlyCards { get; set; }
 
+        /// <summary>For amounts that belong to the card it happens to: "for each mana from a Treasure spent to cast it".</summary>
+        internal Func<CardInstance, int> AmountFor { get; set; }
+
+        /// <summary>For "instead exile it and you gain 2 life".</summary>
+        internal int AlsoGainsLife { get; set; }
+
+        /// <summary>For "exile it instead. When you do, ...".</summary>
+        internal TriggeredAbility WhenDone { get; set; }
+
         // For tokens.
         public string OnlyTokenName { get; internal set; }
         public bool OnlyCreatureTokens { get; internal set; }
@@ -546,6 +555,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For "has all activated abilities of ...": the cards that have them. It is looked up when the abilities are worked out.</summary>
         internal Func<EffectContext, IEnumerable<CardInstance>> ActivatedOf { get; set; }
+
+        /// <summary>For "you may activate each of those abilities only once each turn".</summary>
+        internal bool OnceEachOf { get; set; }
+
+        /// <summary>For "has flying as long as a card exiled with it has flying. The same is true for ...": looked up when the abilities are worked out.</summary>
+        internal Func<EffectContext, IEnumerable<string>> KeywordsOf { get; set; }
 
         /// <summary>For "has all loyalty abilities of ...".</summary>
         internal bool OnlyLoyaltyOf { get; set; }

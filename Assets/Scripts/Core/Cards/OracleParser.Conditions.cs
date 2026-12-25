@@ -12,7 +12,7 @@ namespace Commander.Core.Cards
     internal sealed partial class OracleParser
     {
         private static readonly Regex CountersOnIt = new Regex(@"^(?<what>it|~|that creature|that permanent) (?:has|had) (?:(?<fewer>fewer than )?(?<n>[a-z]+|\d+)(?<limit> or more| or fewer)?|an?|(?<no>no)) (?:(?<type>[+-]\d/[+-]\d|[a-z]+) )?counters? on (?:it|them)$", Options);
-        private static readonly Regex ManaPaid = new Regex(@"^(?:at least (?<least>[a-z]+)|(?<more>[a-z]+) or more|(?<symbols>(?:\{[WUBRGC]\})+)) (?:mana )?(?:was|were) spent to cast (?:it|~|this spell|them)$", Options);
+        private static readonly Regex ManaPaid = new Regex(@"^(?:at least (?<least>[a-z]+)|(?<more>[a-z]+) or more|(?<symbols>(?:\{[WUBRGC]\})+)) (?:mana )?(?:was|were) spent to cast (?:it|~|this spell|that spell|them)$", Options);
         private static readonly Regex PlayerHas = new Regex(@"^(?<who>that player|that opponent|defending player|they|each player|each opponent) (?:(?<controls>controls?) (?<what>.+)|(?:has|have) (?<has>.+))$", Options);
         private static readonly Regex NothingDone = new Regex(@"^you (?:didn't|haven't) (?<what>cast|gain|gained|lose|lost|draw|drawn|discard|discarded|sacrifice|sacrificed|create|created) (?<rest>.+ this turn)$", Options);
 
@@ -92,8 +92,10 @@ namespace Commander.Core.Cards
         {
             var lower = text.ToLowerInvariant();
             // A spell knows it itself, a permanent remembers it, and a trigger can be about another one.
-            var isAboutThis = _isSpell || _scope.It?.Text == CardSet.Source.Text || lower.Contains("~");
-            var isAboutThat = !isAboutThis && _scope.It?.Text == CardSet.TriggerCard.Text;
+            // "That spell" stays the one that set off the trigger, whatever "it" is by now.
+            var isThatSpell = !_isSpell && lower.EndsWith("that spell", StringComparison.Ordinal);
+            var isAboutThis = !isThatSpell && (_isSpell || _scope.It?.Text == CardSet.Source.Text || lower.Contains("~"));
+            var isAboutThat = !isAboutThis && (isThatSpell ? _scope.That : _scope.It)?.Text == CardSet.TriggerCard.Text;
             if (!isAboutThis && !isAboutThat) return null;
             CardSnapshot Find(EffectContext c) => isAboutThis ? c.Remember(c.Source) : c.Trigger?.Card == null ? null : c.Remember(c.Trigger.Card);
             StackItem Spell(EffectContext c) => isAboutThis ? (c.Item?.Kind == StackItemKind.Spell ? c.Item : null) : c.Trigger?.Item;

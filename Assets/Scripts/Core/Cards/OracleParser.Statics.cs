@@ -19,6 +19,11 @@ namespace Commander.Core.Cards
         /// </summary>
         private bool TryKeywordLine(string line, string original)
         {
+            if (TryCraft(line) || TryGiftOfPermanent(line))
+            {
+                _behavior.ImplementedLines.Add(original);
+                return true;
+            }
             if (Regex.IsMatch(line, @"^(?:Prototype [^.]+|Partner with [^.]+|Equip (?:\{[^}]+\})+\. .+)$", Options))
             {
                 if (!TryAddKeyword(line)) return false;

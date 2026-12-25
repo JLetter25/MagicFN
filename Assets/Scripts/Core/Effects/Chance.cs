@@ -19,17 +19,24 @@ namespace Commander.Core.Effects
             _lose = lose;
         }
 
+        /// <summary>For "that player flips a coin". What follows is still about the controller of the effect.</summary>
+        public PlayerSet Who { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var hasWon = Flip(context);
+            var hasWon = Flip(context, Who?.Find(context).FirstOrDefault());
             return (hasWon ? _win : _lose)?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
         }
 
-        internal static bool Flip(EffectContext context)
+        internal static bool Flip(EffectContext context, PlayerState player = null)
         {
-            var hasWon = context.State.Random.Next(2) == 0;
-            context.Game.Write($"{context.Controller.Name} flips a coin and {(hasWon ? "wins" : "loses")} the flip.");
-            context.Game.Report(new TriggerEvent(TriggerType.FlipsCoin) { PlayerId = context.ControllerId, Amount = hasWon ? 1 : 0 });
+            player = player ?? context.Controller;
+            // Each effect that adds a coin doubles them. All but one are ignored, and nobody would keep one that loses.
+            var coins = 1 << System.Math.Min(10, context.State.FindRules(RuleType.FlipsTwoCoins, player).Count());
+            var hasWon = false;
+            for (var i = 0; i < coins; i++) hasWon |= context.State.Random.Next(2) == 0;
+            context.Game.Write($"{player.Name} flips {(coins == 1 ? "a coin" : $"{coins} coins, ignores all but one,")} and {(hasWon ? "wins" : "loses")} the flip.");
+            context.Game.Report(new TriggerEvent(TriggerType.FlipsCoin) { PlayerId = player.PlayerId, Amount = hasWon ? 1 : 0 });
             return hasWon;
         }
     }

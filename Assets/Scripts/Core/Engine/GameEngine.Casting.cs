@@ -227,7 +227,7 @@ namespace Commander.Core.Engine
             }
             var item = PutOnStack(announcement, StackItemKind.Ability);
             item.ManaSpent = payment.Select(u => u.Type).ToList();
-            if (ability.IsLoyalty || ability.IsOncePerTurn) ActionRules.UseUp(card, ability);
+            if (ability.IsLoyalty || card.Effective.IsOnceEachTurn(ability)) ActionRules.UseUp(card, ability);
             var isPermanent = card.Zone == ZoneType.Battlefield;
             if (ability.IsExhaust) card.Exhaust(ability);
             PayCosts(announcement, item);
@@ -428,6 +428,11 @@ namespace Commander.Core.Engine
                     power += a.GetCrewPower(State.GetCard(ask.CardId.Value));
                 }
             }
+            foreach (var cost in a.Costs.Where(c => c.Craft != null))
+            {
+                foreach (var request in ChooseMaterials(a, cost.Craft, canCancel)) yield return request;
+                if (!a.HasMaterials) yield break;
+            }
             foreach (var cost in a.Costs.Where(c => c.TakesCountersFrom != null))
             {
                 for (var left = cost.TakesCounterX ? a.X : cost.TakesCounterCount; left > 0; left--)
@@ -576,7 +581,9 @@ namespace Commander.Core.Engine
                 if (cost.RemovesCounterType != null) ChangeCounters(a.Card, cost.RemovesCounterType, cost.RemovesCounterX ? -a.X : -cost.RemovesCounterCount);
                 if (cost.AddsCounterType != null) ((IGameEffects)this).AddCounters(a.Card.InstanceId, cost.AddsCounterType, cost.AddsCounterCount);
             }
+            _tapping = a;
             foreach (var card in CardsFor(CostKind.Tap)) SetTapped(card, true);
+            _tapping = null;
             foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
             foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.Blight));

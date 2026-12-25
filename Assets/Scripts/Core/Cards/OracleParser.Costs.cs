@@ -235,6 +235,11 @@ namespace Commander.Core.Cards
                     if (restriction != null || ParseType(never.Groups["type"].Value) is not string type) return false;
                     restriction = new ManaRestriction($"not to cast non{type.ToLowerInvariant()} spells", p => p.Spell == null || p.IsSpellOf(type)) { AllowsOtherCosts = true };
                 }
+                else if (Regex.IsMatch(sentence, @"^This mana can't be spent to pay generic mana costs\.$", Options))
+                {
+                    if (restriction != null) return false;
+                    restriction = new ManaRestriction("not for generic mana costs", _ => true) { AllowsOtherCosts = true, IsNotForGeneric = true };
+                }
                 else if (spent.Success)
                 {
                     if (restriction != null || (restriction = ParseWhenSpent(spent, sentence)) == null) return false;

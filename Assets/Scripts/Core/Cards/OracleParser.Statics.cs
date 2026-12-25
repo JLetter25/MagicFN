@@ -625,10 +625,11 @@ namespace Commander.Core.Cards
                 change.RemovesAbilities = match.Groups["all"].Success;
                 return SetSubject(match.Groups["who"].Value) ? ability : null;
             }
-            match = Regex.Match(text, @"^(?<who>[^,.]+?) (?:is|are) (?:an? )?(?<types>every basic land type|[A-Za-z ,\-]+?) in addition to (?:its|their) other (?:[a-z]+ )?types$", Options);
+            match = Regex.Match(text, @"^(?<who>[^,.]+?) (?:is|are) (?:an? )?(?<types>every (?:basic )?land type|[A-Za-z ,\-]+?) in addition to (?:its|their) other (?:[a-z]+ )?types$", Options);
             if (match.Success && !match.Groups["types"].Value.StartsWith("the chosen", StringComparison.OrdinalIgnoreCase) && !match.Groups["types"].Value.EndsWith("every creature type", StringComparison.OrdinalIgnoreCase))
             {
-                var types = match.Groups["types"].Value.StartsWith("every", StringComparison.OrdinalIgnoreCase) ? BasicLandTypes
+                var types = match.Groups["types"].Value.StartsWith("every", StringComparison.OrdinalIgnoreCase)
+                    ? match.Groups["types"].Value.Contains("basic") ? BasicLandTypes : Subtypes.LandTypes.ToArray()
                     : match.Groups["types"].Value.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Where(w => w != "and").Select(ParseType).ToArray();
                 // A new creature would need power and toughness, which this does not say.
                 if (types.Contains(null) || types.Contains("Creature")) return null;

@@ -200,7 +200,7 @@ namespace Commander.Core.Cards
                 if (UntapCount > 0) parts.Add($"untap {UntapCount} {Untap.Text}");
                 if (Blight > 0) parts.Add($"blight {Blight}");
                 if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
-                if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X" : TakesCounterCount.ToString())} {(TakesCounterType == null ? "" : TakesCounterType + " ")}counter(s) from {TakesCountersFrom.Text}");
+                if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {TakesCountersFrom.Text}");
                 if (ReturnsSource) parts.Add("return this to its owner's hand");
                 if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
                 if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");

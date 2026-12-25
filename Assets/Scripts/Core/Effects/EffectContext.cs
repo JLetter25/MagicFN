@@ -188,6 +188,9 @@ namespace Commander.Core.Effects
         /// </summary>
         internal CardInstance OtherThan { get; set; }
 
+        /// <summary>The one permanent that an effect is about to change, while it works out by how much.</summary>
+        internal CardInstance Receiver { get; set; }
+
         /// <summary>Whether the "if" of a triggered ability is true.</summary>
         internal bool Allows(TriggeredAbility ability)
         {
@@ -270,6 +273,7 @@ namespace Commander.Core.Effects
         /// <summary>For cards that a later part of the same effect asks about by name, such as "a land card exiled this way".</summary>
         private readonly Dictionary<string, List<int>> _named = new Dictionary<string, List<int>>();
         internal void RememberAs(string name, IEnumerable<int> cardIds) => _named[name] = cardIds.ToList();
+        internal IReadOnlyDictionary<string, List<int>> Named => _named.ToDictionary(n => n.Key, n => n.Value.ToList());
         internal IReadOnlyList<int> Recalled(string name) => _named.TryGetValue(name, out var ids) ? ids : new List<int>();
 
         /// <summary>The same for each player, for "each player discards their hand, then draws that many cards".</summary>

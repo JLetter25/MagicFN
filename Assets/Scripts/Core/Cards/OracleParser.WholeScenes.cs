@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSceneCondition(string text)
         {
-            if ((ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ParseGapCondition(text) ?? ParseLastCondition(text) ?? ParseLastTextCondition(text) ?? (_isSeldom ? ParseSeldomCondition(text) : null)) is Condition shared) return shared;
+            if ((ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ReadFrom(MoreMiddleConditions, text) ?? ParseGapCondition(text) ?? ParseLastCondition(text) ?? ParseLastTextCondition(text) ?? (_isSeldom ? ParseSeldomCondition(text) : null)) is Condition shared) return shared;
             if (SpentLess.IsMatch(text)) return new Condition(text, c => c.Trigger?.Card is CardInstance card && card.ManaSpent.Count < card.ManaValue);
             return null;
         }
@@ -253,7 +253,8 @@ namespace Commander.Core.Cards
             new Rule(@"Exile the top X cards of target opponent's library\. You may play lands and cast spells from among cards exiled this way without paying their mana costs\.", (p, m) =>
             {
                 var exile = p.ParseSentence("Exile the top X cards of target opponent's library");
-                return exile == null ? null : new Sequence(exile, new Script(c => SceneScripts.PlayAny(c, p._scope.It ?? CardSet.Selected)));
+                var cards = p._scope.It ?? CardSet.Selected;
+                return exile == null ? null : new Sequence(exile, new Script(c => SceneScripts.PlayAny(c, cards)));
             }),
             new Rule(@"Exile target spell\. It becomes plotted\.", (p, m) =>
             {

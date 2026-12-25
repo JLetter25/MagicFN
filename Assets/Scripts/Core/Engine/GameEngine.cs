@@ -215,7 +215,7 @@ namespace Commander.Core.Engine
                 if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
                 else if (State.Miracles.Count > 0) AskAboutMiracle();
                 else if (_process != null) ContinueProcess();
-                else if (State.CardsToReturn.Count > 0) ReturnNextExiledCards();
+                else if (HasCardsToReturn()) ReturnNextExiledCards();
                 else if (State.Step == TurnStep.Setup) AdvanceSetup();
                 else if (!State.HasTakenTurnBasedActions) TakeTurnBasedActions();
                 else if (State.Step == TurnStep.Untap) AdvanceStep();

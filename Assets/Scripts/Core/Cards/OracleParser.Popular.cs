@@ -401,6 +401,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var (n, filter) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), ParsePermanents(match.Groups["what"].Value));
+                if (filter != null) _scope.ThatMuch = new Amount("that many", c => c.State.Combat?.Attackers.Count(a => filter.Matches(c.State.GetCard(a.CardId), c)) ?? 0);
                 return filter == null ? null : One(new TriggerCondition(TriggerType.Attacks) { Player = Side.You, Fits = (_, c) => c.State.Combat?.Attackers.Count(a => filter.Matches(c.State.GetCard(a.CardId), c)) >= n });
             }
             if (Regex.IsMatch(text, "^you cast a spell from your hand$", Options))

@@ -268,6 +268,8 @@ namespace Commander.Core.Effects
         private readonly ZoneType _to;
         private readonly bool _isTapped;
 
+        public PlayerSet Who { get; set; } = PlayerSet.You;
+
         public SearchForAmount(CardFilter filter, Amount count, ZoneType to, bool isTapped)
         {
             _filter = filter;
@@ -277,7 +279,7 @@ namespace Commander.Core.Effects
         }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context) =>
-            new SearchLibrary(_filter, Enumerable.Repeat(_to, Math.Min(100, Math.Max(0, _count.Evaluate(context)))).ToArray()) { IsTapped = _isTapped }.Run(context);
+            new SearchLibrary(_filter, Enumerable.Repeat(_to, Math.Min(100, Math.Max(0, _count.Evaluate(context)))).ToArray()) { IsTapped = _isTapped, Who = Who }.Run(context);
     }
 
     /// <summary>"Each player loses half their life, rounded up": an amount that is different for every player.</summary>
@@ -401,7 +403,8 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            foreach (var creature in _cards.Recall(context))
+            var all = _cards.Recall(context).SelectMany(o => Enumerable.Repeat(o, 1 << Math.Min(4, context.State.FindRules(RuleType.ExploresAgain, context.State.GetPlayer(context.Remember(o).ControllerId)).Count()))).ToList();
+            foreach (var creature in all)
             {
                 var player = context.State.GetPlayer(context.Remember(creature).ControllerId);
                 var card = player.Library.FirstOrDefault();

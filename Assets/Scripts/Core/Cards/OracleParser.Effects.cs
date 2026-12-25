@@ -224,7 +224,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(_isSeldom ? SeldomPassages.Concat(SeldomStories) : Array.Empty<Rule>()))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(SeldomPassages).Concat(SeldomStories) : Array.Empty<Rule>()))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -312,7 +312,7 @@ namespace Commander.Core.Cards
         /// <summary>
         /// Targets are chosen before anything happens, so their number and limit cannot depend on what the effect itself does.
         /// </summary>
-        private bool IsKnownBeforeTargets(string what) => IsAboutEvent(what) ||
+        private bool IsKnownBeforeTargets(string what) => IsAboutEvent(what) || (!_isSpell && what.Equals("the number of nonland cards milled this way", StringComparison.OrdinalIgnoreCase)) ||
             Regex.IsMatch(what, "^(?:twice |half |one plus |\\w+ plus )?(?:the number of |your |~'s |the greatest |the amount of (?:life|mana) |the highest |the total )", Options) &&
             !Regex.IsMatch(what, @"this way|sacrificed|discarded|\b(?:that|those|its|it|them|target)\b", Options);
 
@@ -419,6 +419,7 @@ namespace Commander.Core.Cards
             if (match.Success && _scope.Factor == null && Try(() =>
             {
                 _scope.Factor = ParseCount(match.Groups["noun"].Value);
+                if (match.Groups["noun"].Value.StartsWith("other ", StringComparison.OrdinalIgnoreCase)) _scope.Factor = _scope.Factor?.OtherThanReceiver();
                 var rest = _scope.Factor == null ? null : ParseSimple(match.Groups["rest"].Value + match.Groups["tail"].Value);
                 var isUsed = _scope.UsesFactor;
                 _scope.Factor = null;
@@ -1039,6 +1040,8 @@ namespace Commander.Core.Cards
                     return Aim(new TargetSpec(to, new CardFilter(to) { AnyOf = new[] { "Creature", "Planeswalker" }, Side = Side.Opponent }) { Players = Side.Opponent });
                 case "any target":
                     return Aim(TargetSpec.AnyTarget);
+                case "any target that isn't a commander":
+                    return Aim(new TargetSpec(to, new CardFilter(to, "Creature", "Planeswalker", "Battle") { Where = (card, _) => !card.IsCommander }) { Players = Side.Any });
                 case "target player or planeswalker":
                     return Aim(new TargetSpec(to, new CardFilter(to, "Planeswalker")) { Players = Side.Any });
                 case "target opponent or planeswalker":

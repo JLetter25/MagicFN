@@ -59,7 +59,7 @@ namespace Commander.Core.Cards
         private static readonly string[] IrregularPlurals =
         {
             "Elves", "Elf", "Dwarves", "Dwarf", "Wolves", "Wolf", "Werewolves", "Werewolf", "Allies", "Ally", "Mercenaries", "Mercenary", "Harpies", "Harpy",
-            "Foxes", "Fox", "Oxen", "Ox", "Mice", "Mouse", "Sphinxes", "Sphinx", "Phoenixes", "Phoenix", "Octopuses", "Octopus", "Classes", "Class", "Armies", "Army", "Heroes", "Hero"
+            "Foxes", "Fox", "Oxen", "Ox", "Mice", "Mouse", "Sphinxes", "Sphinx", "Phoenixes", "Phoenix", "Octopuses", "Octopus", "Classes", "Class", "Armies", "Army", "Heroes", "Hero", "Fungi", "Fungus"
         };
 
         public static bool IsCreatureType(string type) => Creatures.Contains(type);

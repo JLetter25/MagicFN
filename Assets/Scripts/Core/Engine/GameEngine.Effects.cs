@@ -28,6 +28,12 @@ namespace Commander.Core.Engine
                 count = Math.Min(own, count);
                 if (count == 0) return;
             }
+            if (State.Step != TurnStep.Setup && count > 1 && State.FindRules(RuleType.SharesDraws, player).Select(r => (ActiveStatic?)r).FirstOrDefault() is ActiveStatic sharer)
+            {
+                WriteLog($"{sharer.Source.Name}: {State.GetPlayer(sharer.ControllerId).Name} and {player.Name} each draw a card instead.");
+                DrawCards(State.GetPlayer(sharer.ControllerId), 1, thieves);
+                count = 1;
+            }
             if (State.Step != TurnStep.Setup)
             {
                 var isFirst = IsFirstDrawInDrawStep(player);
@@ -105,7 +111,7 @@ namespace Commander.Core.Engine
                 AddTrigger(new TriggeredAbility("Madness", new TriggerCondition(TriggerType.Discards, TriggerSubject.Source), new Mode("Cast it for its madness cost, or put it into your graveyard.", new CastForMadness())),
                     card, new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId });
             }
-            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded });
+            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded, DoneBy = _resolving?.ControllerId });
         }
 
         private void SacrificeCards(IReadOnlyList<CardInstance> cards)
@@ -226,6 +232,7 @@ namespace Commander.Core.Engine
         private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
         {
             if (amount > 0 && CannotGetCounters(card, type)) return;
+            if (amount < 0 && State.FindRules(RuleType.KeepsCounters).Any(r => string.Equals(r.Ability.Rule.CounterType, type, StringComparison.OrdinalIgnoreCase) && r.Fits(r.Ability.Rule.Cards, card))) return;
             var before = card.GetCounters(type);
             card.AddCounters(type, amount);
             var after = card.GetCounters(type);
@@ -234,7 +241,8 @@ namespace Commander.Core.Engine
 
             if (after > before)
             {
-                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId });
+                var isByEvolve = _resolving?.Ability is TriggeredAbility { IsEvolve: true } && _resolving.SourceCardId == card.InstanceId;
+                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, IsByEvolve = isByEvolve });
             }
             else
             {
@@ -389,6 +397,7 @@ namespace Commander.Core.Engine
                 if (rule.HarmedPlayerId != null && rule.HarmedPlayerId != target.PlayerId) return false;
                 if (rule.HarmedSideOf != null && rule.HarmedSideOf != harmed.PlayerId) return false;
                 if (rule.HarmsEnchantedPlayer && (target.PlayerId == null || r.Source.AttachedToPlayerId != target.PlayerId)) return false;
+                if (rule.HarmsChosenPlayer && r.Source.ChosenPlayerId != harmed.PlayerId) return false;
                 if (rule.HarmedCards != null && (harmedCard == null ? !rule.IncludesPlayer : !r.Fits(rule.HarmedCards, harmedCard))) return false;
                 return r.Fits(rule.Cards, source);
             }).ToList();
@@ -748,10 +757,21 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
             CreateTokenCopies(State.GetPlayer(playerId), originals, count, isTapped, changes, created);
 
-        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves)
+        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
         {
             if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.
-            State.LinkedExiles.AddRange(FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves)));
+            State.LinkedExiles.AddRange(FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver }));
+        }
+
+        void IGameEffects.AttachToPlayer(int cardId, int playerId)
+        {
+            var card = State.GetCard(cardId);
+            var player = State.GetPlayer(playerId);
+            if (card.Zone != ZoneType.Battlefield || player.HasLost || player.IsProtectedFrom(card)) return;
+            card.AttachedToPlayerId = playerId;
+            card.Timestamp = State.NextId++;
+            State.Touch();
+            WriteLog($"{card.Name} is attached to {player.Name}.");
         }
 
         void IGameEffects.ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds)

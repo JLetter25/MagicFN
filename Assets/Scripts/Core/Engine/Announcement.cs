@@ -379,10 +379,10 @@ namespace Commander.Core.Engine
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
                 if (cost.Evidence > 0 && FindEvidence().Sum(c => c.ManaValue) < cost.Evidence) return "The cards in your graveyard do not have enough mana value.";
-                if (cost.SacrificesSource && Card.HasKeyword(Keyword.CannotBeSacrificed)) return $"{Card.Name} can't be sacrificed.";
-                if (!Player.CanPayLife(GetLife(cost, 0))) return "You do not have enough life.";
+                if (cost.SacrificesSource && (Card.HasKeyword(Keyword.CannotBeSacrificed) || (!IsOnlyPayment && ActionRules.IsBarredAsCost(State, Card)))) return $"{Card.Name} can't be sacrificed.";
+                if (!CanPayLife(GetLife(cost, 0))) return GetLife(cost, 0) > Player.Life ? "You do not have enough life." : "You cannot pay life now.";
                 if (cost.Energy > Player.GetCounters(CounterType.Energy)) return "You do not have enough energy.";
-                if (cost.Loyalty < 0 && !cost.IsLoyaltyX && Card.Loyalty < -cost.Loyalty) return $"{Card.Name} does not have enough loyalty.";
+                if (cost.Loyalty is int loyalty && !cost.IsLoyaltyX && Card.Loyalty + loyalty + ActionRules.FindMoreLoyalty(State, Player) < 0) return $"{Card.Name} does not have enough loyalty.";
                 if (cost.RemovesCounterType != null && Card.GetCounters(cost.RemovesCounterType) < cost.RemovesCounterCount)
                 {
                     return $"{Card.Name} does not have enough {cost.RemovesCounterType} counters.";
@@ -411,7 +411,8 @@ namespace Commander.Core.Engine
             bool HasValue(CardInstance card) => !cost.IsOfValueX || Context.IsXOpen || card.ManaValue == X;
             switch (kind)
             {
-                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && !(cost.HasDifferentNames && CostCards.Any(o => State.GetCard(o.CardId).Name == c.Name)) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) && cost.Sacrifice.Matches(c, Context));
+                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && !(cost.HasDifferentNames && CostCards.Any(o => State.GetCard(o.CardId).Name == c.Name)) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) &&
+                    (IsOnlyPayment || !ActionRules.IsBarredAsCost(State, c)) && cost.Sacrifice.Matches(c, Context));
                 case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && cost.Discard?.Matches(c, Context) != false);
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
@@ -512,14 +513,14 @@ namespace Commander.Core.Engine
         /// <summary>The largest X that can be paid.</summary>
         public int GetMaximumX()
         {
-            if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
+            if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty + ActionRules.FindMoreLoyalty(State, Player);
             var found = Option?.MaximumX is int most ? Math.Min(most, FindMaximumX()) : FindMaximumX();
             return Face?.Behavior.GreatestX is Func<GameState, int> limit ? Math.Min(found, limit(State)) : found;
         }
 
         private int FindMaximumX()
         {
-            var limits = Costs.Where(c => c.IsSacrificeX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Count()).Concat(Costs.Where(c => c.IsLifeX).Select(_ => Player.CanPayLife(1) ? Player.Life : 0)).ToList();
+            var limits = Costs.Where(c => c.IsSacrificeX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Count()).Concat(Costs.Where(c => c.IsLifeX).Select(_ => CanPayLife(1) ? Player.Life : 0)).ToList();
             limits.AddRange(Costs.Where(c => c.IsTapX).Select(c => GetCostOptions(c, CostKind.Tap).Count()));
             limits.AddRange(Costs.Where(c => c.IsDiscardX).Select(c => GetCostOptions(c, CostKind.Discard).Count()));
             limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
@@ -538,7 +539,10 @@ namespace Commander.Core.Engine
         public IEnumerable<int> GetPhyrexianChoices(int x) => Mana == null
             ? Enumerable.Empty<int>()
             : Enumerable.Range(0, Mana.PhyrexianCount + 1).Where(count =>
-                Player.CanPayLife(Costs.Sum(c => GetLife(c, x)) + count * ManaCost.LifePerPhyrexianSymbol) && CanPayMana(GetTerms(x, count)));
+                CanPayLife(Costs.Sum(c => GetLife(c, x)) + count * ManaCost.LifePerPhyrexianSymbol) && CanPayMana(GetTerms(x, count)));
+
+        /// <summary>Some cards forbid it for spells and abilities, but not for what is paid while something resolves.</summary>
+        private bool CanPayLife(int amount) => amount <= 0 || (Player.CanPayLife(amount) && (IsOnlyPayment || !State.FindRules(RuleType.CannotPayWith).Any()));
 
         private bool CanPayMana(PaymentTerms terms) => Mana.TryPay(Player.ManaPool, terms, out _) || ((TapsForMana || FindHelpers().Count > 0) && FindTaps(terms) != null);
 
@@ -565,13 +569,25 @@ namespace Commander.Core.Engine
         public IReadOnlyList<ManaUnit> FindPayment() =>
             Mana != null && Mana.TryPay(Player.ManaPool, GetTerms(X, PhyrexianPaidWithLife), out var payment) ? payment : null;
 
+        /// <summary>"Each spell that would cost less than three mana to cast costs three mana to cast": what is missing is generic mana.</summary>
+        private int FindExtraGeneric(int x, int phyrexianPaidWithLife)
+        {
+            if (Mana == null) return ExtraGeneric;
+            var extra = FindExtra(x);
+            if (Face == null || IsOnlyPayment) return extra;
+            var least = State.FindRules(RuleType.LeastSpellCost, Player).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(0).Max();
+            var generic = Mana.Generic + x * Mana.XCount + extra;
+            var missing = least - (Mana.ManaValue - Mana.Generic - phyrexianPaidWithLife + Math.Max(0, generic));
+            return missing <= 0 ? extra : extra + missing + Math.Max(0, -generic);
+        }
+
         private PaymentTerms GetTerms(int x, int phyrexianPaidWithLife) => new PaymentTerms
         {
             X = x,
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
-            ExtraGeneric = FindExtra(x),
+            ExtraGeneric = FindExtraGeneric(x, phyrexianPaidWithLife),
             OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (ManaType?)null,
-            Purpose = IsOnlyPayment ? null : Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)
+            Purpose = IsOnlyPayment ? null : (Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)).With(Mana?.XCount > 0)
         };
 
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>
@@ -598,7 +614,7 @@ namespace Commander.Core.Engine
             var always = changes.Where(s => s.Ability.CostChange.IfTarget == null && !s.Ability.CostChange.IsForEachTarget).Select(s =>
             {
                 var (change, context) = (s.Ability.CostChange, new EffectContext(State, s.Source, s.ControllerId));
-                return (Change: change, Times: change.TimesFor?.Invoke(context, Card) ?? change.Times?.Evaluate(context) ?? 1);
+                return (Change: change, Times: change.TimesFor?.Invoke(context, Card) ?? change.TimesForCaster?.Invoke(Player) ?? change.Times?.Evaluate(context) ?? 1);
             }).ToList();
 
             foreach (var (change, times) in always.Where(c => c.Change.More != null))

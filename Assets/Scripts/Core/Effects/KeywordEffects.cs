@@ -19,6 +19,8 @@ namespace Commander.Core.Effects
         private readonly Amount _maximum;
         private readonly bool _isDiscover;
 
+        public PlayerSet Who { get; set; } = PlayerSet.You;
+
         /// <param name="maximum">The highest mana value that is found.</param>
         /// <param name="isDiscover">Whether the card goes to the hand when it is not cast.</param>
         public DigForSpell(Amount maximum, bool isDiscover)
@@ -30,11 +32,12 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var maximum = _maximum.Evaluate(context);
-            var library = context.Controller.Library.ToList();
+            if (!(Who.Find(context).FirstOrDefault() is PlayerState player)) yield break;
+            var library = player.Library.ToList();
             var index = library.FindIndex(c => !c.Face.IsLand && c.ManaValue <= maximum);
             var cards = index < 0 ? library : library.Take(index + 1).ToList();
             if (cards.Count == 0) yield break;
-            context.Game.Write($"{context.Controller.Name} exiles {string.Join(", ", cards.Select(c => c.Name))}.");
+            context.Game.Write($"{player.Name} exiles {string.Join(", ", cards.Select(c => c.Name))}.");
             context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
             var exiled = cards.Where(c => c.Zone == ZoneType.Exile).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             var found = index < 0 ? null : cards[index];
@@ -42,7 +45,7 @@ namespace Commander.Core.Effects
             if (found?.Zone == ZoneType.Exile)
             {
                 context.Selected.Add(found.InstanceId);
-                foreach (var request in new CastNow(CardSet.Selected) { MaximumManaValue = maximum }.Run(context)) yield return request;
+                foreach (var request in new CastNow(CardSet.Selected) { MaximumManaValue = maximum, Who = Who }.Run(context)) yield return request;
                 if (_isDiscover && exiled.Any(e => e.Card == found && e.Count == found.ZoneChangeCount)) context.Game.MoveCard(found.InstanceId, ZoneType.Hand);
             }
             var rest = exiled.Where(e => e.Card.Zone == ZoneType.Exile && e.Card.ZoneChangeCount == e.Count).Select(e => e.Card.InstanceId).ToList();

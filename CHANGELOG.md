@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,765, and of the first 10,500
+  it is 9,737. Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
+  many planeswalkers and Backgrounds. Each one has a test from its official text and rulings.
+- **Cards that worked before, but not quite right,** are corrected with them:
+  - Clackbridge Troll and Desecration Demon ask every opponent, and not only until one of them sacrifices a creature.
+  - Frost Titan, Diffusion Sliver and Minthara ask whoever controls the spell or the permanent to pay, and not always the same player.
+  - Sigil of Valor counts only your other creatures.
+  - A planeswalker that phased out can be used again when it comes back.
+- **23 more words on cards are explained** beside the card, such as split second, ninjutsu, foretell, explore, amass and investigate.
 - **Finished cards ranked 2,001 to 3,500 were compared with their official rulings,** and what did not match is fixed:
   - Cloud, Ex-SOLDIER and Amy Rose attach their Equipment, and Sanctuary Warden draws its card. Before, these abilities did nothing.
   - Oko makes an artifact a creature that is no artifact any more.

@@ -64,6 +64,15 @@ namespace Commander.Table3D
 
         /// <summary>For each part of a turn in which nothing happens.</summary>
         public float Part { get; set; } = 0.3f;
+
+        /// <summary>How long you may think in one turn, or 0 for no limit. The time runs only while the game waits for you.</summary>
+        public float Turn { get; set; }
+
+        /// <summary>How often per game you get more time when it has run out.</summary>
+        public int TimeOuts { get; set; }
+
+        /// <summary>How much more that is.</summary>
+        public float TimeOut { get; set; } = 30;
     }
 
     /// <summary>The parts of a turn as players think of them.</summary>
@@ -99,6 +108,14 @@ namespace Commander.Table3D
         /// <summary>The turn that you have ended before its last part, or 0.</summary>
         private int _endedTurn;
 
+        // The turn whose time is counted, what is left of it, and the last turn in which it ran out.
+        private readonly BasicBot _standIn = new BasicBot(You);
+        private int _timedTurn = -1;
+        private float _turnTimeLeft;
+        private int _timedOutTurn = -1;
+
+        private readonly SoundCues _sounds = new SoundCues();
+
         // What there was to see before the last action.
         private float _lookTime;
         private int? _seenStackItem;
@@ -112,10 +129,12 @@ namespace Commander.Table3D
         {
             _engine = engine;
             _pace = pace ?? new TablePace();
+            TimeOutsLeft = _pace.TimeOuts;
             _bots = State.Players.Where(p => p.PlayerId != You).ToDictionary(p => p.PlayerId, p => new BasicBot(p.PlayerId));
             _engine.EventRaised += e =>
             {
                 if (e is LoopGuardTripped stop) _loopStop = stop.Diagnostics;
+                _sounds.Listen(e, State);
             };
             if (State.Decision == DecisionType.None && !State.IsGameOver) _engine.Start();
             PlanNext();
@@ -176,15 +195,43 @@ namespace Commander.Table3D
         /// <summary>True while your cards can answer something, whether the time is running or stopped.</summary>
         public bool IsResponding => _isResponse;
 
+        /// <summary>The seconds you have left in this turn, or null without a limit. It only goes down while the game waits for you.</summary>
+        public float? TurnTimeLeft => _pace.Turn > 0 && !IsOver ? Math.Max(0, _turnTimeLeft) : (float?)null;
+
+        /// <summary>How often you still get more time when it has run out.</summary>
+        public int TimeOutsLeft { get; private set; }
+
+        /// <summary>What there is to hear since the last time this was asked.</summary>
+        public IReadOnlyList<SoundType> TakeSounds() => _sounds.Take();
+
         /// <summary>Lets time pass.</summary>
         /// <returns>True when something happened.</returns>
         public bool Tick(float seconds)
         {
-            if (_next == null || _isHeld) return false;
+            if (IsWaitingForYou) return UseTurnTime(seconds);
+            if (_next == null) return false;
             _wait -= seconds;
             if (_wait > 0) return false;
             // What cannot be seen happens at once. A held response starts a new wait, so it ends this as well.
             for (var i = 0; i < MaximumActionsPerTick && _next != null && _wait <= 0; i++) DoNext();
+            return true;
+        }
+
+        private bool UseTurnTime(float seconds)
+        {
+            if (TurnTimeLeft == null) return false;
+            _turnTimeLeft -= seconds;
+            if (_turnTimeLeft > 0) return false;
+            if (TimeOutsLeft > 0)
+            {
+                TimeOutsLeft--;
+                _turnTimeLeft = _pace.TimeOut;
+                return true;
+            }
+            // The rest of this turn goes on without you. Attacks and blocks that you have picked still count.
+            _timedOutTurn = State.TurnNumber;
+            var isFighting = State.Decision == DecisionType.DeclareAttackers || State.Decision == DecisionType.DeclareBlockers;
+            if (!isFighting || _combatPicks.Count == 0 || !MainButton.Press().IsAccepted) PlanNext();
             return true;
         }
 
@@ -209,6 +256,11 @@ namespace Commander.Table3D
             _isResponse = _isHeld = false;
             var look = GetTimeToLook();
             if (IsOver) return;
+            if (_timedTurn != State.TurnNumber)
+            {
+                _timedTurn = State.TurnNumber;
+                _turnTimeLeft = _pace.Turn;
+            }
 
             var delay = 0f;
             if (State.DecisionPlayerId == You)
@@ -231,6 +283,7 @@ namespace Commander.Table3D
         /// <summary>What you would not want to be asked about, or null when it is up to you. Also decides whether you can respond.</summary>
         private GameAction FindAutomaticAction()
         {
+            if (_timedOutTurn == State.TurnNumber) return FindHurriedAction();
             var isEnding = _endedTurn == State.TurnNumber;
             if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? GetSmallestAttack() : null;
             if (State.Decision != DecisionType.Priority) return null;
@@ -259,6 +312,19 @@ namespace Commander.Table3D
             var isMoment = State.Step == TurnStep.EndStep || (isAttacked && (State.Step == TurnStep.DeclareAttackers || State.Step == TurnStep.DeclareBlockers));
             _isResponse = isMoment && CanPlaySomething;
             return pass;
+        }
+
+        /// <summary>What happens when your time has run out: as little as possible, and a sensible answer to every question.</summary>
+        private GameAction FindHurriedAction()
+        {
+            switch (State.Decision)
+            {
+                case DecisionType.Priority: return new PassPriority(You);
+                case DecisionType.DeclareAttackers: return GetSmallestAttack();
+                case DecisionType.DeclareBlockers: return new DeclareBlockers(You);
+                case DecisionType.Choice when State.PendingChoice.Type == ChoiceType.Mulligan: return new ResolveChoice(You, State.PendingChoice.Id, 0);
+                default: return _standIn.Choose(State);
+            }
         }
 
         private static bool IsVisible(GameAction action)
@@ -491,6 +557,7 @@ namespace Commander.Table3D
             var isVisible = IsVisible(action);
             var result = _engine.SubmitAction(action);
             if (!result.IsAccepted) return result;
+            _sounds.FinishAction();
             if (isVisible) _lookTime = action.PlayerId == You ? _pace.LookAtOwn : action is PlayLand ? 0 : _pace.Look;
             PlanNext();
             return result;

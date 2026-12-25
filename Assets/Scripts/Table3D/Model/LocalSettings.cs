@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Commander.Table3D
+{
+    /// <summary>What only concerns this computer: the picture and the sound. Volumes go from 0 to 100.</summary>
+    public sealed class LocalSettings
+    {
+        public const int SlowestFrameRate = 30;
+        public const int FastestFrameRate = 240;
+
+        private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
+        private int _frameRate = 60;
+        private int _volume = 80;
+        private int _musicVolume = 30;
+        private int _effectsVolume = 80;
+
+        /// <summary>In pixels. 0 leaves the size of the window as it is.</summary>
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+        public bool IsFullscreen { get; set; } = true;
+
+        /// <summary>The most pictures per second.</summary>
+        public int FrameRate { get => _frameRate; set => _frameRate = Math.Max(SlowestFrameRate, Math.Min(FastestFrameRate, value)); }
+
+        /// <summary>Of everything.</summary>
+        public int Volume { get => _volume; set => _volume = Percent(value); }
+        public int MusicVolume { get => _musicVolume; set => _musicVolume = Percent(value); }
+        public int EffectsVolume { get => _effectsVolume; set => _effectsVolume = Percent(value); }
+
+        /// <summary>From 0 to 1, for the speakers.</summary>
+        public float MusicLoudness => Volume * MusicVolume / 10000f;
+
+        /// <summary>From 0 to 1, and 0 for a sound that is turned off.</summary>
+        public float GetLoudness(SoundType type) => IsOn(type) ? Volume * EffectsVolume / 10000f : 0;
+
+        public bool IsOn(SoundType type) => !_silent.Contains(type);
+
+        public void Turn(SoundType type, bool isOn)
+        {
+            if (isOn) _silent.Remove(type);
+            else _silent.Add(type);
+        }
+
+        public void SetResolution(int width, int height)
+        {
+            var isSize = width > 0 && height > 0;
+            Width = isSize ? width : 0;
+            Height = isSize ? height : 0;
+        }
+
+        public string ToText()
+        {
+            var text = new SettingsText();
+            text.Set("width", Width);
+            text.Set("height", Height);
+            text.Set("fullscreen", IsFullscreen);
+            text.Set("frame-rate", FrameRate);
+            text.Set("volume", Volume);
+            text.Set("music", MusicVolume);
+            text.Set("effects", EffectsVolume);
+            text.Set("silent", _silent.Select(s => s.ToString()));
+            return text.ToString();
+        }
+
+        public static LocalSettings FromText(string saved)
+        {
+            var text = new SettingsText(saved);
+            var settings = new LocalSettings();
+            settings.SetResolution(text.Get("width", 0), text.Get("height", 0));
+            settings.IsFullscreen = text.Get("fullscreen", settings.IsFullscreen);
+            settings.FrameRate = text.Get("frame-rate", settings.FrameRate);
+            settings.Volume = text.Get("volume", settings.Volume);
+            settings.MusicVolume = text.Get("music", settings.MusicVolume);
+            settings.EffectsVolume = text.Get("effects", settings.EffectsVolume);
+            foreach (var name in text.GetLines("silent"))
+            {
+                if (Enum.TryParse(name, out SoundType type)) settings.Turn(type, false);
+            }
+            return settings;
+        }
+
+        private static int Percent(int value) => Math.Max(0, Math.Min(100, value));
+    }
+}

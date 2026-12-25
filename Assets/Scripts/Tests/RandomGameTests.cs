@@ -199,8 +199,8 @@ namespace Commander.Tests
             if (state.PendingTriggers.Count > 0) return "A triggered ability has not been put on the stack.";
             foreach (var player in state.LivingPlayers)
             {
-                if (player.Life <= 0 || player.PoisonCounters >= GameEngine.LethalPoison) return $"{player.Name} should have lost.";
-                if (player.CommanderDamageReceivedByCardId.Values.Any(d => d >= GameEngine.LethalCommanderDamage)) return $"{player.Name} should have lost to a commander.";
+                if (player.Life <= 0 || player.PoisonCounters >= MatchRules.OfficialPoison) return $"{player.Name} should have lost.";
+                if (player.CommanderDamageReceivedByCardId.Values.Any(d => d >= MatchRules.OfficialCommanderDamage)) return $"{player.Name} should have lost to a commander.";
                 if (player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).Any(g => g.Count() > 1)) return $"{player.Name} has the same legend twice.";
                 if (player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(player.Library).Any(c => c.IsToken)) return "A token exists outside the battlefield.";
             }

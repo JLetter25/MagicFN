@@ -13,7 +13,7 @@ namespace Commander.Network
         /// Raise this whenever a message changes. Players with different numbers cannot play together, and are told so. Other
         /// differences between two versions do not matter, because only the host's game knows the rules.
         /// </summary>
-        public const int Version = 8;
+        public const int Version = 9;
 
         /// <summary>In bytes. A large table takes a few thousand.</summary>
         internal const int LongestMessage = 2 * 1024 * 1024;
@@ -29,7 +29,7 @@ namespace Commander.Network
     }
 
     /// <summary>From a guest to the host. The first one never changes, so that all versions understand it.</summary>
-    internal enum GuestMessage : byte { Hello = 1, Deck, Response, Act, Ping, Leave, Stops }
+    internal enum GuestMessage : byte { Hello = 1, Deck, Act, Ping, Leave, Stops }
 
     /// <summary>From the host to a guest. The first one never changes, so that all versions understand it.</summary>
     internal enum HostMessage : byte { Refused = 1, Welcome, Lobby, DeckProblem, Started, Table, Answer, Notice, Ping, Closed }

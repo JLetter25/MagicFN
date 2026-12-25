@@ -61,6 +61,20 @@ namespace Commander.Tests
             if (isLost) Assert.That(game.Engine.Log, Has.Some.Contains("took 12 combat damage from one commander"));
         }
 
+        [Test]
+        public void EverybodyBeginsWithTheChosenLifeAndCardsKnowIt()
+        {
+            var game = new TestGame(options: With(new MatchRules(startingLife: 20)));
+            Assert.That(game.State.Players.Select(p => p.Life), Is.All.EqualTo(20));
+            // The official text of Righteous Valkyrie, in part.
+            game.Put(0, MockDecks.Creature("Valkyrie", "{2}{W}", "Angel Cleric", 2, 4,
+                "As long as you have at least 7 life more than your starting life total, creatures you control get +2/+2."));
+            game.Player(0).Life = 26;
+            Assert.That(game.Put(0, TestGame.Bear).Power, Is.EqualTo(2));
+            game.Player(0).Life = 27;
+            Assert.That(game.Put(0, TestGame.Bear).Power, Is.EqualTo(4));
+        }
+
         [TestCase(6, true)]
         [TestCase(7, false)]
         [TestCase(null, false)]

@@ -145,7 +145,7 @@ namespace Commander.Core.Cards
                 return match.Groups["stat"].Value.StartsWith("p", StringComparison.OrdinalIgnoreCase) ? Amount.PowerOf(cards)
                     : match.Groups["stat"].Value.StartsWith("t", StringComparison.OrdinalIgnoreCase) ? Amount.ToughnessOf(cards) : Amount.ManaValueOf(cards);
             }
-            if (text.Equals("your starting life total", StringComparison.OrdinalIgnoreCase)) return new Amount(text, _ => PlayerState.StartingLife);
+            if (text.Equals("your starting life total", StringComparison.OrdinalIgnoreCase)) return new Amount(text, c => c.State.Rules.StartingLife);
             if (OwnCommander.IsMatch(text))
             {
                 return new Amount(text, c => c.State.Cards.Where(o => o.IsCommander && o.OwnerId == c.ControllerId && (o.Zone == ZoneType.Battlefield || o.Zone == ZoneType.Command)).Select(o => o.ManaValue).DefaultIfEmpty(0).Max());

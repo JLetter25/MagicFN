@@ -749,7 +749,7 @@ namespace Commander.Table3D
             _mainButton = side.Add(new Button(PressMainButton) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
-            _match = new MatchMenu(_services, _setup, _online, _art, StartGame, () => CanContinue, ShowTable, OpenSettings, OpenMainMenu);
+            _match = new MatchMenu(_services, _setup, _local, KeepLobbySettings, _online, _art, StartGame, () => CanContinue, ShowTable, OpenSettings, OpenMainMenu);
             root.Add(_match);
             _menu = new MainMenu(_match, _online, _art, () => CanContinue, new MainMenu.Actions
             {

@@ -7,17 +7,17 @@ namespace Commander.Core.State
 {
     public sealed class PlayerState
     {
-        public const int StartingLife = 40;
         public const int MaximumHandSize = 7;
 
         private readonly Dictionary<ZoneType, List<CardInstance>> _zones = new Dictionary<ZoneType, List<CardInstance>>();
         private readonly Dictionary<int, int> _commanderTax = new Dictionary<int, int>();
         private readonly Dictionary<int, int> _commanderDamage = new Dictionary<int, int>();
 
-        internal PlayerState(int playerId, string name)
+        internal PlayerState(int playerId, string name, int life)
         {
             PlayerId = playerId;
             Name = name;
+            Life = life;
             foreach (ZoneType zone in Enum.GetValues(typeof(ZoneType)))
             {
                 if (zone != ZoneType.Stack) _zones[zone] = new List<CardInstance>();
@@ -28,7 +28,7 @@ namespace Commander.Core.State
         public int PlayerId { get; }
         public string Name { get; }
 
-        public int Life { get; internal set; } = StartingLife;
+        public int Life { get; internal set; }
         public int PoisonCounters { get; internal set; }
 
         private readonly Dictionary<string, int> _counters = new Dictionary<string, int>();

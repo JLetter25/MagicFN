@@ -36,7 +36,8 @@ namespace Commander.Tests
             var rules = match.CreateRules();
             Assert.That((rules.Mulligans, rules.LethalPoison, rules.LethalCommanderDamage), Is.EqualTo((MulliganRule.Official, (int?)10, (int?)21)));
             Assert.That((match.TurnSeconds, match.AllowsBannedCards), Is.EqualTo((0, false)));
-            Assert.That(match.Describe(), Is.Empty);
+            Assert.That((rules.StartingLife, match.HighestBracket), Is.EqualTo((40, 5)));
+            Assert.That(match.Describe().Where(f => f.IsChanged), Is.Empty);
         }
 
         [Test]
@@ -51,19 +52,24 @@ namespace Commander.Tests
         {
             var match = new MatchSettings
             {
-                Mulligans = MulliganRule.AllAreFree, HasCommanderDamage = false, CommanderDamage = 30, HasPoison = false, Poison = 15,
+                StartingLife = 30, ResponseSeconds = 0, HighestBracket = 3, Mulligans = MulliganRule.AllAreFree, HasCommanderDamage = false, CommanderDamage = 30, HasPoison = false, Poison = 15,
                 TurnSeconds = 90, TimeOuts = 4, AllowsBannedCards = true, BannedCards = new[] { " Krenko, Mob Boss", "Fire // Ice = 100%|", "", "krenko, mob boss" }
             };
             var copy = MatchSettings.FromText(match.ToText());
             Assert.That(copy.ToText(), Is.EqualTo(match.ToText()));
             Assert.That(copy.BannedCards, Is.EqualTo(new[] { "Krenko, Mob Boss", "Fire // Ice = 100%|" }));
-            Assert.That(copy.Describe(), Is.EqualTo(new[] { "free mulligans", "no commander damage", "no poison", "1:30 per turn", "banned cards allowed", "2 more banned" }));
+            Assert.That(copy.Describe().Select(f => $"{f.Name}: {f.Value}"), Is.EqualTo(new[]
+            {
+                "Starting life: 30", "Time to respond: No limit", "Brackets: 1 to 3", "Banned cards: Allowed", "Also banned: Krenko, Mob Boss, Fire // Ice = 100%|",
+                "Turn timer: 1:30, 4 time-outs", "Mulligans: All free", "Commander damage: Off", "Poison: Off"
+            }));
+            Assert.That(copy.Describe().All(f => f.IsChanged), Is.True);
         }
 
         [Test]
         public void LocalSettingsAreRemembered()
         {
-            var local = new LocalSettings { ResponseSeconds = 0, IsFullscreen = false, UpdatesItself = false, GetsBetas = false, FrameRate = 144, InterfaceSize = 120, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
+            var local = new LocalSettings { IsFullscreen = false, UpdatesItself = false, GetsBetas = false, FrameRate = 144, InterfaceSize = 120, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
             local.SetResolution(1920, 1080);
             local.Turn(SoundType.BoardWipe, false);
             var copy = LocalSettings.FromText(local.ToText());
@@ -71,7 +77,14 @@ namespace Commander.Tests
             Assert.That(copy.UpdatesItself, Is.False);
             Assert.That(copy.GetsBetas, Is.False);
             Assert.That(LocalSettings.FromText(new LocalSettings().ToText()).GetsBetas, Is.Null);
-            Assert.That((copy.ResponseSeconds, copy.Width, copy.FrameRate, copy.IsOn(SoundType.BoardWipe), copy.IsOn(SoundType.Instant)), Is.EqualTo((0, 1920, 144, false, true)));
+            Assert.That((copy.Width, copy.FrameRate, copy.IsOn(SoundType.BoardWipe), copy.IsOn(SoundType.Instant)), Is.EqualTo((1920, 144, false, true)));
+        }
+
+        [Test]
+        public void TheTimeToRespondOfOlderVersionsIsKept()
+        {
+            Assert.That(MatchSettings.FromText("poison=5", "response-time=10").ResponseSeconds, Is.EqualTo(10));
+            Assert.That(MatchSettings.FromText("response-time=3", "response-time=10").ResponseSeconds, Is.EqualTo(3));
         }
 
         [TestCase(null)]

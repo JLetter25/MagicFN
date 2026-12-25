@@ -20,6 +20,16 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The lobby shows what counts in the match.** Starting life, time to respond, the bracket limit and whether banned cards are allowed are next to
+  the deck, with one click for each, and the other rules in a list below. Friends who join see everything that the host has set.
+- **A bracket limit.** Allow all of the official Commander brackets or set the highest one. Lower brackets are always fine. The rules and the Game Changers
+  are those of December 14, 2026. The game works out the lowest bracket that the cards of a deck allow, and you say how strong the deck is meant to be.
+  Combos of two cards are not checked, and the game says so. A deck above the limit cannot start, and the lobby says why.
+- **Starting life can be changed.** Cards that name the starting life total count with it.
+- **The time to respond is part of the match now,** the same for everybody, instead of a setting of each player. Your old choice is kept.
+- When the host changes the rules after you have chosen a deck, you are told at once if it no longer fits.
+- Online, both players need this version.
+
 ## 0.11.0 - 2026-12-25
 
 - **36 more cards work fully**, among them all that were unfinished in two decks that are really played. Of the 10,500 most played cards 8,829 are Full

@@ -14,6 +14,11 @@ namespace Commander.Core.Models
         /// <summary>When this copy was saved, or null when it was just downloaded.</summary>
         public DateTimeOffset? SavedAt { get; set; }
 
+        /// <summary>
+        /// Which of the official brackets the owner says it is, or null. The cards alone cannot tell, see <see cref="BracketReport"/>.
+        /// </summary>
+        public int? StatedBracket { get; set; }
+
         public List<CardEntry> Commanders { get; } = new List<CardEntry>();
         public List<CardEntry> Mainboard { get; } = new List<CardEntry>();
 

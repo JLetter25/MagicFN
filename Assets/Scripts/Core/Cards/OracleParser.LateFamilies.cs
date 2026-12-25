@@ -93,7 +93,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var n = int.Parse(match.Groups["n"].Value);
-                return new Condition(text, c => c.Controller.Life >= PlayerState.StartingLife + n);
+                return new Condition(text, c => c.Controller.Life >= c.State.Rules.StartingLife + n);
             }
             match = IsFighting.Match(text);
             if (match.Success)

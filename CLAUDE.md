@@ -199,7 +199,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 64, 66 and 67 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 67 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -226,7 +226,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.10.0 has pull requests 60 (the Mac app updates itself where it was downloaded: macOS runs such an app from a hidden read-only place, and `MacPlace` finds the real
   one), 61 (the main menu) and 62 (113 more cards, with passages that are read as a whole). `Protocol.Version` is still 8. There was no 0.9.1 on the Releases page.
 - Version 0.11.0 has pull request 64 (`Protocol.Version` is still 8): 36 more cards with wordings that less played cards share, among them all of two decks that are really played.
-- After 0.11.0 comes pull request 66, the lobby with the rules of the match and the brackets. `Protocol.Version` is 9. It was looked at in Unity at 1080p and 1440p with scripted clicks.
+- Version 0.12.0 has pull requests 66, the lobby with the rules of the match and the brackets, and 67, 53 more cards. `Protocol.Version` is 9. The lobby was looked at in Unity at 1080p and 1440p with scripted clicks.
 - Pull request 67, also after 0.11.0: 53 more cards with more such wordings.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.

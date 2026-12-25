@@ -88,8 +88,9 @@ namespace Commander.Core.Effects
         /// <summary>How much had happened this turn before this spell or ability began to resolve.</summary>
         internal int EventsBefore { get; private set; }
 
-        /// <summary>The cards that have changed zones since this spell or ability began to resolve.</summary>
-        internal IEnumerable<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedCards => State.Moves.Skip(_movesBefore);
+        /// <summary>The cards that have changed zones since this spell or ability began to resolve. For "when you do", also those of the effect before it.</summary>
+        internal IEnumerable<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedCards => MovedEarlier.Concat(State.Moves.Skip(_movesBefore));
+        internal IReadOnlyList<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedEarlier { get; set; } = Array.Empty<(CardSnapshot, ZoneType, ZoneType)>();
 
         /// <summary>For "that many" after permanents were exiled, also in an ability that this has set up for later.</summary>
         internal int CountExiled() => MovedCards.Count(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile) + ExiledBefore;

@@ -377,7 +377,7 @@ namespace Commander.Core.Cards
             new Rule(@"you may have any number of (?<which>them|those creatures) phase out", (p, m) =>
                 (p._scope.Those ?? p._scope.That ?? p._scope.It) is CardSet cards ? new Script(c => SeldomPlays.PhaseOutAny(c, cards)) : null),
             // "You create two Treasure tokens" is what others call "create two Treasure tokens".
-            new Rule(@"you (?<does>(?:create|put|exile|destroy|return|search|reveal|tap|untap|sacrifice|populate|proliferate|investigate|choose) .+|populate|proliferate|investigate)", (p, m) => p.ParseClause(m.Groups["does"].Value))
+            new Rule(@"you (?<does>(?:create|put|exile|destroy|return|search|reveal|tap|untap|sacrifice|populate|proliferate|investigate|choose) .+|populate|proliferate|investigate)", (p, m) => p.ParseClause(m.Groups["does"].Value)),
         };
     }
 }

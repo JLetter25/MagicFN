@@ -269,6 +269,8 @@ namespace Commander.Core.Cards
             var notColors = new List<ManaType>();
             var hasNoun = false;
 
+            // Here "legendary" is one of two kinds, and in "legendary creature" something that has to be true as well.
+            text = Regex.Replace(text, "\\blegendary and/or\\b", "either-legendary and/or", Options);
             foreach (var word in Regex.Replace(text.Replace("Time Lord", "Time-Lord"), "\\b(enchanted|equipped) or (?:enchanted|equipped)\\b", "enchanted-or-equipped", Options).Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 lastWord = word.ToLowerInvariant();
@@ -331,6 +333,7 @@ namespace Commander.Core.Cards
                         conditions.Add((card, _) => new[] { "Assassin", "Mercenary", "Pirate", "Rogue", "Warlock" }.Any(card.Effective.HasType));
                         hasNoun = true;
                         continue;
+                    case "either-legendary": alternatives[alternatives.Count - 1].Types.Add("Legendary"); continue;
                     case "basic":
                     case "snow":
                     case "legendary": allOf.Add(Capitalize(word)); continue;
@@ -462,7 +465,7 @@ namespace Commander.Core.Cards
                 _scope.Before.Add(new ChooseCards(PlayerSet.You, noun.Filter, noun.Zone, count));
                 return _scope.Mention(CardSet.Selected);
             }
-            return null;
+            return _isSeldom ? ParseSeldomCards(text) : null;
         }
 
         /// <summary>For "any number of target creatures". More than this is never needed in practice.</summary>

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Effects
@@ -27,6 +28,7 @@ namespace Commander.Core.Effects
             foreach (var id in _zoneChanges.Keys) Snapshots[id] = new CardSnapshot(context.State.GetCard(id));
             LastAmount = context.LastAmount;
             Exiled = context.CountExiled();
+            Moved = context.MovedCards.ToList();
             DieResults = context.DieResults;
             ChosenType = context.ChosenType;
             ChosenPlayerId = context.ChosenPlayerId;
@@ -38,6 +40,7 @@ namespace Commander.Core.Effects
         private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
         private int LastAmount { get; }
         private int Exiled { get; }
+        private List<(CardSnapshot Card, ZoneType From, ZoneType To)> Moved { get; }
         private IReadOnlyList<int> DieResults { get; }
         private string ChosenType { get; }
         private int? ChosenPlayerId { get; }
@@ -54,7 +57,7 @@ namespace Commander.Core.Effects
         private bool IsSame(EffectContext now, int cardId) => now.State.GetCard(cardId).ZoneChangeCount == _zoneChanges[cardId];
 
         /// <summary>What is known already while the targets are chosen: "when you do, ... with mana value X or less, where X is the result".</summary>
-        internal void RestoreAmounts(EffectContext now) => (now.LastAmount, now.DieResults) = (LastAmount, DieResults);
+        internal void RestoreAmounts(EffectContext now) => (now.LastAmount, now.DieResults, now.MovedEarlier) = (LastAmount, DieResults, Moved);
 
         internal void Restore(EffectContext now)
         {
@@ -63,7 +66,8 @@ namespace Commander.Core.Effects
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
             now.ChosenNumber = ChosenNumber;
-            now.ExiledBefore = Exiled;
+            if (HasOwnTargets) now.MovedEarlier = Moved;
+            else now.ExiledBefore = Exiled;
             now.DieResults = DieResults;
             now.ChosenType = ChosenType;
             now.ChosenPlayerId = ChosenPlayerId;

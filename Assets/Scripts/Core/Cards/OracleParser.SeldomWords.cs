@@ -88,6 +88,17 @@ namespace Commander.Core.Cards
             return what[0] == '~' ? _scope.This : what.StartsWith("that", StringComparison.Ordinal) ? _scope.That : _scope.It;
         }
 
+        private static readonly Regex GiverByName = new Regex("^the permanent named (?<name>.+)$", Options);
+
+        /// <summary>"Whenever this creature attacks, you may have it fight Grothama": the card that gave another one this ability.</summary>
+        private CardSet ParseSeldomCards(string text)
+        {
+            var match = GiverByName.Match(text);
+            if (!match.Success) return null;
+            var name = match.Groups["name"].Value;
+            return new CardSet(name, c => c.State.Battlefield.Where(o => o.Name == name).Take(1));
+        }
+
         private Condition ParseSeldomCondition(string text)
         {
             if (ParseStoryCondition(text) is Condition told) return told;

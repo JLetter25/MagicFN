@@ -356,6 +356,8 @@ namespace Commander.Core.Cards
             }
         }
 
+        private static readonly Regex GivenAbilityOwner = new Regex(@"\bthis (?:creature|permanent|artifact|enchantment|land|token)\b", Options);
+
         /// <summary>Removes reminder text and ability words, and writes "~" for the card itself.</summary>
         private string Normalize(string line)
         {
@@ -365,6 +367,8 @@ namespace Commander.Core.Cards
                 // A Rat token is called Rat, but "each other Rat" is not about its name.
                 // What the equipped creature can do is not done by this card, so "Sacrifice Rock" there is not its own sacrifice.
                 if (_typeLine.Contains("Equipment")) line = Regex.Replace(line, $"(?<=^Equipped creature .*\"[^\"]*)Sacrifice {Regex.Escape(_name)}(?=[:,])", "Sacrifice the attached \u0001", RegexOptions.CultureInvariant);
+                // "This creature" there is the one that got the ability, so the name is this card and not the same.
+                line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
                 line = !_typeLine.Contains("Creature") || !_typeLine.Split(' ').Contains(_name) ? line.Replace(_name, "~")
                     : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.

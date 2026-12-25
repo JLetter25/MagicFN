@@ -90,8 +90,7 @@ namespace Commander.Core.Effects
         public static Condition AtMost(int number, CardFilter filter) =>
             new Condition($"{number} or fewer {filter.Text}", c => filter.FindIn(ZoneType.Battlefield, c).Take(number + 1).Count() <= number);
 
-        /// <summary>The spell was cast with this <see cref="Cards.CastingOption"/>.</summary>
-        /// <summary>For the spell itself while it resolves, and for abilities of the permanent it has become.</summary>
+        /// <summary>The spell was cast with this <see cref="Cards.CastingOption"/>. For the spell itself while it resolves, and for abilities of the permanent it has become.</summary>
         public static Condition CastWith(string option) => new Condition("cast with " + option,
             c => (c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.Remember(c.Source).CastingOption) == option);
 
@@ -103,7 +102,9 @@ namespace Commander.Core.Effects
         internal static Condition WasKickedWith(string mana) => new Condition($"it was kicked with its {mana} kicker",
             c => FindOption(c) is string option && option.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal) && option.Contains(mana));
 
-        private static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.Remember(c.Source).CastingOption;
+        /// <summary>The card itself only knows it once it is a permanent. "When you cast this spell" happens before that.</summary>
+        private static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption :
+            c.Trigger?.Type == Cards.TriggerType.CastSpell && c.Trigger.Card == c.Source ? c.Trigger.Item?.CastingOption : c.Remember(c.Source).CastingOption;
 
         public static Condition YourTurn => new Condition("it is your turn", c => c.State.ActivePlayerId == c.ControllerId);
 

@@ -27,8 +27,22 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>Reads what happens to things that were chosen first, and are "the chosen creature" or "that creature" from then on.</summary>
-        private Effect ParseAboutChosen(string then) =>
-            ParseEffect(Regex.Replace(Regex.Replace(then, @"\bthe chosen (?=creature|card|permanent|land|artifact|spell|opponent|player)", "that ", Options), "^that ", "That "));
+        private Effect ParseAboutChosen(string then, CardSet chosen = null)
+        {
+            // "You may sacrifice an artifact. If you do, return the chosen card": "that card" would be the artifact by then.
+            if (chosen != null && Regex.IsMatch(then, @"\bthe chosen (?:card|creature|permanent)\b", Options))
+            {
+                var exact = Try(() =>
+                {
+                    _scope.Chosen = chosen;
+                    return ParseEffect(then);
+                });
+                if (exact != null || SacrificesOthers.IsMatch(then)) return exact;
+            }
+            return ParseEffect(Regex.Replace(Regex.Replace(then, @"\bthe chosen (?=creature|card|permanent|land|artifact|spell|opponent|player)", "that ", Options), "^that ", "That "));
+        }
+
+        private static readonly Regex SacrificesOthers = new Regex(@"\b(?:sacrifice|discard|exile) an?\b", Options);
 
         /// <summary>A card from a pile or library, "with different names" and the like: what may not be the same twice.</summary>
         private static Func<CardInstance, object> FindDifference(string what)
@@ -228,7 +242,7 @@ namespace Commander.Core.Cards
                 return p.ParseAboutChosen(m.Groups["then"].Value);
             }),
             new Rule(@"Choose (?<what>(?:another )?target [^.]+)\. (?<then>.+)", (p, m) =>
-                p.ParseCards(m.Groups["what"].Value) is CardSet cards && p._scope.Mention(cards) != null ? p.ParseAboutChosen(m.Groups["then"].Value) : null),
+                p.ParseCards(m.Groups["what"].Value) is CardSet cards && p._scope.Mention(cards) != null ? p.ParseAboutChosen(m.Groups["then"].Value, cards) : null),
             new Rule(@"Choose a creature\. (?<then>.+)", (p, m) =>
             {
                 p._scope.Mention(CardSet.Selected);

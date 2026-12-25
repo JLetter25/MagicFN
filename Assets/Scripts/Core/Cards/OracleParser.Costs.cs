@@ -167,7 +167,7 @@ namespace Commander.Core.Cards
         /// <summary>"Return ~ from your graveyard to the battlefield" can only be used while it is there. Null when the text says nothing about it.</summary>
         private static ZoneType? FindZoneOfEffect(string text)
         {
-            var match = Regex.Match(text, "\\b(?:return|put) ~ from your (?<zone>graveyard|hand) ", Options);
+            var match = Regex.Match(text, "\\b(?:return|put) ~ (?:and [^.]+? )?from your (?<zone>graveyard|hand) ", Options);
             return !match.Success ? (ZoneType?)null : match.Groups["zone"].Value.Equals("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Graveyard;
         }
 

@@ -75,7 +75,7 @@ namespace Commander.Tests
             game.GiveMana(0, "R");
             game.Submit(new CastSpell(0, copy.InstanceId, faceIndex: 1));
             game.ResolveStack();
-            Assert.That(game.Named(0, "Treasure"), Has.Exactly(1).Items);
+            Assert.That(game.Named(0, "Treasure"), Has.Count.EqualTo(1));
             Assert.That(game.Player(0).Exile, Is.Empty);
             Assert.That(game.Player(0).Graveyard, Is.Empty);
         }
@@ -185,7 +185,7 @@ namespace Commander.Tests
             var mycoloth = game.Resolve(0, Real("Mycoloth"), "GGCCC");
             game.Say("Devour Ox", "Devour Cat");
             Assert.That(Counters(mycoloth), Is.EqualTo(4));
-            Assert.That(game.Player(0).Graveyard, Has.Exactly(2).Items);
+            Assert.That(game.Player(0).Graveyard, Has.Count.EqualTo(2));
         }
 
         [TestCase(4, 0)]
@@ -278,7 +278,7 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             CastAs(game, MockDecks.Creature("Verdeloth", "{G}", "Treefolk", 4, 7, "Kicker {X}\nWhen this creature enters, if it was kicked, create X 1/1 green Saproling creature tokens."), "GCCC", "Kicker", x: 3);
             game.ResolveStack();
-            Assert.That(game.Named(0, "Saproling"), Has.Exactly(3).Items);
+            Assert.That(game.Named(0, "Saproling"), Has.Count.EqualTo(3));
             Assert.That(game.Player(0).ManaPool.Total, Is.Zero);
         }
 
@@ -289,7 +289,7 @@ namespace Commander.Tests
             CastAs(game, Real("Vanguard Suppressor"), "UCCCCCCC", "Squad");
             game.Say("2 times");
             game.ResolveStack();
-            Assert.That(game.Named(0, "Vanguard Suppressor"), Has.Exactly(3).Items);
+            Assert.That(game.Named(0, "Vanguard Suppressor"), Has.Count.EqualTo(3));
             Assert.That(game.Named(0, "Vanguard Suppressor").Count(c => c.IsToken), Is.EqualTo(2));
         }
 
@@ -312,7 +312,7 @@ namespace Commander.Tests
             if (game.State.PendingChoice != null) game.Say("Bear");
             game.ResolveStack();
             Assert.That(bear.Zone, Is.EqualTo(ZoneType.Graveyard));
-            Assert.That(game.Player(0).Exile, Has.Exactly(4).Items);
+            Assert.That(game.Player(0).Exile, Has.Count.EqualTo(4));
         }
 
         [Test]
@@ -335,8 +335,8 @@ namespace Commander.Tests
             game.ResolveStack("Yes");
             while (game.State.PendingChoice != null) game.Say(game.Options.Any(o => o.Contains("P2")) ? "P2" : game.Options.Any(o => o.Contains("Cat")) ? "Cat" : game.Options[0]);
             game.ResolveStack();
-            Assert.That(game.Named(0, "Ox"), Has.Exactly(3).Items);
-            Assert.That(game.Named(2, "Cat"), Has.Exactly(2).Items);
+            Assert.That(game.Named(0, "Ox"), Has.Count.EqualTo(3));
+            Assert.That(game.Named(2, "Cat"), Has.Count.EqualTo(2));
         }
 
         [Test]
@@ -463,7 +463,7 @@ namespace Commander.Tests
             var hand = game.Player(0).Hand.Count;
             game.ResolveStack("Chapter 2");
             Assert.That(Counters(saga, CounterType.Lore), Is.EqualTo(2));
-            Assert.That(game.Named(0, "Bird"), Has.Exactly(1).Items);
+            Assert.That(game.Named(0, "Bird"), Has.Count.EqualTo(1));
             Assert.That(game.Player(0).Hand.Count, Is.EqualTo(hand));
         }
 
@@ -478,7 +478,7 @@ namespace Commander.Tests
             game.GiveMana(0, "BRGCCCCC");
             game.Submit(new CastSpell(0, prossh.InstanceId));
             game.ResolveStack();
-            Assert.That(game.Named(0, "Kobolds of Kher Keep"), Has.Exactly(8).Items);
+            Assert.That(game.Named(0, "Kobolds of Kher Keep"), Has.Count.EqualTo(8));
         }
 
         [Test]
@@ -574,13 +574,13 @@ namespace Commander.Tests
             Assert.That(curse.Zone, Is.EqualTo(ZoneType.Battlefield));
             game.Attack((game.Put(0, TestGame.Bear), At(1)));
             game.ResolveStack();
-            Assert.That(game.Named(0, "Zombie"), Has.Exactly(1).Items);
+            Assert.That(game.Named(0, "Zombie"), Has.Count.EqualTo(1));
             var bear = game.Put(2, TestGame.Bear);
             game.AdvanceTo(TurnStep.PrecombatMain, 2);
             game.Attack((bear, At(1)));
             game.ResolveStack();
-            Assert.That(game.Named(0, "Zombie"), Has.Exactly(2).Items);
-            Assert.That(game.Named(2, "Zombie"), Has.Exactly(1).Items);
+            Assert.That(game.Named(0, "Zombie"), Has.Count.EqualTo(2));
+            Assert.That(game.Named(2, "Zombie"), Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -667,7 +667,7 @@ namespace Commander.Tests
             var bear = game.Put(1, TestGame.Bear);
             CastAs(game, Real("Hell to Pay"), "RCCCCC", x: 5, targets: On(bear));
             game.ResolveStack();
-            Assert.That(game.Named(0, "Treasure"), Has.Exactly(3).Items);
+            Assert.That(game.Named(0, "Treasure"), Has.Count.EqualTo(3));
         }
 
         [TestCase(false, 0)]

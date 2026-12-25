@@ -114,7 +114,7 @@ namespace Commander.Core.Cards
         {
             var cost = ParseCost(costText);
             if (cost == null) return false;
-            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, new AttachTo(CardSet.Source, CardSet.Target()), target)) { IsSorcerySpeed = true });
+            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, new AttachTo(CardSet.Source, CardSet.Target()), target)) { IsSorcerySpeed = true, IsEquip = true });
             return true;
         }
 
@@ -400,6 +400,8 @@ namespace Commander.Core.Cards
             }
             if (match.Success)
             {
+                // "It" is what the sentence is about.
+                if (!_isSpell) _scope.It = Regex.IsMatch(match.Groups["rest"].Value, "^(?:equipped|enchanted) (?:creature|permanent) ", Options) ? CardSet.Attached : CardSet.Source;
                 condition = ParseCondition(match.Groups["if"].Value);
                 if (condition == null) return false;
                 text = match.Groups["rest"].Value.TrimEnd('.') + ".";
@@ -408,7 +410,7 @@ namespace Commander.Core.Cards
                 text = Regex.Replace(text, "^it ", (about.Success ? Capitalize(about.Value) : "~") + " ", Options);
             }
             if (condition == null && TryRuleChange(line)) return true;
-            var during = Regex.Match(text, "^(?:During your turn, (?<rest>.+)|(?<rest>.+ (?:can't|has|have) .+) during your turn\\.)$", Options);
+            var during = Regex.Match(text, "^(?:During your turn, (?<rest>.+)|(?<rest>.+ (?:can't|has|have|gets?) .+) during your turn\\.)$", Options);
             if (during.Success && condition == null) (condition, text) = (Condition.YourTurn, during.Groups["rest"].Value.TrimEnd('.') + ".");
             if (ParseStaticRules(text) is List<StaticAbility> rules)
             {
@@ -438,7 +440,7 @@ namespace Commander.Core.Cards
             return true;
         }
 
-        private const string Predicate = "gets?|has|have|is|are|isn't|can't|loses?|doesn't|don't|attacks?";
+        private const string Predicate = "gets?|has|have|is|are|isn't|can't|can|assigns?|loses?|doesn't|don't|attacks?";
         private static readonly Regex NextPredicate = new Regex($@"(?:, and |,? and |, )(?:it )?(?=(?:{Predicate}) )", Options);
 
         /// <summary>"Creatures you control get +1/+1 and have flying" and the like.</summary>

@@ -71,7 +71,7 @@ namespace Commander.Core.State
             _isEveryCreatureType = original._isEveryCreatureType;
             HasUnknownToughness = original.HasUnknownToughness;
             HasLostAbilities = original.HasLostAbilities;
-            BasePower = original.BasePower;
+            (BasePower, BaseToughness) = (original.BasePower, original.BaseToughness);
             _power = original._power;
             _toughness = original._toughness;
         }
@@ -88,6 +88,7 @@ namespace Commander.Core.State
 
         /// <summary>The power before counters and effects such as "gets +1/+1". Only known on the battlefield.</summary>
         public int BasePower { get; internal set; }
+        public int BaseToughness { get; internal set; }
         public IReadOnlyList<string> Keywords => Read(_keywords, Aspects.Abilities);
         public IReadOnlyList<TriggeredAbility> Triggers => Read(_triggers, Aspects.Abilities);
         public IReadOnlyList<ActivatedAbility> Activated => Read(_activated, Aspects.Abilities);

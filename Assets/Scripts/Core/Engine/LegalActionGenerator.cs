@@ -186,7 +186,7 @@ namespace Commander.Core.Engine
             // Creatures that have to attack are part of every option.
             var forcedIds = ActionRules.GetForcedAttackers(state, playerId).Select(c => c.InstanceId).ToList();
             var forced = attacks.Where(a => forcedIds.Contains(a.AttackerId) && a.Target.PlayerId != null)
-                .GroupBy(a => a.AttackerId).Select(g => g.First()).ToList();
+                .GroupBy(a => a.AttackerId).Select(g => g.First()).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
 
             DeclareAttackers WithForced(IEnumerable<AttackDeclaration> chosen)
             {

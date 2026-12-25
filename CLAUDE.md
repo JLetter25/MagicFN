@@ -149,9 +149,10 @@ cards that need something of their own.
 
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 984 | 1,015 | 23 | 12 |
-| First 2,000 | 1,678 | 1,837 | 110 | 53 |
-| First 3,500 | 2,531 | 2,769 | 505 | 226 |
+| First 1,050 | 984 | 1,016 | 24 | 10 |
+| First 2,000 | 1,678 | 1,849 | 111 | 40 |
+| First 3,500 | 2,531 | 2,839 | 476 | 185 |
+| First 10,500 | not measured | 6,617 | 2,583 | 1,300 |
 
 The new Full cards were also played in random games. They found one error, which is fixed, but not every card was cast. What is
 left are mostly cards with a wording of their own. The mechanics that would still help several cards are manifest, morph,
@@ -221,7 +222,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of more than 550 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of more than 550 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -238,6 +239,9 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   `PopularCardTests`.
 - `LayerSystem` applies what cards do to other cards, in the order of rules 613.1 to 613.8. It finds out by trying whether one effect depends
   on another. `LayerSystem.Explain` lists for one permanent what was applied to it, and by which card.
+- Whole families of wordings are put together from parts: events in `OracleParser.Events.cs` (who, what, to whom, from where, when)
+  and rules that are always true in `OracleParser.StaticFamilies.cs`. Prefer them over single sentences. `Commander.Tools why` lists
+  the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
 - "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a
   card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.

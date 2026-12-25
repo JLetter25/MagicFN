@@ -289,6 +289,18 @@ namespace Commander.Core.Cards
                     case "historic":
                         conditions.Add((card, _) => new[] { "Legendary", "Artifact", "Saga" }.Any(card.Effective.HasType));
                         continue;
+                    case "modified":
+                    case "enchanted":
+                    case "equipped":
+                    case "goaded":
+                        var state = IsState(lastWord);
+                        conditions.Add((card, _) => state(card));
+                        continue;
+                    case "outlaw":
+                    case "outlaws":
+                        conditions.Add((card, _) => new[] { "Assassin", "Mercenary", "Pirate", "Rogue", "Warlock" }.Any(card.Effective.HasType));
+                        hasNoun = true;
+                        continue;
                     case "basic":
                     case "snow":
                     case "legendary": allOf.Add(Capitalize(word)); continue;

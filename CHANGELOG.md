@@ -20,6 +20,11 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The game understands card text in a more general way.** It now puts together when something happens (who does what, to whom,
+  from where, how often and in whose turn) and what is always true (costs by zone or by number of spells, how creatures fight and
+  block, what happens instead) from parts, instead of knowing each sentence. That made 316 of the 10,500 most played cards Full,
+  such as Doran, Edric, Norin the Wary, Torpor Orb, Primal Vigor, Maelstrom Nexus, Questing Beast and the Vivid lands. Of the
+  first 3,500, 2,839 are Full now (2,769 before).
 - **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
   When an opponent has too many for one row, they lie in two, so that every power and toughness can be read.
   Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,
@@ -57,13 +62,22 @@ Changes are first listed under Unreleased. To make a version:
   creature dies (Angelic Destiny), Gleeful Arsonist, counters that count a number the counters themselves change (Ouroboroid),
   tokens whose number or size is a spell's mana value (Shark Typhoon, Endrek Sahr, Spell Swindle), and Harsh Mentor.
 - Damage that you divide no longer takes more targets than there is damage (Fury, Fire Covenant).
-- Questions say the right thing: a search that puts a card into your graveyard no longer says "on top of your library".
+- Questions say the right thing: a search that puts a card into your graveyard no longer says "on top of your library", and when
+  you have to sacrifice something, you read what it may be and how many are left.
+- All 438 cards of the ready-made decks were compared with their official text in a test game, with every mode, kicker, flashback
+  and planeswalker ability. New tests keep it that way.
 - **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
   turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
   combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.
 - Effects that last "for as long as you control" something (Sower of Temptation), permanents that you may leave tapped, and counters
   that can't be put on something (Solemnity, Melira).
 - "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
+- **Only your own hand:** Smuggler's Surprise, Anticausal Vestige and Brass's Tunnel-Grinder offered the cards in your opponents'
+  hands too, and Fable of the Mirror-Breaker did when you discarded for it. Silent-Blade Oni now casts from the hand of the player it hit.
+- "Discard up to two cards, then draw that many cards" works (Daretti, Scrap Savant).
+- What a token can do is no longer told as if the card that makes it did it, and the reason why an ability cannot be used names the card.
+- New tests play the same game with the ready-made decks twice, once on one computer and once online as host and guests. Every
+  line of the log has to be the same.
 
 ## 0.5.0 - 2026-12-25
 

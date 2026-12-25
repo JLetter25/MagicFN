@@ -958,7 +958,7 @@ namespace Commander.Tests
         public static IReadOnlyDictionary<string, CardDefinition> Find(DeckList deck) => deck.AllEntries
             .Where(e => ByName.ContainsKey(e.Name) || RealCards.Names.Contains(e.Name)).ToDictionary(e => e.LookupKey, e => Find(e.Name));
 
-        private static CardDefinition Find(string name)
+        public static CardDefinition Find(string name)
         {
             var card = ByName.TryGetValue(name, out var found) ? found : RealCards.Real(name);
             if (CommanderColors.TryGetValue(name, out var colors)) card.ColorIdentity = colors.Select(c => c.ToString()).ToArray();

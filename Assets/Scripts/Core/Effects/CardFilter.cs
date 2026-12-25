@@ -23,6 +23,19 @@ namespace Commander.Core.Effects
 
         public string Text { get; }
 
+        /// <summary>One of them, for a question to the player who controls them: "a creature", "another artifact".</summary>
+        internal string One
+        {
+            get
+            {
+                var text = System.Text.RegularExpressions.Regex.Replace(Text, " (?:you|they|that player) controls?$| of their choice$", "");
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"\b(creature|land|permanent|artifact|enchantment|planeswalker|token)s\b", "$1");
+                if (text.Length == 0) return "a permanent";
+                if (text.StartsWith("other ", StringComparison.Ordinal)) return "an" + text;
+                return System.Text.RegularExpressions.Regex.IsMatch(text, "^(?:an?|another) ") ? text : ("aeiouAEIOU".IndexOf(text[0]) >= 0 ? "an " : "a ") + text;
+            }
+        }
+
         /// <summary>At least one of these card types, supertypes or subtypes. Empty allows all.</summary>
         public IReadOnlyList<string> AnyOf { get; internal set; }
         public IReadOnlyList<string> AllOf { get; internal set; } = Array.Empty<string>();

@@ -377,7 +377,12 @@ namespace Commander.Core.Cards
             }),
             new Rule("discard (?<n>#) cards? at random", (p, m) => p.With(m, n => new DiscardAtRandom(p._who, n))),
             new Rule("draw up to (?<n>#) cards?", (p, m) => p.With(m, n => new DrawUpTo(p._who, n))),
-            new Rule("look at (?<who>target player|target opponent|that player)'s hand", (p, m) => !p.IsYou ? null : p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who ? new ShowHand(who) : null),
+            new Rule("look at (?<who>target player|target opponent|that player)'s hand", (p, m) => 
+            {
+                if (!p.IsYou || !(p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who)) return null;
+                p._scope.It = CardSet.Selected;
+                return new ShowHand(who) { SelectsCards = true };
+            }),
             new Rule("reveal (?:your|their) hand", (p, m) => new ShowHand(p._who)),
             new Rule("search (?:your|their) library for (?<what>an? (?:basic )?(?:[A-Z][a-z]+, )+or [A-Z][a-z]+ card), put it (?<to>onto the battlefield)(?<tapped> tapped)?, then shuffle", (p, m) => p.ParseSearch(m)),
             new Rule("search (?:your|their) library for (?<what>[^,]+), put it (?<to>onto the battlefield)(?<tapped> tapped)?, then shuffle and (?<then>you gain \\d+ life)", (p, m) => p.SearchAndMore(m)),

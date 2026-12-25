@@ -380,13 +380,17 @@ namespace Commander.Core.Effects
                 if (card != null && card.Effective.HasType("Land"))
                 {
                     context.Game.MoveCard(card.InstanceId, ZoneType.Hand);
+                    context.Game.Report(new TriggerEvent(TriggerType.Explores) { Card = creature, Source = card, PlayerId = player.PlayerId });
                     continue;
                 }
                 if (creature.Zone == ZoneType.Battlefield && _cards.Find(context).Contains(creature)) context.Game.AddCounters(creature.InstanceId, CounterType.PlusOnePlusOne, 1);
-                if (card == null) continue;
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{creature.Name} explores: put {card.Name} into your graveyard?", card.InstanceId, "Into the graveyard", "Leave it on top");
-                yield return ask;
-                if (ask.IsYes) context.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);
+                if (card != null)
+                {
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{creature.Name} explores: put {card.Name} into your graveyard?", card.InstanceId, "Into the graveyard", "Leave it on top");
+                    yield return ask;
+                    if (ask.IsYes) context.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);
+                }
+                context.Game.Report(new TriggerEvent(TriggerType.Explores) { Card = creature, Source = card, PlayerId = player.PlayerId });
             }
         }
     }

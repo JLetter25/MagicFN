@@ -20,6 +20,10 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Abilities that need something special were tried too.** More than 200 abilities of the 3,500 most played cards that no test
+  game had set off before were played and compared with their text, and many of the rarest now have tests of their own. An
+  Equipment that turns into a land (Dowsing Dagger) comes off, and creatures cast for their warp, dash or blitz cost no longer
+  ask for the order of something that only happens at the end of the turn.
 - **The game understands card text in a more general way.** It now puts together when something happens (who does what, to whom,
   from where, how often and in whose turn) and what is always true (costs by zone or by number of spells, how creatures fight and
   block, what happens instead) from parts, instead of knowing each sentence. That made 316 of the 10,500 most played cards Full,

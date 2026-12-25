@@ -240,7 +240,7 @@ namespace Commander.Core.Effects
             {
                 var options = context.Controller.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && _filter.Matches(c, context)).ToList();
                 if (options.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: sacrifice how many? ({chosen.Count} so far)", options, "Sacrifice {0}", "Done");
+                var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: sacrifice how many ({chosen.Count} so far)?", options, "Sacrifice {0}", "Done");
                 yield return ask;
                 if (!(ask.CardId is int id)) break;
                 chosen.Add(id);

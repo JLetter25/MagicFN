@@ -455,7 +455,7 @@ namespace Commander.Core.Engine
                 // Creatures that enter at the same time cannot be devoured, because they are not there yet.
                 var prey = player.Battlefield.Where(c => (rule.DevoursOnly == null ? c.IsCreature : rule.DevoursOnly.Matches(c, enterContext)) && !devoured.Contains(c) && entered?.Contains(c) != true && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
                 if (prey.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: sacrifice {(rule.DevoursOnly == null ? "a creature" : Wording.One(rule.DevoursOnly.Text))} to devour it? It gets {rule.Devours} +1/+1 counter(s) for each.", prey, "Devour {0}", "Devour nothing more");
+                var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: sacrifice {(rule.DevoursOnly == null ? "a creature" : Wording.One(rule.DevoursOnly.Text))} to devour it? It gets {Wording.Count(rule.Devours, "+1/+1 counter")} for each.", prey, "Devour {0}", "Devour nothing more");
                 yield return ask;
                 if (ask.CardId == null) break;
                 devoured.Add(State.GetCard(ask.CardId.Value));

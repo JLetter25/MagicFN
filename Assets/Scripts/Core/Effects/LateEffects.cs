@@ -206,7 +206,7 @@ namespace Commander.Core.Effects
             {
                 var options = c.State.Battlefield.Where(o => o.IsCreature && !spared.Contains(o)).OrderBy(o => o.ControllerId == c.ControllerId ? 0 : 1).ToList();
                 if (options.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creatures are not destroyed? ({spared.Count} of {count})", options, "Spare {0}", "Nothing more");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creatures are not destroyed ({spared.Count} of {count})?", options, "Spare {0}", "Nothing more");
                 yield return ask;
                 if (ask.CardId == null) break;
                 spared.Add(c.State.GetCard(ask.CardId.Value));

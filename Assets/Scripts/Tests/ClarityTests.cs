@@ -183,7 +183,8 @@ namespace Commander.Tests
             // The answers may be cards that only the other player sees.
             var hidden = state.PendingChoice.Options.Where(o => o.CardId != null).Select(o => state.GetCard(o.CardId.Value))
                 .Where(c => c.Zone == ZoneType.Hand || c.Zone == ZoneType.Library).Select(c => c.Name).ToList();
-            var open = state.Cards.Where(c => c.Zone != ZoneType.Hand && c.Zone != ZoneType.Library).Select(c => c.Name).ToList();
+            var open = state.Cards.Where(c => c.Zone != ZoneType.Hand && c.Zone != ZoneType.Library).Select(c => c.Name)
+                .Concat(state.Stack.Select(i => i.Name)).ToList(); // Such as a card with miracle, which has been revealed.
             foreach (var name in hidden.Except(open)) Assert.That(others.WaitingFor, Does.Not.Contain(name));
         }
 

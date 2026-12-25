@@ -166,6 +166,9 @@ namespace Commander.Core.State
         /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
         internal ZoneType? CastFrom { get; set; }
 
+        /// <summary>The zone it was in before this one. Null for a new token.</summary>
+        internal ZoneType? CameFrom { get; set; }
+
         /// <summary>What it looked like when it last left the battlefield, or null.</summary>
         internal Effects.CardSnapshot LastKnown { get; set; }
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;

@@ -84,6 +84,18 @@ namespace Commander.Core.State
             NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };
 
+        /// <summary>
+        /// Whether this is something that is said about a permanent and not an ability it has. "Loses all abilities" does not
+        /// take it away, and it is only decided at the end whom it is about.
+        /// </summary>
+        internal static bool IsRestriction(string keyword) => Restrictions.Contains(keyword) ||
+            keyword.StartsWith(GoadedBy, StringComparison.Ordinal) || keyword.StartsWith(MustAttackPlayer, StringComparison.Ordinal);
+
+        private static readonly string[] Restrictions =
+        {
+            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap
+        };
+
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>
         internal static string GetLandwalkType(string keyword)
         {

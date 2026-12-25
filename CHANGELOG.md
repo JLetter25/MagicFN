@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
+  now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
+  lords with cards that change creature types.
+- Lands that become another basic land type lose their other types and abilities (Blood Moon, Spreading Seas, Song of the Dryads).
+- Abilities that a card gives to another one now also work when they change other cards.
+- Permanents that would lose their abilities at once, such as a Temple under Blood Moon, enter without them.
+- "If a card would be put into a graveyard" (Leyline of the Void) no longer exiles tokens, and Vorinclex counts who controls the
+  permanent that enters, not whose turn it is.
+
 ## 0.5.0 - 2026-12-25
 
 - **A richer look:** the art of the commander on every deck in the menu and as the picture of each player, and a background in

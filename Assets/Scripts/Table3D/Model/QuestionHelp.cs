@@ -10,8 +10,8 @@ namespace Commander.Table3D
     /// <summary>Says why a question comes up and what the answers lead to, and what somebody else is deciding.</summary>
     internal static class QuestionHelp
     {
-        /// <summary>The most letters of a text from a card, which is also shown in full.</summary>
-        private const int MostText = 240;
+        /// <summary>The most letters of a text from a card. Votes and lists of options are long, and their end matters as well.</summary>
+        private const int MostText = 600;
 
         /// <summary>For the player who has to answer. Empty when the question says it all.</summary>
         public static string Explain(GameState state)

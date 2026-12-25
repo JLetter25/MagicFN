@@ -264,6 +264,24 @@
     font-size: 11px;
 }
 
+/* Many creatures of one player, in several rows. */
+.table-card--tiny > .table-card-face > .table-card-text {
+    padding: 1px 2px 0 2px;
+}
+
+.table-card--tiny > .table-card-face > .table-card-text > .table-card-notes {
+    flex-shrink: 0;
+    padding: 0 2px;
+    border-radius: 4px;
+    font-size: 10px;
+}
+
+.table-card--tiny > .table-card-face > .table-card-text > .table-card-stats {
+    padding: 0 3px;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
 /* Around a card that you can use now, and never on it. */
 .glow {
     position: absolute;
@@ -481,7 +499,34 @@
     padding: 0;
 }
 
+/* The name, and at the right how many cards there are in the hand and library. */
+.seat-heading {
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+}
+
+.seat-heading > .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+}
+
+.seat-sizes {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.seat--large .seat-sizes {
+    font-size: 13px;
+}
+
 .seat-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 15px;
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
@@ -612,7 +657,9 @@
 
 .table-preview-notes {
     flex-shrink: 0;
-    height: 24px;
+    min-height: 24px;
+    max-height: 62px;
+    white-space: normal;
     margin: 0;
     padding: 3px 0 0 0;
     overflow: hidden;

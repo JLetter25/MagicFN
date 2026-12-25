@@ -30,6 +30,9 @@ namespace Commander.Table3D
         /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place.</summary>
         private const string AttackNote = "attacks ";
 
+        /// <summary>On a card that is less wide than this, the usual small text of two tags covers each other.</summary>
+        private const float TinyCard = 42;
+
         /// <summary>How long a change of a life total is shown, in seconds.</summary>
         private const float LifeChangeTime = 2.5f;
 
@@ -129,6 +132,7 @@ namespace Commander.Table3D
             public Label Name;
             public Label Life;
             public Label LifeChange;
+            public Label Sizes;
             public Label Details;
 
             /// <summary>Right of the life total.</summary>
@@ -221,11 +225,12 @@ namespace Commander.Table3D
                 label.Name.text = NameOf(seat.PlayerId);
                 ShowPicture(label.Picture, seat.PlayerId);
                 ShowLife(label, seat);
-                label.Details.text = seat.Details;
+                label.Sizes.text = seat.Sizes;
+                ShowTag(label.Details, seat.Details);
                 // Your label has lines of its own for these, over its whole width. In the close view it is less high.
                 var place = i == 0 && _view.Seat == null ? label.Root : label.Text;
                 if (label.Details.parent != place) place.Add(label.Details);
-                label.Root.tooltip = seat.Details;
+                label.Root.tooltip = seat.Details.Length == 0 ? seat.Sizes : $"{seat.Sizes}, {seat.Details}";
                 label.Root.EnableInClassList("seat--large", i == 0);
                 label.Root.EnableInClassList("seat--yours", seat.PlayerId == TableGame.You);
                 label.Root.EnableInClassList("seat--active", seat.IsActive);
@@ -347,6 +352,8 @@ namespace Commander.Table3D
             label.Root.EnableInClassList("table-card--commander", card.IsCommander);
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
             label.Root.EnableInClassList("table-card--small", isSmall);
+            // A tapped card is only as high as it is wide otherwise, and needs room for two lines.
+            label.Root.EnableInClassList("table-card--tiny", isSmall && isPlaced && place.Scale * TableLayout.CardWidth * _pixelsPerUnit < TinyCard);
             // Otherwise a long name would be broken into single letters.
             label.Root.EnableInClassList("table-card--narrow", isNarrow);
         }
@@ -507,7 +514,9 @@ namespace Commander.Table3D
             };
             label.LifeChange = label.Life.Add(new Label(), "seat-life-change");
             var text = label.Text = root.Add(new VisualElement(), "seat-text");
-            label.Name = text.Add(new Label(), "seat-name");
+            var heading = text.Add(new VisualElement(), "seat-heading");
+            label.Name = heading.Add(new Label(), "seat-name");
+            label.Sizes = heading.Add(new Label(), "seat-sizes");
             label.Details = text.Add(new Label(), "seat-details");
             foreach (var child in root.Query<VisualElement>().ToList().Where(c => c != root)) child.pickingMode = PickingMode.Ignore;
             root.RegisterCallback<ClickEvent>(_ => SelectPlayer(label.PlayerId));

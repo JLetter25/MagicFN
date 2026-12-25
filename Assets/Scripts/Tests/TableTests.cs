@@ -67,7 +67,7 @@ namespace Commander.Tests
             var seats = game.GetView().Seats;
             Assert.That(seats[0].Hand.Select(c => c.Name), Is.EqualTo(game.State.GetPlayer(0).Hand.Select(c => c.Name)));
             Assert.That(seats.Skip(1).SelectMany(s => s.Hand).Any(c => c.IsFaceUp), Is.False);
-            Assert.That(seats[1].Details, Does.Contain("Hand 7").And.Contain("Library 92"));
+            Assert.That(seats[1].Sizes, Is.EqualTo("Hand 7, Library 92"));
         }
 
         [Test]
@@ -729,7 +729,7 @@ namespace Commander.Tests
             var commander = test.Put(0, MockDecks.Creature("Krenko, Mob Boss", "{4}", "Goblin", 5, 5), isCommander: true);
             test.Attack((commander, GameTarget.Player(1)));
             test.AdvanceTo(TurnStep.EndOfCombat);
-            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.StartWith("5 damage from Krenko, Hand "));
+            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Is.EqualTo("5 damage from Krenko"));
         }
 
         [Test]
@@ -740,7 +740,22 @@ namespace Commander.Tests
             var second = test.Put(0, MockDecks.Creature("Kodama of the North Tree", "{4}", "Spirit", 6, 4), isCommander: true);
             test.Attack((first, GameTarget.Player(1)), (second, GameTarget.Player(1)));
             test.AdvanceTo(TurnStep.EndOfCombat);
-            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.StartWith("Commander damage 6 / 5 (Kodama / Krenko), Hand "));
+            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Is.EqualTo("6 / 5 damage from Kodama / Krenko"));
+        }
+
+        /// <summary>The label of an opponent has room for about 60 letters with 1920 x 1080 pixels.</summary>
+        [Test]
+        public void PoisonAndTwoCommandersWithLongNamesFitTheLabel()
+        {
+            var test = CreateMain();
+            var first = test.Put(0, MockDecks.Creature("Captain Lannery Storm", "{4}", "Pirate", 6, 5), isCommander: true);
+            var second = test.Put(0, MockDecks.Creature("Commodore Guff", "{4}", "Human", 5, 4), isCommander: true);
+            test.Attack((first, GameTarget.Player(1)), (second, GameTarget.Player(1)));
+            test.AdvanceTo(TurnStep.EndOfCombat);
+            test.Player(1).PoisonCounters = 5;
+            var details = new TableView(test.State, TableGame.You).Seats[1].Details;
+            Assert.That(details, Is.EqualTo("Poison 5, 6 / 5 damage from Captain\u2026 / Commodore Guff"));
+            Assert.That(details.Length, Is.LessThan(60));
         }
 
         /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>

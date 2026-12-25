@@ -82,6 +82,16 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void AVoteShowsTheTextOfTheCardToTheEnd()
+        {
+            var game = new TestGame(2).Main();
+            game.Cast(0, RealCards.Real("Magister of Worth"), "WBCCCC");
+            var tables = Share(game);
+            for (var i = 0; i < 50 && game.State.Decision != DecisionType.Choice; i++) foreach (var table in tables.Values) table.Tick(1);
+            Assert.That(tables[0].Explanation, Does.Contain("destroy all creatures other than this creature.\"").Or.Contain("destroy all creatures other than Magister of Worth.\""));
+        }
+
+        [Test]
         public void EverybodyReadsWhoHasToBlock()
         {
             var game = new TestGame(2);

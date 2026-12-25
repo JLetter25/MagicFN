@@ -130,7 +130,7 @@ namespace Commander.Core.Cards
                 if (SacrificesSource) parts.Add("sacrifice this");
                 if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X" : SacrificeCount.ToString())} {Sacrifice.Text}");
                 if (DiscardsSource) parts.Add("discard this");
-                if (DiscardCount > 0) parts.Add($"discard {DiscardCount} {Discard?.Text ?? "card(s)"}");
+                if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? Wording.Count(DiscardCount, "card") : $"{DiscardCount} {Discard.Text}")}");
                 if (ExileCount > 0) parts.Add($"exile {ExileCount} {Exile.Text}");
                 if (GraveyardExileCount > 0) parts.Add($"exile {GraveyardExileCount} {GraveyardExile.Text}");
                 if (TapCount > 0) parts.Add($"tap {TapCount} {Tap.Text}");
@@ -140,8 +140,8 @@ namespace Commander.Core.Cards
                 if (MillCount > 0) parts.Add($"mill {MillCount}");
                 if (ExilesSource) parts.Add("exile this");
                 if (ExertsSource) parts.Add("exert this");
-                if (AddsCounterType != null) parts.Add($"put {AddsCounterCount} {AddsCounterType} counter(s) on this");
-                if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? "X" : RemovesCounterCount.ToString())} {RemovesCounterType} counter(s)");
+                if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
+                if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
                 return string.Join(", ", parts);
             }
         }

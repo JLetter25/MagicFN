@@ -149,7 +149,7 @@ namespace Commander.Core.Effects
         /// <summary>Checks a complete list of targets, one per specification.</summary>
         public static string GetError(IReadOnlyList<TargetSpec> specs, IReadOnlyList<GameTarget> targets, EffectContext context)
         {
-            if (targets.Count != specs.Count) return $"It needs {specs.Count} target(s), not {targets.Count}.";
+            if (targets.Count != specs.Count) return $"It needs {Wording.Count(specs.Count, "target")}, not {targets.Count}.";
             for (var i = 0; i < specs.Count; i++)
             {
                 var error = GetError(specs[i], targets[i], context);

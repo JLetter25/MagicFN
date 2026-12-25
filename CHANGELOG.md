@@ -42,7 +42,14 @@ Changes are first listed under Unreleased. To make a version:
   exhaust, mana that may only be spent on some things, and "the mana value of the sacrificed artifact". With all of this, 56 more
   cards work fully, most of them rarely played.
 - "Deals 4 damage to them", after a player cast a spell, means that player. It did nothing before.
-- Guests need the same version again: the online version is 4.
+- **You can see why a card has changed.** Under the large card is what changed its numbers, types and abilities, and until when,
+  such as "+1/+1 from Glorious Anthem". Numbers are green or red when they are higher or lower than what is printed.
+- **A card says which of its lines do nothing in this game yet,** when you point at it.
+- **The game always says whom it waits for and what they decide,** in the middle of the table, beside it, and on the panel of
+  that player.
+- **Questions explain themselves:** which ability asks, in its own words, and what the answers lead to.
+- What happened tells more: what a triggered ability does, why a creature died, counters, and who takes control of what.
+- Both players need the new version for an online game.
 - **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
   now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
   lords with cards that change creature types.

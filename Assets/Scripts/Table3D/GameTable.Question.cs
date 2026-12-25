@@ -18,6 +18,7 @@ namespace Commander.Table3D
         private VisualElement _questionPanel;
         private Image _questionPicture;
         private Label _questionText;
+        private Label _questionReason;
         private VisualElement _questionAnswers;
 
         /// <summary>What the answers now say, so that they are only made anew when they change.</summary>
@@ -28,16 +29,17 @@ namespace Commander.Table3D
         private void BuildQuestion()
         {
             _shownAnswers = null;
-            _questionPanel = _tableArea.Add(new VisualElement { name = "question" }, "question");
+            // This covers the whole table to keep the box in its middle, whatever the size of the box.
+            _questionPanel = _tableArea.Add(new VisualElement { name = "question-place", pickingMode = PickingMode.Ignore }, "question-place");
             _questionPanel.styleSheets.Add(Resources.Load<StyleSheet>("GameQuestion"));
             _questionPanel.style.display = DisplayStyle.None;
-            _questionPicture = _questionPanel.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "question-picture");
-            var text = _questionPanel.Add(new VisualElement(), "question-text");
+            var box = _questionPanel.Add(new VisualElement { name = "question" }, "question");
+            _questionPicture = box.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "question-picture");
+            var text = box.Add(new VisualElement(), "question-text");
             text.Add(new Label("Your choice"), "callout-title");
             _questionText = text.Add(new Label { name = "question-prompt" }, "question-prompt");
+            _questionReason = text.Add(new Label { name = "question-reason" }, "question-reason");
             _questionAnswers = text.Add(new VisualElement(), "question-answers");
-            // Its size is only known after it was shown.
-            _questionPanel.RegisterCallback<GeometryChangedEvent>(_ => PlaceQuestion());
         }
 
         private void ShowQuestion()
@@ -58,6 +60,8 @@ namespace Commander.Table3D
             _questionPicture.image = picture;
             _questionPicture.style.display = picture == null ? DisplayStyle.None : DisplayStyle.Flex;
             _questionText.text = _game.Prompt;
+            _questionReason.text = _game.Explanation;
+            _questionReason.style.display = _questionReason.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             var shown = $"{_game.QuestionId}\n{string.Join("\n", answers.Select(a => a.Text))}";
             if (shown == _shownAnswers) return;
             _shownAnswers = shown;
@@ -69,13 +73,6 @@ namespace Commander.Table3D
                 button.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, card));
                 button.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
             }
-        }
-
-        private void PlaceQuestion()
-        {
-            if (!IsAsking || float.IsNaN(_questionPanel.layout.height)) return;
-            _questionPanel.style.left = (_tableArea.layout.width - _questionPanel.layout.width) / 2;
-            _questionPanel.style.top = Mathf.Max(0, (_tableArea.layout.height - _questionPanel.layout.height) / 2);
         }
     }
 }

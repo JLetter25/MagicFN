@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 
 namespace Commander.Table3D
@@ -35,6 +37,9 @@ namespace Commander.Table3D
     {
         /// <summary>Longer lists of names are cut off.</summary>
         private const int MostNames = 4;
+
+        /// <summary>The most letters of an ability in a line.</summary>
+        private const int MostText = 90;
 
         private readonly int _viewerId;
         private readonly Func<int, string> _nameOf;
@@ -94,13 +99,15 @@ namespace Commander.Table3D
             var isSameTarget = a.TargetPlayerId == b.TargetPlayerId && IdOf(a.TargetCard) == IdOf(b.TargetCard);
             switch (a.Kind)
             {
-                case TableEventKind.CardMoved: return a.FromZone == b.FromZone && a.ToZone == b.ToZone && IsLand(a.Card) == IsLand(b.Card) && IsCreature(a.Card) == IsCreature(b.Card);
+                case TableEventKind.CardMoved: return a.FromZone == b.FromZone && a.ToZone == b.ToZone && IsLand(a.Card) == IsLand(b.Card) && IsCreature(a.Card) == IsCreature(b.Card) && a.Text == b.Text;
                 case TableEventKind.TokenMade: return a.Card?.Name == b.Card?.Name;
                 case TableEventKind.AbilityTriggered: return isSameTarget && a.Card?.Name == b.Card?.Name && a.Text == b.Text;
                 case TableEventKind.Attack:
                 case TableEventKind.Block:
                 case TableEventKind.Damage: return isSameTarget;
                 case TableEventKind.LifeChanged: return a.Amount > 0 == b.Amount > 0;
+                case TableEventKind.CountersChanged: return a.Text == b.Text && a.Amount > 0 == b.Amount > 0 && IdOf(a.Card) == IdOf(b.Card);
+                case TableEventKind.ControlChanged: return true;
                 default: return false;
             }
         }
@@ -118,11 +125,10 @@ namespace Commander.Table3D
                 case TableEventKind.SpellCast: return $"{Who(one.PlayerId, "cast")} {names}{at}";
                 case TableEventKind.AbilityUsed: return $"{Who(one.PlayerId, "use")} {names}{at}{Explain(one.Text)}";
                 case TableEventKind.AbilityTriggered: 
-                    // Its text is long, and on the card that the line shows.
                     if (one.Card == null) return null;
-                    return $"{one.Card.Name} triggers{at}{(group.Count == 1 ? "" : $" ({group.Count} times)")}";
+                    return $"{one.Card.Name} triggers{at}{(group.Count == 1 ? "" : $" ({group.Count} times)")}{Explain(Wording.Shorten(FindEffect(one.Text, one.Card.Name), MostText))}";
                 case TableEventKind.Stopped: return $"{names} {one.Text}";
-                case TableEventKind.TokenMade: return $"{Who(one.PlayerId, "make")} {(group.Count == 1 ? "a" : group.Count.ToString())} {one.Card?.Name} {(group.Count == 1 ? "token" : "tokens")}";
+                case TableEventKind.TokenMade: return $"{Who(one.PlayerId, "make")} {(group.Count == 1 ? Wording.AddArticle(one.Card?.Name ?? "") : $"{group.Count} {one.Card?.Name}")} {(group.Count == 1 ? "token" : "tokens")}";
                 case TableEventKind.Attack: return $"{Who(one.PlayerId, "attack")} {aim} with {names}";
                 case TableEventKind.Block: return $"{names} {(group.Count == 1 ? "blocks" : "block")} {aim}";
                 // The spell or ability has been told already, and wounds of creatures matter only when they die.
@@ -136,6 +142,10 @@ namespace Commander.Table3D
                     // "Bot 1 has no life left", but "You have no life left".
                     return one.PlayerId != _viewerId ? $"{_nameOf(one.PlayerId)} {one.Text} and is out of the game"
                         : $"You {(one.Text.StartsWith("has ", StringComparison.Ordinal) ? "have " + one.Text.Substring(4) : one.Text)} and are out of the game";
+                case TableEventKind.CountersChanged:
+                    var number = Math.Abs(total);
+                    return total == 0 ? null : $"{one.Card?.Name} {(total > 0 ? "gets" : "loses")} {(number == 1 ? "a" : number.ToString())} {one.Text} {(number == 1 ? "counter" : "counters")}";
+                case TableEventKind.ControlChanged: return $"{Who(one.PlayerId, "take")} control of {names}";
                 case TableEventKind.CardMoved: return one.IsRoutine ? null : TellMove(group, names);
                 default: return null;
             }
@@ -147,6 +157,7 @@ namespace Commander.Table3D
             var isOne = group.Count == 1;
             var cards = isOne ? "a card" : $"{group.Count} cards";
             var what = names.Length == 0 ? cards : names;
+            var why = one.Text.Length == 0 ? "" : " " + one.Text;
             switch (one.FromZone)
             {
                 case ZoneType.Library when one.ToZone == ZoneType.Hand: return $"{Who(one.PlayerId, "draw")} {cards}";
@@ -156,7 +167,7 @@ namespace Commander.Table3D
                 case ZoneType.Hand when one.ToZone == ZoneType.Graveyard: return $"{Who(one.PlayerId, "discard")} {what}";
                 case ZoneType.Graveyard when one.ToZone == ZoneType.Battlefield: return $"{what} {(isOne ? "comes" : "come")} back from the graveyard";
                 case ZoneType.Graveyard when one.ToZone == ZoneType.Hand: return $"{Who(one.PlayerId, "take")} {what} back from the graveyard";
-                case ZoneType.Battlefield when one.ToZone == ZoneType.Graveyard: return IsCreature(one.Card) ? $"{what} {(isOne ? "dies" : "die")}" : $"{what} {(isOne ? "goes" : "go")} to the graveyard";
+                case ZoneType.Battlefield when one.ToZone == ZoneType.Graveyard: return IsCreature(one.Card) ? $"{what} {(isOne ? "dies" : "die")}{why}" : $"{what} {(isOne ? "goes" : "go")} to the graveyard{why}";
                 case ZoneType.Battlefield when one.ToZone == ZoneType.Hand: return $"{what} {(isOne ? "goes" : "go")} back to {(one.PlayerId == _viewerId ? "your" : _nameOf(one.PlayerId) + "'s")} hand";
                 case ZoneType.Battlefield when one.ToZone == ZoneType.Library: return $"{what} {(isOne ? "goes" : "go")} back into the library";
                 case ZoneType.Exile when one.ToZone == ZoneType.Battlefield: return $"{what} {(isOne ? "comes" : "come")} back from exile";
@@ -168,6 +179,18 @@ namespace Commander.Table3D
         /// <summary>For example "You cast" or "Bot 1 casts".</summary>
         private string Who(int player, string verb) => player == _viewerId ? "You " + verb : $"{_nameOf(player)} {verb}s";
         private string Whom(int player) => player == _viewerId ? "you" : _nameOf(player);
+
+        /// <summary>"When Bear enters, draw a card" becomes "draw a card", because it is told right after Bear has entered.</summary>
+        private static string FindEffect(string text, string name)
+        {
+            // Many names have a comma as well, and the line begins with the name.
+            text = text.Replace(name, "it");
+            var effect = Trigger.Match(text).Groups["effect"].Value;
+            return effect.Length == 0 ? text : effect;
+        }
+
+        // "Whenever a Goblin, Elf, or Bear you control attacks, if you have ten life, draw a card."
+        private static readonly Regex Trigger = new Regex(@"^(?:When|Whenever|At)\b.*?, (?!if |or |and |[^,.]*, (?:or|and) )(?<effect>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         private static string Explain(string text) => text.Length == 0 ? "" : ": " + text.TrimEnd('.');
 

@@ -167,6 +167,20 @@ namespace Commander.Core.State
 
         internal void Touch() => Version++;
 
+        /// <summary>What effects do to a permanent. It is worked out once for everything on the battlefield, after each change of the game.</summary>
+        internal IEnumerable<AppliedChange> GetAppliedChanges(CardInstance card)
+        {
+            if (_appliedChanges == null || _appliedVersion != Version)
+            {
+                _appliedChanges = LayerSystem.ExplainAll(this);
+                _appliedVersion = Version;
+            }
+            return _appliedChanges[card.InstanceId];
+        }
+
+        private ILookup<int, AppliedChange> _appliedChanges;
+        private int _appliedVersion;
+
         internal void RefreshBattlefield()
         {
             if (_battlefieldVersion == Version) return;

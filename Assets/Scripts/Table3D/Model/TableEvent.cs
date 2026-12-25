@@ -24,7 +24,13 @@ namespace Commander.Table3D
         Block,
         Damage,
         LifeChanged,
-        PlayerOut
+        PlayerOut,
+
+        /// <summary>Counters were put on a permanent or taken away.</summary>
+        CountersChanged,
+
+        /// <summary>A permanent now belongs to the side of another player.</summary>
+        ControlChanged
     }
 
     /// <summary>
@@ -55,10 +61,10 @@ namespace Commander.Table3D
         public ZoneType FromZone { get; set; }
         public ZoneType ToZone { get; set; }
 
-        /// <summary>Damage, or the change of a life total.</summary>
+        /// <summary>Damage, or the change of a life total or of the number of counters.</summary>
         public int Amount { get; set; }
 
-        /// <summary>What an ability does, or why a player is out.</summary>
+        /// <summary>What an ability does, why a player is out or a permanent dies, or the kind of counter.</summary>
         public string Text { get; set; } = "";
 
         /// <summary>For combat damage.</summary>
@@ -76,6 +82,9 @@ namespace Commander.Table3D
         private GameEvent _last;
         private int _turn;
         private bool _isDrawStep;
+
+        /// <summary>Why permanents are about to leave, by card.</summary>
+        private readonly Dictionary<int, string> _causes = new Dictionary<int, string>();
 
         public TableEventRecorder(int viewerId)
         {
@@ -122,10 +131,15 @@ namespace Commander.Table3D
                     _turn = phase.TurnNumber;
                     yield return new TableEvent(TableEventKind.TurnBegins, phase.ActivePlayerId) { Amount = phase.TurnNumber };
                     break;
+                case SbaTriggered rule:
+                    if (rule.CardId is int subject && DescribeCause(rule.Action) is string cause) _causes[subject] = cause;
+                    break;
                 case CardMoved moved:
+                    var why = moved.From == ZoneType.Battlefield && _causes.TryGetValue(moved.CardId, out var known) ? known : "";
+                    _causes.Remove(moved.CardId);
                     yield return new TableEvent(TableEventKind.CardMoved, moved.OwnerId)
                     {
-                        Card = IsKnown(moved, state) ? Show(moved.CardId) : null, FromZone = moved.From, ToZone = moved.To,
+                        Card = IsKnown(moved, state) ? Show(moved.CardId) : null, FromZone = moved.From, ToZone = moved.To, Text = why,
                         IsRoutine = (_isDrawStep || _turn == 0) && moved.From == ZoneType.Library && moved.To == ZoneType.Hand
                     };
                     break;
@@ -140,7 +154,7 @@ namespace Commander.Table3D
                 case StackItemRemoved removed:
                     yield return new TableEvent(TableEventKind.Stopped, removed.Item.ControllerId)
                     {
-                        Card = Show(removed.Item.SourceCardId), Text = removed.IsCountered ? "is countered" : "has no target any more"
+                        Card = Show(removed.Item.SourceCardId), Text = removed.IsCountered ? "is countered" : removed.HasLostTargets ? "has no target any more" : "no longer applies"
                     };
                     break;
                 case AttackersDeclared attack:
@@ -165,6 +179,13 @@ namespace Commander.Table3D
                         Amount = life.Change, IsRoutine = life.Change < 0 && _last is DamageDealt hit && hit.Target.PlayerId == life.PlayerId
                     };
                     break;
+                case CountersChanged counters when IsWorthTelling(counters):
+                    var bearer = state.GetCard(counters.CardId);
+                    yield return new TableEvent(TableEventKind.CountersChanged, bearer.ControllerId) { Card = Show(counters.CardId), Amount = counters.Change, Text = counters.CounterType };
+                    break;
+                case ControlChanged control:
+                    yield return new TableEvent(TableEventKind.ControlChanged, control.ControllerId) { Card = Show(control.CardId) };
+                    break;
                 case PlayerLost lost: yield return new TableEvent(TableEventKind.PlayerOut, lost.PlayerId) { Text = lost.Reason }; break;
             }
 
@@ -176,6 +197,26 @@ namespace Commander.Table3D
                 // An ability from a hand has been shown to everybody by using it, but from a library it may not have been.
                 result.Card = state.TryGetCard(item.SourceCardId, out var card) && card.Zone != ZoneType.Library && card.IsKnownTo(_viewerId) ? Show(item.SourceCardId) : null;
                 return Aim(result, item.Targets);
+            }
+        }
+
+        /// <summary>The numbers that planeswalkers, battles and Sagas go by change all the time, and are on the card.</summary>
+        private static bool IsWorthTelling(CountersChanged counters) => counters.CounterType != CounterType.Loyalty && counters.CounterType != CounterType.Defense &&
+            counters.CounterType != CounterType.Lore && counters.CounterType != CounterType.Time;
+
+        /// <summary>Goes after "Bear dies" and the like. Null for what needs no reason.</summary>
+        private static string DescribeCause(StateBasedAction action)
+        {
+            switch (action)
+            {
+                case StateBasedAction.LethalDamage: return "from damage";
+                case StateBasedAction.ZeroToughness: return "with no toughness left";
+                case StateBasedAction.ZeroLoyalty: return "with no loyalty left";
+                case StateBasedAction.LegendRule: return "by the legend rule";
+                case StateBasedAction.WorldRule: return "for a newer world";
+                case StateBasedAction.IllegalAura: return "with nothing to enchant";
+                case StateBasedAction.SagaFinished: return "after its last chapter";
+                default: return null;
             }
         }
 

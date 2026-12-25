@@ -63,6 +63,9 @@ work the same way. Arrows show who goes where, and nothing happens before you pr
 
 The side panel tells what everybody did since your last turn. Point at a line to see its card.
 
+Under the large card you read why its numbers, types or abilities are not what is printed, and which of its lines do nothing in
+this game yet. When the game waits for another player, it says who that is and what they are deciding.
+
 Bots play ready-made decks unless you give them another deck. There are eight, each with a style of its own. The first game needs a connection to download cards.
 
 ### Play with friends

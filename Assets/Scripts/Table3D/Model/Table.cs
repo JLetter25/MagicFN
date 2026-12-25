@@ -30,6 +30,15 @@ namespace Commander.Table3D
         /// <summary>What is going on, or what the game wants from you.</summary>
         public abstract string Prompt { get; }
 
+        /// <summary>Why you are asked and what the answers mean, in a sentence or two. Empty when there is nothing to add.</summary>
+        public abstract string Explanation { get; }
+
+        /// <summary>
+        /// Whom the game waits for and what they decide, such as "Dana chooses what to block with". Null when it waits for
+        /// nobody or for you. Bots answer at once, so they are not named.
+        /// </summary>
+        public abstract string WaitingFor { get; }
+
         /// <summary>The card that asks you something, or else the one that the next thing to resolve comes from. Null when there is none.</summary>
         public abstract TableCard GetTopOfStack();
 

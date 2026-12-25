@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -16,9 +17,11 @@ namespace Commander.Services
     public sealed class ReleasePage
     {
         /// <summary>For people who download it themselves.</summary>
-        public const string Address = "https://github.com/JLetter25/MagicFN/releases/latest";
+        public const string Address = "https://github.com/JLetter25/MagicFN/releases";
 
+        /// <summary>The newest stable version. Those that are marked as pre-releases, the betas, are only in the list.</summary>
         private const string NewestAddress = "https://api.github.com/repos/JLetter25/MagicFN/releases/latest";
+        private const string ListAddress = "https://api.github.com/repos/JLetter25/MagicFN/releases?per_page=30";
         private const string FilesAddress = "https://github.com/JLetter25/MagicFN/releases/download/";
         private const string ChecksumKind = "sha256:";
 
@@ -35,20 +38,32 @@ namespace Commander.Services
         /// <summary>The name of the zip file that the app builder makes.</summary>
         public static string GetFileName(Version version, string system) => $"MagicFN-{version}-{system}.zip";
 
+        /// <summary>Finds the version that this app should become.</summary>
         /// <param name="system">"Mac" or "Windows".</param>
-        /// <returns>The newest version, or null when there is none for this system that is newer than the current one.</returns>
+        /// <param name="wantsBetas">Whether versions that are still being tried count, too. Null goes on with what the current one is.</param>
         /// <exception cref="ServiceException">The page did not answer.</exception>
-        public async Task<GameUpdate> FindAsync(Version current, string system, CancellationToken token)
+        public async Task<ReleaseNews> FindAsync(Version current, string system, bool? wantsBetas, CancellationToken token)
         {
             try
             {
-                using (var request = ServiceHttp.CreateRequest(HttpMethod.Get, NewestAddress, "application/vnd.github+json"))
-                using (var response = await ServiceHttp.SendAsync(_http, request, token).ConfigureAwait(false))
+                // Two answers, because the list is cut off somewhere, and the last stable version may be older than all in it.
+                var stable = await GetAsync(NewestAddress, token).ConfigureAwait(false);
+                var list = await GetAsync(ListAddress, token).ConfigureAwait(false) as JArray ?? new JArray();
+                var betas = list.Where(r => (bool?)r["prerelease"] == true && (bool?)r["draft"] != true).ToList();
+                var isBeta = betas.Any(r => ReadVersion(r) == current);
+                var getsBetas = wantsBetas ?? isBeta;
+
+                var best = stable == null ? null : Read(stable, system);
+                if (getsBetas)
                 {
-                    if (response.StatusCode == HttpStatusCode.NotFound) return null; // Nothing has been published yet.
-                    if (!response.IsSuccessStatusCode) throw new ServiceException($"Looking for a new version failed: {(int)response.StatusCode}.");
-                    return Read(await response.Content.ReadAsStringAsync().ConfigureAwait(false), current, system);
+                    foreach (var beta in betas.Select(b => Read(b, system)).Where(b => b != null))
+                    {
+                        if (best == null || beta.Version > best.Version) best = beta;
+                    }
                 }
+                // Whoever leaves the betas goes back to the stable version. Nobody else ever gets an older one.
+                var isBetter = best != null && (best.Version > current || (isBeta && !getsBetas && best.Version != current));
+                return new ReleaseNews(isBetter ? best : null, isBeta);
             }
             catch (Exception e) when (e is HttpRequestException || e is JsonException || e is IOException || (e is OperationCanceledException && !token.IsCancellationRequested))
             {
@@ -56,13 +71,29 @@ namespace Commander.Services
             }
         }
 
-        private static GameUpdate Read(string text, Version current, string system)
+        /// <returns>Null when there is no such page, as before the first stable version.</returns>
+        private async Task<JToken> GetAsync(string address, CancellationToken token)
         {
-            var release = JObject.Parse(text);
+            using (var request = ServiceHttp.CreateRequest(HttpMethod.Get, address, "application/vnd.github+json"))
+            using (var response = await ServiceHttp.SendAsync(_http, request, token).ConfigureAwait(false))
+            {
+                if (response.StatusCode == HttpStatusCode.NotFound) return null;
+                if (!response.IsSuccessStatusCode) throw new ServiceException($"Looking for a new version failed: {(int)response.StatusCode}.");
+                return JToken.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            }
+        }
+
+        private static Version ReadVersion(JToken release)
+        {
             var tag = Regex.Match((string)release["tag_name"] ?? "", @"^v(\d{1,6}\.\d{1,6}\.\d{1,6})$");
-            if (!tag.Success) return null;
-            var version = Version.Parse(tag.Groups[1].Value);
-            if (version <= current || !(release["assets"] is JArray files)) return null;
+            return tag.Success ? Version.Parse(tag.Groups[1].Value) : null;
+        }
+
+        /// <returns>Null when the release has no file for this system that can be checked.</returns>
+        private static GameUpdate Read(JToken release, string system)
+        {
+            var version = ReadVersion(release);
+            if (version == null || !(release["assets"] is JArray files)) return null;
             foreach (var file in files)
             {
                 if ((string)file["name"] != GetFileName(version, system)) continue;

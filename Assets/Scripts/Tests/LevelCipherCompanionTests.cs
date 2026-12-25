@@ -126,7 +126,7 @@ namespace Commander.Tests
             bear.SummoningSickness = false;
             game.Fight(bear, At(1));
             game.PassAround();
-            Assert.That((game.State.Stack.Count, game.State.PendingChoice), Is.EqualTo((0, (ChoiceRequest)null)));
+            Assert.That((game.State.Stack.Count, game.State.PendingChoice), Is.EqualTo((0, (PendingChoice)null)));
         }
 
         [Test]

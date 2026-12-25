@@ -30,6 +30,9 @@ Changes are first listed under Unreleased. To make a version:
 - **Fixes:** "enchanted permanent" is still known after the Aura has left the battlefield. Players can lose poison counters.
 - Words such as level up, cipher, companion, ripple, annihilator and mobilize are explained beside the card.
 - Online: apps of this version and of 0.8.0 cannot play together, because decks are sent with their companion.
+- **Stable or Beta:** the settings (Your Game) have a choice of versions. Beta gets new things first, and Stable only what has been tried. Going
+  back to Stable brings the stable version back, also when it is older. The menu says when you are playing a beta.
+- When a friend's version does not fit yours, the message says what each of you can do.
 
 ## 0.8.0 - 2026-12-25
 

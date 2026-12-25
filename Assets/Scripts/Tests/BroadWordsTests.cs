@@ -754,7 +754,7 @@ namespace Commander.Tests
             game.GiveMana(0, "UU");
             game.Submit(new CastSpell(0, card.InstanceId, x: 1));
             game.ResolveStack("Forest", "Forest", "Forest");
-            Assert.That((game.Player(0).Hand.Count, game.State.PendingChoice), Is.EqualTo((1, (ChoiceRequest)null)));
+            Assert.That((game.Player(0).Hand.Count, game.State.PendingChoice), Is.EqualTo((1, (PendingChoice)null)));
         }
 
         [Test]

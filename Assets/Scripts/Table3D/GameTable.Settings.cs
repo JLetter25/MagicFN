@@ -56,7 +56,7 @@ namespace Commander.Table3D
             {
                 SaveSettings();
                 _menu.ShowSetup(); // Another list of banned cards can decide whether a game may start.
-            });
+            }, () => _updater?.IsBeta == true);
             root.Add(_settings);
         }
 

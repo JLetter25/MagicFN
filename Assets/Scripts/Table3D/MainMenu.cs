@@ -69,6 +69,7 @@ namespace Commander.Table3D
         private readonly Label _notice;
         private readonly Button _leaveButton;
         private readonly Label _hint;
+        private readonly Label _credit;
         private readonly Button _continueButton;
         private readonly Button _startButton;
 
@@ -170,7 +171,8 @@ namespace Commander.Table3D
             _startButton.AddToClassList("menu-start");
             _hint = this.Add(new Label { name = "menu-hint" }, "note");
             _hint.AddToClassList("menu-hint");
-            this.Add(new Label($"Version {Application.version}. An unofficial fan project. Card images and art are © Wizards of the Coast and come from Scryfall."), "menu-credit");
+            _credit = this.Add(new Label(), "menu-credit");
+            ShowVersion(isBeta: false);
 
             ShowSetup();
             ShowSavedDecks(openFirst: true);
@@ -183,6 +185,9 @@ namespace Commander.Table3D
             ShowSetup();
             style.display = DisplayStyle.Flex;
         }
+
+        public void ShowVersion(bool isBeta) =>
+            _credit.text = $"Version {Application.version}{(isBeta ? " (beta)" : "")}. An unofficial fan project. Card images and art are © Wizards of the Coast and come from Scryfall.";
 
         public void Close() => style.display = DisplayStyle.None;
 

@@ -73,7 +73,8 @@ Bots take the free places, and are there to test against. They only have to play
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
 - **The app updates itself from GitHub Releases.** Javon chose on 2026-12-25 that finished versions go on that public page. `Updater` in
   `Services/Updates` does it, `ReleasePage` finds and checks the download, and `AppPlace` exchanges the apps with a script after quitting. `Tools/publish.sh`
-  publishes. The tag (`v0.8.0`) and the names of the zip files must stay as they are, or older apps no longer find new ones.
+  publishes. Betas are GitHub's pre-releases, with ordinary numbers, and `--stable` turns one into the stable version without building it again. Everything
+  still goes into `main`. Betas and stable versions can play together as long as `Protocol.Version` is the same. The tag (`v0.8.0`) and the names of the zip files must stay as they are, or older apps no longer find new ones.
 - **The app contacts Unity only for online play** over the internet: signing in without a name, Relay, and the message channel
   of the multiplayer package. It must not report how it is used. Its analytics are off in the settings, and `NoReports` in
   `AppBuilder.cs` turns off, in every build, the diagnostics that Unity 6.7 turns on by itself for a project that is linked to
@@ -188,7 +189,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 55 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 58 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -211,9 +212,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   50 (mutate, and sentences about several players or things at once), and 51 (wordings close to ones that worked before).
 - Version 0.8.0 has pull requests 53 to 55. `Protocol.Version` is 7. They are 53 (small faults on the screen), 54 (craft, meld, and sentences that many old
   cards share, 107 more cards) and 55 (the app updates itself). It is the first version on the Releases page.
-- After 0.8.0: 139 more cards with level up, cipher, companion and wider sentences. `Protocol.Version` is 8.
+- After 0.8.0: pull request 57 (Stable or Beta in the settings) and 58, 139 more cards with level up, cipher, companion and wider sentences. `Protocol.Version` is 8.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
-  does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
+  does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 

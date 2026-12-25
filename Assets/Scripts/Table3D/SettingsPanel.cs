@@ -42,6 +42,7 @@ namespace Commander.Table3D
         private readonly Action _onDisplayChange;
         private readonly Action<SoundType> _onListen;
         private readonly Action _onClose;
+        private readonly Func<bool> _isBeta;
         private readonly Dictionary<Tab, Button> _tabs = new Dictionary<Tab, Button>();
         private readonly Label _note;
         private readonly ScrollView _rows;
@@ -55,7 +56,8 @@ namespace Commander.Table3D
         /// <param name="onDisplayChange">After a change of the resolution or of full screen.</param>
         /// <param name="onListen">Plays a sound that was turned on.</param>
         /// <param name="onClose">After the window is closed.</param>
-        public SettingsPanel(GameSetup setup, LocalSettings local, Action onLocalChange, Action onDisplayChange, Action<SoundType> onListen, Action onClose)
+        /// <param name="isBeta">Tells whether this app is a beta itself.</param>
+        public SettingsPanel(GameSetup setup, LocalSettings local, Action onLocalChange, Action onDisplayChange, Action<SoundType> onListen, Action onClose, Func<bool> isBeta)
         {
             _setup = setup;
             _local = local;
@@ -63,6 +65,7 @@ namespace Commander.Table3D
             _onDisplayChange = onDisplayChange;
             _onListen = onListen;
             _onClose = onClose;
+            _isBeta = isBeta;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
             AddToClassList("window-back");
             name = "settings";
@@ -161,6 +164,11 @@ namespace Commander.Table3D
             AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),
                 "How cards move. The game waits until they have arrived.");
             AddSwitch("Update by itself", _local.UpdatesItself, value => ChangeLocal(() => _local.UpdatesItself = value), "Gets new versions from GitHub, and installs them when you quit.");
+            if (_local.UpdatesItself)
+            {
+                AddChoices("Versions", new[] { (false, "Stable"), (true, "Beta") }, () => _local.GetsBetas ?? _isBeta(), value => ChangeLocal(() => _local.GetsBetas = value),
+                    "Beta gets new things first, and has more mistakes. Friends should choose the same.");
+            }
         }
 
         private void BuildSound()

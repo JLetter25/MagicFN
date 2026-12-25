@@ -51,12 +51,12 @@ namespace Commander.Table3D
             else if (state == UpdateState.Ready)
             {
                 _title.text = $"Version {version} is ready";
-                _note.text = "It is installed when you quit. Friends need the same version to play together.";
+                _note.text = _updater.GoesBack ? "The stable version takes the place of this beta when you quit." : "It is installed when you quit. Friends need the same version to play together.";
                 _button.text = _isSure ? "End the Game and Restart?" : "Restart Now";
             }
             else
             {
-                _title.text = $"Version {version} is out";
+                _title.text = _updater.GoesBack ? $"Version {version} is the stable one" : $"Version {version} is out";
                 _note.text = "It could not be installed by itself here. Download it, and replace your old copy with it.";
                 _button.text = "Open Download Page";
             }

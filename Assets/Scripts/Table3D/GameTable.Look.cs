@@ -59,7 +59,7 @@ namespace Commander.Table3D
         private void AddEndPanel(VisualElement root)
         {
             _endedGame = null;
-            _endPanel = new EndPanel(_art, () => _menu.PlayAgain(), OpenMenu);
+            _endPanel = new EndPanel(_art, () => _match.PlayAgain(), OpenMenu);
             root.Add(_endPanel);
         }
 

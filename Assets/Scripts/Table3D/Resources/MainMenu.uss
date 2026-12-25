@@ -1,336 +1,255 @@
-/* The main menu. The look into a deck has its own style sheet, DeckView.uss, and what is shared is in Look.uss. */
+/* The main menu, the first screen. What is shared is in Look.uss. */
 
-.menu {
+.home {
     position: absolute;
     left: 0;
     top: 0;
     right: 0;
     bottom: 0;
-    padding: 18px 28px 16px 28px;
+    padding: 40px 96px 20px 96px;
     background-color: var(--ink);
     -unity-background-scale-mode: scale-and-crop;
 }
 
-.menu-top {
+.home-middle {
     flex-direction: row;
-    flex-shrink: 0;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
     align-items: center;
-    margin-bottom: 14px;
+    justify-content: space-between;
+    min-height: 0;
 }
 
-.menu-format {
-    flex-grow: 1;
-    margin: 8px 0 0 12px;
+/* It comes in from the left, and the deck fades in once it is known. */
+.home-left {
+    flex-shrink: 0;
+    width: 480px;
+    opacity: 0;
+    translate: -24px 0;
+    transition-property: opacity, translate;
+    transition-duration: 0.35s;
+    transition-timing-function: ease-out;
+}
+
+.home--shown .home-left {
+    opacity: 1;
+    translate: 0 0;
+}
+
+.home-title {
+    margin: 0;
     padding: 0;
-    font-size: 21px;
+    font-size: 100px;
+    -unity-font-definition: resource("Fonts/Titling-Regular");
+}
+
+.home-format {
+    margin: 2px 0 30px 6px;
+    padding: 0;
+    font-size: 26px;
+    letter-spacing: 6px;
     -unity-font-definition: resource("Fonts/Titling-Regular");
     color: var(--accent);
 }
 
-#quit,
-.menu-top > .primary-button {
-    margin-left: 10px;
-}
-
-.menu-top > .title {
-    font-size: 44px;
-}
-
-.menu-middle {
-    flex-direction: row;
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    min-height: 0;
-}
-
-.menu-decks {
+/* What you can do. The first one stands out. */
+.home-entry {
     flex-shrink: 0;
-    width: 24%;
-    min-width: 380px;
-    max-width: 500px;
-    margin-right: 14px;
-}
-
-.saved-decks {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    min-height: 0;
-    margin-bottom: 14px;
-}
-
-/* The second heading inside the list. */
-.menu-ready-made {
-    margin-top: 14px;
-}
-
-.menu-add {
-    flex-direction: row;
-    flex-shrink: 0;
-}
-
-.menu-decks > .status {
-    margin: 8px 0 0 0;
-    padding: 0;
-    font-size: 14px;
-}
-
-.saved-deck {
-    flex-direction: row;
-    align-items: center;
-    margin: 0 6px 8px 2px;
-    padding: 7px 12px 7px 7px;
-    border-radius: 12px;
-}
-
-.saved-deck-art {
-    width: 88px;
-    height: 64px;
-    margin-right: 13px;
-}
-
-.saved-deck > .saved-deck-remove {
-    align-self: center;
-    min-height: 30px;
-    margin: 0 -6px 0 4px;
-    padding: 2px 9px;
-    font-size: 22px;
+    align-items: flex-start;
+    justify-content: center;
+    height: 76px;
+    margin: 0 0 12px 0;
+    padding: 0 24px;
+    border-width: 1px;
+    border-radius: 14px;
+    border-color: rgba(150, 170, 230, 0.16);
+    background-color: rgba(18, 23, 40, 0.62);
     color: var(--text);
+    transition-property: background-color, border-color, box-shadow, translate;
+    transition-duration: 0.14s;
 }
 
-.saved-deck > .saved-deck-remove.danger {
-    font-size: 15px;
-    color: var(--danger);
+.home-entry:hover {
+    border-color: rgba(255, 184, 77, 0.65);
+    background-color: rgba(62, 72, 108, 0.72);
+    translate: 8px 0;
 }
 
-.saved-deck-text {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    min-width: 0;
+.home-entry:active {
+    translate: 4px 0;
 }
 
-.saved-deck-bottom {
-    flex-direction: row;
-    align-items: center;
-    height: 18px;
-    margin-top: 3px;
-}
-
-.saved-deck-colors {
-    margin-right: 7px;
-}
-
-.saved-deck-colors > .mana {
-    width: 15px;
-    height: 15px;
-    margin: 0 3px 0 0;
-    border-radius: 8px;
-    font-size: 10px;
-}
-
-.saved-deck-credit {
-    flex-shrink: 1;
+.home-entry > .unity-label {
     margin: 0;
     padding: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 11px;
-    color: var(--muted);
 }
 
-.saved-deck-name {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    -unity-text-align: upper-left;
-    font-size: 17px;
+.home-entry-name {
+    font-size: 25px;
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
-.saved-deck-details {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    -unity-text-align: upper-left;
-    font-size: 13px;
+.home-entry-note {
+    font-size: 15px;
     color: var(--muted);
 }
 
-.menu-deck {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    min-width: 0;
+.home-entry.home-entry--first {
+    border-color: rgb(255, 226, 164);
+    background-color: var(--accent);
+    background-image: linear-gradient(to bottom, rgb(255, 212, 128), rgb(246, 160, 56));
+    box-shadow: 0 4px 22px rgba(255, 160, 50, 0.28);
+    color: var(--on-accent);
 }
 
-.menu-choose {
+.home-entry.home-entry--first:hover {
+    background-image: linear-gradient(to bottom, rgb(255, 230, 170), rgb(255, 182, 84));
+    box-shadow: 0 4px 32px rgba(255, 170, 60, 0.5);
+}
+
+.home-entry--first > .home-entry-note {
+    color: rgb(84, 54, 12);
+}
+
+.home-small {
     flex-direction: row;
     flex-shrink: 0;
-    align-items: center;
-    margin-bottom: 18px;
+    margin: 10px -10px 0 0; /* The space after the last button. */
 }
 
-.menu-choose > .primary-button,
-.menu-choose > .plain-button {
-    margin-right: 16px;
-}
-
-/* Who plays, and the start */
-.menu-bottom {
-    flex-direction: row;
-    flex-shrink: 0;
-    align-items: center;
-    margin-top: 14px;
-    padding: 12px 16px;
-}
-
-.menu-players {
-    flex-direction: row;
-    flex-shrink: 0;
-    align-items: center;
-    margin-right: 18px;
-}
-
-.menu-players > .heading {
-    margin: 0 12px 0 0;
-}
-
-.menu-players > .choice {
-    width: 46px;
-    height: 46px;
-    margin-right: 6px;
-    padding: 0;
-    font-size: 18px;
-    -unity-text-align: middle-center;
-}
-
-.menu-seats {
-    flex-direction: row;
+.home-small > .plain-button {
     flex-grow: 1;
-    flex-shrink: 1;
     flex-basis: 0;
-    min-width: 0;
-}
-
-.menu-seat {
-    flex-direction: row;
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    align-items: center;
-    height: 58px;
-    margin-right: 8px;
-    padding: 0 12px;
-}
-
-.menu-seat > .player-picture {
-    width: 44px;
     height: 44px;
-    margin-right: 12px;
+    margin-right: 10px;
+    font-size: 17px;
+}
+
+.home-notice {
+    margin: 14px 0 0 4px;
+    padding: 0;
+    white-space: normal;
+    color: var(--warning);
+}
+
+/* Your deck, with nothing over the art. */
+.home-deck {
+    flex-shrink: 1;
+    width: 760px;
+    margin: 0 0 0 64px;
+    padding: 14px 14px 18px 14px;
+    border-width: 1px;
     border-radius: 22px;
-    -unity-text-align: middle-center;
+    border-color: rgba(150, 170, 230, 0.18);
+    background-color: rgba(12, 15, 27, 0.66);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
+    color: var(--text);
+    opacity: 0;
+    transition-property: opacity, border-color;
+    transition-duration: 0.5s, 0.14s;
 }
 
-.seat-text > .menu-seat-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-    color: var(--muted);
-    -unity-text-align: upper-left;
+.home--shown .home-deck--shown {
+    opacity: 1;
 }
 
-.seat-text > .menu-seat-deck {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    -unity-text-align: upper-left;
+.home-deck:hover {
+    border-color: rgba(255, 184, 77, 0.65);
 }
 
-.menu-start {
-    flex-shrink: 0;
-    height: 58px;
-    margin-left: 10px;
-    padding: 0 40px;
-    border-radius: 14px;
-    font-size: 22px;
-}
-
-.menu-hint {
-    flex-shrink: 0;
-    margin: 10px 0 0 4px;
-    padding-right: 640px;
-}
-
-.menu-credit {
-    position: absolute;
-    right: 30px;
-    bottom: 14px;
+.home-deck > .unity-label,
+.home-deck-title > .unity-label {
     margin: 0;
     padding: 0;
+    -unity-text-align: upper-left;
+}
+
+.home-deck-art {
+    height: 500px;
+    border-radius: 12px;
+}
+
+.home-deck > .home-deck-credit {
+    margin: 5px 4px 0 0;
     font-size: 12px;
-    color: rgba(160, 170, 200, 0.65);
+    -unity-text-align: upper-right;
+    color: var(--muted);
 }
 
-.menu-play-online {
-    margin-right: 10px;
+.home-deck-title {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 8px;
 }
 
-/* Playing with friends: the code for them, or whose game it is. A new version of the app has a line like it. */
-.menu-online,
-.menu-update {
+.home-deck-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 32px;
+    -unity-font-definition: resource("Fonts/Titling-Regular");
+}
+
+.home-deck-colors {
+    margin-left: 14px;
+}
+
+.home-deck > .home-deck-commanders {
+    margin: 2px 8px 0 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 17px;
+    color: var(--muted);
+}
+
+/* A new version of the app. As high as with its button, so that nothing moves when that appears. */
+.home-update {
     flex-direction: row;
     flex-shrink: 0;
     align-items: center;
-    margin-bottom: 14px;
+    min-height: 56px;
+    margin-bottom: 12px;
     padding: 10px 16px;
 }
 
-/* As high as with its button, so that the menu does not move when that appears. */
-.menu-update {
-    min-height: 56px;
-}
-
-.menu-online > .unity-label,
-.menu-update > .unity-label {
+.home-update > .unity-label {
     flex-shrink: 0;
-    margin: 0 12px 0 0;
+    margin: 0;
     padding: 0;
 }
 
-.menu-online > .menu-code {
-    font-size: 24px;
-    letter-spacing: 2px;
-    color: var(--accent);
-}
-
-.menu-online > .menu-notice,
-.menu-update > .menu-notice {
+.home-update > .home-update-note {
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;
-    margin: 0 12px;
+    margin: 0 16px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* A seat that belongs to somebody else, so it cannot be selected. */
-.menu-seat--guest {
-    border-width: 2px;
-    border-color: rgba(150, 170, 230, 0.10);
-    border-radius: 10px;
-    background-color: rgba(58, 68, 104, 0.40);
+/* The version, and whether it is the newest one. */
+.home-bottom {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    height: 36px;
 }
 
-.menu-seat > .seat-text {
-    flex-shrink: 1;
-    min-width: 0;
+.home-bottom > .unity-label {
+    margin: 0 12px 0 0;
+    padding: 0;
+}
+
+.home-bottom > .home-credit {
+    flex-grow: 1;
+    margin: 0;
+    font-size: 12px;
+    -unity-text-align: middle-right;
+    color: rgba(160, 170, 200, 0.65);
 }

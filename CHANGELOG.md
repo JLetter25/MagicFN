@@ -20,6 +20,11 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **A real main menu.** The game opens with Play, Play Online, Decks, Settings, How to Play and Quit, next to your deck with the art of its commander.
+  Choosing a deck, bots and the start of a match come after that, on a screen of their own, and Escape goes back from there.
+- **The version is in the main menu,** with whether it is up to date, Check for Updates, and What's New, which opens the page with all versions.
+  Check for Updates also works when automatic updates are turned off.
+
 ## 0.9.1 - 2026-12-25
 
 - **Fix:** on a Mac, the app also updates itself when it was opened right where it was downloaded. Before, it only did so after it had been moved to

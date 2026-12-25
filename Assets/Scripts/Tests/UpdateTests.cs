@@ -118,6 +118,20 @@ namespace Commander.Tests
             Assert.That(updater.State, Is.EqualTo(UpdateState.None));
         }
 
+        [Test]
+        public void OnlyALookWithAnAnswerSaysThatThisIsTheNewestVersion()
+        {
+            MakeWindowsApp();
+            var github = new TestPage(Describe("v0.7.0", new byte[] { 1 }), null, "[]") { IsDown = true };
+            var updater = new Updater(new ReleasePage(new HttpClient(github)), AppPlace.Find(Path.Combine(_folder, "MagicFN_Data"), isMac: false), Current, _log.Add);
+            Task.Run(() => updater.LookAsync(false, CancellationToken.None)).GetAwaiter().GetResult();
+            Assert.That(updater.HasFailed, Is.True);
+            github.IsDown = false;
+            Task.Run(() => updater.LookAsync(false, CancellationToken.None)).GetAwaiter().GetResult();
+            Assert.That(updater.HasFailed, Is.False, string.Join("\n", _log));
+            Assert.That(updater.State, Is.EqualTo(UpdateState.None));
+        }
+
         // ---------------------------------------------------------------- Getting ready
 
         [Test]

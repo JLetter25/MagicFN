@@ -15,7 +15,7 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | --- | --- |
 | Deck import | Public Archidekt decks, with a check against the Commander rules. Decks and cards are saved, so they can be opened without a connection later. |
 | Rules | Turns, priority, the stack, mana, combat, state-based actions, commander tax and commander damage. [RULES.md](RULES.md) says which official rules are tested and which are missing. |
-| Main menu | Saved decks, a look through each deck, and who plays which deck. |
+| Main menu | Play, play online, decks, settings, help, the version and updates. A screen for the match follows, with saved decks, a look through each deck, and who plays which deck. |
 | Card table | A full game against bots, with card images, automatic mana, a moment to respond when an answer makes sense, and explanations for new players. |
 | Bots | They play lands and spells, attack and block, use abilities, equipment and vehicles, and respond with instants and counterspells. They play simply, but they finish their games. |
 | Settings | The rules of a match, such as mulligans, a turn timer, commander damage and poison, and your own volume, picture and time to respond. |
@@ -33,7 +33,7 @@ The game reads each card's rules text and carries out the wordings it knows. Eve
 
 Full means that the game understood the text. It does not mean that somebody tested that card.
 
-The main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
+**Decks** in the main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
 **Coverage** button on the rules test screen described below. It is always up to date.
 
 Of the 1,050 most played Commander cards, all were Full on December 25, 2026, and of the first 10,500 it was 8,684. What is
@@ -44,14 +44,14 @@ left are mostly cards with a wording of their own.
 
 Finished apps for Mac and Windows are on the [Releases](https://github.com/JLetter25/MagicFN/releases) page, from version 0.8.0 on. `Read me
 first.txt` in the zip file says how to open them. After that the app updates itself: it gets a new version while you play, and installs it when
-you quit. When it cannot change its own folder, the main menu links to the download instead.
+you quit. The main menu shows the version, and **Check for Updates** looks right away. When it cannot change its own folder, the main menu links to the download instead.
 
 To run the game inside the Unity editor, which can also [make the app](#make-an-app-for-friends):
 
 1. Install Unity **6000.7.1f1** through Unity Hub.
 2. Clone the repository, and add its folder to Unity Hub as a project.
 3. Open `Assets/Scenes/GameTable.unity` and press Play.
-4. Open a ready-made or saved deck on the left, or paste a public Archidekt link and select **Add Deck**.
+4. Select **Play**, then open a ready-made or saved deck on the left, or paste a public Archidekt link and select **Add**.
 5. Select **Play This Deck**, choose the number of bots, and select **Start Game**.
 
 At the table, **B** shows the full board, **1** to **4** one player, and **F** a free view: scroll to zoom, and drag to move.
@@ -75,7 +75,7 @@ Bots play ready-made decks unless you give them another deck. There are eight, e
 Everybody needs the same version of the game.
 
 1. One of you selects **Play Online** in the main menu, enters a name and selects **Host Online**.
-2. The host sends the code at the top of the menu to the others. They select **Play Online** too, enter it and select **Join**.
+2. The host sends the code at the top of the screen to the others. They select **Play Online** too, enter it and select **Join**.
 3. Everybody opens a deck and selects **Play This Deck**. The host sets the number of bots and the match settings, and starts.
 
 **Host on This Network** connects computers in the same home directly. There the code is an address such as `192.168.1.20`.
@@ -190,7 +190,7 @@ harmless error about `Assets/TutorialInfo/Icons/URP.png`.
 | --- | --- |
 | `Assets/Scripts/Core` | The rules engine, the card text parser and the bots. No Unity code. |
 | `Assets/Scripts/Services` | Archidekt and Scryfall, with disk caches. No Unity code. |
-| `Assets/Scripts/Table3D` | The card table and the main menu. The logic is in `Model`, which has no Unity code. |
+| `Assets/Scripts/Table3D` | The card table and the menus. The logic is in `Model`, which has no Unity code. |
 | `Assets/Scripts/Network` | Online games: the host, the guests, and direct connections. No Unity code. |
 | `Assets/Scripts/Relay` | The connection through Unity's relay servers. |
 | `Assets/Scripts/Client` | The two test screens, and the deck view they share with the menu. |

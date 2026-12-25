@@ -173,7 +173,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 21 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 39 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -185,6 +185,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   online table were checked there with scripted input, not by hand.
 - Version 0.5.0 has pull requests 18 (the richer look), 20 (248 more cards) and 21. Pull request 20 compiled in Unity and all 1,668 tests passed
   there. Its `Protocol.Version` is 3, so it cannot join a game of 0.4.0, which has 2.
+- Version 0.6.0 has pull requests 23 to 39: the fixes from Javon's first game with a friend, questions in the middle of the table, reasons for
+  changed cards, the layout for 1080p to 4K, sorted settings, and many cards and rules. `Protocol.Version` is 5. Trials of the finished Mac
+  app played whole games against bots and online on one Mac. Full screen on and off could not be tried on the locked Mac.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, and `Does.Not.Contain` for anything but text do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.

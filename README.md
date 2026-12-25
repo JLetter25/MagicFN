@@ -141,6 +141,7 @@ dotnet run -c Release -- play 40 1                    40 games with random legal
 dotnet run -c Release -- bots 40 1                    40 games of the bots with their own decks
 dotnet run -c Release -- ignored 3500                 words of Full cards that made no difference to what the game does
 dotnet run -c Release -- watch 100 0                  what each of those Full cards does in a small test game
+dotnet run -c Release -- watch decks                  the same for every card in the ready-made decks
 dotnet run -c Release -- explain 3500 0 "Sol Ring"    what the game understood of one card
 ```
 

@@ -463,7 +463,7 @@ namespace Commander.Core.Effects
                     {
                         var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && _filter.Matches(c, context)).ToList();
                         if (options.Count == 0) break;
-                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice a permanent.", options, "Sacrifice {0}");
+                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < int.MaxValue ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
                         yield return ask;
                         chosen.Add(ask.CardId.Value);
                     }

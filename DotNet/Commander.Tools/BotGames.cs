@@ -58,7 +58,7 @@ namespace Commander.Tools
             return (seed, Rounds(), winner, engine.Log.FirstOrDefault(l => l.StartsWith("Loop guard")));
         }
 
-        private static IReadOnlyDictionary<string, CardDefinition> FindCards(IEnumerable<CardEntry> entries)
+        internal static IReadOnlyDictionary<string, CardDefinition> FindCards(IEnumerable<CardEntry> entries)
         {
             var cache = new ScryfallDiskCache(Path.Combine(PopularCards.Folder, "decks"), TimeSpan.FromDays(3650));
             using (var http = ServiceHttp.CreateClient())

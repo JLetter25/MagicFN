@@ -11,7 +11,7 @@ namespace Commander.Tools
     /// dotnet run -c Release --project DotNet/Commander.Tools -- lines 3500 [out.txt]
     /// dotnet run -c Release --project DotNet/Commander.Tools -- ignored [cards] [out.txt]
     /// dotnet run -c Release --project DotNet/Commander.Tools -- explain [cards] [skip] [names]
-    /// dotnet run -c Release --project DotNet/Commander.Tools -- watch [cards] [skip] [names]
+    /// dotnet run -c Release --project DotNet/Commander.Tools -- watch [cards] [skip] [names], or watch decks
     /// dotnet run -c Release --project DotNet/Commander.Tools -- play [games] [first seed] [cards] [file with names]
     /// dotnet run -c Release --project DotNet/Commander.Tools -- bots [games] [first seed]
     /// </code>
@@ -28,6 +28,7 @@ namespace Commander.Tools
                 case "lines": return Coverage.WriteLines(Number(0, 3500), rest.ElementAtOrDefault(1));
                 case "ignored": return IgnoredWords.Print(Number(0, 1050), rest.ElementAtOrDefault(1));
                 case "explain": return IgnoredWords.Explain(Number(0, 3500), Number(1, 0), rest.Skip(2).ToList());
+                case "watch" when rest.FirstOrDefault() == "decks": return Watch.PrintDecks();
                 case "watch": return Watch.Print(Number(0, 3500), Number(1, 0), rest.Skip(2).ToList());
                 case "play": return RandomGames.Play(Number(0, 200), Number(1, 1), Number(2, 3500), rest.ElementAtOrDefault(3));
                 case "bots": return BotGames.Play(Number(0, 100), Number(1, 1));

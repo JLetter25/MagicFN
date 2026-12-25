@@ -50,7 +50,10 @@ Changes are first listed under Unreleased. To make a version:
   creature dies (Angelic Destiny), Gleeful Arsonist, counters that count a number the counters themselves change (Ouroboroid),
   tokens whose number or size is a spell's mana value (Shark Typhoon, Endrek Sahr, Spell Swindle), and Harsh Mentor.
 - Damage that you divide no longer takes more targets than there is damage (Fury, Fire Covenant).
-- Questions say the right thing: a search that puts a card into your graveyard no longer says "on top of your library".
+- Questions say the right thing: a search that puts a card into your graveyard no longer says "on top of your library", and when
+  you have to sacrifice something, you read what it may be and how many are left.
+- All 438 cards of the ready-made decks were compared with their official text in a test game, with every mode, kicker, flashback
+  and planeswalker ability. New tests keep it that way.
 - **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
   turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
   combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.

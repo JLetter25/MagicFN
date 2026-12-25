@@ -522,7 +522,7 @@ namespace Commander.Core.Effects
                     others.Add(player);
                     continue;
                 }
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice a permanent.", options, "Sacrifice {0}");
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}.", options, "Sacrifice {0}");
                 yield return ask;
                 chosen.Add(ask.CardId.Value);
             }

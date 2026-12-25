@@ -41,6 +41,14 @@ namespace Commander.Tools
             return 0;
         }
 
+        /// <summary>The same for every card in the ready-made decks.</summary>
+        public static int PrintDecks()
+        {
+            var cards = BotGames.FindCards(PracticeDecks.CreateAll().SelectMany(d => d.AllEntries)).Values.Distinct().OrderBy(c => c.Name).ToList();
+            foreach (var result in cards.AsParallel().AsOrdered().Select(Of)) Console.WriteLine(result);
+            return 0;
+        }
+
         private static string Of(CardDefinition card)
         {
             var text = string.Join("\n", new[] { $"## {card.Name} {card.ManaCost} ({card.TypeLine}) {card.Power}/{card.Toughness}", card.OracleText });
@@ -50,7 +58,14 @@ namespace Commander.Tools
                 with.Run();
                 var without = new Watch(with._card.Face.IsPermanent ? Blank : BlankSpell);
                 without.Run();
-                return text + with.Compare(without);
+                text += with.Compare(without);
+                for (var way = 1; way < with._ways; way++)
+                {
+                    var other = new Watch(card, way);
+                    other.Play(other._card, "OR");
+                    text += other.Compare(without);
+                }
+                return text;
             }
             catch (Exception e)
             {
@@ -58,8 +73,9 @@ namespace Commander.Tools
             }
         }
 
-        private Watch(CardDefinition card)
+        private Watch(CardDefinition card, int way = 0)
         {
+            _way = way;
             var library = Enumerable.Range(0, 60).Select(i => (i % 5) switch
             {
                 0 => MockDecks.BasicLand('G'),
@@ -121,6 +137,8 @@ namespace Commander.Tools
             _watched = null;
         }
 
+        private readonly int _way;
+        private int _ways = 1;
         private StackItem _watched;
         private Dictionary<string, int> _atStart;
 
@@ -155,6 +173,13 @@ namespace Commander.Tools
                     var ability = _card.Effective.Activated.ElementAt(i);
                     if (ability.Zone != ZoneType.Battlefield) continue;
                     Fill(0);
+                    if (ability.IsLoyalty)
+                    {
+                        // Every ability of a planeswalker gets its turn.
+                        _card.ForgetUses();
+                        ((IGameEffects)_engine).AddCounters(_card.InstanceId, CounterType.Loyalty, Math.Max(0, 12 - _card.Loyalty));
+                        _before = Describe();
+                    }
                     var result = _engine.SubmitAction(new ActivateAbility(0, _card.InstanceId, i));
                     if (result.Error == null) Settle();
                     else _choices.Add("cannot: " + result.Error);
@@ -277,6 +302,13 @@ namespace Commander.Tools
             int Seek(Func<ChoiceOption, bool> what) => options.FindIndex(o => !o.IsCancel && what(o));
             switch (ask.Type)
             {
+                // Kicked or not, and one mode after the other.
+                case ChoiceType.CastingOption:
+                case ChoiceType.Mode:
+                    var count = options.Count(o => !o.IsCancel);
+                    _ways = Math.Max(_ways, count);
+                    index = options.FindIndex(o => !o.IsCancel) + (_way < count ? _way : 0);
+                    break;
                 case ChoiceType.YesOrNo: index = Seek(o => o.Value != 0); break;
                 // Others do not pay, so that one sees what happens then.
                 case ChoiceType.Payment: index = ask.PlayerId == 0 ? 0 : options.Count - 1; break;
@@ -339,17 +371,17 @@ namespace Commander.Tools
                 var missing = (same.Changes ?? new List<string>()).Except(changes).Where(m => !m.Contains("Blank")).ToList();
                 var asked = choices.Where(c => !c.Contains("Bolt: choose")).Except(same.Choices ?? new List<string>()).ToList();
                 // What always happens: the card goes from one place to the next, and creatures tap to attack.
-                mine.RemoveAll(m => m == $"-1 P0 Hand {_card.Name}" || (stage == "CARD DIES" && m == $"+1 P0 Graveyard {_card.Name}") || (stage == "CAST" && !_card.Face.IsPermanent && m == $"+1 P0 Graveyard {_card.Name}"));
+                mine.RemoveAll(m => m == $"-1 P0 Hand {_card.Name}" || (stage == "CARD DIES" && m == $"+1 P0 Graveyard {_card.Name}") || (stage is "CAST" or "OR" && !_card.Face.IsPermanent && m == $"+1 P0 Graveyard {_card.Name}"));
                 mine = Merge(mine);
                 if (stage == "TO MY TURN" || stage.Contains("ATTACK")) mine.RemoveAll(m => m.Contains(" => ") && m.Replace(" tapped", "").Split(" => ") is var halves && halves[0].EndsWith(halves[1]));
                 // Its own attack.
                 if (stage == "I ATTACK P1") mine.RemoveAll(m => m == $"-{8 + _card.Power} P1 life");
                 if (stage == "I ATTACK P1" && !mine.Any(m => m.Contains("P1 life"))) missing.RemoveAll(m => m == "-8 P1 life");
-                if (stage == "CAST" && _card.Face.IsPermanent) mine.RemoveAll(m => m.EndsWith("P0 mana") && m.StartsWith("-"));
-                if (stage == "CAST") mine.RemoveAll(m => m == $"+1 P0 {_card.Name}" || (_card.Face.HasType("Creature") && m.StartsWith($"+1 P0 {_card.Name} {_card.Definition.Power}/{_card.Definition.Toughness}") && !m.Contains("[")));
+                if (stage is "CAST" or "OR" && _card.Face.IsPermanent) mine.RemoveAll(m => m.EndsWith("P0 mana") && m.StartsWith("-"));
+                if (stage is "CAST" or "OR") mine.RemoveAll(m => m == $"+1 P0 {_card.Name}" || (_card.Face.HasType("Creature") && m.StartsWith($"+1 P0 {_card.Name} {_card.Definition.Power}/{_card.Definition.Toughness}") && !m.Contains("[")));
                 if (stage == "CARD DIES") mine.RemoveAll(m => m.StartsWith("-1 P0 " + _card.Name));
                 if (mine.Count + missing.Count + asked.Count == 0) continue;
-                result += $"\n{stage}: {string.Join("; ", asked.Take(9))}{(asked.Count > 0 ? " => " : "")}{string.Join(", ", mine.Take(24))}{(missing.Count > 0 && stage != "CAST" ? " INSTEAD OF " + string.Join(", ", Merge(missing).Take(8)) : "")}";
+                result += $"\n{stage}: {string.Join("; ", asked.Take(9))}{(asked.Count > 0 ? " => " : "")}{string.Join(", ", mine.Take(24))}{(missing.Count > 0 && stage is not ("CAST" or "OR") ? " INSTEAD OF " + string.Join(", ", Merge(missing).Take(8)) : "")}";
             }
             return result;
         }

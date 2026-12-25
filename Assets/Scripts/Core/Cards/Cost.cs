@@ -5,7 +5,7 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>What a player has to pick cards for.</summary>
-    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand }
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight }
 
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
@@ -64,6 +64,43 @@ namespace Commander.Core.Cards
         /// <summary>For "pay X {E}".</summary>
         internal bool IsEnergyX { get; set; }
 
+        /// <summary>For "tap X untapped artifacts you control".</summary>
+        public bool IsTapX { get; internal set; }
+
+        /// <summary>For "discard X cards".</summary>
+        public bool IsDiscardX { get; internal set; }
+
+        /// <summary>For "exile a creature you control".</summary>
+        public int PermanentExileCount { get; internal set; }
+        public CardFilter PermanentExile { get; internal set; }
+
+        /// <summary>For "untap a tapped creature you control".</summary>
+        public int UntapCount { get; internal set; }
+        public CardFilter Untap { get; internal set; }
+
+        /// <summary>The {Q} symbol.</summary>
+        public bool UntapsSource { get; internal set; }
+
+        /// <summary>For "return ~ to its owner's hand".</summary>
+        public bool ReturnsSource { get; internal set; }
+
+        /// <summary>For blight: how many -1/-1 counters go on one creature of the player.</summary>
+        public int Blight { get; internal set; }
+
+        /// <summary>For "collect evidence": exile any number of cards from the player's graveyard with at least this much mana value together.</summary>
+        public int Evidence { get; internal set; }
+
+        /// <summary>For waterbend: artifacts and creatures can be tapped to help pay the mana.</summary>
+        public bool IsWaterbend { get; internal set; }
+
+        /// <summary>For "remove two counters from among creatures you control": from which permanents. The player picks them one by one.</summary>
+        public CardFilter TakesCountersFrom { get; internal set; }
+        public int TakesCounterCount { get; internal set; }
+        public bool TakesCounterX { get; internal set; }
+
+        /// <summary>Which kind of counter. Null allows every kind.</summary>
+        public string TakesCounterType { get; internal set; }
+
         /// <summary>For "discard your hand".</summary>
         public bool DiscardsHand { get; internal set; }
 
@@ -98,7 +135,7 @@ namespace Commander.Core.Cards
 
         public static Cost OfMana(string mana) => new Cost { Mana = ManaCost.Parse(mana) };
 
-        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || RemovesCounterX || IsEnergyX || Mana?.XCount > 0;
+        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsEnergyX || Mana?.XCount > 0;
 
         /// <summary>How many cards have to be picked for one part of the cost.</summary>
         internal int GetCount(CostKind kind, int x)
@@ -106,10 +143,13 @@ namespace Commander.Core.Cards
             switch (kind)
             {
                 case CostKind.Sacrifice: return Sacrifice == null ? 0 : IsSacrificeX ? x : SacrificeCount;
-                case CostKind.Discard: return DiscardCount;
+                case CostKind.Discard: return IsDiscardX ? x : DiscardCount;
                 case CostKind.Exile: return ExileCount;
                 case CostKind.ExileFromGraveyard: return GraveyardExileCount;
-                case CostKind.Tap: return TapCount;
+                case CostKind.Tap: return IsTapX ? x : TapCount;
+                case CostKind.ExilePermanent: return PermanentExileCount;
+                case CostKind.Untap: return UntapCount;
+                case CostKind.Blight: return Blight > 0 ? 1 : 0;
                 default: return ReturnCount;
             }
         }
@@ -120,8 +160,9 @@ namespace Commander.Core.Cards
             {
                 var parts = new List<string>();
                 if (IsLoyalty) parts.Add(IsLoyaltyX ? "-X" : Loyalty >= 0 ? "+" + Loyalty : Loyalty.ToString());
-                if (Mana != null) parts.Add(Mana.Text);
+                if (Mana != null) parts.Add((IsWaterbend ? "waterbend " : "") + Mana.Text);
                 if (TapsSource) parts.Add("{T}");
+                if (UntapsSource) parts.Add("{Q}");
                 if (Energy > 0) parts.Add($"{Energy} energy");
                 if (IsEnergyX) parts.Add("X energy");
                 if (Life > 0) parts.Add($"{Life} life");
@@ -130,10 +171,16 @@ namespace Commander.Core.Cards
                 if (SacrificesSource) parts.Add("sacrifice this");
                 if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X" : SacrificeCount.ToString())} {Sacrifice.Text}");
                 if (DiscardsSource) parts.Add("discard this");
-                if (DiscardCount > 0) parts.Add($"discard {DiscardCount} {Discard?.Text ?? "card(s)"}");
+                if (DiscardCount > 0 || IsDiscardX) parts.Add($"discard {(IsDiscardX ? "X" : DiscardCount.ToString())} {Discard?.Text ?? "card(s)"}");
                 if (ExileCount > 0) parts.Add($"exile {ExileCount} {Exile.Text}");
                 if (GraveyardExileCount > 0) parts.Add($"exile {GraveyardExileCount} {GraveyardExile.Text}");
-                if (TapCount > 0) parts.Add($"tap {TapCount} {Tap.Text}");
+                if (PermanentExileCount > 0) parts.Add($"exile {PermanentExileCount} {PermanentExile.Text}");
+                if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X" : TapCount.ToString())} {Tap.Text}");
+                if (UntapCount > 0) parts.Add($"untap {UntapCount} {Untap.Text}");
+                if (Blight > 0) parts.Add($"blight {Blight}");
+                if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
+                if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X" : TakesCounterCount.ToString())} {(TakesCounterType == null ? "" : TakesCounterType + " ")}counter(s) from {TakesCountersFrom.Text}");
+                if (ReturnsSource) parts.Add("return this to its owner's hand");
                 if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
                 if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");
                 if (DiscardsHand) parts.Add("discard your hand");

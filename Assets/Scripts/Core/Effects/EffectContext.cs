@@ -23,6 +23,7 @@ namespace Commander.Core.Effects
             CastingOption = card.CastingOption;
             WasCast = card.WasCast;
             CastFrom = card.CastFrom;
+            ManaSpent = card.ManaSpent;
             Looks = card.Effective;
             Face = card.Face;
             ChosenType = card.ChosenType;
@@ -44,6 +45,7 @@ namespace Commander.Core.Effects
         internal string CastingOption { get; }
         internal bool WasCast { get; }
         internal ZoneType? CastFrom { get; }
+        internal IReadOnlyList<ManaType> ManaSpent { get; }
 
         /// <summary>Its types, colors and abilities at that moment.</summary>
         internal Characteristics Looks { get; }

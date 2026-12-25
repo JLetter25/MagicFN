@@ -388,6 +388,35 @@ namespace Commander.Core.Engine
                     power += State.GetCard(ask.CardId.Value).Power;
                 }
             }
+            foreach (var cost in a.Costs.Where(c => c.TakesCountersFrom != null))
+            {
+                for (var left = cost.TakesCounterX ? a.X : cost.TakesCounterCount; left > 0; left--)
+                {
+                    var counters = a.FindCostCounters(cost).ToList();
+                    if (counters.Count == 0) yield break;
+                    var options = counters.Select((n, i) => new ChoiceOption($"Remove a {n.Type} counter from {n.Card.Name}", n.Card.InstanceId, i)).ToList();
+                    if (canCancel) options.Add(CreateCancel());
+                    var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose a counter to remove ({left} to go).", options, a.Card.InstanceId);
+                    yield return ask;
+                    if (ask.Answer.IsCancel) yield break;
+                    a.CostCounters.Add((counters[ask.Value].Card.InstanceId, counters[ask.Value].Type));
+                }
+            }
+            foreach (var cost in a.Costs.Where(c => c.Evidence > 0))
+            {
+                for (var total = 0; total < cost.Evidence;)
+                {
+                    var evidence = a.FindEvidence().ToList();
+                    if (evidence.Count == 0) yield break;
+                    var options = evidence.Select(c => new ChoiceOption($"Exile {c.Name} (mana value {c.ManaValue})", c.InstanceId)).ToList();
+                    if (canCancel) options.Add(CreateCancel());
+                    var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose evidence to exile ({cost.Evidence - total} more mana value needed).", options, a.Card.InstanceId);
+                    yield return ask;
+                    if (ask.Answer.IsCancel) yield break;
+                    a.CostCards.Add((CostKind.ExileFromGraveyard, ask.CardId.Value));
+                    total += State.GetCard(ask.CardId.Value).ManaValue;
+                }
+            }
             foreach (var request in ChooseHelp(a, canCancel)) yield return request;
             outcome.IsSuccess = !a.IsCancelled && (a.ChosenHelpers == null || a.CanPayNow);
         }
@@ -408,6 +437,8 @@ namespace Commander.Core.Engine
                 case CostKind.Discard: return "Discard";
                 case CostKind.Tap: return "Tap";
                 case CostKind.ReturnToHand: return "Return";
+                case CostKind.Untap: return "Untap";
+                case CostKind.Blight: return "Blight";
                 default: return "Exile";
             }
         }
@@ -418,11 +449,11 @@ namespace Commander.Core.Engine
         /// </summary>
         private IEnumerable<ChoiceRequest> ChooseHelp(Announcement a, bool canCancel)
         {
-            if (a.Face == null || a.Mana == null) yield break;
+            if ((a.Face == null && !a.Costs.Any(c => c.IsWaterbend)) || a.Mana == null) yield break;
             var (delve, others) = (a.FindDelveCards(), a.FindTapHelpers());
             if (delve.Count + others.Count == 0) yield break;
             ChoiceRequest Request(ChoiceType type, string prompt, IEnumerable<ChoiceOption> options) => new ChoiceRequest(type, a.Player.PlayerId,
-                $"{a.Face.Name}: {prompt}", canCancel ? options.Concat(new[] { CreateCancel() }) : options, a.Card.InstanceId);
+                $"{a.Face?.Name ?? a.Card.Name}: {prompt}", canCancel ? options.Concat(new[] { CreateCancel() }) : options, a.Card.InstanceId);
 
             var chosen = new List<CardInstance>();
             var maximum = Math.Min(delve.Count, a.GenericMana);
@@ -499,17 +530,21 @@ namespace Commander.Core.Engine
             foreach (var cost in a.Costs)
             {
                 if (cost.TapsSource) SetTapped(a.Card, true);
+                if (cost.UntapsSource) SetTapped(a.Card, false);
                 if (cost.ExertsSource) a.Card.SkipsNextUntap = true;
                 if (cost.IsLoyalty) ChangeCounters(a.Card, CounterType.Loyalty, cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value);
                 if (cost.RemovesCounterType != null) ChangeCounters(a.Card, cost.RemovesCounterType, cost.RemovesCounterX ? -a.X : -cost.RemovesCounterCount);
                 if (cost.AddsCounterType != null) ((IGameEffects)this).AddCounters(a.Card.InstanceId, cost.AddsCounterType, cost.AddsCounterCount);
             }
             foreach (var card in CardsFor(CostKind.Tap)) SetTapped(card, true);
+            foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
+            foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
+            foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.Blight));
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);
             foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
             ChangeLife(a.Player, -life);
             DiscardCards(a.Player, CardsFor(CostKind.Discard));
-            var exiled = CardsFor(CostKind.Exile).Concat(CardsFor(CostKind.ExileFromGraveyard)).ToList();
+            var exiled = CardsFor(CostKind.Exile).Concat(CardsFor(CostKind.ExileFromGraveyard)).Concat(CardsFor(CostKind.ExilePermanent)).ToList();
             if (a.Costs.Any(c => c.ExilesSource)) exiled.Add(a.Card);
             if (exiled.Count > 0)
             {
@@ -517,6 +552,7 @@ namespace Commander.Core.Engine
                 MoveTogether(exiled, ZoneType.Exile);
             }
             var returned = CardsFor(CostKind.ReturnToHand);
+            if (a.Costs.Any(c => c.ReturnsSource)) returned.Add(a.Card);
             if (returned.Count > 0)
             {
                 WriteLog($"{a.Player.Name} returns {string.Join(", ", returned.Select(c => c.Name))}.");

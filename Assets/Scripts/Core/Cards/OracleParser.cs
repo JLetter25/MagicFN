@@ -25,11 +25,10 @@ namespace Commander.Core.Cards
         private static readonly Regex ThisCard = new Regex(
             @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|artifact creature|enchantment creature)\b", Options);
 
-        // Words in front of an ability that mean nothing by themselves. Others, such as "Solved" and "Max speed",
-        // are conditions, so they are left in and the line is not understood.
-        private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Channel|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
-            @"Fateful hour|Ferocious|Flurry|Formidable|Hellbent|Heroic|Inspired|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Radiance|Raid|Rally|Revolt|Spell mastery|" +
-            @"Stagger|Survival|Tempting [Oo]ffer|Parley|Threshold|Unlock Ability|Undergrowth|Valiant|Vivid|Void) — |(?!Solved|To solve|Max speed|Boast|Exhaust|Channel)[A-Z][\w'\-]*(?: [\w'\-]+){0,4} — (?=(?:When|Whenever|At) ))", RegexOptions.CultureInvariant);
+        // Words in front of an ability that mean nothing by themselves: ability words such as "Landfall", and the names that newer
+        // cards give their abilities. Those that do mean something are left in, so that a line is not understood without them.
+        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|Council's dilemma|Will of the council|Secret council|" +
+            @"[IVX]+(?:, [IVX]+)* |[^—]*(?:faces a villainous choice|choose ))[A-Z][^—""•|{}:\n]{1,60}? — ", RegexOptions.CultureInvariant);
 
         // Below such a line, abilities only count once the permanent has reached that level.
         private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
@@ -300,7 +299,8 @@ namespace Commander.Core.Cards
             if (TryStatic(line)) return true;
 
             var activated = ActivatedLine.Match(line);
-            return (activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) || TryLineInParts(line);
+            return (activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) ||
+                (activated.Success && TryActivatedEitherWay(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) || TryLineInParts(line);
         }
 
         // ---------------------------------------------------------------- Whole lines
@@ -366,6 +366,8 @@ namespace Commander.Core.Cards
 
         private static readonly Regex CostsLessToActivate = new Regex(@" This ability costs \{(?<n>\d+)\} less to activate for each (?<each>[^.]+)\.", Options);
 
+        private static readonly Regex SeveralLimits = new Regex(@" Activate only (?<first>[^.]+?),? and only (?<second>[^.]+)\.", Options);
+
         private bool TryActivated(string costText, string text, string line)
         {
             bool Take(Regex pattern, out Match match)
@@ -375,7 +377,8 @@ namespace Commander.Core.Cards
                 return match.Success;
             }
 
-            text = Regex.Replace(text, @" Activate only (?<first>(?:during|if) [^.]+) and only (?<second>once each turn|as a sorcery)\.", " Activate only ${first}. Activate only ${second}.", Options);
+            // "Activate only as a sorcery and only once each turn" has two limits, which are read one by one.
+            for (Match both; (both = SeveralLimits.Match(text)).Success;) text = SeveralLimits.Replace(text, " Activate only ${first}. Activate only ${second}.", 1);
             var isSorcerySpeed = Take(OnlySorcery, out _);
             var isOnce = Take(OnlyOnce, out _);
             var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;

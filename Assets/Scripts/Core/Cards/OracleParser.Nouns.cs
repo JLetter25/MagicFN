@@ -617,7 +617,8 @@ namespace Commander.Core.Cards
                 case "opponent":
                 case "opponents you have":
                 case "opponent you have": return new Amount("your opponents", c => c.State.LivingPlayers.Count(p => p.PlayerId != c.ControllerId));
-                case "creature in your party": return null;
+                case "creature in your party":
+                case "creatures in your party": return new Amount("creatures in your party", c => CountParty(c.Controller));
                 case "card in target opponent's hand":
                 case "cards in target opponent's hand": return Amount.CardsInHand(AddPlayerTarget(TargetSpec.Opponent));
                 case "card in target player's hand":
@@ -689,6 +690,12 @@ namespace Commander.Core.Cards
         private Condition ParseCondition(string text)
         {
             text = text.Trim();
+            if (ParseKnownCondition(text) is Condition known) return known;
+            return ParseFamilyCondition(text);
+        }
+
+        private Condition ParseKnownCondition(string text)
+        {
             if (ParseRareCondition(text) is Condition rare) return rare;
             switch (text.ToLowerInvariant())
             {

@@ -197,14 +197,16 @@ namespace Commander.Core.Engine
         public List<CardInstance> FindTapHelpers()
         {
             var (convokes, improvises) = (HasKeyword(Keyword.Convoke), HasKeyword(Keyword.Improvise));
+            // Waterbending can use the same permanents.
+            if (Costs.Any(c => c.IsWaterbend)) convokes = improvises = true;
             if (!convokes && !improvises) return new List<CardInstance>();
-            return Player.Battlefield.Where(c => !c.IsTapped && ((convokes && c.IsCreature) || (improvises && c.Effective.HasType("Artifact")))).ToList();
+            return Player.Battlefield.Where(c => !c.IsTapped && !(c == Card && Costs.Any(cost => cost.TapsSource)) && CostCards.All(p => p.CardId != c.InstanceId) && ((convokes && c.IsCreature) || (improvises && c.Effective.HasType("Artifact")))).ToList();
         }
 
         private List<(CardInstance Card, ManaOption Option)> FindHelpers()
         {
             var helpers = new List<(CardInstance, ManaOption)>();
-            if (Face == null) return helpers;
+            if (Face == null && !Costs.Any(c => c.IsWaterbend)) return helpers;
             bool IsWanted(CardInstance card) => ChosenHelpers == null || ChosenHelpers.Contains(card);
             foreach (var card in FindDelveCards().Where(IsWanted)) helpers.Add((card, new ManaOption(ManaType.C) { Help = Keyword.Delve }));
             foreach (var card in FindTapHelpers().Where(IsWanted))
@@ -279,6 +281,10 @@ namespace Commander.Core.Engine
             {
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
+                if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
+                if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
+                if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
+                if (cost.Evidence > 0 && FindEvidence().Sum(c => c.ManaValue) < cost.Evidence) return "The cards in your graveyard do not have enough mana value.";
                 if (cost.SacrificesSource && Card.HasKeyword(Keyword.CannotBeSacrificed)) return $"{Card.Name} can't be sacrificed.";
                 if (!Player.CanPayLife(GetLife(cost, 0))) return "You do not have enough life.";
                 if (cost.Energy > Player.GetCounters(CounterType.Energy)) return "You do not have enough energy.";
@@ -300,7 +306,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>The kinds in the order in which players are asked about them.</summary>
-        public static readonly CostKind[] CostKinds = { CostKind.Sacrifice, CostKind.Discard, CostKind.Exile, CostKind.ExileFromGraveyard, CostKind.Tap, CostKind.ReturnToHand };
+        public static readonly CostKind[] CostKinds = { CostKind.Sacrifice, CostKind.Discard, CostKind.Exile, CostKind.ExileFromGraveyard, CostKind.Tap, CostKind.ReturnToHand, CostKind.ExilePermanent, CostKind.Untap, CostKind.Blight };
 
         /// <summary>What could still be picked for one part of a cost.</summary>
         public IEnumerable<CardInstance> GetCostOptions(Cost cost, CostKind kind)
@@ -313,9 +319,23 @@ namespace Commander.Core.Engine
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
                 case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
+                case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && cost.PermanentExile.Matches(c, Context));
+                case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
+                case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
                 default: return Player.Battlefield.Where(c => IsFree(c) && cost.Return.Matches(c, Context));
             }
         }
+
+        /// <summary>The counters that were picked to pay with, one by one.</summary>
+        public List<(int CardId, string Type)> CostCounters { get; } = new List<(int, string)>();
+
+        /// <summary>The counters that can still be picked for a cost, and how many of each there are.</summary>
+        public IEnumerable<(CardInstance Card, string Type, int Count)> FindCostCounters(Cost cost) => Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context))
+            .SelectMany(c => c.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key)
+                .Select(n => (Card: c, Type: n.Key, Count: n.Value - CostCounters.Count(p => p.CardId == c.InstanceId && p.Type == n.Key)))).Where(n => n.Count > 0);
+
+        /// <summary>The cards that can still be exiled to collect evidence.</summary>
+        public IEnumerable<CardInstance> FindEvidence() => Player.Graveyard.Where(c => c != Card && c.ManaValue > 0 && CostCards.All(p => p.CardId != c.InstanceId));
 
         /// <summary>The creatures that can still be tapped for crew.</summary>
         public IEnumerable<CardInstance> FindCrew() => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && c.Power > 0 && CostCards.All(p => p.CardId != c.InstanceId));
@@ -329,6 +349,9 @@ namespace Commander.Core.Engine
                 case CostKind.Exile: return "You do not have the cards to exile from your hand.";
                 case CostKind.ExileFromGraveyard: return "You do not have the cards to exile from your graveyard.";
                 case CostKind.Tap: return "You do not have enough untapped permanents.";
+                case CostKind.Untap: return "You do not have enough tapped permanents.";
+                case CostKind.ExilePermanent: return "There is nothing you could exile.";
+                case CostKind.Blight: return "You have no creature for the counters.";
                 default: return "There is nothing you could return to your hand.";
             }
         }
@@ -341,6 +364,9 @@ namespace Commander.Core.Engine
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
             var limits = Costs.Where(c => c.IsSacrificeX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Count()).Concat(Costs.Where(c => c.IsLifeX).Select(_ => Player.CanPayLife(1) ? Player.Life : 0)).ToList();
+            limits.AddRange(Costs.Where(c => c.IsTapX).Select(c => GetCostOptions(c, CostKind.Tap).Count()));
+            limits.AddRange(Costs.Where(c => c.IsDiscardX).Select(c => GetCostOptions(c, CostKind.Discard).Count()));
+            limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
             limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => Player.GetCounters(CounterType.Energy)));
             limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => Card.GetCounters(c.RemovesCounterType)));
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();

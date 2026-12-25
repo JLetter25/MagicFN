@@ -399,6 +399,7 @@ namespace Commander.Core.Engine
             card.CastingOption = spell?.CastingOption;
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
+            card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
             card.SpellX = spell?.X ?? 0;
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters), controllerId);

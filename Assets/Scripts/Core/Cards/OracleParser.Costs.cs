@@ -40,6 +40,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
+            if (AddRareCost(cost, part) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;
@@ -71,7 +72,7 @@ namespace Commander.Core.Cards
             {
                 if (cost.Sacrifice != null) return false;
                 var isOther = match.Groups["count"].Value == "another";
-                cost.Sacrifice = ParsePermanents((isOther ? "another " : "") + match.Groups["noun"].Value);
+                cost.Sacrifice = ParseThings((isOther ? "another " : "") + match.Groups["noun"].Value);
                 cost.IsSacrificeX = match.Groups["count"].Value == "X";
                 cost.SacrificeCount = isOther || cost.IsSacrificeX ? 1 : ParseWord(match.Groups["count"].Value.ToLowerInvariant());
                 return cost.Sacrifice != null && cost.SacrificeCount > 0;
@@ -182,7 +183,7 @@ namespace Commander.Core.Cards
 
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
         {
-            if (cost.HasX || cost.Loyalty != null) return false;
+            if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend) return false;
 
             var ofOneColor = AddOneColorEqual.Match(text);
             var sentences = SplitSentences(text).ToList();
@@ -226,7 +227,10 @@ namespace Commander.Core.Cards
                 Sacrifice = cost.Sacrifice, SacrificeCount = cost.SacrificeCount, DiscardCount = cost.DiscardCount, Discard = cost.Discard, ExileCount = cost.ExileCount, Exile = cost.Exile,
                 GraveyardExile = cost.GraveyardExile, GraveyardExileCount = cost.GraveyardExileCount, Tap = cost.Tap, TapCount = cost.TapCount, Return = cost.Return, ReturnCount = cost.ReturnCount,
                 DiscardsHand = cost.DiscardsHand, ExilesSource = cost.ExilesSource, AddsCounterType = cost.AddsCounterType, AddsCounterCount = cost.AddsCounterCount, ExertsSource = cost.ExertsSource,
-                DiscardsSource = cost.DiscardsSource, RemovesCounterType = cost.RemovesCounterType, RemovesCounterCount = cost.RemovesCounterCount, MillCount = cost.MillCount, LifeAmount = cost.LifeAmount
+                DiscardsSource = cost.DiscardsSource, RemovesCounterType = cost.RemovesCounterType, RemovesCounterCount = cost.RemovesCounterCount, MillCount = cost.MillCount, LifeAmount = cost.LifeAmount,
+                PermanentExile = cost.PermanentExile, PermanentExileCount = cost.PermanentExileCount, Untap = cost.Untap, UntapCount = cost.UntapCount, UntapsSource = cost.UntapsSource,
+                ReturnsSource = cost.ReturnsSource, Blight = cost.Blight, Evidence = cost.Evidence, Energy = cost.Energy,
+                TakesCountersFrom = cost.TakesCountersFrom, TakesCounterCount = cost.TakesCounterCount, TakesCounterType = cost.TakesCounterType
             };
             // A single sacrifice has its own place, because what it makes can depend on it.
             var isPlainSacrifice = extra.Text.Length > 0 && cost.Sacrifice != null && cost.SacrificeCount == 1 && extra.Text == new Cost { Sacrifice = cost.Sacrifice }.Text;

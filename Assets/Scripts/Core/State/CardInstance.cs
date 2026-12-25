@@ -166,6 +166,9 @@ namespace Commander.Core.State
         /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
         internal ZoneType? CastFrom { get; set; }
 
+        /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
+        internal IReadOnlyList<ManaType> ManaSpent { get; set; }
+
         /// <summary>The zone it was in before this one. Null for a new token.</summary>
         internal ZoneType? CameFrom { get; set; }
 
@@ -343,6 +346,7 @@ namespace Commander.Core.State
             CastingOption = null;
             WasCast = false;
             CastFrom = null;
+            ManaSpent = null;
             SkipsNextUntap = false;
             IsNewThisTurn = false;
             RegenerationShields = 0;

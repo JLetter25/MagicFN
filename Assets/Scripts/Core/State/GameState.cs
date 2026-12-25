@@ -123,6 +123,9 @@ namespace Commander.Core.State
         internal List<TriggerEvent> History { get; } = new List<TriggerEvent>();
         internal int CombatsThisTurn { get; set; }
 
+        /// <summary>How many spells each player cast during the turn before this one. Players who cast none are not in it.</summary>
+        internal IReadOnlyDictionary<int, int> SpellsLastTurn { get; set; } = new Dictionary<int, int>();
+
         /// <summary>For "after this phase, there is an additional combat phase".</summary>
         internal List<TurnStep> ExtraPhases { get; } = new List<TurnStep>();
         internal TurnStep? StepAfterExtraPhases { get; set; }

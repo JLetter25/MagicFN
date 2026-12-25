@@ -183,7 +183,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   online table were checked there with scripted input, not by hand.
 - Version 0.5.0 has pull requests 18 (the richer look), 20 (248 more cards) and 21. Pull request 20 compiled in Unity and all 1,668 tests passed
   there. Its `Protocol.Version` is 3, so it cannot join a game of 0.4.0, which has 2.
-- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
+- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, and `Does.Not.Contain` for anything but text do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 

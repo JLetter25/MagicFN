@@ -282,7 +282,7 @@ namespace Commander.Tests
             var button = guest.GetActions().Single(a => a.Text == "Put it into your graveyard");
             games[2].IsLost = true;
             Pass(1);
-            Assert.That(guest.GetActions(), Does.Not.Contain(button), "The host has sent something new.");
+            Assert.That(guest.GetActions(), Has.None.EqualTo(button), "The host has sent something new.");
             guest.Submit(button);
             Assert.That(sent, Has.Count.EqualTo(1));
 

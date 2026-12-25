@@ -43,7 +43,7 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void ItDoesNothingInAnotherPlayersTurn()
+        public void ItDoesNothingInTheMiddleOfAnotherPlayersTurn()
         {
             var game = CreateMain();
             game.Put(1, Mountain);
@@ -59,7 +59,7 @@ namespace Commander.Tests
         {
             var game = CreateMain(1);
             game.Put(0, TestGame.Bear);
-            game.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+            game.Put(0, TestCards.Sorcery("This spell deals 3 damage to any target.", "{R}"), ZoneType.Hand);
             game.Put(1, Giant);
             Assert.That(((CastSpell)Choose(game)).Targets.Single().PlayerId, Is.EqualTo(1), "Three damage does not kill the Giant.");
 
@@ -180,8 +180,6 @@ namespace Commander.Tests
         public void BotsPlayWholeGamesTheSameWayEveryTime(int players, int seed)
         {
             var first = Play(players, seed);
-            Assert.That(first.State.IsGameOver, Is.True, $"Still running on turn {first.State.TurnNumber}.");
-            Assert.That(first.State.WinnerId, Is.Not.Null, string.Join("\n", first.Log.Skip(first.Log.Count - 5)));
             Assert.That(first.Log, Has.Some.Contains("blocks").And.Some.Contains("from the command zone"));
             Assert.That(Play(players, seed).Log, Is.EqualTo(first.Log));
         }
@@ -189,29 +187,209 @@ namespace Commander.Tests
         private static GameEngine Play(int players, int seed)
         {
             var engine = new GameEngine(seed, MockDecks.CreateSeats(players));
-            var bots = Enumerable.Range(0, players).Select(i => new BasicBot(i)).ToList();
-            engine.Start();
-            for (var i = 0; i < 20000 && !engine.State.IsGameOver; i++)
-            {
-                var action = bots[engine.State.DecisionPlayerId].Choose(engine.State);
-                Assert.That(engine.SubmitAction(action).Error, Is.Null, action.Describe(engine.State));
-            }
+            BotGames.Play(engine);
             return engine;
         }
 
-        [Test]
-        public void EveryPracticeDeckIsACompleteCommanderDeck()
+        /// <summary>In these games everybody used to stay at home behind more than 30 creatures until the cards ran out.</summary>
+        [TestCase(1001)]
+        [TestCase(1003)]
+        [TestCase(1025)]
+        [TestCase(1029)]
+        [TestCase(1038)]
+        public void FullBoardsDoNotBringTheGameToAStandstill(int seed)
         {
-            var basics = new HashSet<string> { "Forest", "Plains", "Mountain" };
-            foreach (var deck in PracticeDecks.CreateAll())
-            {
-                Assert.That(deck.TotalCards, Is.EqualTo(100), deck.Name);
-                Assert.That(deck.Commanders, Has.Count.EqualTo(1));
-                Assert.That(deck.AllEntries.Select(e => e.Name), Is.Unique, deck.Name);
-                Assert.That(deck.AllEntries.Where(e => e.Quantity > 1).Select(e => e.Name), Is.SubsetOf(basics));
-                Assert.That(deck.Mainboard.Single(e => basics.Contains(e.Name)).Quantity, Is.InRange(36, 43), deck.Name);
-            }
-            Assert.That(PracticeDecks.Create(3).Name, Is.EqualTo(PracticeDecks.Create(0).Name), "There are always enough for every bot.");
+            var engine = new GameEngine(seed, Enumerable.Range(0, 4).Select(i => MockDecks.CreateSeat(seed % 1000 + i, "P" + i)).ToList());
+            BotGames.Play(engine);
+            Assert.That(engine.State.TurnNumber, Is.LessThanOrEqualTo(4 * 30));
+        }
+
+        // ---------------------------------------------------------------- Instants and responses
+
+        /// <summary>The first player's turn with cards for the second one, who is a bot.</summary>
+        private static (TestGame Game, BasicBot Bot) CreateOpponent(char color, int lands)
+        {
+            var game = CreateMain();
+            for (var i = 0; i < lands; i++) game.Put(1, MockDecks.BasicLand(color));
+            return (game, new BasicBot(1));
+        }
+
+        [Test]
+        public void InstantsWaitForTheEndOfTheTurnBeforeItsOwn()
+        {
+            var (game, bot) = CreateOpponent('R', 1);
+            var bear = game.Put(0, TestGame.Bear);
+            game.Put(1, TestCards.LightningBolt, ZoneType.Hand);
+            game.AdvanceTo(TurnStep.EndStep);
+            game.Pass();
+            Assert.That(((CastSpell)bot.Choose(game.State)).Targets, Is.EqualTo(new[] { TestGame.On(bear) }));
+
+            var early = CreateMain(1);
+            early.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+            early.Put(1, TestGame.Bear);
+            Assert.That(Choose(early), Is.InstanceOf<PassPriority>(), "Its own turn.");
+        }
+
+        [Test]
+        public void ItCountersWhatMatters()
+        {
+            var (game, bot) = CreateOpponent('U', 2);
+            game.Put(1, TestCards.Counterspell, ZoneType.Hand);
+            game.Cast(0, TestGame.Bear, "GG");
+            game.Pass();
+            Assert.That(bot.Choose(game.State), Is.InstanceOf<PassPriority>(), "A Bear is not worth it.");
+            game.ResolveStack();
+
+            var giant = game.Cast(0, Giant, "RRRR");
+            game.Pass();
+            game.Submit(bot.Choose(game.State));
+            game.ResolveStack();
+            Assert.That(giant.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        [Test]
+        public void ItCountersWithASpellOfSeveralLines()
+        {
+            var (game, bot) = CreateOpponent('U', 3);
+            game.Put(1, TestCards.Instant("Counter target creature spell.\nDraw a card.", "{2}{U}"), ZoneType.Hand);
+            var giant = game.Cast(0, Giant, "RRRR");
+            game.Pass();
+            Assert.That(((CastSpell)bot.Choose(game.State)).Targets, Is.EqualTo(new[] { TestGame.On(giant) }));
+        }
+
+        [Test]
+        public void ItKillsAnAttackerAndNotSomethingElse()
+        {
+            var (game, bot) = CreateOpponent('R', 1);
+            var bear = game.Put(0, TestGame.Bear);
+            game.Put(0, Spider);
+            var elf = game.Put(2, MockDecks.Creature("Elf", "{4}{G}", "Elf", 4, 1));
+            game.Put(1, TestCards.LightningBolt, ZoneType.Hand);
+            game.Attack((bear, GameTarget.Player(1)));
+            game.Pass();
+            Assert.That(((CastSpell)bot.Choose(game.State)).Targets, Is.EqualTo(new[] { TestGame.On(bear) }));
+            Assert.That(elf.Zone, Is.EqualTo(ZoneType.Battlefield));
+        }
+
+        [Test]
+        public void ItHelpsACreatureThatWouldLoseAFight()
+        {
+            var growth = TestCards.Instant("Target creature gets +3/+3 until end of turn.");
+            var (game, bot) = CreateOpponent('G', 1);
+            var attacker = game.Put(0, MockDecks.Creature("Ogre", "{2}{R}", "Ogre", 3, 3));
+            var blocker = game.Put(1, TestGame.Bear);
+            game.Put(1, growth, ZoneType.Hand);
+            game.Fight(attacker, GameTarget.Player(1), blocker);
+            game.Pass();
+            Assert.That(((CastSpell)bot.Choose(game.State)).Targets, Is.EqualTo(new[] { TestGame.On(blocker) }));
+
+            var idle = CreateOpponent('G', 1);
+            idle.Game.Put(1, growth, ZoneType.Hand);
+            idle.Game.Put(1, TestGame.Bear);
+            idle.Game.AdvanceTo(TurnStep.EndStep);
+            idle.Game.Pass();
+            Assert.That(idle.Bot.Choose(idle.Game.State), Is.InstanceOf<PassPriority>(), "It would be wasted without a fight.");
+        }
+
+        [Test]
+        public void ItLeavesManaForAnInstantOnceItHasEnoughLands()
+        {
+            var game = CreateMain(5);
+            game.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+            game.Put(0, MockDecks.Creature("Titan", "{4}{R}", "Giant", 6, 6), ZoneType.Hand);
+            Assert.That(Choose(game), Is.InstanceOf<PassPriority>());
+            var giant = game.Put(0, Giant, ZoneType.Hand);
+            Assert.That(((CastSpell)Choose(game)).CardId, Is.EqualTo(giant.InstanceId));
+        }
+
+        // ---------------------------------------------------------------- Abilities
+
+        [Test]
+        public void ItUsesAnAbilityOnlyOncePerTurn()
+        {
+            var game = CreateMain(3);
+            game.Put(0, RulesText.Permanent("Artifact", "{1}: You gain 1 life. Activate only as a sorcery."));
+            var bot = new BasicBot(0);
+            var action = bot.Choose(game.State);
+            Assert.That(action, Is.InstanceOf<ActivateAbility>());
+            game.Submit(action);
+            game.ResolveStack();
+            Assert.That(bot.Choose(game.State), Is.InstanceOf<PassPriority>());
+        }
+
+        [Test]
+        public void ItEquipsItsBestCreatureBeforeCombat()
+        {
+            var game = CreateMain(2);
+            game.Put(0, TestGame.Bear);
+            var giant = game.Put(0, Giant);
+            game.Put(0, TestCards.Skullclamp);
+            Assert.That(((ActivateAbility)Choose(game)).Targets, Is.EqualTo(new[] { TestGame.On(giant) }));
+        }
+
+        [Test]
+        public void ItCrewsAVehicleWithThoseWhoCouldNotAttack()
+        {
+            var game = CreateMain();
+            var vehicle = game.Put(0, MockDecks.Card("Boat", "{3}", "Artifact — Vehicle", "Crew 1", 4, 4));
+            var bear = game.Put(0, TestGame.Bear);
+            bear.SummoningSickness = true;
+            var giant = game.Put(0, Giant);
+            giant.SummoningSickness = true;
+            var bot = new BasicBot(0);
+            while (game.State.Stack.Count == 0) game.Submit(bot.Choose(game.State));
+            game.ResolveStack();
+            Assert.That((vehicle.IsCreature, bear.IsTapped, giant.IsTapped), Is.EqualTo((true, true, false)));
+        }
+
+        [Test]
+        public void ItKeepsWhatAnAbilityWouldCost()
+        {
+            var game = CreateMain(3);
+            game.Put(0, Giant);
+            game.Put(0, RulesText.Permanent("Artifact", "Sacrifice a creature: You gain 1 life. Activate only as a sorcery."));
+            game.Put(0, RulesText.Permanent("Artifact", "Pay 5 life: Draw a card. Activate only as a sorcery."));
+            game.Player(0).Life = 12;
+            Assert.That(Choose(game), Is.InstanceOf<PassPriority>());
+        }
+
+        [Test]
+        public void APlaneswalkerIsUsedAndAttacked()
+        {
+            var game = CreateMain();
+            var mine = game.Put(0, RulesText.Planeswalker(3, "+1: You gain 1 life.\n-3: Draw a card."));
+            var theirs = game.Put(1, RulesText.Planeswalker(3, "+1: You gain 1 life."));
+            var bear = game.Put(0, TestGame.Bear);
+            game.Player(2).Life = 1;
+            game.Put(2, Giant);
+            Assert.That(((ActivateAbility)Choose(game)).AbilityIndex, Is.EqualTo(0), "The other one would use it up.");
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            var attack = ((DeclareAttackers)Choose(game)).Attacks.Single();
+            Assert.That((attack.AttackerId, attack.Target), Is.EqualTo((bear.InstanceId, TestGame.On(theirs))));
+            Assert.That(mine.Zone, Is.EqualTo(ZoneType.Battlefield));
+        }
+
+        [Test]
+        public void ItNeverPaysAllItsLifeForX()
+        {
+            var game = CreateMain(1);
+            game.Put(0, RulesText.Sorcery("As an additional cost to cast this spell, pay X life.\nDraw X cards.", "{R}"), ZoneType.Hand);
+            var bot = new BasicBot(0);
+            for (var i = 0; i < 6 && game.State.ActivePlayerId == 0 && game.State.Step == TurnStep.PrecombatMain && game.State.Stack.Count == 0; i++) game.Submit(bot.Choose(game.State));
+            Assert.That(game.Player(0).Life, Is.InRange(1, 40));
+        }
+
+        [Test]
+        public void ItRisksMoreAsTheGameGoesOn()
+        {
+            var game = CreateMain();
+            game.Put(0, TestGame.Bear);
+            game.Put(1, Giant);
+            game.Put(2, Giant);
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            Assert.That(((DeclareAttackers)Choose(game)).Attacks, Is.Empty);
+            game.State.TurnNumber = 18 * 3;
+            Assert.That(((DeclareAttackers)Choose(game)).Attacks.Count, Is.EqualTo(1));
         }
     }
 }

@@ -22,8 +22,6 @@ namespace Commander.Core.Engine
         public const int MaximumPlayers = 4;
         public const int OpeningHandSize = 7;
         public const int CommanderTaxStep = 2;
-        public const int LethalPoison = 10;
-        public const int LethalCommanderDamage = 21;
 
         private readonly GameOptions _options;
         private readonly IEffectResolver _effects;
@@ -61,7 +59,7 @@ namespace Commander.Core.Engine
             _effects = effects ?? new CardEffectResolver();
             _guard = new LoopGuard(_options.Limits);
 
-            State = new GameState(seed, seats.Select((seat, i) => new PlayerState(i, seat.Name)).ToList());
+            State = new GameState(seed, seats.Select((seat, i) => new PlayerState(i, seat.Name)).ToList(), _options.Rules);
             State.Recalculating = () =>
             {
                 // Only what the engine does itself can loop. Anyone may read the state as often as they like.

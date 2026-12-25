@@ -54,10 +54,39 @@ namespace Commander.Table3D
         public float LabelZ { get; }
     }
 
+    /// <summary>What a marked place on the play mat is for.</summary>
+    public enum MatArea { Seat, Creatures, Lands, CommandZone, Library, Graveyard, Exile, Hand }
+
+    /// <summary>A marked place on the play mat.</summary>
+    public readonly struct AreaPlacement
+    {
+        public AreaPlacement(MatArea area, int playerId, float left, float right, float bottom, float top, bool isEmpty)
+        {
+            Area = area;
+            PlayerId = playerId;
+            Left = left;
+            Right = right;
+            Bottom = bottom;
+            Top = top;
+            IsEmpty = isEmpty;
+        }
+
+        public MatArea Area { get; }
+        public int PlayerId { get; }
+        public float Left { get; }
+        public float Right { get; }
+        public float Bottom { get; }
+        public float Top { get; }
+
+        /// <summary>Only then is there room to say what the place is for.</summary>
+        public bool IsEmpty { get; }
+    }
+
     /// <summary>
     /// Puts the cards on the table for the person at the screen. Their own cards take up most of it, with the hand at the
     /// bottom. The opponents are next to each other at the top, smaller, in turn order from the left. Their hands and
-    /// libraries are only numbers in their labels, because there is nothing to see.
+    /// libraries are only numbers in their labels, because there is nothing to see. When one player is looked at closely,
+    /// the table belongs to that player, and of the others only the labels and your own hand stay.
     /// </summary>
     public sealed class TableLayout
     {
@@ -99,65 +128,111 @@ namespace Commander.Table3D
         private static readonly Row Lands = new Row(-1.66f, 1.5f);
         private static readonly Row Hand = new Row(-3.66f, 2.85f);
 
+        // The same when one player has the table. The labels of the others and your hand stay where they are.
+        private static readonly Row CloseStack = new Row(3.89f, 1.2f);
+        private static readonly Row CloseCreatures = new Row(1.84f, 3.3f);
+        private static readonly Row CloseLands = new Row(-0.96f, 2.8f);
+
         private readonly List<CardPlacement> _cards = new List<CardPlacement>();
         private readonly List<SeatPlacement> _seats = new List<SeatPlacement>();
+        private readonly List<AreaPlacement> _areas = new List<AreaPlacement>();
 
         /// <param name="view">What to show.</param>
         /// <param name="width">How wide the table is when it is <see cref="TableDepth"/> deep.</param>
-        public TableLayout(TableView view, float width)
+        /// <param name="closeSeat">The player to look at closely, or null for the full board.</param>
+        public TableLayout(TableView view, float width, int? closeSeat = null)
         {
             Width = Math.Max(MinimumWidth, width);
             var edge = Width / 2;
-            AddOwnSeat(view.Seats[TableGame.You], -edge, edge);
+            var you = view.Seats[TableGame.You];
+            var large = view.Seats[closeSeat ?? TableGame.You];
+            var isClose = closeSeat != null;
+            var stack = isClose ? CloseStack : Stack;
+            AddLargeSeat(large, -edge, edge, stack, isClose ? CloseCreatures : Creatures, isClose ? CloseLands : Lands);
+            AddHand(you, -edge, edge, isClose && large != you);
 
-            var opponents = view.Seats.Where(s => s.PlayerId != TableGame.You).ToList();
-            var share = (Width - SeatGap * (opponents.Count - 1)) / opponents.Count;
-            for (var i = 0; i < opponents.Count; i++)
+            var others = view.Seats.Where(s => s != large).ToList();
+            var share = (Width - SeatGap * (others.Count - 1)) / others.Count;
+            for (var i = 0; i < others.Count; i++)
             {
                 var left = -edge + i * (share + SeatGap);
-                AddOpponent(opponents[i], left, left + share);
+                if (isClose) _seats.Add(new SeatPlacement(others[i].PlayerId, left, left + share, left + share, OpponentLabel));
+                else AddOpponent(others[i], left, left + share);
             }
-            AddRow(view.Stack, -edge / 2, edge / 2, Stack);
+            AddRow(view.Stack, -edge / 2, edge / 2, stack);
+            StackZ = stack.Z;
         }
 
         public float Width { get; }
 
+        /// <summary>The middle of the row with the spells that have not happened yet.</summary>
+        public float StackZ { get; }
+
         /// <summary>Later cards lie on top of earlier ones.</summary>
         public IReadOnlyList<CardPlacement> Cards => _cards;
 
-        /// <summary>The first one is your own.</summary>
+        /// <summary>The first one has the largest part of the table. That is your own, unless you look at someone else.</summary>
         public IReadOnlyList<SeatPlacement> Seats => _seats;
 
-        private void AddOwnSeat(SeatView seat, float left, float right)
+        /// <summary>The marked places. Each seat comes before the places in it.</summary>
+        public IReadOnlyList<AreaPlacement> Areas => _areas;
+
+        private void AddLargeSeat(SeatView seat, float left, float right, Row label, Row creatures, Row lands)
         {
             // The label shares a row with the stack.
-            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left / 2 - Gap, Stack.Z));
-            AddRow(seat.FrontRow, left, right, Creatures);
-            AddRow(seat.BackRow, left, AddPiles(right, Lands, seat.Library, seat.Graveyard, seat.Exile), Lands);
+            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left / 2 - Gap, label.Z));
+            AddArea(MatArea.Creatures, seat, left, right, creatures, seat.FrontRow.Count == 0);
+            AddRow(seat.FrontRow, left, right, creatures);
+            var landsLeft = seat.PlayerId == TableGame.You ? left : AddCommandZone(seat, left, lands);
+            var landsRight = AddPiles(seat, right, lands, MatArea.Library, MatArea.Graveyard, MatArea.Exile);
+            AddArea(MatArea.Lands, seat, landsLeft, landsRight, lands, seat.BackRow.Count == 0);
+            AddRow(seat.BackRow, landsLeft, landsRight, lands);
+        }
 
-            var commandRight = left + Hand.CardWidth * (seat.CommandZone.Count > 1 ? 1.5f : 1);
-            AddRow(seat.CommandZone, left, commandRight, Hand);
-            AddRow(seat.Hand, commandRight + Gap * 3, right, Hand);
+        /// <summary>Your hand is always there, because you can need it at any time.</summary>
+        private void AddHand(SeatView you, float left, float right, bool isOtherSeatLarge)
+        {
+            var handLeft = AddCommandZone(you, left, Hand) + Gap;
+            AddArea(MatArea.Hand, you, handLeft, right, Hand, !isOtherSeatLarge && you.Hand.Count == 0);
+            AddRow(you.Hand, handLeft + Gap, right - Gap, Hand);
         }
 
         private void AddOpponent(SeatView seat, float left, float right)
         {
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, right, OpponentLabel));
+            _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap,
+                OpponentCreatures.Z - CardDepth * OpponentCreatures.Scale / 2 - Gap, TableDepth / 2, false));
             AddRow(seat.FrontRow, left, right, OpponentCreatures);
-            var commandRight = left + OpponentLands.CardWidth * (seat.CommandZone.Count > 1 ? 1.5f : 1);
-            AddRow(seat.CommandZone, left, commandRight, OpponentLands);
-            AddRow(seat.BackRow, commandRight + Gap, AddPiles(right, OpponentLands, seat.Graveyard, seat.Exile), OpponentLands);
+            var landsLeft = AddCommandZone(seat, left, OpponentLands);
+            AddRow(seat.BackRow, landsLeft, AddPiles(seat, right, OpponentLands, MatArea.Graveyard, MatArea.Exile), OpponentLands);
+        }
+
+        /// <returns>Where the free space to the right of it begins.</returns>
+        private float AddCommandZone(SeatView seat, float left, Row row)
+        {
+            var right = left + row.CardWidth * (seat.CommandZone.Count > 1 ? 1.5f : 1);
+            AddArea(MatArea.CommandZone, seat, left, right, row, seat.CommandZone.Count == 0);
+            AddRow(seat.CommandZone, left, right, row);
+            return right + Gap;
+        }
+
+        private void AddArea(MatArea area, SeatView seat, float left, float right, Row row, bool isEmpty)
+        {
+            var half = CardDepth * row.Scale / 2;
+            _areas.Add(new AreaPlacement(area, seat.PlayerId, left, right, row.Z - half, row.Z + half, isEmpty));
         }
 
         /// <summary>Each pile has a fixed place, also when there is none.</summary>
         /// <returns>Where the free space to the left of the piles ends.</returns>
-        private float AddPiles(float right, Row row, params TableCard[] piles)
+        private float AddPiles(SeatView seat, float right, Row row, params MatArea[] piles)
         {
             var width = row.CardWidth + Gap;
-            var left = right - piles.Length * width;
+            var left = right - piles.Length * width + Gap;
             for (var i = 0; i < piles.Length; i++)
             {
-                if (piles[i] != null) AddRow(new[] { piles[i] }, left + i * width, left + (i + 1) * width, row);
+                var pile = piles[i] == MatArea.Library ? seat.Library : piles[i] == MatArea.Graveyard ? seat.Graveyard : seat.Exile;
+                AddArea(piles[i], seat, left + i * width, left + i * width + row.CardWidth, row, pile == null);
+                if (pile != null) AddRow(new[] { pile }, left + i * width, left + i * width + row.CardWidth, row);
             }
             return left - Gap;
         }
@@ -167,11 +242,13 @@ namespace Commander.Table3D
         {
             if (cards.Count == 0) return;
             var widths = cards.Select(c => (c.IsTapped ? CardDepth : CardWidth) * row.Scale).ToList();
-            var last = widths[widths.Count - 1];
-            var steps = widths.Take(widths.Count - 1).Sum(w => w + Gap);
-            var squeeze = steps == 0 ? 1 : Math.Min(1, Math.Max(0, right - left - last) / steps);
+            // Where each card would begin, counted from the first one. Tapped cards are wider, so any of them can be the one
+            // that reaches the end of the space first.
+            var starts = widths.Select((_, i) => widths.Take(i).Sum(w => w + Gap)).ToList();
+            var squeeze = Enumerable.Range(1, cards.Count - 1).Select(i => Math.Max(0, right - left - widths[i]) / starts[i]).Append(1).Min();
+            var total = widths.Select((w, i) => starts[i] * squeeze + w).Max();
 
-            var x = (left + right) / 2 - (steps * squeeze + last) / 2;
+            var x = (left + right - total) / 2;
             for (var i = 0; i < cards.Count; i++)
             {
                 var step = (widths[i] + Gap) * squeeze;

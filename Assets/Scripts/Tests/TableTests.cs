@@ -411,6 +411,104 @@ namespace Commander.Tests
             Assert.That(ScaleOf(0, ZoneType.Battlefield), Is.GreaterThan(ScaleOf(1, ZoneType.Battlefield)));
         }
 
+        [Test]
+        public void TappedCardsInAFullRowStayWithTheirPlayer()
+        {
+            var test = CreateMain();
+            for (var i = 0; i < 30; i++) test.Put(1, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1 + i % 3, 2)).IsTapped = i < 29;
+            CheckTable(new TableGame(test.Engine), 11);
+        }
+
+        [Test]
+        public void ABotCanCounterYourSpellAndThenItIsYourTurnAgain()
+        {
+            var test = CreateMain();
+            test.Put(1, MockDecks.BasicLand('U'));
+            test.Put(1, MockDecks.BasicLand('U'));
+            test.Put(1, TestCards.Counterspell, ZoneType.Hand);
+            var giant = test.Put(0, MockDecks.Creature("Giant", "{4}", "Giant", 5, 5), ZoneType.Hand);
+            test.GiveMana(0, "CCCC");
+            var game = new TableGame(test.Engine);
+            Assert.That(game.Submit(new CastSpell(TableGame.You, giant.InstanceId)).Error, Is.Null);
+            for (var i = 0; i < 50 && !game.IsWaitingForYou; i++) game.Tick(1);
+            Assert.That(giant.Zone, Is.EqualTo(ZoneType.Graveyard));
+            Assert.That((test.State.ActivePlayerId, game.Part), Is.EqualTo((TableGame.You, (TurnPart?)TurnPart.Main1)));
+        }
+
+        [Test]
+        public void LookingAtOnePlayerGivesThemTheTableAndKeepsYourHand([Range(0, 2)] int seat)
+        {
+            var test = new TestGame(3);
+            for (var i = 0; i < 3; i++)
+            {
+                test.Put(i, TestGame.Bear);
+                test.Put(i, TestGame.Forest);
+            }
+            test.Put(0, TestGame.Bear, ZoneType.Hand);
+            var view = new TableView(test.State, TableGame.You);
+            var board = new TableLayout(view, 15);
+            var close = new TableLayout(view, 15, seat);
+
+            Assert.That(close.Seats[0].PlayerId, Is.EqualTo(seat));
+            Assert.That(close.Seats.Select(s => s.PlayerId), Is.EquivalentTo(new[] { 0, 1, 2 }), "Everyone's life stays in view.");
+            Assert.That(close.Cards.Where(c => c.Card.Zone == ZoneType.Battlefield).Select(c => c.Card.SeatId), Is.All.EqualTo(seat));
+            Assert.That(close.Cards.Where(c => c.Card.Zone == ZoneType.Hand).Select(c => c.Card), Is.EquivalentTo(view.Seats[0].Hand));
+            float Largest(TableLayout layout) => layout.Cards.Where(c => c.Card.Zone == ZoneType.Battlefield && c.Card.SeatId == seat).Max(c => c.Scale);
+            Assert.That(Largest(close), Is.GreaterThan(Largest(board)));
+            CheckRows(close);
+        }
+
+        [Test]
+        public void EveryCardLiesInItsMarkedPlace([Values(null, 0, 1)] int? closeSeat)
+        {
+            var test = CreateMain();
+            foreach (var zone in new[] { ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile })
+            {
+                test.Put(0, TestGame.Bear, zone);
+                test.Put(1, TestGame.Bear, zone);
+            }
+            test.Put(0, TestGame.Bear, ZoneType.Hand);
+            var layout = new TableLayout(new TableView(test.State, TableGame.You), 15, closeSeat);
+            Assert.That(layout.Areas.Where(a => a.IsEmpty).Select(a => a.Area).Intersect(new[] { MatArea.Creatures, MatArea.Graveyard, MatArea.Exile }), Is.Empty);
+            foreach (var place in layout.Cards)
+            {
+                Assert.That(layout.Areas.Any(a => !a.IsEmpty && a.PlayerId == place.Card.SeatId && a.Left <= place.X && a.Right >= place.X && a.Bottom <= place.Z && a.Top >= place.Z),
+                    Is.True, $"{place.Card.Name} in {place.Card.Zone}");
+            }
+        }
+
+        [Test]
+        public void TheFreeViewStaysOnTheTable()
+        {
+            var camera = new TableCamera();
+            camera.MoveBy(5, 5, 15);
+            Assert.That((camera.X, camera.Z), Is.EqualTo((0f, 0f)), "Only the free view can be moved.");
+
+            for (var i = 0; i < 20; i++) camera.ZoomAt(3, -2, 1.2f, 15);
+            Assert.That(camera.Mode, Is.EqualTo(TableCameraMode.Free));
+            camera.MoveBy(100, -100, 15);
+            for (var i = 0; i < 100; i++) camera.Tick(0.1f);
+            Assert.That(camera.Zoom, Is.EqualTo(TableCamera.MaximumZoom));
+            Assert.That(camera.X + 15 / camera.Zoom / 2, Is.EqualTo(7.5f).Within(0.001f));
+            Assert.That(camera.Z - TableLayout.TableDepth / camera.Zoom / 2, Is.EqualTo(-TableLayout.TableDepth / 2).Within(0.001f));
+
+            for (var i = 0; i < 20; i++) camera.ZoomAt(0, 0, 0.8f, 15);
+            for (var i = 0; i < 100; i++) camera.Tick(0.1f);
+            Assert.That(camera.Mode, Is.EqualTo(TableCameraMode.Board));
+            Assert.That((camera.X, camera.Z, camera.Zoom), Is.EqualTo((0f, 0f, 1f)));
+            Assert.That(camera.Tick(0.1f), Is.False);
+        }
+
+        [Test]
+        public void ZoomingKeepsThePlaceUnderTheMouse()
+        {
+            var camera = new TableCamera();
+            camera.ZoomAt(2, 1, 2, 15);
+            for (var i = 0; i < 100; i++) camera.Tick(0.1f);
+            Assert.That((2 - camera.X) * camera.Zoom, Is.EqualTo(2).Within(0.001f));
+            Assert.That((1 - camera.Z) * camera.Zoom, Is.EqualTo(1).Within(0.001f));
+        }
+
         /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>
         [Test]
         public void AWholeGameCanBePlayedAtTheTable([Range(2, 4)] int players)
@@ -474,6 +572,11 @@ namespace Commander.Tests
                     Assert.Fail($"{place.Card.Name} lies with the wrong player.");
                 }
             }
+            CheckRows(layout);
+        }
+
+        private static void CheckRows(TableLayout layout)
+        {
             // Rows must not cover each other. The depth of a tapped card is smaller, so this looks at the untapped size.
             var rows = layout.Cards.GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
             for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));

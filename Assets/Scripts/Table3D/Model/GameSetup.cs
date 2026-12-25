@@ -12,6 +12,8 @@ namespace Commander.Table3D
     /// </summary>
     public sealed class GameSetup
     {
+        private const int NamedBannedCards = 3;
+
         private readonly Pick[] _picks = new Pick[GameEngine.MaximumPlayers];
 
         private sealed class Pick
@@ -26,12 +28,38 @@ namespace Commander.Table3D
         /// <summary>Who gets the next deck that is chosen: you, unless you have selected a bot.</summary>
         public int ChoosingPlayer { get; private set; } = TableGame.You;
 
-        /// <summary>You need a deck of your own, so that nobody ends up at the table with cards they never saw.</summary>
-        public bool CanStart => HasDeck(TableGame.You);
+        /// <summary>The rules of the next game.</summary>
+        public MatchSettings Match { get; set; } = new MatchSettings();
+
+        /// <summary>
+        /// You need a deck of your own, so that nobody ends up at the table with cards they never saw. Nobody may have a
+        /// banned card.
+        /// </summary>
+        public bool CanStart => HasDeck(TableGame.You) && BanProblem == null;
+
+        /// <summary>Whose deck has banned cards and which, or null.</summary>
+        private string BanProblem
+        {
+            get
+            {
+                for (var player = 0; player < PlayerCount; player++)
+                {
+                    var pick = _picks[player];
+                    if (pick == null && player == TableGame.You) continue;
+                    var banned = Match.FindBannedCards(pick?.Deck ?? CreatePracticeDeck(player), pick?.Cards);
+                    if (banned.Count == 0) continue;
+                    var names = string.Join(", ", banned.Take(NamedBannedCards)) + (banned.Count > NamedBannedCards ? $" and {banned.Count - NamedBannedCards} more" : "");
+                    return $"{(player == TableGame.You ? "Your deck" : $"The deck of {GetPlayerName(player)}")} has banned cards: {names}. " +
+                           "Choose another deck, or change the match settings.";
+                }
+                return null;
+            }
+        }
 
         /// <summary>What to do next.</summary>
         public string Hint => ChoosingPlayer != TableGame.You
             ? $"Open a deck on the left to give it to {GetPlayerName(ChoosingPlayer)}. Select You to go back to your own deck."
+            : BanProblem is string problem ? problem
             : CanStart ? "Ready. To choose what a bot plays, select the bot first."
             : "Open a deck on the left, look through it, then select Play This Deck.";
 
@@ -91,6 +119,12 @@ namespace Commander.Table3D
                 : MockDecks.CreateSeat(player - 1, name);
         }
 
-        private static DeckList CreatePracticeDeck(int bot) => Core.Engine.PracticeDecks.Create(bot - 1);
+        /// <summary>The ready-made decks in order, without those that somebody has chosen.</summary>
+        private DeckList CreatePracticeDeck(int bot)
+        {
+            var chosen = _picks.Take(PlayerCount).Where(p => p != null).Select(p => p.Deck.SourceId).ToList();
+            var decks = Core.Engine.PracticeDecks.CreateAll().Where(d => !chosen.Contains(d.SourceId)).ToList();
+            return decks[(bot - 1) % decks.Count];
+        }
     }
 }

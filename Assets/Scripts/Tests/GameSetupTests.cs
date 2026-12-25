@@ -44,6 +44,17 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void BotsDoNotPlayAReadyMadeDeckThatSomeoneChose()
+        {
+            var setup = new GameSetup();
+            setup.SetPlayerCount(4);
+            var chosen = Core.Engine.PracticeDecks.Create(0);
+            setup.Choose(chosen, new Dictionary<string, CardDefinition>());
+            Assert.That(setup.PracticeDecks.Select(d => d.SourceId), Is.Unique.And.None.EqualTo(chosen.SourceId));
+            Assert.That(setup.PracticeDecks.Count, Is.EqualTo(3));
+        }
+
+        [Test]
         public void EveryBotHasAPracticeDeckUntilItGetsAnother()
         {
             var setup = new GameSetup();

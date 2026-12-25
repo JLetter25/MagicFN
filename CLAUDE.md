@@ -29,9 +29,11 @@ Until then there are bots to test against. They only have to play simply, not we
 - **Doubtful commanders and pairings are warnings, not errors.**
 - **The menu comes before the table.** You choose a deck and look through it before any cards are dealt, and a game cannot
   start without one. Bots play practice decks unless you give them another deck.
-- **Every card in the practice decks is Full**, so that a problem in a test game is not caused by a bot's card. This was
-  measured with real card data, last on 2026-12-25. No test checks it, so measure again after changing the decks or the
-  parser.
+- **Every card in the practice decks is Full**, so that a problem in a test game is not caused by a bot's card.
+  `PracticeDeckTests` checks this with the official text in `PracticeCards.cs`. A new card in a deck needs its text there. The
+  tests do not check color identity, so open a changed deck in the menu and see whether it is legal.
+- **Bots play simply, but always finish.** Highly competent bots are for another time. From round 12 on they accept even
+  trades, from 18 on they attack into full boards, and from 25 on everything attacks. See `BasicBot`.
 - **Bots spread their attacks.** They attack the opponent with the most life, so that they do not all go for the person.
 - **You set the pace of your own turn, and nobody passes priority by hand.** One button, named after what it does ("Go to
   Combat", "End Turn"), goes to the next part. Parts in which you can do nothing go by themselves, and a bar at the top
@@ -41,7 +43,16 @@ Until then there are bots to test against. They only have to play simply, not we
   expect the timing to change.
 - **Cards you can play glow**, and one click plays them. Lands are tapped for mana automatically.
 - **The board is seen straight from above.** Your own cards are large enough to read, opponents are small at the top, and
-  the card you point at is shown large at the side.
+  the card you point at is shown large at the side. B is the full board, 1 to 4 one player, and F a free view with zoom.
+  When you suddenly need your own cards, such as for a response, the full board comes back.
+- **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
+  them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
+- **Fonts are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
+- **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
+  the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
+- **A time-out gives 30 more seconds** when your turn time runs out, by itself. After the last one the turn ends, and
+  `BasicBot` answers open questions. This meaning was chosen by Claude, so it may change.
+- **No controls that do nothing.** Chat settings wait for online play, and Two-Headed Giant for its rules.
 - **Scryfall limits:** at least 500 ms between API requests, 75 cards per batch, a 30-second pause after HTTP 429, and
   its required headers. Data is cached on disk. Do not crop or cover the artist and copyright lines on card images.
 - **Damage to several blockers** is divided freely, as in the current rules. There is no blocker order.
@@ -57,6 +68,25 @@ Until then there are bots to test against. They only have to play simply, not we
 | 3B | Remaining mechanics and more cards | **Mostly done**, see below |
 | 4 | The real client: hand fan, battlefield, stack, animations, targeting arrows, large card previews | Begun early by PR 3. A main menu, bots, the flow of a turn and a new board were added on request. The rest waits for step 3B. |
 | Later | Online play | Not started, and not planned in detail |
+
+### Interface wishes from Javon's friend (2026-12-25)
+
+Javon wants a simple, modern look now. Art and details made for this game come later.
+
+| Wish | When |
+| --- | --- |
+| Camera views with hotkeys: full board, one player, free view | Done |
+| Play mat with marked card areas | Done |
+| Play mat background image | Play Mat Picture on the Game Table object. Choosing one in the game: later |
+| Avatar (profile picture) | A place with a letter or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
+| Life counter large enough for 100 | Done as a plain number. |
+| Life counter themes: Swamp, a human skull with the counter in its eyes; Forest, a brown squirrel holding an acorn with the numbers on it; Island, an orange or pale crab with its pinchers up, snapping at the life; Mountain, a flaming torch with a brown oak handle; Plains, a rectangular green and black banner hanging from a bright silver handle | Later |
+| 1v1 life counter that turns towards whoever looks at it | Later, with online play |
+| Match settings: mulligan rules, turn timers, time-outs, banned cards, commander damage and poison (on or off, and how much) | Done in the settings |
+| Free-for-all or Two-Headed Giant | Free-for-all is the game now. Two-Headed Giant: later, a large change of the rules |
+| Own settings: volume, sound effects, music, and each kind of sound (creature, damage to creatures, damage to players, board wipe, instant, sorcery) | Done in the settings |
+| Display: resolution and frame rate limit | Done in the settings |
+| Chat settings | Later, with online play |
 
 ### Step 3B, checked on 2026-12-25
 
@@ -101,21 +131,23 @@ table seen at an angle and shared by all players, was replaced on request by one
 **`main` has everything that is finished.** Pull requests 1 to 6 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
-- The large batch of cards after version 0.2.0 is listed under Unreleased in `CHANGELOG.md`. It has not been tried in Unity.
-- Version 0.2.0 passes all tests with `dotnet test`. In Unity 6000.7.1f1, the tests were last run on an earlier
-  state, before creature types, the main menu, the bots and the rules check.
-- The first table and the main menu were tried in Unity with a real deck. The bots, the new flow and the new board came after
-  that, and there is no record that anybody has seen them in Unity.
+- What came after version 0.2.0 is listed under Unreleased in `CHANGELOG.md`: many cards, better bots, the settings and the
+  new look. Pull request 10 has the last three together.
+- On 2026-12-25 that pull request compiled in Unity 6000.7.1f1, and all its tests passed there. The menu, the board, its
+  three views and the settings were looked at in pictures from a scripted game. Nobody has tried the mouse, the keys, the
+  sound or the resolution by hand yet. Unity's analyzer gives 44 warnings about static fields (UAL0010 and UAL0013).
+- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 
 ## Try it
 
 - `Assets/Scenes/GameTable.unity` is the game: press Play for the main menu, open a deck, press Play This Deck, choose 1, 2
-  or 3 bots, then Start Game. The first start downloads the bots' cards. Back to Menu keeps the game, and Continue Game goes
+  or 3 bots, then Start Game. The first start downloads the bots' cards. Menu keeps the game, and Continue Game goes
   back to it. This scene is not in the build settings.
-- Response Seconds, Bot Seconds and Fixed Seed on the Game Table object change the time to respond, the speed of the bots
-  and the shuffle. They count from the next Start Game.
+- The Settings button or Escape opens the settings: the rules of the next match, and your time to respond, sound and display.
+- Bot Seconds and Fixed Seed on the Game Table object change the speed of the bots and the shuffle. They count from the next
+  Start Game.
 - `Assets/Scenes/SampleScene.unity` is for testing: press Play for the deck import screen, then Play Game for the rules
   screen, where all cards are face up. It works without loading a deck, because empty seats get mock decks.
 - Decks come from public Archidekt links.
@@ -137,8 +169,8 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`ManaPlanner`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView` and `CardPreview`. Screens build their interface in code. |
-| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `TableGame` is the flow of the game: what waits for you, what goes by itself and when bots act. `GameSetup` is who plays which deck. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. |
+| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `TableGame` is the flow of the game: what waits for you, what goes by itself and when bots act. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, and `GameTable.Views.cs` the views and hotkeys. |
 | `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
@@ -162,12 +194,12 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 - **Cards:** see step 3B above. "As this enters, choose a card name / card type / land type" is still missing.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
-- **Bots** never respond and never use activated abilities. Two of 16 games of four bots with the built-in mock decks ended in
-  a standstill. All games with the practice decks finished, and Red Raiders is the weakest of the three.
+- **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
+  They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Responding:** you cannot respond to your own spells, and there is no pause to act in your own draw step or end step, in a
   bot's upkeep or draw step, or while a bot attacks another bot.
 - **Table:** cards move without animation, combat damage can only be divided in the usual way or all to one blocker,
-  abilities on the stack appear only in the side panel, and tokens have no pictures.
+  the stack shows only its top ability, and tokens have no pictures.
 - **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as

@@ -15,6 +15,11 @@ The expected results in the `Rules...Tests` come from the official rules and rul
 `RulesRecordTests` fails if a test that is named here does not exist, or if one of the `Rules...Tests` is not named here.
 Rules that are not listed have no effect on this game, such as those about the look of a card.
 
+## Match settings
+
+Everything here is about the official rules, which every game has unless the players change the match settings: mulligans
+(103.5), poison (704.5c), commander damage (903.10a) and banned cards. `MatchRulesTests` checks what the changes do.
+
 ## Known differences
 
 These situations can come up with cards that count as Full, and the engine then does not do exactly what the rules say:

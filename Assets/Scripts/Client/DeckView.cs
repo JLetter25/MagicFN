@@ -103,7 +103,7 @@ namespace Commander.Client
             var report = CommanderValidator.Validate(deck, result.Cards);
             var errors = report.Errors.Count();
             var warnings = report.Warnings.Count() + deck.ImportWarnings.Count + result.Warnings.Count;
-            _verdict.text = (report.IsValid ? "PASS: legal Commander deck" : $"FAIL: {errors} error(s)") +
+            _verdict.text = (report.IsValid ? "Legal Commander deck" : $"Not a legal Commander deck, {errors} error(s)") +
                 (warnings == 0 ? "" : $", {warnings} warning(s)");
             _verdict.AddToClassList(report.IsValid ? "verdict--pass" : "verdict--fail");
 
@@ -135,10 +135,11 @@ namespace Commander.Client
         {
             var row = new VisualElement();
             row.AddToClassList("row");
-            foreach (var part in new[] { "quantity", "name", "type", "cost" })
+            foreach (var part in new[] { "quantity", "name", "type" })
             {
                 row.Add(new Label { name = part }, "row-" + part);
             }
+            row.Add(new ManaCostView { name = "cost" }, "row-cost");
             return row;
         }
 
@@ -150,7 +151,7 @@ namespace Commander.Client
             element.Q<Label>("quantity").text = row.Entry.Quantity.ToString();
             element.Q<Label>("name").text = row.Entry.Name;
             element.Q<Label>("type").text = row.Card?.FrontTypeLine ?? "Not found";
-            element.Q<Label>("cost").text = row.Card?.ManaCost ?? "";
+            element.Q<ManaCostView>("cost").Show(row.Card?.ManaCost);
         }
     }
 }

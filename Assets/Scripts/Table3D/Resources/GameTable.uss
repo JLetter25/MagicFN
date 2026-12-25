@@ -1,79 +1,131 @@
-/* The table shows through, so unlike the test screens this one has no background. */
+/* The play mat shows through, so unlike the other screens this one has no background. */
 .screen {
     padding: 0;
     background-color: rgba(0, 0, 0, 0);
 }
 
-.table-columns {
-    flex-direction: row;
+.table-rows {
     flex-grow: 1;
 }
 
-.table-main {
+/* Text on cards must not reach over the bar when the view is close. */
+.table-columns {
+    overflow: hidden;
+    flex-direction: row;
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;
-    min-width: 0;
+    min-height: 0;
 }
 
 .table-area {
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;
-    overflow: hidden;
+    min-width: 0;
+    margin: 6px 14px 8px 14px;
 }
 
-/* The parts of the turn */
-.turn-bar {
+/* The bar along the top: the menu, whose turn it is, its parts, and the ways to look at the table. */
+.bar {
     flex-direction: row;
     flex-shrink: 0;
     align-items: center;
-    height: 42px;
-    padding: 0 10px;
-    background-color: rgb(24, 26, 31);
+    height: 52px;
+    padding: 0 14px;
+    background-color: var(--ink);
 }
 
 .turn-name {
-    width: 170px;
-    margin: 0;
+    min-width: 124px;
+    margin: 0 14px 0 18px;
     padding: 0;
     font-size: 20px;
-    -unity-font-style: bold;
-    color: rgb(140, 184, 232);
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    color: var(--others);
 }
 
-.turn-bar--yours > .turn-name {
-    color: rgb(232, 186, 96);
+.bar--yours > .turn-name {
+    color: var(--accent);
 }
 
-.turn-part {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    height: 28px;
-    margin: 0 3px;
-    padding: 0;
-    border-radius: 14px;
-    background-color: rgb(40, 43, 51);
-    color: rgb(140, 145, 156);
+.turn-parts,
+.views {
+    flex-direction: row;
+    flex-shrink: 0;
+    padding: 3px;
+    border-radius: 10px;
+    background-color: var(--panel);
+}
+
+.turn-part,
+.view {
+    height: 30px;
+    margin: 0;
+    padding: 0 14px;
+    border-width: 0;
+    border-radius: 8px;
+    background-color: rgba(0, 0, 0, 0);
+    font-size: 15px;
+    color: var(--muted);
     -unity-text-align: middle-center;
 }
 
 .turn-part--now {
-    background-color: rgb(140, 184, 232);
-    color: rgb(16, 20, 28);
-    -unity-font-style: bold;
+    background-color: var(--others);
+    color: var(--ink);
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
-.turn-bar--yours > .turn-part--now {
-    background-color: rgb(232, 186, 96);
+.bar--yours > .turn-parts > .turn-part--now {
+    background-color: var(--accent);
 }
 
-/* Text on the table */
+.bar-space {
+    flex-grow: 1;
+}
+
+.view:hover {
+    color: var(--text);
+}
+
+.view.view--on,
+.quiet-button.view--on {
+    background-color: var(--raised-hover);
+    color: var(--text);
+}
+
+.bar > .quiet-button {
+    margin-left: 6px;
+}
+
+/* The marked places */
+.area-names {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.area-name {
+    position: absolute;
+    margin: 0;
+    padding: 0;
+    font-size: 15px;
+    color: rgba(170, 188, 226, 0.6);
+    -unity-text-align: middle-center;
+}
+
+.area-name--small {
+    font-size: 9px;
+}
+
+/* Text on the cards */
 .table-card {
     position: absolute;
     border-width: 2px;
-    border-radius: 7px;
+    border-radius: 8px;
     border-color: rgba(0, 0, 0, 0);
 }
 
@@ -87,14 +139,14 @@
     top: 0;
     right: 0;
     bottom: 0;
-    padding: 5px 6px 2px 6px;
+    padding: 5px 6px 0 6px;
     overflow: hidden;
     font-size: 15px;
     color: rgb(255, 255, 255);
 }
 
 .table-card--small > .table-card-text {
-    padding: 2px 3px 1px 3px;
+    padding: 2px 3px 0 3px;
     font-size: 11px;
 }
 
@@ -109,26 +161,40 @@
     text-shadow: 1px 1px 1px rgb(0, 0, 0);
 }
 
+.table-card--small > .table-card-text > .table-card-name {
+    overflow: hidden;
+    white-space: nowrap;
+}
+
 .table-card--commander .table-card-name {
-    color: rgb(255, 222, 140);
+    color: var(--warning);
 }
 
 .table-card-text > .table-card-notes {
     flex-shrink: 1;
     align-self: flex-start;
     min-height: 0;
-    padding: 1px 5px;
-    border-radius: 4px;
+    padding: 1px 6px;
+    border-radius: 6px;
     overflow: hidden;
     white-space: normal;
-    background-color: rgba(16, 18, 22, 0.8);
+    background-color: rgba(12, 17, 29, 0.86);
     font-size: 13px;
-    color: rgb(255, 222, 140);
+    color: var(--warning);
 }
 
 .table-card--small > .table-card-text > .table-card-notes {
     padding: 0 3px;
     font-size: 10px;
+}
+
+.table-card-text > .table-card-notes.table-card-notes--attack {
+    background-color: rgb(255, 96, 76);
+    color: rgb(30, 8, 4);
+}
+
+.table-card--small > .table-card-text > .table-card-notes--attack {
+    white-space: nowrap;
 }
 
 .table-card-space {
@@ -139,20 +205,22 @@
 .table-card-text > .table-card-stats {
     flex-shrink: 0;
     align-self: flex-start;
-    padding: 1px 7px;
-    border-radius: 5px;
-    background-color: rgba(16, 18, 22, 0.88);
-    font-size: 18px;
-    -unity-font-style: bold;
+    padding: 1px 8px;
+    border-radius: 7px;
+    background-color: var(--ink);
+    font-size: 19px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
 .table-card-text > .table-card-stats {
     align-self: flex-end;
+    -unity-text-align: middle-center;
 }
 
 .table-card--small > .table-card-text > .table-card-count,
 .table-card--small > .table-card-text > .table-card-stats {
-    padding: 0 4px;
+    padding: 0 5px;
+    border-radius: 5px;
     font-size: 14px;
 }
 
@@ -169,28 +237,28 @@
 /* Around a card that you can use now, and never on it. The outer line is fainter, which looks like a glow. */
 .glow {
     position: absolute;
-    left: -9px;
-    top: -9px;
-    right: -9px;
-    bottom: -9px;
+    left: -8px;
+    top: -8px;
+    right: -8px;
+    bottom: -8px;
     border-width: 4px;
-    border-radius: 12px;
-    border-color: rgba(255, 208, 92, 0.35);
+    border-radius: 14px;
+    border-color: rgba(255, 184, 77, 0.35);
 }
 
 .glow-inside {
     flex-grow: 1;
-    border-width: 4px;
-    border-radius: 8px;
-    border-color: rgb(255, 208, 92);
+    border-width: 3px;
+    border-radius: 10px;
+    border-color: var(--accent);
 }
 
 .glow--respond {
-    border-color: rgba(92, 222, 255, 0.45);
+    border-color: rgba(84, 220, 255, 0.45);
 }
 
 .glow--respond > .glow-inside {
-    border-color: rgb(92, 222, 255);
+    border-color: var(--respond);
 }
 
 .glow--picked {
@@ -201,117 +269,212 @@
     border-color: rgb(255, 96, 76);
 }
 
+/* The players. The one with the largest part of the table has the larger label. */
 .seat {
     position: absolute;
     flex-direction: row;
     align-items: center;
-    padding: 0 10px;
+    padding: 0 10px 0 5px;
     border-width: 2px;
-    border-radius: 6px;
+    border-radius: 12px;
     border-color: rgba(0, 0, 0, 0);
-    background-color: rgba(24, 26, 31, 0.8);
+    background-color: rgba(12, 17, 29, 0.8);
+    transition-property: background-color, border-color;
+    transition-duration: 0.15s;
 }
 
-.seat > .unity-label {
+.seat:hover {
+    background-color: var(--raised);
+}
+
+.seat--large {
+    padding: 0 10px 0 8px;
+    border-radius: 18px;
+}
+
+.seat--active {
+    border-color: var(--others);
+}
+
+.seat--yours.seat--active {
+    border-color: var(--accent);
+}
+
+.seat.seat--usable {
+    border-color: var(--accent);
+    background-color: rgba(120, 82, 24, 0.95);
+}
+
+.seat--lost {
+    opacity: 0.45;
+}
+
+.player-picture {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    margin: 0 10px 0 0;
+    padding: 0;
+    border-width: 2px;
+    border-radius: 17px;
+    overflow: hidden;
+    background-color: var(--raised);
+    -unity-background-scale-mode: scale-and-crop;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    -unity-text-align: middle-center;
+    font-size: 15px;
+}
+
+.seat--large > .player-picture {
+    width: 62px;
+    height: 62px;
+    margin-right: 6px;
+    border-width: 3px;
+    border-radius: 31px;
+    font-size: 28px;
+}
+
+.player-color-0 {
+    border-color: rgb(255, 184, 77);
+    color: rgb(255, 184, 77);
+}
+
+.player-color-1 {
+    border-color: rgb(134, 167, 255);
+    color: rgb(134, 167, 255);
+}
+
+.player-color-2 {
+    border-color: rgb(255, 143, 177);
+    color: rgb(255, 143, 177);
+}
+
+.player-color-3 {
+    border-color: rgb(112, 217, 164);
+    color: rgb(112, 217, 164);
+}
+
+/* Wide enough for three digits, so that nothing moves when it changes. */
+.seat-life {
+    flex-shrink: 0;
+    min-width: 46px;
+    margin: 0 10px 0 0;
+    padding: 0;
+    font-size: 27px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    -unity-text-align: middle-center;
+    color: rgb(255, 255, 255);
+}
+
+.seat--large > .seat-life {
+    min-width: 90px;
+    margin-right: 8px;
+    font-size: 54px;
+}
+
+/* On the edge of the player's picture, where it covers no text. */
+.seat-life-change {
+    position: absolute;
+    left: -30px;
+    top: -9px;
+    margin: 0;
+    padding: 0 6px;
+    border-radius: 8px;
+    background-color: var(--good);
+    color: var(--ink);
+    font-size: 15px;
+    opacity: 0;
+}
+
+.seat-life-change--loss {
+    background-color: var(--danger);
+}
+
+.seat--large .seat-life-change {
+    left: -34px;
+    top: -8px;
+    font-size: 19px;
+}
+
+.seat-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.seat-text > .unity-label {
+    flex-shrink: 0;
     margin: 0;
     padding: 0;
 }
 
-.seat--active {
-    border-color: rgb(140, 184, 232);
+.seat-name {
+    font-size: 15px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
-.seat--yours.seat--active {
-    border-color: rgb(232, 186, 96);
+.seat--large .seat-name {
+    font-size: 20px;
 }
 
-.seat.seat--usable {
-    border-color: rgb(255, 208, 92);
-    background-color: rgba(120, 92, 30, 0.95);
-}
-
-.seat--lost {
-    opacity: 0.5;
-}
-
-.seat > .seat-life {
-    flex-shrink: 0;
-    margin-right: 10px;
-    font-size: 22px;
-    -unity-font-style: bold;
-    color: rgb(255, 255, 255);
-}
-
-.seat--yours > .seat-life {
-    font-size: 32px;
-}
-
-.seat > .seat-name {
-    flex-shrink: 0;
-    margin-right: 12px;
-    font-size: 17px;
-    -unity-font-style: bold;
-}
-
-.seat > .seat-details {
-    flex-grow: 1;
+.seat-text > .seat-details {
     flex-shrink: 1;
-    flex-basis: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.seat--large .seat-text > .seat-details {
+    max-height: 50px;
     font-size: 13px;
-    color: rgb(190, 195, 206);
     white-space: normal;
 }
 
-/* Side panel */
+/* What is about to happen */
+.callout {
+    position: absolute;
+    right: 0;
+    width: 24%;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 14px 0 10px;
+    border-width: 2px;
+    border-radius: 18px;
+    border-color: var(--respond);
+    background-color: rgba(12, 17, 29, 0.92);
+}
+
+.callout-title {
+    font-size: 14px;
+    color: var(--respond);
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.seat-text > .callout-text {
+    flex-shrink: 1;
+    max-height: 60px;
+    overflow: hidden;
+    white-space: normal;
+    font-size: 15px;
+}
+
+/* Side panel: the card you point at above, and what to do next below. */
 .table-side {
     flex-shrink: 0;
-    width: 340px;
-    padding: 10px 14px 14px 14px;
-    background-color: rgb(24, 26, 31);
-}
-
-.side-row {
-    flex-direction: row;
-    flex-shrink: 0;
-    justify-content: space-between;
-}
-
-.action-button {
-    flex-shrink: 0;
-    min-height: 34px;
-    margin: 0 0 5px 0;
-    padding: 5px 12px;
-    border-width: 1px;
-    border-radius: 5px;
-    border-color: rgb(70, 75, 87);
-    background-color: rgb(46, 50, 60);
-    color: rgb(226, 228, 233);
-    -unity-text-align: middle-left;
-    white-space: normal;
-}
-
-.action-button:hover {
-    background-color: rgb(62, 68, 82);
-}
-
-.action-button--quiet {
-    color: rgb(255, 138, 128);
-}
-
-.side-row > .action-button {
-    min-height: 28px;
-    padding: 2px 12px;
-    font-size: 13px;
+    width: 316px;
+    padding: 12px 14px 14px 14px;
+    background-color: var(--ink);
 }
 
 .table-preview {
-    flex-grow: 1;
     flex-shrink: 1;
-    height: 436px;
+    height: 402px;
     min-height: 180px;
-    max-height: 436px;
-    margin-top: 4px;
     overflow: hidden;
 }
 
@@ -322,9 +485,9 @@
 .table-preview-text {
     flex-grow: 1;
     margin: 0;
-    padding: 12px;
-    border-radius: 8px;
-    background-color: rgb(36, 39, 46);
+    padding: 16px;
+    border-radius: 14px;
+    background-color: var(--panel);
     white-space: normal;
     font-size: 16px;
 }
@@ -333,72 +496,46 @@
     flex-shrink: 0;
     height: 24px;
     margin: 0;
-    padding: 2px 0 0 0;
+    padding: 3px 0 0 0;
     overflow: hidden;
-    color: rgb(255, 222, 140);
+    color: var(--warning);
     -unity-text-align: upper-center;
 }
 
-.hint {
-    flex-shrink: 0;
-    margin: 0 0 4px 0;
-    padding: 0;
-    font-size: 13px;
-    color: rgb(170, 175, 186);
-    white-space: normal;
-}
-
-.pile-card {
-    flex-shrink: 0;
-    margin: 0;
-    padding: 4px 8px;
-    border-radius: 4px;
-}
-
-.pile-card:hover {
-    background-color: rgb(62, 68, 82);
-}
-
 .table-log {
+    flex-grow: 1000;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 60px;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background-color: var(--panel);
+}
+
+.table-log-lines {
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;
-    min-height: 40px;
-    margin-bottom: 8px;
+    margin-top: 4px;
 }
 
-.small-text {
-    margin: 0;
-    padding: 0;
-    font-size: 12px;
-    color: rgb(170, 175, 186);
-    white-space: normal;
-}
-
-.table-stack {
-    flex-shrink: 0;
-    max-height: 90px;
-    margin: 0 0 8px 0;
-    padding: 6px 8px;
-    border-radius: 5px;
-    overflow: hidden;
-    background-color: rgb(36, 39, 46);
-    font-size: 13px;
-    white-space: normal;
+.side-space {
+    flex-grow: 1;
 }
 
 .table-side > .status {
     margin: 0 0 6px 0;
     padding: 0;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .side-prompt {
     flex-shrink: 0;
-    margin: 0 0 8px 0;
+    margin: 0 0 10px 0;
     padding: 0;
-    font-size: 17px;
-    -unity-font-style: bold;
+    font-size: 18px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
     white-space: normal;
 }
 
@@ -409,43 +546,53 @@
     margin-bottom: 4px;
 }
 
+.table-choices .plain-button {
+    margin-bottom: 5px;
+    -unity-text-align: middle-left;
+}
+
+.table-choices .note {
+    margin-bottom: 5px;
+}
+
+.pile-card {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+
+.pile-card:hover {
+    background-color: var(--raised-hover);
+}
+
 /* The time to respond */
 .time {
     flex-shrink: 0;
-    height: 10px;
-    margin-bottom: 8px;
-    border-radius: 5px;
+    height: 8px;
+    margin-bottom: 10px;
+    border-radius: 4px;
     overflow: hidden;
-    background-color: rgb(46, 50, 60);
+    background-color: var(--raised);
 }
 
 .time-left {
-    height: 10px;
-    border-radius: 5px;
-    background-color: rgb(92, 222, 255);
+    height: 8px;
+    border-radius: 4px;
+    background-color: var(--respond);
 }
 
 /* These two are always in the same place, also when one of them is hidden. */
 .second-button {
-    flex-shrink: 0;
-    height: 38px;
+    height: 42px;
     margin: 0 0 8px 0;
-    padding: 0 14px;
-    border-width: 1px;
-    border-radius: 6px;
-    border-color: rgb(110, 116, 132);
-    background-color: rgb(46, 50, 60);
-    color: rgb(226, 228, 233);
     font-size: 16px;
-}
-
-.second-button:hover {
-    background-color: rgb(62, 68, 82);
+    -unity-text-align: middle-center;
 }
 
 .main-button {
     flex-shrink: 0;
-    height: 62px;
-    border-radius: 8px;
-    font-size: 22px;
+    height: 64px;
+    border-radius: 14px;
+    font-size: 23px;
 }

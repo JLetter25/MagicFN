@@ -10,16 +10,27 @@ using Commander.Core.State;
 namespace Commander.Core.Engine
 {
     /// <summary>
-    /// A simple opponent. It plays lands, casts what it can afford in its main phases, attacks when that looks good and
-    /// blocks when it has to. It does not use activated abilities and never responds to anything.
+    /// A simple opponent for trying out the game. It plays lands, casts what it can afford, attacks when that looks good and
+    /// blocks when it has to. It keeps instants for the other players' turns, and uses the abilities of its cards.
     /// </summary>
     /// <remarks>
     /// It looks only at what its player may see, and plays the same way every time. It tries each card once per turn,
-    /// so it cannot go round in circles.
+    /// so it cannot go round in circles. The longer a game lasts, the more it risks, so that every game ends.
     /// </remarks>
-    public sealed class BasicBot
+    public sealed partial class BasicBot
     {
         private const int LowLife = 10;
+
+        private const int LandsForReserve = 4;
+
+        /// <summary>From this round on, an even trade is good enough for an attack.</summary>
+        private const int BoldRound = 12;
+
+        /// <summary>From this round on, whatever is not needed at home attacks, even into a full board.</summary>
+        private const int RecklessRound = 18;
+
+        /// <summary>From this round on, everything attacks.</summary>
+        private const int LastRound = 25;
         private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
         private static readonly Regex Harm = new Regex(
@@ -27,6 +38,8 @@ namespace Commander.Core.Engine
             @"\bcan't (attack|block)|\bdoesn't untap|\bloses?\b|\bdiscards?\b|\bsacrifices?\b|\bcounter target|-1/-1 counter|\bfights?\b|\bmills?\b", Options);
         private static readonly Regex Damage = new Regex(@"\bdeals (\d+) damage", Options);
         private static readonly Regex SweepsCreatures = new Regex(@"\b(destroy|exile) all (other )?creatures|\bdamage to each (other )?creature|\ball creatures get -", Options);
+
+        private static readonly Regex BetterWay = new Regex(@"\b(without paying|kicker|offspring|overload)\b", Options);
 
         private readonly int _playerId;
         private readonly HashSet<(int CardId, int ZoneChanges)> _tried = new HashSet<(int, int)>();
@@ -44,6 +57,7 @@ namespace Commander.Core.Engine
             {
                 _turn = state.TurnNumber;
                 _tried.Clear();
+                _uses.Clear();
             }
             switch (state.Decision)
             {
@@ -53,7 +67,7 @@ namespace Commander.Core.Engine
                 case DecisionType.AssignDamage:
                     var attack = state.Combat.Attackers.First(a => a.CardId == state.AssigningCardId);
                     return new AssignDamage(_playerId, attack.CardId, LegalActionGenerator.GetDefaultAssignment(state, attack).ToArray());
-                default: return Play(state) ?? new PassPriority(_playerId);
+                default: return Play(state) ?? Respond(state) ?? new PassPriority(_playerId);
             }
         }
 
@@ -68,9 +82,25 @@ namespace Commander.Core.Engine
             var land = plays.OfType<PlayLand>().OrderByDescending(p => GetLandValue(player, state.GetCard(p.CardId).GetFace(p.FaceIndex))).FirstOrDefault();
             if (land != null && _tried.Add(KeyOf(state.GetCard(land.CardId)))) return land;
 
-            var spells = plays.OfType<CastSpell>().Where(s => !_tried.Contains(KeyOf(state.GetCard(s.CardId))))
+            // Instants wait for somebody else's turn, where they can do more. What is left of the mana is still there then.
+            var spare = ManaPlanner.CountAvailable(state, player) - GetReserve(player);
+            return CastBest(state, player, plays.OfType<CastSpell>().Where(s => !IsFast(state, s) && (state.GetCard(s.CardId).IsCommander || (state.GetCard(s.CardId).GetFace(s.FaceIndex).ManaCost?.ManaValue ?? 0) <= spare)))
+                ?? UseAbility(state, player, plays, Moment.MainPhase);
+        }
+
+        /// <summary>With enough lands, it leaves the mana for one instant untapped. Otherwise it would hardly ever cast any.</summary>
+        private static int GetReserve(PlayerState player)
+        {
+            if (player.Battlefield.Count(c => c.Effective.HasType("Land")) < LandsForReserve) return 0;
+            return player.Hand.Where(c => (c.Face.HasType("Instant") && !IsTrick(c.Face.OracleText)) || c.Face.HasKeyword(Keyword.Flash)).Select(c => c.ManaValue).DefaultIfEmpty(0).Min();
+        }
+
+        /// <summary>The most expensive spell that is of any use now, or null.</summary>
+        private CastSpell CastBest(GameState state, PlayerState player, IEnumerable<CastSpell> spells)
+        {
+            var untried = spells.Where(s => !_tried.Contains(KeyOf(state.GetCard(s.CardId))))
                 .OrderByDescending(s => state.GetCard(s.CardId).GetFace(s.FaceIndex).ManaCost?.ManaValue ?? 0);
-            foreach (var spell in spells)
+            foreach (var spell in untried)
             {
                 var action = Prepare(state, player, spell);
                 if (action == null) continue;
@@ -161,7 +191,7 @@ namespace Commander.Core.Engine
                 return players.Count == 0 ? (GameTarget?)null : GameTarget.Player((players.FirstOrDefault(IsMine) ?? players[0]).PlayerId);
             }
 
-            var victims = cards.Where(c => !IsMine(c) && !(damage != null && c.IsCreature && c.Toughness - c.DamageMarked > damage) &&
+            var victims = cards.Where(c => !IsMine(c) && _isWanted?.Invoke(c) != false && !(damage != null && c.IsCreature && c.Toughness - c.DamageMarked > damage) &&
                                            !(c.HasKeyword(Keyword.Indestructible) && Regex.IsMatch(text, "destroy|damage", Options)));
             var victim = victims.OrderByDescending(GetValue).FirstOrDefault();
             var opponent = players.Where(p => !IsMine(p)).OrderBy(p => p.Life).FirstOrDefault();
@@ -204,35 +234,85 @@ namespace Commander.Core.Engine
             if (possible.Count == 0) return LegalActionGenerator.GetLegalActions(state, _playerId).First();
             var attackers = possible.Select(a => a.AttackerId).Distinct().Select(state.GetCard).ToList();
             // Whoever has the most life comes first, and then the next in turn order, so that the bots do not gang up on one player.
-            var opponents = state.TurnOrderFrom(_playerId).Where(p => possible.Any(a => a.Target.PlayerId == p.PlayerId)).OrderByDescending(p => p.Life).ToList();
+            // An attack that costs mana comes last.
+            int GetTax(PlayerState p) => ActionRules.GetAttackTax(state, new[] { new AttackDeclaration(attackers[0].InstanceId, GameTarget.Player(p.PlayerId)) });
+            var opponents = state.TurnOrderFrom(_playerId).Where(p => possible.Any(a => a.Target.PlayerId == p.PlayerId))
+                .OrderBy(GetTax).ThenByDescending(p => p.Life).ToList();
+            bool CanAttack(CardInstance attacker, PlayerState opponent) => possible.Any(a => a.AttackerId == attacker.InstanceId && a.Target.PlayerId == opponent.PlayerId);
+            var forced = ActionRules.GetForcedAttackers(state, _playerId).ToList();
 
             // Everything goes in when the opponent cannot block enough of it.
-            var doomed = opponents.FirstOrDefault(o => attackers.Select(a => a.Power).OrderByDescending(p => p)
+            var doomed = opponents.FirstOrDefault(o => attackers.Where(a => CanAttack(a, o)).Select(a => a.Power).OrderByDescending(p => p)
                 .Skip(o.Battlefield.Count(CanBlockNow)).Sum() >= o.Life);
-            if (doomed != null) return Declare(attackers.Select(a => (a, doomed)));
+            if (doomed != null) return Declare(attackers.Where(a => CanAttack(a, doomed) || forced.Contains(a)).Select(a => (a, CanAttack(a, doomed) ? doomed : FindAny(a))), isFinal: true);
 
-            var good = attackers.ToDictionary(a => a, a => opponents.Where(o => IsGoodAttack(state, a, o)).ToList());
-            // With enough power on one other side to lose to, creatures that tap to attack stay home.
-            var isInDanger = opponents.Any(o => o.Battlefield.Where(c => c.IsCreature).Sum(c => Math.Max(0, c.Power)) >= player.Life);
-            if (isInDanger) foreach (var attacker in attackers.Where(a => !a.HasKeyword(Keyword.Vigilance))) good[attacker].Clear();
-
-            var forced = ActionRules.GetForcedAttackers(state, _playerId).ToList();
-            return Declare(attackers.Where(a => good[a].Count > 0 || forced.Contains(a)).Select(a => (a, good[a].FirstOrDefault() ?? opponents[0])));
-
-            GameAction Declare(IEnumerable<(CardInstance Attacker, PlayerState Defender)> attacks)
+            // Players who only defend would never finish a game, so everybody risks more as it goes on.
+            var round = GetRound(state);
+            var attacks = new List<(CardInstance Attacker, PlayerState Defender)>();
+            foreach (var attacker in attackers)
             {
-                var action = new DeclareAttackers(_playerId, attacks.Select(a =>
-                    new AttackDeclaration(a.Attacker.InstanceId, GameTarget.Player(a.Defender.PlayerId))).ToArray());
-                return ActionRules.GetError(state, action) == null ? action : LegalActionGenerator.GetLegalActions(state, _playerId).First();
+                var defender = opponents.FirstOrDefault(o => CanAttack(attacker, o) && IsGoodAttack(state, attacker, o, round));
+                if (defender == null && forced.Contains(attacker)) defender = FindAny(attacker);
+                if (defender != null) attacks.Add((attacker, defender));
+            }
+            while (round < LastRound && IsInDanger(attacks))
+            {
+                // Creatures that tap to attack stay home, beginning with the weakest, until there are enough blockers.
+                var weakest = attacks.Where(a => !a.Attacker.HasKeyword(Keyword.Vigilance) && !forced.Contains(a.Attacker)).OrderBy(a => a.Attacker.Power).FirstOrDefault();
+                if (weakest.Attacker == null) break;
+                attacks.Remove(weakest);
+            }
+            return Declare(attacks);
+
+            PlayerState FindAny(CardInstance attacker) => opponents.First(o => CanAttack(attacker, o));
+
+            bool IsInDanger(List<(CardInstance Attacker, PlayerState Defender)> leaving)
+            {
+                var blockers = player.Battlefield.Count(c => CanBlockNow(c) && !(leaving.Any(a => a.Attacker == c) && !c.HasKeyword(Keyword.Vigilance)));
+                return opponents.Any(o => o.Battlefield.Where(c => c.IsCreature).Select(c => Math.Max(0, c.Power)).OrderByDescending(p => p).Skip(blockers).Sum() >= player.Life);
+            }
+
+            GameAction Declare(IEnumerable<(CardInstance Attacker, PlayerState Defender)> chosen, bool isFinal = false)
+            {
+                var list = chosen.OrderByDescending(a => forced.Contains(a.Attacker)).ThenByDescending(a => a.Attacker.Power)
+                    .Select(a => new AttackDeclaration(a.Attacker.InstanceId, GameTarget.Player(a.Defender.PlayerId))).ToList();
+                if (!isFinal) AttackPlaneswalkers(state, list);
+                for (; list.Count > 0; list.RemoveAt(list.Count - 1))
+                {
+                    // Too many of them may cost more than there is mana.
+                    var action = new DeclareAttackers(_playerId, list.ToArray());
+                    if (ActionRules.GetError(state, action) == null) return action;
+                }
+                return LegalActionGenerator.GetLegalActions(state, _playerId).First();
+            }
+        }
+
+        /// <summary>Everybody's turns so far, divided by the number of players.</summary>
+        private static int GetRound(GameState state) => (state.TurnNumber - 1) / state.Players.Count + 1;
+
+        /// <summary>Sends as many attackers as it takes at the planeswalkers of a player who is attacked anyway.</summary>
+        private static void AttackPlaneswalkers(GameState state, List<AttackDeclaration> attacks)
+        {
+            foreach (var walker in state.Battlefield.Where(c => c.IsPlaneswalker).OrderByDescending(c => c.Loyalty).ToList())
+            {
+                var left = walker.Loyalty;
+                for (var i = 0; i < attacks.Count && left > 0; i++)
+                {
+                    if (attacks[i].Target.PlayerId != walker.ControllerId) continue;
+                    var attack = new AttackDeclaration(attacks[i].AttackerId, GameTarget.Card(walker.InstanceId));
+                    if (ActionRules.GetAttackerError(state, state.ActivePlayerId, attack) != null) continue;
+                    attacks[i] = attack;
+                    left -= state.GetCard(attack.AttackerId).Power;
+                }
             }
         }
 
         private static bool CanBlockNow(CardInstance card) => card.IsCreature && !card.IsTapped && !card.HasKeyword(Keyword.CannotBlock);
 
         /// <summary>Nobody can block it, or a block costs the opponent at least as much.</summary>
-        private static bool IsGoodAttack(GameState state, CardInstance attacker, PlayerState opponent) => attacker.Power > 0 &&
+        private static bool IsGoodAttack(GameState state, CardInstance attacker, PlayerState opponent, int round) => attacker.Power > 0 && (round >= RecklessRound ||
             opponent.Battlefield.Where(b => CanBlockNow(b) && ActionRules.GetEvasionError(state, attacker, b) == null).All(blocker =>
-                !Kills(blocker, attacker) || (Kills(attacker, blocker) && GetValue(blocker) >= GetValue(attacker)));
+                !Kills(blocker, attacker) || (Kills(attacker, blocker) && (round >= BoldRound || GetValue(blocker) >= GetValue(attacker)))));
 
         /// <summary>True when the first creature destroys the second in a fight between the two.</summary>
         private static bool Kills(CardInstance source, CardInstance creature)
@@ -258,7 +338,7 @@ namespace Commander.Core.Engine
 
             bool IsUnblocked(CardInstance attacker) => blocks.All(b => b.AttackerId != attacker.InstanceId);
             bool IsDeadly() => attackers.Where(IsUnblocked).Sum(a => a.Power) >= player.Life || attackers.Where(IsUnblocked).Any(a => a.IsCommander && a.Power +
-                (player.CommanderDamageReceivedByCardId.TryGetValue(a.InstanceId, out var taken) ? taken : 0) >= GameEngine.LethalCommanderDamage);
+                (player.CommanderDamageReceivedByCardId.TryGetValue(a.InstanceId, out var taken) ? taken : 0) >= state.Rules.LethalCommanderDamage);
 
             void AddGoodBlocks()
             {
@@ -322,8 +402,13 @@ namespace Commander.Core.Engine
                 case ChoiceType.DiscardToHandSize:
                     return options.OrderBy(o => GetHandValue(state.GetCard(o.CardId.Value), player)).First();
 
+                case ChoiceType.CastingOption:
+                    return options.FirstOrDefault(o => BetterWay.IsMatch(o.Label)) ?? options.FirstOrDefault(o => !o.Label.Contains(Keyword.Evoke));
+
                 case ChoiceType.X:
-                    return options.OrderByDescending(o => o.Value).First();
+                    // Life is the one thing it must not spend all of.
+                    var isLife = choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
+                    return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);
 
                 case ChoiceType.Target:
                     var source = choice.CardId is int id && state.TryGetCard(id, out var found) ? found : null;
@@ -365,6 +450,10 @@ namespace Commander.Core.Engine
             CardInstance CardOf(ChoiceOption option) => state.GetCard(option.CardId.Value);
 
             if (IsAbout("Discard") || IsAbout("Exile")) return cards.OrderBy(o => GetHandValue(CardOf(o), player)).First();
+            // Convoke and the like: the mana comes from elsewhere when that is enough. Crew: those who do the least tap.
+            if (IsAbout("Tap")) return none ?? cards.OrderBy(o => GetValue(CardOf(o))).First();
+            if (IsAbout("Return") && none == null) return cards.OrderBy(o => GetValue(CardOf(o))).First();
+            if (IsAbout("Cast")) return cards.OrderByDescending(o => GetValue(CardOf(o))).First();
             if (IsAbout("Sacrifice")) return cards.OrderBy(o => GetValue(CardOf(o))).First();
             if (IsAbout("Copy")) return cards.OrderByDescending(o => GetValue(CardOf(o))).First();
             // Everything else that asks for permanents is better given to its own.

@@ -43,6 +43,7 @@ namespace Commander.Core.Engine
                 return;
             }
 
+            if (State.Rules.Mulligans == MulliganRule.None) foreach (var player in order) player.HasKeptHand = true;
             var undecided = order.FirstOrDefault(p => !p.HasKeptHand && !p.HasDecidedMulligan);
             if (undecided != null)
             {
@@ -75,7 +76,15 @@ namespace Commander.Core.Engine
             }
         }
 
-        private int CountCardsOwed(int mulligans) => Math.Max(0, mulligans - (_options.HasFreeFirstMulligan ?? State.Players.Count > 2 ? 1 : 0));
+        private int CountCardsOwed(int mulligans)
+        {
+            switch (State.Rules.Mulligans)
+            {
+                case MulliganRule.AllAreFree: return 0;
+                case MulliganRule.FirstIsFree: return Math.Max(0, mulligans - 1);
+                default: return Math.Max(0, mulligans - (State.Players.Count > 2 ? 1 : 0));
+            }
+        }
 
         // ---------------------------------------------------------------- Turn structure
 

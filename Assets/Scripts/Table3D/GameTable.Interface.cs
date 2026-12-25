@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Client;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
 using UnityEngine;
@@ -9,8 +10,8 @@ using UnityEngine.UIElements;
 
 namespace Commander.Table3D
 {
-    // The parts of the turn along the top, the side panel, and the text on the table. That text is a layer in front of
-    // the camera, so it stays sharp and upright, also on cards that are tapped. It is what the mouse points at, too.
+    // The bar along the top, the side panel, and the text on the table. That text is a layer in front of the camera, so
+    // it stays sharp and upright, also on cards that are tapped. It is what the mouse points at, too.
     public sealed partial class GameTable
     {
         private const int VisibleLogLines = 60;
@@ -18,18 +19,40 @@ namespace Commander.Table3D
         /// <summary>The part of a card's height with the artist and copyright lines, which nothing may cover.</summary>
         private const float CreditLines = 0.075f;
 
+        /// <summary>Where the box with power and toughness is on most cards, in parts of the card's height and width.</summary>
+        private const float StatsBottom = 0.042f;
+        private const float StatsHeight = 0.082f;
+        private const float StatsWidth = 0.2f;
+
+        /// <summary>Opponents' cards are too small for these. Pointing at the card still shows them.</summary>
+        private static readonly string[] MinorNotes = { "summoning sick", "token" };
+
+        /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place, and only an arrow means you.</summary>
+        private const string AttackNote = "attacks ";
+
+        /// <summary>How long a change of a life total is shown, in seconds.</summary>
+        private const float LifeChangeTime = 2.5f;
+
+        // Labels of players, in parts of the table's depth of 10, and at most in pixels.
+        private const float LargeSeatHeight = 0.94f;
+        private const float SmallSeatHeight = 0.52f;
+        private const float MostLargeSeatHeight = 88;
+        private const float MostSmallSeatHeight = 50;
+
         /// <summary>The part of a card's height with its name.</summary>
         private const float NameLine = 0.11f;
 
         private static readonly (TurnPart Part, string Name)[] TurnParts =
         {
-            (TurnPart.Upkeep, "Untap, Upkeep"), (TurnPart.Draw, "Draw"), (TurnPart.Main1, "Main 1"),
+            (TurnPart.Upkeep, "Upkeep"), (TurnPart.Draw, "Draw"), (TurnPart.Main1, "Main 1"),
             (TurnPart.Combat, "Combat"), (TurnPart.Main2, "Main 2"), (TurnPart.End, "End")
         };
 
         private readonly List<CardLabel> _cardLabels = new List<CardLabel>();
         private readonly List<SeatLabel> _seatLabels = new List<SeatLabel>();
         private readonly List<Label> _turnParts = new List<Label>();
+        private readonly List<Label> _areaLabels = new List<Label>();
+        private readonly Dictionary<int, (int Life, int Change, float Until)> _shownLife = new Dictionary<int, (int, int, float)>();
         private List<Choice> _choices = new List<Choice>();
 
         /// <summary>The card whose uses, or whose pile, the side panel lists.</summary>
@@ -44,6 +67,11 @@ namespace Commander.Table3D
         private VisualElement _root;
         private VisualElement _columns;
         private VisualElement _tableArea;
+        private VisualElement _areaNames;
+        private VisualElement _callout;
+        private Label _calloutPicture;
+        private Label _calloutTitle;
+        private Label _calloutText;
         private VisualElement _turnBar;
         private Label _turn;
         private Label _status;
@@ -55,7 +83,8 @@ namespace Commander.Table3D
         private Button _mainButton;
         private Button _giveUp;
         private bool _isSureToGiveUp;
-        private Label _stack;
+        private VisualElement _logPanel;
+        private Button _logButton;
         private Label _logTitle;
         private Label _log;
         private Image _previewImage;
@@ -78,8 +107,10 @@ namespace Commander.Table3D
         private sealed class SeatLabel
         {
             public VisualElement Root;
+            public Label Picture;
             public Label Name;
             public Label Life;
+            public Label LifeChange;
             public Label Details;
             public int PlayerId;
         }
@@ -104,7 +135,7 @@ namespace Commander.Table3D
             var state = _game.State;
             var isYours = state.ActivePlayerId == TableGame.You;
             _turn.text = _game.Part == null ? "Opening hands" : isYours ? "Your turn" : $"{state.GetPlayer(state.ActivePlayerId).Name}'s turn";
-            _turnBar.EnableInClassList("turn-bar--yours", isYours && _game.Part != null);
+            _turnBar.EnableInClassList("bar--yours", isYours && _game.Part != null);
             for (var i = 0; i < TurnParts.Length; i++) _turnParts[i].EnableInClassList("turn-part--now", TurnParts[i].Part == _game.Part);
         }
 
@@ -120,6 +151,11 @@ namespace Commander.Table3D
             foreach (var label in _cardLabels)
             {
                 if (label.IsGlowing) label.Glow.style.opacity = strength;
+            }
+            foreach (var label in _seatLabels)
+            {
+                var isShown = _shownLife.TryGetValue(label.PlayerId, out var life) && life.Change != 0;
+                label.LifeChange.style.opacity = isShown ? Mathf.Clamp01(life.Until - Time.unscaledTime) : 0;
             }
         }
 
@@ -144,14 +180,92 @@ namespace Commander.Table3D
                 if (i >= _layout.Seats.Count) continue;
                 var seat = view.Seats[_layout.Seats[i].PlayerId];
                 label.PlayerId = seat.PlayerId;
-                label.Name.text = seat.PlayerId == TableGame.You ? "You" : seat.Name;
-                label.Life.text = seat.HasLost ? "out" : seat.Life.ToString();
+                label.Name.text = NameOf(seat.PlayerId);
+                ShowPicture(label.Picture, seat.PlayerId);
+                ShowLife(label, seat);
                 label.Details.text = seat.Details;
+                label.Root.tooltip = seat.Details;
+                label.Root.EnableInClassList("seat--large", i == 0);
+                label.Root.EnableInClassList("seat--yours", seat.PlayerId == TableGame.You);
                 label.Root.EnableInClassList("seat--active", seat.IsActive);
                 label.Root.EnableInClassList("seat--lost", seat.HasLost);
                 label.Root.EnableInClassList("seat--usable", _game.GetActions(seat.PlayerId).Count > 0);
             }
+            ShowAreaNames();
+            ShowCallout();
             PlaceLabels();
+        }
+
+        /// <summary>Changes that come quickly after each other are added up.</summary>
+        private void ShowLife(SeatLabel label, SeatView seat)
+        {
+            var now = Time.unscaledTime;
+            var last = _shownLife.TryGetValue(seat.PlayerId, out var shown) ? shown : (seat.Life, 0, 0);
+            if (last.Life != seat.Life)
+            {
+                var change = seat.Life - last.Life + (now < last.Until ? last.Change : 0);
+                last = (seat.Life, change, now + LifeChangeTime);
+            }
+            _shownLife[seat.PlayerId] = last;
+            label.Life.text = seat.HasLost ? "out" : seat.Life.ToString();
+            label.LifeChange.text = last.Change > 0 ? "+" + last.Change : last.Change.ToString();
+            label.LifeChange.EnableInClassList("seat-life-change--loss", last.Change < 0);
+        }
+
+        private void ShowPicture(Label label, int playerId)
+        {
+            var picture = playerId < playerPictures.Length ? playerPictures[playerId] : null;
+            label.style.backgroundImage = picture == null ? new StyleBackground(StyleKeyword.Null) : new StyleBackground(picture);
+            // Bots differ by their number, and not by their first letter.
+            var name = NameOf(playerId);
+            label.text = picture != null ? "" : playerId == TableGame.You ? name.Substring(0, 1) : name.Substring(0, 1) + name.Substring(name.Length - 1);
+            for (var i = 0; i < GameEngine.MaximumPlayers; i++) label.EnableInClassList("player-color-" + i, i == playerId);
+        }
+
+        /// <summary>Marked places say what they are for while they are empty.</summary>
+        private void ShowAreaNames()
+        {
+            while (_areaLabels.Count < _layout.Areas.Count) _areaLabels.Add(_areaNames.Add(new Label { pickingMode = PickingMode.Ignore }, "area-name"));
+            for (var i = 0; i < _areaLabels.Count; i++)
+            {
+                var isShown = i < _layout.Areas.Count && _layout.Areas[i].IsEmpty;
+                _areaLabels[i].style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!isShown) continue;
+                var area = _layout.Areas[i];
+                var isSmall = area.PlayerId != _layout.Seats[0].PlayerId && area.PlayerId != TableGame.You;
+                _areaLabels[i].text = isSmall && area.Area == MatArea.CommandZone ? "Command" : GetAreaName(area.Area);
+                _areaLabels[i].EnableInClassList("area-name--small", isSmall);
+            }
+        }
+
+        private static string GetAreaName(MatArea area)
+        {
+            switch (area)
+            {
+                case MatArea.Creatures: return "Creatures";
+                case MatArea.Lands: return "Lands";
+                case MatArea.CommandZone: return "Commander";
+                case MatArea.Library: return "Deck";
+                case MatArea.Graveyard: return "Grave";
+                case MatArea.Exile: return "Exile";
+                case MatArea.Hand: return "Your hand";
+                default: return "";
+            }
+        }
+
+        /// <summary>What is about to happen, on the table itself, because abilities have no card there.</summary>
+        private void ShowCallout()
+        {
+            var stack = _game.State.Stack;
+            _callout.style.display = stack.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            if (stack.Count == 0) return;
+            var top = stack[stack.Count - 1];
+            ShowPicture(_calloutPicture, top.ControllerId);
+            var verb = top.Kind == StackItemKind.Spell ? "cast" : "use";
+            _calloutTitle.text = (top.ControllerId == TableGame.You ? $"You {verb}" : $"{NameOf(top.ControllerId)} {verb}s")
+                                 + (stack.Count == 1 ? "" : $" (then {stack.Count - 1} more)");
+            _calloutText.text = DescribeStackItem(top);
+            _callout.tooltip = string.Join("\n", stack.Reverse().Select(i => $"{NameOf(i.ControllerId)}: {DescribeStackItem(i)}"));
         }
 
         private void ShowCard(CardLabel label)
@@ -160,7 +274,11 @@ namespace Commander.Table3D
             var pick = _game.DescribePick(card);
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
             label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
-            ShowTag(label.Notes, pick ?? string.Join(", ", card.Notes));
+            var isSmall = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
+            var notes = pick ?? string.Join(", ", isSmall ? card.Notes.Except(MinorNotes) : card.Notes);
+            var isAttacking = notes.StartsWith(AttackNote, StringComparison.Ordinal);
+            ShowTag(label.Notes, isSmall && isAttacking ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
+            label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
             ShowTag(label.Count, card.Count > 1 ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");
@@ -170,7 +288,7 @@ namespace Commander.Table3D
             label.Glow.EnableInClassList("glow--picked", pick != null);
             label.Root.EnableInClassList("table-card--commander", card.IsCommander);
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
-            label.Root.EnableInClassList("table-card--small", card.SeatId != TableGame.You && card.Zone != ZoneType.Stack);
+            label.Root.EnableInClassList("table-card--small", isSmall);
         }
 
         /// <summary>These have a dark box behind them, which must not be there without a text.</summary>
@@ -197,26 +315,32 @@ namespace Commander.Table3D
                 // The lower edge of a tapped card is on the left.
                 var isTapped = place.Card.IsTapped;
                 _cardLabels[i].Text.style.left = isTapped ? height * TableLayout.CardDepth / TableLayout.CardWidth * CreditLines : 0;
-                _cardLabels[i].Text.style.bottom = isTapped ? 0 : height * CreditLines;
+                // The numbers cover the printed ones. They are right of the credit lines, so they may be lower than the rest.
+                _cardLabels[i].Text.style.bottom = isTapped ? 0 : height * StatsBottom;
+                _cardLabels[i].Count.style.marginBottom = isTapped ? 0 : height * (CreditLines - StatsBottom);
+                _cardLabels[i].Stats.style.minHeight = isTapped ? 0 : height * StatsHeight;
+                _cardLabels[i].Stats.style.minWidth = isTapped ? 0 : Mathf.Min(width, height * TableLayout.CardWidth / TableLayout.CardDepth * StatsWidth);
                 _cardLabels[i].Name.style.minHeight = isTapped ? 0 : height * NameLine;
             }
+            var scale = _pixelsPerUnit * _view.Zoom;
             for (var i = 0; i < _layout.Seats.Count && i < _seatLabels.Count; i++)
             {
                 var seat = _layout.Seats[i];
                 var left = ToTableArea(seat.Left, seat.LabelZ);
                 var right = ToTableArea(seat.LabelRight, seat.LabelZ);
-                var isYours = seat.PlayerId == TableGame.You;
-                var height = isYours ? 60 : 36;
-                _seatLabels[i].Root.EnableInClassList("seat--yours", isYours);
+                var height = i == 0 ? Mathf.Min(LargeSeatHeight * scale, MostLargeSeatHeight) : Mathf.Min(SmallSeatHeight * scale, MostSmallSeatHeight);
                 SetBounds(_seatLabels[i].Root, left.x, left.y - height / 2f, right.x - left.x, height);
             }
-        }
-
-        /// <summary>From a place on the table to one in the interface, which counts from the upper left.</summary>
-        private Vector2 ToTableArea(float x, float z)
-        {
-            var place = tableCamera.WorldToViewportPoint(transform.TransformPoint(new Vector3(x, 0, z)));
-            return new Vector2(place.x * _tableArea.layout.width, (1 - place.y) * _tableArea.layout.height);
+            for (var i = 0; i < _layout.Areas.Count && i < _areaLabels.Count; i++)
+            {
+                var area = _layout.Areas[i];
+                var topLeft = ToTableArea(area.Left, area.Top);
+                var bottomRight = ToTableArea(area.Right, area.Bottom);
+                SetBounds(_areaLabels[i], topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+            }
+            // This one stays in view, whatever part of the table that shows.
+            _callout.style.top = _tableArea.layout.height / 2 - (_layout.StackZ + LargeSeatHeight / 2) * _pixelsPerUnit;
+            _callout.style.height = LargeSeatHeight * _pixelsPerUnit;
         }
 
         private static void SetBounds(VisualElement element, float left, float top, float width, float height)
@@ -264,11 +388,14 @@ namespace Commander.Table3D
             var label = new SeatLabel
             {
                 Root = root,
-                Life = root.Add(new Label(), "seat-life"),
-                Name = root.Add(new Label(), "seat-name"),
-                Details = root.Add(new Label(), "seat-details")
+                Picture = root.Add(new Label(), "player-picture"),
+                Life = root.Add(new Label(), "seat-life")
             };
-            foreach (var child in root.Children()) child.pickingMode = PickingMode.Ignore;
+            label.LifeChange = label.Life.Add(new Label(), "seat-life-change");
+            var text = root.Add(new VisualElement(), "seat-text");
+            label.Name = text.Add(new Label(), "seat-name");
+            label.Details = text.Add(new Label(), "seat-details");
+            foreach (var child in root.Query<VisualElement>().ToList().Where(c => c != root)) child.pickingMode = PickingMode.Ignore;
             root.RegisterCallback<ClickEvent>(_ => SelectPlayer(label.PlayerId));
             return label;
         }
@@ -291,8 +418,6 @@ namespace Commander.Table3D
             _question = question;
             ShowChoices(FindChoices());
 
-            _stack.text = state.Stack.Count == 0 ? "" : "Next to happen:\n" + string.Join("\n", state.Stack.Reverse().Select(DescribeStackItem));
-            _stack.style.display = state.Stack.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             // The names of the steps, in square brackets, are in the bar at the top.
             _log.text = string.Join("\n", _game.Log.Reverse().Where(line => !line.StartsWith("[", StringComparison.Ordinal)).Take(VisibleLogLines));
             ShowPreview();
@@ -339,9 +464,9 @@ namespace Commander.Table3D
             {
                 var index = i;
                 var line = choices[i].Click == null
-                    ? _choiceList.Add(new Label(choices[i].Text), choices[i].Card == null ? "hint" : "pile-card")
-                    : (VisualElement)_choiceList.Add(new Button(() => _choices[index].Click()) { text = choices[i].Text }, "action-button");
-                line.EnableInClassList("action-button--quiet", choices[i].IsQuiet);
+                    ? _choiceList.Add(new Label(choices[i].Text), choices[i].Card == null ? "note" : "pile-card")
+                    : (VisualElement)_choiceList.Add(new Button(() => _choices[index].Click()) { text = choices[i].Text }, "plain-button");
+                line.EnableInClassList("danger", choices[i].IsQuiet);
                 if (choices[i].Card == null) continue;
                 line.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, _choices[index].Card));
                 line.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
@@ -352,7 +477,7 @@ namespace Commander.Table3D
         {
             var targets = item.Targets.Where(t => !t.IsNone).Select(t => t.PlayerId is int player
                 ? NameOf(player) : _game.State.NameOf(t)).ToList();
-            return $"{NameOf(item.ControllerId)}: {item.Describe()}" + (targets.Count == 0 ? "" : $" (at {string.Join(", ", targets)})");
+            return item.Describe() + (targets.Count == 0 ? "" : $" (at {string.Join(", ", targets)})");
         }
 
         private string NameOf(int player) => player == TableGame.You ? "You" : _game.State.GetPlayer(player).Name;
@@ -392,6 +517,13 @@ namespace Commander.Table3D
             _status.EnableInClassList("status--error", isError);
         }
 
+        private void ToggleLog()
+        {
+            var isOpen = _logPanel.style.display == DisplayStyle.None;
+            _logPanel.style.display = isOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            _logButton.EnableInClassList("view--on", isOpen);
+        }
+
         /// <summary>It takes a second click, because it cannot be taken back.</summary>
         private void GiveUp()
         {
@@ -401,7 +533,7 @@ namespace Commander.Table3D
                 return;
             }
             _isSureToGiveUp = true;
-            _giveUp.text = "Really give up?";
+            _giveUp.text = "Really?";
         }
 
         private void BuildInterface(VisualElement root)
@@ -410,44 +542,61 @@ namespace Commander.Table3D
             _cardLabels.Clear();
             _seatLabels.Clear();
             _turnParts.Clear();
+            _areaLabels.Clear();
             _choices.Clear();
             _pointedLabel = null;
             _pointedCard = _lastPreviewed = _selected = null;
 
-            _columns = root.Add(new VisualElement(), "table-columns");
-            var left = _columns.Add(new VisualElement(), "table-main");
-            _turnBar = left.Add(new VisualElement { name = "turn-bar" }, "turn-bar");
+            _columns = root.Add(new VisualElement(), "table-rows");
+            _turnBar = _columns.Add(new VisualElement { name = "turn-bar" }, "bar");
+            _turnBar.Add(new Button(OpenMenu) { text = "Menu", name = "back-to-menu" }, "plain-button");
             _turn = _turnBar.Add(new Label { name = "turn" }, "turn-name");
-            foreach (var part in TurnParts) _turnParts.Add(_turnBar.Add(new Label(part.Name), "turn-part"));
-            _tableArea = left.Add(new VisualElement { name = "table-area" }, "table-area");
+            AddTurnTime(_turnBar);
+            var parts = _turnBar.Add(new VisualElement(), "turn-parts");
+            foreach (var part in TurnParts) _turnParts.Add(parts.Add(new Label(part.Name), "turn-part"));
+            _turnBar.Add(new VisualElement(), "bar-space");
+            BuildViewButtons(_turnBar);
+            _logButton = _turnBar.Add(new Button(ToggleLog) { text = "Log (L)", name = "log-button" }, "quiet-button");
+            _turnBar.Add(new Button(OpenSettings) { text = "Settings", name = "table-settings" }, "quiet-button");
+            _giveUp = _turnBar.Add(new Button(GiveUp) { name = "give-up" }, "quiet-button");
+            _giveUp.AddToClassList("danger");
+
+            var columns = _columns.Add(new VisualElement(), "table-columns");
+            _tableArea = columns.Add(new VisualElement { name = "table-area" }, "table-area");
+            _areaNames = _tableArea.Add(new VisualElement { pickingMode = PickingMode.Ignore }, "area-names");
+            _callout = _tableArea.Add(new VisualElement { name = "callout" }, "callout");
+            _calloutPicture = _callout.Add(new Label(), "player-picture");
+            var calloutText = _callout.Add(new VisualElement(), "seat-text");
+            _calloutTitle = calloutText.Add(new Label(), "callout-title");
+            _calloutText = calloutText.Add(new Label(), "callout-text");
             _tableArea.RegisterCallback<GeometryChangedEvent>(_ => FrameTable());
+            RegisterViewInput();
 
-            var side = _columns.Add(new VisualElement(), "table-side");
-            var top = side.Add(new VisualElement(), "side-row");
-            top.Add(new Button(OpenMenu) { text = "Back to Menu", name = "back-to-menu" }, "action-button");
-            _giveUp = top.Add(new Button(GiveUp) { name = "give-up" }, "action-button");
-            _giveUp.AddToClassList("action-button--quiet");
-
+            var side = columns.Add(new VisualElement(), "table-side");
             var preview = side.Add(new VisualElement(), "table-preview");
             _previewImage = preview.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "table-preview-image");
             _previewText = preview.Add(new Label(), "table-preview-text");
             _previewNotes = side.Add(new Label(), "table-preview-notes");
 
-            _logTitle = side.Add(new Label { name = "log-title" }, "hint");
-            _log = side.Add(new ScrollView(), "table-log").Add(new Label { name = "log" }, "small-text");
-            _stack = side.Add(new Label { name = "stack" }, "table-stack");
+            _logPanel = side.Add(new VisualElement { name = "log-panel" }, "table-log");
+            _logTitle = _logPanel.Add(new Label { name = "log-title" }, "note");
+            _log = _logPanel.Add(new ScrollView(), "table-log-lines").Add(new Label { name = "log" }, "note");
+            _logPanel.style.display = DisplayStyle.None;
+            side.Add(new VisualElement(), "side-space");
             _status = side.Add(new Label { name = "status" }, "status");
             _prompt = side.Add(new Label { name = "prompt" }, "side-prompt");
             _choiceList = side.Add(new ScrollView { name = "choices" }, "table-choices");
 
             _time = side.Add(new VisualElement { name = "time" }, "time");
             _timeLeft = _time.Add(new VisualElement(), "time-left");
-            _secondButton = side.Add(new Button(() => Do(() => _game.SecondButton?.Press() ?? default)) { name = "second-button" }, "second-button");
+            _secondButton = side.Add(new Button(() => Do(() => _game.SecondButton?.Press() ?? default)) { name = "second-button" }, "plain-button");
+            _secondButton.AddToClassList("second-button");
             _mainButton = side.Add(new Button(() => Do(() => _game.MainButton?.Press() ?? default)) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
-            _menu = new MainMenu(_services, _setup, StartGame, ShowTable);
+            _menu = new MainMenu(_services, _setup, StartGame, ShowTable, OpenSettings);
             root.Add(_menu);
+            AddSettingsPanel(root);
         }
     }
 }

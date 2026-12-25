@@ -23,13 +23,15 @@
 
 .deck-name {
     flex-shrink: 0;
-    font-size: 22px;
-    -unity-font-style: bold;
+    font-size: 25px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
     white-space: normal;
 }
 
 .deck-detail {
     flex-shrink: 0;
+    font-size: 15px;
+    color: var(--muted);
     margin-top: 3px;
     white-space: normal;
 }
@@ -37,15 +39,15 @@
 .verdict {
     flex-shrink: 0;
     margin: 8px 0 4px 0;
-    -unity-font-style: bold;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
 .verdict--pass {
-    color: rgb(129, 214, 148);
+    color: var(--good);
 }
 
 .verdict--fail {
-    color: rgb(255, 138, 128);
+    color: var(--danger);
 }
 
 .issues {
@@ -63,19 +65,19 @@
 }
 
 .issue--error {
-    color: rgb(255, 170, 162);
+    color: var(--danger);
 }
 
 .issue--warning {
-    color: rgb(240, 205, 128);
+    color: var(--warning);
 }
 
 .card-list {
     flex-grow: 1;
     flex-shrink: 1;
     min-height: 0;
-    border-radius: 4px;
-    background-color: rgb(31, 34, 40);
+    border-radius: 10px;
+    background-color: var(--ink);
 }
 
 .row {
@@ -85,6 +87,10 @@
 }
 
 .row > Label {
+    height: 28px;
+    margin: 0;
+    padding: 0 4px 0 0;
+    -unity-text-align: middle-left;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -92,7 +98,7 @@
 
 .row-quantity {
     width: 34px;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
 }
 
 .row-name {
@@ -103,26 +109,60 @@
 .row-type {
     flex-grow: 1;
     flex-basis: 0;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
 }
 
 .row-cost {
     width: 150px;
-    -unity-text-align: middle-right;
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+.mana {
+    width: 20px;
+    height: 20px;
+    margin: 0 0 0 3px;
+    padding: 0;
+    border-radius: 10px;
+    background-color: rgb(196, 200, 210);
+    color: rgb(20, 22, 30);
+    font-size: 13px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    -unity-text-align: middle-center;
+}
+
+.mana-W {
+    background-color: rgb(247, 236, 196);
+}
+
+.mana-U {
+    background-color: rgb(134, 190, 240);
+}
+
+.mana-B {
+    background-color: rgb(168, 152, 180);
+}
+
+.mana-R {
+    background-color: rgb(243, 142, 112);
+}
+
+.mana-G {
+    background-color: rgb(130, 200, 140);
 }
 
 .row--commander > .row-name {
-    color: rgb(232, 186, 96);
-    -unity-font-style: bold;
+    color: var(--accent);
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
 .row--missing > .row-name,
 .row--missing > .row-type {
-    color: rgb(255, 138, 128);
+    color: var(--danger);
 }
 
 .preview-column {
-    width: 420px;
+    width: 360px;
     flex-shrink: 0;
 }
 
@@ -137,7 +177,7 @@
 }
 
 .image-status {
-    color: rgb(170, 175, 186);
+    color: var(--muted);
     white-space: normal;
 }
 
@@ -145,14 +185,14 @@
     flex-shrink: 0;
     margin-top: 12px;
     font-size: 18px;
-    -unity-font-style: bold;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
     white-space: normal;
 }
 
 .card-type {
     flex-shrink: 0;
     margin-top: 2px;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
     white-space: normal;
 }
 
@@ -168,15 +208,15 @@
 
 /* Unity's default theme is light, so its selection and scroll bars need dark versions. */
 .card-list .unity-collection-view__item:hover {
-    background-color: rgb(42, 46, 55);
+    background-color: var(--raised);
 }
 
 .card-list .unity-collection-view__item--selected,
 .card-list .unity-collection-view__item--selected:hover {
-    background-color: rgb(58, 66, 84);
+    background-color: var(--raised-hover);
 }
 
 .list-empty {
     padding: 10px;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
 }

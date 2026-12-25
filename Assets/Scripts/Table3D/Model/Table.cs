@@ -95,6 +95,10 @@ namespace Commander.Table3D
         /// <summary>What selecting a player can do, which is choosing them as a target.</summary>
         public IReadOnlyList<TableAction> GetActions(int playerId) => GetActions().Where(a => a.PlayerId == playerId).ToList();
 
+        /// <summary>The actions that are about this card. Those that read the same count once.</summary>
+        protected static IReadOnlyList<TableAction> SelectFor(TableCard card, IEnumerable<TableAction> actions) =>
+            actions.Where(a => a.CardId is int id && card.CardIds.Contains(id)).GroupBy(a => a.Text).Select(g => g.First()).ToList();
+
         /// <summary>
         /// Tapping a permanent for mana by hand. That is hardly ever needed, because the game taps for whatever is played.
         /// </summary>

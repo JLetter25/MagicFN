@@ -5,6 +5,7 @@
         "Commander.Core",
         "Commander.Services",
         "Commander.Table3D.Model",
+        "Commander.Network",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

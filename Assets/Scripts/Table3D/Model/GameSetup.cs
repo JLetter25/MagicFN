@@ -7,8 +7,8 @@ using Commander.Core.Models;
 namespace Commander.Table3D
 {
     /// <summary>
-    /// What is settled before a game: which deck you play, how many bots there are, and what they play. A bot has a
-    /// practice deck unless you give it another one.
+    /// What is settled before a game: which deck you play, who else plays, and what the bots play. A bot has a practice deck
+    /// unless you give it another one. Guests from other computers choose their own decks. They sit between you and the bots.
     /// </summary>
     public sealed class GameSetup
     {
@@ -16,13 +16,32 @@ namespace Commander.Table3D
 
         private readonly Pick[] _picks = new Pick[GameEngine.MaximumPlayers];
 
+        private readonly List<Guest> _guests = new List<Guest>();
+
+        /// <summary>Somebody who plays from another computer.</summary>
+        public sealed class Guest
+        {
+            public Guest(string name)
+            {
+                Name = name;
+            }
+
+            public string Name { get; }
+
+            /// <summary>Null until the guest has chosen one.</summary>
+            public DeckList Deck { get; private set; }
+            public IReadOnlyDictionary<string, CardDefinition> Cards { get; private set; }
+
+            public void Choose(DeckList deck, IReadOnlyDictionary<string, CardDefinition> cards) => (Deck, Cards) = (deck, cards);
+        }
+
         private sealed class Pick
         {
             public DeckList Deck;
             public IReadOnlyDictionary<string, CardDefinition> Cards;
         }
 
-        /// <summary>You and the bots.</summary>
+        /// <summary>You, the guests and the bots.</summary>
         public int PlayerCount { get; private set; } = GameEngine.MinimumPlayers;
 
         /// <summary>Who gets the next deck that is chosen: you, unless you have selected a bot.</summary>
@@ -31,11 +50,49 @@ namespace Commander.Table3D
         /// <summary>The rules of the next game.</summary>
         public MatchSettings Match { get; set; } = new MatchSettings();
 
+        /// <summary>What others call you in an online game.</summary>
+        public string YourName { get; set; } = "Player 1";
+
+        /// <summary>In the order in which they sit, from player 1 on.</summary>
+        public IReadOnlyList<Guest> Guests => _guests;
+
+        /// <summary>Gives a guest the place of a bot, or a new one when there is no bot.</summary>
+        /// <returns>False when everybody at a full table is a person.</returns>
+        public bool AddGuest(Guest guest)
+        {
+            if (_guests.Count + 1 >= GameEngine.MaximumPlayers) return false;
+            _guests.Add(guest);
+            PlayerCount = Math.Max(PlayerCount, _guests.Count + 1);
+            KeepChoiceValid();
+            return true;
+        }
+
+        /// <summary>The place goes away with the guest, unless only you would be left.</summary>
+        public void RemoveGuest(Guest guest)
+        {
+            if (!_guests.Remove(guest)) return;
+            PlayerCount = Math.Max(GameEngine.MinimumPlayers, PlayerCount - 1);
+            KeepChoiceValid();
+        }
+
+        /// <summary>For a game on this computer alone.</summary>
+        public void RemoveGuests()
+        {
+            while (_guests.Count > 0) RemoveGuest(_guests[_guests.Count - 1]);
+        }
+
+        public Guest FindGuest(int player) => player >= 1 && player <= _guests.Count ? _guests[player - 1] : null;
+
+        private void KeepChoiceValid()
+        {
+            if (ChoosingPlayer >= PlayerCount || FindGuest(ChoosingPlayer) != null) ChoosingPlayer = TableGame.You;
+        }
+
         /// <summary>
-        /// You need a deck of your own, so that nobody ends up at the table with cards they never saw. Nobody may have a
-        /// banned card.
+        /// Every person needs a deck of their own, so that nobody ends up at the table with cards they never saw. Nobody may
+        /// have a banned card.
         /// </summary>
-        public bool CanStart => HasDeck(TableGame.You) && BanProblem == null;
+        public bool CanStart => HasDeck(TableGame.You) && _guests.All(g => g.Deck != null) && BanProblem == null;
 
         /// <summary>Whose deck has banned cards and which, or null.</summary>
         private string BanProblem
@@ -44,12 +101,12 @@ namespace Commander.Table3D
             {
                 for (var player = 0; player < PlayerCount; player++)
                 {
-                    var pick = _picks[player];
-                    if (pick == null && player == TableGame.You) continue;
+                    var pick = GetPick(player);
+                    if (pick == null && !IsBot(player)) continue;
                     var banned = Match.FindBannedCards(pick?.Deck ?? CreatePracticeDeck(player), pick?.Cards);
                     if (banned.Count == 0) continue;
                     var names = string.Join(", ", banned.Take(NamedBannedCards)) + (banned.Count > NamedBannedCards ? $" and {banned.Count - NamedBannedCards} more" : "");
-                    return $"{(player == TableGame.You ? "Your deck" : $"The deck of {GetPlayerName(player)}")} has banned cards: {names}. " +
+                    return $"{(player == TableGame.You ? "Your deck" : $"The deck of {NameOf(player)}")} has banned cards: {names}. " +
                            "Choose another deck, or change the match settings.";
                 }
                 return null;
@@ -60,33 +117,42 @@ namespace Commander.Table3D
         public string Hint => ChoosingPlayer != TableGame.You
             ? $"Open a deck on the left to give it to {GetPlayerName(ChoosingPlayer)}. Select You to go back to your own deck."
             : BanProblem is string problem ? problem
+            : HasDeck(TableGame.You) && _guests.FirstOrDefault(g => g.Deck == null) is Guest waiting ? $"{waiting.Name} is still choosing a deck."
             : CanStart ? "Ready. To choose what a bot plays, select the bot first."
             : "Open a deck on the left, look through it, then select Play This Deck.";
 
         /// <summary>The practice decks that the bots of this game play. Their cards have to be looked up before it starts.</summary>
         public IReadOnlyList<DeckList> PracticeDecks => Bots.Where(b => !HasDeck(b)).Select(CreatePracticeDeck).ToList();
 
-        private IEnumerable<int> Bots => Enumerable.Range(1, PlayerCount - 1);
+        private IEnumerable<int> Bots => Enumerable.Range(1, PlayerCount - 1).Where(IsBot);
+
+        public bool IsBot(int player) => player > _guests.Count;
+
+        private Pick GetPick(int player) =>
+            FindGuest(player) is Guest guest ? guest.Deck == null ? null : new Pick { Deck = guest.Deck, Cards = guest.Cards } : _picks[player];
 
         /// <summary>The name in the game. The person at the screen is "You" wherever it is not part of a sentence.</summary>
         public static string GetPlayerName(int player) => player == TableGame.You ? "Player 1" : "Bot " + player;
 
-        public bool HasDeck(int player) => _picks[player] != null;
+        /// <summary>What to call a player before and in the next game.</summary>
+        public string NameOf(int player) => FindGuest(player)?.Name ?? (player == TableGame.You ? YourName : GetPlayerName(player));
 
-        /// <summary>The name of the player's deck, or null if you have not chosen one.</summary>
-        public string GetDeckName(int player) => _picks[player]?.Deck.Name ?? (player == TableGame.You ? null : CreatePracticeDeck(player).Name);
+        public bool HasDeck(int player) => GetPick(player) != null;
+
+        /// <summary>The name of the player's deck, or null if a person has not chosen one.</summary>
+        public string GetDeckName(int player) => GetPick(player)?.Deck.Name ?? (IsBot(player) ? CreatePracticeDeck(player).Name : null);
 
         /// <summary>Bots that drop out keep their deck, in case they come back.</summary>
         public void SetPlayerCount(int count)
         {
             if (count < GameEngine.MinimumPlayers || count > GameEngine.MaximumPlayers) throw new ArgumentOutOfRangeException(nameof(count));
-            PlayerCount = count;
-            if (ChoosingPlayer >= count) ChoosingPlayer = TableGame.You;
+            PlayerCount = Math.Max(count, _guests.Count + 1);
+            KeepChoiceValid();
         }
 
         public void SelectPlayer(int player)
         {
-            if (player < 0 || player >= PlayerCount) throw new ArgumentOutOfRangeException(nameof(player));
+            if (player < 0 || player >= PlayerCount || FindGuest(player) != null) throw new ArgumentOutOfRangeException(nameof(player));
             ChoosingPlayer = player;
         }
 
@@ -111,8 +177,8 @@ namespace Commander.Table3D
 
         private PlayerSeat CreateSeat(int player, IReadOnlyDictionary<string, CardDefinition> practiceCards)
         {
-            var name = GetPlayerName(player);
-            if (_picks[player] is Pick pick) return PlayerSeat.FromDeck(name, pick.Deck, pick.Cards);
+            var name = NameOf(player);
+            if (GetPick(player) is Pick pick) return PlayerSeat.FromDeck(name, pick.Deck, pick.Cards);
             var practice = CreatePracticeDeck(player);
             return practice.AllEntries.All(e => practiceCards.ContainsKey(e.LookupKey))
                 ? PlayerSeat.FromDeck(name, practice, practiceCards)
@@ -122,7 +188,7 @@ namespace Commander.Table3D
         /// <summary>The ready-made decks in order, without those that somebody has chosen.</summary>
         private DeckList CreatePracticeDeck(int bot)
         {
-            var chosen = _picks.Take(PlayerCount).Where(p => p != null).Select(p => p.Deck.SourceId).ToList();
+            var chosen = Enumerable.Range(0, PlayerCount).Select(GetPick).Where(p => p != null).Select(p => p.Deck.SourceId).ToList();
             var decks = Core.Engine.PracticeDecks.CreateAll().Where(d => !chosen.Contains(d.SourceId)).ToList();
             return decks[(bot - 1) % decks.Count];
         }

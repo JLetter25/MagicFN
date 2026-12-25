@@ -1,0 +1,17 @@
+{
+    "name": "Commander.Network",
+    "rootNamespace": "Commander.Network",
+    "references": [
+        "Commander.Core",
+        "Commander.Table3D.Model"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

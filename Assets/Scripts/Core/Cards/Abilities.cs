@@ -547,6 +547,12 @@ namespace Commander.Core.Cards
         /// <summary>For "has all activated abilities of ...": the cards that have them. It is looked up when the abilities are worked out.</summary>
         internal Func<EffectContext, IEnumerable<CardInstance>> ActivatedOf { get; set; }
 
+        /// <summary>For "you may activate each of those abilities only once each turn".</summary>
+        internal bool OnceEachOf { get; set; }
+
+        /// <summary>For "has flying as long as a card exiled with it has flying. The same is true for ...": looked up when the abilities are worked out.</summary>
+        internal Func<EffectContext, IEnumerable<string>> KeywordsOf { get; set; }
+
         /// <summary>For "has all loyalty abilities of ...".</summary>
         internal bool OnlyLoyaltyOf { get; set; }
     }

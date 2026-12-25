@@ -90,6 +90,9 @@ namespace Commander.Core.Cards
         /// <summary>For "collect evidence": exile any number of cards from the player's graveyard with at least this much mana value together.</summary>
         public int Evidence { get; internal set; }
 
+        /// <summary>For craft: what is exiled from among the player's other permanents and graveyard.</summary>
+        internal CraftMaterials Craft { get; set; }
+
         /// <summary>For waterbend: artifacts and creatures can be tapped to help pay the mana.</summary>
         public bool IsWaterbend { get; internal set; }
 
@@ -187,6 +190,7 @@ namespace Commander.Core.Cards
                 if (DiscardsHand) parts.Add("discard your hand");
                 if (MillCount > 0) parts.Add($"mill {MillCount}");
                 if (ExilesSource) parts.Add("exile this");
+                if (Craft != null) parts.Add("exile " + Craft.Text);
                 if (ExertsSource) parts.Add("exert this");
                 if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
                 if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");

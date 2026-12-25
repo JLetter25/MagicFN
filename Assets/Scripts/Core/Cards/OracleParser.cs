@@ -317,7 +317,7 @@ namespace Commander.Core.Cards
             // Writers put the comma of a list inside the quotation marks.
             line = Regex.Replace(line, ",\"(?= )", ".\",");
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
-            return Reword(AbilityWord.Replace(line, ""));
+            return RewordCraftAndMeld(Reword(AbilityWord.Replace(line, "")));
         }
 
         /// <summary>"Rosie Cotton" of Rosie Cotton of South Lane: as many words of the name as the text uses.</summary>
@@ -480,7 +480,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Modes
 
-        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|three|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
@@ -515,6 +515,7 @@ namespace Commander.Core.Cards
             switch (choose.Groups["count"].Value.ToLowerInvariant())
             {
                 case "two": minimum = maximum = 2; break;
+                case "three": minimum = maximum = 3; break;
                 case "up to one": minimum = 0; break;
                 case "one or both": maximum = 2; break;
                 case "one or more": maximum = modes.Count; break;

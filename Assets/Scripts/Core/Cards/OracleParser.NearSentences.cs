@@ -105,6 +105,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseSentenceAmount(string text)
         {
+            if (ParseCraftAmount(text) is Amount craft) return craft;
             if (Regex.IsMatch(text, "^your speed$", Options)) return new Amount("your speed", c => c.Controller.Speed);
             if (Regex.IsMatch(text, "^the amount of (?:combat )?damage (?:it|~|that creature) dealt to that player$", Options)) return _scope.ThatMuch?.Text == Amount.FromTrigger.Text ? _scope.ThatMuch : null;
             var life = Regex.Match(text, "^the (?<how>highest|lowest) life total among (?<who>your opponents|all players)$", Options);
@@ -130,6 +131,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSentenceCondition(string text)
         {
+            if (ParseCraftCondition(text) is Condition craft) return craft;
             if (Regex.IsMatch(text, "^it's an extra turn$", Options)) return new Condition(text, c => c.State.IsExtraTurn);
             if (Regex.IsMatch(text, "^it's not one of your first turns$", Options)) return ParseCondition("it's your first, second, or third turn of the game")?.Not;
             var exiled = Regex.Match(text, "^there are (?<n>[a-z]+) or more cards in exile$", Options);
@@ -255,6 +257,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearSentence(string text)
         {
+            if (ParseMeldClause(text) is Effect meld) return meld;
             var other = TradesLife.Match(text);
             if (other.Success)
             {

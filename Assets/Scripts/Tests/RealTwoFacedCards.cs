@@ -23,6 +23,14 @@ namespace Commander.Tests
                 Card("Agadeem, the Undercrypt", "", "Land",
                     "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.")),
             TestCards.TwoFaced("transform",
+                Card("Altar of the Wretched", "{2}{B}", "Artifact",
+                    "When this artifact enters, you may sacrifice a nontoken creature. If you do, draw X cards, then mill X cards, where X is that creature's " +
+                    "power.\nCraft with one or more creatures {2}{B}{B}\n{2}{B}: Return this card from your graveyard to your hand."),
+                Card("Wretched Bonemass", "", "Creature — Skeleton Horror",
+                    "Wretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as " +
+                    "long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, " +
+                    "indestructible, lifelink, menace, protection, reach, trample, and vigilance.", "*", "*")),
+            TestCards.TwoFaced("transform",
                 Card("Arlinn Kord", "{2}{R}{G}", "Legendary Planeswalker — Arlinn",
                     "+1: Until end of turn, up to one target creature gets +2/+2 and gains vigilance and haste.\n0: Create a 2/2 green Wolf creature token. " +
                     "Transform Arlinn Kord."),
@@ -347,6 +355,13 @@ namespace Commander.Tests
                     "+1: Up to one target creature gets -2/-0 until your next turn.\n−3: You may cast target instant or sorcery card from your graveyard this " +
                     "turn. If that spell would be put into your graveyard, exile it instead.\n−9: You get an emblem with \"Whenever you cast a spell, target " +
                     "opponent mills five cards.\"")),
+            TestCards.TwoFaced("transform",
+                Card("Jade Seedstones", "{3}{G}", "Artifact",
+                    "When this artifact enters, distribute three +1/+1 counters among one, two, or three target creatures you control.\nCraft with creature " +
+                    "{5}{G}{G} ({5}{G}{G}, Exile this artifact, Exile a creature you control or a creature card from your graveyard: Return this card transformed " +
+                    "under its owner's control. Craft only as a sorcery.)"),
+                Card("Jadeheart Attendant", "", "Artifact Creature — Golem",
+                    "When this creature enters, you gain life equal to the mana value of the exiled card used to craft it.", "7", "7")),
             TestCards.TwoFaced("adventure",
                 Card("James, Wandering Dad", "{2}{U}", "Legendary Creature — Human Scientist",
                     "{T}: Add {C}{C}. Spend this mana only to activate abilities.", "2", "4"),
@@ -571,6 +586,14 @@ namespace Commander.Tests
                 Card("Tergrid's Lantern", "{3}{B}", "Legendary Artifact",
                     "{T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.\n{3}{B}: Untap Tergrid's Lantern.")),
             TestCards.TwoFaced("transform",
+                Card("The Enigma Jewel", "{U}", "Legendary Artifact",
+                    "The Enigma Jewel enters tapped.\n{T}: Add {C}{C}. Spend this mana only to activate abilities.\nCraft with four or more nonlands with " +
+                    "activated abilities {8}{U} ({8}{U}, Exile this artifact, Exile the four or more from among other permanents you control and/or cards in your " +
+                    "graveyard: Return this card transformed under its owner's control. Craft only as a sorcery.)"),
+                Card("Locus of Enlightenment", "", "Legendary Artifact",
+                    "Locus of Enlightenment has each activated ability of the exiled cards used to craft it. You may activate each of those abilities only once " +
+                    "each turn.\nWhenever you activate an ability that isn't a mana ability, copy it. You may choose new targets for the copy.")),
+            TestCards.TwoFaced("transform",
                 Card("The Everflowing Well", "{2}{U}", "Legendary Artifact",
                     "When The Everflowing Well enters, mill two cards, then draw two cards.\nDescend 8 — At the beginning of your upkeep, if there are eight or " +
                     "more permanent cards in your graveyard, transform The Everflowing Well."),
@@ -600,6 +623,20 @@ namespace Commander.Tests
                     "Mill four cards, then put up to two land cards from among them into your hand. (Then exile this card. You may cast the creature later from " +
                     "exile.)")),
             TestCards.TwoFaced("transform",
+                Card("Throne of the Grim Captain", "{2}", "Legendary Artifact",
+                    "{T}: Mill two cards.\nCraft with a Dinosaur, a Merfolk, a Pirate, and a Vampire {4} ({4}, Exile this artifact, Exile the four from among " +
+                    "permanents you control and/or cards in your graveyard: Return this card transformed under its owner's control. Craft only as a sorcery.)"),
+                Card("The Grim Captain", "", "Legendary Creature — Skeleton Spirit Pirate",
+                    "Menace, trample, lifelink, hexproof\nWhenever The Grim Captain attacks, each opponent sacrifices a nonland permanent of their choice. Then " +
+                    "you may put an exiled creature card used to craft The Grim Captain onto the battlefield under your control tapped and attacking.", "7", "7")),
+            TestCards.TwoFaced("transform",
+                Card("Tithing Blade", "{1}{B}", "Artifact",
+                    "When this artifact enters, each opponent sacrifices a creature of their choice.\nCraft with creature {4}{B} ({4}{B}, Exile this artifact, " +
+                    "Exile a creature you control or a creature card from your graveyard: Return this card transformed under its owner's control. Craft only as a " +
+                    "sorcery.)"),
+                Card("Consuming Sepulcher", "", "Artifact",
+                    "At the beginning of your upkeep, each opponent loses 1 life and you gain 1 life.")),
+            TestCards.TwoFaced("transform",
                 Card("Tovolar's Huntmaster", "{4}{G}{G}", "Creature — Human Werewolf",
                     "When this creature enters, create two 2/2 green Wolf creature tokens.\nDaybound (If a player casts no spells during their own turn, it " +
                     "becomes night next turn.)", "6", "6"),
@@ -626,6 +663,14 @@ namespace Commander.Tests
                 Card("Ritual Chamber", "{3}{B}{B}", "Enchantment — Room",
                     "When you unlock this door, create a 6/6 black Demon creature token with flying.\n(You may cast either half. That door unlocks on the " +
                     "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Unstable Glyphbridge", "{3}{W}{W}", "Artifact",
+                    "When this artifact enters, if you cast it, for each player, choose a creature with power 2 or less that player controls. Then destroy all " +
+                    "creatures except creatures chosen this way.\nCraft with artifact {3}{W}{W} ({3}{W}{W}, Exile this artifact, Exile another artifact you " +
+                    "control or an artifact card from your graveyard: Return this card transformed under its owner's control. Craft only as a sorcery.)"),
+                Card("Sandswirl Wanderglyph", "", "Artifact Creature — Golem",
+                    "Flying\nWhenever an opponent casts a spell during their turn, they can't attack you or planeswalkers you control this turn.\nEach opponent " +
+                    "who attacked you or a planeswalker you control this turn can't cast spells.", "5", "3")),
             TestCards.TwoFaced("transform",
                 Card("Vorinclex", "{3}{G}{G}", "Legendary Creature — Phyrexian Praetor",
                     "Reach, trample\nWhen Vorinclex enters, search your library for up to two Forest cards, reveal them, put them into your hand, then " +

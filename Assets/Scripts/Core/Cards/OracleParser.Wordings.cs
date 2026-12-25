@@ -171,14 +171,14 @@ namespace Commander.Core.Cards
                 var noun = p.ParseNoun(m.Groups["what"].Value + " card");
                 return noun == null || !noun.IsCard || noun.HasZone ? null : p.With(m, n => new BattlefieldOrHand(n, noun.Filter, m.Groups["tapped"].Success));
             }),
-            new Rule(@"(?<cards>[^.]+?) gains? (?<first>first strike) until end of turn if a creature you control has first strike\. The same is true for (?<more>[^.]+)\.", (p, m) =>
+            new Rule(@"(?<cards>[^.]+?) gains? (?<first>[a-z ]+?) until end of turn if (?<from>[^.]+?) has (?<if>[a-z ]+)\. The same is true for (?<more>[^.]+)\.", (p, m) =>
             {
-                var filter = p.ParsePermanents(m.Groups["cards"].Value);
-                var keywords = ParseKeywords(m.Groups["first"].Value + ", " + m.Groups["more"].Value);
-                if (filter == null || keywords == null) return null;
+                var (filter, find) = (p.ParsePermanents(m.Groups["cards"].Value), p.ParseKeywordSource(m.Groups["from"].Value));
+                var names = ParseSharedKeywords(m.Groups["first"].Value + ", " + m.Groups["more"].Value);
+                if (filter == null || find == null || names == null || !m.Groups["first"].Value.Equals(m.Groups["if"].Value, StringComparison.OrdinalIgnoreCase)) return null;
                 return new Act(c =>
                 {
-                    var had = keywords.Where(k => c.Controller.Battlefield.Any(o => o.IsCreature && o.HasKeyword(k))).ToArray();
+                    var had = find(c).SelectMany(o => MeldScripts.FindKeywords(o, names)).Distinct().ToArray();
                     if (had.Length > 0) new GrantKeywordUntilEot(CardSet.All(filter), had).Run(c).ToList();
                 });
             }),

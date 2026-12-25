@@ -493,6 +493,14 @@ namespace Commander.Core.State
         /// <summary>For "Activate only once each turn": the ability, which may have an option for each color. Null without a limit.</summary>
         internal string OnceFor { get; set; }
 
+        /// <summary>The same with that limit.</summary>
+        internal ManaOption OnlyOnce(string limit)
+        {
+            var copy = (ManaOption)MemberwiseClone();
+            copy.OnceFor = limit;
+            return copy;
+        }
+
         /// <summary>For "If there are no depletion counters on this land, sacrifice it." after the mana: which counters.</summary>
         internal string SacrificedWithout { get; set; }
 

@@ -358,6 +358,9 @@ namespace Commander.Tests
             Card("Arena of Glory", "", "Land",
                 "This land enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent on a " +
                 "creature spell, it gains haste until end of turn. (An exerted permanent won't untap during your next untap step.)"),
+            Card("Argoth, Sanctum of Nature", "", "Land",
+                "This land enters tapped unless you control a legendary green creature.\n{T}: Add {G}.\n{2}{G}{G}, {T}: Create a 2/2 green Bear creature token, " +
+                "then mill three cards. Activate only as a sorcery.\n(Melds with Titania, Voice of Gaea.)"),
             Card("Arid Archway", "", "Land — Desert",
                 "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand. If another Desert was returned this way, surveil " +
                 "1. (Look at the top card of your library. You may put it into your graveyard.)\n{T}: Add {C}{C}."),
@@ -621,6 +624,9 @@ namespace Commander.Tests
             Card("Blazing Rootwalla", "{R}", "Creature — Lizard",
                 "{R}: This creature gets +2/+0 until end of turn. Activate only once each turn.\nMadness {0} (If you discard this card, discard it into exile. " +
                 "When you do, cast it for its madness cost or put it into your graveyard.)", "1", "1"),
+            Card("Bleeding Effect", "{2}{W}{B}", "Enchantment",
+                "At the beginning of combat on your turn, creatures you control gain flying until end of turn if a creature card in your graveyard has flying. The " +
+                "same is true for first strike, double strike, deathtouch, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance."),
             Card("Blight Pile", "{1}{B}", "Creature — Phyrexian",
                 "Defender\n{2}{B}, {T}: Each opponent loses X life, where X is the number of creatures with defender you control.", "3", "3"),
             Card("Blightsteel Colossus", "{12}", "Artifact Creature — Phyrexian Golem",
@@ -1718,6 +1724,10 @@ namespace Commander.Tests
                 "sacrifices a permanent of their choice.\n20 | Each opponent sacrifices two permanents of their choice.", "6", "6"),
             Card("Eater of Days", "{4}", "Artifact Creature — Leviathan",
                 "Flying, trample\nWhen this creature enters, you skip your next two turns.", "9", "8"),
+            Card("Eater of Virtue", "{1}", "Legendary Artifact — Equipment",
+                "Whenever equipped creature dies, exile it.\nEquipped creature gets +2/+0.\nAs long as a card exiled with Eater of Virtue has flying, equipped " +
+                "creature has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, " +
+                "reach, trample, and vigilance.\nEquip {1}"),
             Card("Ebonblade Reaper", "{2}{B}", "Creature — Human Cleric",
                 "Whenever this creature attacks, you lose half your life, rounded up.\nWhenever this creature deals combat damage to a player, that player loses " +
                 "half their life, rounded up.\nMorph {3}{B}{B} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph " +
@@ -1991,6 +2001,9 @@ namespace Commander.Tests
                 "{T}: Add {G}.\nFerocious — {T}: Add {G}{G}{G}{G}. Activate only if you control a creature with power 4 or greater.\nEternalize {2}{G}{G} " +
                 "({2}{G}{G}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Snake Druid with no mana cost. " +
                 "Eternalize only as a sorcery.)", "1", "4"),
+            Card("Fang, Fearless l'Cie", "{2}{B}", "Legendary Creature — Human Warrior",
+                "Whenever one or more cards leave your graveyard, you draw a card and you lose 1 life. This ability triggers only once each turn.\n(Melds with " +
+                "Vanille, Cheerful l'Cie.)", "2", "3"),
             Card("Fangs of Kalonia", "{1}{G}", "Sorcery",
                 "Put a +1/+1 counter on target creature you control, then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it " +
                 "this way.\nOverload {4}{G}{G} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")"),
@@ -2313,6 +2326,9 @@ namespace Commander.Tests
                 "Flying, first strike\nIf a source would deal damage to an opponent or a permanent an opponent controls, that source deals double that " +
                 "damage to that player or permanent instead.\nIf a source would deal damage to you or a permanent you control, prevent half that damage, " +
                 "rounded up.", "5", "5"),
+            Card("Gisela, the Broken Blade", "{2}{W}{W}", "Legendary Creature — Angel Horror",
+                "Flying, first strike, lifelink\nAt the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading " +
+                "Light, exile them, then meld them into Brisela, Voice of Nightmares.", "4", "3"),
             Card("Gitaxian Probe", "{U/P}", "Sorcery",
                 "({U/P} can be paid with either {U} or 2 life.)\nLook at target player's hand.\nDraw a card."),
             Card("Glademuse", "{2}{G}", "Creature — Beast",
@@ -2419,6 +2435,9 @@ namespace Commander.Tests
             Card("Gornog, the Red Reaper", "{2}{R}", "Legendary Creature — Minotaur Warrior",
                 "Haste\nCowards can't block Warriors.\nWhenever one or more Warriors you control attack a player, target creature that player controls becomes a " +
                 "Coward.\nAttacking Warriors you control get +X/+0, where X is the number of Cowards your opponents control.", "2", "3"),
+            Card("Graf Rats", "{1}{B}", "Creature — Rat",
+                "At the beginning of combat on your turn, if you both own and control this creature and a creature named Midnight Scavengers, exile them, then " +
+                "meld them into Chittering Host.", "2", "1"),
             Card("Grand Abolisher", "{W}{W}", "Creature — Human Cleric",
                 "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.", "2", "2"),
             Card("Grapeshot", "{1}{R}", "Sorcery",
@@ -2538,6 +2557,11 @@ namespace Commander.Tests
             Card("Hancock, Ghoulish Mayor", "{2}{B}", "Legendary Creature — Zombie Mutant Advisor",
                 "Each other creature you control that's a Zombie or Mutant gets +X/+X, where X is the number of counters on Hancock.\nUndying (When this creature " +
                 "dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)", "2", "1"),
+            Card("Hanweir Battlements", "", "Land",
+                "{T}: Add {C}.\n{R}, {T}: Target creature gains haste until end of turn.\n{3}{R}{R}, {T}: If you both own and control this land and a creature " +
+                "named Hanweir Garrison, exile them, then meld them into Hanweir, the Writhing Township."),
+            Card("Hanweir Garrison", "{2}{R}", "Creature — Human Soldier",
+                "Whenever this creature attacks, create two 1/1 red Human creature tokens that are tapped and attacking.\n(Melds with Hanweir Battlements.)", "2", "3"),
             Card("Harmless Offering", "{2}{R}", "Sorcery",
                 "Target opponent gains control of target permanent you control."),
             Card("Harmonic Prodigy", "{1}{R}", "Creature — Human Wizard",
@@ -3554,6 +3578,9 @@ namespace Commander.Tests
             Card("Midnight Pathlighter", "{2}{W}{U}", "Creature — Human Wizard",
                 "Creatures you control can't be blocked except by legendary creatures.\nWhenever one or more creatures you control deal combat damage to a player, " +
                 "venture into the dungeon. (Enter the first room or advance to the next room.)", "2", "3"),
+            Card("Midnight Scavengers", "{4}{B}", "Creature — Human Rogue",
+                "When this creature enters, you may return target creature card with mana value 3 or less from your graveyard to your hand.\n(Melds with Graf " +
+                "Rats.)", "3", "3"),
             Card("Migratory Greathorn", "{3}{G}", "Creature — Beast",
                 "Mutate {2}{G} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature " +
                 "on top plus all abilities from under it.)\nWhenever this creature mutates, search your library for a basic land card, put it onto the battlefield " +
@@ -3620,6 +3647,10 @@ namespace Commander.Tests
                 "creature. Those tokens gain haste. Exile them at the beginning of the next end step."),
             Card("Mirrorform", "{4}{U}{U}", "Instant",
                 "Each nonland permanent you control becomes a copy of target non-Aura permanent."),
+            Card("Mishra, Claimed by Gix", "{2}{B}{R}", "Legendary Creature — Phyrexian Human Artificer",
+                "Whenever you attack, each opponent loses X life and you gain X life, where X is the number of attacking creatures. If Mishra, Claimed by Gix and " +
+                "a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to " +
+                "Phyrexia. It enters tapped and attacking.", "3", "5"),
             Card("Mister Gutsy", "{2}", "Artifact Creature — Robot Soldier",
                 "Whenever you cast an Aura or Equipment spell, put a +1/+1 counter on this creature.\nWhen this creature dies, create X Junk tokens, where X is " +
                 "the number of +1/+1 counters on it. (They're artifacts with \"{T}, Sacrifice this token: Exile the top card of your library. You may play that " +
@@ -4164,6 +4195,9 @@ namespace Commander.Tests
             Card("Phyrexian Awakening", "{2}{W}", "Enchantment",
                 "When this enchantment enters, incubate 4. (Create an Incubator token with four +1/+1 counters on it and \"{2}: Transform this token.\" It " +
                 "transforms into a 0/0 Phyrexian artifact creature.)\nPhyrexians you control have vigilance."),
+            Card("Phyrexian Dragon Engine", "{3}", "Artifact Creature — Phyrexian Dragon",
+                "Double strike\nWhen this creature enters from your graveyard, you may discard your hand. If you do, draw three cards.\nUnearth {3}{R}{R}\n(Melds " +
+                "with Mishra, Claimed by Gix.)", "2", "2"),
             Card("Phyrexian Fleshgorger", "{7}", "Artifact Creature — Phyrexian Wurm",
                 "Prototype {1}{B}{B} — 3/3 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\nMenace, " +
                 "lifelink\nWard—Pay life equal to this creature's power.", "7", "5"),
@@ -5957,6 +5991,10 @@ namespace Commander.Tests
             Card("Titania, Nature's Force", "{4}{G}{G}", "Legendary Creature — Elemental",
                 "You may play Forests from your graveyard.\nWhenever a Forest you control enters, create a 5/3 green Elemental creature token.\nWhenever an " +
                 "Elemental you control dies, you may mill three cards.", "6", "6"),
+            Card("Titania, Voice of Gaea", "{1}{G}{G}", "Legendary Creature — Elemental",
+                "Reach\nWhenever one or more land cards are put into your graveyard from anywhere, you gain 2 life.\nAt the beginning of your upkeep, if there are " +
+                "four or more land cards in your graveyard and you both own and control Titania, Voice of Gaea and a land named Argoth, Sanctum of Nature, exile " +
+                "them, then meld them into Titania, Gaea Incarnate.", "3", "4"),
             Card("Titanic Brawl", "{1}{G}", "Instant",
                 "This spell costs {1} less to cast if it targets a creature you control with a +1/+1 counter on it.\nTarget creature you control fights target " +
                 "creature you don't control. (Each deals damage equal to its power to the other.)"),
@@ -6225,6 +6263,9 @@ namespace Commander.Tests
                 "When Urza enters, create a 0/0 colorless Construct artifact creature token with \"This token gets +1/+1 for each artifact you control.\"\nTap an " +
                 "untapped artifact you control: Add {U}.\n{5}: Shuffle your library, then exile the top card. Until end of turn, you may play that card without " +
                 "paying its mana cost.", "1", "4"),
+            Card("Urza, Lord Protector", "{1}{W}{U}", "Legendary Creature — Human Artificer",
+                "Artifact, instant, and sorcery spells you cast cost {1} less to cast.\n{7}: If you both own and control Urza, Lord Protector and an artifact " +
+                "named The Mightstone and Weakstone, exile them, then meld them into Urza, Planeswalker. Activate only as a sorcery.", "2", "4"),
             Card("Uthros Psionicist", "{2}{U}", "Creature — Jellyfish Scientist",
                 "The second spell you cast each turn costs {2} less to cast.", "2", "4"),
             Card("Uthros Research Craft", "{2}{U}", "Artifact — Spacecraft",
@@ -6274,6 +6315,10 @@ namespace Commander.Tests
             Card("Vanguard of the Restless", "{2}{W}", "Creature — Spirit Knight",
                 "Flying\nSpirits you control get +1/+1 for each time you've cast your commander from the command zone this game.\nWhenever a Spirit you control " +
                 "enters, you may pay {2}{W}. If you do, return this card from your graveyard to the battlefield.", "2", "2"),
+            Card("Vanille, Cheerful l'Cie", "{3}{G}", "Legendary Creature — Human Cleric",
+                "When Vanille enters, mill two cards, then return a permanent card from your graveyard to your hand.\nAt the beginning of your first main phase, " +
+                "if you both own and control Vanille and a creature named Fang, Fearless l'Cie, you may pay {3}{B}{G}. If you do, exile them, then meld them into " +
+                "Ragnarok, Divine Deliverance.", "3", "2"),
             Card("Vannifar, Evolved Enigma", "{2}{G}{U}", "Legendary Creature — Elf Ooze Wizard",
                 "At the beginning of combat on your turn, choose one —\n• Cloak a card from your hand. (Put it onto the battlefield face down as a 2/2 creature " +
                 "with ward {2}. Turn it face up any time for its mana cost if it's a creature card.)\n• Put a +1/+1 counter on each colorless creature you control.", "3", "4"),

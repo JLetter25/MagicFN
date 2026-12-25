@@ -102,6 +102,16 @@ namespace Commander.Core.State
         /// <summary>The cards that were exiled as parts of the same permanent. What returns this one returns them as well (731.3).</summary>
         internal IReadOnlyList<(CardInstance Card, int ZoneChanges)> ExiledWith { get; set; } = Array.Empty<(CardInstance, int)>();
 
+        /// <summary>What two cards have become by melding, or null. The other card is one of <see cref="MergedCards"/>.</summary>
+        public CardDefinition MeldedAs { get; private set; }
+
+        internal void MeldWith(CardInstance card, CardDefinition result)
+        {
+            _mergedCards.Add(card);
+            MeldedAs = result;
+            _state.Touch();
+        }
+
         internal void MergeWith(CardInstance card, bool isOnTop)
         {
             if (isOnTop) _mergedCards.Insert(0, card);
@@ -320,6 +330,8 @@ namespace Commander.Core.State
             get
             {
                 if (IsFaceDown) return 0;
+                // A melded permanent has the mana value of both front faces together, unless it has become a copy of something (202.3c).
+                if (MeldedAs != null && CopiedFace == CardCharacteristics.Of(MeldedAs, 0)) return ValueOf(GetFace(0)) + MergedCards.Sum(c => ValueOf(c.GetFace(0)));
                 if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
                 if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
@@ -503,6 +515,7 @@ namespace Commander.Core.State
             ChosenPlayerId = null;
             _pairedWithId = null;
             _mergedCards.Clear();
+            MeldedAs = null;
             TopPart = this;
             TimesMutated = 0;
             ExiledWith = Array.Empty<(CardInstance, int)>();

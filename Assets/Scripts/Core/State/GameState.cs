@@ -282,6 +282,13 @@ namespace Commander.Core.State
             IsUntilSourceLeaves = isUntilSourceLeaves;
         }
 
+        /// <summary>For a permanent that is about to enter, with the zone changes that it will have by then.</summary>
+        public LinkedExile(int sourceId, int sourceZoneChanges, CardInstance card)
+        {
+            (SourceId, SourceZoneChanges) = (sourceId, sourceZoneChanges);
+            (CardId, CardZoneChanges) = (card.InstanceId, card.ZoneChangeCount);
+        }
+
         public int SourceId { get; }
         public int SourceZoneChanges { get; }
         public int CardId { get; }

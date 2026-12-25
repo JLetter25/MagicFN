@@ -85,6 +85,9 @@ namespace Commander.Core.Engine
         /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 
+        /// <summary>Exiles two permanents and puts them onto the battlefield as one, if they are the two cards of a pair (701.42).</summary>
+        IEnumerable<ChoiceRequest> Meld(int cardId, int partnerId, int controllerId, bool isTapped);
+
         /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
         IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked);
 

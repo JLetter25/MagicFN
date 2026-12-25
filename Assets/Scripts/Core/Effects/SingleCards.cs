@@ -74,6 +74,19 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Sacrifices and what is left
 
+        /// <summary>Pays for a copy of the creature that the source is attached to. Without one, something else happens.</summary>
+        public static IEnumerable<ChoiceRequest> CopyHostOrElse(EffectContext c, ManaCost cost, Effect otherwise)
+        {
+            var host = c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var found) && found.IsCreature && found.ControllerId == c.ControllerId ? found : null;
+            if (host != null)
+            {
+                var payment = new Outcome();
+                foreach (var request in c.Game.Pay(c.ControllerId, Cost.OfMana(cost.Text), $"Copy {host.Name}?", c.Source, payment)) yield return request;
+                if (payment.IsSuccess) otherwise = new CreateTokenCopy(new CardSet("that creature", _ => new[] { host }), 1);
+            }
+            foreach (var request in otherwise.Run(c)) yield return request;
+        }
+
         public static IEnumerable<ChoiceRequest> Braids(EffectContext c)
         {
             var own = c.Controller.Battlefield.Where(o => PermanentTypes.Any(o.Effective.HasType) && !o.IsBattle).ToList();

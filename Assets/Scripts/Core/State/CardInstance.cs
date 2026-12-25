@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 
 namespace Commander.Core.State
@@ -118,6 +119,9 @@ namespace Commander.Core.State
 
         /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
         public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard;
+
+        /// <summary>Whether it was cast for its bestow cost and is still an Aura.</summary>
+        internal bool IsBestowed => CurrentFaceIndex == SpecialFace.Alternate && CopiedFace == null && GetFace(0).Behavior.Alternate?.Name == AlternateFace.Bestow;
 
         /// <summary>For face-down permanents: it was manifested or cloaked, so a creature card can be turned face up for its mana cost.</summary>
         internal bool IsManifested { get; set; }
@@ -282,6 +286,7 @@ namespace Commander.Core.State
             {
                 // With morph or disguise it can be cast face down as well.
                 var turn = OnlyFace == null ? GetFace(0).Behavior.TurnUp : null;
+                if (OnlyFace == null && !IsOnAdventure && GetFace(0).Behavior.Alternate != null) return FaceUpFaces.Concat(new[] { SpecialFace.Alternate });
                 return turn == null || IsOnAdventure ? FaceUpFaces : FaceUpFaces.Concat(new[] { turn.IsDisguise ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown });
             }
         }

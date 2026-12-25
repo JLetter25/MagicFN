@@ -25,6 +25,12 @@ namespace Commander.Core.Cards
                 AddDiscount(text, Amount.CountOf(kind));
                 return true;
             }
+            match = Regex.Match(text, $@"^prototype (?<cost>{Mana}) — (?<p>\d+)/(?<t>\d+)$", Options);
+            if (match.Success)
+            {
+                _behavior.Alternate = new AlternateFace(AlternateFace.Prototype) { ManaCost = match.Groups["cost"].Value, Power = match.Groups["p"].Value, Toughness = match.Groups["t"].Value };
+                return !_isSpell;
+            }
             match = Regex.Match(text, "^partner with (?<name>.+)$", Options);
             if (match.Success) return !_isSpell && AddPartnerSearch(match.Groups["name"].Value, text);
             match = Regex.Match(text, $"^equip (?<cost>{Mana})\\. (?<more>.+)$", Options);
@@ -49,6 +55,16 @@ namespace Commander.Core.Cards
             var isOnlyMana = WithoutManaIsEmpty(cost);
             switch (name)
             {
+                case "bestow":
+                    if (_isSpell || cost.Mana == null) return false;
+                    _behavior.Alternate = new AlternateFace(AlternateFace.Bestow) { Cost = cost.Mana, Extra = WithoutMana(cost) };
+                    return true;
+
+                case "cleave":
+                    if (!_isSpell || !isOnlyMana) return false;
+                    _behavior.Alternate = new AlternateFace(AlternateFace.Cleave) { Cost = cost.Mana };
+                    return true;
+
                 case "morph":
                 case "megamorph":
                 case "disguise":
@@ -137,6 +153,10 @@ namespace Commander.Core.Cards
         {
             switch (name)
             {
+                case "backup" when number > 0 && !_isSpell:
+                    _backups.Add(number);
+                    return true;
+
                 case "bargain":
                     _behavior.CastingOptions.Add(new CastingOption("Bargain")
                     {

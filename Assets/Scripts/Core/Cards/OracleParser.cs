@@ -172,7 +172,12 @@ namespace Commander.Core.Cards
                 parser._behavior.Triggers.Add(new TriggeredAbility("When this Siege is defeated, exile it, then cast it transformed.",
                     new TriggerCondition(TriggerType.Defeated, TriggerSubject.Source), new Mode("", new ExileAndReturnTransformed(CardSet.Source))));
             }
-            foreach (var line in SplitLines(oracleText)) parser.ParseLine(line);
+            // The brackets only matter for cleave.
+            var isCleave = oracleText?.StartsWith("Cleave ", StringComparison.Ordinal) == true;
+            var text = isCleave ? oracleText.Replace("[", "").Replace("]", "") : oracleText;
+            foreach (var line in SplitLines(text)) parser.ParseLine(line);
+            if (isCleave) parser.AddCleave(oracleText);
+            parser.AddBackup(oracleText);
             return parser.Finish();
         }
 

@@ -25,7 +25,10 @@ namespace Commander.Core.State
 
         /// <summary>The same with ward {2}, for disguise and cloak.</summary>
         public const int FaceDownWithWard = First + 3;
-        public const int Count = 4;
+
+        /// <summary>For bestow, prototype and cleave. See <see cref="AlternateFace"/>.</summary>
+        public const int Alternate = First + 4;
+        public const int Count = 5;
     }
 
     /// <summary>
@@ -138,8 +141,8 @@ namespace Commander.Core.State
 
         private static CardCharacteristics CreateSpecial(CardDefinition card, int faceIndex)
         {
-            CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string size = null) =>
-                new CardCharacteristics(name, mana, typeLine, text, colors, size, size, null, null, behavior);
+            CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null) =>
+                new CardCharacteristics(name, mana, typeLine, text, colors, power, toughness, null, null, behavior);
 
             var (left, right) = (Of(card, 0), card.CardFaces.Length > 1 ? Of(card, 1) : null);
             switch (faceIndex)
@@ -153,7 +156,11 @@ namespace Commander.Core.State
                 case SpecialFace.FaceDown:
                 case SpecialFace.FaceDownWithWard:
                     var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
-                    return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2");
+                    return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2", "2");
+                case SpecialFace.Alternate:
+                    var alternate = left.Behavior.Alternate;
+                    return Build(left.Name, alternate.ManaCost ?? left.ManaCost.Text, alternate.FindTypeLine(left), alternate.Text ?? left.OracleText, Array.Empty<string>(),
+                        alternate.CreateBehavior(left), alternate.Power, alternate.Toughness);
                 default: throw new ArgumentOutOfRangeException(nameof(faceIndex));
             }
         }

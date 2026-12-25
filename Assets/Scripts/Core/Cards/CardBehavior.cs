@@ -177,6 +177,9 @@ namespace Commander.Core.Cards
         /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
         internal CastingOption Madness { get; set; }
 
+        /// <summary>For bestow, prototype and cleave: what else the card can be cast as. Null for cards without them.</summary>
+        internal AlternateFace Alternate { get; set; }
+
         /// <summary>For morph, megamorph and disguise. Null for cards without them.</summary>
         internal TurnUpRule TurnUp { get; set; }
 

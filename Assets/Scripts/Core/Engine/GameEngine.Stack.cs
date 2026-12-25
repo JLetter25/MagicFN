@@ -216,7 +216,9 @@ namespace Commander.Core.Engine
             var card = State.GetCard(item.SourceCardId);
             _resolving = item;
             item.LegalTargets = FindLegalTargets(item, card);
-            if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
+            // Without a legal target, a bestowed spell becomes a creature again (702.103e).
+            if (item.Kind == StackItemKind.Spell && card.IsBestowed && item.LegalTargets.All(t => t.IsNone)) card.CurrentFaceIndex = 0;
+            else if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {
                 RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.", hasLostTargets: true);
                 yield break;

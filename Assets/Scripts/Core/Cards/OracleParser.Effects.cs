@@ -306,6 +306,7 @@ namespace Commander.Core.Cards
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
 
             if (ParseLater(text) is Effect later) return later;
+            if (text.IndexOf("your choice of ", StringComparison.OrdinalIgnoreCase) >= 0 && ParseYourChoice(text) is Effect chosen) return chosen;
             if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
             var match = Unless.Match(text);
@@ -773,7 +774,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("gain control of (?<cards>.+?)(?<eot> until end of turn)?", (p, m) =>
                 p.On(m, c => new GainControl(c, m.Groups["eot"].Success ? Duration.EndOfTurn : Duration.Permanent))),
-            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?<cards>.+)", (p, m) =>
+            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on (?<cards>.+)", (p, m) =>
                 p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
             new Rule(@"remove (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? from (?<cards>.+)", (p, m) =>
                 p.On(m, c => p.With(m, n => new RemoveCounters(c, m.Groups["type"].Value, n)))),

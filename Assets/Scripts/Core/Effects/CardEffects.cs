@@ -429,6 +429,7 @@ namespace Commander.Core.Effects
                 }
             }
             context.LastAmount = chosen.Count;
+            context.Pay(chosen.Select(id => (Cards.CostKind.Sacrifice, new CardSnapshot(context.State.GetCard(id)))).ToList());
             context.Game.Sacrifice(chosen);
         }
     }

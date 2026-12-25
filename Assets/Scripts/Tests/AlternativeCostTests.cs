@@ -33,7 +33,7 @@ namespace Commander.Tests
             }
         }
 
-        [TestCase("Sorcery", "Flashback—Tap three untapped white creatures you control.")]
+        [TestCase("Sorcery", "Flashback—Reveal three blue cards from your hand.")]
         [TestCase("Creature — Elf", "Flashback {R}")]
         [TestCase("Creature — Elf", "Evoke—Sing a song.")]
         public void OtherCostsAreReported(string typeLine, string text)

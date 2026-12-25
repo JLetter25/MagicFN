@@ -48,7 +48,10 @@ namespace Commander.Core.Cards
         /// <summary>Matching cards can't enter the battlefield from graveyards and libraries.</summary>
         CannotEnterFromGraveyardOrLibrary,
         /// <summary>Matching spells have <see cref="RuleChange.Keyword"/> while they are cast, such as convoke.</summary>
-        SpellsHaveKeyword
+        SpellsHaveKeyword,
+
+        /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
+        ExtraMana
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -120,6 +123,21 @@ namespace Commander.Core.Cards
 
         /// <summary>For Damage: which permanents it is dealt to. Null for all.</summary>
         public CardFilter HarmedCards { get; internal set; }
+
+        // For ExtraMana. The times are for what the permanent itself produces.
+        public System.Collections.Generic.IReadOnlyList<ManaType> AddsMana { get; internal set; }
+
+        /// <summary>For "one mana of any type that land produced".</summary>
+        public bool AddsSameMana { get; internal set; }
+
+        /// <summary>For "one mana of any color". The player is asked for it after the rest.</summary>
+        public bool AddsAnyColor { get; internal set; }
+
+        /// <summary>For "one mana of the chosen color".</summary>
+        public bool AddsChosenColor { get; internal set; }
+
+        /// <summary>For "taps a permanent for {C}".</summary>
+        public ManaType? OnlyFor { get; internal set; }
 
         internal static bool IsAbout(Side side, int controllerId, int playerId) => side == Side.Any || (controllerId == playerId) == (side == Side.You);
     }

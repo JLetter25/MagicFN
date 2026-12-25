@@ -27,7 +27,7 @@ namespace Commander.Core.Cards
 
         // Words in front of an ability that mean nothing by themselves. Others, such as "Solved" and "Max speed",
         // are conditions, so they are left in and the line is not understood.
-        private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
+        private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Channel|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
             @"Fateful hour|Ferocious|Flurry|Formidable|Hellbent|Heroic|Inspired|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Radiance|Raid|Rally|Revolt|Spell mastery|" +
             @"Survival|Threshold|Undergrowth|Valiant|Vivid|Void) — |(?!Solved|To solve|Max speed|Boast|Exhaust|Channel)[A-Z][\w'\-]*(?: [\w'\-]+){0,4} — (?=(?:When|Whenever|At) ))", RegexOptions.CultureInvariant);
 
@@ -40,7 +40,11 @@ namespace Commander.Core.Cards
         private readonly string _name;
         private readonly string _typeLine;
         private readonly bool _isSpell;
-        private readonly bool _hasX;
+        private bool _hasX;
+        private bool _choosesColor;
+
+        /// <summary>Whether the card chooses a creature type or card type as it enters, and not a color.</summary>
+        private bool ChoosesType => _behavior.ChoosesTypeFrom != null && !_choosesColor;
         private readonly CardBehavior _behavior = new CardBehavior();
         private readonly List<Mode> _spellModes = new List<Mode>();
         private Scope _scope = new Scope();
@@ -68,6 +72,9 @@ namespace Commander.Core.Cards
 
             /// <summary>What "that creature" means: the same, but never the card itself after "put a counter on ~".</summary>
             public CardSet That;
+
+            /// <summary>What "the sacrificed creature" means, if something is sacrificed before.</summary>
+            public CardSet Sacrificed;
             public PlayerSet ThatPlayer;
 
             /// <summary>Who the last sentence was about, for "... and loses 2 life".</summary>
@@ -315,6 +322,8 @@ namespace Commander.Core.Cards
         private static readonly Regex OnlyYourTurn = new Regex(@" Activate only during your turn\.", Options);
         private static readonly Regex OnlyIf = new Regex(@" Activate only if (?<condition>[^.]+)\.", Options);
 
+        private static readonly Regex CostsLessToActivate = new Regex(@" This ability costs \{(?<n>\d+)\} less to activate for each (?<each>[^.]+)\.", Options);
+
         private bool TryActivated(string costText, string text, string line)
         {
             bool Take(Regex pattern, out Match match)
@@ -337,7 +346,11 @@ namespace Commander.Core.Cards
             if (cost == null) return false;
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
-            if (text.StartsWith("Add ", StringComparison.Ordinal) || AddOneColorEqual.IsMatch(text)) return !isOnce && TryManaAbility(cost, text, condition);
+            if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
+            if (StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text)) return !isOnce && !isSorcerySpeed && TryManaAbility(cost, costText, text, condition);
+
+            Amount less = null;
+            if (Take(CostsLessToActivate, out var cheaper) && (less = ParseCount(cheaper.Groups["each"].Value)?.Times(int.Parse(cheaper.Groups["n"].Value))) == null) return false;
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
@@ -347,7 +360,9 @@ namespace Commander.Core.Cards
                 MaximumModes = maximum,
                 IsSorcerySpeed = isSorcerySpeed,
                 IsOncePerTurn = isOnce,
-                Condition = condition
+                Condition = condition,
+                CostsLess = less,
+                Zone = FindZone(cost, costText)
             });
             return true;
         }

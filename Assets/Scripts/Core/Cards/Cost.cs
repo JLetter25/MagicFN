@@ -68,10 +68,16 @@ namespace Commander.Core.Cards
         /// <summary>For "exert": the permanent does not untap in the next untap step.</summary>
         public bool ExertsSource { get; internal set; }
 
+        /// <summary>For "mill a card".</summary>
+        public int MillCount { get; internal set; }
+
         /// <summary>As in cycling.</summary>
         public bool DiscardsSource { get; internal set; }
         public string RemovesCounterType { get; internal set; }
         public int RemovesCounterCount { get; internal set; }
+
+        /// <summary>For "remove X charge counters".</summary>
+        public bool RemovesCounterX { get; internal set; }
 
         /// <summary>For loyalty abilities: how much loyalty is added or, if negative, removed.</summary>
         public int? Loyalty { get; internal set; }
@@ -83,7 +89,7 @@ namespace Commander.Core.Cards
 
         public static Cost OfMana(string mana) => new Cost { Mana = ManaCost.Parse(mana) };
 
-        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || Mana?.XCount > 0;
+        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || RemovesCounterX || Mana?.XCount > 0;
 
         /// <summary>How many cards have to be picked for one part of the cost.</summary>
         internal int GetCount(CostKind kind, int x)
@@ -119,10 +125,11 @@ namespace Commander.Core.Cards
                 if (TapCount > 0) parts.Add($"tap {TapCount} {Tap.Text}");
                 if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");
                 if (DiscardsHand) parts.Add("discard your hand");
+                if (MillCount > 0) parts.Add($"mill {MillCount}");
                 if (ExilesSource) parts.Add("exile this");
                 if (ExertsSource) parts.Add("exert this");
                 if (AddsCounterType != null) parts.Add($"put {AddsCounterCount} {AddsCounterType} counter(s) on this");
-                if (RemovesCounterType != null) parts.Add($"remove {RemovesCounterCount} {RemovesCounterType} counter(s)");
+                if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? "X" : RemovesCounterCount.ToString())} {RemovesCounterType} counter(s)");
                 return string.Join(", ", parts);
             }
         }

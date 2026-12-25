@@ -167,6 +167,13 @@ namespace Commander.Core.State
         public int Toughness => Effective.Toughness;
         public int Loyalty => GetCounters(CounterType.Loyalty);
         public int Defense => GetCounters(CounterType.Defense);
+        /// <summary>For "that shares a creature type with it".</summary>
+        internal bool SharesCreatureType(CardInstance other)
+        {
+            if (!Effective.HasAnyCreatureType || !other.Effective.HasAnyCreatureType) return false;
+            return Effective.IsEveryCreatureType || other.Effective.IsEveryCreatureType || Effective.Types.Where(Cards.Subtypes.IsCreatureType).Any(other.Effective.HasType);
+        }
+
         public bool IsCreature => Effective.HasType("Creature");
         public bool IsPlaneswalker => Effective.HasType("Planeswalker");
         public bool IsBattle => Effective.HasType("Battle");

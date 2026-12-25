@@ -101,6 +101,7 @@ namespace Commander.Core.Effects
             {
                 _snapshots[Source.InstanceId] = item.SourceSnapshot;
             }
+            Pay(item.PaidCards);
             item.Memory?.Restore(this);
         }
 
@@ -175,6 +176,19 @@ namespace Commander.Core.Effects
             _snapshots.TryGetValue(card.InstanceId, out var snapshot) && snapshot.ZoneChangeCount != card.ZoneChangeCount
                 ? snapshot
                 : new CardSnapshot(card);
+
+        /// <summary>What was sacrificed, discarded and so on for this, for "the sacrificed creature's power".</summary>
+        internal List<(CostKind Kind, CardSnapshot Card)> Paid { get; } = new List<(CostKind, CardSnapshot)>();
+
+        /// <summary>Remembers how cards looked before they were used up.</summary>
+        internal void Pay(IEnumerable<(CostKind Kind, CardSnapshot Card)> cards)
+        {
+            foreach (var paid in cards)
+            {
+                Paid.Add(paid);
+                _snapshots[paid.Card.CardId] = paid.Card;
+            }
+        }
 
         public PlayerState Controller => State.GetPlayer(ControllerId);
     }

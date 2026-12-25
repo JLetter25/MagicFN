@@ -240,6 +240,7 @@ namespace Commander.Core.Engine
                     var count = cost.GetCount(kind, 0);
                     if (count > 0 && GetCostOptions(cost, kind).Count() < count) return DescribeMissing(kind);
                 }
+                if (Player.Library.Count < cost.MillCount) return "There are not enough cards in your library.";
                 if (cost.ExilesSource && Card.HasLeftGame) return $"{Card.Name} is gone.";
             }
             return null;
@@ -284,6 +285,7 @@ namespace Commander.Core.Engine
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
             var limits = Costs.Where(c => c.IsSacrificeX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Count()).Concat(Costs.Where(c => c.IsLifeX).Select(_ => Player.CanPayLife(1) ? Player.Life : 0)).ToList();
+            limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => Card.GetCounters(c.RemovesCounterType)));
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();
             var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;
             if (Mana.XCount > 0) available += FindHelpers().Select(h => h.Card).Distinct().Count();

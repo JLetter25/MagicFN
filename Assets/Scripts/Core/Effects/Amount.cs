@@ -47,6 +47,10 @@ namespace Commander.Core.Effects
         public static Amount CountersOn(CardSet cards, string type) =>
             new Amount($"{type} counters on {cards.Text}", c => cards.Recall(c).Sum(card => c.Remember(card).Counters.TryGetValue(type, out var n) ? n : 0));
 
+        /// <summary>How many mana symbols of these colors there are in the mana costs of the player's permanents. Hybrid symbols count once.</summary>
+        internal static Amount Devotion(params ManaType[] colors) => new Amount("your devotion to " + string.Join(" and ", colors),
+            c => c.Controller.Battlefield.Sum(card => card.Face.ManaCost?.Symbols.Count(s => s.Types.Any(colors.Contains)) ?? 0));
+
         public static Amount CardsInHand(PlayerSet players) =>
             new Amount("cards in hand of " + players.Text, c => players.Find(c).Sum(p => p.Hand.Count));
 

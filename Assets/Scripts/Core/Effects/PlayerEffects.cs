@@ -339,6 +339,16 @@ namespace Commander.Core.Effects
         /// <param name="types">What can be chosen.</param>
         internal static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, IEnumerable<string> types)
         {
+            if (!types.All(Subtypes.IsCreatureType))
+            {
+                // Colors and card types. The colors of the deck come first.
+                var isColor = types.All(t => ManaCost.TryParseColor(t, out _));
+                var deck = state.GetPlayer(playerId).CommanderColorIdentity;
+                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {(isColor ? "a color" : "a card type")}.",
+                    types.OrderBy(t => isColor && ManaCost.TryParseColor(t, out var color) && deck.Contains(color.ToString()) ? 0 : 1)
+                        .Select(t => new ChoiceOption(t, value: ManaCost.TryParseColor(t, out var color) ? (int)color : 0)), card.InstanceId);
+            }
+
             // All own cards count, wherever they are, so that the order says nothing about a hand or library.
             var own = CountTypes(state.Cards.Where(c => c.OwnerId == playerId && !c.HasLeftGame));
             var others = CountTypes(state.Battlefield);

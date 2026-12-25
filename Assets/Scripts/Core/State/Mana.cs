@@ -27,6 +27,9 @@ namespace Commander.Core.State
         public static ManaPurpose Cast(CardCharacteristics spell, CardInstance card = null) => new ManaPurpose(spell, card, null);
         public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, null, source);
 
+        /// <summary>The spell or the source of the ability, or null when only a face of it is known.</summary>
+        internal CardInstance SpellCard => _spellCard;
+
         internal bool IsSpellOf(string type) => Spell != null && type != null && (_spellCard?.Effective.HasType(type) ?? Spell.HasType(type));
         internal bool IsAbilityOf(string type) => AbilitySource != null && type != null && AbilitySource.Effective.HasType(type);
     }
@@ -53,12 +56,15 @@ namespace Commander.Core.State
 
         public string Text { get; }
 
+        /// <summary>For "When that mana is spent to cast a creature spell, scry 1.": which spells, and what happens.</summary>
+        internal (Effects.CardFilter Spells, Cards.TriggeredAbility Ability)? WhenSpent { get; set; }
+
         /// <summary>For "and that spell can't be countered".</summary>
         public bool MakesUncounterable { get; internal set; }
 
         /// <summary>The restriction for mana from one permanent, whose chosen type no longer changes.</summary>
         internal ManaRestriction For(CardInstance source) => source.ChosenType == null || !Text.Contains(ChosenType) ? this
-            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable };
+            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent };
 
         /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
         public bool Allows(ManaPurpose purpose) => purpose != null && _allows(purpose, _chosenType);
@@ -72,12 +78,13 @@ namespace Commander.Core.State
     /// <summary>One unit of mana together with what the rules still need to know about where it came from.</summary>
     public readonly struct ManaUnit
     {
-        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null)
+        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false)
         {
             Type = type;
             IsSnow = isSnow;
             Restriction = restriction;
             IsHelp = false;
+            IsKept = isKept;
         }
 
         /// <summary>For convoke, improvise and delve. Colorless help only pays for generic mana.</summary>
@@ -95,11 +102,14 @@ namespace Commander.Core.State
         /// <summary>Not really mana: a creature that was tapped for convoke, or a card that was exiled for delve.</summary>
         internal bool IsHelp { get; }
 
+        /// <summary>For "Until end of turn, you don't lose this mana as steps and phases end."</summary>
+        internal bool IsKept { get; }
+
         /// <summary>For delve and improvise, which only pay for generic mana.</summary>
         internal bool IsOnlyGeneric => IsHelp && Type == ManaType.C;
 
         internal bool IsSameAs(ManaUnit other) =>
-            IsHelp == other.IsHelp && IsOnlyGeneric == other.IsOnlyGeneric && Type == other.Type && IsSnow == other.IsSnow && Restriction?.Text == other.Restriction?.Text;
+            IsHelp == other.IsHelp && IsOnlyGeneric == other.IsOnlyGeneric && Type == other.Type && IsSnow == other.IsSnow && IsKept == other.IsKept && Restriction?.Text == other.Restriction?.Text;
     }
 
     /// <summary>A player's unspent mana.</summary>
@@ -114,6 +124,9 @@ namespace Commander.Core.State
         internal void Add(ManaType type) => _units.Add(new ManaUnit(type));
         internal void Add(ManaUnit unit) => _units.Add(unit);
         internal void Clear() => _units.Clear();
+
+        /// <summary>Mana is lost as each step ends, unless an effect keeps it until the turn does.</summary>
+        internal void EndStep(bool isEndOfTurn) => _units.RemoveAll(u => isEndOfTurn || !u.IsKept);
 
         internal void Spend(IEnumerable<ManaUnit> mana)
         {
@@ -179,6 +192,16 @@ namespace Commander.Core.State
 
         /// <summary>Returns null for an empty text: a card without a mana cost cannot be cast by paying one.</summary>
         public static ManaCost Parse(string text) => string.IsNullOrWhiteSpace(text) ? null : new ManaCost(text);
+
+        private static readonly string[] ColorNames = { "White", "Blue", "Black", "Red", "Green" };
+
+        /// <summary>"White" to W, for colors that a player has chosen.</summary>
+        internal static bool TryParseColor(string name, out ManaType color)
+        {
+            var index = Array.IndexOf(ColorNames, name);
+            color = (ManaType)Math.Max(0, index);
+            return index >= 0;
+        }
 
         public static string Format(IEnumerable<ManaType> mana) => string.Concat(mana.Select(m => "{" + m + "}"));
 
@@ -376,6 +399,27 @@ namespace Commander.Core.State
         public bool NeedsOpponentLandColor { get; internal set; }
         public ManaRestriction Restriction { get; internal set; }
 
+        /// <summary>For lands and "any color that a land you control could produce", as on Reflecting Pool.</summary>
+        public bool NeedsOwnLandColor { get; internal set; }
+
+        /// <summary>
+        /// What else it costs, such as discarding a card or tapping another permanent. The player has to use these
+        /// themselves, because the game does not decide what to give up.
+        /// </summary>
+        internal Cards.Cost Extra { get; set; }
+
+        /// <summary>For "You gain 2 life." after the mana.</summary>
+        internal int LifeGain { get; set; }
+
+        /// <summary>For "one mana of each color among permanents you control": what it makes now instead of <see cref="Produces"/>.</summary>
+        internal Func<Effects.EffectContext, IReadOnlyList<ManaType>> ProducesNow { get; set; }
+
+        /// <summary>For "X mana in any combination of colors". The player chooses each of them, from these.</summary>
+        internal IReadOnlyList<ManaType> AnyCombinationOf { get; set; }
+
+        /// <summary>Where the card has to be. "Exile this card from your hand: Add {R}."</summary>
+        internal Models.ZoneType Zone { get; set; } = Models.ZoneType.Battlefield;
+
         /// <summary>For delve, convoke and improvise: not a mana ability, but something that helps to pay for one spell.</summary>
         internal string Help { get; set; }
 
@@ -384,5 +428,8 @@ namespace Commander.Core.State
 
         /// <summary>For "Activate only if ...". Null means always.</summary>
         internal Effects.Condition Condition { get; set; }
+
+        /// <summary>The condition is about the color, as in "of any color among legendary permanents you control".</summary>
+        internal bool IsColorCondition { get; set; }
     }
 }

@@ -71,11 +71,13 @@ namespace Commander.Core.Engine
         }
 
         internal static string Describe(CardInstance card, ManaOption option) =>
-            $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {ManaCost.Format(option.Produces)}" +
+            $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {(option.AnyCombinationOf != null ? "mana in any colors" : ManaCost.Format(option.Produces))}" +
             (option.CountOf == null ? "" : $" x {option.CountOf.Text}") +
             (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
             (option.Cost == null ? "" : $" (pay {option.Cost.Text})") +
             (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
+            (option.Extra == null ? "" : $" ({option.Extra.Text})") +
+            (option.LifeGain == 0 ? "" : $" (gain {option.LifeGain} life)") +
             (option.SacrificesSource ? " (sacrifice it)" : "") +
             (option.Sacrifice == null ? "" : $" (sacrifice {option.Sacrifice.Text})") +
             (option.DamageToController == 0 ? "" : $" (take {option.DamageToController} damage)");

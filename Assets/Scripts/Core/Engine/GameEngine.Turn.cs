@@ -62,6 +62,7 @@ namespace Commander.Core.Engine
         {
             _guard.Reset(nameof(GameLimits.TriggersPerTurn));
             State.TurnNumber++;
+            player.TurnsTaken++;
             State.ActivePlayerId = player.PlayerId;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
@@ -110,7 +111,7 @@ namespace Commander.Core.Engine
 
         private void AdvanceStep()
         {
-            foreach (var player in State.Players) player.ManaPool.Clear();
+            foreach (var player in State.Players) player.ManaPool.EndStep(isEndOfTurn: State.Step == TurnStep.Cleanup);
 
             switch (State.Step)
             {

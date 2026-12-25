@@ -32,6 +32,9 @@ namespace Commander.Core.State
         public int PoisonCounters { get; internal set; }
         public int LandsPlayedThisTurn { get; internal set; }
 
+        /// <summary>Counts the current one, if it is this player's.</summary>
+        public int TurnsTaken { get; internal set; }
+
         /// <summary>One in the player's own turn, plus what their permanents allow.</summary>
         public int LandPlaysRemaining => Game.ActivePlayerId != PlayerId ? 0
             : Math.Max(0, 1 + Game.FindStatics(this, s => s.ExtraLandPlays > 0 && !s.IsForEveryone).Concat(Game.FindStatics(s => s.ExtraLandPlays > 0 && s.IsForEveryone).Select(s => s.Ability))

@@ -257,7 +257,7 @@ namespace Commander.Core.Engine
 
         private static string GetTapForManaError(GameState state, PlayerState player, TapForMana action)
         {
-            if (!state.TryGetCard(action.CardId, out var card) || card.Zone != ZoneType.Battlefield ||
+            if (!state.TryGetCard(action.CardId, out var card) || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Hand) ||
                 card.ControllerId != player.PlayerId)
             {
                 return "You do not control that permanent.";
@@ -276,6 +276,7 @@ namespace Commander.Core.Engine
         /// <param name="ignoresMana">True to leave out whether the mana that the ability itself costs is there.</param>
         public static string GetManaError(GameState state, PlayerState player, CardInstance card, ManaOption option, bool ignoresMana = false)
         {
+            if (card.Zone != option.Zone) return $"{card.Name} cannot be used for mana from there.";
             if (option.TapsSource)
             {
                 if (card.IsTapped) return $"{card.Name} is already tapped.";
@@ -286,10 +287,12 @@ namespace Commander.Core.Engine
             {
                 return "That color is not in your commander's color identity.";
             }
-            if (option.NeedsOpponentLandColor && !CanOpponentsLandsProduce(state, player, option.Produces[0]))
+            if (option.NeedsOpponentLandColor && !CanLandsProduce(state, state.LivingPlayers.Where(p => p != player), option.Produces[0]))
             {
                 return "No land of an opponent could produce that color.";
             }
+            if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0])) return "None of your lands could produce that mana.";
+            if (option.Extra != null && Announcement.ForPayment(state, player, card, option.Extra).FindCostProblem() is string problem) return problem;
             if (!player.CanPayLife(option.LifeCost)) return "You do not have enough life.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
             var context = new EffectContext(state, card, player.PlayerId);
@@ -306,11 +309,15 @@ namespace Commander.Core.Engine
             return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context));
         }
 
-        /// <summary>Two such cards that look at each other produce nothing, so they are left out.</summary>
-        private static bool CanOpponentsLandsProduce(GameState state, PlayerState player, ManaType color) =>
-            state.LivingPlayers.Where(p => p != player).Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land")).Any(land =>
-                land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && o.Produces.Contains(color) &&
-                    (!o.NeedsCommanderColor || p.CommanderColorIdentity.Contains(color.ToString())))));
+        /// <summary>
+        /// Two such cards that look at each other produce nothing, so they are left out. Whether the land could be used now
+        /// does not matter, but what its ability looks for does.
+        /// </summary>
+        private static bool CanLandsProduce(GameState state, IEnumerable<PlayerState> players, ManaType color) =>
+            players.Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land")).Any(land => land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && !o.NeedsOwnLandColor &&
+                ((o.ProducesNow?.Invoke(new EffectContext(state, land, p.PlayerId)) ?? o.Produces).Contains(color) || o.AnyCombinationOf?.Contains(color) == true) &&
+                (!o.IsColorCondition || o.Condition.IsMet(new EffectContext(state, land, p.PlayerId))) &&
+                (!o.NeedsCommanderColor || p.CommanderColorIdentity.Contains(color.ToString())))));
 
         private static string GetCastError(GameState state, PlayerState player, CastSpell action)
         {

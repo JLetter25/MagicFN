@@ -91,6 +91,7 @@ namespace Commander.Core.Effects
                     var payment = new Outcome();
                     foreach (var request in context.Game.Pay(player.PlayerId, Cost, question, context.Source, payment)) yield return request;
                     if (!payment.IsSuccess) continue;
+                    context.Pay(payment.PaidCards);
                 }
                 else
                 {
@@ -161,6 +162,9 @@ namespace Commander.Core.Effects
     public sealed class Outcome
     {
         public bool IsSuccess { get; set; }
+
+        /// <summary>For a payment: what was sacrificed, discarded and so on, as it was before that.</summary>
+        internal IReadOnlyList<(Cards.CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(Cards.CostKind, CardSnapshot)>();
     }
 
     /// <summary>

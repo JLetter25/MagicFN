@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Effects;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -105,7 +106,7 @@ namespace Commander.Core.Engine
             {
                 if (reserved?.Contains(card) == true) continue;
                 var uses = card.Effective.ManaOptions
-                    .Where(o => o.Sacrifice == null && (o.TapsSource || o.SacrificesSource) && (canSacrifice || !o.SacrificesSource) &&
+                    .Where(o => o.Sacrifice == null && o.Extra == null && o.AnyCombinationOf == null && o.Zone == ZoneType.Battlefield && (o.TapsSource || o.SacrificesSource) && (canSacrifice || !o.SacrificesSource) &&
                                 ActionRules.GetManaError(state, player, card, o, ignoresMana: true) == null)
                     .Select(o => new Use { Card = card, Option = o, Mana = GetMana(state, player, card, o).Where(u => IsUsable(u, terms)).ToList() })
                     .Where(u => u.Mana.Count > u.Price).ToList();
@@ -144,7 +145,24 @@ namespace Commander.Core.Engine
             var units = Math.Max(0, option.CountOf?.Evaluate(new EffectContext(state, card, player.PlayerId)) ?? 1);
             var isSnow = card.Effective.HasType("Snow");
             var restriction = option.Restriction?.For(card);
-            return Enumerable.Repeat(option.Produces, units).SelectMany(m => m).Select(type => new ManaUnit(type, isSnow, restriction));
+            var produces = option.ProducesNow?.Invoke(new EffectContext(state, card, player.PlayerId)) ?? option.Produces;
+            var mana = Enumerable.Repeat(produces, units).SelectMany(m => m).Select(type => new ManaUnit(type, isSnow, restriction)).ToList();
+            if (!option.TapsSource || mana.Count == 0) return mana;
+
+            // First what the permanent makes is multiplied, and then comes what other cards add to it.
+            var rules = state.FindRules(RuleType.ExtraMana, player).Where(r => r.Fits(r.Ability.Rule.Cards, card)).ToList();
+            if (rules.Count == 0) return mana;
+            var times = rules.Aggregate(1, (total, r) => total * r.Ability.Rule.Times);
+            mana = Enumerable.Repeat(mana, times).SelectMany(m => m).ToList();
+            foreach (var (source, ability) in rules)
+            {
+                var rule = ability.Rule;
+                if (rule.OnlyFor is ManaType only && mana.All(u => u.Type != only)) continue;
+                if (rule.AddsMana != null) mana.AddRange(rule.AddsMana.Select(type => new ManaUnit(type, source.Effective.HasType("Snow"))));
+                if (rule.AddsSameMana) mana.Add(new ManaUnit(mana[0].Type, source.Effective.HasType("Snow")));
+                if (rule.AddsChosenColor && ManaCost.TryParseColor(source.ChosenType, out var chosen)) mana.Add(new ManaUnit(chosen, source.Effective.HasType("Snow")));
+            }
+            return mana;
         }
 
         private static int GetRank(CardInstance card, List<Use> uses)

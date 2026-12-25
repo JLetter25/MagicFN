@@ -120,6 +120,15 @@ namespace Commander.Core.Effects
                    FitsChosenType(face.HasType, context.ChosenType) && (Where == null || Where(card, context));
         }
 
+        /// <summary>The same for mana that may only be spent on certain things. Null for the card when only its face is known.</summary>
+        internal bool MatchesFace(CardCharacteristics face, CardInstance card)
+        {
+            if (card != null) return Matches(card, new EffectContext(card.Game, card, card.ControllerId));
+            var manaValue = face.ManaCost?.ManaValue ?? 0;
+            return Where == null && (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
+                   (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) && !(manaValue < MinManaValue) && !(manaValue > MaxManaValue);
+        }
+
         /// <summary>When no type was chosen, nothing is of the chosen type, and nothing is of another one either.</summary>
         internal bool FitsChosenType(Func<string, bool> hasType, string chosenType) =>
             IsOfChosenType == null || (chosenType != null && hasType(chosenType) == IsOfChosenType);
@@ -177,6 +186,10 @@ namespace Commander.Core.Effects
         /// <summary>The permanent that this Aura or Equipment is attached to.</summary>
         public static CardSet Attached => new CardSet("the attached permanent", c =>
             c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var card) ? new[] { card } : Array.Empty<CardInstance>());
+
+        /// <summary>What was sacrificed as a cost or because an effect said so.</summary>
+        internal static CardSet Sacrificed => new CardSet("the sacrificed permanent", _ => Array.Empty<CardInstance>(),
+            c => c.Paid.Where(p => p.Kind == Cards.CostKind.Sacrifice).Select(p => c.State.GetCard(p.Card.CardId)).Distinct());
 
         /// <summary>What an earlier effect found, chose or created.</summary>
         public static CardSet Selected => new CardSet("those cards", c => c.Selected.Select(c.State.GetCard));

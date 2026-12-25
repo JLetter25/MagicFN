@@ -52,6 +52,7 @@ namespace Commander.Core.State
 
         /// <summary>Checks supertypes, card types and subtypes alike.</summary>
         public bool HasType(string type) => _types.Contains(type) || (IsEveryCreatureType && Subtypes.IsCreatureType(type));
+        internal bool HasAnyCreatureType => IsEveryCreatureType || _types.Any(Subtypes.IsCreatureType);
         public bool IsPermanent => !HasType("Instant") && !HasType("Sorcery");
         public bool HasKeyword(string keyword) => _keywords.Any(k => Keyword.Is(k, keyword));
 

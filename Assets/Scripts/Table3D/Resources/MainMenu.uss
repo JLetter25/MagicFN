@@ -293,6 +293,11 @@
     padding: 10px 16px;
 }
 
+/* As high as with its button, so that the menu does not move when that appears. */
+.menu-update {
+    min-height: 56px;
+}
+
 .menu-online > .unity-label,
 .menu-update > .unity-label {
     flex-shrink: 0;

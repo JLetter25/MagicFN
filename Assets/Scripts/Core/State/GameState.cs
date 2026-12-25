@@ -29,6 +29,8 @@ namespace Commander.Core.State
         private readonly Dictionary<int, CardInstance> _cards = new Dictionary<int, CardInstance>();
         private readonly List<StackItem> _stack = new List<StackItem>();
         private int _battlefieldVersion = -1;
+        private int _givenVersion = -1;
+        private IReadOnlyList<(CardInstance Source, GivenAbilities Given)> _given;
         private int _typeChangesVersion = -1;
         private IReadOnlyList<(CardInstance Source, Modification Change)> _typeChanges;
 
@@ -233,6 +235,21 @@ namespace Commander.Core.State
                                        where ability.AppliesInAllZones
                                        orderby card.Timestamp
                                        select (card, ability.Change)).ToList();
+            }
+        }
+
+        /// <summary>
+        /// What permanents give to cards in hands and graveyards. It reads the abilities that they have now, so a permanent that lost them
+        /// gives nothing.
+        /// </summary>
+        internal IReadOnlyList<(CardInstance Source, GivenAbilities Given)> GivenElsewhere
+        {
+            get
+            {
+                if (_givenVersion == Version) return _given;
+                // Set first, because the abilities of permanents can ask for the looks of cards elsewhere.
+                (_givenVersion, _given) = (Version, new List<(CardInstance, GivenAbilities)>());
+                return _given = FindStatics(s => s.GivesElsewhere != null).Select(s => (s.Source, s.Ability.GivesElsewhere)).ToList();
             }
         }
 

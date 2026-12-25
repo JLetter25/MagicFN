@@ -96,7 +96,7 @@ namespace Commander.Network
         {
             writer.Write(deck.Name);
             writer.Write(deck.SourceId);
-            foreach (var entries in new[] { deck.Commanders, deck.Mainboard })
+            foreach (var entries in new[] { deck.Commanders, deck.Mainboard, deck.AllEntries.Skip(deck.Commanders.Count + deck.Mainboard.Count).ToList() })
             {
                 writer.WriteList(entries, e =>
                 {
@@ -111,7 +111,8 @@ namespace Commander.Network
         public static DeckList ReadDeck(MessageReader reader)
         {
             var deck = new DeckList { Name = Clean(reader.ReadString(), 60), SourceId = Clean(reader.ReadString(), LongestText) };
-            foreach (var entries in new[] { deck.Commanders, deck.Mainboard })
+            var companions = new List<CardEntry>();
+            foreach (var entries in new[] { deck.Commanders, deck.Mainboard, companions })
             {
                 entries.AddRange(reader.ReadList(() => new CardEntry
                 {
@@ -119,6 +120,7 @@ namespace Commander.Network
                     SetCode = Clean(reader.ReadString(), 20), CollectorNumber = Clean(reader.ReadString(), 20)
                 }));
             }
+            deck.Companion = companions.FirstOrDefault();
             if (deck.Name.Length == 0) deck.Name = "Deck";
             var isPossible = deck.AllEntries.All(e => e.Quantity > 0 && e.Quantity <= MostCards) && deck.AllEntries.Sum(e => (long)e.Quantity) <= MostCards;
             return isPossible ? deck : throw new FormatException("That is not a deck.");

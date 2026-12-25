@@ -20,7 +20,7 @@ namespace Commander.Core.Effects
         public string Text { get; }
 
         /// <summary>Null when only players can be targeted.</summary>
-        public CardFilter Cards { get; }
+        public CardFilter Cards { get; private set; }
         public ZoneType Zone { get; }
 
         /// <summary>Which players can be targeted, or null for none.</summary>
@@ -31,6 +31,17 @@ namespace Commander.Core.Effects
 
         /// <summary>For "target spell or permanent": spells on the stack that can be targeted as well. Null for none.</summary>
         internal CardFilter AlsoSpells { get; set; }
+
+        /// <summary>For "any target that was dealt damage this turn": which of the players can be chosen, or null for all.</summary>
+        internal Func<PlayerState, EffectContext, bool> PlayersWho { get; set; }
+
+        /// <summary>The same target with one more thing that it has to be.</summary>
+        internal TargetSpec Narrow(CardFilter also)
+        {
+            var copy = (TargetSpec)MemberwiseClone();
+            copy.Cards = new CardFilter(Cards?.Text ?? also.Text) { Where = (card, c) => Cards?.Matches(card, c) != false && also.Matches(card, c) };
+            return copy;
+        }
 
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
@@ -107,7 +118,7 @@ namespace Commander.Core.Effects
             {
                 if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";
                 var isRightSide = spec.Players == Side.Any || (spec.Players != null && (playerId == context.ControllerId) == (spec.Players == Side.You));
-                if (!isRightSide) return $"{state.GetPlayer(playerId).Name} is not {spec.Text}.";
+                if (!isRightSide || spec.PlayersWho?.Invoke(state.GetPlayer(playerId), context) == false) return $"{state.GetPlayer(playerId).Name} is not {spec.Text}.";
                 var player = state.GetPlayer(playerId);
                 if (player.HasKeyword(Keyword.Shroud)) return $"{player.Name} has shroud.";
                 if (playerId != context.ControllerId && player.HasKeyword(Keyword.Hexproof) && !IgnoresHexproof(context, null)) return $"{player.Name} has hexproof.";

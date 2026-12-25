@@ -120,9 +120,14 @@ namespace Commander.Core.Effects
     /// <summary>Paradigm: at the beginning of each of your first main phases, a copy of the exiled spell can be cast for free (702.192).</summary>
     internal sealed class CastCopyFromExile : Effect
     {
+        private readonly CardInstance _card;
+
+        /// <param name="card">The exiled card, or null for the one that the ability belongs to.</param>
+        public CastCopyFromExile(CardInstance card = null) => _card = card;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var copy = context.Game.CopyInExile(context.Source.InstanceId, context.ControllerId);
+            var copy = context.Game.CopyInExile((_card ?? context.Source).InstanceId, context.ControllerId);
             foreach (var request in new CastNow(new CardSet(copy.Name, _ => new[] { copy })).Run(context)) yield return request;
             if (copy.Zone == ZoneType.Exile) context.State.StrayTokens.Add(copy);
         }

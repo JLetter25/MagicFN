@@ -79,6 +79,12 @@ namespace Commander.Core.Models
             CheckSingleton(resolved, issues);
             CheckColorIdentity(deck, commanders, resolved, issues);
             CheckLegality(resolved, issues);
+            if (deck.Companion != null && cards.TryGetValue(deck.Companion.LookupKey, out var companion) && companion != null)
+            {
+                var others = resolved.Where(r => r.Entry != deck.Companion && !deck.Commanders.Contains(r.Entry)).SelectMany(r => Enumerable.Repeat(r.Card, Math.Max(0, r.Entry.Quantity))).ToList();
+                // The deck can be played without it.
+                if (Cards.Companions.FindProblem(companion, commanders, others) is string problem) issues.Add(Warning(ValidationRule.Companion, problem, companion.Name));
+            }
 
             return new ValidationReport(issues.OrderByDescending(i => i.Severity));
         }

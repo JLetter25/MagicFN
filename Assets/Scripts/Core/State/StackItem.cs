@@ -87,6 +87,7 @@ namespace Commander.Core.State
 
         /// <summary>How much of <see cref="ManaSpent"/> came from Treasures.</summary>
         internal int TreasureMana { get; set; }
+        internal int ConvokedBy { get; set; }
         public int CommanderTaxPaid { get; internal set; }
 
         /// <summary>The zone a spell was cast from. Null for copies and abilities.</summary>
@@ -204,6 +205,9 @@ namespace Commander.Core.State
 
         /// <summary>The same for everything that happened at the same moment, for "whenever one or more ...".</summary>
         internal object Moment { get; set; }
+
+        /// <summary>For RollsDice: what each die showed, and how many sides it has.</summary>
+        internal (IReadOnlyList<int> Results, int Sides)? Dice { get; set; }
 
         /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
         internal bool IsFirstInDrawStep { get; set; }

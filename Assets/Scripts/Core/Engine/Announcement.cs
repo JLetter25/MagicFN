@@ -71,7 +71,7 @@ namespace Commander.Core.Engine
             if (state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any(r => r.Ability.Rule.ForAbilities && r.Fits(r.Ability.Rule.Cards, card))) used.Mana = used.Mana.WithAnyColors();
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
-            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip)))
+            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false))
             {
                 if (rule.Ability.Rule.IfTarget is CardFilter target)
                 {
@@ -292,8 +292,9 @@ namespace Commander.Core.Engine
         {
             get
             {
-                if (Ability != null) return Modes.SelectMany(m => Ability.Modes[m].Targets).ToList();
-                return Face?.Behavior.Enchant != null ? new[] { Face.Behavior.Enchant } : Array.Empty<TargetSpec>();
+                var specs = Ability != null ? Modes.SelectMany(m => Ability.Modes[m].Targets).ToList()
+                    : Face?.Behavior.Enchant != null ? new[] { Face.Behavior.Enchant } : (IReadOnlyList<TargetSpec>)Array.Empty<TargetSpec>();
+                return Option?.OnlyTargets == null ? specs : specs.Select(s => s.Narrow(Option.OnlyTargets)).ToList();
             }
         }
 
@@ -461,6 +462,11 @@ namespace Commander.Core.Engine
         public int GetMaximumX()
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
+            return Option?.MaximumX is int most ? Math.Min(most, FindMaximumX()) : FindMaximumX();
+        }
+
+        private int FindMaximumX()
+        {
             var limits = Costs.Where(c => c.IsSacrificeX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Count()).Concat(Costs.Where(c => c.IsLifeX).Select(_ => Player.CanPayLife(1) ? Player.Life : 0)).ToList();
             limits.AddRange(Costs.Where(c => c.IsTapX).Select(c => GetCostOptions(c, CostKind.Tap).Count()));
             limits.AddRange(Costs.Where(c => c.IsDiscardX).Select(c => GetCostOptions(c, CostKind.Discard).Count()));
@@ -546,6 +552,7 @@ namespace Commander.Core.Engine
                 if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
                 else _extraGeneric -= change.Less.Generic * times;
             }
+            if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = mana.Minus(less, false);
             _extraGeneric -= (Face.Behavior.CostsLess?.Evaluate(Context) ?? 0) + (Option?.CostsLess?.Evaluate(Context) ?? 0);
             if (State.FindRules(RuleType.PaysLifeForBlack, Player).Any()) mana = mana.WithPhyrexianBlack();
             foreach (var rule in State.FindRules(RuleType.PaysLifeForOneSymbol, Player).Where(r => r.Ability.Rule.Cards.MatchesSpell(Card, FaceIndex, new EffectContext(State, r.Source, r.ControllerId))))

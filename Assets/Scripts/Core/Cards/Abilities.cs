@@ -123,8 +123,11 @@ namespace Commander.Core.Cards
         /// <summary>For turning a face-down permanent face up.</summary>
         internal bool IsTurnUp { get; set; }
 
+        /// <summary>For paying {3} to put a companion into the hand.</summary>
+        internal bool IsCompanionMove { get; set; }
+
         /// <summary>Whether it belongs to the permanent by the rules and not by its text, so that it cannot be lost or forbidden.</summary>
-        internal bool IsByRules => IsUnlock || IsTurnUp;
+        internal bool IsByRules => IsUnlock || IsTurnUp || IsCompanionMove;
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -497,6 +500,25 @@ namespace Commander.Core.Cards
         public CardFilter CausedBy { get; internal set; }
     }
 
+    /// <summary>Abilities for cards in a hand or a graveyard, such as "each land card in your hand has cycling {R}".</summary>
+    internal sealed class GivenAbilities
+    {
+        public GivenAbilities(CardFilter cards, ZoneType zone, bool isForEverybody, CardBehavior abilities)
+        {
+            Cards = cards;
+            Zone = zone;
+            IsForEverybody = isForEverybody;
+            Abilities = abilities;
+        }
+
+        public CardFilter Cards { get; }
+        public ZoneType Zone { get; }
+
+        /// <summary>For "in each player's hand". Otherwise only for the player who controls the permanent.</summary>
+        public bool IsForEverybody { get; }
+        public CardBehavior Abilities { get; }
+    }
+
     /// <summary>What a static ability or a lasting effect changes about a permanent.</summary>
     public sealed class Modification
     {
@@ -549,6 +571,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Replaces all colors when it is not null.</summary>
         public IReadOnlyList<ManaType> SetColors { get; internal set; }
+
+        /// <summary>For "enchanted land is the chosen color".</summary>
+        internal bool SetsChosenColor { get; set; }
 
         /// <summary>Abilities in quotation marks, as in "Lands you control have '{T}: Add one mana of any color.'"</summary>
         public CardBehavior Abilities { get; internal set; }
@@ -609,6 +634,9 @@ namespace Commander.Core.Cards
         public TriggerSubject AppliesTo { get; internal set; }
         public CardFilter Cards { get; internal set; }
         public Modification Change { get; internal set; }
+
+        /// <summary>For "each land card in your hand has cycling {R}".</summary>
+        internal GivenAbilities GivesElsewhere { get; set; }
 
         /// <summary>
         /// For "The same is true for creature spells you control and creature cards you own that aren't on the

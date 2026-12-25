@@ -87,7 +87,7 @@ namespace Commander.Table3D
                 if (!AllowsBannedCards && card?.CommanderLegality == "banned") return true;
                 return BannedCards.Any(name => string.Equals(name, entry.Name, StringComparison.OrdinalIgnoreCase) || card?.HasName(name) == true);
             }
-            return deck.Commanders.Concat(deck.Mainboard).Where(IsBanned).Select(e => e.Name).Distinct().ToList();
+            return deck.AllEntries.Where(IsBanned).Select(e => e.Name).Distinct().ToList();
         }
 
         public string ToText()

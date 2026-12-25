@@ -100,6 +100,10 @@ namespace Commander.Core.Engine
         public static string ExplainNoPlay(GameState state, int playerId, int cardId)
         {
             string reason = null;
+            if (state.GetCard(cardId) is CardInstance companion && companion.IsCompanion && companion.Zone == ZoneType.Command)
+            {
+                return GetAbilities(state.GetPlayer(playerId), true).OfType<ActivateAbility>().Where(a => a.CardId == cardId).Select(a => ActionRules.GetError(state, a)).FirstOrDefault();
+            }
             foreach (var face in state.GetCard(cardId).PlayableFaces)
             {
                 var action = state.GetCard(cardId).GetFace(face).IsLand ? new PlayLand(playerId, cardId, face) : (GameAction)new CastSpell(playerId, cardId, face) { TapsForMana = true };
@@ -269,7 +273,7 @@ namespace Commander.Core.Engine
         }
 
         private static IEnumerable<GameAction> GetAbilities(PlayerState player, bool tapsForMana) =>
-            player.Battlefield.Concat(player.Hand).Concat(player.Graveyard).Concat(player.CommandZone.Where(c => c.IsCommander)).SelectMany(card => card.Effective.Activated.Select((_, i) =>
+            player.Battlefield.Concat(player.Hand).Concat(player.Graveyard).Concat(player.CommandZone.Where(c => c.IsCommander || c.IsCompanion)).SelectMany(card => card.Effective.Activated.Select((_, i) =>
                 new ActivateAbility(player.PlayerId, card.InstanceId, i) { TapsForMana = tapsForMana }));
     }
 }

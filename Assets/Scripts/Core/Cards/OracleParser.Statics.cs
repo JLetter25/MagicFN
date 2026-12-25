@@ -472,6 +472,7 @@ namespace Commander.Core.Cards
             bool WorksWithEminence(StaticAbility one) => !isEminence || (one.IsAlsoInCommandZone = one.Change == null && one.Replacement == null);
             var during = Regex.Match(text, "^(?:During your turn, (?<rest>.+)|(?<rest>.+ (?:can't|has|have|gets?) .+) during your turn\\.)$", Options);
             if (during.Success && condition == null) (condition, text) = (Condition.YourTurn, during.Groups["rest"].Value.TrimEnd('.') + ".");
+            condition = condition ?? ParseMoment(ref text);
             if (ParseStaticRules(text) is List<StaticAbility> rules)
             {
                 foreach (var rule in rules)
@@ -747,7 +748,7 @@ namespace Commander.Core.Cards
             }
 
             if (Regex.IsMatch(line, @"^You have no maximum hand size\.$", Options)) return Add(new StaticAbility(line) { RemovesMaximumHandSize = true });
-            if (Regex.IsMatch(line, @"^You control enchanted creature\.$", Options)) return Add(new StaticAbility(line) { GrantsControl = true });
+            if (Regex.IsMatch(line, @"^You control enchanted (?:creature|permanent|enchantment|artifact|land)\.$", Options)) return Add(new StaticAbility(line) { GrantsControl = true });
 
             var match = Regex.Match(line, @"^Each land is an? (?<type>Plains|Island|Swamp|Mountain|Forest) in addition to its other land types\.$", Options);
             if (match.Success)

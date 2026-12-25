@@ -458,7 +458,7 @@ namespace Commander.Core.Engine
             }
             if (isTapped && rule?.RevealToEnterUntapped != null && !isTappedAnyway)
             {
-                var cards = player.Hand.Where(c => c != card && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
+                var cards = player.Hand.Concat(rule.IsBeheld ? player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != card && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
                 if (cards.Count > 0)
                 {
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: reveal a card so that it enters untapped?", cards, "Reveal {0}", "Let it enter tapped");
@@ -503,6 +503,7 @@ namespace Commander.Core.Engine
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
+            card.ConvokedBy = spell != null && !card.IsToken ? spell.ConvokedBy : 0;
             card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
             card.SpellX = spell?.X ?? 0;
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.

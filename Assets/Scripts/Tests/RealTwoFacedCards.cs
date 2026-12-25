@@ -122,6 +122,21 @@ namespace Commander.Tests
                     "(Transforms from Brass's Tunnel-Grinder.)\n{T}: Add {R}.\nWhenever you cast a permanent spell using mana produced by Tecutlan, discover X, " +
                     "where X is that spell's mana value.")),
             TestCards.TwoFaced("split",
+                Card("Charred Foyer", "{3}{R}", "Enchantment — Room",
+                    "At the beginning of your upkeep, exile the top card of your library. You may play it this turn.\n(You may cast either half. That door unlocks " +
+                    "on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Warped Space", "{4}{R}{R}", "Enchantment — Room",
+                    "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile.\n(You may cast either half. That door unlocks " +
+                    "on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Clive, Ifrit's Dominant", "{4}{R}{R}", "Legendary Creature — Human Noble Warrior",
+                    "When Clive enters, you may discard your hand, then draw cards equal to your devotion to red. (Each {R} in the mana costs of permanents you " +
+                    "control counts toward your devotion to red.)\n{4}{R}{R}, {T}: Exile Clive, then return it to the battlefield transformed under its owner's " +
+                    "control. Activate only as a sorcery.", "5", "5"),
+                Card("Ifrit, Warden of Inferno", "", "Legendary Enchantment Creature — Saga Demon",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Lunge — Ifrit fights up to one other target creature.\nII, III — " +
+                    "Brimstone — Add {R}{R}{R}{R}. If Ifrit has three or more lore counters on it, exile it, then return it to the battlefield (front face up).", "9", "9")),
+            TestCards.TwoFaced("split",
                 Card("Commit", "{3}{U}", "Instant",
                     "Put target spell or nonland permanent into its owner's library second from the top."),
                 Card("Memory", "{4}{U}{U}", "Sorcery",
@@ -561,6 +576,14 @@ namespace Commander.Tests
                 Card("Wheel of Fortune", "{2}{R}", "Sorcery",
                     "Each player discards their hand, then draws seven cards.")),
             TestCards.TwoFaced("transform",
+                Card("Ojer Axonil, Deepest Might", "{2}{R}{R}", "Legendary Creature — God",
+                    "Trample\nIf a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an opponent, that source deals " +
+                    "damage equal to Ojer Axonil's power instead.\nWhen Ojer Axonil dies, return it to the battlefield tapped and transformed under its owner's " +
+                    "control.", "4", "4"),
+                Card("Temple of Power", "", "Land",
+                    "(Transforms from Ojer Axonil, Deepest Might.)\n{T}: Add {R}.\n{2}{R}, {T}: Transform this land. Activate only if red sources you controlled " +
+                    "dealt 4 or more noncombat damage this turn and only as a sorcery.")),
+            TestCards.TwoFaced("transform",
                 Card("Ojer Kaslem, Deepest Growth", "{3}{G}{G}", "Legendary Creature — God",
                     "Trample\nWhenever Ojer Kaslem deals combat damage to a player, reveal that many cards from the top of your library. You may put a creature " +
                     "card and/or a land card from among them onto the battlefield. Put the rest on the bottom in a random order.\nWhen Ojer Kaslem dies, return it " +
@@ -827,6 +850,14 @@ namespace Commander.Tests
                     "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere " +
                     "this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a " +
                     "locked door to unlock it.)")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Wandering Archaic", "{5}", "Creature — Avatar",
+                    "Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets " +
+                    "for the copy.", "4", "4"),
+                Card("Explore the Vastlands", "{3}", "Sorcery",
+                    "Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each " +
+                    "player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains " +
+                    "3 life.")),
             TestCards.TwoFaced("transform",
                 Card("Weaver of Blossoms", "{2}{G}", "Creature — Human Werewolf",
                     "{T}: Add one mana of any color.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "2", "3"),

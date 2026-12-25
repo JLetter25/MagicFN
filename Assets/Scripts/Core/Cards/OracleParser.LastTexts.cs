@@ -317,9 +317,12 @@ namespace Commander.Core.Cards
             {
                 var (keywords, abilities, cards) = (ParseKeywords(m.Groups["keywords"].Value), ParseQuoted(m.Groups["quoted"].Value), p.ParseCards(m.Groups["cards"].Value));
                 if (keywords == null || abilities == null || cards == null || abilities.Power == null || abilities.Toughness == null) return null;
-                return new ChangeUntilEot(cards, _ => new Modification
+                return new ChangeUntilEot(cards, c =>
                 {
-                    AddTypes = new[] { "Creature" }, Keywords = keywords, Abilities = abilities, SetPower = OfItsController(abilities.Power), SetToughness = OfItsController(abilities.Toughness)
+                    // What is counted later is what its controller has then, and not what is there now.
+                    var land = cards.Find(c).FirstOrDefault();
+                    Amount OfLand(Amount amount) => new Amount(amount.Text, _ => land == null ? 0 : amount.Evaluate(new EffectContext(c.State, land, land.ControllerId)));
+                    return new Modification { AddTypes = new[] { "Creature" }, Keywords = keywords, Abilities = abilities, SetPower = OfLand(abilities.Power), SetToughness = OfLand(abilities.Toughness) };
                 }) { Duration = Duration.Permanent };
             }),
             // Gift of Immortality
@@ -407,8 +410,5 @@ namespace Commander.Core.Cards
                 return new Script(c => LastTextScripts.Reversal(c, index));
             })
         };
-
-        /// <summary>An amount for whoever controls the permanent that an ability in quotation marks was given to, and not for who gave it.</summary>
-        private static Amount OfItsController(Amount amount) => new Amount(amount.Text, c => c.Affected == null ? amount.Evaluate(c) : amount.Evaluate(new EffectContext(c.State, c.Affected, c.Affected.ControllerId)));
     }
 }

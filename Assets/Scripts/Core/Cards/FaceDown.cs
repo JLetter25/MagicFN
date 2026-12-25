@@ -34,7 +34,7 @@ namespace Commander.Core.Cards
         public const string LandName = "Face-down land";
 
         /// <summary>Whether this is what a face-down card looks like. A copy of one looks like it as well.</summary>
-        internal static bool Is(CardCharacteristics face) => face.Name == Name || face.Name == LandName;
+        public static bool Is(CardCharacteristics face) => face.Name == Name || face.Name == LandName;
 
         /// <summary>The name of the way to cast a card face down.</summary>
         public const string Option = "Face down";

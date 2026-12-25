@@ -230,8 +230,10 @@ namespace Commander.Core.Engine
             if (ability.IsSpecialAction)
             {
                 if (ability.IsOncePerTurn) ActionRules.UseUp(card, ability);
-                PayCosts(announcement);
-                foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
+                // The item never gets onto the stack, but it knows what was paid, such as the creature that Food Chain exiled.
+                var direct = CreateItem(announcement, StackItemKind.Ability);
+                PayCosts(announcement, direct);
+                foreach (var request in _effects.Resolve(direct, this)) yield return request;
                 if (ability.IsCompanionMove) WriteLog($"{player.Name} puts their companion {card.Name} into their hand.");
                 // Nobody else may learn which card was foretold.
                 if (card.Zone == ZoneType.Battlefield && !ability.IsByRules) WriteLog($"{player.Name} uses {card.Name}.");

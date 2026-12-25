@@ -782,7 +782,6 @@ namespace Commander.Core.Engine
             return announcement.FindProblem() ?? GetGivenChoicesError(announcement, action.Targets, action.Modes, action.X, null);
         }
 
-        /// <summary>What is used up by a "once each turn" ability. All loyalty abilities of a planeswalker share it.</summary>
         private const string SplitSecondError = "Nobody can cast spells or use abilities while a spell with split second is on the stack.";
 
         private static bool IsFrozen(GameState state) => state.Stack.Any(i => i.Kind == StackItemKind.Spell && (state.GetCard(i.SourceCardId).HasKeyword(Keyword.SplitSecond) ||
@@ -790,7 +789,7 @@ namespace Commander.Core.Engine
 
         private static bool IsUsedUp(GameState state, CardInstance card, ActivatedAbility ability) => card.WasUsedThisTurn(GetLimitKey(ability)) &&
             !(ability.IsBoast && !card.WasUsedThisTurn((ability, 2)) && state.FindRules(RuleType.BoastsTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card))) &&
-            !(ability.IsLoyalty && !card.WasUsedThisTurn((CounterType.Loyalty, GetLoyaltyLimit(state, card))));
+            !(ability.IsLoyalty && GetLoyaltyLimit(state, card) is var limit && limit > 1 && !card.WasUsedThisTurn((CounterType.Loyalty, limit)));
 
         /// <summary>How many loyalty abilities of a planeswalker can be activated this turn. "Twice" is only said once, but every "one more time" counts.</summary>
         private static int GetLoyaltyLimit(GameState state, CardInstance card)
@@ -808,6 +807,7 @@ namespace Commander.Core.Engine
             for (var time = 2; !card.UseOncePerTurn((CounterType.Loyalty, time)); time++) { }
         }
 
+        /// <summary>What is used up by a "once each turn" ability. All loyalty abilities of a planeswalker share it.</summary>
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;
 
         public static bool IsSorceryTime(GameState state, PlayerState player) =>

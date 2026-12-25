@@ -301,6 +301,8 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Condition1 = new Regex(@"^(?:then )?if (?<condition>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex DependsOnFirst = new Regex(@"^(?:then )?(?:if [^,]+, |(?:you|that player|they|its controller|each [a-z]+|target [a-z]+) may ).+$", Options);
+        private static readonly Regex AsksAboutTarget = new Regex("^(?<rest>(?:(?! if ).)*\\btarget\\b(?:(?! if ).)*) if (?<condition>(?:it|its|it's) [^,]+)$", Options);
+
         private static readonly Regex Condition2 = new Regex(@"^(?<rest>.+) if (?<condition>[^,]+)$", Options);
         private static readonly Regex Unless = new Regex(@"^(?<rest>.+) unless (?<who>its controller|that creature's controller|that player|target opponent|they|you) pays? (?<cost>[^,]+)$", Options);
         private static readonly Regex UnlessOther = new Regex(@"^(?<rest>.+) unless you (?<cost>(?:sacrifice|discard|return|exile|tap) [^,]+)$", Options);
@@ -367,18 +369,23 @@ namespace Commander.Core.Cards
 
             match = Condition1.Match(text);
             if (!match.Success) match = Condition2.Match(text);
-            if (match.Success && Try(() =>
+            // "Destroy target creature if its power is ..." asks about the target, which has to be read first.
+            var aboutTarget = AsksAboutTarget.Match(text);
+            if (match.Success && !aboutTarget.Success && Try(() =>
             {
                 var condition = ParseCondition(match.Groups["condition"].Value);
                 var rest = condition == null ? null : ParseClause(match.Groups["rest"].Value);
                 return rest == null ? null : new Conditional(condition, rest);
             }) is Effect conditional) return conditional;
             // "Counter target spell if it's blue": the condition is about what comes before it.
-            match = Condition2.Match(text);
+            match = aboutTarget.Success ? aboutTarget : Condition2.Match(text);
             if (match.Success && match.Groups["condition"].Value.StartsWith("it", StringComparison.OrdinalIgnoreCase) && Try(() =>
             {
                 _scope.Mention(null);
+                var targets = _scope.Targets.Count;
                 var rest = ParseClause(match.Groups["rest"].Value);
+                // The target itself, and not what was returned or created, because the question comes first.
+                if (aboutTarget.Success && _scope.Targets.Count == targets + 1) _scope.Mention(CardSet.Target(targets));
                 var condition = rest == null || _scope.It == null ? null : ParseCondition(match.Groups["condition"].Value);
                 return condition == null ? null : new Conditional(condition, rest);
             }) is Effect about) return about;

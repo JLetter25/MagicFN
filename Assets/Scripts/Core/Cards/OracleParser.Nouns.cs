@@ -746,6 +746,8 @@ namespace Commander.Core.Cards
         private Condition ParseCondition(string text)
         {
             text = text.Trim();
+            // The first half of "if it's a creature or if ...".
+            if (text.EndsWith(" or", StringComparison.OrdinalIgnoreCase)) return null;
             if (TooFew.IsMatch(text)) return ParseTailCondition(text);
             if (ParseKnownCondition(text) is Condition known) return known;
             return ParseFamilyCondition(text);

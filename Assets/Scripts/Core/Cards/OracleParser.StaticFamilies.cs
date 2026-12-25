@@ -53,7 +53,7 @@ namespace Commander.Core.Cards
         /// <summary>"Sliver spells you cast have cascade": the permanent does it whenever such a spell is cast.</summary>
         private bool TryGrantedCastTrigger(string line)
         {
-            var match = Regex.Match(line, @"^(?:(?<first>The first )|Each )?(?<what>.*?spells?) you cast(?<from> from [^.]+?)?(?<of> with [^.]+?)?(?<each> each turn)? (?:have|has) (?<keyword>cascade|storm)\.$", Options);
+            var match = Regex.Match(line, @"^(?:(?<first>The first )|Each )?(?<what>.*?spells?) you cast(?<from> from [^.]+?)?(?<of> with [^.]+?)?(?<each> each turn)?(?<treasure> that mana from a Treasure was spent to cast)? (?:have|has) (?<keyword>cascade|storm)\.$", Options);
             if (!match.Success || match.Groups["first"].Success != match.Groups["each"].Success) return false;
             var spells = ParseSpells(match.Groups["what"].Value + match.Groups["of"].Value);
             var isFrom = match.Groups["from"].Success ? ParseCastFrom(match.Groups["from"].Value) : null;
@@ -62,6 +62,7 @@ namespace Commander.Core.Cards
             var filter = spells.Value.Filter;
             var when = new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, filter ?? new CardFilter("spells")) { Player = Side.You, IsFirstOfItsKind = isFirst };
             if (isFrom != null) when.Fits = (e, _) => e.Item?.CastFrom != null && isFrom(e.Item.CastFrom.Value);
+            if (match.Groups["treasure"].Success) when.Fits = (e, _) => e.Item?.TreasureMana > 0 && (isFrom == null || (e.Item.CastFrom is ZoneType zone && isFrom(zone)));
             Effect effect = match.Groups["keyword"].Value.Equals("cascade", StringComparison.OrdinalIgnoreCase)
                 ? new DigForSpell(Amount.ManaValueOf(CardSet.TriggerCard).Plus(-1), isDiscover: false)
                 : (Effect)new CopyOnStack(StackTargets.OfTrigger, SpellsBefore) { MayChooseTargets = true };

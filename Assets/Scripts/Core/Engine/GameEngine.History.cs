@@ -117,6 +117,15 @@ namespace Commander.Core.Engine
             State.Touch();
         }
 
+        void IGameEffects.RedirectAttack(int cardId, GameTarget target)
+        {
+            var attack = State.Combat?.Attackers.FirstOrDefault(a => a.CardId == cardId);
+            if (attack == null || !(ActionRules.GetDefendingPlayer(State, target) is int defender) || defender == State.GetCard(cardId).ControllerId) return;
+            State.Combat.Redirect(attack, target, defender, State.Step <= TurnStep.DeclareAttackers);
+            State.Touch();
+            WriteLog($"{State.GetCard(cardId).Name} now attacks {(target.CardId is int id ? State.GetCard(id).Name : State.GetPlayer(defender).Name)}.");
+        }
+
         // It is blocking, but it never "blocked", so only what is about the attacker triggers (509.3a, 509.3c, 509.3d).
         void IGameEffects.PutIntoBlock(int cardId, int attackerId)
         {

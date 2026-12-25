@@ -53,7 +53,7 @@ namespace Commander.Core.Effects
             c.Game.ReportSearch(who.PlayerId);
         }
 
-        private static List<CardInstance> ExileUntil(EffectContext c, PlayerState player, Func<CardInstance, bool> isIt)
+        internal static List<CardInstance> ExileUntil(EffectContext c, PlayerState player, Func<CardInstance, bool> isIt)
         {
             var exiled = new List<CardInstance>();
             foreach (var card in player.Library.ToList())
@@ -65,7 +65,7 @@ namespace Commander.Core.Effects
             return exiled.Where(o => o.Zone == ZoneType.Exile).ToList();
         }
 
-        private static void PutOnBottomAtRandom(EffectContext c, IEnumerable<CardInstance> cards)
+        internal static void PutOnBottomAtRandom(EffectContext c, IEnumerable<CardInstance> cards)
         {
             var ids = Ids(cards);
             c.State.Random.Shuffle(ids);
@@ -745,7 +745,7 @@ namespace Commander.Core.Effects
             var ask = Pick(c, c.Controller, "discard a card.", c.Controller.Hand, "Discard {0}");
             yield return ask;
             var card = c.State.GetCard(ask.CardId.Value);
-            c.Game.Discard(c.ControllerId, new[] { card.InstanceId });
+            foreach (var request in c.Game.DiscardByEffect(c.ControllerId, new[] { card.InstanceId })) yield return request;
             if (!c.Remember(c.Source).Counters.TryGetValue("chorus", out var n) || n < 4) yield break;
             foreach (var request in new CastNow(These(new[] { card })).Run(c)) yield return request;
         }

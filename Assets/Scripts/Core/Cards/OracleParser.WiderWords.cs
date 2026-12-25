@@ -404,6 +404,9 @@ namespace Commander.Core.Cards
                     {
                         _scope.ThatPlayer = PlayerSet.Deciding;
                         part = Wording.Capitalize(Regex.Replace(part, "^they ", "that player ", Options));
+                        // "They exile the top four cards of their library and ~ deals damage equal to the total mana value of those exiled cards": the one after the other.
+                        var both = Regex.Match(part, "^(?<one>.+?) and (?<two>~ deals .+)$", Options);
+                        if (both.Success) return ParseEffect($"{both.Groups["one"].Value}. {both.Groups["two"].Value.Replace("those exiled cards", "those cards")}.");
                         return ParseSentence(part) ?? ParseEffect(part.TrimEnd('.') + ".") ?? (part.StartsWith("You ") ? ParseSentence(Wording.Capitalize(part.Substring("You ".Length))) : null);
                     }
                     var (left, right) = (what.Substring(0, or.Index), what.Substring(or.Index + or.Length));

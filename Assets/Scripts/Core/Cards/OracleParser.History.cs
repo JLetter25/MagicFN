@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Commander.Core.Effects;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Cards
@@ -156,6 +157,12 @@ namespace Commander.Core.Cards
         private static readonly Regex AboutIt = new Regex(@"^(?<what>it|~|that (?:creature|card|permanent|spell|token|land|artifact)|he|she)(?:'s| is| was) (?<not>not |n't )?(?:an? )?(?<noun>.+)$", Options);
         private static readonly Regex StatOfIt = new Regex(@"^(?<what>its|~'s|that (?:creature|card|permanent|spell)'s) (?<stat>power|toughness|mana value) (?:is|was) (?<n>\d+|\w+)(?<limit> or greater| or less|)$", Options);
 
+        /// <summary>
+        /// What "that spell" means. After "whenever you cast a spell, put a counter on target land" it is still the one that was cast, unless
+        /// another spell was targeted since.
+        /// </summary>
+        private CardSet ThatSpell => !_scope.IsAboutCastSpell || _scope.Targets.Where((t, i) => t.Zone == ZoneType.Stack && _scope.That?.Text == CardSet.Target(i).Text).Any() ? _scope.That : CardSet.TriggerCard;
+
         /// <summary>Questions about a card that was mentioned, which look at how it was if it has moved on.</summary>
         private Condition ParseConditionAboutIt(string text)
         {
@@ -163,7 +170,7 @@ namespace Commander.Core.Cards
             CardSet Find(string what)
             {
                 what = what.ToLowerInvariant();
-                return what[0] == '~' ? _scope.This : what.StartsWith("that", StringComparison.Ordinal) ? _scope.That : _scope.It;
+                return what[0] == '~' ? _scope.This : what == "that spell" || what == "that spell's" ? ThatSpell : what.StartsWith("that", StringComparison.Ordinal) ? _scope.That : _scope.It;
             }
 
             var match = StatOfIt.Match(text);

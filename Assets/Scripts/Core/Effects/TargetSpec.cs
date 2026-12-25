@@ -64,6 +64,9 @@ namespace Commander.Core.Effects
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
 
+        /// <summary>For "This ability still resolves if its target becomes illegal."</summary>
+        internal bool MayBecomeIllegal { get; set; }
+
         /// <summary>For "for each player, target creature that player controls": it is only left out when there is none.</summary>
         internal bool IsNeededIfPossible { get; set; }
 
@@ -109,8 +112,11 @@ namespace Commander.Core.Effects
         /// <summary>For "with total power 10 or less".</summary>
         internal TargetTotal Total { get; set; }
 
+        /// <summary>For "target artifact card in that player's graveyard": what the targets before it say about this one. Null for nothing.</summary>
+        internal Func<GameTarget, IReadOnlyList<GameTarget>, GameState, bool> FitsAfter { get; set; }
+
         /// <summary>Whether this target goes together with the ones that were chosen before it.</summary>
-        internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, EffectContext context) => GoesWith(target, before, context.State) && (Total == null || Total.Allows(target, before, context));
+        internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, EffectContext context) => GoesWith(target, before, context.State) && FitsAfter?.Invoke(target, before.ToList(), context.State) != false && (Total == null || Total.Allows(target, before, context));
 
         private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
@@ -159,13 +165,15 @@ namespace Commander.Core.Effects
             if (target.AbilityId is int abilityId)
             {
                 var item = state.Stack.FirstOrDefault(i => i.Id == abilityId && i.Kind == StackItemKind.Ability);
-                return item != null && spec.Abilities?.Invoke(item, context) == true ? null : $"That is not {spec.Text}.";
+                if (item == null || spec.Abilities?.Invoke(item, context) != true) return $"That is not {spec.Text}.";
+                return context.CanPayWithTarget?.Invoke(target) == false ? $"You cannot pay the mana to target {item.Name}." : null;
             }
 
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Exile && spec.AlsoSuspended != null) return card.IsSuspended && spec.AlsoSuspended.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
+            if (card.Zone == ZoneType.Stack) return context.CanPayWithTarget?.Invoke(target) == false ? $"You cannot pay the mana to target {card.Name}." : null;
             return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context) ?? GetPriceError(card, context) : null;
         }
 
@@ -175,11 +183,14 @@ namespace Commander.Core.Effects
 
         private static string GetPriceError(CardInstance card, EffectContext context) =>
             context.IsAnnouncing && !context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? $"You cannot pay the life to target {card.Name}."
-                : context.CanPayWithTarget?.Invoke(card) == false ? $"You cannot pay the mana to target {card.Name}." : null;
+                : context.CanPayWithTarget?.Invoke(GameTarget.Card(card.InstanceId)) == false ? $"You cannot pay the mana to target {card.Name}." : null;
 
         /// <summary>Hexproof does not count for this creature or, without one, for opponents themselves.</summary>
         private static bool IgnoresHexproof(EffectContext context, CardInstance card) => context.State.FindRules(RuleType.IgnoresHexproof).Any(r =>
             (r.Ability.Rule.Player == Side.Any || r.ControllerId == context.ControllerId) && (card == null ? r.Ability.Rule.AlsoPlayers : r.Fits(r.Ability.Rule.Cards, card)));
+
+        /// <summary>Whether a spell chooses its targets, and not an ability.</summary>
+        private static bool IsBySpell(EffectContext context) => context.Item == null ? context.IsAnnouncing : context.Item.Kind == StackItemKind.Spell;
 
         /// <summary>Hexproof, shroud and protection.</summary>
         private static string GetProtectionError(CardInstance card, EffectContext context)
@@ -189,10 +200,11 @@ namespace Commander.Core.Effects
             if (card.ControllerId != context.ControllerId && !IgnoresHexproof(context, card))
             {
                 if (card.HasKeyword(Keyword.Hexproof)) return $"{card.Name} has hexproof.";
+                if (card.HasKeyword(Keyword.HexproofFrom + Keyword.Abilities) && !IsBySpell(context)) return $"{card.Name} has hexproof from abilities.";
                 if (card.HasQualityKeyword(Keyword.HexproofFrom, source)) return $"{card.Name} has hexproof from {source.Name}.";
             }
             var ban = context.State.FindRules(RuleType.CannotBeTargeted).FirstOrDefault(r => RuleChange.IsAbout(r.Ability.Rule.Player, r.ControllerId, context.ControllerId) && r.Fits(r.Ability.Rule.Cards, card) && r.Fits(r.Ability.Rule.OtherCards, source) &&
-                (!r.Ability.Rule.OnlyBySpells || (context.Item?.Kind == StackItemKind.Spell || (context.Item == null && context.IsAnnouncing))));
+                (!r.Ability.Rule.OnlyBySpells || IsBySpell(context)));
             if (ban.Source != null) return $"{card.Name} can't be the target of {source.Name}.";
             return card.IsProtectedFrom(source) ? $"{card.Name} has protection from {source.Name}." : null;
         }

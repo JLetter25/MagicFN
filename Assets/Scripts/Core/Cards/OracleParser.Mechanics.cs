@@ -149,8 +149,8 @@ namespace Commander.Core.Cards
             switch (match.Groups["name"].Value.ToLowerInvariant())
             {
                 case "escalate":
-                    if (!_isSpell || !isOnlyMana) return false;
-                    _escalate = cost.Mana;
+                    if (!_isSpell || (cost.Mana != null && !isOnlyMana)) return false;
+                    (_escalate, _escalateCost) = (cost.Mana, isOnlyMana ? null : cost);
                     return true;
 
                 case "ninjutsu":
@@ -223,6 +223,7 @@ namespace Commander.Core.Cards
 
         /// <summary>Set by "Escalate {G}", which comes before the modes.</summary>
         private ManaCost _escalate;
+        private Cost _escalateCost;
 
         private static bool WithoutManaIsEmpty(Cost cost) => cost.Mana != null && cost.Text == cost.Mana.Text;
 
@@ -259,7 +260,8 @@ namespace Commander.Core.Cards
         {
             var gift = Gift.Match(oracleText);
             if (!gift.Success || !(typeLine.Contains("Instant") || typeLine.Contains("Sorcery"))) return null;
-            var text = Gift.Replace(oracleText, "").Trim();
+            // "If the gift was promised, do this, and until your next turn, do that": both parts need the promise.
+            var text = Regex.Replace(Gift.Replace(oracleText, "").Trim(), @"(If the gift was promised, )([^.]+), and (until your next turn, )", "$1$2. $1$3", Options);
             string Rewrite(bool isPromised) => string.Join("\n", text.Split('\n').Select(line =>
             {
                 while (Promised.Match(line) is Match match && match.Success)
@@ -352,7 +354,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseMechanicCondition(string text)
         {
-            var match = Regex.Match(text, "^(?<who>you're|you are|an opponent is|that player is|you aren't|there is no|no one is|the monarch isn't you)(?: the)?(?: monarch)?$", Options);
+            var match = Regex.Match(text, "^(?<who>you're|you are|an opponent is|that player is|you aren't|you're not|there is no|no one is|the monarch isn't you)(?: the)?(?: monarch)?$", Options);
             if (match.Success && text.Contains("monarch"))
             {
                 switch (match.Groups["who"].Value.ToLowerInvariant())
@@ -360,6 +362,7 @@ namespace Commander.Core.Cards
                     case "you're":
                     case "you are": return new Condition(text, c => c.State.MonarchId == c.ControllerId);
                     case "an opponent is": return new Condition(text, c => c.State.MonarchId != null && c.State.MonarchId != c.ControllerId);
+                    case "you're not":
                     case "you aren't": return new Condition(text, c => c.State.MonarchId != c.ControllerId);
                     case "there is no":
                     case "no one is": return new Condition(text, c => c.State.MonarchId == null);

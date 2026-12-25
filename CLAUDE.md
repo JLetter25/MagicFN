@@ -176,6 +176,7 @@ cards that need something of their own.
 | Cast from somewhere else than the hand, "then those creatures fight each other", detain, reinforce, one die more, protection that keeps Auras, "becomes unattached", mana for X counters, one creature per blocker | Done, in `ThirdSharedWordsTests`, read by `OracleParser.SharedWords.cs`. `CardBehavior.KeepsAttached`, `TriggerType.BecomesUnattached` and `RuleType.RollsOneMore` are the new parts. |
 | Keywords that a card gives to other spells and cards (prowl, evoke, replicate, emerge, warp, ninjutsu, foretell, miracle, mayhem, encore), the final chapter of a Saga, exceptions of copies, renown, flanking | Done, in `MiddleWordsTests`. `OracleParser.MiddleWords.cs` and `OracleParser.MiddleSentences.cs` read them. `RuleType.SpellsHaveAbilities` and `CastingOption.Given` give ways to cast, and `GivenAbilities.Of` abilities to cards elsewhere. |
 | Wordings that only seldom played cards have: clash, forage, learn, teamwork, bloodthirst, cards revealed from an opening hand, the end of a combat phase, costs for each target, and what a card remembers | Done, in `SeldomWordsTests`, read by `OracleParser.Seldom*.cs`. These rules are only used for a line that nothing else explains (`_isSeldom`): the text is read once without them, and then again with them for the lines that were missed. So they cannot change a card that already works. |
+| Exchanged control and texts, costs that reveal, unattach or have two parts, taxes on blocks, "act once more" for planeswalkers, blocks that somebody else chooses, attacks that are turned around, lands with mayhem | Done, in `LastStaplesTests`, `LastTextsTests` and `LastScenesTests`. `OracleParser.LastStaples.cs`, `OracleParser.LastWords.cs` and `OracleParser.LastTexts.cs` read them. `CardInstance.ExchangeText` exchanges two texts. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -185,14 +186,14 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,986 | 11 | 3 |
-| First 3,500 | 2,531 | 3,406 | 74 | 20 |
-| First 7,000 | not measured | 6,414 | 447 | 139 |
-| First 10,500 | not measured | 9,375 | 850 | 275 |
+| First 2,000 | 1,678 | 2,000 | 0 | 0 |
+| First 3,500 | 2,531 | 3,499 | 1 | 0 |
+| First 7,000 | not measured | 6,511 | 372 | 117 |
+| First 10,500 | not measured | 9,477 | 771 | 252 |
 
-What each of the last 2,462 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
-in random games. That and the tests found about seventy errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
-cards. What is left are mostly cards with a wording of their own. Champion, for example, would help two of them.
+What each of the last 2,564 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+in random games. That and the tests found about eighty-five errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
+cards. Of the first 3,500 only Karn, the Great Creator is left, which needs cards from outside the game. The rest are mostly cards with a wording of their own.
 
 ### How the card table (PR 3) fits step 4
 
@@ -203,7 +204,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 71 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 73 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -231,11 +232,11 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   one), 61 (the main menu) and 62 (113 more cards, with passages that are read as a whole). `Protocol.Version` is still 8. There was no 0.9.1 on the Releases page.
 - Version 0.11.0 has pull request 64 (`Protocol.Version` is still 8): 36 more cards with wordings that less played cards share, among them all of two decks that are really played.
 - Version 0.12.0 has pull requests 66, the lobby with the rules of the match and the brackets, and 67, 53 more cards. `Protocol.Version` is 9. The lobby was looked at in Unity at 1080p and 1440p with scripted clicks.
-- After 0.12.0 comes a pull request for the rules that `RULES.md` listed as missing or shortened (`RulesGapTests`, `OracleParser.RulesGaps.cs`). `Protocol.Version` is 10, because a guest is asked new questions.
-- Also after 0.12.0: 177 more cards, most of them ranked 3,501 to 7,000 (`MiddleWordsTests`). They were not looked at in Unity.
-- Then comes a pull request with 283 more cards, nearly all of them between places 7,001 and 10,500 (`OracleParser.Seldom*.cs`, `SeldomWordsTests`). `Protocol.Version` stays.
-- Then comes a pull request that compares finished cards with their official rulings (`RulingTests` and five more classes, named at the end of `RULES.md`) and lets a player control another
-  player's turn. Small changes for that in `GameTable.Help.cs`, `.Combat.cs`, `.Interface.cs` and `.Views.cs` were not compiled in Unity.
+- Version 0.13.0 has pull requests 69 to 73. `Protocol.Version` is 10, because a guest is asked new questions. All tests passed in Unity, and it was not played by hand. They are 69 (the rules
+  that `RULES.md` listed as missing or shortened: `RulesGapTests`, `OracleParser.RulesGaps.cs`), 70 (177 more cards, most of them ranked 3,501 to 7,000: `MiddleWordsTests`),
+  71 (283 more cards, nearly all of them between places 7,001 and 10,500: `OracleParser.Seldom*.cs`, `SeldomWordsTests`), 72 (finished cards compared with their official rulings: `RulingTests`
+  and five more classes, named at the end of `RULES.md`; and a player can control another player's turn, which nobody has looked at on the screen yet), and 73 (102 more cards, all but one
+  that were left of the 3,500 most played: `OracleParser.Last*.cs`, `LastStaplesTests`, `LastTextsTests`, `LastScenesTests`).
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
@@ -280,7 +281,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 3,150 cards and `RealTwoFacedCards.cs` that of about 140 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 3,400 cards and `RealTwoFacedCards.cs` that of about 140 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

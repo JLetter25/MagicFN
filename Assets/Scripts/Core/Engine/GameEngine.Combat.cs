@@ -29,17 +29,32 @@ namespace Commander.Core.Engine
             _tapping = null;
             // The attackers are tapped before the cost is paid, so they cannot be tapped for it.
             var tax = ActionRules.GetAttackTax(State, action.Attacks);
-            if (tax > 0) StartProcess(player, PayToAttack(player, action, tax, attackers));
+            if (tax != null) StartProcess(player, PayToAttack(player, action, tax, attackers));
             else AnnounceAttack(player, action, attackers);
         }
 
-        private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, int tax, List<AttackingCreature> attackers)
+        private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, ManaCost tax, List<AttackingCreature> attackers)
         {
-            var payment = ActionRules.CreateAttackPayment(State, action, tax);
+            foreach (var request in PayForCombat(player, ActionRules.CreateAttackPayment(State, action, tax), "to attack")) yield return request;
+            AnnounceAttack(player, action, attackers);
+        }
+
+        /// <summary>Pays what cards ask for attacks and blocks. For Phyrexian mana the player chooses between mana and life.</summary>
+        private IEnumerable<ChoiceRequest> PayForCombat(PlayerState player, Announcement payment, string why)
+        {
+            var choices = payment.GetPhyrexianChoices(0).ToList();
+            payment.PhyrexianPaidWithLife = choices.FirstOrDefault();
+            if (choices.Count > 1)
+            {
+                var ask = new ChoiceRequest(ChoiceType.PhyrexianPayment, player.PlayerId, $"How do you want to pay {payment.Mana.Text} {why}?", choices.Select(n =>
+                    new ChoiceOption(n == 0 ? "Pay all of it with mana" : $"Pay {n * ManaCost.LifePerPhyrexianSymbol} life for {Wording.Count(n, "symbol")}", value: n)), payment.Card.InstanceId);
+                yield return ask;
+                payment.PhyrexianPaidWithLife = ask.Value;
+            }
             foreach (var request in TapForCost(player, payment)) yield return request;
             SpendMana(player, payment.FindPayment());
-            WriteLog($"{player.Name} pays {{{tax}}} to attack.");
-            AnnounceAttack(player, action, attackers);
+            ChangeLife(player, -payment.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol);
+            WriteLog($"{player.Name} pays {payment.Mana.Text} {why}.");
         }
 
         private void AnnounceAttack(PlayerState player, DeclareAttackers action, List<AttackingCreature> attackers)
@@ -48,6 +63,7 @@ namespace Commander.Core.Engine
 
             foreach (var card in attackers.Select(a => State.GetCard(a.CardId)).Where(c => c.HasKeyword(Keyword.Decayed))) SacrificeAfterCombat(card);
 
+            player.AttackedInLastTurn.UnionWith(action.Attacks.Where(a => a.Target.PlayerId != null).Select(a => a.Target.PlayerId.Value));
             // Once for "whenever you attack", and once for each creature.
             Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId, Moment = attackers });
             foreach (var attack in attackers)
@@ -59,6 +75,57 @@ namespace Commander.Core.Engine
         private void ExecuteDeclareBlockers(PlayerState player, DeclareBlockers action)
         {
             State.Combat.DefendersToDeclare.Remove(player.PlayerId);
+            var tax = ActionRules.GetBlockTax(State, action.Blocks);
+            if (tax != null) StartProcess(player, PayToBlock(player, action, tax));
+            else AnnounceBlocks(player, action);
+        }
+
+        /// <summary>
+        /// "You choose which creatures block this combat and how those creatures block", one creature after the other. Blocks that are not
+        /// legal together have to be chosen once more, and after three tries the game leaves out what is too much.
+        /// </summary>
+        private IEnumerable<ChoiceRequest> ChooseBlocks(int chooserId, PlayerState defender)
+        {
+            string problem = null;
+            for (var tries = 0; tries < 3; tries++)
+            {
+                var blocks = new List<BlockDeclaration>();
+                foreach (var own in LegalActionGenerator.GetPossibleBlocks(State, defender.PlayerId).GroupBy(b => b.BlockerId).ToList())
+                {
+                    var (blocker, left) = (State.GetCard(own.Key), own.Select(b => State.GetCard(b.AttackerId)).ToList());
+                    for (var i = 0; i < ActionRules.GetMostBlocks(blocker) && left.Count > 0; i++)
+                    {
+                        var ask = ChoiceRequest.ForCards(chooserId, $"{(problem == null ? "" : problem + " Choose again. ")}Which attacker does {blocker.Name} of {defender.Name} block?", left, "Block {0}", i == 0 ? "Don't block" : "Nothing more");
+                        yield return ask;
+                        if (ask.CardId == null) break;
+                        blocks.Add(new BlockDeclaration(blocker.InstanceId, ask.CardId.Value));
+                        left.Remove(State.GetCard(ask.CardId.Value));
+                    }
+                }
+                var action = new DeclareBlockers(defender.PlayerId, blocks.ToArray());
+                problem = ActionRules.GetBlockError(State, action);
+                if (problem != null) continue;
+                foreach (var request in FinishBlocks(defender, action)) yield return request;
+                yield break;
+            }
+            foreach (var request in FinishBlocks(defender, LegalActionGenerator.GetSmallestBlock(State, defender.PlayerId))) yield return request;
+        }
+
+        private IEnumerable<ChoiceRequest> FinishBlocks(PlayerState player, DeclareBlockers action)
+        {
+            State.Combat.DefendersToDeclare.Remove(player.PlayerId);
+            if (ActionRules.GetBlockTax(State, action.Blocks) is ManaCost tax) foreach (var request in PayToBlock(player, action, tax)) yield return request;
+            else AnnounceBlocks(player, action);
+        }
+
+        private IEnumerable<ChoiceRequest> PayToBlock(PlayerState player, DeclareBlockers action, ManaCost tax)
+        {
+            foreach (var request in PayForCombat(player, ActionRules.CreateBlockPayment(State, action, tax), "to block")) yield return request;
+            AnnounceBlocks(player, action);
+        }
+
+        private void AnnounceBlocks(PlayerState player, DeclareBlockers action)
+        {
             foreach (var block in action.Blocks)
             {
                 State.Combat.Attackers.First(a => a.CardId == block.AttackerId).AddBlocker(block.BlockerId);

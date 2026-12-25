@@ -30,6 +30,12 @@ namespace Commander.Core.Cards
         /// <summary>What it is called in the log and on the table, because the rules give it no name.</summary>
         public const string Name = "Face-down creature";
 
+        /// <summary>The same for a card that is a Forest while it is face down, as with Yedora.</summary>
+        public const string LandName = "Face-down land";
+
+        /// <summary>Whether this is what a face-down card looks like. A copy of one looks like it as well.</summary>
+        public static bool Is(CardCharacteristics face) => face.Name == Name || face.Name == LandName;
+
         /// <summary>The name of the way to cast a card face down.</summary>
         public const string Option = "Face down";
         private const string Ward = "Ward {2}";
@@ -37,6 +43,7 @@ namespace Commander.Core.Cards
 #pragma warning disable UAL0010, UAL0013 // They never change.
         private static readonly CardDefinition Plain = CreateDefinition("");
         private static readonly CardDefinition Warded = CreateDefinition(Ward);
+        private static readonly CardDefinition Forest = new CardDefinition { Id = "face-down-land", OracleId = "face-down-land", Name = LandName, Layout = "normal", TypeLine = "Land — Forest", OracleText = "({T}: Add {G}.)" };
 #pragma warning restore UAL0010, UAL0013
 
         private static CardDefinition CreateDefinition(string text) => new CardDefinition
@@ -45,7 +52,16 @@ namespace Commander.Core.Cards
         };
 
         /// <summary>What others may know of such a card. It is the same for all of them, so that not even a number tells which card it is.</summary>
-        public static CardDefinition GetPublicDefinition(bool hasWard) => hasWard ? Warded : Plain;
+        public static CardDefinition GetPublicDefinition(CardCharacteristics face) => face.Name == LandName ? Forest : face.OracleText.Length > 0 ? Warded : Plain;
+
+        /// <summary>It has only this one ability, but with morph it can still be turned face up (708.7).</summary>
+        internal static CardBehavior CreateForest(CardCharacteristics front)
+        {
+            var behavior = Create(front, false);
+            behavior.CastingOptions.Clear();
+            behavior.ManaOptions.Add(new ManaOption(ManaType.G));
+            return behavior;
+        }
 
         /// <param name="front">The card itself.</param>
         /// <param name="hasWard">For disguise and cloak.</param>

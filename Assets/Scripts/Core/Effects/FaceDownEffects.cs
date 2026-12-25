@@ -39,12 +39,14 @@ namespace Commander.Core.Effects
             {
                 if (IsFromHand)
                 {
-                    if (player.Hand.Count == 0) continue;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which card from your hand do you put onto the battlefield face down?", player.Hand.ToList(), "Put {0} face down");
-                    yield return ask;
-                    context.Game.Write($"{player.Name} puts a card from their hand onto the battlefield face down.");
-                    foreach (var request in context.Game.PutFaceDown(ask.CardId.Value, player.PlayerId, IsCloak)) yield return request;
-                    made.Add(ask.CardId.Value);
+                    for (var i = 0; i < count && player.Hand.Count > 0; i++)
+                    {
+                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which card from your hand do you put onto the battlefield face down?", player.Hand.ToList(), "Put {0} face down");
+                        yield return ask;
+                        context.Game.Write($"{player.Name} puts a card from their hand onto the battlefield face down.");
+                        foreach (var request in context.Game.PutFaceDown(ask.CardId.Value, player.PlayerId, IsCloak)) yield return request;
+                        made.Add(ask.CardId.Value);
+                    }
                     continue;
                 }
                 foreach (var owner in From == null ? new List<PlayerState> { player } : From.Find(context).ToList())

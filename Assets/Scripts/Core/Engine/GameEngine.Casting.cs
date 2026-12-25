@@ -16,9 +16,17 @@ namespace Commander.Core.Engine
             var card = State.GetCard(action.CardId);
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
-            if (card.Zone != ZoneType.Hand) UsePermission(ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands));
+            var permission = card.Zone == ZoneType.Hand ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
+            if (permission != null) UsePermission(permission);
             foreach (var request in EnterBattlefield(card, player.PlayerId, false, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
+            if (permission?.Gift != null && card.Zone == ZoneType.Battlefield) GiveAfterPlaying(card, permission.Gift, player.PlayerId);
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = from });
+        }
+
+        /// <summary>For "If you do, it gains ...". It is about this permanent only for as long as it stays there.</summary>
+        private void GiveAfterPlaying(CardInstance card, ManaGift gift, int playerId)
+        {
+            if (gift.Change != null) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, gift.Change, gift.IsOnlyThisTurn ? Duration.EndOfTurn : Duration.Permanent, playerId));
         }
 
         private IEnumerable<ChoiceRequest> UseManaAbility(PlayerState player, CardInstance card, ManaOption option)
@@ -179,12 +187,13 @@ namespace Commander.Core.Engine
             var item = PutOnStack(spell, StackItemKind.Spell);
             item.Payment = payment.Where(u => !u.IsHelp).ToList();
             item.ManaSpent = item.Payment.Select(u => u.Type).ToList();
+            item.Noted = card.Face.Behavior.NotedAsCast?.Evaluate(new EffectContext(State, card, player.PlayerId)) ?? 0;
             // Known at once, for "When you cast ~, ... where X is the amount of mana spent to cast it" and for what it is worth as it enters.
             card.ManaSpent = item.ManaSpent;
             card.Convokers = item.Convokers = _convoked.ToList();
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
             card.ArtifactMana = item.ArtifactMana = payment.Count(u => u.IsFromArtifact);
-            item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
+            item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Append(spell.Permission?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
             item.WasSorceryTime = isSorceryTime;
             item.CommanderTaxPaid = spell.Tax;
@@ -251,8 +260,10 @@ namespace Commander.Core.Engine
             if (ability.IsSpecialAction)
             {
                 if (ability.IsOncePerTurn) ActionRules.UseUp(card, ability);
-                PayCosts(announcement);
-                foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
+                // The item never gets onto the stack, but it knows what was paid, such as the creature that Food Chain exiled.
+                var direct = CreateItem(announcement, StackItemKind.Ability);
+                PayCosts(announcement, direct);
+                foreach (var request in _effects.Resolve(direct, this)) yield return request;
                 if (ability.IsCompanionMove) WriteLog($"{player.Name} puts their companion {card.Name} into their hand.");
                 // Nobody else may learn which card was foretold.
                 if (card.Zone == ZoneType.Battlefield && !ability.IsByRules) WriteLog($"{player.Name} uses {card.Name}.");
@@ -327,7 +338,7 @@ namespace Commander.Core.Engine
             {
                 var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
-                if (a.Modes.Count >= a.Ability.MinimumModes) options.Add(new ChoiceOption("No more modes", value: -1));
+                if (a.Modes.Count >= a.Ability.MinimumModes || (a.Modes.Count == 0 && a.Ability.MayChooseNoMode)) options.Add(new ChoiceOption("No more modes", value: -1));
                 var number = a.Ability.MinimumModes > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.MinimumModes})" : "";
                 var ask = Request(ChoiceType.Mode, $"choose what it does{number}.", options);
                 yield return ask;
@@ -339,6 +350,7 @@ namespace Commander.Core.Engine
             }
             if (a.Ability != null && a.Modes.Count < a.Ability.MinimumModes) yield break;
             a.Modes.Sort(); // They happen in the order in which they are printed.
+            a.Costs = a.Costs.Concat(a.GetEscalateCosts(a.Modes.Count)).ToList();
 
             if (x != null)
             {
@@ -555,6 +567,7 @@ namespace Commander.Core.Engine
                 case CostKind.ReturnToHand: return "Return";
                 case CostKind.Untap: return "Untap";
                 case CostKind.Blight: return "Blight";
+                case CostKind.Reveal: return "Reveal";
                 default: return "Exile";
             }
         }
@@ -648,6 +661,7 @@ namespace Commander.Core.Engine
                 if (cost.TapsSource) SetTapped(a.Card, true);
                 if (cost.UntapsSource) SetTapped(a.Card, false);
                 if (cost.ExertsSource) a.Card.SkipsNextUntap = true;
+                if (cost.UnattachesSource) ((IGameEffects)this).Unattach(a.Card.InstanceId);
                 if (cost.IsLoyalty) ChangeCounters(a.Card, CounterType.Loyalty, cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value);
                 if (cost.RemovesCounterType != null) ChangeCounters(a.Card, cost.RemovesCounterType, cost.RemovesCounterX ? -a.X : -cost.RemovesCounterCount);
                 if (cost.AddsCounterType != null) ((IGameEffects)this).AddCounters(a.Card.InstanceId, cost.AddsCounterType, cost.AddsCounterCount);
@@ -669,6 +683,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{a.Player.Name} exiles {string.Join(", ", exiled.Select(c => c.Name))}.");
                 MoveTogether(exiled, ZoneType.Exile);
             }
+            foreach (var card in CardsFor(CostKind.Reveal)) WriteLog($"{a.Player.Name} reveals {card.Name}.");
             var returned = CardsFor(CostKind.ReturnToHand);
             if (a.Costs.Any(c => c.ReturnsSource)) returned.Add(a.Card);
             if (returned.Count > 0)

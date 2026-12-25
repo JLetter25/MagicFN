@@ -39,7 +39,10 @@ namespace Commander.Core.Engine
             foreach (var (card, to) in moves)
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
-                var snapshot = card.LastKnown = new CardSnapshot(card) { Attachments = card.FindAttachments().ToList() };
+                var snapshot = card.LastKnown = new CardSnapshot(card)
+                {
+                    Attachments = card.FindAttachments().ToList(), AttachedIds = State.Battlefield.Where(o => o.AttachedToId == card.InstanceId).Select(o => o.InstanceId).ToList()
+                };
                 if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host)) snapshot.Host = (host, host.ZoneChangeCount);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
@@ -354,11 +357,22 @@ namespace Commander.Core.Engine
                         copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
                         var original = State.GetCard(ask.CardId.Value);
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
-                        face = copiedFace = original.Face.With(changes, face.Name);
+                        face = copiedFace = original.FaceToCopy.With(changes, face.Name);
                         isTapped |= copy.IsTapped;
                         hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
                     }
                 }
+            }
+
+            // Whoever gets it makes the other choices.
+            if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true && State.LivingPlayers.Any(p => p.PlayerId != controllerId))
+            {
+                var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which opponent gets it.",
+                    State.TurnOrderFrom(controllerId).Where(p => p.PlayerId != controllerId).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+                yield return ask;
+                controllerId = ask.Value;
+                player = State.GetPlayer(controllerId);
+                WriteLog($"{face.Name} enters under the control of {player.Name}.");
             }
 
             if (hasOwnRules && face.Behavior.Enters?.Price is EntersPrice price)
@@ -568,6 +582,7 @@ namespace Commander.Core.Engine
                 var ends = spell.ManaGifts.Any(g => g.GivesHaste && !g.IsOnlyThisTurn) ? Duration.Permanent : Duration.EndOfTurn;
                 ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, ends, controllerId));
             }
+            foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
             foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count, entered), controllerId);
             AddCountersForEntering(card, entered);
             for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
@@ -583,6 +598,17 @@ namespace Commander.Core.Engine
                 var changesNow = card.ZoneChangeCount;
                 var itself = new CardSet(card.Name, _ => card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == changesNow ? new[] { card } : Array.Empty<CardInstance>());
                 foreach (var request in new SetUpTrigger("At the beginning of the next cleanup step, ~'s controller sacrifices it.", new TriggerCondition(TriggerType.CleanupStep), new Sacrifice(itself)).Run(enterContext)) yield return request;
+            }
+            if (rule?.ExchangesText == true)
+            {
+                var others = State.Battlefield.Where(o => o != card && o.IsCreature && !o.IsFaceDown).ToList();
+                var ask = ChoiceRequest.ForCards(controllerId, $"{card.Name}: exchange text boxes with which creature? Each of them then does what is written on the other.", others, "Exchange with {0}", "Exchange nothing");
+                if (others.Count > 0) yield return ask;
+                if (others.Count > 0 && ask.CardId is int otherId)
+                {
+                    card.ExchangeText(State.GetCard(otherId));
+                    WriteLog($"{card.Name} and {State.GetCard(otherId).Name} exchange text boxes.");
+                }
             }
             ReportMissingRules(card);
             // It enters attacking, so it does already when something looks at it as it enters.
@@ -637,6 +663,11 @@ namespace Commander.Core.Engine
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
                 var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
                 if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, CountOnEntering(card, active.Ability.Replacement.CounterType, count, together), card.ControllerId);
+                // "... and as a Mutant in addition to its other types."
+                if (active.Ability.Replacement.AddsTypes is IReadOnlyList<string> types)
+                {
+                    ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = types }, Duration.Permanent, active.ControllerId));
+                }
             }
             foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null && r.AmountFor == null).ToList())
             {

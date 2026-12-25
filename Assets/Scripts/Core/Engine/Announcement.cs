@@ -40,11 +40,13 @@ namespace Commander.Core.Engine
                 FaceIndex = faceIndex,
                 Option = option,
                 Permission = permission,
-                Costs = new[] { behavior.AdditionalCost, option?.Extra, permission?.Extra }.Where(c => c != null).ToList(),
+                Costs = new[] { behavior.AdditionalCost, option?.Extra, permission?.Extra }.SelectMany(WithAlso).ToList(),
                 Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId),
                 TapsForMana = tapsForMana
             };
             spell.Context.IsAnnouncing = true;
+            spell.Context.AnnouncedOption = () => spell.Option?.Name;
+            spell.Context.AnnouncedTimes = () => spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             var mana = permission?.InsteadOfMana ?? option?.InsteadOfMana ?? face.ManaCost;
             if (option?.IsWithoutMana == true || permission?.IsFree == true) mana = ManaCost.Parse("{0}");
             if (permission?.PaysLifeInstead == true && face.ManaCost != null)
@@ -63,7 +65,7 @@ namespace Commander.Core.Engine
         {
             var used = new Announcement(state, player, card, ability)
             {
-                Costs = new[] { ability.Cost },
+                Costs = WithAlso(ability.Cost).ToList(),
                 Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}"),
                 TapsForMana = tapsForMana
             };
@@ -96,11 +98,17 @@ namespace Commander.Core.Engine
             return used;
         }
 
+        /// <summary>The cost and all that has to be paid with it.</summary>
+        private static IEnumerable<Cost> WithAlso(Cost cost)
+        {
+            for (; cost != null; cost = cost.Also) yield return cost;
+        }
+
         /// <summary>For a cost that a player may pay while something resolves.</summary>
         public static Announcement ForPayment(GameState state, PlayerState player, CardInstance source, Cost cost, bool tapsForMana = false) =>
             new Announcement(state, player, source, null)
             {
-                Costs = new[] { cost },
+                Costs = WithAlso(cost).ToList(),
                 Mana = cost.Mana ?? ManaCost.Parse("{0}"),
                 IsOnlyPayment = true,
                 TapsForMana = tapsForMana
@@ -196,9 +204,14 @@ namespace Commander.Core.Engine
             return mana;
         }
 
-        /// <summary>Whether the mana for the spell with these modes is there.</summary>
+        /// <summary>For escalate with another cost than mana: once for each mode after the first.</summary>
+        internal IEnumerable<Cost> GetEscalateCosts(int modes) => Enumerable.Repeat(Ability?.EscalateCost, Ability?.EscalateCost == null ? 0 : Math.Max(0, modes - 1));
+
+        /// <summary>Whether the mana for the spell with these modes is there, and what else they cost.</summary>
         public bool CanPayFor(IReadOnlyList<int> modes)
         {
+            // Each mode after the first takes another card, so there have to be enough of them.
+            if (Ability?.EscalateCost is Cost each && CostKinds.Any(k => each.GetCount(k, 0) > 0 && GetCostOptions(each, k).Count() < each.GetCount(k, 0) * (modes.Count - 1))) return false;
             if (Ability == null || Mana == null || (Ability.Escalate == null && Ability.Modes.All(m => m.Cost == null))) return true;
             var before = Modes;
             Modes = modes.ToList();
@@ -361,6 +374,7 @@ namespace Commander.Core.Engine
             {
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
+                if (cost.UnattachesSource && Card.AttachedToId == null) return $"{Card.Name} is not attached to anything.";
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
@@ -376,7 +390,7 @@ namespace Commander.Core.Engine
                 foreach (var kind in CostKinds)
                 {
                     var count = cost.GetCount(kind, 0);
-                    if (count > 0 && GetCostOptions(cost, kind).Count() < count) return DescribeMissing(kind);
+                    if (count > 0 && CountCostOptions(cost, kind) < count) return DescribeMissing(kind);
                 }
                 if (cost.TapPower > 0 && FindCrew().Sum(GetCrewPower) < cost.TapPower) return "Your untapped creatures do not have enough power.";
                 if (cost.Craft != null && !cost.Craft.CanComplete(Array.Empty<CardInstance>(), FindCraftMaterials().ToList(), Context)) return $"You do not have {cost.Craft.Text} to exile.";
@@ -387,25 +401,39 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>The kinds in the order in which players are asked about them.</summary>
-        public static readonly CostKind[] CostKinds = { CostKind.Sacrifice, CostKind.Discard, CostKind.Exile, CostKind.ExileFromGraveyard, CostKind.Tap, CostKind.ReturnToHand, CostKind.ExilePermanent, CostKind.Untap, CostKind.Blight };
+        public static readonly CostKind[] CostKinds = { CostKind.Sacrifice, CostKind.Discard, CostKind.Exile, CostKind.ExileFromGraveyard, CostKind.Tap, CostKind.ReturnToHand, CostKind.ExilePermanent, CostKind.Untap, CostKind.Blight, CostKind.Reveal };
 
         /// <summary>What could still be picked for one part of a cost.</summary>
         public IEnumerable<CardInstance> GetCostOptions(Cost cost, CostKind kind)
         {
             bool IsFree(CardInstance card) => CostCards.All(c => c.CardId != card.InstanceId);
+            // Before X is chosen, any value may still fit.
+            bool HasValue(CardInstance card) => !cost.IsOfValueX || Context.IsXOpen || card.ManaValue == X;
             switch (kind)
             {
-                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) && cost.Sacrifice.Matches(c, Context));
-                case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Discard?.Matches(c, Context) != false);
+                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && !(cost.HasDifferentNames && CostCards.Any(o => State.GetCard(o.CardId).Name == c.Name)) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) && cost.Sacrifice.Matches(c, Context));
+                case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && cost.Discard?.Matches(c, Context) != false);
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
                 case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
                 case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && cost.PermanentExile.Matches(c, Context));
                 case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
                 case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
+                case CostKind.Reveal: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Reveal.Matches(c, Context));
                 default: return Player.Battlefield.Where(c => IsFree(c) && cost.Return.Matches(c, Context));
             }
         }
+
+        /// <summary>How many cards can be picked together.</summary>
+        private int CountCostOptions(Cost cost, CostKind kind)
+        {
+            var options = GetCostOptions(cost, kind);
+            return kind == CostKind.Sacrifice && cost.HasDifferentNames ? options.Select(c => c.Name).Distinct().Count() : options.Count();
+        }
+
+        /// <summary>For "sacrifice a Swamp and a Forest": a land that is both can only be one of them.</summary>
+        private bool LeavesOther(Cost cost, CardInstance card) => cost.Also?.Sacrifice == null ||
+            Player.Battlefield.Any(o => o != card && CostCards.All(c => c.CardId != o.InstanceId) && !o.HasKeyword(Keyword.CannotBeSacrificed) && cost.Also.Sacrifice.Matches(o, Context));
 
         /// <summary>The counters that were picked to pay with, one by one.</summary>
         public List<(int CardId, string Type)> CostCounters { get; } = new List<(int, string)>();
@@ -444,6 +472,7 @@ namespace Commander.Core.Engine
                 case CostKind.Untap: return "You do not have enough tapped permanents.";
                 case CostKind.ExilePermanent: return "There is nothing you could exile.";
                 case CostKind.Blight: return "You have no creature for the counters.";
+                case CostKind.Reveal: return "You do not have the card to reveal.";
                 default: return "There is nothing you could return to your hand.";
             }
         }
@@ -457,7 +486,7 @@ namespace Commander.Core.Engine
         private bool HasEnough(Cost cost, CostKind kind, int x)
         {
             var count = cost.GetCount(kind, x);
-            return count == 0 || GetCostOptions(cost, kind).Take(count).Count() == count;
+            return count == 0 || CountCostOptions(cost, kind) >= count;
         }
 
         internal int MinimumX => Ability?.MinimumX ?? Option?.MinimumX ?? 0;
@@ -496,6 +525,7 @@ namespace Commander.Core.Engine
             limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
             limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => Player.GetCounters(CounterType.Energy)));
             limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => Card.GetCounters(c.RemovesCounterType)));
+            limits.AddRange(Costs.Where(c => c.IsOfValueX).Select(c => GetCostOptions(c, c.Sacrifice == null ? CostKind.Discard : CostKind.Sacrifice).Select(o => o.ManaValue).DefaultIfEmpty(0).Max()));
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();
             var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;
             if (Mana.XCount > 0) available += FindHelpers().Select(h => h.Card).Distinct().Count();
@@ -563,6 +593,7 @@ namespace Commander.Core.Engine
                 AddTargetReduction(c => change.IfTarget.Matches(c, context) ? (change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0) : 0);
             }
             if (Face.Behavior.CostsLessForTarget != null) AddTargetReduction(c => Face.Behavior.CostsLessForTarget(c, Context));
+            if (Face.Behavior.CostsLessForStackTarget != null) AddTargetReduction((StackItem i) => Face.Behavior.CostsLessForStackTarget(i, Context));
             foreach (var change in changes.Select(s => s.Ability.CostChange).Where(c => c.IsForEachTarget)) AddReductionForEachTarget((change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0));
             var always = changes.Where(s => s.Ability.CostChange.IfTarget == null && !s.Ability.CostChange.IsForEachTarget).Select(s =>
             {
@@ -577,7 +608,16 @@ namespace Commander.Core.Engine
             foreach (var (change, times) in always.Where(c => c.Change.Less != null && c.Times > 0))
             {
                 // Generic reductions also count against commander tax and X, so they are kept apart.
-                if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
+                if (change.Times != null && change.Less.Colors.Any())
+                {
+                    // Mana of that color first, and then generic mana. (118.7c)
+                    for (var i = 0; i < times; i++)
+                    {
+                        if (mana.Text.Contains(change.Less.Text)) mana = mana.Minus(change.Less);
+                        else _extraGeneric--;
+                    }
+                }
+                else if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
                 else _extraGeneric -= change.Less.Generic * times;
             }
             if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = mana.Minus(less, false);

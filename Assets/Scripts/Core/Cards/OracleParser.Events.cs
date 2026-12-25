@@ -47,11 +47,12 @@ namespace Commander.Core.Cards
         private List<TriggerCondition> ParseEventFamily(string text)
         {
             text = Regex.Replace(text, "^~ (?=enter$|attack$|enter | attack )", "~ ", Options);
+            if (ParseTruceEvent(text) is List<TriggerCondition> truce) return truce;
             if (ParseEnchantedPlayerEvent(text) is List<TriggerCondition> cursed) return cursed;
             if (Regex.IsMatch(text, "^~ (?:enter|attack|die)$", Options)) return ParseEvent(text + "s");
             var simpler = Regex.Replace(Regex.Replace(text, "(?:another )one of your opponents", "another opponent", Options), "one of your opponents", "an opponent", Options);
             if (simpler != text) return ParseEvent(simpler);
-            return ParsePlainEvent(text) ?? ParseBroadEvent(text) ?? ParseRemainingEvent(text) ?? (_isSeldom ? ParseSeldomEvent(text) : null) ?? ParseSceneEvent(text) ?? ParseFaceUpEvent(text) ?? ParseDesignationEvent(text) ?? ParseEventSuffix(text) ?? ParseSpellSuffix(text) ?? ParseAttackEvent(text) ?? ParseCardEvent(text) ?? ParseOtherEvent(text) ?? ParseEitherEvent(text) ?? ParseMoreEvents(text) ?? ParseMiddleEvent(text);
+            return ParsePlainEvent(text) ?? ParseBroadEvent(text) ?? ParseRemainingEvent(text) ?? (_isSeldom ? ParseSeldomEvent(text) : null) ?? ParseSceneEvent(text) ?? ParseLastTextEvent(text) ?? ParseFaceUpEvent(text) ?? ParseDesignationEvent(text) ?? ParseEventSuffix(text) ?? ParseSpellSuffix(text) ?? ParseAttackEvent(text) ?? ParseCardEvent(text) ?? ParseOtherEvent(text) ?? ParseEitherEvent(text) ?? ParseMoreEvents(text) ?? ParseMiddleEvent(text);
         }
 
         private void ForgetEvent() => _scope = new Scope();
@@ -389,6 +390,7 @@ namespace Commander.Core.Cards
             _scope.Mention(new CardSet("the creatures attacking that player", c => (c.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>())
                 .Where(a => a.DefendingPlayerId == c.Trigger?.PlayerId && IsAt(a, c)).Select(a => c.State.GetCard(a.CardId)).Where(card => what == null || what.Matches(card, c))));
             _scope.Those = _scope.It;
+            if (!whom.StartsWith("one or more", StringComparison.Ordinal)) _scope.ThatMuch = CountAttackers(what, orWalkers);
             return One(new TriggerCondition(TriggerType.Attacks, TriggerSubject.Matching, new CardFilter("creatures"))
             {
                 IsOncePerMoment = true, IsOncePerPlayer = !whom.StartsWith("one or more", StringComparison.Ordinal),
@@ -396,6 +398,10 @@ namespace Commander.Core.Cards
                     IsEnough(c.State.Combat.Attackers.Where(a => a.DefendingPlayerId == attack.DefendingPlayerId && IsAt(a, c)), c)
             });
         }
+
+        /// <summary>For "that many": how many creatures attacked the same player at that moment, also when some of them are gone by now.</summary>
+        private static Amount CountAttackers(CardFilter what, bool orWalkers) => new Amount("that many", c => c.Trigger == null ? 0 : c.State.History.Count(e => e.Type == TriggerType.Attacks && e.Card != null &&
+            Equals(e.Moment, c.Trigger.Moment) && e.PlayerId == c.Trigger.PlayerId && (orWalkers || e.DoneTo != null) && what?.Matches(e.Card, c) != false));
 
         private List<TriggerCondition> ParseCreatureAttack(Match match)
         {
@@ -422,6 +428,7 @@ namespace Commander.Core.Cards
             _scope.Mention(n == 0 ? subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard
                 : new CardSet("those creatures", c => (c.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>()).Where(a => (isSeveral || whom.Length == 0 || a.DefendingPlayerId == c.Trigger?.PlayerId) && IsAt(a, c)).Select(a => c.State.GetCard(a.CardId)).Where(card => cards.Matches(card, c))));
             if (n > 0) _scope.Those = _scope.It;
+            if (n > 0 && !isSeveral && whom.Length > 0) _scope.ThatMuch = CountAttackers(cards, orWalkers);
             _scope.ThatPlayer = whom == "you" ? PlayerSet.ControllerOf(CardSet.TriggerCard) : isSeveral || (n > 0 && whom.Length == 0) ? null : PlayerSet.TriggerPlayer;
             return One(new TriggerCondition(isUnblocked ? TriggerType.IsUnblocked : TriggerType.Attacks, subject, cards)
             {

@@ -33,7 +33,7 @@ namespace Commander.Tests
             }
         }
 
-        [TestCase("Sorcery", "Flashback—Reveal three blue cards from your hand.")]
+        [TestCase("Sorcery", "Flashback—Sing three blue songs.")]
         [TestCase("Creature — Elf", "Flashback {R}")]
         [TestCase("Creature — Elf", "Evoke—Sing a song.")]
         public void OtherCostsAreReported(string typeLine, string text)
@@ -43,6 +43,22 @@ namespace Commander.Tests
         }
 
         // ---------------------------------------------------------------- Flashback
+
+        [Test]
+        public void FlashbackCanAskForRevealedCards()
+        {
+            var game = new TestGame().Main();
+            var spell = game.Put(0, MockDecks.Card("Song", "{G}", "Sorcery", "You gain 3 life.\nFlashback—Reveal three blue cards from your hand."), ZoneType.Graveyard);
+            var blue = MockDecks.Creature("Drake", "{U}", "Drake", 1, 1);
+            for (var i = 0; i < 2; i++) game.Put(0, blue, ZoneType.Hand);
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().Any(a => a.CardId == spell.InstanceId), Is.False);
+            game.Put(0, blue, ZoneType.Hand);
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().Single(a => a.CardId == spell.InstanceId));
+            while (game.State.PendingChoice != null) game.Choose(0);
+            game.PassAround();
+            Assert.That(game.Player(0).Life, Is.EqualTo(43));
+            Assert.That(game.Player(0).Hand.Count(c => c.Name == "Drake"), Is.EqualTo(3));
+        }
 
         private static void DiscardTwo(TestGame game)
         {

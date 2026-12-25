@@ -13,6 +13,7 @@ namespace Commander.Core.Effects
     {
         private readonly IReadOnlyList<StaticAbility> _abilities;
         private readonly Duration _duration;
+        internal IReadOnlyList<StaticAbility> Abilities => _abilities;
 
         public ChangeRules(IReadOnlyList<StaticAbility> abilities, Duration duration)
         {
@@ -317,16 +318,20 @@ namespace Commander.Core.Effects
         public bool MayChooseTargets { get; set; }
         public CopyChanges Changes { get; set; }
 
+        /// <summary>For "If it's a permanent spell, the copy gains haste".</summary>
+        internal bool OnlyPermanentsChange { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var original = _find(context);
             if (original == null) yield break;
+            var changes = OnlyPermanentsChange && !context.State.GetCard(original.SourceCardId).Face.IsPermanent ? null : Changes;
             var count = _count.Evaluate(context);
             var usual = count;
             if (count > 0 && original.Kind == StackItemKind.Spell) count += context.State.FindRules(RuleType.CopiesSpellsMore, context.Controller).Count();
             for (var i = 0; i < count; i++)
             {
-                foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets || i >= usual, Changes)) yield return request;
+                foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets || i >= usual, changes)) yield return request;
             }
         }
     }

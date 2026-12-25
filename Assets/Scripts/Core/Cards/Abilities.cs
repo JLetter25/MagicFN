@@ -48,6 +48,12 @@ namespace Commander.Core.Cards
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
 
+        /// <summary>For "Each mode must target a different player."</summary>
+        internal bool HasOwnPlayerForEachMode { get; set; }
+
+        /// <summary>For "you may choose two": none or that many.</summary>
+        internal bool MayChooseNoMode { get; set; }
+
         /// <summary>For "You may choose the same mode more than once."</summary>
         internal bool MayRepeatModes { get; set; }
 
@@ -58,16 +64,23 @@ namespace Commander.Core.Cards
         internal bool OnlyNewModesForGood { get; set; }
         internal bool IsWorthTooMuch(IEnumerable<int> modes) => MaximumWorth is int most && modes.Sum(m => Modes[m].Worth) > most;
 
+        /// <summary>For "This ability can't be copied".</summary>
+        internal bool CannotBeCopied { get; set; }
+
         /// <summary>1 for "X can't be 0."</summary>
         internal int MinimumX { get; set; }
 
         /// <summary>For escalate: the cost of each mode after the first.</summary>
         internal ManaCost Escalate { get; set; }
 
+        /// <summary>For escalate with another cost than mana, such as tapping a creature.</summary>
+        internal Cost EscalateCost { get; set; }
+
         /// <summary>For "you may choose both instead": unless this is true, only one mode can be chosen.</summary>
         public Condition MoreModesIf { get; internal set; }
 
-        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : MaximumModes;
+        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : !HasOwnPlayerForEachMode ? MaximumModes
+            : System.Math.Min(MaximumModes, Modes.SelectMany(m => m.Targets.Where(t => t.Players != null)).SelectMany(t => Targeting.GetLegalTargets(t, context)).Where(t => t.PlayerId != null).Distinct().Count());
 
         public bool IsModal => Modes.Count > 1;
 
@@ -316,6 +329,9 @@ namespace Commander.Core.Cards
         /// <summary>A card was exiled. The player is its owner.</summary>
         PutIntoExile,
 
+        /// <summary>An ability of a creature triggered because that creature attacked. The item is that ability.</summary>
+        CausesTrigger,
+
         /// <summary>The last chapter ability of a Saga went on the stack, or has resolved.</summary>
         FinalChapterTriggers,
         FinalChapterResolves,
@@ -538,6 +554,12 @@ namespace Commander.Core.Cards
         // For triggers: what has to cause them, or null for anything.
         public TriggerType? Cause { get; internal set; }
         public CardFilter CausedBy { get; internal set; }
+
+        /// <summary>For "a triggered ability of this creature or an emblem you own": emblems of its controller count too.</summary>
+        internal bool IncludesEmblems { get; set; }
+
+        /// <summary>For "with additional counters and as a Mutant in addition to its other types". Null for no types.</summary>
+        internal IReadOnlyList<string> AddsTypes { get; set; }
     }
 
     /// <summary>Abilities for cards in a hand or a graveyard, such as "each land card in your hand has cycling {R}".</summary>
@@ -584,6 +606,9 @@ namespace Commander.Core.Cards
         /// <summary>For "is the chosen type": the creature type chosen for the permanent with the ability.</summary>
         public bool AddsChosenType { get; internal set; }
 
+        /// <summary>For "has the creature types of the last creature card exiled with it": looked up when the types are worked out.</summary>
+        internal Func<EffectContext, IEnumerable<string>> TypesOf { get; set; }
+
         /// <summary>For "is every creature type".</summary>
         public bool AddsEveryCreatureType { get; internal set; }
 
@@ -610,7 +635,7 @@ namespace Commander.Core.Cards
 
         /// <summary>Changeling that is given to something also changes its types.</summary>
         internal bool MakesEveryCreatureType => AddsEveryCreatureType || Keywords.Contains(Keyword.Changeling);
-        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes || SetsLandTypes;
+        internal bool ChangesTypes => TypesOf != null || AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes || SetsLandTypes;
 
         /// <summary>Replaces all colors when it is not null.</summary>
         public IReadOnlyList<ManaType> SetColors { get; internal set; }

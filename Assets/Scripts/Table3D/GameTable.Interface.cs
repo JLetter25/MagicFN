@@ -172,7 +172,7 @@ namespace Commander.Table3D
                 var label = _cardLabels[i];
                 label.Card = i < _layout.Cards.Count ? _layout.Cards[i].Card : null;
                 label.Root.style.display = label.Card == null ? DisplayStyle.None : DisplayStyle.Flex;
-                if (label.Card != null) ShowCard(label);
+                if (label.Card != null) ShowCard(label, _motion.IsBusy && _motion.Cards[i].IsFlying);
             }
 
             while (_seatLabels.Count < _layout.Seats.Count) _seatLabels.Add(CreateSeatLabel());
@@ -204,7 +204,9 @@ namespace Commander.Table3D
         private void ShowLife(SeatLabel label, SeatView seat)
         {
             var now = Time.unscaledTime;
-            var last = _shownLife.TryGetValue(seat.PlayerId, out var shown) ? shown : (seat.Life, 0, 0);
+            var isKnown = _shownLife.TryGetValue(seat.PlayerId, out var shown);
+            if (isKnown && _motion.IsBeforeHit) return;
+            var last = isKnown ? shown : (seat.Life, 0, 0);
             if (last.Life != seat.Life)
             {
                 var change = seat.Life - last.Life + (now < last.Until ? last.Change : 0);
@@ -272,7 +274,7 @@ namespace Commander.Table3D
             _callout.tooltip = string.Join("\n", stack.Reverse().Select(i => $"{NameOf(i.PlayerId)}: {i.Text}"));
         }
 
-        private void ShowCard(CardLabel label)
+        private void ShowCard(CardLabel label, bool isFlying)
         {
             var card = label.Card;
             var pick = _game.DescribePick(card);
@@ -285,7 +287,7 @@ namespace Commander.Table3D
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
-            ShowTag(label.Count, card.Count > 1 ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");
+            ShowTag(label.Count, card.Count > 1 && !isFlying ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");
             var isCombatTarget = _game.FindCombatTarget(card)?.CardId != null;
             label.IsGlowing = _game.CanPick(card) || isCombatTarget || _game.GetActions(card).Count > 0;
             label.Glow.style.display = label.IsGlowing || pick != null ? DisplayStyle.Flex : DisplayStyle.None;
@@ -342,6 +344,8 @@ namespace Commander.Table3D
             // This one stays in view, whatever part of the table that shows.
             _callout.style.top = _tableArea.layout.height / 2 - (_layout.StackZ + LargeSeatHeight / 2) * _pixelsPerUnit;
             _callout.style.height = LargeSeatHeight * _pixelsPerUnit;
+            _banner.style.top = _callout.style.top;
+            _banner.style.height = _callout.style.height;
         }
 
         /// <summary>Where the part of the card that can be seen is on the screen, also while the card is on its way.</summary>

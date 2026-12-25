@@ -508,7 +508,7 @@ namespace Commander.Table3D
                         var attacker = State.GetCard(State.AssigningCardId.Value);
                         return $"{attacker.Name} is blocked by several creatures. Who gets its {attacker.Power} damage?";
                 }
-                if (State.Step == TurnStep.DeclareBlockers) return "The blocks are set. Use a glowing card now, or go on to the damage.";
+                if (State.Step == TurnStep.DeclareBlockers) return $"{DescribeBlocks()} Use a glowing card now, or go on to the damage.";
                 if (Plays.Any(p => p is PlayLand)) return "Your turn. You can still play a land. Click a glowing card to play it.";
                 if (CanPlaySomething) return "Your turn. Click a glowing card to play it.";
                 return State.Step == TurnStep.PrecombatMain && CanAttack ? "Your turn. There is nothing left to play, but you can attack." : "Your turn. There is nothing left to do.";
@@ -556,10 +556,17 @@ namespace Commander.Table3D
             if (_isResponse && !isYourTurn)
             {
                 if (State.Step == TurnStep.EndStep) return $"{name} is about to end the turn.";
-                return State.Step == TurnStep.DeclareAttackers ? $"{name} attacks you." : "The blocks are set, and damage comes next.";
+                if (State.Step == TurnStep.DeclareBlockers) return $"{DescribeBlocks()} Damage comes next.";
+            }
+            if (State.Combat?.Attackers.Any(a => a.DefendingPlayerId == _seat) == true)
+            {
+                // Without this it would look as if the game had forgotten to ask.
+                return $"{name} attacks you." + (State.Step == TurnStep.DeclareAttackers || State.Combat.Attackers.Any(a => a.DefendingPlayerId == _seat && a.IsBlocked) ? "" : " Nothing blocks.");
             }
             return isYourTurn ? "Your turn." : $"{name} is playing.";
         }
+
+        private string DescribeBlocks() => State.Combat?.Attackers.Any(a => a.IsBlocked) == true ? "The blocks are set." : "Nothing is blocked.";
 
         private string NameOf(int playerId) => playerId == _seat ? "You" : State.GetPlayer(playerId).Name;
 
@@ -784,9 +791,12 @@ namespace Commander.Table3D
         {
             if (option.Target.PlayerId == _seat) return "You";
             if (State.PendingChoice.Type == ChoiceType.Color && ColorNames.TryGetValue(option.Label, out var color)) return color;
-            if (!(cardId is int id) || !State.TryGetCard(id, out var card) || card.Zone != ZoneType.Battlefield) return option.Label;
+            if (!(cardId is int id) || !State.TryGetCard(id, out var card)) return option.Label;
+            if (card.Zone != ZoneType.Battlefield) return option.Label.Replace($" ({State.GetPlayer(_seat).Name})", "");
             var notes = new[] { CardNotes.GetStats(card), card.IsTapped ? "tapped" : "" }.Where(n => n.Length > 0).Concat(CardNotes.Get(State, card, _seat)).ToList();
-            return option.Label + (notes.Count == 0 ? "" : $" [{string.Join(", ", notes)}]");
+            // The engine says who controls each target.
+            var label = option.Label.Replace($" ({State.GetPlayer(_seat).Name})", " (yours)");
+            return label + (notes.Count == 0 ? "" : $" [{string.Join(", ", notes)}]");
         }
     }
 }

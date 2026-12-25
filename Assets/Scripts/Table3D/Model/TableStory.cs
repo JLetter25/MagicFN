@@ -119,7 +119,7 @@ namespace Commander.Table3D
             var names = Join(group.Select(e => e.Card?.Name));
             var total = group.Sum(e => e.Amount);
             var aim = one.TargetPlayerId is int player ? Whom(player) : one.TargetCard?.Name;
-            var at = aim == null ? "" : $" on {aim}";
+            var at = aim == null || one.TargetPlayerId == one.PlayerId ? "" : $" on {aim}";
             switch (one.Kind)
             {
                 case TableEventKind.SpellCast: return $"{Who(one.PlayerId, "cast")} {names}{at}";
@@ -131,8 +131,8 @@ namespace Commander.Table3D
                 case TableEventKind.TokenMade: return $"{Who(one.PlayerId, "make")} {(group.Count == 1 ? Wording.AddArticle(one.Card?.Name ?? "") : $"{group.Count} {one.Card?.Name}")} {(group.Count == 1 ? "token" : "tokens")}";
                 case TableEventKind.Attack: return $"{Who(one.PlayerId, "attack")} {aim} with {names}";
                 case TableEventKind.Block: return $"{names} {(group.Count == 1 ? "blocks" : "block")} {aim}";
-                // The spell or ability has been told already, and wounds of creatures matter only when they die.
-                case TableEventKind.Damage: return one.TargetPlayerId == null ? null : $"{names} {(group.Select(e => IdOf(e.Card)).Distinct().Count() == 1 ? "deals" : "deal")} {total} damage to {aim}";
+                // Wounds of creatures matter only when they die.
+                case TableEventKind.Damage: return !IsWorthTelling(one) ? null : $"{names} {(group.Select(e => IdOf(e.Card)).Distinct().Count() == 1 ? "deals" : "deal")} {total} damage to {aim}";
                 case TableEventKind.LifeChanged: return one.IsRoutine ? null : $"{Who(one.PlayerId, total > 0 ? "gain" : "lose")} {Math.Abs(total)} life";
                 case TableEventKind.PlayerOut: 
                     // "Bot 1 has no life left", but "You have no life left".
@@ -146,6 +146,8 @@ namespace Commander.Table3D
                 default: return null;
             }
         }
+
+        private static bool IsWorthTelling(TableEvent damage) => damage.TargetPlayerId != null || HasType(damage.TargetCard, "Planeswalker") || HasType(damage.TargetCard, "Battle");
 
         private string TellMove(IReadOnlyList<TableEvent> group, string names)
         {

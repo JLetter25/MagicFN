@@ -32,5 +32,8 @@ namespace Commander.Core.Cards
             var end = text.LastIndexOf(' ', most);
             return text.Substring(0, end > 0 ? end : most).TrimEnd(',', '.', ';') + "\u2026";
         }
+
+        /// <summary>"Pay {2}" and "Pay 2 life", but "Sacrifice 1 creature".</summary>
+        public static string DescribePayment(string cost) => cost[0] == '{' || char.IsDigit(cost[0]) ? "Pay " + cost : Capitalize(cost);
     }
 }

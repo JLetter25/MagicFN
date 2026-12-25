@@ -36,6 +36,7 @@ namespace Commander.Core.Engine
         private static readonly Regex Harm = new Regex(
             @"\bdestroy|\bexile|\bdeals? .*damage|\breturn .* to (its|their) owner|\bgets? [+-]\d+/-\d|\btap (up to )?(one |two )?target|\bgain control|" +
             @"\bcan't (attack|block)|\bdoesn't untap|\bloses?\b|\bdiscards?\b|\bsacrifices?\b|\bcounter target|-1/-1 counter|\bfights?\b|\bmills?\b", Options);
+        private static readonly Regex Condition = new Regex(@"\bwhen(ever)? [^,.]*,", Options);
         private static readonly Regex Damage = new Regex(@"\bdeals (\d+) damage", Options);
         private static readonly Regex SweepsCreatures = new Regex(@"\b(destroy|exile) all (other )?creatures|\bdamage to each (other )?creature|\ball creatures get -", Options);
 
@@ -182,6 +183,8 @@ namespace Commander.Core.Engine
         /// <summary>Something good goes to its own side, and something bad to an opponent.</summary>
         private GameTarget? ChooseTarget(GameState state, IReadOnlyList<GameTarget> targets, string text)
         {
+            // "Whenever enchanted creature deals damage" does no harm to that creature.
+            text = Condition.Replace(text, "");
             // Losing life to draw cards is usually a good deal.
             var isHarmful = Harm.IsMatch(text) && text.IndexOf("draws", StringComparison.OrdinalIgnoreCase) < 0;
             var damage = Damage.Match(text) is Match match && match.Success ? int.Parse(match.Groups[1].Value) : (int?)null;

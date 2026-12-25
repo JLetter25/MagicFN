@@ -102,9 +102,21 @@ namespace Commander.Table3D
 
         public void Listen(GameEvent gameEvent, GameState state)
         {
-            _waiting.AddRange(Translate(gameEvent, state));
+            var events = Translate(gameEvent, state).ToList();
+            var place = _waiting.Count;
+            if (gameEvent is SpellCast || gameEvent is AbilityActivated)
+            {
+                // What it cost has happened before, but is understood better after what it was for.
+                while (place > 0 && IsPayment(_waiting[place - 1], events[0].PlayerId)) place--;
+            }
+            _waiting.InsertRange(place, events);
             _last = gameEvent;
         }
+
+        private static bool IsPayment(TableEvent item, int playerId) => item.PlayerId == playerId && !item.IsRoutine &&
+            ((item.Kind == TableEventKind.LifeChanged && item.Amount < 0) || (item.Kind == TableEventKind.CountersChanged && item.Amount < 0) ||
+             (item.Kind == TableEventKind.CardMoved && item.Text.Length == 0 && (item.ToZone == ZoneType.Graveyard || item.ToZone == ZoneType.Exile) &&
+              (item.FromZone == ZoneType.Battlefield || item.FromZone == ZoneType.Hand || item.FromZone == ZoneType.Graveyard)));
 
         private IEnumerable<TableEvent> Translate(GameEvent gameEvent, GameState state)
         {

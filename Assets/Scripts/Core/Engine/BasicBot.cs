@@ -374,8 +374,8 @@ namespace Commander.Core.Engine
                 }
                 AddGoodBlocks();
             }
-            var action = new DeclareBlockers(_playerId, blocks.ToArray());
-            return ActionRules.GetError(state, action) == null ? action : new DeclareBlockers(_playerId);
+            var action = new DeclareBlockers(_playerId, ActionRules.CompleteBlocks(state, _playerId, blocks));
+            return ActionRules.GetError(state, action) == null ? action : LegalActionGenerator.GetSmallestBlock(state, _playerId);
         }
 
         /// <summary>One that wins the fight, or else survives it, or else is worth trading.</summary>

@@ -81,13 +81,15 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1i, 122.1j | Rad counters, hone counters | Missing | |
 | 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
 | 122.5 | Moving counters | Partly: only on single cards such as Forgotten Ancient | |
-| 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith` |
+| 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith`, `CardInteractionTests.WindingConstrictorAddsOneOfEachKindAlsoForPlayers` |
+| 122 | Counters that can't be put on something | Tested | `CardInteractionTests.SolemnityLetsAPersistentCreatureReturnEveryTime`, `CardInteractionTests.DarkDepthsUnderSolemnityWakesUpAtOnce`, `CardInteractionTests.SolemnityDoesNotTouchPlaneswalkers`, `CardInteractionTests.MeliraStopsPoisonAndCountersThatMakeCreaturesSmaller` |
 
 ## 2 to 4. Cards and zones
 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
 | 202.3 | Mana value, also of split and double-faced cards | Tested | `RulesInteractionTests.ManaValueLooksAtBothHalvesAndAtTheFront` |
+| 205.1b | "In addition to its other types", "still a land" and "artifact creature" keep what the permanent was | Tested | `PlaytestTests.BelloMakesCreaturesDuringYourTurnOnly`, `PlaytestTests.LandsCanBeCreaturesAndStayLands` |
 | 205.4e | Legendary instants and sorceries need a legendary creature or planeswalker | Tested | `RulesSpellTests.ALegendarySorceryNeedsALegendaryCreatureOrPlaneswalker` |
 | 301.5, 702.6 | Equipment | Tested | `PermanentTests.EquipmentStaysWhenItsCreatureLeaves`, `RulesSpellTests.EquipOnlyWorksOnYourOwnCreaturesAtSorcerySpeed`, `RulesObjectTests.AnEquipmentThatBecomesACreatureComesOff` |
 | 301.7 | Vehicles and crew | Tested | `RealKeywordTests.ACrewedVehicleIsACreatureUntilTheEndOfTheTurn` |
@@ -111,7 +113,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 500 | The order of steps and turns | Tested | `TurnAndPriorityTests.StepsFollowEachOtherAndTheTurnPassesToTheNextPlayer` |
 | 500.7 | Extra turns | Tested | `TriggerTests.ExtraTurnsAreTakenLastInFirstOut`, `RulesInteractionTests.AfterAnExtraTurnTheNormalOrderGoesOn` |
 | 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat` |
-| 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep` |
+| 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep`, `CardInteractionTests.RubiniaKeepsTheCreatureWhileSheStaysTapped` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
 | 506.3, 508.4 | Creatures that enter attacking or blocking | Partly: attacking works, blocking does not | `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents`, `RealZoneTests.VoiceOfVictorySacrificesItsWarriors` |
@@ -125,7 +127,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 509.1 | Blocks, declared by each attacked player in turn order | Tested | `CombatTests.EachAttackedPlayerDeclaresTheirOwnBlocksInTurnOrder` |
 | 509.1a | A creature that can block more than one attacker | Missing | |
 | 509.1b | Evasion only matters while blocks are declared | Tested | `RulesCombatTests.EvasionGainedAfterBlocksComesTooLate`, `RulesCombatTests.ACreatureWithMenaceStaysBlockedByOneOfTwoBlockers` |
-| 509.1c | "Must be blocked", "blocks if able" | Missing | |
+| 509.1c | "Must be blocked", "blocks if able" | Tested | `CardInteractionTests.EverybodyWhoCanHasToBlockACreatureWithLure`, `CardInteractionTests.LureWithMenaceNeedsTwoBlockers`, `CardInteractionTests.OneBlockerIsEnoughForACreatureThatMustBeBlocked` |
 | 509.1h | A blocked creature stays blocked | Tested | `CombatTests.AnAttackerStaysBlockedWhenItsBlockerIsGone` |
 | 509.3 | Block triggers | Tested | `TriggerTests.BlockingTriggers` |
 | 510.1 | Damage is divided freely among several blockers | Tested | `CombatTests.DamageIsSplitAmongSeveralBlockers`, `CombatKeywordTests.TheAttackingPlayerDividesDamageAmongSeveralBlockers`, `CombatKeywordTests.TheSuggestedDivisionIsAlwaysLegal` |
@@ -163,15 +165,16 @@ These situations can come up with cards that count as Full, and the engine then 
 | 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves` |
 | 611.3a | A static ability applies to whatever is there now | Tested | `RulesObjectTests.AStaticAbilityAlsoAffectsWhatComesLater` |
 | 612 | Changing text | Missing | |
+| 611.2b | Effects that last "for as long as" something is true | Tested | `CardInteractionTests.SowerGivesTheCreatureBackWhenItLeaves`, `CardInteractionTests.SowerThatIsAlreadyGoneTakesNothing` |
 | 613.1b | Layer 2: control | Tested | `RulesObjectTests.TheLatestControlEffectWinsAndTheEarlierOneIsStillThere` |
 | 613.1d, 613.1e | Layers 4 and 5: types and colors | Tested | `CardInteractionTests.AshayasCreaturesAreMountainsUnderBloodMoon`, `CreatureTypeTests.ConspiracyReplacesCreatureTypes`, `CreatureTypeTests.TypesCanChangeUntilEndOfTurn` |
 | 613.1f | Layer 6: abilities | Tested | `RulesObjectTests.AbilitiesGainedAfterLosingAllOfThemStay` |
 | 613.4 | Layer 7: power and toughness | Tested | `RulesObjectTests.ChangesOfPowerApplyAfterBasePowerIsSetWhateverTheirOrder`, `RulesObjectTests.CountersApplyOnTopOfASetBasePower`, `RulesObjectTests.TheLatestEffectThatSetsBasePowerWins`, `RulesObjectTests.ASetBasePowerReplacesAStar`, `RulesObjectTests.AStarIsZeroWhenItsAbilityIsLost` |
-| 613.4d | Switching power and toughness | Missing | |
+| 613.4d | Switching power and toughness | Tested | `CardInteractionTests.SwitchingComesAfterEverythingElse` |
 | 613.8 | Dependency | Tested | `CardInteractionTests.UrborgIsOnlyAMountainUnderBloodMoon`, `CardInteractionTests.AshayasCreaturesAreLandsForEveryOtherEffect`, `CardInteractionTests.ALordSeesTypesThatAnotherCardGives`, `RulesInteractionTests.ALordThatLosesItsAbilitiesGivesNothingAnyMore`, `RulesInteractionTests.OfTwoCreaturesThatTakeAwayEachOthersAbilitiesTheOlderOneWins` |
 | 614 | Replacement effects | Partly: cards drawn, life gained, tokens, counters, entering tapped, exile instead of a graveyard, extra triggers, and draws that go to another player | `RulesReplacementTests.TwoPlayersWhoTakeEachOthersDrawsDoNotGoOnForever`, `PermanentTests.ReplacementEffectsChangeWhatHappens`, `RulesObjectTests.ACardThatIsExiledInsteadDoesNotDie` |
-| 614.9 | Damage that is changed or dealt to something else | Missing | |
-| 614.10 | Skipping a turn, phase or step | Partly: only draw steps | `RealEffectTests.ASkippedDrawStepDrawsNothing` |
+| 614.9 | Damage that is dealt to something else | Partly: all damage at once (Pariah), but not a part of it or the next damage | `CardInteractionTests.PariahTakesTheDamageOfItsOwner`, `CardInteractionTests.PariahOnTheAttackerTurnsItsDamageAround`, `CardInteractionTests.PalisadeGiantAlsoTakesTheDamageOfOtherPermanents`, `CardInteractionTests.TwoGiantsDoNotPassDamageOnForever` |
+| 614.10 | Skipping a turn, phase or step | Tested | `RealEffectTests.ASkippedDrawStepDrawsNothing`, `CardInteractionTests.StasisLeavesEverythingTapped`, `CardInteractionTests.ASkippedTurnDoesNotBegin`, `CardInteractionTests.StrangleholdTakesAwayExtraTurnsOfOpponents`, `CardInteractionTests.StonehornDignitaryTakesAwayOneCombatPhase` |
 | 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes`, `CardInteractionTests.ALandThatLosesItsAbilitiesEntersUntapped`, `CardInteractionTests.ACreatureThatLosesItsAbilitiesEntersWithoutItsCounters` |
 | 615 | Preventing damage | Partly: protection, shield counters, "prevent all combat damage", what happens for the prevented damage, and damage that can't be prevented | `RulesReplacementTests.PreventedDamageCanDoSomethingElse`, `RulesReplacementTests.DamageThatCannotBePreventedIsDealt`, `RealEffectTests.PreventedCombatDamageNeverHappens`, `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
 | 616.1 | Several replacement effects | Partly: see "Known differences" | `RulesObjectTests.TheAffectedPlayerGetsTheBetterOrderOfReplacements`, `RulesObjectTests.TwoDoublingsMultiply` |
@@ -231,6 +234,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.147, 702.151 | Decayed and reconfigure | Tested | `RulesMechanicTests.ADecayedCreatureCannotBlockAndIsSacrificedAfterAttacking`, `RulesMechanicTests.AReconfiguredEquipmentIsNoCreatureWhileAttached` |
 | 702.174 | Gift, on instants and sorceries | Partly: see "Known differences" | `RulesMechanicTests.APromisedGiftChangesTheSpellAndGoesToAnOpponent`, `RulesMechanicTests.WithoutAPromiseNobodyGetsAGift` |
 | 702.176 | Impending | Tested | `RulesMechanicTests.AnImpendingCreatureWaitsForItsCounters` |
+| 702.177 | Exhaust, except on mana abilities | Tested | `PlaytestTests.ExhaustWorksOnceForEachObject` |
 | 702.178, 702.179 | Max speed and start your engines! | Tested | `RulesMechanicTests.SpeedGoesUpOncePerTurnOfYourOwn` |
 | 702.189 | Firebending | Tested | `RulesMechanicTests.FirebendingManaLastsUntilEndOfCombat` |
 | 702 | All other keywords, such as morph, multikicker, bestow, madness and dredge | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying and persist | |
@@ -257,7 +261,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 721 | Omens | Tested | `RulesInteractionTests.AnOmenIsShuffledIntoTheLibrary` |
 | 722, 702.184 | Station cards | Tested | `RulesMechanicTests.StationMakesASpacecraftACreature`, `RulesMechanicTests.LinesBelowAStationSymbolBelongToIt` |
 | 724 | Controlling another player | Missing | |
-| 725 | Ending the turn | Missing | |
+| 725 | Ending the turn | Tested | `CardInteractionTests.TimeStopExilesTheStackAndTheTurnIsOver`, `CardInteractionTests.ATurnThatEndsInCombatDealsNoDamage`, `CardInteractionTests.SundialPutsOffWhatHappensAtTheNextEndStep` |
 | 726 | The monarch | Tested | `RulesMechanicTests.TheMonarchDrawsACardInTheirEndStep`, `RulesMechanicTests.CombatDamageToTheMonarchTakesTheCrown`, `RulesMechanicTests.OtherDamageDoesNotTakeTheCrown`, `RulesMechanicTests.TheActivePlayerIsTheMonarchWhenTheMonarchLeaves`, `RulesMechanicTests.TheNextPlayerIsTheMonarchWhenTheActiveMonarchLeaves`, `RulesMechanicTests.QueenMarchesaMakesAssassinsWhenAnOpponentIsTheMonarch`, `RulesMechanicTests.CourtOfGraceMakesAnAngelInsteadForTheMonarch` |
 | 727, 729, 732 | The initiative, rad counters, day and night | Missing | |
 | 728, 730 | Restarting the game, subgames | Missing | |

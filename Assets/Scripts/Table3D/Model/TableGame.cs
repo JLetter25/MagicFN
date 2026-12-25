@@ -213,7 +213,7 @@ namespace Commander.Table3D
         public override TableCard GetTopOfStack()
         {
             // A question is easier to answer with the card that asks it in view.
-            if (YourDecision == DecisionType.Choice && State.PendingChoice.CardId is int asking && State.TryGetCard(asking, out var subject) && subject.Zone != ZoneType.Library)
+            if (YourDecision == DecisionType.Choice && State.PendingChoice.CardId is int asking && State.TryGetCard(asking, out var subject) && IsKnownFromQuestion(subject))
             {
                 return TableCard.FaceUp(State, subject.OwnerId, new[] { subject }, _seat);
             }
@@ -222,6 +222,10 @@ namespace Commander.Table3D
                 ? TableCard.FaceUp(State, top.ControllerId, new[] { card }, _seat)
                 : null;
         }
+
+        /// <summary>Scry and surveil ask about a card in the library. It is shown only if the question already names it.</summary>
+        private bool IsKnownFromQuestion(CardInstance card) => card.Zone != ZoneType.Library ||
+            State.PendingChoice.Prompt.Contains(card.Name) || State.PendingChoice.Options.Any(o => o.Label.Contains(card.Name));
 
         public override IReadOnlyList<TableCard> GetCards(TableCard pile) =>
             pile.CardIds.Select(id => TableCard.FaceUp(State, pile.SeatId, new[] { State.GetCard(id) }, _seat)).ToList();
@@ -444,7 +448,7 @@ namespace Commander.Table3D
             {
                 case DecisionType.Priority: return new PassPriority(_seat);
                 case DecisionType.DeclareAttackers: return GetSmallestAttack();
-                case DecisionType.DeclareBlockers: return new DeclareBlockers(_seat);
+                case DecisionType.DeclareBlockers: return LegalActionGenerator.GetSmallestBlock(State, _seat);
                 case DecisionType.Choice when State.PendingChoice.Type == ChoiceType.Mulligan: return new ResolveChoice(_seat, State.PendingChoice.Id, 0);
                 default: return _standIn.Choose(State);
             }
@@ -686,7 +690,7 @@ namespace Commander.Table3D
             var card = State.GetCard(target.CardId.Value);
             var attack = attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
             fact.Note = picks.IsAttack ? "of " + State.GetPlayer(card.ControllerId).Name : CardNotes.GetStats(card);
-            fact.Damage = !card.IsCreature ? 0 : Math.Max(0, card.Power) * (card.HasKeyword(Keyword.DoubleStrike) ? 2 : 1);
+            fact.Damage = !card.IsCreature ? 0 : Math.Max(0, LegalActionGenerator.GetCombatDamage(State, card)) * (card.HasKeyword(Keyword.DoubleStrike) ? 2 : 1);
             fact.IsYoursToBlock = attack != null;
             fact.IsAttackingYou = attack?.Target.PlayerId == _seat;
             return fact;
@@ -701,7 +705,8 @@ namespace Commander.Table3D
                     return new CombatPicks(true, LegalActionGenerator.GetPossibleAttacks(State, _seat).Select(a => (a.AttackerId, a.Target)),
                         GetSmallestAttack().Attacks.Select(a => (a.AttackerId, a.Target)));
                 case DecisionType.DeclareBlockers:
-                    return new CombatPicks(false, LegalActionGenerator.GetPossibleBlocks(State, _seat).Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))));
+                    return new CombatPicks(false, LegalActionGenerator.GetPossibleBlocks(State, _seat).Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))),
+                        LegalActionGenerator.GetSmallestBlock(State, _seat).Blocks.Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))));
                 default: return null;
             }
         }

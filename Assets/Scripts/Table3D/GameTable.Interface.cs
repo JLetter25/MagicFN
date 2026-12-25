@@ -192,6 +192,7 @@ namespace Commander.Table3D
                 ShowSeats(view);
                 ShowAreaNames();
             }
+            ShowQuestion();
             ShowCallout();
             PlaceLabels();
         }
@@ -289,8 +290,10 @@ namespace Commander.Table3D
         private void ShowCallout()
         {
             var stack = _shownView.StackItems;
-            _callout.style.display = stack.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
-            if (stack.Count == 0) return;
+            // A question for you takes its place, and says itself what it is about.
+            var isShown = stack.Count > 0 && !IsAsking;
+            _callout.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!isShown) return;
             var top = stack[stack.Count - 1];
             ShowPicture(_calloutPicture, top.PlayerId);
             var verb = top.IsSpell ? "cast" : "use";
@@ -382,6 +385,7 @@ namespace Commander.Table3D
             _callout.EnableInClassList("callout--tall", _view.Seat == null);
             _banner.style.top = middle.y - (_layout.CalloutZ + BannerHeight / 2) * _pixelsPerUnit;
             _banner.style.height = BannerHeight * _pixelsPerUnit;
+            PlaceQuestion();
         }
 
         /// <summary>Where the part of the card that can be seen is on the screen, also while the card is on its way.</summary>
@@ -707,6 +711,7 @@ namespace Commander.Table3D
             AddHelp(root);
             AddOnlinePanel(root);
             AddSettingsPanel(root);
+            BuildQuestion();
         }
     }
 }

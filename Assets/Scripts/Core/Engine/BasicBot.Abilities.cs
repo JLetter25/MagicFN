@@ -166,7 +166,7 @@ namespace Commander.Core.Engine
                         var key = KeyOf(card, use.AbilityIndex);
                         _uses.TryGetValue(key, out var used);
                         var price = Math.Max(1, ability.Cost.Mana?.ManaValue ?? 0);
-                        var left = ability.Cost.TapsSource || ability.IsOncePerTurn ? 1 - used : Math.Min(MaximumPumps - used, ManaPlanner.CountAvailable(state, player) / price);
+                        var left = ability.Cost.TapsSource || ability.IsOncePerTurn || ability.IsExhaust ? 1 - used : Math.Min(MaximumPumps - used, ManaPlanner.CountAvailable(state, player) / price);
                         if (left <= 0) continue;
                         // A tapped blocker still fights, but something that only helps itself is no use to others.
                         var hasTarget = specs.Count > 0;

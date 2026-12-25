@@ -322,7 +322,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.60 | Ripple | Tested | `BroadWordsTests.ThrummingStoneLetsSpellsRipple` |
 | 702.87, 711 | Level up and leveler cards | Tested | `LevelCipherCompanionTests.JoragaTreespeakerGrowsWithItsLevels`, `LevelCipherCompanionTests.LevelsSetTheBasePowerAndToughness`, `LevelCipherCompanionTests.LevelUpIsOnlyPossibleAsASorcery` |
 | 702.99 | Cipher | Tested | `LevelCipherCompanionTests.HiddenStringsIsEncodedAndCastAgainAfterDamage`, `LevelCipherCompanionTests.CipherIsAChoiceAndNeedsACreature`, `LevelCipherCompanionTests.ACreatureThatLeavesLosesTheEncodedSpell`, `LevelCipherCompanionTests.WhoControlsTheEncodedCreatureCastsTheCopy` |
-| 702 | All other keywords, such as champion and forecast | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
+| 702 | All other keywords | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |

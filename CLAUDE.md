@@ -214,7 +214,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.8.0 has pull requests 53 to 55. `Protocol.Version` is 7. They are 53 (small faults on the screen), 54 (craft, meld, and sentences that many old
   cards share, 107 more cards) and 55 (the app updates itself). It is the first version on the Releases page.
 - Version 0.9.0 has pull requests 57 (Stable or Beta in the settings) and 58, 139 more cards with level up, cipher, companion and wider sentences. `Protocol.Version` is 8.
-- After 0.9.0: 113 more cards, with passages that are read as a whole.
+- Version 0.9.1 lets the Mac app update itself where it was downloaded. macOS runs such an app from a hidden read-only place, and `MacPlace` finds the real one. `Protocol.Version` is still 8.
+- After 0.9.1: pull request 62, 113 more cards, with passages that are read as a whole.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

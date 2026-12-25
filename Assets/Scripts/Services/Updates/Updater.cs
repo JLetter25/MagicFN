@@ -45,6 +45,9 @@ namespace Commander.Services
         /// <summary>The other version is older than this one, because the person has left the betas.</summary>
         public bool GoesBack => _version is Version version && version < _current;
 
+        /// <summary>See <see cref="AppPlace.ShouldMove"/>.</summary>
+        public bool ShouldMove => _place.ShouldMove;
+
         public bool IsLooking => _isLooking == 1;
 
         /// <summary>Does nothing while another look is not over.</summary>
@@ -69,6 +72,7 @@ namespace Commander.Services
                 }
                 if (_state == UpdateState.Ready && _version == update.Version) return;
                 Show(UpdateState.None, null); // Another one that was ready is about to be removed.
+                if (!_place.CanBeReplaced) _log("The Mac did not tell where the app really is.");
                 if (!_place.CanBeReplaced || _place.FindFailed() == update.Version.ToString() || !Prepare())
                 {
                     Show(UpdateState.ByHand, update.Version);

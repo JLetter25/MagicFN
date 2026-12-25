@@ -29,6 +29,11 @@ Changes are first listed under Unreleased. To make a version:
   more tokens enter" counts them once.
 - A step of a card that was not understood can no longer hide in a passage that was.
 
+## 0.9.1 - 2026-12-25
+
+- **Fix:** on a Mac, the app also updates itself when it was opened right where it was downloaded. Before, it only did so after it had been moved to
+  another folder. If it still cannot change its place, the menu says to move it to Applications.
+
 ## 0.9.0 - 2026-12-25
 
 - **139 more cards work fully.** Of the 10,500 most played cards 8,684 are Full now, of the first 3,500 it is 3,272, and of the first 2,000 it is 1,957.

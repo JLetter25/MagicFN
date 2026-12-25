@@ -25,7 +25,7 @@ namespace Commander.Tests
             for (var i = 0; i < 10; i++) game.PutOnTop(0, Land('U'));
             game.Resolve(0, Real("Demonic Consultation"), "B");
             game.Say("Bear");
-            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Hand).Or.EqualTo(ZoneType.Exile));
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Hand));
             Assert.That(game.Player(0).Exile.Count(c => c.Name == "Island"), Is.EqualTo(10));
         }
 
@@ -74,7 +74,7 @@ namespace Commander.Tests
             game.Say("Bear", "Forest");
             Assert.That(bear.Zone, Is.EqualTo(ZoneType.Battlefield));
             Assert.That(big.Zone, Is.EqualTo(ZoneType.Graveyard));
-            Assert.That(game.Named(0, "Forest"), Has.Exactly(1).Items);
+            Assert.That(game.Named(0, "Forest").Count, Is.EqualTo(1));
         }
 
         [Test]

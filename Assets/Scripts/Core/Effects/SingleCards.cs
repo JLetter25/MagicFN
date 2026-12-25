@@ -6,6 +6,9 @@ using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
 
+// The list of card types never changes. See OracleParser.Effects.cs.
+#pragma warning disable UAL0010, UAL0013
+
 namespace Commander.Core.Effects
 {
     /// <summary>

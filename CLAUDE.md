@@ -136,15 +136,15 @@ cards that need something of their own.
 
 **Coverage on 2026-12-25**, measured with official card data:
 
-| Most played Commander cards | Full before | Full now | Partial | Unimplemented |
+| Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 629 | 984 | 39 | 27 |
-| First 2,000 | 987 | 1,678 | 208 | 114 |
-| First 3,500 | 1,427 | 2,531 | 636 | 333 |
+| First 1,050 | 984 | 1,015 | 23 | 12 |
+| First 2,000 | 1,678 | 1,837 | 110 | 53 |
+| First 3,500 | 2,531 | 2,769 | 505 | 226 |
 
-The new Full cards were also played in random games, which found no errors, but not every one of them was cast. What is
+The new Full cards were also played in random games. They found one error, which is fixed, but not every card was cast. What is
 left are mostly cards with a wording of their own. The mechanics that would still help several cards are manifest, morph,
-dredge, multikicker, exert, "choose A or B" as a card enters, and choosing a card name.
+dredge, multikicker, and choosing a card name as a card enters.
 
 ### How the card table (PR 3) fits step 4
 
@@ -155,7 +155,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 15 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 16 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.3.0 has everything up to pull request 15: online play, the app for friends, choosing attacks, animations, many more
@@ -206,7 +206,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 406 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 476 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -217,6 +217,9 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   together with the engine. Tests for a rule follow the official text, not what the engine does now.
 - Rules text the parser does not understand does nothing and is reported as unsupported. Some tests require certain
   wordings to stay unsupported. `OracleParserTests` has examples.
+- Cards with a text of their own are in `OracleParser.SingleCards.cs`, found by that exact text, and their longer effects in
+  `Effects/SingleCards.cs`. Try a shared wording in `OracleParser.Popular.cs` first. Each new one needs a test in
+  `PopularCardTests`.
 - "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a
   card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.
@@ -228,6 +231,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 ## Known gaps
 
 - **Cards:** see step 3B above. "As this enters, choose a card name / card type / land type" is still missing.
+- **Rooftop Storm and Dracogenesis** make spells free only from the hand and the command zone.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.

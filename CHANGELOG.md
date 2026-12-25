@@ -32,6 +32,14 @@ Changes are first listed under Unreleased. To make a version:
 - Your triggered abilities can go on the stack in any order with one click, and a question shows the card that asks it.
 - Bots no longer play a land that can only return itself to their hand, again and again.
 - Online games need the same version on all computers, because the messages have changed.
+- **248 more cards work fully**, among the 4,200 most played in Commander. Of the 1,050 most played, 1,015 are Full now (984
+  before), and of the first 2,000, 1,837 (1,678 before). New are cards that ask you to choose one of two sides as they enter
+  (the Sieges), exert, boast, and many cards with a wording of their own, such as Demonic Consultation, Muldrotha, Genesis
+  Wave, K'rrik, Notion Thief, Vigor, Dark Depths and Terror of the Peaks.
+- **Scry and surveil show all the cards at once**, and you choose the order of those that stay on top.
+- **A card that was exiled face down can be played from the table** by whoever may play it, such as a foretold card. Before,
+  not even its owner could see it there.
+- Abilities that trigger because something is so, damage that can't be prevented, and what happens for prevented damage.
 
 ## 0.3.0 - 2026-12-25
 

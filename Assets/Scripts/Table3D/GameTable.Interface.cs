@@ -508,8 +508,9 @@ namespace Commander.Table3D
 
         private void ShowPanel()
         {
-            // A name such as "Bot 2" stays on one line.
-            _prompt.text = _shownView.Seats.Aggregate(_game.Prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
+            // A question in the middle is not repeated, so that the story keeps its room. A name such as "Bot 2" stays on one line.
+            var prompt = IsAsking ? "Answer the question in the middle of the table." : _game.Prompt;
+            _prompt.text = _shownView.Seats.Aggregate(prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
             ShowPromptReason();
             ShowButton(_mainButton, MainButtonText);
             WatchMainButton();

@@ -68,9 +68,12 @@ Bots take the free places, and are there to test against. They only have to play
 - **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
 - **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit
-  or publish a build: Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice.
+  a build. Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice, and Releases is the only place.
 - **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
+- **The app updates itself from GitHub Releases.** Javon chose on 2026-12-25 that finished versions go on that public page. `Updater` in
+  `Services/Updates` does it, `ReleasePage` finds and checks the download, and `AppPlace` exchanges the apps with a script after quitting. `Tools/publish.sh`
+  publishes. The tag (`v0.8.0`) and the names of the zip files must stay as they are, or older apps no longer find new ones.
 - **The app contacts Unity only for online play** over the internet: signing in without a name, Relay, and the message channel
   of the multiplayer package. It must not report how it is used. Its analytics are off in the settings, and `NoReports` in
   `AppBuilder.cs` turns off, in every build, the diagnostics that Unity 6.7 turns on by itself for a project that is linked to
@@ -183,7 +186,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 51 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 55 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -204,7 +207,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   48 (soulbond, strive, Cases, Seasons, tables of die rolls),
   49 (cards from the top of a library, drawing something else, borrowed abilities),
   50 (mutate, and sentences about several players or things at once), and 51 (wordings close to ones that worked before).
-- After 0.7.0: pull request 53 (small faults on the screen, `Protocol.Version` 7) and 54 (craft, meld, and sentences that many old cards share, 107 more cards).
+- Version 0.8.0 has pull requests 53 to 55. `Protocol.Version` is 7. They are 53 (small faults on the screen), 54 (craft, meld, and sentences that many old
+  cards share, 107 more cards) and 55 (the app updates itself). It is the first version on the Releases page.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

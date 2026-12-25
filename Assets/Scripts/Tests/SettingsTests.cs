@@ -63,11 +63,12 @@ namespace Commander.Tests
         [Test]
         public void LocalSettingsAreRemembered()
         {
-            var local = new LocalSettings { ResponseSeconds = 0, IsFullscreen = false, FrameRate = 144, InterfaceSize = 120, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
+            var local = new LocalSettings { ResponseSeconds = 0, IsFullscreen = false, UpdatesItself = false, FrameRate = 144, InterfaceSize = 120, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
             local.SetResolution(1920, 1080);
             local.Turn(SoundType.BoardWipe, false);
             var copy = LocalSettings.FromText(local.ToText());
             Assert.That(copy.ToText(), Is.EqualTo(local.ToText()));
+            Assert.That(copy.UpdatesItself, Is.False);
             Assert.That((copy.ResponseSeconds, copy.Width, copy.FrameRate, copy.IsOn(SoundType.BoardWipe), copy.IsOn(SoundType.Instant)), Is.EqualTo((0, 1920, 144, false, true)));
         }
 

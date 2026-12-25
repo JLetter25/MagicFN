@@ -79,6 +79,7 @@ namespace Commander.Table3D
             _art = new CardArt(_services.Scryfall);
             LoadSettings();
             LoadOnline();
+            LoadUpdates();
             ApplyScale();
             BuildInterface(GetComponent<UIDocument>().OpenScreen(StyleSheetResource, _panelSettings));
             OpenMenu();
@@ -87,6 +88,7 @@ namespace Commander.Table3D
         private void OnDisable()
         {
             _isAtTable = false;
+            UnloadUpdates();
             UnloadOnline();
             UnloadSettings();
             _menu?.Dispose();
@@ -115,6 +117,7 @@ namespace Commander.Table3D
             ApplyScale();
             ToggleSettingsWithEscape();
             var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
+            TickUpdates();
             TickOnline(Mathf.Min(Time.unscaledDeltaTime, LongestOnlineFrame));
             if (_game == null || !_isAtTable || IsWindowOpen) return;
             KeepKeysWorking();

@@ -93,6 +93,7 @@ namespace Commander.Table3D
 
             _needsRefresh = true;
             var game = _online.Table;
+            if (_online.Problem != null) LookForUpdate(ShortestUpdateInterval); // It may be that the others have a newer version.
             if (game != null && game != _onlineGame) ShowOnlineGame(game, "");
             else if (game == null && _onlineGame != null) EndOnlineGame();
             else if (!_online.IsOn && _online.Problem != null && !_isAtTable) _onlinePanel.Open();

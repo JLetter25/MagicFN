@@ -193,8 +193,9 @@ namespace Commander.Table3D
             return string.Join(", ", details);
         }
 
-        /// <summary>"Krenko" for "Krenko, Mob Boss".</summary>
-        private static string GetShortName(GameState state, int cardId) => state.GetCard(cardId).Name.Split(',')[0];
+        /// <summary>"Krenko" for "Krenko, Mob Boss", and "Kodama" for "Kodama of the North Tree".</summary>
+        private static string GetShortName(GameState state, int cardId) =>
+            state.GetCard(cardId).Name.Split(new[] { ",", " of the ", " the " }, StringSplitOptions.None)[0];
     }
 
     /// <summary>A spell or ability that waits to happen, in words.</summary>

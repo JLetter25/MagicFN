@@ -31,7 +31,7 @@
     align-items: center;
     height: 52px;
     padding: 0 14px;
-    background-color: rgba(12, 17, 29, 0.86);
+    background-color: var(--ink);
 }
 
 .turn-name {
@@ -198,6 +198,7 @@
 
 .table-card-text > .table-card-stats {
     align-self: flex-end;
+    -unity-text-align: middle-center;
 }
 
 .table-card--small > .table-card-text > .table-card-count,
@@ -449,7 +450,7 @@
     flex-shrink: 0;
     width: 316px;
     padding: 12px 14px 14px 14px;
-    background-color: rgba(12, 17, 29, 0.86);
+    background-color: var(--ink);
 }
 
 .table-preview {

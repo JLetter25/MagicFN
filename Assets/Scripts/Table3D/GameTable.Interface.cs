@@ -19,6 +19,14 @@ namespace Commander.Table3D
         /// <summary>The part of a card's height with the artist and copyright lines, which nothing may cover.</summary>
         private const float CreditLines = 0.075f;
 
+        /// <summary>Where the box with power and toughness is on most cards, in parts of the card's height and width.</summary>
+        private const float StatsBottom = 0.055f;
+        private const float StatsHeight = 0.068f;
+        private const float StatsWidth = 0.19f;
+
+        /// <summary>Opponents' cards are too small for these. Pointing at the card still shows them.</summary>
+        private static readonly string[] MinorNotes = { "summoning sick", "token" };
+
         /// <summary>How long a change of a life total is shown, in seconds.</summary>
         private const float LifeChangeTime = 2.5f;
 
@@ -263,7 +271,8 @@ namespace Commander.Table3D
             var pick = _game.DescribePick(card);
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
             label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
-            ShowTag(label.Notes, pick ?? string.Join(", ", card.Notes));
+            var isSmall = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
+            ShowTag(label.Notes, pick ?? string.Join(", ", isSmall ? card.Notes.Except(MinorNotes) : card.Notes));
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
             ShowTag(label.Count, card.Count > 1 ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");
@@ -273,7 +282,7 @@ namespace Commander.Table3D
             label.Glow.EnableInClassList("glow--picked", pick != null);
             label.Root.EnableInClassList("table-card--commander", card.IsCommander);
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
-            label.Root.EnableInClassList("table-card--small", _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack);
+            label.Root.EnableInClassList("table-card--small", isSmall);
         }
 
         /// <summary>These have a dark box behind them, which must not be there without a text.</summary>
@@ -300,7 +309,11 @@ namespace Commander.Table3D
                 // The lower edge of a tapped card is on the left.
                 var isTapped = place.Card.IsTapped;
                 _cardLabels[i].Text.style.left = isTapped ? height * TableLayout.CardDepth / TableLayout.CardWidth * CreditLines : 0;
-                _cardLabels[i].Text.style.bottom = isTapped ? 0 : height * CreditLines;
+                // The numbers cover the printed ones. They are right of the credit lines, so they may be lower than the rest.
+                _cardLabels[i].Text.style.bottom = isTapped ? 0 : height * StatsBottom;
+                _cardLabels[i].Count.style.marginBottom = isTapped ? 0 : height * (CreditLines - StatsBottom);
+                _cardLabels[i].Stats.style.minHeight = isTapped ? 0 : height * StatsHeight;
+                _cardLabels[i].Stats.style.minWidth = isTapped ? 0 : Mathf.Min(width, height * TableLayout.CardWidth / TableLayout.CardDepth * StatsWidth);
                 _cardLabels[i].Name.style.minHeight = isTapped ? 0 : height * NameLine;
             }
             var scale = _pixelsPerUnit * _view.Zoom;

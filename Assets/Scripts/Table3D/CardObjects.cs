@@ -13,7 +13,9 @@ namespace Commander.Table3D
     /// </summary>
     internal sealed class CardObjects : IDisposable
     {
-        private static readonly Color BackColor = new Color(0.30f, 0.24f, 0.42f);
+        private static readonly Color BackColor = new Color(0.17f, 0.15f, 0.27f);
+        private static readonly Color BackLineColor = new Color(0.52f, 0.46f, 0.72f);
+        private static readonly Color BackMiddleColor = new Color(0.26f, 0.22f, 0.42f);
 
         /// <summary>The rounded corners of a real card, as a part of its width.</summary>
         private const float Corner = 0.047f;
@@ -35,6 +37,7 @@ namespace Commander.Table3D
         private readonly Material _backMaterial;
         private readonly Material _shadowMaterial;
         private readonly Mesh _faceMesh;
+        private readonly Mesh _backMesh;
         private readonly Mesh _shadowMesh;
         private readonly Dictionary<Color, Material> _colorMaterials = new Dictionary<Color, Material>();
         private readonly Dictionary<Texture2D, Material> _imageMaterials = new Dictionary<Texture2D, Material>();
@@ -45,7 +48,7 @@ namespace Commander.Table3D
             _prefab = prefab;
             _parent = parent;
             _size = prefab.transform.localScale;
-            _backMaterial = FlatShapes.CreateMaterial(BackColor);
+            _backMaterial = FlatShapes.CreateMaterial(Color.white);
             _shadowMaterial = FlatShapes.CreateMaterial(Color.white);
 
             // Both stretch with the card, so they are one wide and one deep.
@@ -53,6 +56,14 @@ namespace Commander.Table3D
             var face = new FlatShapes();
             face.AddBox(square, new Vector2(Corner, Corner * _size.x / _size.z), Color.white);
             _faceMesh = face.ToMesh();
+            var back = new FlatShapes();
+            back.AddBox(square, new Vector2(Corner, Corner * _size.x / _size.z), BackColor);
+            back.AddBox(new Rect(-0.41f, -0.435f, 0.82f, 0.87f), Vector2.one * Corner, BackLineColor);
+            back.AddBox(new Rect(-0.39f, -0.42f, 0.78f, 0.84f), Vector2.one * Corner, BackMiddleColor);
+            // Large corners make these two ovals.
+            back.AddBox(new Rect(-0.21f, -0.24f, 0.42f, 0.48f), new Vector2(0.21f, 0.24f), BackLineColor);
+            back.AddBox(new Rect(-0.19f, -0.225f, 0.38f, 0.45f), new Vector2(0.19f, 0.225f), BackColor);
+            _backMesh = back.ToMesh();
             var shadow = new FlatShapes();
             shadow.AddBox(square, Vector2.one * Corner, new Color(0, 0, 0, 0.55f));
             shadow.AddBorder(square, Corner, ShadowWidth, new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0));
@@ -77,6 +88,7 @@ namespace Commander.Table3D
                 var image = images.Get(place.Card);
                 if (image != null) used.Add(image);
                 face.sharedMaterial = GetFaceMaterial(place.Card, image);
+                face.GetComponent<MeshFilter>().sharedMesh = place.Card.IsFaceUp ? _faceMesh : _backMesh;
             }
             foreach (var old in _imageMaterials.Keys.Where(t => !used.Contains(t)).ToList())
             {
@@ -94,6 +106,7 @@ namespace Commander.Table3D
             _cards.Clear();
             foreach (var material in _colorMaterials.Values.Concat(_imageMaterials.Values).Append(_backMaterial).Append(_shadowMaterial)) Object.Destroy(material);
             Object.Destroy(_faceMesh);
+            Object.Destroy(_backMesh);
             Object.Destroy(_shadowMesh);
         }
 

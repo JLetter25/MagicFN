@@ -45,7 +45,7 @@ namespace Commander.Client
         public void Show(string name, CardDefinition card)
         {
             if (card == null) Show(null, name, "", "This card was not found on Scryfall.");
-            else Show(card, string.IsNullOrEmpty(card.ManaCost) ? card.Name : $"{card.Name}  {card.ManaCost}", card.TypeLine + FormatStats(card), card.OracleText);
+            else Show(card, string.IsNullOrEmpty(card.ManaCost) ? card.Name : $"{card.Name}  {card.ManaCost.Replace("}{", " ").Trim('{', '}')}", card.TypeLine + FormatStats(card), card.OracleText);
         }
 
         public void Dispose()

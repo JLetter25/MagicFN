@@ -119,6 +119,12 @@ namespace Commander.Table3D
                 : MockDecks.CreateSeat(player - 1, name);
         }
 
-        private static DeckList CreatePracticeDeck(int bot) => Core.Engine.PracticeDecks.Create(bot - 1);
+        /// <summary>The ready-made decks in order, without those that somebody has chosen.</summary>
+        private DeckList CreatePracticeDeck(int bot)
+        {
+            var chosen = _picks.Take(PlayerCount).Where(p => p != null).Select(p => p.Deck.SourceId).ToList();
+            var decks = Core.Engine.PracticeDecks.CreateAll().Where(d => !chosen.Contains(d.SourceId)).ToList();
+            return decks[(bot - 1) % decks.Count];
+        }
     }
 }

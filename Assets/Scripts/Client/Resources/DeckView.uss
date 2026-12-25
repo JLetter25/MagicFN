@@ -87,6 +87,10 @@
 }
 
 .row > Label {
+    height: 28px;
+    margin: 0;
+    padding: 0 4px 0 0;
+    -unity-text-align: middle-left;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -110,7 +114,41 @@
 
 .row-cost {
     width: 150px;
-    -unity-text-align: middle-right;
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+.mana {
+    width: 20px;
+    height: 20px;
+    margin: 0 0 0 3px;
+    padding: 0;
+    border-radius: 10px;
+    background-color: rgb(196, 200, 210);
+    color: rgb(20, 22, 30);
+    font-size: 13px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    -unity-text-align: middle-center;
+}
+
+.mana-W {
+    background-color: rgb(247, 236, 196);
+}
+
+.mana-U {
+    background-color: rgb(134, 190, 240);
+}
+
+.mana-B {
+    background-color: rgb(168, 152, 180);
+}
+
+.mana-R {
+    background-color: rgb(243, 142, 112);
+}
+
+.mana-G {
+    background-color: rgb(130, 200, 140);
 }
 
 .row--commander > .row-name {

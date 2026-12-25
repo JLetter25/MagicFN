@@ -27,6 +27,7 @@ namespace Commander.Client
             };
             if (texture.LoadImage(bytes, markNonReadable: false))
             {
+                DarkenCorners(texture);
                 texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
                 return texture;
             }
@@ -34,6 +35,27 @@ namespace Commander.Client
             Object.Destroy(texture);
             File.Delete(path); // Unreadable, so let the next attempt download it again.
             throw new InvalidDataException("The saved card image was damaged. Select the card again to download it.");
+        }
+
+        /// <summary>
+        /// The see-through corners of a card image are white underneath, which shows as light marks when the image is drawn
+        /// smaller. This only changes what cannot be seen.
+        /// </summary>
+        private static void DarkenCorners(Texture2D texture)
+        {
+            var size = texture.width / 12;
+            foreach (var x in new[] { 0, texture.width - size })
+            {
+                foreach (var y in new[] { 0, texture.height - size })
+                {
+                    var pixels = texture.GetPixels(x, y, size, size);
+                    for (var i = 0; i < pixels.Length; i++)
+                    {
+                        if (pixels[i].a < 1) pixels[i] = new Color(0, 0, 0, pixels[i].a);
+                    }
+                    texture.SetPixels(x, y, size, size, pixels);
+                }
+            }
         }
     }
 }

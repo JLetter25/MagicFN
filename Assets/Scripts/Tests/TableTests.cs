@@ -469,7 +469,7 @@ namespace Commander.Tests
             }
             test.Put(0, TestGame.Bear, ZoneType.Hand);
             var layout = new TableLayout(new TableView(test.State, TableGame.You), 15, closeSeat);
-            Assert.That(layout.Areas.Where(a => a.IsEmpty).Select(a => a.Area), Has.None.AnyOf(MatArea.Creatures, MatArea.Graveyard, MatArea.Exile));
+            Assert.That(layout.Areas.Where(a => a.IsEmpty).Select(a => a.Area).Intersect(new[] { MatArea.Creatures, MatArea.Graveyard, MatArea.Exile }), Is.Empty);
             foreach (var place in layout.Cards)
             {
                 Assert.That(layout.Areas.Any(a => !a.IsEmpty && a.PlayerId == place.Card.SeatId && a.Left <= place.X && a.Right >= place.X && a.Bottom <= place.Z && a.Top >= place.Z),

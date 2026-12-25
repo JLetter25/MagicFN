@@ -135,10 +135,11 @@ namespace Commander.Client
         {
             var row = new VisualElement();
             row.AddToClassList("row");
-            foreach (var part in new[] { "quantity", "name", "type", "cost" })
+            foreach (var part in new[] { "quantity", "name", "type" })
             {
                 row.Add(new Label { name = part }, "row-" + part);
             }
+            row.Add(new ManaCostView { name = "cost" }, "row-cost");
             return row;
         }
 
@@ -150,7 +151,7 @@ namespace Commander.Client
             element.Q<Label>("quantity").text = row.Entry.Quantity.ToString();
             element.Q<Label>("name").text = row.Entry.Name;
             element.Q<Label>("type").text = row.Card?.FrontTypeLine ?? "Not found";
-            element.Q<Label>("cost").text = row.Card?.ManaCost ?? "";
+            element.Q<ManaCostView>("cost").Show(row.Card?.ManaCost);
         }
     }
 }

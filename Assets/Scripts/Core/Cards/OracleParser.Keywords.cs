@@ -39,9 +39,11 @@ namespace Commander.Core.Cards
                     case "modular": return AddModular(text, number);
                     case "bushido": return Expand($"Whenever ~ blocks or becomes blocked, it gets +{number}/+{number} until end of turn.");
                     case "fabricate":
-                        AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new ModalChoice(PlayerSet.You,
-                            ($"Put {Wording.Count(number, "+1/+1 counter")} on it", new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, number)),
-                            ($"Create {Wording.Count(number, "Servo")}", new CreateToken(Tokens.Creature("Servo", 1, 1, new string[0], "", new[] { "Artifact" }), number))));
+                        var servos = new CreateToken(Tokens.Creature("Servo", 1, 1, new string[0], "", new[] { "Artifact" }), number);
+                        AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new Conditional(
+                            new Condition("it can get a counter", c => CardSet.Source.Find(c).Any(card => c.Game.CanGetCounters(card.InstanceId, CounterType.PlusOnePlusOne))),
+                            new ModalChoice(PlayerSet.You, ($"Put {Wording.Count(number, "+1/+1 counter")} on it", new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, number)),
+                                ($"Create {Wording.Count(number, "Servo")}", servos)), servos));
                         return true;
                     case "hideaway":
                         AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new Hideaway(number));
@@ -66,13 +68,18 @@ namespace Commander.Core.Cards
                     AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Myriad());
                     return true;
                 case "training":
-                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1),
-                        new Condition("another attacker has greater power", c => c.State.Combat?.Attackers.Any(a => a.CardId != c.Source.InstanceId && c.State.GetCard(a.CardId).Power > c.Source.Power) == true));
+                    // What is part of the event is only looked at when it happens, and not again when the ability resolves.
+                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source)
+                    {
+                        Fits = (e, c) => c.State.Combat?.Attackers.Any(a => a.CardId != c.Source.InstanceId && c.State.GetCard(a.CardId).Power > c.Source.Power) == true
+                    }, new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1));
                     return true;
                 case "dethrone":
-                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1),
-                        new Condition("it attacks the player with the most life", c => c.State.Combat?.Attackers.Any(a => a.CardId == c.Source.InstanceId && a.Target.PlayerId is int id &&
-                            c.State.LivingPlayers.All(p => p.Life <= c.State.GetPlayer(id).Life)) == true));
+                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source)
+                    {
+                        Fits = (e, c) => c.State.Combat?.Attackers.Any(a => a.CardId == c.Source.InstanceId && a.Target.PlayerId is int id &&
+                            c.State.LivingPlayers.All(p => p.Life <= c.State.GetPlayer(id).Life)) == true
+                    }, new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1));
                     return true;
                 case "melee":
                     AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new ModifyStatsUntilEot(CardSet.Source, AttackedOpponents, AttackedOpponents));

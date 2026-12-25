@@ -692,10 +692,11 @@ namespace Commander.Core.Cards
                 case "basic land types among lands you control":
                     return new Amount(text, c => BasicLandTypes.Count(type => c.Controller.Battlefield.Any(card => card.Effective.HasType("Land") && card.Effective.HasType(type))));
                 case "card discarded this way":
-                case "card drawn this way":
                 case "cards discarded this way":
                 case "life lost this way": return Amount.ThatMany;
-                case "opponent who drew a card this way": return Amount.ThatMany;
+                // What really was drawn: a draw can be replaced, and a library can be empty.
+                case "card drawn this way": return new Amount(text, c => DrawnThisWay(c).Count());
+                case "opponent who drew a card this way": return new Amount(text, c => DrawnThisWay(c).Where(e => e.PlayerId != c.ControllerId).Select(e => e.PlayerId).Distinct().Count());
                 case "player": return new Amount("players", c => c.State.LivingPlayers.Count());
             }
             if (ParseMoreCount(text) is Amount more) return more;
@@ -734,7 +735,7 @@ namespace Commander.Core.Cards
             {
                 var cards = ParseNoun(named.Groups["noun"].Value + named.Groups["more"].Value);
                 if (cards == null || cards.IsSpell || (cards.IsCard && !cards.HasZone)) return null;
-                return new Amount(text, c => cards.Filter.FindIn(cards.Zone, c).Select(card => card.Name).Distinct().Count());
+                return new Amount(text, c => cards.Filter.FindIn(cards.Zone, c).Where(card => !card.IsFaceDown).Select(card => card.Name).Distinct().Count());
             }
             var counters = Regex.Match(text, @"^(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?<what>~|it)$", Options);
             if (counters.Success)

@@ -144,6 +144,13 @@ namespace Commander.Core.Engine
 
         void IGameEffects.WinGame(int playerId, string reason)
         {
+            // 104.2b and 101.2: every card that keeps somebody in the game also says that the others can't win, so nobody loses then.
+            var safe = State.LivingPlayers.FirstOrDefault(p => p.PlayerId != playerId && State.FindRules(RuleType.CannotLoseTheGame, p).Any());
+            if (safe != null)
+            {
+                WriteLog($"{State.GetPlayer(playerId).Name} can't win the game now, because {safe.Name} can't lose it.");
+                return;
+            }
             foreach (var player in State.LivingPlayers.Where(p => p.PlayerId != playerId)) ((IGameEffects)this).LoseGame(player.PlayerId, reason);
         }
     }

@@ -275,6 +275,9 @@ namespace Commander.Core.Cards
         /// <summary>A creature spell became a part of the creature.</summary>
         Mutates,
 
+        /// <summary>A permanent was exiled for champion. The source is the one with champion.</summary>
+        IsChampioned,
+
         /// <summary>All blocks were declared, and none of them for this attacker.</summary>
         IsUnblocked,
 

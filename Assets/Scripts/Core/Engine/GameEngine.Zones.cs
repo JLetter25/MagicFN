@@ -32,10 +32,10 @@ namespace Commander.Core.Engine
         /// Moves cards at the same moment. Abilities that trigger when permanents leave look back in time, so they
         /// are found while everything is still in place, and see each other.
         /// </summary>
-        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null)
+        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null)
         {
             var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: ReplaceDestination(c, destination))).ToList();
-            var moment = new object();
+            moment = moment ?? new object();
             foreach (var (card, to) in moves)
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
@@ -539,6 +539,7 @@ namespace Commander.Core.Engine
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
+            card.GiftedPlayerId = spell?.GiftedPlayerId;
             card.Given = spell?.Given;
             card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
@@ -578,11 +579,12 @@ namespace Commander.Core.Engine
             foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
             foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
             AddCountersForEntering(card, entered);
-            if (card.HasKeyword(Keyword.Riot))
+            for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
             {
                 var ask = ChoiceRequest.YesOrNo(controllerId, $"{card.Name} has riot. How does it enter?", card.InstanceId, "With a +1/+1 counter", "With haste");
-                yield return ask;
-                if (ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1), controllerId);
+                var canGetCounter = !CannotGetCounters(card, CounterType.PlusOnePlusOne);
+                if (canGetCounter) yield return ask;
+                if (canGetCounter && ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1), controllerId);
                 else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
             }
             if (face.Behavior.IsSacrificedAfterFlash && spell?.WasSorceryTime == false)
@@ -676,8 +678,14 @@ namespace Commander.Core.Engine
 
         /// <param name="card">Has just entered.</param>
         /// <param name="moment">The same for everything that entered together, or null.</param>
-        private void AnnounceEntering(CardInstance card, object moment = null) =>
+        private void AnnounceEntering(CardInstance card, object moment = null)
+        {
+            card.EnteredWith = moment ?? card;
+            // 702.131b: ascend works at once, also in the middle of an effect that asks about the blessing next.
+            var player = State.GetPlayer(card.ControllerId);
+            if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
             Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
+        }
 
         private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
         {
@@ -721,8 +729,20 @@ namespace Commander.Core.Engine
         {
             if (player.HasLost) yield break;
             var entered = new List<CardInstance>();
+            var others = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
+            var instead = others.LastOrDefault(r => r.InsteadToken != null)?.InsteadToken;
+            var joining = new List<(CardDefinition Token, int Count)>();
             foreach (var original in originals)
             {
+                var typeLine = original.Face.With(changes).TypeLine;
+                foreach (var name in others.Where(r => r.OneOfEach?.Contains(original.Name) == true).SelectMany(r => r.OneOfEach).Where(n => n != original.Name).Distinct()) joining.Add((Tokens.FindArtifact(name), each));
+                foreach (var more in others.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || typeLine.Contains(r.OnlyWithTokensOf)))) joining.Add((more.ExtraToken, more.IsExtraForEach ? each : 1));
+                if (instead != null && typeLine.Contains("Creature"))
+                {
+                    joining.Add((instead, each));
+                    continue;
+                }
+
                 // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
                 var definition = State.GetCard(original.CardId).Definition;
                 var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, each, token: definition);
@@ -745,6 +765,7 @@ namespace Commander.Core.Engine
             created.AddRange(entered.Select(c => c.InstanceId));
             foreach (var token in entered) AnnounceEntering(token, entered);
             foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });
+            foreach (var kind in joining.GroupBy(j => j.Token.Name)) created.AddRange(CreateSameTokens(player, kind.First().Token, kind.Sum(j => j.Count), isTapped).Select(c => c.InstanceId));
         }
 
         /// <summary>

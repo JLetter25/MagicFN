@@ -619,6 +619,12 @@ namespace Commander.Core.Cards
                 _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
                 return One(new TriggerCondition(TriggerType.Transforms, subject, cards));
             }
+            match = Regex.Match(text, "^an? (?<who>.+?) is championed with ~$", Options);
+            if (match.Success)
+            {
+                var (_, cards) = ParseSubject("a " + match.Groups["who"].Value);
+                return cards == null ? null : One(new TriggerCondition(TriggerType.IsChampioned, TriggerSubject.Matching, cards) { Fits = (e, c) => e.Source == c.Source });
+            }
             match = Regex.Match(text, "^(?<who>.+?) mutates$", Options);
             if (match.Success)
             {

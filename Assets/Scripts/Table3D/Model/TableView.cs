@@ -123,14 +123,14 @@ namespace Commander.Table3D
 
         internal SeatView(GameState state, PlayerState player, int viewerId)
         {
-            var isHandOpen = player.PlayerId == viewerId;
+            var isHandOpen = player.PlayerId == viewerId || state.GetDecider(player.PlayerId) == viewerId; // Whoever controls a player sees what they see.
             var id = player.PlayerId;
             PlayerId = id;
             Name = player.Name;
             Life = player.Life;
             HasLost = player.HasLost;
             IsActive = state.TurnNumber > 0 && !state.IsGameOver && state.ActivePlayerId == id;
-            IsDeciding = !state.IsGameOver && state.DecisionPlayerId == id;
+            IsDeciding = !state.IsGameOver && state.DeciderId == id;
             Details = GetDetails(state, player);
 
             TableCard Single(CardInstance card) => TableCard.FaceUp(state, id, new[] { card }, viewerId);
@@ -199,6 +199,8 @@ namespace Commander.Table3D
         private static string GetDetails(GameState state, PlayerState player)
         {
             var details = new List<string>();
+            if (player.ControlledById is int other) details.Add($"Controlled by {state.GetPlayer(other).Name}");
+            if (player.NextControl is TurnControl next) details.Add($"{state.GetPlayer(next.ControllerId).Name} controls the next {(next.IsOnlyForCombat ? "combat" : "turn")}");
             // What can end the game comes first, and numbers before names, because a small label cannot show everything.
             if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
             var damage = player.CommanderDamageReceivedByCardId.Where(d => d.Value > 0).OrderByDescending(d => d.Value).ToList();
@@ -280,10 +282,14 @@ namespace Commander.Table3D
             Stack = state.Stack.Where(i => i.Kind == StackItemKind.Spell && state.TryGetCard(i.SourceCardId, out _))
                 .Select(i => TableCard.FaceUp(state, i.ControllerId, new[] { state.GetCard(i.SourceCardId) }, viewerId)).ToList();
             StackItems = state.Stack.Select(i => new TableStackItem(state, i, viewerId)).ToList();
+            NearSeat = viewerId;
         }
 
         /// <summary>By player ID.</summary>
         public IReadOnlyList<SeatView> Seats { get; }
+
+        /// <summary>The player whose cards lie in front of whoever looks: their own, or those of a player that they control (724).</summary>
+        public int NearSeat { get; internal set; }
 
         /// <summary>The spells on the stack. The last one resolves first. Abilities have no card to show.</summary>
         public IReadOnlyList<TableCard> Stack { get; }

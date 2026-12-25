@@ -54,6 +54,7 @@ namespace Commander.Core.Engine
         /// <summary>What to do now. Only for a moment when the game waits for this player.</summary>
         public GameAction Choose(GameState state)
         {
+            if (state.DecisionPlayerId != _playerId) return Idle(state);
             if (_turn != state.TurnNumber)
             {
                 _turn = state.TurnNumber;
@@ -73,6 +74,21 @@ namespace Commander.Core.Engine
                     }
                     return new AssignDamage(_playerId, creature, LegalActionGenerator.GetDefaultAssignment(state, creature).ToArray());
                 default: return Play(state) ?? Respond(state) ?? new PassPriority(_playerId);
+            }
+        }
+
+        /// <summary>For a player that the bot controls (724). It lets them do as little as possible.</summary>
+        private static GameAction Idle(GameState state)
+        {
+            var player = state.DecisionPlayerId;
+            switch (state.Decision)
+            {
+                case DecisionType.Priority: return new PassPriority(player);
+                case DecisionType.DeclareAttackers: return LegalActionGenerator.GetLegalActions(state, player).OfType<DeclareAttackers>().First();
+                case DecisionType.DeclareBlockers: return LegalActionGenerator.GetSmallestBlock(state, player);
+                // Options for doing nothing always come last.
+                case DecisionType.Choice: return new ResolveChoice(player, state.PendingChoice.Id, state.PendingChoice.Options.Count - 1);
+                default: return new BasicBot(player).Choose(state);
             }
         }
 

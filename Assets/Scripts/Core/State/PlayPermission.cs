@@ -59,6 +59,9 @@ namespace Commander.Core.State
         /// <summary>For "If you cast a spell this way, it gains ...": what the permanent gets, or null.</summary>
         internal ManaGift Gift { get; set; }
 
+        /// <summary>For "a permanent spell of each permanent type": "creature", or null when the type does not matter.</summary>
+        internal string As { get; set; }
+
         /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token". Null for always.</summary>
         internal Func<bool> IsUsable { get; set; }
 

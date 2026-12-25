@@ -32,18 +32,16 @@ These situations can come up with cards that count as Full, and the engine then 
 - When an Aura gives protection and "doesn't remove" some Auras, those also stay if another card gives the same protection.
 - Dredge and other things that happen instead of a draw replace normal draws, but not a draw that is part of an effect written for one single card.
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
-- Creatures and artifacts tapped for waterbending can also pay the generic mana in the cost of the spell itself.
-- **Order of replacement effects** (616.1): the affected player is not asked. The engine adds before it multiplies, which
-  is almost always the better order.
-- **Mana for a player of your choice** (605.1a): Victory Chimes and cards like it use the stack, although they are mana abilities.
+- **Order of replacement effects** (616.1): the affected player is not asked. For damage the engine tries every order and takes the one that is best
+  for whoever is dealt it. For counters and tokens it adds before it multiplies, which is almost always the better order.
+- **Exert** (701.43): you are asked when the attack trigger resolves (Glorybringer, Combat Celebrant), and not while you declare the attackers.
+- **Copies of double-faced cards** (707.8a): a token that is a copy with an exception, such as "except it's 1/1", cannot transform.
 - **The legend rule** (704.5j) is asked after all other state-based actions of the same check, not together with them.
-- **World permanents that enter together** (704.5k): one stays, although all of them should go.
 - **Trample over a single blocker** (702.19b): the blocker always gets just lethal damage. You cannot give it more.
 - **Scry and surveil** (701.22, 701.25): you choose the order of the cards that stay on top, but not of those that go to the bottom.
 - **Searches by several players** (701.23i) happen one after another.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
 - **Mutate** (731.3a): when a merged creature goes to a graveyard or library, you are not asked for the order of its cards.
-- **Gifts** (702.174): the opponent who gets the gift is chosen as the spell or the ability of the permanent resolves, not while it is cast.
 - **Very large boards** end the game as a draw, at 2,000 permanents or 2,000 triggers in one turn. This is the loop guard,
   and not a rule. Token decks with cards such as Krenko, Mob Boss can get there.
 
@@ -180,7 +178,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 603.8 | State triggers | Partly: how many counters it has, how many permanents you control, and your life | `RulesReplacementTests.AStateTriggerWaitsForItsLastOne`, `DamagePreventionTests.EndrekSahrIsSacrificedForTheSeventhThrull` |
 | 603.10a | Creatures that die together see each other die | Tested | `TriggerTests.CreaturesThatDieTogetherSeeEachOther` |
 | 603.12 | "When you do" | Tested | `RealEffectTests.WhenYouDoOnlyTriggersAfterPaying` |
-| 605 | Mana abilities do not use the stack | Tested | `RulesSpellTests.ManaAbilitiesDoNotUseTheStack` |
+| 605 | Mana abilities do not use the stack, also when another player gets the mana | Tested | `RareRulesTests.VictoryChimesPaysForYourOwnSpellByItself`, `RareRulesTests.VictoryChimesGivesManaToAnotherPlayerWithoutTheStack`, `RareRulesTests.WhoeverGetsManaFromSpectralSearchlightChoosesTheColor`, `RulesSpellTests.ManaAbilitiesDoNotUseTheStack` |
 | 605.3 | What a mana ability does besides mana happens right away, too | Tested | `SmallFamilyTests.ChromaticSphereDrawsWithoutTheStack`, `SmallFamilyTests.GlitteringStockpileGrowsWhenItMakesMana` |
 | 605.4 | Triggered mana abilities ("whenever you tap a land for mana") | Tested | `RealEffectTests.MirarisWakeAddsManaOfTheSameType`, `RealEffectTests.WildGrowthCountsWhenPayingAutomatically`, `RealZoneTests.CagedSunOnlyAddsManaOfItsColor` |
 | 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse`, `LateFamilyTests.ValakutExplorationEmptiesItselfAtTheEndOfYourTurn` |
@@ -235,7 +233,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.23, 701.24 | Searching and shuffling | Tested, for one player | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing` |
 | 701.27 | Transforming | Tested | `PermanentTests.DoubleFacedCardsTransform`, `RulesInteractionTests.AnAbilityDoesNotTurnItsPermanentBackOver` |
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |
-| 701.38 | Voting | Tested. Votes for a player are missing | `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost` |
+| 701.38 | Voting, also for a player or a creature, and secret votes | Tested | `RareRulesTests.MobVerdictHurtsWhoGetsVotes`, `RareRulesTests.CirdanGivesCardsToWhoGetsVotesAndPermanentsToOthers`, `RareRulesTests.TrespassersGetAStunCounterForEachVote`, `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost` |
 | 701.39, 701.56 | Bolster and time travel | Tested | `SmallFamilyTests.OnlyTheWeakestCreatureCanBeBolstered`, `SmallFamilyTests.TimeTravelAddsATimeCounter` |
 | 701.42, 713 | Meld | Tested | `CraftAndMeldTests.TwoCardsBecomeOnePermanentAtTheEndStep`, `CraftAndMeldTests.NothingHappensWithoutTheOtherCardOrWithOneOfAnotherPlayer`, `CraftAndMeldTests.BothCardsGoWhereTheMeldedPermanentGoes`, `CraftAndMeldTests.AMeldedCommanderIsStillTheCommander` |
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
@@ -248,7 +246,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.37 | Monstrosity | Tested | `MechanicFamilyTests.ACreatureBecomesMonstrousOnlyOnce`, `MechanicFamilyTests.MonstrosityXCreatesXTokensOfThatSize` |
 | 701.40, 701.58, 701.62 | Manifest, cloak and manifest dread | Tested, cloak only through the same code | `FaceDownTests.AManifestedCreatureCanBeTurnedUpForItsManaCostAndALandCannot`, `FaceDownTests.ManifestDreadPutsOneCardDownAndTheOtherIntoTheGraveyard` |
 | 701.71 | Empower Jace | Tested | `LateFamilyTests.EmpowerMakesAJaceAndThenStrengthensIt` |
-| 701 | All other keyword actions, such as venturing | Partly: investigate, mill, amass, adapt, connive, support and waterbending work, without tests in this list | |
+| 701.67 | Waterbend | Tested | `RareRulesTests.HelpersOfWaterbendingPayOnlyForThat` |
+| 701 | All other keyword actions, such as venturing | Partly: investigate, mill, amass, adapt, connive and support work, without tests in this list | |
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
 | 702.9, 702.13, 702.14, 702.17, 702.28, 702.31, 702.36, 702.118 | Flying, intimidate, landwalk, reach, shadow, horsemanship, fear, skulk | Tested | `RulesCombatTests.EvasionDecidesWhoCanBlock` |
@@ -261,6 +260,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.54 | Bloodthirst, also with X | Tested | `SeldomWordsTests.IndoraptorAsksForACreatureOrDealsDamage` |
 | 702.24 | Cumulative upkeep that is something to do | Tested | `ThirdSharedWordsTests.BraidOfFireGivesOneManaMoreEachTurn`, `ThirdSharedWordsTests.PhyrexianSoulgorgerEatsAsManyCreaturesAsItHasAge` |
 | 702.25, 702.70 | Flanking and poisonous | Tested | `MiddleWordsTests.FlankingWeakensABlockerWithoutIt`, `MiddleWordsTests.PoisonousGivesThatManyCountersHoweverMuchDamageItIs` |
+| 702.57 | Forecast | Tested | `RareRulesTests.ForecastWorksFromTheHandOnceInYourUpkeep` |
+| 702.72 | Champion | Tested | `RareRulesTests.AChampionedCardIsAwayUntilTheChampionLeaves`, `RareRulesTests.WithoutAnotherOneItIsSacrificed`, `RareRulesTests.ProphetsTakeATurnForAMerfolk` |
 | 702.76 | Prowl | Tested | `MiddleWordsTests.HuntingVelociraptorGivesDinosaursProwl`, `MiddleWordsTests.NotoriousThrongCountsDamageAndTakesATurnOnlyForItsProwlCost` |
 | 702.112 | Renown | Tested | `MiddleWordsTests.AragornGivesRenownOnlyWhileTheyAttack` |
 | 702 | Keywords with a cost that a card gives to other spells and cards | Tested | `MiddleWordsTests.HatcherySliverCopiesOtherSlivers`, `MiddleWordsTests.AshlingGivesEvokeAndCopiesWhatWasSacrificed`, `MiddleWordsTests.TannukGivesArtifactsAndRedCreaturesWarp`, `MiddleWordsTests.DreamDevourerForetellsForLess`, `MiddleWordsTests.SatoruGivesNinjutsuAndLooksOnce` |
@@ -293,7 +294,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.143, 702.170 | Foretell and plot | Tested | `RulesMechanicTests.AForetoldCardIsHiddenAndCastOnALaterTurn`, `RulesMechanicTests.ForetellIsOnlyPossibleInYourOwnTurn`, `RulesMechanicTests.APlottedCardIsFreeOnALaterTurn` |
 | 702.147, 702.151 | Decayed and reconfigure | Tested | `RulesMechanicTests.ADecayedCreatureCannotBlockAndIsSacrificedAfterAttacking`, `RulesMechanicTests.AReconfiguredEquipmentIsNoCreatureWhileAttached` |
 | 702.167 | Craft | Tested | `CraftAndMeldTests.CraftNeedsItsMaterialsAndAMainPhase`, `CraftAndMeldTests.TheCaptainNeedsOneOfEach`, `CraftAndMeldTests.WretchedBonemassIsWhatItWasMadeOf` |
-| 702.174 | Gift | Partly: see "Known differences" | `RulesMechanicTests.APromisedGiftChangesTheSpellAndGoesToAnOpponent`, `RulesMechanicTests.WithoutAPromiseNobodyGetsAGift`, `PlainWordsTests.ScrapshooterDestroysOnlyWithTheGift` |
+| 702.174 | Gift, for an opponent who is chosen while the spell is cast | Tested | `RareRulesTests.ACopyKeepsTheGiftAndWhoHasLeftGetsNone`, `RulesMechanicTests.APromisedGiftChangesTheSpellAndGoesToAnOpponent`, `RulesMechanicTests.WithoutAPromiseNobodyGetsAGift`, `PlainWordsTests.ScrapshooterDestroysOnlyWithTheGift` |
 | 702.176 | Impending | Tested | `RulesMechanicTests.AnImpendingCreatureWaitsForItsCounters` |
 | 702.177 | Exhaust, except on mana abilities | Tested | `PlaytestTests.ExhaustWorksOnceForEachObject` |
 | 702.178, 702.179 | Max speed and start your engines! | Tested | `RulesMechanicTests.SpeedGoesUpOncePerTurnOfYourOwn` |
@@ -323,13 +324,13 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.60 | Ripple | Tested | `BroadWordsTests.ThrummingStoneLetsSpellsRipple` |
 | 702.87, 711 | Level up and leveler cards | Tested | `LevelCipherCompanionTests.JoragaTreespeakerGrowsWithItsLevels`, `LevelCipherCompanionTests.LevelsSetTheBasePowerAndToughness`, `LevelCipherCompanionTests.LevelUpIsOnlyPossibleAsASorcery` |
 | 702.99 | Cipher | Tested | `LevelCipherCompanionTests.HiddenStringsIsEncodedAndCastAgainAfterDamage`, `LevelCipherCompanionTests.CipherIsAChoiceAndNeedsACreature`, `LevelCipherCompanionTests.ACreatureThatLeavesLosesTheEncodedSpell`, `LevelCipherCompanionTests.WhoControlsTheEncodedCreatureCastsTheCopy` |
-| 702 | All other keywords, such as champion and forecast | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
+| 702 | All other keywords | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
 | 704.5f to 704.5h | Toughness and lethal damage | Tested | `StateBasedActionTests.ZeroToughnessKillsEvenIndestructibleCreatures`, `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesObjectTests.DamageStaysMarkedWhenToughnessShrinksLater`, `SeldomWordsTests.ZilorthaMeasuresDamageByPower` |
 | 704.5j | The legend rule | Tested, see "Known differences" | `StateBasedActionTests.LegendRuleLetsTheControllerKeepOne`, `RulesObjectTests.TheLegendRuleLooksAtEachPlayerAlone`, `RulesObjectTests.TheLegendRuleDoesNotDestroy`, `RulesInteractionTests.TheLegendRuleAlsoCountsBorrowedPermanents` |
-| 704.5k | The world rule | Partly: see "Known differences" | `RulesObjectTests.OnlyTheNewestWorldPermanentStays` |
+| 704.5k | The world rule | Tested | `RulesObjectTests.OnlyTheNewestWorldPermanentStays`, `RareRulesTests.WorldPermanentsThatEnterTogetherAllGo` |
 | 704.5m to 704.5p | Auras and Equipment on something illegal | Tested | `RulesObjectTests.AnAuraWhoseCreatureStopsMatchingFallsOff`, `RulesObjectTests.AnEquipmentThatBecomesACreatureComesOff` |
 | 704.5q | +1/+1 and -1/-1 counters cancel | Tested | `PermanentTests.OppositeCountersCancelInPairs` |
 | 704.5z | Roles | Tested | `RulesMechanicTests.ANewerRoleReplacesTheOlderOne` |
@@ -351,7 +352,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 716 | Adventures | Tested | `PermanentTests.AnAdventurerGoesOnAnAdventureFirst` |
 | 721 | Omens | Tested | `RulesInteractionTests.AnOmenIsShuffledIntoTheLibrary` |
 | 722, 702.184 | Station cards | Tested | `RulesMechanicTests.StationMakesASpacecraftACreature`, `RulesMechanicTests.LinesBelowAStationSymbolBelongToIt` |
-| 724 | Controlling another player | Partly: only while they search (Opposition Agent) | `StapleGapTests.OppositionAgentTakesWhatAnOpponentFinds` |
+| 724 | Controlling another player, for a turn, a combat phase or while they search | Tested | `ControlledTurnTests.MindslaverGivesYouTheirWholeNextTurn`, `ControlledTurnTests.TheirOwnCardsAndManaAreUsed`, `ControlledTurnTests.TheLastEffectCounts`, `ControlledTurnTests.ATurnThatIsSkippedDoesNotCount`, `ControlledTurnTests.SecretOfBloodbendingIsOnlyForCombatWithoutTheCost`, `ControlledTurnTests.ItEndsWhenThePlayerWhoDecidesLeaves`, `ControlledTurnTests.TheControlledPlayerCanStillConcede`, `ControlledTurnTests.WhoeverControlsAPlayerSeesWhatTheySee`, `StapleGapTests.OppositionAgentTakesWhatAnOpponentFinds` |
 | 725 | Ending the turn or the combat phase | Tested | `SeldomWordsTests.MandateOfPeaceEndsTheCombatPhase`, `CardInteractionTests.TimeStopExilesTheStackAndTheTurnIsOver`, `CardInteractionTests.ATurnThatEndsInCombatDealsNoDamage`, `CardInteractionTests.SundialPutsOffWhatHappensAtTheNextEndStep` |
 | 726 | The monarch | Tested | `RulesMechanicTests.TheMonarchDrawsACardInTheirEndStep`, `RulesMechanicTests.CombatDamageToTheMonarchTakesTheCrown`, `RulesMechanicTests.OtherDamageDoesNotTakeTheCrown`, `RulesMechanicTests.TheActivePlayerIsTheMonarchWhenTheMonarchLeaves`, `RulesMechanicTests.TheNextPlayerIsTheMonarchWhenTheActiveMonarchLeaves`, `RulesMechanicTests.QueenMarchesaMakesAssassinsWhenAnOpponentIsTheMonarch`, `RulesMechanicTests.CourtOfGraceMakesAnAngelInsteadForTheMonarch` |
 | 727 | The initiative | Tested | `DungeonTests.TakingTheInitiativeEntersUndercityAtOnce`, `DungeonTests.TakingItAgainGoesOnToTheNextRoom`, `DungeonTests.SeveralCreaturesTakeTheInitiativeOnlyOnce`, `DungeonTests.TheInitiativeMovesOnWhenItsPlayerLeaves` |
@@ -401,6 +402,12 @@ These situations can come up with cards that count as Full, and the engine then 
   combat fit the battlefield, and so on.
 - `RandomGameTests.TheSameActionsGiveTheSameRandomGame` checks that the same seed and actions give the same game.
 - `FullGameTests.RandomPlayNeverBreaksTheGame` and `FullGameTests.SensibleBotsFinishAGame` play the built-in decks.
+
+## Official rulings
+
+Scryfall has the rulings of each card. Those of the 2,000 most played Commander cards were read and compared with what the engine does. About 320 checks
+of the ones that looked most likely to go wrong are in `RulingTests`, `WiderRulingTests`, `LaterRulingTests`, `FurtherRulingTests`, `LongTailRulingTests` and
+`DeepRulingTests`. The rulings of cards after place 2,000 were not read.
 
 ## Keeping this up to date
 

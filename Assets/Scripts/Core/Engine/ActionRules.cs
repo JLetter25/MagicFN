@@ -649,6 +649,7 @@ namespace Commander.Core.Engine
                 Gift = rule.Gift,
                 Extra = rule.Extra,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,
+                As = rule.IsOneOfEachType ? rule.Cards.Text : null,
                 OnceKey = rule.SharedLimit ?? rule
             };
         }

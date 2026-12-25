@@ -72,6 +72,15 @@ namespace Commander.Core.State
         /// <summary>For "skip your next turn". Extra turns count as well.</summary>
         internal int TurnsToSkip { get; set; }
 
+        /// <summary>Who makes the decisions of this player now instead of them (724), or null.</summary>
+        public int? ControlledById => TurnControls.LastOrDefault(c => c.IsRunning) is TurnControl control && control.ControllerId != PlayerId ? control.ControllerId : (int?)null;
+
+        /// <summary>Who will decide for this player in their next turn or combat, or null.</summary>
+        public TurnControl NextControl => TurnControls.LastOrDefault(c => !c.IsRunning);
+
+        /// <summary>For "you control target player during that player's next turn", in the order in which they were made.</summary>
+        internal List<TurnControl> TurnControls { get; } = new List<TurnControl>();
+
         /// <summary>For "skip your next untap step": one entry for each time.</summary>
         internal List<TurnStep> StepsToSkip { get; } = new List<TurnStep>();
 

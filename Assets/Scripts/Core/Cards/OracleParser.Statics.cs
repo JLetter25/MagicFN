@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
         /// </summary>
         private bool TryKeywordLine(string line, string original)
         {
-            if (TryCraft(line) || TryGiftOfPermanent(line) || TryVanishing(line))
+            if (TryCraft(line) || TryGiftOfPermanent(line) || TryVanishing(line) || TryChampion(line))
             {
                 _behavior.ImplementedLines.Add(original);
                 return true;

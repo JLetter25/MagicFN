@@ -155,6 +155,9 @@ namespace Commander.Core.Cards
         public bool IsWithoutMana { get; internal set; }
         public Cost Extra { get; internal set; }
 
+        /// <summary>For a promised gift: an opponent is chosen while the spell is cast.</summary>
+        internal bool IsGift { get; set; }
+
         /// <summary>For flashback: it only works from the graveyard, and the card is exiled afterwards.</summary>
         public bool IsFromGraveyard { get; internal set; }
 

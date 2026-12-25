@@ -25,6 +25,16 @@ namespace Commander.Tests
         // ---------------------------------------------------------------- Why a card has changed
 
         [Test]
+        public void CountersOfAnyKindAreAReasonForOtherNumbers()
+        {
+            var game = new TestGame().Main();
+            var wall = game.Put(0, RulesText.Creature(0, 5, "{0}: Put a -0/-1 counter on this creature."));
+            game.Use(0, wall, "-0");
+            game.ResolveStack();
+            Assert.That(CardReasons.Get(game.State, wall, 0), Is.EqualTo(new[] { "0/4 now, and 0/5 on the card:", "-0/-1 from counters" }));
+        }
+
+        [Test]
         public void ACardThatIsWhatItSaysNeedsNoReason()
         {
             var game = new TestGame().Main();
@@ -210,7 +220,7 @@ namespace Commander.Tests
             foreach (var line in told) Assert.That(line, Does.Not.Match("player [0-9]"), text);
 
             var steps = LayerSystem.Explain(state, card);
-            var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
+            var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne) + card.FindOtherStatCounters().Power;
             var sum = steps.Where(s => !s.SetsStats).Sum(s => s.After.Power - s.Before.Power);
             var set = steps.LastOrDefault(s => s.SetsStats);
             var isCounted = card.Face.Behavior.Power != null;

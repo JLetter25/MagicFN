@@ -165,7 +165,10 @@ namespace Commander.Core.State
         internal int? HiddenFor { get; set; }
 
         /// <summary>False when it is exiled face down and this player may not look at it. Whoever may play it may also look at it.</summary>
-        public bool IsKnownTo(int playerId) => IsFaceDown ? ControllerId == playerId : !IsHidden || HiddenFor == playerId ||
+        public bool IsKnownTo(int playerId) => IsOpenTo(playerId) || _state.Players.Any(p => p.PlayerId != playerId && _state.GetDecider(p.PlayerId) == playerId && IsOpenTo(p.PlayerId));
+
+        /// <summary>The same without what a player sees because they control another player (724.4).</summary>
+        private bool IsOpenTo(int playerId) => IsFaceDown ? ControllerId == playerId : !IsHidden || HiddenFor == playerId ||
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
 
         /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
@@ -271,6 +274,12 @@ namespace Commander.Core.State
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
+
+        /// <summary>The same for all permanents that entered at one moment.</summary>
+        internal object EnteredWith { get; set; }
+
+        /// <summary>The opponent who was promised the gift, or null.</summary>
+        internal int? GiftedPlayerId { get; set; }
 
         /// <summary>For "Dinosaur spells you cast have prowl": what it has beside its own abilities, as a spell and as the permanent that it becomes.</summary>
         internal Cards.CardBehavior Given { get; set; }
@@ -449,6 +458,9 @@ namespace Commander.Core.State
 
         internal bool IsRoom => Definition.Layout == "split" && CopiedFace == null && Face.HasType("Room");
 
+        /// <summary>A face-down card has no name, so nothing has the same one.</summary>
+        internal bool HasNameOf(CardInstance other) => !IsFaceDown && !other.IsFaceDown && Name == other.Name;
+
         /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
         public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
 
@@ -571,6 +583,7 @@ namespace Commander.Core.State
             HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
+            GiftedPlayerId = null;
             Given = null;
             HasGainedSuspend = false;
             HasSuspendHaste = false;

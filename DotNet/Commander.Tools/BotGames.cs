@@ -43,7 +43,7 @@ namespace Commander.Tools
                 engine.Start();
                 while (!engine.State.IsGameOver && engine.State.TurnNumber <= MaximumTurns)
                 {
-                    var action = bots[engine.State.DecisionPlayerId].Choose(engine.State);
+                    var action = bots[engine.State.DeciderId].Choose(engine.State);
                     var result = engine.SubmitAction(action);
                     if (result.Error != null) return (seed, Rounds(), null, $"A bot tried {action}: {result.Error}");
                     if (GameChecks.FindProblem(engine.State) is string problem) return (seed, Rounds(), null, problem);

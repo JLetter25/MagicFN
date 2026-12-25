@@ -71,6 +71,20 @@ namespace Commander.Core.State
         /// <summary>Who has to act now. Only meaningful while <see cref="Decision"/> is not None.</summary>
         public int DecisionPlayerId { get; internal set; }
 
+        /// <summary>
+        /// Who makes that decision. This is <see cref="DecisionPlayerId"/>, except while somebody else controls that player (724).
+        /// The action is still one of the controlled player, who uses their own cards and mana for it.
+        /// </summary>
+        public int DeciderId => GetDecider(DecisionPlayerId);
+
+        /// <summary>Whoever makes the decisions of the player now, which is usually the player.</summary>
+        public int GetDecider(int playerId)
+        {
+            // Whoever controls them can be controlled as well. Two players cannot decide for each other forever.
+            for (var i = 0; i < Players.Count && Players[playerId].ControlledById is int other; i++) playerId = other;
+            return playerId;
+        }
+
         /// <summary>Set exactly while <see cref="Decision"/> is Choice.</summary>
         public PendingChoice PendingChoice { get; internal set; }
 

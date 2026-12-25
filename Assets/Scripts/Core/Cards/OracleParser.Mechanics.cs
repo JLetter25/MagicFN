@@ -244,7 +244,7 @@ namespace Commander.Core.Cards
             var what = gift.Groups["what"].Value;
             var present = ParsePresent(this, what);
             if (present == null) return false;
-            _behavior.CastingOptions.Add(new CastingOption("Gift " + what));
+            _behavior.CastingOptions.Add(new CastingOption("Gift " + what) { IsGift = true });
             AddTrigger(line, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new GiveGift(present), Condition.CastWith("Gift " + what));
             return true;
         }
@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
             var present = ParsePresent(receiver, what);
             if (present == null || without.UnimplementedLines.Count + with.UnimplementedLines.Count > 0 || without.Spell == null || with.Spell == null || with.Spell.MinimumModes != with.Spell.Modes.Count) return null;
             var modes = new[] { new Mode($"Gift {what}", new GiveGift(present)) }.Concat(with.Spell.Modes).ToArray();
-            without.CastingOptions.Add(new CastingOption("Gift " + what) { Ability = new SpellAbility(with.Spell.Text, modes) { MinimumModes = modes.Length, MaximumModes = modes.Length } });
+            without.CastingOptions.Add(new CastingOption("Gift " + what) { IsGift = true, Ability = new SpellAbility(with.Spell.Text, modes) { MinimumModes = modes.Length, MaximumModes = modes.Length } });
             without.ImplementedLines.Clear();
             without.ImplementedLines.AddRange(SplitLines(oracleText));
             return without;

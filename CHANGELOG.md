@@ -22,6 +22,15 @@ Changes are first listed under Unreleased. To make a version:
 
 - **Rules that were missing or shortened now work as written.** Damage and counters are divided while a spell is cast, so opponents can answer it. A card with
   miracle can stay hidden. A defeated Siege is cast, so it can be countered, and you may leave it in exile. Any card in exile can gain suspend.
+- **A player can control another player's turn** (Mindslaver, Emrakul, Sorin Markov, Worst Fears, Secret of Bloodbending). You see what they see and decide everything for
+  them, with their cards in front of you, also online. They watch, and can still leave the game. Bots do as little as possible with a turn of yours.
+- **Finished cards were compared with their official rulings,** those of the 2,000 most played cards. What did not match is fixed. For example, Mana Drain, Guardian Project,
+  riot, fabricate, Combustible Gearhulk, Training Grounds with {X}, Ocelot Pride with the city's blessing, Academy Manufactor and Divine Visitation with copied tokens, dethrone and
+  boast. Nobody wins while an opponent has a Platinum Angel.
+- Champion, forecast and votes for a player are new (Mistbind Clique, Skyscribing, Mob Verdict, Círdan). The game also stops in your upkeep now for a card that works only then.
+- Victory Chimes and Spectral Searchlight pay for your own spells by themselves. You choose who gets a gift while you cast the spell, so everybody knows before it resolves.
+- "Whenever one or more creatures enter" happens once for creatures that come back together, not once for each.
+- Pointing at a creature also explains -0/-1 counters and other rare counters.
 - Creatures can enter the battlefield blocking (Brimaz), excess damage can go to a creature's controller (Gandalf's Sanction), and flip cards flip.
 - Hone counters make the equipped creature stronger. Cards with them counted as finished, but the counters did nothing.
 - **177 more cards work fully,** most of them cards that are played now and then.
@@ -34,7 +43,7 @@ Changes are first listed under Unreleased. To make a version:
   combat phase are new. Of the 10,500 most played cards 9,362 are Full now.
 - Finished cards that did something wrong are fixed: Animal Friend counted itself, and "another target creature" could be the creature that set off the ability.
 - About 25 more cards work, such as Delay, Jhoira of the Ghitu, The Tenth Doctor, Deep Forest Hermit and Gideon's Sacrifice.
-- **102 more often played cards work fully,** so that only two of the 3,500 most played ones are left: Emrakul, the Promised End and Karn, the Great Creator.
+- **102 more often played cards work fully,** so that only one of the 3,500 most played ones is left: Karn, the Great Creator.
   Among the new ones are Food Chain, Goblin Welder, Gilded Drake, The Chain Veil, Mycosynth Lattice, Serra Paragon, Wheel of Misfortune, Mimic Vat, Sunforger,
   Library of Leng, Comet Storm, Druid Class and Deadpool, Trading Card. Of the 10,500 most played cards 9,464 are Full now.
 - **New kinds of rules:** two permanents that exchange their controllers or their texts, creatures that are taxed when they block, creatures with defender that

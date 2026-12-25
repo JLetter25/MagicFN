@@ -44,6 +44,8 @@ namespace Commander.Core.Engine
             var newestWorld = permanents.Where(c => c.Effective.HasType("World")).OrderByDescending(c => c.Timestamp).FirstOrDefault();
             if (newestWorld != null)
             {
+                // Those that entered together are equally new, and then none of them stays (704.5k).
+                if (newestWorld.EnteredWith != null && permanents.Any(c => c != newestWorld && c.EnteredWith == newestWorld.EnteredWith && c.Effective.HasType("World"))) newestWorld = null;
                 leaving.AddRange(permanents.Where(c => c != newestWorld && c.Effective.HasType("World") && leaving.All(l => l.Card != c))
                     .Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.WorldRule)));
             }
@@ -54,7 +56,8 @@ namespace Commander.Core.Engine
             // Deathtouch only matters for damage since the last check.
             foreach (var card in permanents) card.HasDeathtouchDamage = false;
             var detached = permanents.Where(IsOnIllegalHost).ToList();
-            var cancelling = permanents.Where(c => c.GetCounters(CounterType.PlusOnePlusOne) > 0 && c.GetCounters(CounterType.MinusOneMinusOne) > 0).ToList();
+            // A creature that dies now still has all of its counters when "when it dies" looks at them.
+            var cancelling = permanents.Where(c => c.GetCounters(CounterType.PlusOnePlusOne) > 0 && c.GetCounters(CounterType.MinusOneMinusOne) > 0 && leaving.All(l => l.Card != c)).ToList();
             if (losers.Count + leaving.Count + detached.Count + cancelling.Count + State.StrayTokens.Count == 0) return false;
 
             foreach (var card in cancelling)
@@ -295,6 +298,7 @@ namespace Commander.Core.Engine
             State.PlayPermissions.RemoveAll(p => p.PlayerId == player.PlayerId);
             State.RuleEffects.RemoveAll(e => e.ControllerId == player.PlayerId);
             State.MutableExtraTurns.RemoveAll(id => id == player.PlayerId);
+            foreach (var other in State.Players) other.TurnControls.RemoveAll(c => c.ControllerId == player.PlayerId);
             State.MutableContinuousEffects.RemoveAll(e => e.NewControllerId == player.PlayerId);
             State.Touch();
             UpdateControl();

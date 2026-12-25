@@ -91,6 +91,8 @@ decks from Archidekt. Neither of them is part of this project.
             var files = new List<string>();
             if (IsInstalled(BuildTarget.StandaloneWindows64))
             {
+                // Otherwise a Mac may make an app for ARM processors, which does not start on most PCs.
+                EditorUserBuildSettings.SetPlatformSettings(BuildPipeline.GetBuildTargetName(BuildTarget.StandaloneWindows64), "Architecture", "x64");
                 files.Add(Build(BuildTarget.StandaloneWindows64, "Windows", ".exe", WindowsNote));
             }
             else

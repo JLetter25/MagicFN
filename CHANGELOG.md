@@ -28,6 +28,7 @@ Changes are first listed under Unreleased. To make a version:
 - **Every card exiled face down can be played from the table** by whoever may play it. In 0.4.0 that worked for foretold cards.
 - Abilities that trigger because something is so, damage that can't be prevented, and what happens for prevented damage.
 - Online games need the same version on all computers, because a guest is shown more than before.
+- **Apps for Windows** are always made for normal PCs (x64). A Mac could make one that only starts on ARM processors.
 
 ## 0.4.0 - 2026-12-25
 

@@ -45,8 +45,8 @@ namespace Commander.Core.Cards
                 p._scope.ChoosesType = true;
                 return p.Then(m, new ChooseCreatureType { Except = m.Groups["except"].Success ? m.Groups["except"].Value : null });
             }),
-            new Rule(@"You may (?<cost>(?:pay|sacrifice|discard) [^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.Paid(PlayerSet.You, m))),
-            new Rule(@"You may (?!pay |sacrifice |discard )(?<first>[^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
+            new Rule($@"You may (?<cost>(?:(?:pay|sacrifice|discard) |{TakesCounter})[^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.Paid(PlayerSet.You, m))),
+            new Rule($@"You may (?!pay |sacrifice |discard |{TakesCounter})(?<first>[^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
                 var have = Regex.Match(m.Groups["first"].Value, "^have (?<who>that player|target opponent|target player|each opponent) lose (?<rest>.+)$", Options);
                 var first = p.ParseSentence(have.Success ? $"{have.Groups["who"].Value} loses {have.Groups["rest"].Value}" : m.Groups["first"].Value);
@@ -202,6 +202,9 @@ namespace Commander.Core.Cards
             return sentences.Count == 0 ? null : ParseSteps(sentences, 0);
         }
 
+        /// <summary>"Remove a counter from a creature you control", which only works when there is one, so it is like a cost.</summary>
+        private const string TakesCounter = "remove an? (?:[a-z0-9/+-]+ )?counter from an? (?=[^.]+ you control\\b)";
+
         private static readonly Regex Enters = new Regex("\\b(?:return|put) .+ (?:to|onto) the battlefield\\b", Options);
 
         /// <summary>What "becomes" something or "gains" something does so only after it has entered (611.2e).</summary>
@@ -215,8 +218,8 @@ namespace Commander.Core.Cards
             var rest = ParseSteps(sentences, start + 1);
             if (rest == null) return null;
             if (!Enters.IsMatch(sentences[start]) || !IsSo.IsMatch(sentences[start + 1])) return new Sequence(step, rest) { IsBySentence = true };
-            if (start + 1 == sentences.Count - 1) return new EnterAs(step, rest);
-            return rest is Sequence both && both.IsBySentence ? new Sequence(new EnterAs(step, both.Steps[0]), both.Steps[1]) { IsBySentence = true } : new Sequence(step, rest);
+            if (start + 1 == sentences.Count - 1) return EnterAs.Create(step, rest);
+            return rest is Sequence both && both.IsBySentence ? new Sequence(EnterAs.Create(step, both.Steps[0]), both.Steps[1]) { IsBySentence = true } : new Sequence(step, rest);
         }) ?? (start == 0 ? null : ParsePassage(string.Join(" ", sentences.Skip(start))));
 
         private Effect ParsePassage(string text)
@@ -478,6 +481,12 @@ namespace Commander.Core.Cards
             _scope.CanAsk = true;
             var effect = ParseSimpleParts(text);
             _scope.CanAsk = false;
+            return AfterChoices(effect);
+        }
+
+        /// <summary>What was asked for by "a creature you control" is chosen first.</summary>
+        private Effect AfterChoices(Effect effect)
+        {
             if (effect == null || _scope.Before.Count == 0) return effect;
             var steps = _scope.Before.Concat(new[] { effect }).ToArray();
             _scope.Before.Clear();
@@ -838,6 +847,9 @@ namespace Commander.Core.Cards
                 // "Return ~ to the battlefield, then attach it to that creature": what entered or attacked, and not the card that came back.
                 if (p._scope.EventCard?.Text == CardSet.TriggerCard.Text && what?.Text == CardSet.Selected.Text && m.Groups["cards"].Value.Equals("that creature", StringComparison.OrdinalIgnoreCase))
                     return new AttachTo(what, CardSet.TriggerCard);
+                // "Create a token. When you do, return target Equipment card to the battlefield, then attach it to that token."
+                if (what?.Text == CardSet.Selected.Text && m.Groups["cards"].Value.Equals("that token", StringComparison.OrdinalIgnoreCase))
+                    return new AttachTo(what, new CardSet("that token", c => c.Item.Memory?.FindTokens(c) ?? Enumerable.Empty<CardInstance>()));
                 return what == null ? null : p.On(m, c => new AttachTo(what, c));
             }),
             new Rule("gain control of (?<cards>.+?)(?<eot> until end of turn)?", (p, m) =>

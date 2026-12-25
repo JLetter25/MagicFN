@@ -483,6 +483,13 @@ namespace Commander.Core.Cards
         /// <summary>For "any number of target creatures". More than this is never needed in practice.</summary>
         private const int MaximumTargets = 20;
 
+        /// <summary>Whether "another" can be said of the second with the first in mind: of a creature after a Dinosaur, but not after an Equipment.</summary>
+        private static bool MayMeanTheSame(CardFilter first, CardFilter second)
+        {
+            var (one, other) = (first.AllOf.Concat(first.AnyOf).Select(Subtypes.FindCardType).ToList(), second.AllOf.Concat(second.AnyOf).Select(Subtypes.FindCardType).ToList());
+            return one.Count == 0 || other.Count == 0 || one.Intersect(other).Any();
+        }
+
         private CardSet AddCardTargets(Match target)
         {
             var total = Regex.Match(target.Groups["noun"].Value, @"^(?<what>.+?) with total (?<stat>power|mana value) (?<n>X|\d+) or less(?<rest>.*)$", Options);
@@ -493,7 +500,11 @@ namespace Commander.Core.Cards
             // Targets are chosen before the spell or ability asks for a type.
             if (_scope.ChoosesType && noun.Filter.IsOfChosenType != null) return null;
             // "Target creature you control fights another target creature": other than the first target, so it may be this card itself.
-            if (target.Groups["other"].Success) noun.Filter.ExcludesSource = _scope.Targets.Count == 0 || _scope.Targets.Any(t => t.Cards?.ExcludesSource == true);
+            if (target.Groups["other"].Success)
+            {
+                var alike = _scope.Targets.Where(t => t.Cards != null && MayMeanTheSame(t.Cards, noun.Filter)).ToList();
+                noun.Filter.ExcludesSource = alike.Count == 0 || alike.Any(t => t.Cards.ExcludesSource);
+            }
 
             var number = target.Groups["count"].Value;
             var isX = number == "X";

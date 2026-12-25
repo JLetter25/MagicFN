@@ -20,6 +20,16 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Finished cards ranked 2,001 to 3,500 were compared with their official rulings,** and what did not match is fixed:
+  - Cloud, Ex-SOLDIER and Amy Rose attach their Equipment, and Sanctuary Warden draws its card. Before, these abilities did nothing.
+  - Oko makes an artifact a creature that is no artifact any more.
+  - What returns "as an enchantment" or "as a Zombie" already is one as it enters, so everything that looks at what enters sees it that way. Grave Betrayal makes
+    Zombies at last.
+  - "Whenever this creature is dealt damage" triggers once for all damage of the same moment (Ripjaw Raptor). Cards that name a source still trigger for each one.
+  - Permanents that enter together do not change how each other enter (Manglehorn, Conclave Mentor).
+  - Ocelot Pride, Redoubled Stormsinger, Hazel of the Rootbloom and Abyssal Harvester copy and keep the right tokens.
+  - Ulvenwald Tracker can choose itself as the second creature. Spider-Sense counters sorceries. Emiel, Zurgo Stormrender and Semester's End count correctly.
+
 ## 0.13.0 - 2026-12-25
 
 - **Rules that were missing or shortened now work as written.** Damage and counters are divided while a spell is cast, so opponents can answer it. A card with

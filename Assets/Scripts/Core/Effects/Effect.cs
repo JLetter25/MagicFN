@@ -57,7 +57,11 @@ namespace Commander.Core.Effects
         private readonly Effect _enter;
         private readonly Effect _change;
 
-        public EnterAs(Effect enter, Effect change)
+        /// <summary>What returns only later, such as at the next end step, also changes only then.</summary>
+        public static Effect Create(Effect enter, Effect change) =>
+            enter is SetUpTrigger later ? later.With(effect => new EnterAs(effect, change)) : (Effect)new EnterAs(enter, change);
+
+        private EnterAs(Effect enter, Effect change)
         {
             _enter = enter;
             _change = change;
@@ -76,8 +80,14 @@ namespace Commander.Core.Effects
                 context.Selected.Clear();
                 context.Selected.AddRange(before);
             };
-            foreach (var request in _enter.Run(context)) yield return request;
-            context.Game.AsItEnters = null;
+            try
+            {
+                foreach (var request in _enter.Run(context)) yield return request;
+            }
+            finally
+            {
+                context.Game.AsItEnters = null;
+            }
             if (hasChanged) yield break;
             foreach (var request in _change.Run(context)) yield return request;
         }

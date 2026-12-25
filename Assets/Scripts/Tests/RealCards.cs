@@ -3844,6 +3844,9 @@ namespace Commander.Tests
             Card("Grasp of Fate", "{1}{W}{W}", "Enchantment",
                 "When this enchantment enters, for each opponent, exile up to one target nonland permanent that player controls until this enchantment leaves " +
                 "the battlefield. (Those permanents return under their owners' control.)"),
+            Card("Grave Betrayal", "{5}{B}{B}", "Enchantment",
+                "Whenever a creature you don't control dies, return it to the battlefield under your control with an additional +1/+1 counter on it at the " +
+                "beginning of the next end step. That creature is a black Zombie in addition to its other colors and types."),
             Card("Grave Pact", "{1}{B}{B}{B}", "Enchantment",
                 "Whenever a creature you control dies, each other player sacrifices a creature of their choice."),
             Card("Grave Sifter", "{5}{G}", "Creature — Elemental Beast",
@@ -4742,10 +4745,6 @@ namespace Commander.Tests
             Card("Karlach, Fury of Avernus", "{4}{R}", "Legendary Creature — Tiefling Barbarian",
                 "Whenever you attack, if it's the first combat phase of the turn, untap all attacking creatures. They gain first strike until end of turn. " +
                 "After this phase, there is an additional combat phase.\nChoose a Background (You can have a Background as a second commander.)", "5", "4"),
-            Card("Karn, the Great Creator", "{4}", "Legendary Planeswalker — Karn",
-                "Activated abilities of artifacts your opponents control can't be activated.\n+1: Until your next turn, up to one target noncreature artifact " +
-                "becomes an artifact creature with power and toughness each equal to its mana value.\n−2: You may reveal an artifact card you own from outside " +
-                "the game or choose a face-up artifact card you own in exile. Put that card into your hand.", loyalty: 5),
             Card("Kaya's Ghostform", "{B}", "Enchantment — Aura",
                 "Enchant creature or planeswalker you control\nWhen enchanted permanent dies or is put into exile, return that card to the battlefield under " +
                 "your control."),

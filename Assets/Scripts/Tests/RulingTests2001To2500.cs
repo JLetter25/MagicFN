@@ -514,7 +514,9 @@ namespace Commander.Tests
         public void KarnsCreatureIsAsLargeAsItsManaValue()
         {
             var game = new TestGame().Main();
-            var karn = game.Put(0, Real("Karn, the Great Creator"));
+            // Without the second loyalty ability of the real card, which needs cards from outside the game.
+            var karn = game.Put(0, MockDecks.Card("Karn", "{4}", "Legendary Planeswalker — Karn", "Activated abilities of artifacts your opponents control can't be activated.\n" +
+                "+1: Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value.", 0, 0, 5));
             var rock = game.Put(0, Artifact("Rock", 4));
             var ring = game.Put(1, MockDecks.Card("Ring", "{1}", "Artifact", "{T}: Add {C}."));
             game.Use(0, karn, "Until", On(rock));

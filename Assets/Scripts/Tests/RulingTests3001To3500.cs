@@ -2141,5 +2141,96 @@ namespace Commander.Tests
             game.ResolveStack();
             Assert.That((game.Player(0).Life, game.Player(0).ManaPool.Total), Is.EqualTo((42, 0)));
         }
+
+        // ---------------------------------------------------------------- "Another" target, and what returns later
+
+        [Test]
+        public void AnotherIsOtherThanTheCardItselfWhenTheFirstTargetIsSomethingElse()
+        {
+            var game = new TestGame().Main();
+            var stiltzkin = game.Put(0, Real("Stiltzkin, Moogle Merchant"));
+            var bear = game.Put(0, Bear);
+            game.GiveMana(0, "CC");
+            var hand = game.Player(0).Hand.Count;
+            var ability = LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().First(a => a.CardId == stiltzkin.InstanceId);
+            game.AssertRejected(new ActivateAbility(0, stiltzkin.InstanceId, ability.AbilityIndex, new[] { At(1), On(stiltzkin) }), "");
+            game.Submit(new ActivateAbility(0, stiltzkin.InstanceId, ability.AbilityIndex, new[] { At(1), On(bear) }));
+            game.ResolveStack();
+            Assert.That((bear.ControllerId, game.Player(0).Hand.Count - hand), Is.EqualTo((1, 1)));
+        }
+
+        [Test]
+        public void AmyRoseHelpsAnotherAttackerAndNotHerself()
+        {
+            var game = new TestGame().Main();
+            var amy = game.Put(0, Real("Amy Rose"));
+            var bear = game.Put(0, Bear);
+            var sword = game.Put(0, MockDecks.Card("Sword", "{1}", "Artifact — Equipment", "Equipped creature gets +2/+0.\nEquip {1}"));
+            game.Attack((amy, At(1)), (bear, At(1)));
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == sword.InstanceId));
+            Assert.That(game.State.PendingChoice.Options.Any(o => o.CardId == amy.InstanceId), Is.False);
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == bear.InstanceId));
+            AnswerAll(game);
+            Assert.That((sword.AttachedToId.Value, amy.Power, bear.Power), Is.EqualTo((amy.InstanceId, 5, 7)));
+        }
+
+        [Test]
+        public void GraveBetrayalReturnsABlackZombieAtTheEndOfTheTurn()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Grave Betrayal"));
+            game.Put(0, Enchantment("Whenever a Zombie you control enters, you gain 1 life."));
+            var bear = game.Put(1, Bear);
+            game.Resolve(0, Sorcery("Destroy all creatures."), "G");
+            AnswerAll(game);
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Graveyard));
+            game.AdvanceTo(TurnStep.EndStep);
+            AnswerAll(game);
+            Assert.That((bear.Zone, bear.ControllerId, Counters(bear), game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, 0, 1, 41)));
+            Assert.That((bear.Effective.HasType("Zombie"), bear.Effective.HasType("Bear"), bear.Effective.Colors.Count), Is.EqualTo((true, true, 2)));
+        }
+
+        [Test]
+        public void CloudPicksUpAnEquipment()
+        {
+            var game = new TestGame().Main();
+            var sword = game.Put(0, MockDecks.Card("Sword", "{1}", "Artifact — Equipment", "Equipped creature gets +2/+0.\nEquip {1}"));
+            var cloud = game.Cast(0, Real("Cloud, Ex-SOLDIER"), "RGWCC");
+            game.ResolveStack();
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == sword.InstanceId));
+            AnswerAll(game);
+            Assert.That((sword.AttachedToId.Value, cloud.Power), Is.EqualTo((cloud.InstanceId, 6)));
+        }
+
+        [Test]
+        public void ANewAssassinGetsTheEquipmentThatReturns()
+        {
+            var game = new TestGame().Main();
+            var connor = game.Put(0, Creature(3, 3, "Whenever ~ deals combat damage to a player, create a 1/1 black Assassin creature token with menace. " +
+                "When you do, return target Equipment card from your graveyard to the battlefield, then attach it to that token."));
+            var sword = game.Put(0, MockDecks.Card("Sword", "{1}", "Artifact — Equipment", "Equipped creature gets +2/+0.\nEquip {1}"), ZoneType.Graveyard);
+            game.Attack((connor, At(1)));
+            game.AdvanceTo(TurnStep.CombatDamage);
+            AnswerAll(game);
+            var assassin = game.State.Battlefield.Single(c => c.IsToken);
+            Assert.That((sword.Zone, sword.AttachedToId ?? 0, assassin.Power), Is.EqualTo((ZoneType.Battlefield, assassin.InstanceId, 3)));
+        }
+
+        [Test]
+        public void SanctuaryWardenTakesACounterFromWhatHasOne()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            var warden = game.Cast(0, Real("Sanctuary Warden"), "WWCCCC");
+            game.ResolveStack();
+            var hand = game.Player(0).Hand.Count;
+            game.Choose(0);
+            while (game.State.PendingChoice != null)
+            {
+                Assert.That(game.State.PendingChoice.Options.Any(o => o.CardId == bear.InstanceId), Is.False);
+                game.Choose(0);
+            }
+            Assert.That((warden.GetCounters("shield"), game.Player(0).Hand.Count - hand, game.State.Battlefield.Count(c => c.IsToken)), Is.EqualTo((1, 1, 1)));
+        }
     }
 }

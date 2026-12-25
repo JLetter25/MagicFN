@@ -103,11 +103,12 @@ namespace Commander.Core.Cards
             }
             if (ThatOnesEndStep.IsMatch(text))
             {
+                var exiled = _scope.That ?? _scope.It ?? CardSet.Selected;
                 return new Script(c =>
                 {
-                    var card = CardSet.Selected.Find(c).FirstOrDefault();
+                    var card = exiled.Recall(c).FirstOrDefault(o => o.Zone == ZoneType.Exile);
                     if (card == null) return Enumerable.Empty<ChoiceRequest>();
-                    var (pinned, owner) = (Pin(c, CardSet.Selected), card.OwnerId);
+                    var (pinned, owner) = (Pin(c, new CardSet("that card", x => exiled.Recall(x))), card.OwnerId);
                     return new SetUpTrigger("Return that card to the battlefield under its owner's control.", new TriggerCondition(TriggerType.EndStep) { Fits = (e, _) => e.PlayerId == owner },
                         new Script(x => x.Game.PutOntoBattlefieldTogether(pinned.Find(x).Select(o => o.InstanceId).ToList(), o => o.OwnerId, false))).Run(c);
                 });
@@ -263,7 +264,7 @@ namespace Commander.Core.Cards
                     if (item == null) return;
                     c.Game.TakeFromStack(item.SourceCardId, ZoneType.Exile);
                     if (!item.IsCopy && c.State.GetCard(item.SourceCardId).Zone == ZoneType.Exile) c.Selected.Add(item.SourceCardId);
-                }), p.ParseSentence("it becomes plotted"));
+                }), new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = PlayerSet.OwnerOf(CardSet.Selected), OnlySpells = true, IsForLaterTurns = true, IsFree = true, IsSorcerySpeed = true, Name = "Plot" });
             }),
             new Rule(@"Until end of turn, you may cast (?<what>[a-z ]+?) spells from (?<zone>any|your) graveyard\. If a spell cast this way would be put into a graveyard, exile it instead\.(?<rest>.*)", (p, m) =>
             {

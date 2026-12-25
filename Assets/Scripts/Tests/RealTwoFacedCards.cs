@@ -121,6 +121,12 @@ namespace Commander.Tests
                 Card("Tecutlan, the Searing Rift", "", "Legendary Land — Cave",
                     "(Transforms from Brass's Tunnel-Grinder.)\n{T}: Add {R}.\nWhenever you cast a permanent spell using mana produced by Tecutlan, discover X, " +
                     "where X is that spell's mana value.")),
+            TestCards.TwoFaced("split",
+                Card("Commit", "{3}{U}", "Instant",
+                    "Put target spell or nonland permanent into its owner's library second from the top."),
+                Card("Memory", "{4}{U}{U}", "Sorcery",
+                    "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach player shuffles their hand and graveyard into their library, then " +
+                    "draws seven cards.")),
             TestCards.TwoFaced("transform",
                 Card("Conqueror's Galleon", "{4}", "Artifact — Vehicle",
                     "When this Vehicle attacks, exile it at end of combat, then return it to the battlefield transformed under your control.\nCrew 4 (Tap any " +
@@ -309,6 +315,12 @@ namespace Commander.Tests
                 Card("Ghost-Spider", "{2}{U}{R}{W}", "Legendary Creature — Spider Human Hero",
                     "Flying, vigilance, haste\nWhenever you play a land from exile or cast a spell from exile, put a +1/+1 counter on Ghost-Spider.\nRemove two " +
                     "counters from Ghost-Spider: Exile the top card of your library. You may play that card this turn.", "4", "4")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Halvar, God of Battle", "{2}{W}{W}", "Legendary Creature — God",
+                    "Creatures you control that are enchanted or equipped have double strike.\nAt the beginning of each combat, you may attach target Aura or " +
+                    "Equipment attached to a creature you control to target creature you control.", "4", "4"),
+                Card("Sword of the Realms", "{1}{W}", "Legendary Artifact — Equipment",
+                    "Equipped creature gets +2/+0 and has vigilance.\nWhenever equipped creature dies, return it to its owner's hand.\nEquip {1}{W}")),
             TestCards.TwoFaced("prepare",
                 Card("Harmonized Trio", "{U}", "Creature — Merfolk Bard Wizard",
                     "{T}, Tap two untapped creatures you control: This creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing " +
@@ -406,6 +418,14 @@ namespace Commander.Tests
                 Card("Braska's Final Aeon", "", "Legendary Enchantment Creature — Saga Nightmare",
                     "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II — Jecht Beam — Each opponent discards a card " +
                     "and you draw a card.\nIII — Ultimate Jecht Shot — Each opponent sacrifices two creatures of their choice.\nMenace", "7", "7")),
+            TestCards.TwoFaced("transform",
+                Card("Jin-Gitaxias", "{3}{U}{U}", "Legendary Creature — Phyrexian Praetor",
+                    "Ward {2}\nWhenever you cast a noncreature spell with mana value 3 or greater, draw a card.\n{3}{U}: Exile Jin-Gitaxias, then return it to the " +
+                    "battlefield transformed under its owner's control. Activate only as a sorcery and only if you have seven or more cards in hand.", "5", "5"),
+                Card("The Great Synthesis", "", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Draw cards equal to the number of cards in your hand. You have no " +
+                    "maximum hand size for as long as you control this Saga.\nII — Return all non-Phyrexian creatures to their owners' hands.\nIII — You may cast " +
+                    "any number of spells from your hand without paying their mana costs. Exile this Saga, then return it to the battlefield (front face up).")),
             TestCards.TwoFaced("prepare",
                 Card("Joined Researchers", "{1}{W}", "Creature — Human Cleric Wizard",
                     "First strike\nAt the beginning of each end step, if an opponent has more cards in hand than you, this creature becomes prepared. (While " +
@@ -435,6 +455,12 @@ namespace Commander.Tests
                     "Enchant creature\nEnchanted creature has flying, lifelink, and protection from Vampires, and it gets +X/+X, where X is the number of " +
                     "permanents you control that are Spirits and/or enchantments.\nIf Katilda's Rising Dawn would be put into a graveyard from anywhere, exile " +
                     "it instead.")),
+            TestCards.TwoFaced("transform",
+                Card("Kefka, Court Mage", "{2}{U}{B}{R}", "Legendary Creature — Human Wizard",
+                    "Whenever Kefka enters or attacks, each player discards a card. Then you draw a card for each card type among cards discarded this way.\n{8}: " +
+                    "Each opponent sacrifices a permanent of their choice. Transform Kefka. Activate only as a sorcery.", "4", "5"),
+                Card("Kefka, Ruler of Ruin", "", "Legendary Creature — Avatar Wizard",
+                    "Flying\nWhenever an opponent loses life during your turn, you draw that many cards.", "5", "7")),
             TestCards.TwoFaced("adventure",
                 Card("Kellan, Inquisitive Prodigy", "{2}{G}{U}", "Legendary Creature — Human Faerie Detective",
                     "Flying, vigilance\nWhenever Kellan attacks, destroy up to one target artifact. If you controlled that permanent, draw a card.", "3", "4"),
@@ -514,6 +540,14 @@ namespace Commander.Tests
                 Card("Wheel of Fortune", "{2}{R}", "Sorcery",
                     "Each player discards their hand, then draws seven cards.")),
             TestCards.TwoFaced("transform",
+                Card("Ojer Kaslem, Deepest Growth", "{3}{G}{G}", "Legendary Creature — God",
+                    "Trample\nWhenever Ojer Kaslem deals combat damage to a player, reveal that many cards from the top of your library. You may put a creature " +
+                    "card and/or a land card from among them onto the battlefield. Put the rest on the bottom in a random order.\nWhen Ojer Kaslem dies, return it " +
+                    "to the battlefield tapped and transformed under its owner's control.", "6", "5"),
+                Card("Temple of Cultivation", "", "Land",
+                    "(Transforms from Ojer Kaslem, Deepest Growth.)\n{T}: Add {G}.\n{2}{G}, {T}: Transform this land. Activate only if you control ten or more " +
+                    "permanents and only as a sorcery.")),
+            TestCards.TwoFaced("transform",
                 Card("Outland Liberator", "{1}{G}", "Creature — Human Werewolf",
                     "{1}, Sacrifice this creature: Destroy target artifact or enchantment.\nDaybound (If a player casts no spells during their own turn, it " +
                     "becomes night next turn.)", "2", "2"),
@@ -575,6 +609,14 @@ namespace Commander.Tests
                     "(While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "1", "3"),
                 Card("Sign in Blood", "{B}{B}", "Sorcery",
                     "Target player draws two cards and loses 2 life.")),
+            TestCards.TwoFaced("transform",
+                Card("Sephiroth, Fabled SOLDIER", "{2}{B}", "Legendary Creature — Human Avatar Soldier",
+                    "Whenever Sephiroth enters or attacks, you may sacrifice another creature. If you do, draw a card.\nWhenever another creature dies, target " +
+                    "opponent loses 1 life and you gain 1 life. If this is the fourth time this ability has resolved this turn, transform Sephiroth.", "3", "3"),
+                Card("Sephiroth, One-Winged Angel", "", "Legendary Creature — Angel Nightmare Avatar",
+                    "Flying\nSuper Nova — As this creature transforms into Sephiroth, One-Winged Angel, you get an emblem with \"Whenever a creature dies, target " +
+                    "opponent loses 1 life and you gain 1 life.\"\nWhenever Sephiroth attacks, you may sacrifice any number of other creatures. If you do, draw " +
+                    "that many cards.", "5", "5")),
             TestCards.TwoFaced("transform",
                 Card("Sheoldred", "{3}{B}{B}", "Legendary Creature — Phyrexian Praetor",
                     "Menace\nWhen Sheoldred enters, each opponent sacrifices a nontoken creature or planeswalker of their choice.\n{4}{B}: Exile Sheoldred, then " +
@@ -709,6 +751,12 @@ namespace Commander.Tests
                     "transform this artifact, and create three Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"),
                 Card("Treasure Cove", "", "Land",
                     "(Transforms from Treasure Map.)\n{T}: Add {C}.\n{T}, Sacrifice a Treasure: Draw a card.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Turntimber Symbiosis", "{4}{G}{G}{G}", "Sorcery",
+                    "Look at the top seven cards of your library. You may put a creature card from among them onto the battlefield. If that card has mana value 3 " +
+                    "or less, it enters with three additional +1/+1 counters on it. Put the rest on the bottom of your library in a random order."),
+                Card("Turntimber, Serpentine Wood", "", "Land",
+                    "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {G}.")),
             TestCards.TwoFaced("adventure",
                 Card("Two-Handed Axe", "{2}{R}", "Artifact — Equipment",
                     "Whenever equipped creature attacks, double its power until end of turn.\nEquip {1}{R}"),
@@ -723,6 +771,20 @@ namespace Commander.Tests
                     "When you unlock this door, create a 6/6 black Demon creature token with flying.\n(You may cast either half. That door unlocks on the " +
                     "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
             TestCards.TwoFaced("transform",
+                Card("Urabrask", "{2}{R}{R}", "Legendary Creature — Phyrexian Praetor",
+                    "First strike\nWhenever you cast an instant or sorcery spell, Urabrask deals 1 damage to target opponent. Add {R}.\n{R}: Exile Urabrask, then " +
+                    "return it to the battlefield transformed under its owner's control. Activate only as a sorcery and only if you've cast three or more instant " +
+                    "and/or sorcery spells this turn.", "4", "4"),
+                Card("The Great Work", "", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — This Saga deals 3 damage to target opponent and each creature they " +
+                    "control.\nII — Create three Treasure tokens.\nIII — Until end of turn, you may cast instant and sorcery spells from any graveyard. If a spell " +
+                    "cast this way would be put into a graveyard, exile it instead. Exile this Saga, then return it to the battlefield (front face up).")),
+            TestCards.TwoFaced("adventure",
+                Card("Virtue of Strength", "{5}{G}{G}", "Enchantment",
+                    "If you tap a basic land for mana, it produces three times as much of that mana instead."),
+                Card("Garenbrig Growth", "{G}", "Sorcery — Adventure",
+                    "Return target creature or land card from your graveyard to your hand. (Then exile this card. You may cast the enchantment later from exile.)")),
+            TestCards.TwoFaced("transform",
                 Card("Vorinclex", "{3}{G}{G}", "Legendary Creature — Phyrexian Praetor",
                     "Reach, trample\nWhen Vorinclex enters, search your library for up to two Forest cards, reveal them, put them into your hand, then " +
                     "shuffle.\n{6}{G}{G}: Exile Vorinclex, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery.", "6", "6"),
@@ -731,6 +793,14 @@ namespace Commander.Tests
                     "cards onto the battlefield.\nII — Distribute seven +1/+1 counters among any number of target creatures you control.\nIII — Until end of turn, " +
                     "creatures you control gain \"{1}: This creature fights target creature you don't control.\" Exile this Saga, then return it to the " +
                     "battlefield (front face up).")),
+            TestCards.TwoFaced("split",
+                Card("Walk-In Closet", "{2}{G}", "Enchantment — Room",
+                    "You may play lands from your graveyard.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana " +
+                    "cost of a locked door to unlock it.)"),
+                Card("Forgotten Cellar", "{3}{G}{G}", "Enchantment — Room",
+                    "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere " +
+                    "this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a " +
+                    "locked door to unlock it.)")),
             TestCards.TwoFaced("transform",
                 Card("Weaver of Blossoms", "{2}{G}", "Creature — Human Werewolf",
                     "{T}: Add one mana of any color.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "2", "3"),

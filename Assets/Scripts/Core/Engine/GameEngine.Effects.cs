@@ -665,8 +665,8 @@ namespace Commander.Core.Engine
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>
             CreateTokens(State.GetPlayer(playerId), token, count, isTapped).Select(c => c.InstanceId).ToList();
 
-        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created) =>
-            CreateTokenCopies(State.GetPlayer(playerId), original, count, isTapped, changes, created);
+        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
+            CreateTokenCopies(State.GetPlayer(playerId), originals, count, isTapped, changes, created);
 
         void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves) =>
             State.LinkedExiles.AddRange(FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves)));

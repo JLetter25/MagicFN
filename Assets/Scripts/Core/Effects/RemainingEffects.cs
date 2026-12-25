@@ -99,7 +99,7 @@ namespace Commander.Core.Effects
             var had = 0;
             c.Trigger?.Snapshot?.Counters.TryGetValue(type, out had);
             var (card, changes) = (c.Source, c.Source.ZoneChangeCount);
-            if (!c.IsSourceStillThere) return Enumerable.Empty<ChoiceRequest>();
+            if (!c.IsTriggerCardStillThere) return Enumerable.Empty<ChoiceRequest>();
             return new SetUpTrigger("Return it to the battlefield.", new TriggerCondition(TriggerType.EndStep), new Script(x => Return(x))).Run(c);
 
             IEnumerable<ChoiceRequest> Return(EffectContext x)

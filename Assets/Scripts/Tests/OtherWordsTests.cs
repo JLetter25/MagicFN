@@ -39,7 +39,7 @@ namespace Commander.Tests
         private static bool CanPlayLand(TestGame game, int player, CardInstance card) =>
             LegalActionGenerator.GetLegalActions(game.State, player).OfType<PlayLand>().Any(a => a.CardId == card.InstanceId);
 
-        private static void SetLoyalty(TestGame game, CardInstance card, int loyalty) => ((IGameEffects)game.Engine).AddCounters(card.InstanceId, "loyalty", loyalty);
+        private static void SetLoyalty(TestGame game, CardInstance card, int loyalty) => ((IGameEffects)game.Engine).AddCounters(card.InstanceId, "loyalty", loyalty - card.Loyalty);
 
         private static CardDefinition Divination => MockDecks.Card("Divination", "{2}{U}", "Sorcery", "Draw two cards.");
 

@@ -223,6 +223,8 @@ namespace Commander.Core.Cards
             var before = _scope;
             _scope = before.Copy();
             var effect = parse();
+            // A step that was not understood must never hide inside a whole that looks understood.
+            if (effect is Sequence all && all.Steps.Contains(null)) effect = null;
             if (effect == null) _scope = before;
             return effect;
         }

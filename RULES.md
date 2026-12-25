@@ -66,7 +66,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 104.4b | An endless loop that nobody can stop is a draw | Tested, by the loop guard | `LoopGuardTests.ATriggerThatSetsItselfOffForeverEndsTheGame` |
 | 106, 106.4 | Mana, and that it is lost when a step ends | Tested | `TurnAndPriorityTests.UnspentManaIsLostWhenTheStepEnds`, `StackAndManaTests.CostsArePaidWithTheRightMana`, `CostTests.RestrictedManaOnlyPaysForWhatItAllows`, `WordingFamilyTests.HorizonStoneKeepsManaAsColorless` |
 | 107.1b | A negative amount counts as zero | Tested | `RulesInteractionTests.LifeOfANegativeAmountIsNotGained`, `RulesCombatTests.PowerOfZeroOrLessDealsNoDamage` |
-| 107.3 | X | Tested | `CostTests.XIsChosenUpToWhatThePoolCanPay`, `CostTests.XAndTheTargetCanComeAlongWithTheAction`, `StapleGapTests.OsgirIsNotOfferedWithoutEnoughManaForAnyArtifact` |
+| 107.3 | X | Tested | `CostTests.XIsChosenUpToWhatThePoolCanPay`, `CostTests.XAndTheTargetCanComeAlongWithTheAction`, `StapleGapTests.OsgirIsNotOfferedWithoutEnoughManaForAnyArtifact`, `RemainingWordsTests.OpenTheWayIsLimitedByTheNumberOfPlayers` |
 | 107.4 | Hybrid, Phyrexian and snow mana | Tested | `CostTests.PhyrexianManaCostsAColorOrTwoLife`, `CostTests.PhyrexianManaNeedsEnoughLife`, `CostTests.SnowManaComesFromSnowPermanents` |
 | 107.6 | The untap symbol | Tested | `TailFamilyTests.TheUntapSymbolNeedsATappedPermanent` |
 | 107.14 | Energy | Tested | `RulesMechanicTests.EnergyIsKeptAndPaid` |
@@ -125,8 +125,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | --- | --- | --- | --- |
 | 500 | The order of steps and turns | Tested | `TurnAndPriorityTests.StepsFollowEachOtherAndTheTurnPassesToTheNextPlayer` |
 | 500.7 | Extra turns | Tested | `TriggerTests.ExtraTurnsAreTakenLastInFirstOut`, `RulesInteractionTests.AfterAnExtraTurnTheNormalOrderGoesOn` |
-| 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat`, `TailFamilyTests.TheAdditionalBeginningPhaseLeadsToTheEndStep` |
-| 500.9 | Additional steps, such as a second upkeep | Tested | `PlainWordsTests.ObekaAddsUpkeepStepsAfterCombat`, `PlainWordsTests.TheNinthDoctorAddsOneUpkeepStepBeforeTheDraw` |
+| 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat`, `TailFamilyTests.TheAdditionalBeginningPhaseLeadsToTheEndStep`, `RemainingWordsTests.GreatTrainHeistUntapsForASecondCombat` |
+| 500.9 | Additional steps, such as a second upkeep | Tested | `PlainWordsTests.ObekaAddsUpkeepStepsAfterCombat`, `PlainWordsTests.TheNinthDoctorAddsOneUpkeepStepBeforeTheDraw`, `WholeSceneTests.ParadoxHazeGivesOneMoreUpkeep`, `RemainingWordsTests.YshtolaRhulAddsOnlyOneEndStep` |
 | 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep`, `CardInteractionTests.RubiniaKeepsTheCreatureWhileSheStaysTapped` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
@@ -170,7 +170,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 603.3d | A trigger without a legal target is removed | Tested | `RulesSpellTests.ATriggerWithoutALegalTargetIsRemoved` |
 | 603.4 | "If" right after the trigger is checked twice | Tested | `TriggerTests.AConditionIsCheckedTwice` |
 | 603.6a | Permanents that enter together see each other | Tested | `RulesSpellTests.PermanentsThatEnterTogetherAllSeeEachOther`, `RulesSpellTests.APermanentSeesItselfAndOthersEnter` |
-| 603.7 | Delayed triggers ("at the beginning of the next end step") | Tested | `DelayedTriggerTests.FlickerwispReturnsTheCardAtTheNextEndStep`, `DelayedTriggerTests.PactOfNegationIsPaidInTheNextUpkeepOrTheGameIsLost`, `DelayedTriggerTests.ArcaneDenialDrawsInTheNextUpkeepOfAnyone` |
+| 603.7 | Delayed triggers ("at the beginning of the next end step") | Tested | `DelayedTriggerTests.FlickerwispReturnsTheCardAtTheNextEndStep`, `DelayedTriggerTests.PactOfNegationIsPaidInTheNextUpkeepOrTheGameIsLost`, `DelayedTriggerTests.ArcaneDenialDrawsInTheNextUpkeepOfAnyone`, `WholeSceneTests.TheEternalWandererWaitsForTheOwnersEndStep` |
 | 603.8 | State triggers | Partly: how many counters it has, how many permanents you control, and your life | `RulesReplacementTests.AStateTriggerWaitsForItsLastOne`, `DamagePreventionTests.EndrekSahrIsSacrificedForTheSeventhThrull` |
 | 603.10a | Creatures that die together see each other die | Tested | `TriggerTests.CreaturesThatDieTogetherSeeEachOther` |
 | 603.12 | "When you do" | Tested | `RealEffectTests.WhenYouDoOnlyTriggersAfterPaying` |
@@ -242,8 +242,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
 | 702.9, 702.13, 702.14, 702.17, 702.28, 702.31, 702.36, 702.118 | Flying, intimidate, landwalk, reach, shadow, horsemanship, fear, skulk | Tested | `RulesCombatTests.EvasionDecidesWhoCanBlock` |
-| 702.11, 702.18 | Hexproof and shroud on permanents | Tested | `CombatKeywordTests.HexproofAndShroudLimitWhoCanTarget` |
-| 702.11, 702.16, 702.18 | Hexproof, protection and shroud on players | Tested | `RealEffectTests.TheMeritOfTheOneRingIsProtection` |
+| 702.11, 702.18 | Hexproof and shroud on permanents | Tested | `CombatKeywordTests.HexproofAndShroudLimitWhoCanTarget`, `RemainingWordsTests.NowhereToRunSwitchesHexproofAndWardOff` |
+| 702.11, 702.16, 702.18 | Hexproof, protection and shroud on players | Tested | `RealEffectTests.TheMeritOfTheOneRingIsProtection`, `RemainingWordsTests.SerrasEmissaryProtectsThePlayerToo` |
 | 702.12 | Indestructible | Tested | `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesCombatTests.DamageStaysWhenIndestructibleEnds` |
 | 702.15 | Lifelink | Tested | `CombatKeywordTests.LifelinkSavesAPlayerWhoWouldDieFromTheSameCombat`, `RulesCombatTests.SeveralInstancesOfLifelinkCountOnce` |
 | 702.16 | Protection of permanents | Tested | `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets`, `PermanentTests.ProtectionMakesAnAuraFallOff` |
@@ -256,8 +256,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.80, 702.90, 702.164 | Wither, infect, toxic | Tested | `CombatKeywordTests.InfectGivesPoisonToPlayersAndCountersToCreatures`, `RulesCombatTests.ToxicAddsPoisonToTheNormalDamage` |
 | 702.111 | Menace | Tested | `CombatTests.FlyingAndMenaceRestrictBlocks` |
 | 702.41, 702.86, 702.101, 702.108, 702.135 | Affinity for artifacts, annihilator, extort, prowess, afterlife | Tested | `RulesInteractionTests.AffinityCountsYourArtifacts`, `RulesInteractionTests.AnnihilatorMakesTheAttackedPlayerSacrifice`, `RulesInteractionTests.ExtortTakesOneLifeFromEachOpponent`, `RulesInteractionTests.ProwessTriggersForNoncreatureSpellsOnly`, `RulesInteractionTests.AfterlifeLeavesFlyingSpirits` |
-| 702.51, 702.66, 702.126 | Convoke, delve and improvise | Tested | `RealCostTests.ConvokeTapsCreaturesForTheirColorOrGenericMana`, `RealCostTests.DelvePaysGenericManaWithTheGraveyard`, `RealKeywordTests.ImproviseTapsArtifacts` |
-| 702.40, 702.85 | Storm and cascade | Tested | `SpellCopyTests.StormCountsTheSpellsBeforeIt`, `SpellCopyTests.CascadeCastsACheaperCardAndBottomsTheRest`, `WordingFamilyTests.MaelstromNexusGivesCascadeToTheFirstSpell` |
+| 702.51, 702.66, 702.126 | Convoke, delve and improvise | Tested | `RealCostTests.ConvokeTapsCreaturesForTheirColorOrGenericMana`, `RealCostTests.DelvePaysGenericManaWithTheGraveyard`, `RealKeywordTests.ImproviseTapsArtifacts`, `RemainingWordsTests.LethalSchemeLetsTheHelpersConnive` |
+| 702.40, 702.85 | Storm and cascade | Tested | `SpellCopyTests.StormCountsTheSpellsBeforeIt`, `SpellCopyTests.CascadeCastsACheaperCardAndBottomsTheRest`, `WordingFamilyTests.MaelstromNexusGivesCascadeToTheFirstSpell`, `RemainingWordsTests.ZhulodokCascadesTwiceForLargeColorlessSpells` |
 | 702.61 | Split second | Tested | `WordingFamilyTests.SamutGivesSplitSecond` |
 | 702.26 | Phasing out | Tested | `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn`, `RealEffectTests.PhasingOutDoesNotTriggerAnything` |
 | 702.24, 702.30, 702.88 | Cumulative upkeep, echo and rebound | Tested | `RealKeywordTests.CumulativeUpkeepGrows`, `RealKeywordTests.EchoIsPaidOnce`, `RealKeywordTests.ReboundCastsTheSpellAgainInTheNextUpkeep` |
@@ -288,7 +288,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.44 | Sunburst | Tested | `MechanicFamilyTests.SunburstCountsTheColorsOfTheManaSpent` |
 | 702.52 | Dredge | Tested, see "Known differences" | `MechanicFamilyTests.DredgeReplacesADraw`, `MechanicFamilyTests.DredgeNeedsEnoughCardsInTheLibrary` |
 | 702.58 | Graft | Tested | `WiderWordsTests.GraftMovesACounterToANewCreature` |
-| 702.82, 702.110 | Devour and exploit | Tested | `WiderWordsTests.LandsCanBeDevouredWhereItSaysSo`, `MechanicFamilyTests.DevourGivesCountersForEachCreatureAsItEnters`, `MechanicFamilyTests.ExploitIsAboutSacrificingAndDoesNothingWithoutIt` |
+| 702.82, 702.110 | Devour and exploit | Tested | `WiderWordsTests.LandsCanBeDevouredWhereItSaysSo`, `MechanicFamilyTests.DevourGivesCountersForEachCreatureAsItEnters`, `MechanicFamilyTests.ExploitIsAboutSacrificingAndDoesNothingWithoutIt`, `WholeSceneTests.DragonBroodmothersTokenDevours` |
 | 702.119 | Emerge | Tested | `MechanicFamilyTests.EmergeCostsLessByTheManaValueOfTheSacrifice` |
 | 702.127, 702.146 | Aftermath and disturb | Tested | `MechanicFamilyTests.AftermathIsOnlyCastFromTheGraveyard`, `MechanicFamilyTests.DisturbReturnsTheOtherFaceAndExilesItAfterwards` |
 | 702.144, 702.153, 702.157 | Demonstrate, casualty and squad | Tested | `MechanicFamilyTests.DemonstrateGivesACopyToYouAndAnOpponent`, `MechanicFamilyTests.CasualtyCopiesTheSpellForASacrifice`, `MechanicFamilyTests.SquadCreatesATokenForEachPayment` |

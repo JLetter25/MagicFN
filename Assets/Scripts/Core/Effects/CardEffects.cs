@@ -292,10 +292,7 @@ namespace Commander.Core.Effects
             context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
-                foreach (var original in originals)
-                {
-                    foreach (var request in context.Game.CreateTokenCopies(player.PlayerId, original, count, IsTapped, _changes, context.Selected)) yield return request;
-                }
+                foreach (var request in context.Game.CreateTokenCopies(player.PlayerId, originals, count, IsTapped, _changes, context.Selected)) yield return request;
             }
         }
     }

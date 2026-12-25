@@ -656,28 +656,31 @@ namespace Commander.Core.Engine
             return tokens;
         }
 
-        private IEnumerable<ChoiceRequest> CreateTokenCopies(PlayerState player, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created)
+        private IEnumerable<ChoiceRequest> CreateTokenCopies(PlayerState player, IReadOnlyList<CardSnapshot> originals, int each, bool isTapped, CopyChanges changes, List<int> created)
         {
             if (player.HasLost) yield break;
-            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count, token: State.GetCard(original.CardId).Definition);
-            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-
-            // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
-            var definition = State.GetCard(original.CardId).Definition;
-            var face = original.Face.With(changes);
-            var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face)
-                .Select(i => (int?)i).FirstOrDefault();
-
-            if (count > 0) WriteLog($"{player.Name} creates {count} token{(count == 1 ? "" : "s")} copying {original.Name}.");
             var entered = new List<CardInstance>();
-            for (var i = 0; i < count; i++)
+            foreach (var original in originals)
             {
-                var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
-                State.AddCard(token);
-                foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered)) yield return request;
-                // An Aura with nothing to enchant is not created at all.
-                if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
+                // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
+                var definition = State.GetCard(original.CardId).Definition;
+                var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, each, token: definition);
+                LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
+                var face = original.Face.With(changes);
+                var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face)
+                    .Select(i => (int?)i).FirstOrDefault();
+
+                if (count > 0) WriteLog($"{player.Name} creates {count} token{(count == 1 ? "" : "s")} copying {original.Name}.");
+                for (var i = 0; i < count; i++)
+                {
+                    var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
+                    State.AddCard(token);
+                    foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered)) yield return request;
+                    // An Aura with nothing to enchant is not created at all.
+                    if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
+                }
             }
+            // All of them enter at the same moment, for "whenever one or more tokens enter".
             created.AddRange(entered.Select(c => c.InstanceId));
             foreach (var token in entered) AnnounceEntering(token, entered);
             foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });

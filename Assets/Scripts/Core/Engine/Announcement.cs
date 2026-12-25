@@ -463,7 +463,7 @@ namespace Commander.Core.Engine
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
             var found = Option?.MaximumX is int most ? Math.Min(most, FindMaximumX()) : FindMaximumX();
-            return Ability == null && Card.GetFace(FaceIndex).Behavior.GreatestX is Func<GameState, int> limit ? Math.Min(found, limit(State)) : found;
+            return Face?.Behavior.GreatestX is Func<GameState, int> limit ? Math.Min(found, limit(State)) : found;
         }
 
         private int FindMaximumX()

@@ -26,7 +26,6 @@ namespace Commander.Core.Cards
         private static readonly Regex NoCopies = new Regex(@" This ability can't be copied(?:\.| and(?= X can't be 0\.))", Options);
         private static readonly Regex CopiesWhatHasX = new Regex(@"^Whenever you cast an? (?<spell>[a-z ]+ spell) or activate an ability, if that spell's mana cost or that ability's activation cost contains \{X\}, copy that spell or ability(?:\. You| and you) may choose new targets for the copy\.$", Options);
         private static readonly Regex CannotBeAttackedAndHas = new Regex(@"^(?<if>As long as [^,]+), ~ can't be attacked and has (?<quote>"".+"")\.?$", Options);
-        private static readonly Regex EquipsWorthy = new Regex($"^Equip worthy (?<cost>{Mana})$", Options);
         private static readonly Regex LooksLikeExiled = new Regex(@"^As long as a card exiled with ~ is a creature card, ~ has the power, toughness, and creature types of the last creature card exiled with (?:~|it)\. It's still an? [A-Z][a-z]+\.$", Options);
         private static readonly Regex ExchangesText = new Regex(@"^As ~ enters, you may exchange (?:his|her|its|their) text box and another creature's\.$", Options);
         private static readonly Regex RaisesDamage = new Regex(@"^If an? (?<what>[^,]+?) (?:source )?you control would deal an amount of noncombat damage less than ~'s power to an opponent, that source deals damage equal to ~'s power instead\.$", Options);
@@ -35,6 +34,12 @@ namespace Commander.Core.Cards
 
         private static readonly Regex LibraryInsteadOfGraveyard = new Regex(@"^If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard\.$", Options);
         private static readonly Regex TriggersWhenPrevented = new Regex(@"^(?<first>If [^.]+?, prevent that damage\.) When damage is prevented this way, (?<then>.+)$", Options);
+
+        /// <summary>For "Equip worthy {1}": a legendary creature that is no Villain and is red, white or both.</summary>
+        private static CardFilter WorthyCreature => new CardFilter("worthy creature", "Creature")
+        {
+            Where = (card, _) => card.Effective.HasType("Legendary") && !card.Effective.HasType("Villain") && (card.Effective.Colors.Contains(ManaType.R) || card.Effective.Colors.Contains(ManaType.W))
+        };
 
         private bool TryLastTextLine(string line)
         {
@@ -66,13 +71,6 @@ namespace Commander.Core.Cards
             if (CannotBeAttackedAndHas.Match(line) is var both && both.Success)
             {
                 return TryStatic($"{both.Groups["if"].Value}, ~ can't be attacked.") && TryStatic($"{both.Groups["if"].Value}, ~ has {both.Groups["quote"].Value}");
-            }
-            if (EquipsWorthy.Match(line) is var worthy && worthy.Success)
-            {
-                return TryEquip(worthy.Groups["cost"].Value, new TargetSpec("target worthy creature you control", new CardFilter("worthy creature", "Creature")
-                {
-                    Side = Side.You, Where = (card, _) => card.Effective.HasType("Legendary") && !card.Effective.HasType("Villain") && (card.Effective.Colors.Contains(ManaType.R) || card.Effective.Colors.Contains(ManaType.W))
-                }), line);
             }
             if (CopiesWhatHasX.Match(line) is var copies && copies.Success)
             {

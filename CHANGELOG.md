@@ -20,19 +20,27 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Abilities that need something special were tried too.** More than 200 abilities of the 3,500 most played cards that no test
+  game had set off before were played and compared with their text, and many of the rarest now have tests of their own. An
+  Equipment that turns into a land (Dowsing Dagger) comes off, and creatures cast for their warp, dash or blitz cost no longer
+  ask for the order of something that only happens at the end of the turn.
 - **The game understands card text in a more general way.** It now puts together when something happens (who does what, to whom,
   from where, how often and in whose turn) and what is always true (costs by zone or by number of spells, how creatures fight and
   block, what happens instead) from parts, instead of knowing each sentence. That made 316 of the 10,500 most played cards Full,
   such as Doran, Edric, Norin the Wary, Torpor Orb, Primal Vigor, Maelstrom Nexus, Questing Beast and the Vivid lands. Of the
   first 3,500, 2,839 are Full now (2,769 before).
 - **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
-  When an opponent has too many for one row, they lie in two, so that every power and toughness can be read.
+  When a player has too many for one row, they lie in two or three, so that every power and toughness can be read.
   Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,
   with commander damage first.
 - **Sharper on large screens:** at 1440p, 4K and on wide screens there is more room for cards, and text grows with the screen
   without taking all of it. The large card at the side gets larger too.
 - **The settings are sorted** into Match Rules, Your Game, Sound and Display. The interface can be smaller or larger.
 - The list of resolutions opened over the other settings and out of its window. It is now a row of buttons, and Automatic is new.
+- **Tokens have pictures:** those of the printed token with the same name, colors, power and toughness.
+- **Saved decks can be removed** from the list in the menu.
+- With many cards in your hand they get smaller instead of covering each other's costs. The card you point at is as large as before.
+- A window is put in the middle of the screen when its size changes, so that none of its edges are out of reach.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 - **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question
   is shown there too. Before, it was only a line in the side panel, and nobody could see the card.

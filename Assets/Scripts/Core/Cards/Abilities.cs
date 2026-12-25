@@ -119,6 +119,9 @@ namespace Commander.Core.Cards
         public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
         public bool IsOncePerTurn { get; internal set; }
 
+        /// <summary>It only prepares something for later, such as the return of a dashed creature, so nobody has to put it in order.</summary>
+        public bool IsForLater { get; internal set; }
+
         /// <summary>"Whenever ..., if ..., ...": checked when it triggers and again when it resolves.</summary>
         public Condition Condition { get; internal set; }
     }

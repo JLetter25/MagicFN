@@ -120,6 +120,7 @@ namespace Commander.Tests
         {
             var offered = new[] { (640, 480), (1280, 720), (1920, 1080), (1920, 1080), (1600, 1200), (2560, 1440), (3840, 2160) };
             Assert.That(LocalSettings.ChooseSizes(offered, 2560, 1440, (0, 0)), Is.EqualTo(new[] { (0, 0), (2560, 1440), (1920, 1080), (1280, 720) }));
+            Assert.That(LocalSettings.ChooseSizes(offered, 2560, 1440, (1280, 720)), Is.EqualTo(LocalSettings.ChooseSizes(offered, 2560, 1440, (0, 0))), "The buttons stay where they are.");
             Assert.That(LocalSettings.ChooseSizes(offered, 1920, 1080, (3840, 2160)), Is.EqualTo(new[] { (0, 0), (3840, 2160), (1920, 1080), (1280, 720) }));
         }
 

@@ -167,11 +167,18 @@ namespace Commander.Table3D
         private const float SmallestOpponentCreature = 1.5f;
         private const float SmallestCreature = 2;
 
+        /// <summary>Your creatures may overlap a little, because they are easier to read in one row of large cards.</summary>
+        private const float LeastOfYours = 0.55f;
+        private const int MostCreatureRows = 3;
+
+        /// <summary>The same for your hand, so that you can see what cards cost. A card you point at gets larger.</summary>
+        private const float SmallestHand = 1.6f;
+
         /// <summary>Untapped cards are narrower than tapped ones. Counting on this width keeps a row from changing when cards tap.</summary>
         private const float UsualWidth = 0.7f;
 
         /// <summary>Your label is to the left of your lands.</summary>
-        private const float LabelWidth = 3.6f;
+        private const float LabelWidth = 4;
 
         // What is about to happen is shown at the right end of your creatures: the spells, and to their left what they do.
         private const float StackScale = 2;
@@ -191,7 +198,8 @@ namespace Commander.Table3D
         /// <param name="view">What to show.</param>
         /// <param name="width">How wide the table is when it is <see cref="TableDepth"/> deep.</param>
         /// <param name="closeSeat">The player to look at closely, or null for the full board.</param>
-        public TableLayout(TableView view, float width, int? closeSeat = null)
+        /// <param name="isAsking">Keeps the place of the box free, also when nothing is about to happen.</param>
+        public TableLayout(TableView view, float width, int? closeSeat = null, bool isAsking = false)
         {
             Width = Math.Max(MinimumWidth, width);
             var edge = Width / 2;
@@ -200,11 +208,11 @@ namespace Commander.Table3D
             var isClose = closeSeat != null;
             var others = view.Seats.Where(s => s != large).ToList();
             var rows = others.Count == 1 ? OneOpponent : ManyOpponents;
-            var hasStack = view.StackItems.Count > 0 || view.Stack.Count > 0;
+            var hasBox = isAsking || view.StackItems.Count > 0 || view.Stack.Count > 0;
             var stackLeft = edge - (view.Stack.Count > 0 ? StackWidth : 0);
             if (isClose)
             {
-                AddCloseSeat(large, -edge, edge);
+                AddCloseSeat(large, -edge, edge, hasBox ? -edge / 2 - Gap : -Gap);
                 AddRow(view.Stack, -edge / 2, edge / 2, CloseStack);
                 (CalloutLeft, CalloutRight) = (_cards.Where(c => view.Stack.Contains(c.Card)).Select(c => c.X + c.Width / 2 + Gap).Append(-CalloutWidth / 2).Max(), edge);
                 CalloutRight = Math.Min(CalloutRight, CalloutLeft + CalloutWidth);
@@ -214,7 +222,7 @@ namespace Commander.Table3D
             {
                 (CalloutLeft, CalloutRight) = (stackLeft - CalloutWidth, stackLeft - Gap);
                 (CalloutZ, CalloutHeight) = (rows.Creatures.Z, CardDepth * StackScale);
-                AddYourSeat(you, -edge, edge, rows.Creatures, hasStack ? CalloutLeft - Gap : edge);
+                AddYourSeat(you, -edge, edge, rows.Creatures, hasBox ? CalloutLeft - Gap : edge);
             }
             AddHand(you, -edge, edge, isClose && large != you);
 
@@ -248,22 +256,22 @@ namespace Commander.Table3D
         private void AddYourSeat(SeatView seat, float left, float right, Row creatures, float creaturesRight)
         {
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left + LabelWidth, Lands.Z, CardDepth * Lands.Scale));
-            AddCreatures(seat, left, right, creaturesRight, creatures, SmallestCreature);
+            AddCreatures(seat, left, right, creaturesRight, creatures);
             AddLands(seat, left + LabelWidth + Gap, right, Lands);
         }
 
         /// <summary>The label of the player who is looked at closely shares a row with the stack.</summary>
-        private void AddCloseSeat(SeatView seat, float left, float right)
+        private void AddCloseSeat(SeatView seat, float left, float right, float labelRight)
         {
-            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left / 2 - Gap, CloseStack.Z, CloseLabelHeight));
-            AddCreatures(seat, left, right, right, CloseCreatures, SmallestCreature);
+            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, labelRight, CloseStack.Z, CloseLabelHeight));
+            AddCreatures(seat, left, right, right, CloseCreatures);
             AddLands(seat, seat.PlayerId == TableGame.You ? left : AddCommandZone(seat, left, CloseLands), right, CloseLands);
         }
 
-        private void AddCreatures(SeatView seat, float left, float right, float freeRight, Row row, float smallest)
+        private void AddCreatures(SeatView seat, float left, float right, float freeRight, Row row)
         {
             AddArea(MatArea.Creatures, seat, left, right, row, seat.FrontRow.Count == 0);
-            AddRow(seat.FrontRow, left, freeRight, Fit(row, seat.FrontRow.Count, freeRight - left, smallest), middle: (left + right) / 2);
+            AddCreatureRows(seat.FrontRow, left, freeRight, row, SmallestCreature, LeastOfYours, (left + right) / 2);
         }
 
         private void AddLands(SeatView seat, float left, float right, Row row)
@@ -274,10 +282,10 @@ namespace Commander.Table3D
         }
 
         /// <summary>The row with cards as large as they can be without overlapping, within limits.</summary>
-        private static Row Fit(Row row, int cards, float width, float smallest)
+        private static Row Fit(Row row, int cards, float width, float smallest, float cardWidth = UsualWidth)
         {
             if (cards == 0) return row;
-            return row.With(Math.Max(smallest, Math.Min(row.Scale, (width - Gap * (cards - 1)) / (UsualWidth * cards))));
+            return row.With(Math.Max(smallest, Math.Min(row.Scale, (width - Gap * (cards - 1)) / (cardWidth * cards))));
         }
 
         /// <summary>Your hand is always there, because you can need it at any time.</summary>
@@ -285,7 +293,7 @@ namespace Commander.Table3D
         {
             var handLeft = AddCommandZone(you, left, Hand) + Gap;
             AddArea(MatArea.Hand, you, handLeft, right, Hand, !isOtherSeatLarge && you.Hand.Count == 0);
-            AddRow(you.Hand, handLeft + Gap, right - Gap, Hand, isFan: true);
+            AddRow(you.Hand, handLeft + Gap, right - Gap, Fit(Hand, you.Hand.Count, right - handLeft - 2 * Gap, SmallestHand, CardWidth), isFan: true);
         }
 
         private void AddOpponent(SeatView seat, float left, float right, Rows rows)
@@ -293,25 +301,37 @@ namespace Commander.Table3D
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, right, OpponentLabel, OpponentLabelHeight));
             var (creatures, lands) = (rows.OpponentCreatures, rows.OpponentLands);
             _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap, creatures.Z - CardDepth * creatures.Scale / 2 - Gap, TableDepth / 2, false));
-            AddOpponentCreatures(seat.FrontRow, left, right, creatures);
+            AddCreatureRows(seat.FrontRow, left, right, creatures, SmallestOpponentCreature, 1);
             var landsLeft = AddCommandZone(seat, left, lands);
             AddRow(seat.BackRow, landsLeft, AddPiles(seat, right, lands, MatArea.Graveyard, MatArea.Exile), lands);
         }
 
-        /// <summary>In two rows when there are too many for one. Otherwise they would cover each other's power and toughness.</summary>
-        private void AddOpponentCreatures(IReadOnlyList<TableCard> cards, float left, float right, Row row)
+        /// <summary>
+        /// In several rows when there are too many for one. Otherwise they would cover each other's power and toughness.
+        /// </summary>
+        /// <param name="leastVisible">How much of the width of a card has to be seen, from 0 to 1.</param>
+        private void AddCreatureRows(IReadOnlyList<TableCard> cards, float left, float right, Row row, float smallest, float leastVisible, float? middle = null)
         {
-            var fitted = Fit(row, cards.Count, right - left, SmallestOpponentCreature);
-            if (cards.Count * (UsualWidth * fitted.Scale + Gap) - Gap <= right - left + 0.001f)
+            if (cards.Count == 0) return;
+            var width = right - left;
+            bool HasRoom(int inRow, float scale) => inRow * (UsualWidth * scale * leastVisible + Gap) - Gap <= width + 0.001f;
+            var fitted = Fit(row, cards.Count, width, smallest);
+            if (HasRoom(cards.Count, fitted.Scale))
             {
-                AddRow(cards, left, right, fitted);
+                AddRow(cards, left, right, fitted, middle: middle);
                 return;
             }
-            var scale = (row.Scale - Gap / CardDepth) / 2;
-            var away = (CardDepth * scale + Gap) / 2;
-            var half = (cards.Count + 1) / 2;
-            AddRow(cards.Take(half).ToList(), left, right, new Row(row.Z + away, scale));
-            AddRow(cards.Skip(half).ToList(), left, right, new Row(row.Z - away, scale));
+            var count = 2;
+            while (count < MostCreatureRows && !HasRoom((cards.Count + count - 1) / count, FindScale(count))) count++;
+            var inEach = (cards.Count + count - 1) / count;
+            var part = Fit(row.With(FindScale(count)), inEach, width, 0.8f * FindScale(count));
+            var step = CardDepth * FindScale(count) + Gap;
+            for (var i = 0; i < count; i++)
+            {
+                AddRow(cards.Skip(i * inEach).Take(inEach).ToList(), left, right, new Row(row.Z + step * ((count - 1) / 2f - i), part.Scale), middle: middle);
+            }
+
+            float FindScale(int rows) => (row.Scale - Gap * (rows - 1) / CardDepth) / rows;
         }
 
         /// <returns>Where the free space to the right of it begins.</returns>

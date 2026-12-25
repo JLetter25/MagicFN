@@ -55,6 +55,21 @@ namespace Commander.Services
 
         public void Write(string deckId, string json) => AtomicFile.Write(PathOf(deckId), Encoding.UTF8.GetBytes(json));
 
+        /// <returns>False when the deck was never saved or its file cannot be deleted.</returns>
+        public bool Remove(string deckId)
+        {
+            try
+            {
+                if (!File.Exists(PathOf(deckId))) return false;
+                File.Delete(PathOf(deckId));
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
         /// <summary>Deck IDs contain only digits, so they are safe as file names.</summary>
         private string PathOf(string deckId) => Path.Combine(_folder, deckId + ".json");
     }

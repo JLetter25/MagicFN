@@ -158,7 +158,7 @@ namespace Commander.Table3D
                 return;
             }
             var seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, 1000000);
-            var game = new TableGame(seed, _setup.CreateSeats(practiceCards), CreatePace(), new GameOptions { Rules = _setup.Match.CreateRules() });
+            var game = new TableGame(seed, _setup.CreateSeats(practiceCards), CreatePace(), _setup.CreateOptions());
             ShowGame(game, $"Newest first. You are Player 1. Seed {seed}", note);
         }
 

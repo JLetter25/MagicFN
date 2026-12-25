@@ -542,6 +542,9 @@ namespace Commander.Core.Engine
             count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count, token: definition);
             LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
 
+            // The only thing about a definition that is ever filled in later. It says nothing about the rules.
+            if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
+
             var tokens = new List<CardInstance>();
             for (var i = 0; i < count; i++)
             {

@@ -59,8 +59,8 @@ Bots take the free places, and are there to test against. They only have to play
   the card you point at is shown large at the side. B is the full board, 1 to 4 one player, and F a free view with zoom.
   When you suddenly need your own cards, such as for a response, the full board comes back.
 - **Large screens show more, and not only the same in larger.** `ScreenScale` decides how many pixels a unit of the interface
-  takes. The layout is made for 1920 x 1080 and up. Creatures shrink by their number before they overlap, and never because
-  they are tapped. The table has no row for the stack: it appears at the right end of your creatures (`TableLayout`).
+  takes. The layout is made for 1920 x 1080 and up. Creatures shrink by their number, then lie in two or three rows, and never
+  change because they are tapped. The table has no row for the stack: it appears at the right end of your creatures (`TableLayout`).
 - **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
 - **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit
@@ -258,8 +258,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
-  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
-- **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
+  a token without a printed one that looks the same has no picture (`TokenPictures`), and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
+- **Main menu:** saved decks cannot be sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as
   Fixed Seed on the Game Table object and choose the same decks.

@@ -216,6 +216,9 @@ namespace Commander.Core.State
         /// <summary>The same for everything that happened at the same moment, for "whenever one or more ...".</summary>
         internal object Moment { get; set; }
 
+        /// <summary>For CounterPlaced: the creature's own evolve ability did it.</summary>
+        internal bool IsByEvolve { get; set; }
+
         /// <summary>For RollsDice: what each die showed, and how many sides it has.</summary>
         internal (IReadOnlyList<int> Results, int Sides)? Dice { get; set; }
 

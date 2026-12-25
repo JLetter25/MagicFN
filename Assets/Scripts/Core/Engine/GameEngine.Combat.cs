@@ -18,7 +18,9 @@ namespace Commander.Core.Engine
                 new AttackingCreature(a.AttackerId, a.Target, ActionRules.GetDefendingPlayer(State, a.Target).Value)).ToList();
             var defenders = State.TurnOrderFrom(player.PlayerId).Select(p => p.PlayerId)
                 .Where(id => attackers.Any(a => a.DefendingPlayerId == id));
+            var forced = attackers.Where(a => ActionRules.HasToAttack(State.GetCard(a.CardId))).Select(a => a.CardId).ToList();
             State.Combat = new CombatState(attackers, defenders);
+            State.Combat.HadToAttack.UnionWith(forced);
             State.Touch();
 
             _tapping = attackers;

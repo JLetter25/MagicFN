@@ -325,11 +325,17 @@ namespace Commander.Core.Cards
                 (p._scope.X, p._scope.UsesX) = before;
                 return then == null ? null : new Script(c => LateScripts.PayLifeFor(c, x, then));
             }),
-            new Rule(@"(?<may>You may )?sacrifice any number of (?<what>[^.,]+?)(?:, then|\. (?:If|When) you do,) (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
+            new Rule(@"(?<may>You may )?sacrifice any number of (?<what>[^.,]+?)(?:, then|\. If you do,|(?<when>\. When you do,)) (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
                 var filter = p.ParsePermanents(m.Groups["what"].Value);
                 if (filter == null) return null;
                 p._scope.ThatMuch = Amount.ThatMany;
+                if (m.Groups["when"].Success)
+                {
+                    // Its targets are chosen when it is known how many there were.
+                    var later = p.ParseWhenYouDo(Capitalize(m.Groups["then"].Value.Trim().Substring(0, 1)) + m.Groups["then"].Value.Trim().Substring(1) + ".");
+                    return later == null ? null : p.Then(m, new Sequence(new SacrificeAnyNumber(filter), new Conditional(new Condition("you did", c => c.LastAmount > 0), later)));
+                }
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 return then == null ? null : p.Then(m, new Sequence(new SacrificeAnyNumber(filter), then));
             }),

@@ -337,6 +337,7 @@ namespace Commander.Core.Effects
             {
                 var count = Math.Max(0, _count.Evaluate(context));
                 if (count > 0 && !_isSurveil) count = context.Game.FindScryCount(player.PlayerId, count);
+                if (_isSurveil) count += context.State.FindRules(Cards.RuleType.SurveilsMore, player).Sum(r => r.Ability.Rule.Number);
                 var cards = player.Library.Take(count).ToList();
                 var away = new List<int>();
                 // All of them are looked at before anything is decided.

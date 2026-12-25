@@ -228,7 +228,7 @@ namespace Commander.Core.Engine
                 if (!(GetDefendingPlayer(state, attack.Target) is int defender)) continue;
                 tax += rules.Where(r => r.IsAbout(state.GetPlayer(defender)) && !(r.Ability.Rule.OnlyToPlayers && attack.Target.PlayerId == null) &&
                         !(attack.Target.CardId is int id && state.GetCard(id).IsBattle))
-                    .Sum(r => Math.Max(0, r.Ability.Rule.Amount.Evaluate(new EffectContext(state, r.Source, r.ControllerId))));
+                    .Sum(r => Math.Max(0, r.Ability.Rule.AmountFor?.Invoke(state.GetCard(attack.AttackerId)) ?? r.Ability.Rule.Amount.Evaluate(new EffectContext(state, r.Source, r.ControllerId))));
             }
             return tax;
         }
@@ -246,14 +246,17 @@ namespace Commander.Core.Engine
         public static bool IsHeldBySummoningSickness(GameState state, CardInstance card) => card.IsHeldBySummoningSickness &&
             !state.FindRules(RuleType.IgnoresSummoningSickness, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
+        /// <summary>Whether something requires this creature itself to attack.</summary>
+        internal static bool HasToAttack(CardInstance card) => card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTarget(card) != null;
+
         /// <summary>Creatures that attack each combat if able, and are able to. Nobody has to pay for that.</summary>
         public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId) =>
-            state.GetPlayer(playerId).Battlefield.Where(card => (card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTarget(card) != null) &&
+            state.GetPlayer(playerId).Battlefield.Where(card => HasToAttack(card) &&
                 state.LivingPlayers.Any(p => GetAttackerError(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId))) == null &&
                     GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == 0 && !state.FindRules(RuleType.AttackLimit, p).Any()));
 
         /// <summary>How much combat damage a creature deals: its power, or its toughness with cards such as Doran.</summary>
-        public static int GetCombatDamage(GameState state, CardInstance creature) =>
+        public static int GetCombatDamage(GameState state, CardInstance creature) => creature.HasKeyword(Keyword.NoCombatDamage) ? 0 :
             creature.HasKeyword(Keyword.DamageByToughness) || state.FindRules(RuleType.DamageByToughness).Any(r => r.Fits(r.Ability.Rule.Cards, creature)) ? creature.Toughness : creature.Power;
 
         /// <summary>Whether the attacking player may have a blocked creature assign its combat damage as though it weren't blocked. (510.1c)</summary>
@@ -468,6 +471,8 @@ namespace Commander.Core.Engine
             if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0], land => option.OwnLands?.Matches(land, new EffectContext(state, card, player.PlayerId)) != false)) return "None of your lands could produce that mana.";
             if (option.Extra != null && Announcement.ForPayment(state, player, card, option.Extra).FindCostProblem() is string problem) return problem;
             if (!player.CanPayLife(option.LifeCost)) return "You do not have enough life.";
+            if (option.LifeCost > 0 && state.FindRules(RuleType.CannotPayWith).Any()) return "You cannot pay life now.";
+            if (option.SacrificesSource && IsBarredAsCost(state, card)) return $"{card.Name} can't be sacrificed for that.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
             var context = new EffectContext(state, card, player.PlayerId);
             if (option.Condition?.IsMet(context) == false) return $"{card.Name} can only be tapped for that with {option.Condition.Text}.";
@@ -481,8 +486,11 @@ namespace Commander.Core.Engine
         public static IEnumerable<CardInstance> GetSacrificesForMana(GameState state, PlayerState player, CardInstance card, ManaOption option)
         {
             var context = new EffectContext(state, card, player.PlayerId);
-            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context));
+            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context) && !IsBarredAsCost(state, c));
         }
+
+        /// <summary>"Players can't pay life or sacrifice creatures to cast spells or activate abilities."</summary>
+        internal static bool IsBarredAsCost(GameState state, CardInstance card) => state.FindRules(RuleType.CannotPayWith).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         /// <summary>
         /// Two such cards that look at each other produce nothing, so they are left out. Whether the land could be used now
@@ -782,6 +790,9 @@ namespace Commander.Core.Engine
             if (ability.IsBoast) card.UseOncePerTurn((ability, 2));
             if (ability.IsLoyalty) card.UseOncePerTurn((CounterType.Loyalty, 2));
         }
+
+        /// <summary>For Carth the Lion: what a loyalty ability of this player costs more. A number above 0 is more loyalty.</summary>
+        internal static int FindMoreLoyalty(GameState state, PlayerState player) => state.FindRules(RuleType.LoyaltyCostsMore, player).Sum(r => r.Ability.Rule.Number);
 
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;
 

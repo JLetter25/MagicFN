@@ -110,7 +110,8 @@ namespace Commander.Core.Cards
                 var words = Regex.Replace(part.Trim(), "^to ", "", Options);
                 var first = Regex.Match(words, "^(?<verb>cast|activate|on costs) (?<rest>.+)$", Options);
                 if (first.Success) (verb, words) = (first.Groups["verb"].Value.ToLowerInvariant(), first.Groups["rest"].Value);
-                var one = verb == "cast" ? ParseSpellPurpose(words) : verb == "activate" ? ParseAbilityPurpose(words) : null;
+                var one = Regex.IsMatch(words, "^gain a Class level$", Options) ? p => p.IsAbilityOf("Class") : verb == "cast" ? ParseSpellPurpose(words) : verb == "activate" ? ParseAbilityPurpose(words)
+                    : verb == "on costs" && words == "that contain {X}" ? p => p.HasX : (Func<ManaPurpose, bool>)null;
                 if (one == null) return null;
                 allowed.Add(one);
             }

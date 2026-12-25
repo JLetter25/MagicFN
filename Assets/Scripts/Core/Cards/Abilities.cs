@@ -166,6 +166,9 @@ namespace Commander.Core.Cards
 
         /// <summary>"Whenever ..., if ..., ...": checked when it triggers and again when it resolves.</summary>
         public Condition Condition { get; internal set; }
+
+        /// <summary>For "whenever this creature evolves": the keyword's own ability.</summary>
+        internal bool IsEvolve { get; set; }
     }
 
     public enum TriggerType
@@ -489,6 +492,9 @@ namespace Commander.Core.Cards
         /// <summary>For "exile it instead. When you do, ...".</summary>
         internal TriggeredAbility WhenDone { get; set; }
 
+        /// <summary>For "instead exile that card and create a 2/2 black Zombie creature token".</summary>
+        internal Func<EffectContext, CardDefinition> AlsoCreates { get; set; }
+
         /// <summary>For ExileInsteadOfGraveyard: what else happens to the card that is exiled.</summary>
         internal System.Action<Engine.IGameEffects, CardInstance> AfterExile { get; set; }
 
@@ -651,6 +657,9 @@ namespace Commander.Core.Cards
         /// <summary>For "for each card with the same name as that spell": how many times it counts for the card that is cast.</summary>
         internal Func<EffectContext, CardInstance, int> TimesFor { get; set; }
 
+        /// <summary>The same for an amount that belongs to whoever casts the spell.</summary>
+        internal Func<PlayerState, int> TimesForCaster { get; set; }
+
         /// <summary>For "during your turn" and "the first spell you cast each turn". It gets the permanent and the one who casts.</summary>
         internal Func<EffectContext, PlayerState, CardInstance, bool> Applies { get; set; }
 
@@ -683,6 +692,9 @@ namespace Commander.Core.Cards
         /// battlefield." Only the types in <see cref="Change"/> apply there.
         /// </summary>
         public bool AppliesInAllZones { get; internal set; }
+
+        /// <summary>For AppliesInAllZones: which cards outside the battlefield it is about, by what they look like. Creature cards if it is null.</summary>
+        internal Func<Characteristics, bool> CardsElsewhere { get; set; }
 
         /// <summary>For "You control enchanted creature."</summary>
         public bool GrantsControl { get; internal set; }

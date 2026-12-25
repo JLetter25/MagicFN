@@ -144,6 +144,18 @@ namespace Commander.Core.Engine
             State.LinkedExiles.RemoveAll(IsOver);
         }
 
+        private bool HasCardsToReturn()
+        {
+            // "Exile target creature until an opponent becomes the monarch." Whoever has to be asked first may have changed that.
+            foreach (var link in State.LinkedExiles.Where(l => l.IsOver != null).ToList())
+            {
+                if (!link.IsOver(State)) continue;
+                State.LinkedExiles.Remove(link);
+                State.CardsToReturn.Add(link);
+            }
+            return State.CardsToReturn.Count > 0;
+        }
+
         /// <summary>One owner at a time, because the others still get their cards when that player leaves the game.</summary>
         private void ReturnNextExiledCards()
         {
@@ -192,6 +204,7 @@ namespace Commander.Core.Engine
         {
             if (card.Zone == ZoneType.Exile && !card.IsToken) State.LinkedExiles.Add(new LinkedExile(by.Before, card, false));
             if (card.Zone == ZoneType.Exile) by.Effect.AfterExile?.Invoke(this, card);
+            if (by.Effect.AlsoCreates != null) ((IGameEffects)this).CreateTokens(by.ControllerId, by.Effect.AlsoCreates(new EffectContext(State, by.Source, by.ControllerId, by.Before)), 1, false);
             if (by.Effect.AlsoGainsLife > 0) ((IGameEffects)this).ChangeLife(by.ControllerId, by.Effect.AlsoGainsLife);
             if (by.Effect.WhenDone != null) State.PendingTriggers.Add(new PendingTrigger(by.Effect.WhenDone, by.Source, by.ControllerId, null) { SourceSnapshot = by.Before });
         }

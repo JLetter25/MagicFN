@@ -200,7 +200,31 @@ namespace Commander.Core.Cards
         WinsFirstFlips,
 
         /// <summary>What opponents control can't make the player discard cards or sacrifice permanents, as the Keyword says.</summary>
-        OpponentsCannotMakeYou
+        OpponentsCannotMakeYou,
+
+        /// <summary>"Stun counters can't be removed from permanents your opponents control."</summary>
+        KeepsCounters,
+
+        /// <summary>"If a creature you control would explore, instead it explores, then it explores again."</summary>
+        ExploresAgain,
+
+        /// <summary>"Your devotion to each color and each combination of colors is increased by one."</summary>
+        MoreDevotion,
+
+        /// <summary>"Each spell that would cost less than three mana to cast costs three mana to cast."</summary>
+        LeastSpellCost,
+
+        /// <summary>"You may look at an additional two cards each time you surveil."</summary>
+        SurveilsMore,
+
+        /// <summary>"Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate."</summary>
+        LoyaltyCostsMore,
+
+        /// <summary>"Players can't pay life or sacrifice creatures to cast spells or activate abilities."</summary>
+        CannotPayWith,
+
+        /// <summary>"If an opponent would draw two or more cards, instead you and that player each draw a card."</summary>
+        SharesDraws
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -226,6 +250,9 @@ namespace Commander.Core.Cards
         public CardFilter OtherCards { get; internal set; }
         public int Number { get; internal set; }
         public Amount Amount { get; internal set; }
+
+        /// <summary>For AttackTax: an amount that differs from one attacker to another.</summary>
+        internal System.Func<CardInstance, int> AmountFor { get; set; }
         public string Keyword { get; internal set; }
 
         /// <summary>For PlayFromZone. For CannotCast: the only zone that spells can still be cast from.</summary>
@@ -355,6 +382,9 @@ namespace Commander.Core.Cards
 
         // For Damage.
         internal bool HarmsEnchantedPlayer { get; set; }
+
+        /// <summary>For Damage: only what is dealt to the player that the source has chosen, or to a permanent of that player.</summary>
+        internal bool HarmsChosenPlayer { get; set; }
         public int Times { get; internal set; } = 1;
         public bool Prevents { get; internal set; }
 

@@ -82,6 +82,7 @@ namespace Commander.Core.State
         internal const string BlocksMore = "Can block more than one creature, additional: ";
         public const string DamageByToughness = "Assigns combat damage equal to its toughness";
         public const string CannotBeSacrificed = "Can't be sacrificed";
+        internal const string NoCombatDamage = "Assigns no combat damage";
         public const string Ascend = "Ascend";
         public const string Paradigm = "Paradigm";
         public const string StartYourEngines = "Start your engines!";
@@ -112,7 +113,7 @@ namespace Commander.Core.State
         private static readonly string[] Restrictions =
         {
             CannotBeBlocked, CannotBlock, CannotAttack, CannotAttackAlone, CannotBlockAlone, OnlyAttacksAlone, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, BlocksAnyNumber, DoesNotUntap, MayStayTapped,
-            DamageByToughness, CannotBeSacrificed
+            DamageByToughness, CannotBeSacrificed, NoCombatDamage
         };
 
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>
@@ -128,6 +129,14 @@ namespace Commander.Core.State
     /// <summary>What comes after "protection from" and "hexproof from".</summary>
     internal static class Quality
     {
+        private const string PlayerNumber = "player ";
+
+        /// <summary>"Hexproof from each of its colors": the colors of the card that has it.</summary>
+        internal const string OwnColors = "each of its colors";
+
+        /// <summary>For "protection from that player": everything that this player controls.</summary>
+        internal static string OfPlayer(int playerId) => PlayerNumber + (playerId + 1);
+
         /// <summary>False for a text the engine cannot check, such as "protection from the chosen color".</summary>
         public static bool IsSupported(string quality) => Resolve(quality) != null;
 
@@ -158,6 +167,8 @@ namespace Commander.Core.State
                 case "instants": return (c, _) => c.Effective.HasType("Instant");
                 case "sorceries": return (c, _) => c.Effective.HasType("Sorcery");
                 case "planeswalkers": return (c, _) => c.Effective.HasType("Planeswalker");
+                case "ring-bearers": return (c, _) => c.Game.Players.Any(p => p.RingBearer == c);
+                case OwnColors: return (_, __) => false; // Depends on the protected card, so CardInstance.HasQualityKeyword asks for it.
                 case "demons": return (c, _) => c.Effective.HasType("Demon");
                 case "dragons": return (c, _) => c.Effective.HasType("Dragon");
                 case "humans": return (c, _) => c.Effective.HasType("Human");
@@ -165,6 +176,7 @@ namespace Commander.Core.State
                 case "werewolves": return (c, _) => c.Effective.HasType("Werewolf");
                 case "zombies": return (c, _) => c.Effective.HasType("Zombie");
                 default:
+                    if (quality.StartsWith(PlayerNumber, StringComparison.OrdinalIgnoreCase) && int.TryParse(quality.Substring(PlayerNumber.Length), out var seat)) return (c, _) => c.ControllerId == seat - 1;
                     var number = System.Text.RegularExpressions.Regex.Match(quality, @"^mana value (\d+) or (less|greater)$");
                     if (number.Success)
                     {

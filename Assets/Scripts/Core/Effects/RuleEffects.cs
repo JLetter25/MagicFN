@@ -176,6 +176,9 @@ namespace Commander.Core.Effects
         // For miracle and suspend: what it costs instead, and how it counts as cast.
         internal ManaCost InsteadOfMana { get; set; }
         internal string Name { get; set; }
+
+        /// <summary>For "by discarding a card rather than paying its mana cost".</summary>
+        internal Cost Extra { get; set; }
         public bool ExilesAfterwards { get; set; }
         internal bool SpendsAnyMana { get; set; }
 
@@ -197,7 +200,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -49,7 +50,7 @@ namespace Commander.Core.Effects
 
         /// <summary>How many mana symbols of these colors there are in the mana costs of the player's permanents. Hybrid symbols count once.</summary>
         internal static Amount Devotion(params ManaType[] colors) => new Amount("your devotion to " + string.Join(" and ", colors),
-            c => c.Controller.Battlefield.Sum(card => card.Face.ManaCost?.Symbols.Count(s => s.Types.Any(colors.Contains)) ?? 0));
+            c => c.Controller.Battlefield.Sum(card => card.Face.ManaCost?.Symbols.Count(s => s.Types.Any(colors.Contains)) ?? 0) + c.State.FindRules(RuleType.MoreDevotion, c.Controller).Sum(r => r.Ability.Rule.Number));
 
         public static Amount CardsInHand(PlayerSet players) =>
             new Amount("cards in hand of " + players.Text, c => players.Find(c).Sum(p => p.Hand.Count));

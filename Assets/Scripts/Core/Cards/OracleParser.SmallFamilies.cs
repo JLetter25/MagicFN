@@ -65,7 +65,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- After mana
 
         private static readonly Regex CounterAfterMana = new Regex(@"^Put an? (?<type>[a-z]+) counter on (?:~|it)\.$", Options);
-        private static readonly Regex OtherAfterMana = new Regex(@"^(?:Draw a card|Roll a d\d+|Each player loses \d+ life|Each opponent gains \d+ life)\.$", Options);
+        private static readonly Regex OtherAfterMana = new Regex(@"^(?:Draw a card|Roll a d\d+|Each player loses \d+ life|Each opponent gains \d+ life|If you control [^.]+, you gain \d+ life)\.$", Options);
 
         /// <summary>What a mana ability does besides making mana. Only things for which nobody has to be asked.</summary>
         private Effect ParseAfterMana(string sentence)
@@ -89,6 +89,7 @@ namespace Commander.Core.Cards
             var outer = _scope;
             _scope = outer.Copy();
             _scope.Targets.Clear();
+            _scope.IsAfterDoing = true;
             // Targets of the first part cannot be mentioned by number any more.
             if (outer.Targets.Count > 0) _scope.Mention(kept);
             var then = ParseEffect(text);

@@ -447,7 +447,8 @@ namespace Commander.Core.State
         /// <param name="prefix">For example <see cref="Keyword.ProtectionFrom"/>.</param>
         /// <param name="source">What may have the quality.</param>
         internal bool HasQualityKeyword(string prefix, CardInstance source) => Effective.Keywords.Any(k =>
-            k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(prefix.Length), source, ControllerId));
+            k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (Quality.Matches(k.Substring(prefix.Length), source, ControllerId) ||
+                (k.EndsWith(Quality.OwnColors, StringComparison.OrdinalIgnoreCase) && Effective.Colors.Intersect(source.Effective.Colors).Any())));
 
         public bool IsProtectedFrom(CardInstance source) => HasQualityKeyword(Keyword.ProtectionFrom, source);
 

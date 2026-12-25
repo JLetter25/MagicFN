@@ -91,6 +91,9 @@ namespace Commander.Core.Effects
         /// <summary>For "that each have a different mana value": none of the other targets may have the same.</summary>
         internal bool HasOwnManaValue { get; set; }
 
+        /// <summary>For "with different names": none of the other targets may have the same.</summary>
+        internal bool HasOwnName { get; set; }
+
         /// <summary>For "controlled by different players": none of the other targets may have the same controller.</summary>
         internal bool HasOwnController { get; set; }
 
@@ -111,6 +114,7 @@ namespace Commander.Core.Effects
 
         private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
+            (!HasOwnName || !(target.CardId is int own) || before.All(b => !(b.CardId is int other) || state.GetCard(other).Name != state.GetCard(own).Name)) &&
             (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId)) &&
             (!SharesCardType || !(target.CardId is int one) || before.All(b => !(b.CardId is int other) || CardTypesOf(state.GetCard(other)).Intersect(CardTypesOf(state.GetCard(one))).Any())) &&
             (!SharesCreatureType || !(target.CardId is int first) || before.All(b => !(b.CardId is int other) || LibraryPiles.Share(state.GetCard(first).Effective, state.GetCard(other).Effective, "creature type"))) &&

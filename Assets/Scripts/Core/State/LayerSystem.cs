@@ -91,9 +91,12 @@ namespace Commander.Core.State
         {
             var looks = new Characteristics(card.Face);
             card.SetEffective(looks, state.Version);
-            if (looks.HasType("Creature") && !card.HasLeftGame)
+            if (!card.HasLeftGame)
             {
-                foreach (var (source, change) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId)) looks.ChangeTypes(change, source.ChosenType);
+                foreach (var (source, ability) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId))
+                {
+                    if (ability.CardsElsewhere?.Invoke(looks) ?? looks.HasType("Creature")) looks.ChangeTypes(ability.Change, source.ChosenType);
+                }
             }
             if (card.HasGainedSuspend && !card.Face.Behavior.HasSuspend) looks.AddAbilities(Suspend.WhileExiled, state.Version);
             if ((card.Zone == ZoneType.Hand || card.Zone == ZoneType.Graveyard) && !card.HasLeftGame)

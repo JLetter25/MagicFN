@@ -223,10 +223,11 @@ namespace Commander.Core.Cards
             Amount limit;
             if (match.Groups["than"].Success)
             {
-                limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your) ", Options) || IsAboutEvent(match.Groups["than"].Value) ? ParseExpression(match.Groups["than"].Value) : null;
+                limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your|that (?:creature|land|permanent|artifact|card|token)'s) ", Options) || IsAboutEvent(match.Groups["than"].Value) ? ParseExpression(match.Groups["than"].Value) : null;
                 // What the limit is about has to be the same for every card, wherever the phrase is used.
                 noun.HasOpenLimit = true;
-                noun.IsLimitKnownEarly = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s |the number of |your )", Options) && !match.Groups["than"].Value.Contains("this way") || IsAboutEvent(match.Groups["than"].Value);
+                noun.IsLimitKnownEarly = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s |the number of |your |the amount of life you lost this turn$)", Options) && !match.Groups["than"].Value.Contains("this way") || IsAboutEvent(match.Groups["than"].Value) ||
+                    (_scope.IsAfterDoing && match.Groups["than"].Value.Equals("the amassed Army's power", StringComparison.OrdinalIgnoreCase));
             }
             else
             {
@@ -414,7 +415,7 @@ namespace Commander.Core.Cards
             return noun == null || noun.IsCard || noun.IsSpell || noun.HasZone ? null : noun.Filter;
         }
 
-        private static readonly Regex TargetText = new Regex(@"^(?<upto>up to )?(?:(?<count>one or two|one, two, or three|one|two|three|four|five|six|X|any number of) )?(?<other>another |other )?target (?<noun>.+)$", Options);
+        private static readonly Regex TargetText = new Regex(@"^(?<upto>up to )?(?:(?<count>one or two|one, two, or three|one|two|three|four|five|six|X|any number of|that many) )?(?<other>another |other )?target (?<noun>.+)$", Options);
 
         /// <summary>
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
@@ -491,9 +492,13 @@ namespace Commander.Core.Cards
             var isX = number == "X";
             if (isX) _scope.UsesX = true;
             if (isX && _scope.X != null) _scope.TargetsNeedX = true;
+            // "Up to that many target creatures": how many that is has to be known when the targets are chosen.
+            var isThatMany = number.Equals("that many", StringComparison.OrdinalIgnoreCase);
+            var thatMany = !isThatMany ? null : _scope.IsAfterDoing ? Amount.ThatMany : _scope.ThatMuch?.Text == Amount.FromTrigger.Text ? _scope.ThatMuch : null;
+            if (isThatMany && (thatMany == null || !target.Groups["upto"].Success)) return null;
             var isAnyNumber = number.Equals("any number of", StringComparison.OrdinalIgnoreCase);
             var isSome = number.StartsWith("one or", StringComparison.OrdinalIgnoreCase) || number.StartsWith("one,", StringComparison.OrdinalIgnoreCase);
-            var count = isX || isAnyNumber ? MaximumTargets : isSome ? number.EndsWith("two", StringComparison.OrdinalIgnoreCase) ? 2 : 3 : target.Groups["count"].Success ? ParseWord(number.ToLowerInvariant()) : 1;
+            var count = isX || isAnyNumber || isThatMany ? MaximumTargets : isSome ? number.EndsWith("two", StringComparison.OrdinalIgnoreCase) ? 2 : 3 : target.Groups["count"].Success ? ParseWord(number.ToLowerInvariant()) : 1;
             var first = _scope.Targets.Count;
             if (total.Success && total.Groups["n"].Value == "X" && _scope.X != null) _scope.TargetsNeedX = true;
             var limit = !total.Success ? null : new TargetTotal(first, ParseNumber(total.Groups["n"].Value), total.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase));
@@ -502,8 +507,8 @@ namespace Commander.Core.Cards
                 _scope.Targets.Add(new TargetSpec("target " + target.Groups["noun"].Value, noun.Filter, noun.Zone)
                 {
                     IsOptional = target.Groups["upto"].Success || isX || isAnyNumber || (isSome && i > 0),
-                    NeedsX = isX ? i + 1 : 0,
-                    Number = isX ? _scope.X : null,
+                    NeedsX = isX || isThatMany ? i + 1 : 0,
+                    Number = isX ? _scope.X : thatMany,
                     DependsOnX = noun.LimitIsX || (total.Success && total.Groups["n"].Value == "X"),
                     Total = limit,
                     CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),

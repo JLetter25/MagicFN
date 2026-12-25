@@ -76,6 +76,9 @@ namespace Commander.Core.Cards
             /// <summary>What "it" means: the card that was mentioned last.</summary>
             public CardSet It;
 
+            /// <summary>After "when you do": "that many" is what was just done, and is known when targets are chosen.</summary>
+            public bool IsAfterDoing;
+
             /// <summary>What "that creature" means: the same, but never the card itself after "put a counter on ~".</summary>
             public CardSet That;
 
@@ -389,7 +392,7 @@ namespace Commander.Core.Cards
             line = Regex.Replace(line, ",\"(?= )", ".\",");
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
             line = Reword(AbilityWord.Replace(line, ""));
-            return RewordCraftAndMeld(_isSeldom ? RewordSeldom(line) : line);
+            return RewordCraftAndMeld(_isSeldom ? RewordSeldom(RewordMoreMiddle(line)) : line);
         }
 
         /// <summary>"Rosie Cotton" of Rosie Cotton of South Lane: as many words of the name as the text uses.</summary>
@@ -411,7 +414,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryMiddleLine(line) || TryGapLine(line) || (_isSeldom && TrySeldomLine(line)) || TryCastingLine(line) || TryMoreLines(line)) return true;
+            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryMiddleLine(line) || TryMoreMiddleLine(line) || TryGapLine(line) || (_isSeldom && TrySeldomLine(line)) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);
@@ -431,6 +434,7 @@ namespace Commander.Core.Cards
         {
             // A modal spell with more text around its modes would need both at once.
             if (_behavior.Spell != null) return false;
+            if (line.StartsWith("When you cast ~, ", StringComparison.OrdinalIgnoreCase)) return TryTrigger(line);
             if (TryKickedInstead(line)) return true;
             var modes = ParseModes(line, out var minimum, out var maximum);
             if (modes == null && _spellModes.Count > 0)
@@ -487,7 +491,7 @@ namespace Commander.Core.Cards
         private static readonly Regex OnlyYourTurn = new Regex(@" Activate only during your turn\.", Options);
         private static readonly Regex OnlyIf = new Regex(@" Activate only if (?<condition>[^.]+)\.", Options);
 
-        private static readonly Regex CostsLessToActivate = new Regex(@" This ability costs \{(?<n>\d+)\} less to activate for each (?<each>[^.]+)\.", Options);
+        private static readonly Regex CostsLessToActivate = new Regex(@" This ability costs \{(?<n>\d+)\} less to activate (?:for each (?<each>[^.]+)|(?<turn>during your turn))\.", Options);
 
         private static readonly Regex SeveralLimits = new Regex(@" Activate only (?<first>[^.]+?),? and only (?<second>[^.]+)\.", Options);
 
@@ -532,7 +536,11 @@ namespace Commander.Core.Cards
             }
 
             Amount less = null;
-            if (Take(CostsLessToActivate, out var cheaper) && (less = ParseCount(cheaper.Groups["each"].Value)?.Times(int.Parse(cheaper.Groups["n"].Value))) == null) return false;
+            if (Take(CostsLessToActivate, out var cheaper))
+            {
+                less = (cheaper.Groups["turn"].Success ? new Amount("your turn", c => c.State.ActivePlayerId == c.ControllerId ? 1 : 0) : ParseCount(cheaper.Groups["each"].Value))?.Times(int.Parse(cheaper.Groups["n"].Value));
+                if (less == null) return false;
+            }
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;

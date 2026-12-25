@@ -27,6 +27,14 @@ namespace Commander.Core.State
         public static ManaPurpose Cast(CardCharacteristics spell, CardInstance card = null) => new ManaPurpose(spell, card, null);
         public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, null, source);
 
+        /// <summary>Whether what is paid contains {X}.</summary>
+        internal bool HasX { get; set; }
+        internal ManaPurpose With(bool hasX)
+        {
+            HasX = hasX;
+            return this;
+        }
+
         /// <summary>The spell or the source of the ability, or null when only a face of it is known.</summary>
         internal CardInstance SpellCard => _spellCard;
 
@@ -63,6 +71,9 @@ namespace Commander.Core.State
 
         /// <summary>For "If that mana is spent on a creature spell, it gains haste."</summary>
         internal ManaGift Gift { get; set; }
+
+        /// <summary>For "This mana can't be spent to pay generic mana costs."</summary>
+        internal bool IsNotForGeneric { get; set; }
 
         /// <summary>For "and that spell can't be countered".</summary>
         public bool MakesUncounterable { get; internal set; }
@@ -360,6 +371,7 @@ namespace Commander.Core.State
         /// <summary>Spends restricted mana first, then colorless mana, and then whichever color there is most of.</summary>
         private static bool PayGeneric(List<Pile> piles, int generic, List<ManaUnit> payment)
         {
+            piles = piles.Where(p => p.Unit.Restriction?.IsNotForGeneric != true).ToList();
             if (piles.Sum(p => p.Count) < generic) return false;
             var left = piles.ToDictionary(p => p, p => p.Count);
             for (; generic > 0; generic--)

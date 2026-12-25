@@ -304,6 +304,13 @@ namespace Commander.Core.Engine
                 yield break;
             }
 
+            if (spell == null && State.FindRules(RuleType.ExilesUncast).FirstOrDefault(r => r.Fits(r.Ability.Rule.Cards, card)) is ActiveStatic keeper && keeper.Source != null)
+            {
+                WriteLog($"{card.Name} is exiled because of {keeper.Source.Name}.");
+                if (card.Zone != ZoneType.Exile) MoveCard(card, ZoneType.Exile);
+                yield break;
+            }
+
             // An ability that the permanent would lose at once does not change how it enters (614.12), as with Blood Moon and Humility.
             var hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
 

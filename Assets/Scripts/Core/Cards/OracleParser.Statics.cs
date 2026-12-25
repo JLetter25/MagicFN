@@ -814,11 +814,11 @@ namespace Commander.Core.Cards
                     Cards = filter, CounterType = CounterType.PlusOnePlusOne, Times = match.Groups["twice"].Success ? 2 : 1, Plus = match.Groups["twice"].Success ? 0 : 1
                 };
             }
-            match = Regex.Match(line, @"^(?:Each )?(?<what>.+?) enters? with an additional (?<type>[+-]1/[+-]1|[a-z]+) counter on (?:it|them)\.$", Options);
+            match = Regex.Match(line, @"^(?:Each )?(?<what>.+?) enters? with (?<n>an|two|three|four) additional (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them)\.$", Options);
             if (match.Success)
             {
                 var filter = match.Groups["what"].Value == "~" ? null : ParsePermanents(match.Groups["what"].Value);
-                return filter == null ? null : new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = filter, CounterType = match.Groups["type"].Value, Plus = 1 };
+                return filter == null ? null : new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = filter, CounterType = match.Groups["type"].Value, Plus = ParseWord(match.Groups["n"].Value.ToLowerInvariant()) };
             }
             match = Regex.Match(line, @"^If a triggered ability of (?:an? )?(?<what>[^,.]+?) triggers, (?:it|that ability) triggers an additional time\.$", Options);
             if (match.Success)

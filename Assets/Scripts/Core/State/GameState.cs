@@ -102,6 +102,9 @@ namespace Commander.Core.State
         internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
         internal List<StackItem> MutableStack => _stack;
         internal List<ContinuousEffect> MutableContinuousEffects { get; } = new List<ContinuousEffect>();
+        /// <summary>Whether the turn that is being played was added by an effect.</summary>
+        public bool IsExtraTurn { get; internal set; }
+
         internal List<int> MutableExtraTurns { get; } = new List<int>();
         /// <summary>What abilities of permanents have exiled, for "the exiled card" and "until ~ leaves the battlefield".</summary>
         internal List<LinkedExile> LinkedExiles { get; } = new List<LinkedExile>();

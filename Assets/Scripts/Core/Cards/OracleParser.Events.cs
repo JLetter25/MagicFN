@@ -243,6 +243,7 @@ namespace Commander.Core.Cards
         private Func<PlayerState, EffectContext, bool> ParsePlayerLimit(string text)
         {
             text = text.Trim();
+            if (Regex.IsMatch(text, "^who lost life this turn$", Options)) return (p, c) => c.State.History.Any(e => e.Type == TriggerType.LoseLife && e.PlayerId == p.PlayerId);
             var match = Regex.Match(text, "^who controls (?:more (?<more>.+) than you|(?<n>[a-z]+) or more (?<what>.+)|(?<no>no) (?<what>.+)|an? (?<what>.+))$", Options);
             if (!match.Success) match = Regex.Match(text, "^who (?<no>doesn't control) (?:an? |any )(?<what>.+)$", Options);
             if (match.Success)

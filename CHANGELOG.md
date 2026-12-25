@@ -20,8 +20,14 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **1,671 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 8,288 are Full now (6,617 before), and of the first 3,500 it is 3,248 (2,839 before).
+- **1,821 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 8,438 are Full now (6,617 before), and of the first 3,500 it is 3,256 (2,839 before).
+- **Sentences close to ones that worked before:** "half the creatures they control", "with lesser power", "the least power", "the highest life total",
+  counts of two things at once, "triggers an additional time" for one kind of event (Felix Five-Boots, Krang), exchanged life totals, behold,
+  mana of two different colors, and tokens that are Vehicles or Equipment (Toggo's rocks).
+- **Fixes:** "that player" is whoever said yes when each opponent may do something. An Equipment that gives an ability with "Sacrifice Rock"
+  is sacrificed itself, and not the creature. "When this leaves, return all cards exiled with it" returns them. A card that comes back and is
+  attached to "that creature" goes onto the one that entered.
 - **Mutate** works: a creature spell goes over or under one of your creatures, and the two are one creature from then on. The table shows the card on
   top and says which cards are in it.
 - **More kinds of sentences are understood:** "for each opponent, ... target ... that player controls", "all other permanents with the same name"

@@ -104,6 +104,7 @@ namespace Commander.Core.Engine
             State.TurnNumber++;
             player.TurnsTaken++;
             State.ActivePlayerId = player.PlayerId;
+            State.IsExtraTurn = isExtraTurn;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
             foreach (var card in State.Battlefield.Concat(State.Emblems)) card.ForgetUses();

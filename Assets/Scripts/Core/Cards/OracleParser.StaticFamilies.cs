@@ -480,7 +480,7 @@ namespace Commander.Core.Cards
                 if (_isSpell) return false;
                 noun.HasZone = true;
                 noun.Zone = ZoneType.Exile;
-                conditions.Add((card, c) => FindExiledWith(c.State, c.Source).Contains(card));
+                conditions.Add((card, c) => FindExiledWith(c).Contains(card));
             }
             else
             {

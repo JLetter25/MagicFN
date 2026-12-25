@@ -204,7 +204,7 @@ namespace Commander.Core.Cards
             {
                 return new Condition(text, c => !c.State.Battlefield.Any(card => card.ControllerId != c.ControllerId && filter.Matches(card, c)));
             }
-            return ParseStapleCondition(text) ?? ParseTailCondition(text) ?? ParseTailWordingCondition(text) ?? ParseLateCondition(text) ?? ParseOtherCondition(text) ?? ParseWiderCondition(text);
+            return ParseStapleCondition(text) ?? ParseTailCondition(text) ?? ParseTailWordingCondition(text) ?? ParseLateCondition(text) ?? ParseOtherCondition(text) ?? ParseWiderCondition(text) ?? ParseSentenceCondition(text);
         }
     }
 }

@@ -11,7 +11,7 @@ namespace Commander.Core.Cards
     // Noun phrases, numbers, conditions, keywords and costs.
     internal sealed partial class OracleParser
     {
-        private const string Number = @"(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|X|\d+|that many|that much|twice X)";
+        private const string Number = @"(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|X|\d+|that many|that much|twice X)";
         private const string Mana = @"(?:\{[^}]+\})+";
 
         // ---------------------------------------------------------------- Cards
@@ -48,7 +48,7 @@ namespace Commander.Core.Cards
             @"with (?<basic>a basic land type)|" +
             @"with (?<stat>power|toughness|mana value) (?<number>\d+|X)(?<limit> or less| or greater|)|" +
             @"with (?<stat>power|toughness|mana value) (?<limit>less|greater) than(?<orequal> or equal to)? (?<than>[^,]+)|" +
-            @"with (?<counter>(?:an? |one or more |(?<nocounter>no ))?(?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters?) on (?:it|them)|with (?<keyword>(?!(?:power|toughness|mana value) )[a-z ]+)|without (?<without>[a-z ]+)|" +
+            @"with (?<counter>(?:an? |one or more |(?<nocounter>no ))?(?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters?) on (?:it|them)|with (?<keyword>(?!(?:power|toughness|mana value) |[a-z ]*? (?:from|in) )[a-z ]+)|without (?<without>[a-z ]+)|" +
             @"that(?:'s| is| are) (?<colors>(?:white|blue|black|red|green|colorless|multicolored)(?:(?:, or |, | or )(?:white|blue|black|red|green|colorless|multicolored))*)|" +
             @"that (?<did>was dealt damage|were dealt damage|entered(?: the battlefield)?(?: under your control)?|attacked) this turn|named (?<name>~|[A-Z][^ ,]*(?: (?!in |from |you |with |that )[^ ,]+)*)|" +
             @"(?:in|from) (?<zone>(?<theirs>that player's|defending player's|their) graveyard|your graveyard|a graveyard|graveyards|all graveyards|each graveyard|your hand|an opponent's graveyard|a single graveyard|your opponents' graveyards))$", Options);
@@ -218,10 +218,10 @@ namespace Commander.Core.Cards
             Amount limit;
             if (match.Groups["than"].Success)
             {
-                limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your) ", Options) ? ParseExpression(match.Groups["than"].Value) : null;
+                limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your) ", Options) || IsAboutEvent(match.Groups["than"].Value) ? ParseExpression(match.Groups["than"].Value) : null;
                 // What the limit is about has to be the same for every card, wherever the phrase is used.
                 noun.HasOpenLimit = true;
-                noun.IsLimitKnownEarly = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s |the number of |your )", Options) && !match.Groups["than"].Value.Contains("this way");
+                noun.IsLimitKnownEarly = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s |the number of |your )", Options) && !match.Groups["than"].Value.Contains("this way") || IsAboutEvent(match.Groups["than"].Value);
             }
             else
             {
@@ -663,6 +663,7 @@ namespace Commander.Core.Cards
                 case "cards in your hand": return Amount.CardsInHand(PlayerSet.You);
                 case "card in that player's hand":
                 case "cards in that player's hand":
+                case "cards in defending player's hand":
                 case "cards in their hand": return _scope.ThatPlayer == null ? null : Amount.CardsInHand(_scope.ThatPlayer);
                 case "opponent who can't":
                 case "opponent who doesn't":

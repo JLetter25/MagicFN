@@ -42,6 +42,8 @@ namespace Commander.Core.Cards
         /// <summary>Tokens without fixed power and toughness, and tokens that are no creatures.</summary>
         private static Func<EffectContext, CardDefinition> ParseOtherToken(string what)
         {
+            if (ParseEquipmentToken(what) is CardDefinition equipment) return _ => equipment;
+            if (ParseVehicleToken(what) is CardDefinition vehicle) return _ => vehicle;
             var thing = ObjectToken.Match(what);
             var match = thing.Success ? Match.Empty : TokenThatCounts.Match(what);
             if (!thing.Success && !match.Success) return null;
@@ -156,6 +158,9 @@ namespace Commander.Core.Cards
 
             var sentences = SplitSentences(line).ToArray();
             if (sentences.Length > 1) return TryAll(sentences);
+            // "Saproling creatures and other Treefolk creatures get +1/+1."
+            var groups = Regex.Match(line, @"^(?<one>[A-Z][a-z]+ creatures(?: you control)?) and (?<two>other [^,.]+? creatures(?: you control)?) (?<does>(?:get|have) .+)$");
+            if (groups.Success) return TryAll($"{groups.Groups["one"].Value} {groups.Groups["does"].Value}", $"{Capitalize("other")} {groups.Groups["two"].Value.Substring("other ".Length)} {groups.Groups["does"].Value}");
             var match = Regex.Match(line, @"^(?<if>As long as [^,]+, )?(?<who>Equipped creature|Enchanted (?:creature|permanent|land)|~|[^,.]+? (?:you control|your opponents control)) (?<first>.+?)(?:,| and|, and) (?<second>(?:can't|can|has|have|gets?|is|are|loses?|enters?|don't|doesn't) .+)\.$", Options);
             if (!match.Success) return false;
             for (; match.Success; match = Regex.Match(line, @"^(?<if>As long as [^,]+, )?(?<who>Equipped creature|Enchanted (?:creature|permanent|land)|~|[^,.]+? (?:you control|your opponents control)) (?<first>.{" + (match.Groups["first"].Length + 1) + @",}?)(?:,| and|, and) (?<second>(?:can't|can|has|have|gets?|is|are|loses?|enters?|don't|doesn't) .+)\.$", Options))

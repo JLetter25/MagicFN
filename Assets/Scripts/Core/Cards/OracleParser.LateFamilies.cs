@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
             else if (match.Groups["worn"].Success) conditions.Add((card, c) => card.AttachedToId is int id && c.State.TryGetCard(id, out var host) && host.IsCreature);
             else if (match.Groups["shares"].Success)
             {
-                conditions.Add((card, c) => FindExiledWith(c.State, c.Source).Any(exiled => CardTypes.Any(t => exiled.Effective.HasType(t) && card.Effective.HasType(t))));
+                conditions.Add((card, c) => FindExiledWith(c).Any(exiled => CardTypes.Any(t => exiled.Effective.HasType(t) && card.Effective.HasType(t))));
             }
             else if (match.Groups["fighting"].Success)
             {

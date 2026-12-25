@@ -97,6 +97,9 @@ namespace Commander.Core.Effects
             _size = size;
         }
 
+        /// <summary>They exile it instead of sacrificing it.</summary>
+        internal bool IsExile { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var chosen = new List<int>();
@@ -111,11 +114,18 @@ namespace Commander.Core.Effects
                     chosen.Add(options[0].InstanceId);
                     continue;
                 }
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice one.", options, "Sacrifice {0}");
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: {(IsExile ? "exile" : "sacrifice")} one.", options, IsExile ? "Exile {0}" : "Sacrifice {0}");
                 yield return ask;
                 if (ask.CardId is int id) chosen.Add(id);
             }
-            context.Game.Sacrifice(chosen);
+            if (!IsExile)
+            {
+                context.Game.Sacrifice(chosen);
+                yield break;
+            }
+            context.Game.MoveCards(chosen, ZoneType.Exile);
+            context.Selected.Clear();
+            context.Selected.AddRange(chosen);
         }
     }
 
@@ -319,6 +329,9 @@ namespace Commander.Core.Effects
         /// <summary>The cards whose names take the place of {0} in the question.</summary>
         internal CardSet About { get; set; }
 
+        /// <summary>What the two buttons say.</summary>
+        internal (string Yes, string No) Answers { get; set; } = ("Yes", "No");
+
         public AskPlayer(PlayerSet who, string question, Effect yes, Effect no)
         {
             _who = who;
@@ -329,13 +342,17 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            var before = context.DecidingPlayerId;
             foreach (var player in _who.Find(context))
             {
                 var question = About == null ? _question : _question.Replace("{0}", string.Join(" and ", About.Find(context).Select(c => c.Name)));
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId, Answers.Yes, Answers.No);
                 yield return ask;
+                // "That player" in what follows is whoever answered.
+                context.DecidingPlayerId = player.PlayerId;
                 foreach (var request in (ask.IsYes ? _yes : _no).Run(context)) yield return request;
             }
+            context.DecidingPlayerId = before;
         }
     }
 
@@ -478,6 +495,9 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         private readonly Amount _count;
 
+        /// <summary>For "remove a counter": the player only chooses which kind.</summary>
+        internal bool IsExact { get; set; }
+
         public RemoveUpTo(CardSet cards, Amount count)
         {
             _cards = cards;
@@ -492,8 +512,8 @@ namespace Commander.Core.Effects
                 {
                     var kinds = card.Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList();
                     if (kinds.Count == 0) break;
-                    var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: remove a counter from {card.Name} ({left} left)?",
-                        kinds.Select((k, i) => new ChoiceOption($"Remove {Wording.AddArticle(k)} counter", value: i)).Concat(new[] { new ChoiceOption("Done", value: -1) }), card.InstanceId);
+                    var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: remove a counter from {card.Name}{(IsExact || left > 1000 ? "" : $" ({left} left)")}?",
+                        kinds.Select((k, i) => new ChoiceOption($"Remove {Wording.AddArticle(k)} counter", value: i)).Concat(new[] { new ChoiceOption("Done", value: -1) }.Where(_ => !IsExact)), card.InstanceId);
                     yield return ask;
                     if (ask.Value < 0) break;
                     context.Game.AddCounters(card.InstanceId, kinds[ask.Value], -1);

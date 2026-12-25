@@ -226,7 +226,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var n = match.Groups["n"].Success ? ParseWord(match.Groups["n"].Value.ToLowerInvariant()) : 1;
-                return n < 1 ? null : new Condition(text, c => FindExiledWith(c.State, c.Source).Count(o => o.Zone == ZoneType.Exile) >= n);
+                return n < 1 ? null : new Condition(text, c => FindExiledWith(c).Count(o => o.Zone == ZoneType.Exile) >= n);
             }
             if (Regex.IsMatch(text, "^(?:it's|~ is) on the battlefield$", Options) && (text[0] == '~' || _scope.It?.Text == CardSet.Source.Text)) return new Condition(text, c => c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield);
             return null;

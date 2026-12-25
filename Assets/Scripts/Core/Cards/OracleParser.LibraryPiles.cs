@@ -147,6 +147,7 @@ namespace Commander.Core.Cards
         private Effect OpensPile(string text)
         {
             text = Regex.Replace(text, "^(look|reveal|exile)s ", "$1 ", Options);
+            text = Regex.Replace(text, "^(look at|reveal|exile) (that many|X) cards from the top of ", "$1 the top $2 cards of ", Options);
             var match = PileOpens.Match(text);
             var isUntil = !match.Success;
             if (isUntil) match = PileUntil.Match(text);
@@ -157,7 +158,7 @@ namespace Commander.Core.Cards
             var n = match.Groups["n"].Value;
             var count = n.Length == 0 ? 1 : n.EndsWith("plus one", StringComparison.OrdinalIgnoreCase) ? ParseNumber("X")?.Plus(1) : ParseNumber(n);
             // "Exile all creatures you control, then reveal cards until you reveal that many creature cards."
-            if (count == null && n.Equals("that many", StringComparison.OrdinalIgnoreCase)) count = ParseThisWayAmount("cards exiled this way") == null ? null : new Amount("that many", c => c.CountExiled());
+            if (count == null && n.Equals("that many", StringComparison.OrdinalIgnoreCase)) count = _scope.ThatMuch ?? (ParseThisWayAmount("cards exiled this way") == null ? null : new Amount("that many", c => c.CountExiled()));
             if (who == null || count == null || (isUntil && filter == null)) return null;
             var how = match.Groups["how"].Value.ToLowerInvariant();
             _scope.Mention(CardSet.Selected);

@@ -131,7 +131,7 @@ namespace Commander.Core.Cards
                 var part = HasActivated.Match(m.Groups["what"].Value);
                 var what = part.Groups["what"].Value;
                 Func<EffectContext, IEnumerable<CardInstance>> find;
-                if (Regex.IsMatch(what, "^(?:the exiled card|the exiled cards)$", Options)) find = c => FindExiledWith(c.State, c.Source);
+                if (Regex.IsMatch(what, "^(?:the exiled card|the exiled cards)$", Options)) find = c => FindExiledWith(c);
                 else
                 {
                     var noun = p.ParseNoun(what);

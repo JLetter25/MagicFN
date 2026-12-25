@@ -104,7 +104,7 @@ namespace Commander.Core.Effects
                 if (!isRightSide) return $"{state.GetPlayer(playerId).Name} is not {spec.Text}.";
                 var player = state.GetPlayer(playerId);
                 if (player.HasKeyword(Keyword.Shroud)) return $"{player.Name} has shroud.";
-                if (playerId != context.ControllerId && player.HasKeyword(Keyword.Hexproof)) return $"{player.Name} has hexproof.";
+                if (playerId != context.ControllerId && player.HasKeyword(Keyword.Hexproof) && !IgnoresHexproof(context, null)) return $"{player.Name} has hexproof.";
                 return player.IsProtectedFrom(context.Source) ? $"{player.Name} has protection from {context.Source.Name}." : null;
             }
             if (target.AbilityId is int abilityId)
@@ -116,7 +116,7 @@ namespace Commander.Core.Effects
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
-            return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context.Source, context.ControllerId) ?? GetPriceError(card, context) : null;
+            return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context) ?? GetPriceError(card, context) : null;
         }
 
         /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast."</summary>
@@ -127,11 +127,16 @@ namespace Commander.Core.Effects
             context.IsAnnouncing && !context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? $"You cannot pay the life to target {card.Name}."
                 : context.CanPayWithTarget?.Invoke(card) == false ? $"You cannot pay the mana to target {card.Name}." : null;
 
+        /// <summary>Hexproof does not count for this creature or, without one, for opponents themselves.</summary>
+        private static bool IgnoresHexproof(EffectContext context, CardInstance card) => context.State.FindRules(RuleType.IgnoresHexproof).Any(r =>
+            (r.Ability.Rule.Player == Side.Any || r.ControllerId == context.ControllerId) && (card == null ? r.Ability.Rule.AlsoPlayers : r.Fits(r.Ability.Rule.Cards, card)));
+
         /// <summary>Hexproof, shroud and protection.</summary>
-        private static string GetProtectionError(CardInstance card, CardInstance source, int controllerId)
+        private static string GetProtectionError(CardInstance card, EffectContext context)
         {
+            var source = context.Source;
             if (card.HasKeyword(Keyword.Shroud)) return $"{card.Name} has shroud.";
-            if (card.ControllerId != controllerId)
+            if (card.ControllerId != context.ControllerId && !IgnoresHexproof(context, card))
             {
                 if (card.HasKeyword(Keyword.Hexproof)) return $"{card.Name} has hexproof.";
                 if (card.HasQualityKeyword(Keyword.HexproofFrom, source)) return $"{card.Name} has hexproof from {source.Name}.";

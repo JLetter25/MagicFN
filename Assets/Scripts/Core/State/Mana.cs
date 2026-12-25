@@ -472,6 +472,9 @@ namespace Commander.Core.State
         /// <summary>For lands and "any color that a land you control could produce", as on Reflecting Pool.</summary>
         public bool NeedsOwnLandColor { get; internal set; }
 
+        /// <summary>Together with <see cref="NeedsOwnLandColor"/>, for "that a basic land you control could produce".</summary>
+        internal Effects.CardFilter OwnLands { get; set; }
+
         /// <summary>
         /// What else it costs, such as discarding a card or tapping another permanent. The player has to use these
         /// themselves, because the game does not decide what to give up.

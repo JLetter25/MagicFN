@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -229,7 +229,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- One sentence
 
-        private static readonly Regex Where = new Regex(@"^(?<rest>.+?), where X is (?<what>[^,]+|the number of [^.""]+?,? (?:and|or|and/or) [^,]+)$", Options);
+        private static readonly Regex Where = new Regex(@"^(?<rest>.+?), where X is (?<what>[^,]+|[^,]+, rounded (?:up|down)|the number of [^.""]+?,? (?:and|or|and/or) [^,]+)$", Options);
         private static readonly Regex UntilFirst = new Regex(@"^Until (?<when>end of turn|your next turn), (?<rest>.+)$", Options);
 
         private Effect ParseSentence(string sentence)
@@ -278,7 +278,7 @@ namespace Commander.Core.Cards
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 var (after, those) = (_scope.It, _scope.That);
-                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (_scope.It, _scope.That) = (before, that);
+                if (before != null && Regex.IsMatch(where.Groups["rest"].Value, "^(?:create |(?:look at|reveal|exile) the top X cards of your library$)", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
@@ -293,7 +293,7 @@ namespace Commander.Core.Cards
         /// <summary>
         /// Targets are chosen before anything happens, so their number and limit cannot depend on what the effect itself does.
         /// </summary>
-        private static bool IsKnownBeforeTargets(string what) =>
+        private bool IsKnownBeforeTargets(string what) => IsAboutEvent(what) ||
             Regex.IsMatch(what, "^(?:twice |half |one plus |\\w+ plus )?(?:the number of |your |~'s |the greatest |the amount of (?:life|mana) |the highest |the total )", Options) &&
             !Regex.IsMatch(what, @"this way|sacrificed|discarded|\b(?:that|those|its|it|them|target)\b", Options);
 
@@ -476,7 +476,7 @@ namespace Commander.Core.Cards
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text) ?? Apply(FaceDownRules, text) ?? Apply(DungeonPlayerRules, text) ?? Apply(GraveyardPlayerRules, text) ?? Apply(PileRules, text) ?? Apply(WiderPlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text) ?? Apply(FaceDownRules, text) ?? Apply(DungeonPlayerRules, text) ?? Apply(GraveyardPlayerRules, text) ?? Apply(PileRules, text) ?? Apply(WiderPlayerRules, text) ?? Apply(NearPlayerRules, text) ?? Apply(SentencePlayerRules, text);
             _who = before;
             return effect;
         }
@@ -641,7 +641,7 @@ namespace Commander.Core.Cards
             if (isAttacking && !IsYou) return null;
             _scope.ThoseTokens = n => new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success || isAttacking };
             _scope.Mention(CardSet.Selected);
-            return isAttacking ? new Sequence(_scope.ThoseTokens(count), new JoinAttack(CardSet.Selected)) : _scope.ThoseTokens(count);
+            return isAttacking ? new Sequence(_scope.ThoseTokens(count), new JoinAttack(CardSet.Selected) { Whom = _scope.AttacksWhom }) : _scope.ThoseTokens(count);
         }
 
         private Effect ParseToken(string text)
@@ -693,7 +693,7 @@ namespace Commander.Core.Cards
             _scope.Mention(CardSet.Selected);
             _scope.ThoseTokens = n => new CreateToken(token, n, who) { IsTapped = isTapped };
             var create = _scope.ThoseTokens(count);
-            return isAttacking ? new Sequence(create, new JoinAttack(CardSet.Selected)) : create;
+            return isAttacking ? new Sequence(create, new JoinAttack(CardSet.Selected) { Whom = _scope.AttacksWhom }) : create;
         }
 
         /// <summary>What a token looks like: "Treasure token" or "1/1 red Goblin creature token with haste". Null if any part is unknown.</summary>
@@ -759,7 +759,7 @@ namespace Commander.Core.Cards
             new Rule("destroy (?<cards>.+)", (p, m) => p.On(m, c => p._scope.Destroyed = new DestroyPermanent(c))),
             new Rule("regenerate (?<cards>.+)", (p, m) => p.On(m, c => new Regenerate(c))),
             new Rule("goad (?<cards>.+)", (p, m) => p.On(m, c => new Goad(c))),
-            new Rule("(?<cards>it|that creature|~|target (?:[a-z]+ )?creature(?: you control)?) connives(?: (?<n>#))?", (p, m) => p.On(m, c => m.Groups["n"].Success ? p.With(m, n => new Connive(c, n)) : new Connive(c, 1))),
+            new Rule("(?<cards>it|that creature|~|target (?:[a-z]+ )?creature(?: you control)?|target [a-z]+ you control) connives(?: (?<n>#))?", (p, m) => p.On(m, c => m.Groups["n"].Success ? p.With(m, n => new Connive(c, n)) : new Connive(c, 1))),
             new Rule("adapt (?<n>#)", (p, m) => p.With(m, n => new Conditional(new Condition("it has no +1/+1 counters", c => c.Source.GetCounters(CounterType.PlusOnePlusOne) == 0), new AddCounters(p._scope.This, CounterType.PlusOnePlusOne, n)))),
             new Rule("discover (?<n>#)", (p, m) => p.With(m, n => new DigForSpell(n, isDiscover: true))),
             new Rule("if (?<cards>it|that creature|~) would leave the battlefield, exile it instead of putting it anywhere else", (p, m) => p.On(m, c => new ExileWhenLeaving(c))),
@@ -793,6 +793,9 @@ namespace Commander.Core.Cards
             {
                 // In "attach ~ to it", "it" is still what was mentioned before.
                 var what = m.Groups["what"].Value == "~" ? p._scope.This : p.ParseCards("it");
+                // "Return ~ to the battlefield, then attach it to that creature": what entered or attacked, and not the card that came back.
+                if (p._scope.EventCard?.Text == CardSet.TriggerCard.Text && what?.Text == CardSet.Selected.Text && m.Groups["cards"].Value.Equals("that creature", StringComparison.OrdinalIgnoreCase))
+                    return new AttachTo(what, CardSet.TriggerCard);
                 return what == null ? null : p.On(m, c => new AttachTo(what, c));
             }),
             new Rule("gain control of (?<cards>.+?)(?<eot> until end of turn)?", (p, m) =>

@@ -16,7 +16,7 @@ namespace Commander.Core.Effects
 
         /// <param name="filter">What is chosen from, whoever controls it.</param>
         /// <param name="count">How many each player keeps.</param>
-        /// <param name="verb">What happens to the rest: destroy, exile or sacrifice.</param>
+        /// <param name="verb">What happens to the rest: destroy, exile, sacrifice or return (to their owners' hands).</param>
         public KeepChosen(CardFilter filter, Amount count, string verb)
         {
             _filter = filter;
@@ -44,6 +44,7 @@ namespace Commander.Core.Effects
             context.Selected.AddRange(rest);
             if (_verb == "destroy") context.Game.Destroy(rest);
             else if (_verb == "exile") context.Game.MoveCards(rest, ZoneType.Exile);
+            else if (_verb == "return") context.Game.MoveCards(rest, ZoneType.Hand);
             else context.Game.Sacrifice(rest);
         }
     }

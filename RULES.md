@@ -162,6 +162,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 601.2f | Costs that grow with the number of targets (strive) | Tested | `LateFamilyTests.StriveCostsMoreForEveryTargetAfterTheFirst` |
 | 602 | Activating abilities | Tested | `TriggerTests.ActivatedAbilitiesPayTheirCosts`, `RulesSpellTests.AnAbilityStaysOnTheStackWhenItsSourceIsDestroyed`, `TriggerTests.AnAbilityResolvesAlthoughItsSourceIsGone` |
 | 603.2 | Abilities trigger once for each event | Tested | `TriggerTests.AbilitiesTriggerExactlyOnce` |
+| 603.2d | Triggering additional times | Tested | `NearWordsTests.FelixDoublesWhatDamageCauses`, `NearWordsTests.KrangGrowsTwice` |
 | 603.2c | "One or more" | Tested | `RealEffectTests.OneOrMoreTriggersOnceForEachPlayer` |
 | 603.3a | Who controls a triggered ability | Tested | `RulesSpellTests.ATriggeredAbilityBelongsToWhoeverControlledItsSource` |
 | 603.3b | Triggers go on the stack in turn order, and each player orders their own | Tested | `TriggerTests.SimultaneousTriggersGoOnTheStackInTurnOrder`, `TriggerTests.PlayersOrderTheirOwnTriggers`, `RulesInteractionTests.AbilitiesThatTriggerWhileOthersGoOnTheStackGoOnTop` |
@@ -211,7 +212,9 @@ These situations can come up with cards that count as Full, and the engine then 
 | 700.2 | Modes, also with a cost or more than once | Tested | `TriggerTests.ModesAreChosenWhileCasting`, `TriggerTests.ModesWithoutATargetAreNotOffered`, `RulesMechanicTests.AConfluenceCanUseOneModeThreeTimes`, `LateFamilyTests.ASeasonHasFivePawprints`, `LateFamilyTests.AModeThatWasChosenIsGoneForGood` |
 | 701.3 | Attaching | Tested | `RulesObjectTests.AttachingToTheSameCreatureAgainDoesNothing` |
 | 701.6 | Countering | Tested | `StapleCardTests.CounterspellStopsASpell` |
+| 701.4 | Behold | Tested | `NearWordsTests.ThePassageLooksForAnElf` |
 | 701.8 | Destroying | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible` |
+| 119.7, 701.12c | Exchanging life totals | Tested | `NearWordsTests.TwoPlayersExchangeTheirLife` |
 | 701.14 | Fighting | Tested | `RulesInteractionTests.FightingDealsDamageBothWaysButIsNoCombatDamage`, `RulesInteractionTests.NobodyFightsWhenOneOfTheTwoIsGone` |
 | 701.15 | Goad | Tested | `RealKeywordTests.DisruptDecorumGoads`, `DelayedTriggerTests.KardurAlsoForcesCreaturesThatComeLater` |
 | 701.19 | Regenerating | Tested | `RealKeywordTests.RegenerationSavesACreatureOnce` |

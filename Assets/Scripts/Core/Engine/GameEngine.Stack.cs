@@ -80,7 +80,8 @@ namespace Commander.Core.Engine
             var isIt = cause == TriggerType.CastSpell ? happened.Type == TriggerType.CastSpell || happened.Type == TriggerType.CopiesSpell
                 : cause == happened.Type || (cause == TriggerType.Dies && ((happened.Type == TriggerType.LeavesBattlefield && happened.IsDeath) || (happened.Type == TriggerType.PutIntoGraveyard && happened.IsFromBattlefield)));
             if (!isIt || (cause == TriggerType.CastSpell && happened.PlayerId != source.ControllerId)) return false;
-            if (happened.Card == null) return cause == TriggerType.Attacks;
+            if (cause == TriggerType.DealsCombatDamage && happened.PlayerId == null) return false;
+            if (happened.Card == null) return cause == TriggerType.Attacks || cause == TriggerType.DrawsCard;
             return replacement.CausedBy.MatchesSnapshot(happened.Snapshot, new EffectContext(State, source, source.ControllerId));
         }
 

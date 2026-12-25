@@ -121,7 +121,7 @@ namespace Commander.Core.Cards
         private static Amount ParseWiderCount(string text)
         {
             if (Regex.IsMatch(text, "^times (?:~|it) has mutated$", Options)) return new Amount(text, c => c.Source.TimesMutated);
-            if (Regex.IsMatch(text, "^cards? exiled with (?:~|it)$", Options)) return new Amount(text, c => FindExiledWith(c.State, c.Source).Count(o => o.Zone == ZoneType.Exile));
+            if (Regex.IsMatch(text, "^cards? exiled with (?:~|it)$", Options)) return new Amount(text, c => FindExiledWith(c).Count(o => o.Zone == ZoneType.Exile));
             if (Regex.IsMatch(text, "^colors? of mana spent to cast (?:~|it)$", Options))
             {
                 return new Amount(text, c => (c.Item?.Kind == StackItemKind.Spell && c.Item.SourceCardId == c.Source.InstanceId ? c.Item.ManaSpent : c.Source.ManaSpent)?.Where(m => m != ManaType.C).Distinct().Count() ?? 0);

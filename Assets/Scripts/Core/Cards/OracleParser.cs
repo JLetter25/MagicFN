@@ -43,7 +43,7 @@ namespace Commander.Core.Cards
         private bool _choosesColor;
 
         /// <summary>Whether the card chooses a creature type or card type as it enters, and not a color.</summary>
-        private bool ChoosesType => _behavior.ChoosesTypeFrom != null && !_choosesColor;
+        private bool ChoosesType => _behavior.ChoosesTypeFrom != null && !_choosesColor && !_choosesName;
         private readonly CardBehavior _behavior = new CardBehavior();
         private readonly List<Mode> _spellModes = new List<Mode>();
         private Scope _scope = new Scope();

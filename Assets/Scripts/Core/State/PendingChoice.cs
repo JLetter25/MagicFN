@@ -32,6 +32,8 @@ namespace Commander.Core.State
         Color,
         /// <summary>One of the creature types. The label of the option is the type.</summary>
         CreatureType,
+        /// <summary>The name of a card.</summary>
+        CardName,
         /// <summary>Which of several abilities that triggered at the same time goes on the stack first.</summary>
         TriggerOrder,
         /// <summary>One of several opponents, for example the protector of a battle.</summary>

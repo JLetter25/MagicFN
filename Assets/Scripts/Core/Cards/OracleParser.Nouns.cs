@@ -11,7 +11,7 @@ namespace Commander.Core.Cards
     // Noun phrases, numbers, conditions, keywords and costs.
     internal sealed partial class OracleParser
     {
-        private const string Number = @"(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|twenty|X|\d+|that many|that much|twice X)";
+        private const string Number = @"(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|X|\d+|that many|that much|twice X)";
         private const string Mana = @"(?:\{[^}]+\})+";
 
         // ---------------------------------------------------------------- Cards
@@ -71,6 +71,7 @@ namespace Commander.Core.Cards
                 case "basic": return "Basic";
                 case "snow": return "Snow";
                 case "legendary": return "Legendary";
+                case "time-lord": case "time-lords": return Subtypes.TimeLord;
             }
             return Subtypes.Find(word);
         }
@@ -261,7 +262,7 @@ namespace Commander.Core.Cards
             var notColors = new List<ManaType>();
             var hasNoun = false;
 
-            foreach (var word in text.Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var word in text.Replace("Time Lord", "Time-Lord").Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 lastWord = word.ToLowerInvariant();
                 switch (lastWord)

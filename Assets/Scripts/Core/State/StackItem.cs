@@ -81,6 +81,9 @@ namespace Commander.Core.State
         /// <summary>The name of the alternative or optional cost that was used, such as "Overload", or null.</summary>
         public string CastingOption { get; internal set; }
         public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();
+
+        /// <summary>How much of <see cref="ManaSpent"/> came from Treasures.</summary>
+        internal int TreasureMana { get; set; }
         public int CommanderTaxPaid { get; internal set; }
 
         /// <summary>The zone a spell was cast from. Null for copies and abilities.</summary>

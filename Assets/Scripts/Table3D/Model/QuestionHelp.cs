@@ -136,6 +136,7 @@ namespace Commander.Table3D
                 case ChoiceType.Payment: return $"decides whether to pay{about}";
                 case ChoiceType.Color: return $"chooses a color{about}";
                 case ChoiceType.CreatureType: return $"chooses a type{about}";
+                case ChoiceType.CardName: return $"names a card{about}";
                 case ChoiceType.TriggerOrder: return "puts triggered abilities in order";
                 case ChoiceType.Player: return $"chooses a player{about}";
                 case ChoiceType.Card: return $"chooses a card{about}";

@@ -254,6 +254,9 @@ namespace Commander.Core.Effects
         /// <summary>Whose library. That player also makes the choice.</summary>
         public PlayerSet Who { get; internal set; } = PlayerSet.You;
 
+        /// <summary>For "search target opponent's library": you search and choose, and what you find enters under your control.</summary>
+        internal bool IsByYou { get; set; }
+
         /// <summary>For cards that enter the battlefield.</summary>
         public bool IsTapped { get; internal set; }
 
@@ -265,7 +268,8 @@ namespace Commander.Core.Effects
             context.Selected.Clear();
             foreach (var player in Who.Find(context))
             {
-                if (context.State.FindRules(RuleType.CannotSearchLibraries, player).Any())
+                var searcher = IsByYou ? context.Controller : player;
+                if (context.State.FindRules(RuleType.CannotSearchLibraries, searcher).Any())
                 {
                     context.Game.Shuffle(player.PlayerId);
                     continue;
@@ -278,7 +282,7 @@ namespace Commander.Core.Effects
                         (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
                     var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", "Find nothing");
+                    var ask = ChoiceRequest.ForCards(searcher.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", "Find nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
                     found.Add(context.State.GetCard(ask.CardId.Value));
@@ -286,13 +290,13 @@ namespace Commander.Core.Effects
 
                 var toTop = found.Where((_, i) => _destinations[i] == ZoneType.Library).ToList();
                 var toBattlefield = found.Where((_, i) => _destinations[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
-                foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => player.PlayerId, IsTapped)) yield return request;
+                foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => searcher.PlayerId, IsTapped)) yield return request;
                 for (var i = 0; i < found.Count; i++)
                 {
                     if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
-                context.Game.ReportSearch(player.PlayerId);
+                context.Game.ReportSearch(searcher.PlayerId);
                 context.Game.Shuffle(player.PlayerId);
                 foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
             }
@@ -367,6 +371,26 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Choose a creature type." Effects after it can refer to "the chosen type".</summary>
+    /// <summary>"As this enters, choose a card name."</summary>
+    internal static class ChooseCardName
+    {
+        /// <summary>In front of the kind of card, such as "nonland", in <see cref="CardBehavior.ChoosesTypeFrom"/>.</summary>
+        public const string Prefix = "card name: ";
+
+        /// <summary>
+        /// Offers the names of all cards that the player may know: what lies open anywhere, and the cards of their own deck. Names
+        /// from other decks would tell what is in them, and names of tokens are not allowed. What opponents have on the battlefield comes first, and there what has activated abilities.
+        /// </summary>
+        public static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, string kind)
+        {
+            bool IsKnown(CardInstance c) => !c.IsToken && !c.HasLeftGame && !c.IsEmblem && !c.IsHidden && c.Face.Name != FaceDown.Name && (c.OwnerId == playerId || (c.Zone != ZoneType.Library && c.Zone != ZoneType.Hand));
+            bool Fits(CardInstance c) => kind.Length == 0 || (kind == "nonland" ? !c.Face.HasType("Land") : c.Face.HasType(Wording.Capitalize(kind)));
+            var names = state.Cards.Where(c => IsKnown(c) && Fits(c)).OrderBy(c => (c.ControllerId == playerId ? 4 : 0) + (c.Zone == ZoneType.Battlefield ? 0 : 2) + (c.Effective.Activated.Any() ? 0 : 1)).ThenBy(c => c.Name, StringComparer.Ordinal)
+                .Select(c => c.Name).Distinct().DefaultIfEmpty(name).ToList();
+            return new ChoiceRequest(ChoiceType.CardName, playerId, $"{name}: choose {(kind.Length == 0 ? "a" : Wording.AddArticle(kind))} card name.", names.Select(n => new ChoiceOption(n)), card.InstanceId);
+        }
+    }
+
     public sealed class ChooseCreatureType : Effect
     {
         /// <summary>For "other than Wall", or null.</summary>
@@ -391,6 +415,7 @@ namespace Commander.Core.Effects
         /// <param name="types">What can be chosen.</param>
         internal static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, IEnumerable<string> types)
         {
+            if (types.First().StartsWith(ChooseCardName.Prefix, StringComparison.Ordinal)) return ChooseCardName.CreateRequest(state, playerId, card, name, types.First().Substring(ChooseCardName.Prefix.Length));
             if (!types.All(Subtypes.IsCreatureType))
             {
                 // Colors and card types. The colors of the deck come first.

@@ -64,6 +64,7 @@ namespace Commander.Table3D
             ("Cleave", "You may cast it for this cost. Then the words in square brackets do not count."),
             ("Backup", "When it enters, a creature gets this many +1/+1 counters. Another creature also gets the abilities below until the end of the turn."),
             ("Landfall", "Happens whenever a land enters under your control."),
+            ("Eminence", "Already works while this commander is in the command zone, before it was ever cast."),
             ("Magecraft", "Happens whenever you cast or copy an instant or sorcery."),
             ("Daybound", "Turns over as soon as it is night: after a turn in which its player cast nothing. It is day again after a turn with two spells."),
             ("Nightbound", "Turns back as soon as it is day: after a turn in which its player cast two or more spells."),

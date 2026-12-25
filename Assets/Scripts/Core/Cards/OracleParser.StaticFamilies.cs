@@ -415,7 +415,14 @@ namespace Commander.Core.Cards
 
         private bool AddFamilyQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
-            var match = FamilyQualifier.Match(text);
+            var match = WithChosenName.Match(text);
+            if (match.Success && _choosesName)
+            {
+                conditions.Add((card, c) => card.Name == c.ChosenType);
+                text = match.Groups["rest"].Value;
+                return true;
+            }
+            match = FamilyQualifier.Match(text);
             if (!match.Success) return false;
             if (match.Groups["kinds"].Success)
             {

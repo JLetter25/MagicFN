@@ -73,6 +73,14 @@ namespace Commander.Core.Effects
     {
         private readonly Dictionary<int, CardSnapshot> _snapshots = new Dictionary<int, CardSnapshot>();
 
+        private readonly int _movesBefore;
+
+        /// <summary>How much had happened this turn before this spell or ability began to resolve.</summary>
+        internal int EventsBefore { get; }
+
+        /// <summary>The cards that have changed zones since this spell or ability began to resolve.</summary>
+        internal IEnumerable<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedCards => State.Moves.Skip(_movesBefore);
+
         private string _chosenType;
 
         /// <summary>For rules questions that belong to a card but not to a stack item, such as static abilities.</summary>
@@ -94,6 +102,7 @@ namespace Commander.Core.Effects
         {
             Game = game;
             ExcessBefore = State.ExcessDamage;
+            (_movesBefore, EventsBefore) = (State.Moves.Count, State.History.Count);
             Item = item;
             Targets = targets;
             Trigger = item.Trigger;

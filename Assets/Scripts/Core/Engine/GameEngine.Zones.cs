@@ -107,7 +107,9 @@ namespace Commander.Core.Engine
         private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null, object moment = null)
         {
             var from = card.Zone;
-            var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? new CardSnapshot(card) : null;
+            var before = new CardSnapshot(card);
+            State.Moves.Add((before, from, destination));
+            var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? before : null;
             RevealFaceDown(card, destination);
             RemoveFromZone(card);
             card.ResetForZoneChange();
@@ -430,6 +432,7 @@ namespace Commander.Core.Engine
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
+            card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
             card.SpellX = spell?.X ?? 0;
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
             if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);

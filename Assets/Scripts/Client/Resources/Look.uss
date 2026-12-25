@@ -390,6 +390,12 @@
     -unity-text-align: middle-center;
 }
 
+/* Two signs in one symbol, such as W/U, 2/W and the number 10 */
+.mana--long {
+    font-size: 10px;
+    letter-spacing: -1px;
+}
+
 .mana-W {
     background-color: rgb(247, 236, 196);
 }

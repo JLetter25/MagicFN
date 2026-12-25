@@ -40,10 +40,24 @@ Changes are first listed under Unreleased. To make a version:
 - **Tokens have pictures:** those of the printed token with the same name, colors, power and toughness.
 - **Saved decks can be removed** from the list in the menu.
 - With many cards in your hand they get smaller instead of covering each other's costs. The card you point at is as large as before.
+- Long names of players, decks and commanders fit on the end screen, in the lobby, in the menu and in the labels of the players.
+- Rules text in the menu has colored letters for mana instead of braces, and losing life flashes less.
 - A window is put in the middle of the screen when its size changes, so that none of its edges are out of reach.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 - **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question
   is shown there too. Before, it was only a line in the side panel, and nobody could see the card.
+- **Every question is asked there now,** also about your opening hand. Cards to choose from, such as from your library or a graveyard,
+  are shown as pictures instead of a list of names, and so are the cards in a pile that you look through. "Look at the Table" puts
+  the question aside for a moment. What to click on the table, such as a target, is said next to your creatures.
+- A spell says what it is aimed at ("Lightning Bolt on your Bear"), and scry which of the cards it asks about.
+- **What happened tells more in games with several players:** who attacks you, that nothing was blocked, and damage to planeswalkers.
+  What was paid for a spell is told after the spell.
+- When you are out of an online game and watch the others, the end of their game is told too, with who has won.
+- **Buttons of a guest always work.** A question could have dead buttons after somebody else had lost the connection.
+- **A mistake in one card can no longer freeze a game.** What went wrong is left out, the table says so, and everybody plays on.
+- A game no longer stops with an error when Mystic Remora meets a card that forbids counters (Solemnity).
+- Start Game asks once more when another game is still waiting, because that one ends then.
+- Bots no longer put an Aura that helps its creature on a creature of yours.
 - **Artifacts, enchantments and lands that are creatures** because another card says so work now, such as with Bello, Opalescence,
   March of the Machines and Living Plane. So do abilities that turn a card into a creature for good.
 - **More kinds of sentences are understood:** "for the first time each turn" for gaining and losing life, "if it's not their turn",

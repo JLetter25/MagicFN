@@ -23,6 +23,9 @@ namespace Commander.Table3D
         /// <summary>The game whose end has been shown already, so that it can be closed to look at the table.</summary>
         private Table _endedGame;
 
+        /// <summary>That end was for everybody, and not only for you.</summary>
+        private bool _isEndFinal;
+
         /// <summary>Remembers them from the beginning of the game, when they are all in the command zone.</summary>
         private void FindCommanders(TableView view)
         {
@@ -60,11 +63,17 @@ namespace Commander.Table3D
             root.Add(_endPanel);
         }
 
-        /// <summary>Tells once who has won, after the last hit has been seen.</summary>
+        /// <summary>
+        /// Tells once how it ended for you, after the last hit has been seen. When friends played on without you, it tells
+        /// once more who has won in the end.
+        /// </summary>
         private void ShowEnd(TableView view)
         {
-            if (!_game.IsOver || _motion.IsBusy || _endedGame == _game) return;
+            if (!_game.IsOver || _motion.IsBusy) return;
+            var isFinal = view.Seats.Count(s => !s.HasLost) <= 1;
+            if (_endedGame == _game && (_isEndFinal || !isFinal)) return;
             _endedGame = _game;
+            _isEndFinal = isFinal;
             _endPanel.Open(view, _commanders, NameOf, canPlayAgain: !IsOnlineGame);
         }
     }

@@ -143,7 +143,7 @@ namespace Commander.Core.Effects
             var cost = _findCost(context);
             foreach (var player in _who.Find(context))
             {
-                foreach (var request in context.Game.Pay(player.PlayerId, cost, $"Pay {cost.Text}?", context.Source, payment)) yield return request;
+                foreach (var request in context.Game.Pay(player.PlayerId, cost, Wording.DescribePayment(cost.Text) + "?", context.Source, payment)) yield return request;
             }
             if (payment.IsSuccess) yield break;
             foreach (var request in _otherwise.Run(context)) yield return request;

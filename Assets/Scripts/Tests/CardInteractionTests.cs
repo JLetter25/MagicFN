@@ -867,6 +867,19 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void NothingIsPaidForMysticRemoraUnderSolemnity()
+        {
+            var game = Game();
+            game.Put(0, Real("Solemnity"));
+            var remora = game.Put(0, Real("Mystic Remora"));
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            game.AdvanceTo(TurnStep.Upkeep);
+            game.ResolveStack();
+            Assert.That((remora.Zone, remora.GetCounters("age")), Is.EqualTo((ZoneType.Battlefield, 0)));
+            Assert.That(game.State.PendingChoice, Is.Null);
+        }
+
+        [Test]
         public void SolemnityDoesNotTouchPlaneswalkers()
         {
             var game = Game();

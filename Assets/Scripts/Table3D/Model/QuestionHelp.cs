@@ -20,7 +20,7 @@ namespace Commander.Table3D
             var lines = new List<string>();
             var cause = FindCause(state, choice);
             if (cause != null) lines.Add($"The card says: \"{Wording.Shorten(cause, MostText)}\"");
-            var meaning = ExplainType(choice);
+            var meaning = ExplainType(state, choice);
             if (meaning != null) lines.Add(meaning);
             // Words such as "surveil" are explained where they are asked about.
             else lines.AddRange(WordHelp.ExplainWords(choice.Prompt + " " + cause, 2));
@@ -52,7 +52,7 @@ namespace Commander.Table3D
         private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize ||
             type == ChoiceType.LegendRule || type == ChoiceType.CommanderReturn || type == ChoiceType.CommanderRedirect;
 
-        private static string ExplainType(PendingChoice choice)
+        private static string ExplainType(GameState state, PendingChoice choice)
         {
             var canCancel = choice.Options.Any(o => o.IsCancel);
             switch (choice.Type)
@@ -67,13 +67,17 @@ namespace Commander.Table3D
                 case ChoiceType.CommanderRedirect: return "From the command zone you can cast it again, for {2} more each time.";
                 case ChoiceType.TriggerOrder: return "It hardly ever matters. Press Any Order to leave it to the game.";
                 case ChoiceType.PhyrexianPayment: return "Each of these symbols costs one mana or 2 life.";
-                case ChoiceType.Target when canCancel: return "Click a glowing card or player, or a line here. Nothing is paid before that, so you can still take it back.";
-                case ChoiceType.Target: return "Click a glowing card or player, or a line here.";
+                case ChoiceType.Target:
+                    return (IsAboutPiles(state, choice) ? "Click one of the cards." : "Click a glowing card or player.") + (canCancel ? " Nothing is paid before that, so you can still take it back." : "");
                 case ChoiceType.X: return "A higher X costs more mana and does more.";
                 case ChoiceType.Payment when choice.Options.Count > 2: return "If you pay, the game taps your lands for it. You can also tap them yourself first.";
                 default: return null;
             }
         }
+
+        /// <summary>Cards in a graveyard or in exile are shown as pictures, so nothing glows on the table.</summary>
+        private static bool IsAboutPiles(GameState state, PendingChoice choice) =>
+            choice.Options.Any(o => o.Target.CardId is int id && state.TryGetCard(id, out var card) && (card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Exile));
 
         /// <summary>
         /// What another player has to decide, such as "chooses what to block with". It must not say more than everybody at the

@@ -41,6 +41,7 @@ namespace Commander.Table3D
         private string _openDeckId;
         private bool _isStarting;
         private bool _isSureToLeave;
+        private bool _isSureToStart;
         private string _shownSetup;
 
         private readonly CardArt _art;
@@ -162,7 +163,7 @@ namespace Commander.Table3D
                 }) { text = number.ToString(), name = "bots-" + number }, "choice"));
             }
             _seats = bottom.Add(new VisualElement(), "menu-seats");
-            _startButton = bottom.Add(new Button(StartGame) { text = "Start Game", name = "start-game" }, "primary-button");
+            _startButton = bottom.Add(new Button(PressStart) { name = "start-game" }, "primary-button");
             _startButton.AddToClassList("menu-start");
             _hint = this.Add(new Label { name = "menu-hint" }, "note");
             _hint.AddToClassList("menu-hint");
@@ -175,6 +176,7 @@ namespace Commander.Table3D
         public void Open()
         {
             _isSureToLeave = false;
+            _isSureToStart = false;
             ShowSetup();
             style.display = DisplayStyle.Flex;
         }
@@ -433,6 +435,19 @@ namespace Commander.Table3D
         /// <summary>Another game with the same decks.</summary>
         public void PlayAgain() => StartGame();
 
+        /// <summary>It takes a second click while another game is waiting, because that one is gone then.</summary>
+        private void PressStart()
+        {
+            if (!_isSureToStart && _canContinue())
+            {
+                _isSureToStart = true;
+                ShowSetup();
+                return;
+            }
+            _isSureToStart = false;
+            StartGame();
+        }
+
         private void ChooseDeck()
         {
             _setup.Choose(_openDeck.Deck, _openDeck.Cards);
@@ -502,6 +517,7 @@ namespace Commander.Table3D
             ShowSeats(choosing);
             _bots.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
             _startButton.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
+            _startButton.text = _isSureToStart && _canContinue() ? "End the Other Game?" : "Start Game";
             _startButton.SetEnabled(_setup.CanStart && !_isStarting && !_online.IsGameRunning);
             var rules = _online.IsGuest ? _online.Lobby?.Rules ?? new string[0] : _setup.Match.Describe();
             _hint.text = (_online.Hint ?? _setup.Hint) + (rules.Count == 0 ? "" : $" Match: {string.Join(", ", rules)}.");
@@ -521,7 +537,9 @@ namespace Commander.Table3D
             {
                 for (var i = 0; i < lobby.Count; i++)
                 {
-                    AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."));
+                    var place = AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."));
+                    // Of the others, the host only tells the name of the deck.
+                    if (lobby[i].IsYou && lobby[i].DeckName != null) _art.Show(place.Q<Label>(className: "player-picture"), FindCommanders(_setup.FindDeck(TableGame.You)).FirstOrDefault());
                 }
                 return;
             }
@@ -560,7 +578,7 @@ namespace Commander.Table3D
             seat.AddToClassList("menu-seat--guest");
             seat.Add(new Label(playerName == "You" ? "Y" : GameSetup.GetInitials(playerName)), "player-picture").AddToClassList("player-color-" + player);
             var text = seat.Add(new VisualElement(), "seat-text");
-            text.Add(new Label(playerName), "menu-seat-name");
+            text.Add(new Label(playerName) { tooltip = playerName }, "menu-seat-name");
             text.Add(new Label(deckName), "menu-seat-deck");
             return seat;
         }

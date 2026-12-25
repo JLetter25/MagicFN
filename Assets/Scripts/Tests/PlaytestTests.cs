@@ -256,6 +256,45 @@ namespace Commander.Tests
 
         // ---------------------------------------------------------------- What the table shows
 
+        [Test]
+        public void AGuestsButtonStillWorksAfterOtherNews()
+        {
+            var test = new TestGame(3).Main(1);
+            var top = test.PutOnTop(1, TestGame.Bear);
+            var land = test.Put(1, MockDecks.Card("Raucous Theater", "", "Land — Swamp Mountain", "This land enters tapped.\nWhen this land enters, surveil 1."), ZoneType.Hand);
+            var games = TableGame.CreateShared(test.Engine, Enumerable.Range(0, 3).ToDictionary(i => i, _ => new TablePace()));
+            var (sender, receiver) = (new TableSender(games[1], 1), new TableReceiver());
+            var sent = new List<byte[]>();
+            RemoteTable guest = null;
+            void Pass(int frames)
+            {
+                for (var i = 0; i < frames; i++)
+                {
+                    foreach (var game in games.Values) game.Tick(0.1f);
+                    if (!(sender.Write() is byte[] message)) continue;
+                    var news = receiver.Read(new MessageReader(message));
+                    if (guest == null) guest = new RemoteTable(news, sent.Add);
+                    else guest.Receive(news);
+                }
+            }
+            games[1].Submit(games[1].GetAllPlays().First(p => p.CardId == land.InstanceId));
+            Pass(100);
+            var button = guest.GetActions().Single(a => a.Text == "Put it into your graveyard");
+            games[2].IsLost = true;
+            Pass(1);
+            Assert.That(guest.GetActions(), Has.None.EqualTo(button), "The host has sent something new.");
+            guest.Submit(button);
+            Assert.That(sent, Has.Count.EqualTo(1));
+
+            // The same button means nothing once the question is over.
+            games[1].Submit(games[1].GetActions().Single(a => a.Text == button.Text));
+            Pass(20);
+            Assert.That(top.Zone, Is.EqualTo(ZoneType.Graveyard));
+            guest.Submit(button);
+            Assert.That(sent, Has.Count.EqualTo(1));
+            Assert.That(guest.TakeNotice(), Does.Contain("not possible any more"));
+        }
+
         [TestCase("surveil 1", "Put it into your graveyard", ZoneType.Graveyard)]
         [TestCase("scry 1", "Leave it on top", ZoneType.Library)]
         public void AGuestSeesTheCardThatAQuestionIsAbout(string effect, string answer, ZoneType zone)

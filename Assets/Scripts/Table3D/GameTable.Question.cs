@@ -1,78 +1,299 @@
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Client;
-using Commander.Core.Engine;
 using Commander.Core.Models;
-using Commander.Core.State;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Commander.Table3D
 {
-    // A question with a few answers is also in the middle of the table, because it was overlooked in the side panel.
-    // One about a hidden card, as for scry and surveil, shows the card.
+    // Questions are in the middle of the table, because they were overlooked in the side panel. A few answers are buttons in a
+    // box, and cards that do not lie open on the table are shown as pictures. The same box is for looking through a pile. What
+    // is chosen on the table itself, such as a target, is said in the callout.
     public sealed partial class GameTable
     {
-        private const int MostAnswers = 5;
+        /// <summary>More answers than this stand next to each other.</summary>
+        private const int MostLines = 6;
 
-        private VisualElement _questionPanel;
+        /// <summary>More answers than this stay in the side panel when cards on the table are chosen.</summary>
+        private const int MostCalloutAnswers = 4;
+
+        // The box with pictures. The widths fit .question-card and .question in GameQuestion.uss.
+        private const int FewestColumns = 3;
+        private const int MostColumns = 7;
+        private const float PictureWidth = 188;
+        private const float BoxFrame = 60;
+        private const float WidestBox = 0.9f;
+
+        private VisualElement _questionPlace;
+        private VisualElement _questionBox;
         private Image _questionPicture;
+        private Label _questionTitle;
         private Label _questionText;
         private Label _questionReason;
-        private VisualElement _questionAnswers;
+        private ScrollView _questionCards;
+        private ScrollView _questionAnswers;
+        private VisualElement _questionButtons;
+        private VisualElement _calloutAnswers;
+        private readonly List<(TableCard Card, Image Picture, Label Name)> _questionPictures = new List<(TableCard, Image, Label)>();
 
-        /// <summary>What the answers now say, so that they are only made anew when they change.</summary>
+        /// <summary>What the box and the callout now offer, so that they are only made anew when that changes.</summary>
         private string _shownAnswers;
+        private string _shownCalloutAnswers;
 
-        private bool IsAsking => _questionPanel.style.display == DisplayStyle.Flex;
+        /// <summary>The question whose box was put aside to look at the table.</summary>
+        private int? _hiddenQuestion;
+
+        /// <summary>True while a question of yours is in the box.</summary>
+        private bool IsAsking { get; set; }
+
+        /// <summary>You choose attacks or blocks.</summary>
+        private bool IsFighting => _game.Picks != null && _game.IsWaitingForYou;
+
+        /// <summary>The callout asks you something, so it needs its place.</summary>
+        private bool IsAskingOnTable => IsFighting || (_game.GetQuestion() is TableQuestion question && (question.Look == QuestionLook.OnTable || IsQuestionHidden));
 
         private void BuildQuestion()
         {
-            _shownAnswers = null;
+            _shownAnswers = _shownCalloutAnswers = null;
+            _hiddenQuestion = null;
+            IsAsking = false;
+            var styles = Resources.Load<StyleSheet>("GameQuestion");
             // This covers the whole table to keep the box in its middle, whatever the size of the box.
-            _questionPanel = _tableArea.Add(new VisualElement { name = "question-place", pickingMode = PickingMode.Ignore }, "question-place");
-            _questionPanel.styleSheets.Add(Resources.Load<StyleSheet>("GameQuestion"));
-            _questionPanel.style.display = DisplayStyle.None;
-            var box = _questionPanel.Add(new VisualElement { name = "question" }, "question");
-            _questionPicture = box.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "question-picture");
-            var text = box.Add(new VisualElement(), "question-text");
-            text.Add(new Label("Your choice"), "callout-title");
+            _questionPlace = _tableArea.Add(new VisualElement { name = "question-place" }, "question-place");
+            _questionPlace.styleSheets.Add(styles);
+            _questionPlace.style.display = DisplayStyle.None;
+            _questionPlace.RegisterCallback<ClickEvent>(e =>
+            {
+                e.StopPropagation();
+                if (e.target == _questionPlace && !IsAsking) ClosePile();
+            });
+            _questionBox = _questionPlace.Add(new VisualElement { name = "question" }, "question");
+            _questionPicture = _questionBox.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "question-picture");
+            var text = _questionBox.Add(new VisualElement(), "question-text");
+            _questionTitle = text.Add(new Label(), "callout-title");
             _questionText = text.Add(new Label { name = "question-prompt" }, "question-prompt");
             _questionReason = text.Add(new Label { name = "question-reason" }, "question-reason");
-            _questionAnswers = text.Add(new VisualElement(), "question-answers");
+            _questionCards = text.Add(new ScrollView { name = "question-cards" }, "question-cards");
+            _questionAnswers = text.Add(new ScrollView { name = "question-answers" }, "question-answers");
+            _questionButtons = text.Add(new VisualElement(), "question-buttons");
+
+            _calloutAnswers = _calloutText.parent.Add(new VisualElement { name = "callout-answers" }, "callout-answers");
+            _calloutAnswers.styleSheets.Add(styles);
         }
 
         private void ShowQuestion()
         {
-            var answers = _game.YourDecision == DecisionType.Choice ? _game.GetActions() : new List<TableAction>();
-            var subject = _game.GetTopOfStack();
-            // Cards are chosen on the table or in the side panel, except for hidden ones, as when you order them after scry.
-            var isShown = subject != null && answers.Count > 0 && answers.Count <= MostAnswers && answers.Select(_game.GetCard).All(c => c == null || c.Zone == ZoneType.Library);
-            _questionPanel.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
+            var question = _game.GetQuestion();
+            IsAsking = question != null && question.Look != QuestionLook.OnTable && !IsQuestionHidden;
+            var pile = IsAsking ? null : FindOpenPile();
+            var isShown = IsAsking || pile != null;
+            if (!isShown) _questionPlace.style.display = DisplayStyle.None;
+            // Around a question the table can still be used, for example to read a card.
+            _questionPlace.pickingMode = pile != null ? PickingMode.Position : PickingMode.Ignore;
             if (!isShown)
             {
-                _shownAnswers = null;
+                IsNewContent(null, hasPictures: false);
                 return;
             }
-            // Labels of cards are added to the table later, and would lie over it.
-            _questionPanel.BringToFront();
-            var picture = subject.Zone == ZoneType.Library ? _images.Get(subject) : null;
+            // A card of the hand that was clicked just before would stay raised over the box.
+            if (_pointedLabel != null && _questionPlace.style.display != DisplayStyle.Flex) PointAt(null, null);
+            _questionPlace.style.display = DisplayStyle.Flex;
+            PutOnTop(_questionPlace);
+            if (pile != null) ShowPile(pile);
+            else ShowQuestion(question);
+            FitBox(pile != null || question.Look == QuestionLook.Pictures);
+            foreach (var (card, picture, label) in _questionPictures)
+            {
+                var image = _images.Get(card);
+                picture.image = image;
+                label.style.display = image == null ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
+
+        /// <summary>
+        /// Labels of cards are added to the table later, and would lie over it and take its clicks. An element that is moved while
+        /// the mouse button is down loses the click, so it is only done when needed.
+        /// </summary>
+        private void PutOnTop(VisualElement element)
+        {
+            for (var i = _tableArea.IndexOf(element) + 1; i < _tableArea.childCount; i++)
+            {
+                if (_tableArea[i].pickingMode == PickingMode.Ignore) continue;
+                element.BringToFront();
+                return;
+            }
+        }
+
+        private bool IsQuestionHidden => _hiddenQuestion != null && _hiddenQuestion == _game.QuestionId;
+
+        private void ShowQuestion(TableQuestion question)
+        {
+            var isAboutPictures = question.Look == QuestionLook.Pictures;
+            var subject = isAboutPictures ? null : _game.GetTopOfStack();
+            var picture = subject?.Zone == ZoneType.Library ? _images.Get(subject) : null;
             _questionPicture.image = picture;
             _questionPicture.style.display = picture == null ? DisplayStyle.None : DisplayStyle.Flex;
-            _questionText.text = _game.Prompt;
-            _questionReason.text = _game.Explanation;
-            _questionReason.style.display = _questionReason.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
-            var shown = $"{_game.QuestionId}\n{string.Join("\n", answers.Select(a => a.Text))}";
-            if (shown == _shownAnswers) return;
-            _shownAnswers = shown;
-            _questionAnswers.Clear();
-            foreach (var answer in answers)
+            ShowQuestionText("Your choice", _game.Prompt, _game.Explanation);
+            var main = _game.MainButton?.Text;
+            if (!IsNewContent($"{_game.QuestionId}|{_game.YourDecision}|{main}|{string.Join("|", question.Cards.Concat(question.Others).Select(a => a.Text))}", isAboutPictures)) return;
+
+            // Lands are the ones that are there most often and matter least.
+            var hasSeveralOwners = question.Cards.Select(a => _game.GetCard(a).SeatId).Distinct().Count() > 1;
+            foreach (var same in question.Cards.GroupBy(a => (a.Text, _game.GetCard(a).SeatId)).OrderBy(g => IsLand(_game.GetCard(g.First()))))
             {
-                var button = _questionAnswers.Add(new Button(() => Submit(answer)) { text = answer.Text }, "plain-button");
-                if (!(_game.GetCard(answer) is TableCard card)) continue;
-                button.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, card));
-                button.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
+                var answer = same.First();
+                var tile = AddPicture(_game.GetCard(answer), same.Count());
+                tile.AddToClassList("question-card--usable");
+                tile.Add(new Label(answer.Text), "question-card-text");
+                if (hasSeveralOwners) tile.Add(new Label(same.Key.SeatId == TableGame.You ? "yours" : NameOf(same.Key.SeatId)), "question-card-text");
+                tile.RegisterCallback<ClickEvent>(_ => Submit(answer));
             }
+            foreach (var answer in question.Others)
+            {
+                _questionAnswers.Add(new Button(() => Submit(answer)) { text = answer.Text }, "plain-button").EnableInClassList("danger", answer.IsQuiet);
+            }
+            _questionAnswers.EnableInClassList("question-answers--many", question.Others.Count > MostLines);
+            if (main != null) _questionButtons.Add(new Button(PressMainButton) { text = main }, "primary-button");
+            if (_game.QuestionId is int id)
+            {
+                _questionButtons.Add(new Button(() =>
+                {
+                    _hiddenQuestion = id;
+                    Refresh();
+                }) { text = "Look at the Table", name = "hide-question" }, "quiet-button");
+            }
+        }
+
+        /// <summary>The box is as wide as its cards need, but leaves room for the text above them.</summary>
+        private void FitBox(bool hasPictures)
+        {
+            if (!hasPictures)
+            {
+                _questionBox.style.width = StyleKeyword.Null;
+                return;
+            }
+            var width = _tableArea.layout.width;
+            var most = float.IsNaN(width) || width <= 0 ? MostColumns : Mathf.Clamp(Mathf.FloorToInt((width * WidestBox - BoxFrame) / PictureWidth), FewestColumns, MostColumns);
+            _questionBox.style.width = Mathf.Clamp(_questionPictures.Count, FewestColumns, most) * PictureWidth + BoxFrame;
+        }
+
+        private static bool IsLand(TableCard card) => card.TypeLine.Contains("Land");
+
+        private void ShowQuestionText(string title, string prompt, string reason)
+        {
+            _questionTitle.text = title;
+            _questionText.text = prompt;
+            _questionReason.text = reason;
+            _questionReason.style.display = reason.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        /// <summary>Empties the box when something else belongs into it.</summary>
+        private bool IsNewContent(string content, bool hasPictures)
+        {
+            if (content == _shownAnswers) return false;
+            _shownAnswers = content;
+            if (_pointedLabel == null && _questionPictures.Any(p => p.Card == _pointedCard)) _pointedCard = null; // It goes away without the mouse leaving it.
+            _questionPictures.Clear();
+            _questionCards.Clear();
+            _questionAnswers.Clear();
+            _questionButtons.Clear();
+            _questionCards.scrollOffset = _questionAnswers.scrollOffset = Vector2.zero;
+            _questionCards.style.display = hasPictures ? DisplayStyle.Flex : DisplayStyle.None;
+            _questionBox.EnableInClassList("question--cards", hasPictures);
+            return true;
+        }
+
+        private VisualElement AddPicture(TableCard card, int count)
+        {
+            var tile = _questionCards.Add(new VisualElement(), "question-card");
+            var picture = tile.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "question-card-picture");
+            var text = picture.Add(new Label($"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}"), "question-card-face");
+            if (count > 1) picture.Add(new Label("x" + count), "question-card-count");
+            tile.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, card));
+            tile.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
+            _questionPictures.Add((card, picture, text));
+            return tile;
+        }
+
+        // ---------------------------------------------------------------- Looking through a pile
+
+        /// <summary>The graveyard or exile that is being looked at, as it is now.</summary>
+        private TableCard FindOpenPile()
+        {
+            if (_selected == null || !IsPile(_selected)) return null;
+            var seat = _shownView.Seats[_selected.SeatId];
+            return _selected.Zone == ZoneType.Graveyard ? seat.Graveyard : seat.Exile;
+        }
+
+        private void ClosePile()
+        {
+            _selected = null;
+            Refresh();
+        }
+
+        private void ShowPile(TableCard pile)
+        {
+            var cards = _game.GetCards(pile);
+            _questionPicture.style.display = DisplayStyle.None;
+            var isGraveyard = pile.Zone == ZoneType.Graveyard;
+            var owner = pile.SeatId == TableGame.You ? "Your" : NameOf(pile.SeatId) + "'s";
+            ShowQuestionText(isGraveyard ? "Graveyard" : "Exile", $"{owner} {(isGraveyard ? "graveyard" : "exiled cards")}, the newest first",
+                isGraveyard ? "Cards that were used, destroyed or discarded." : "Cards that are out of the game, unless a card says something else.");
+            var plays = cards.Select(c => _game.GetActions(c)).ToList();
+            if (!IsNewContent($"{pile.SeatId}|{pile.Zone}|{string.Join("|", cards.Select((c, i) => $"{c.CardIds[0]}{string.Join("/", plays[i].Select(a => a.Text))}"))}", hasPictures: true)) return;
+            for (var i = 0; i < cards.Count; i++)
+            {
+                var tile = AddPicture(cards[i], 1);
+                foreach (var play in plays[i]) tile.Add(new Button(() => Submit(play)) { text = play.Text }, "plain-button");
+            }
+            _questionButtons.Add(new Button(ClosePile) { text = "Close", name = "close-pile" }, "primary-button");
+        }
+
+        // ---------------------------------------------------------------- What is chosen on the table
+
+        /// <summary>Says in the callout what to select on the table, and has the other answers there.</summary>
+        /// <returns>False when nothing is asked, or when the box asks it.</returns>
+        private bool ShowQuestionInCallout()
+        {
+            var question = _game.GetQuestion();
+            var isFight = IsFighting;
+            var isShown = IsAskingOnTable;
+            var offers = new List<(string Text, System.Action Click, bool IsQuiet)>();
+            if (isShown && question != null)
+            {
+                if (question.Look != QuestionLook.OnTable) offers.Add((question.Look == QuestionLook.Pictures ? "Show the Cards" : "Show the Answers", ShowHiddenQuestion, false));
+                else
+                {
+                    // Players are selected on the table. Taking it back always has to be at hand.
+                    var answers = question.Others.Where(a => a.PlayerId == null).ToList();
+                    if (answers.Count > MostCalloutAnswers) answers.RemoveAll(a => !a.IsQuiet);
+                    offers.AddRange(answers.Select(a => (a.Text, (System.Action)(() => Submit(a)), a.IsQuiet)));
+                }
+            }
+            var key = $"{_game.QuestionId}|{string.Join("|", offers.Select(o => o.Text))}";
+            if (key != _shownCalloutAnswers)
+            {
+                _shownCalloutAnswers = key;
+                _calloutAnswers.Clear();
+                foreach (var (text, click, isQuiet) in offers) _calloutAnswers.Add(new Button(click) { text = text }, "plain-button").EnableInClassList("danger", isQuiet);
+            }
+            _calloutAnswers.style.display = offers.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _callout.EnableInClassList("callout--asking", isShown);
+            if (!isShown) return false;
+            if (_questionPlace.style.display == DisplayStyle.None) PutOnTop(_callout);
+            ShowPicture(_calloutPicture, TableGame.You);
+            _calloutTitle.text = !isFight ? "Your choice" : _game.Picks.IsAttack ? "Your attack" : "Your blocks";
+            _calloutText.text = _game.Prompt;
+            _calloutWaiting.style.display = DisplayStyle.None;
+            _callout.tooltip = _game.Explanation;
+            return true;
+        }
+
+        private void ShowHiddenQuestion()
+        {
+            _hiddenQuestion = null;
+            Refresh();
         }
     }
 }

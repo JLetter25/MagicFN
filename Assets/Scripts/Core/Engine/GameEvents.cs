@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -201,6 +202,20 @@ namespace Commander.Core.Engine
 
         public int CardId { get; }
         public int FaceIndex { get; }
+    }
+
+    /// <summary>Something could not be carried out because of a mistake in this program, and the game goes on without it.</summary>
+    public sealed class FaultSkipped : GameEvent
+    {
+        internal FaultSkipped(string name, Exception fault)
+        {
+            Name = name;
+            Fault = fault;
+        }
+
+        /// <summary>The spell or ability that it happened in, or null.</summary>
+        public string Name { get; }
+        public Exception Fault { get; }
     }
 
     /// <summary>

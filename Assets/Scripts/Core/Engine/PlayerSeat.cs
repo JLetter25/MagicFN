@@ -51,5 +51,11 @@ namespace Commander.Core.Engine
 
         /// <summary>When to give up on a game that seems to go on forever.</summary>
         public GameLimits Limits { get; set; } = new GameLimits();
+
+        /// <summary>
+        /// For games of people: a mistake in this program ends only the spell or ability it happened in, and not the game.
+        /// Tests leave it off, because they have to find such mistakes.
+        /// </summary>
+        public bool SkipsFaults { get; set; }
     }
 }

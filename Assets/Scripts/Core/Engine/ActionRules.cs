@@ -157,7 +157,7 @@ namespace Commander.Core.Engine
             {
                 return $"{attacker.Name} can't be blocked by somebody with a nonbasic land.";
             }
-            if (walk != null) return $"{attacker.Name} can't be blocked by somebody with a {walk}.";
+            if (walk != null) return $"{attacker.Name} can't be blocked by somebody with {Wording.AddArticle(walk)}.";
             if (attacker.HasKeyword(Keyword.Shadow) != blocker.HasKeyword(Keyword.Shadow)) return "Creatures with shadow only fight among themselves.";
             if (attacker.HasKeyword(Keyword.Horsemanship) && !blocker.HasKeyword(Keyword.Horsemanship)) return $"{attacker.Name} has horsemanship.";
             if (attacker.HasKeyword(Keyword.Skulk) && blocker.Power > attacker.Power) return $"{attacker.Name} has skulk.";

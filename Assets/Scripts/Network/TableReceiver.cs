@@ -191,7 +191,7 @@ namespace Commander.Network
             news.SecondButton = _reader.ReadString();
             var answers = _reader.ReadInt32();
             var plays = _reader.ReadInt32();
-            var offers = _reader.ReadList(() => new TableAction(_reader.ReadString(), null, _reader.ReadOptional(), _reader.ReadOptional(), _reader.ReadBoolean()) { IsAbility = _reader.ReadBoolean() });
+            var offers = _reader.ReadList(() => new TableAction(_reader.ReadString(), null, _reader.ReadOptional(), _reader.ReadOptional(), _reader.ReadBoolean()) { IsAbility = _reader.ReadBoolean(), QuestionId = news.QuestionId });
             if (answers < 0 || plays < 0 || (long)answers + plays > offers.Count) throw new InvalidDataException("The offers are wrong.");
             news.Offers = offers.Select((offer, i) => (offer, i)).ToDictionary(p => p.offer, p => p.i);
             news.Answers = offers.Take(answers).ToList();

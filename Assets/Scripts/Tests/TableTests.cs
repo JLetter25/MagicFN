@@ -713,6 +713,7 @@ namespace Commander.Tests
 
         [TestCase(7)]
         [TestCase(12)]
+        [TestCase(16)]
         public void TheCostsInYourHandCanBeSeen(int cards)
         {
             var test = CreateMain();

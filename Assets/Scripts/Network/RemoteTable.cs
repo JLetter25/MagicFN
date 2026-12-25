@@ -167,8 +167,28 @@ namespace Commander.Network
 
         protected override string FindPlayProblem(int cardId) => _news.PlayProblems.TryGetValue(cardId, out var reason) ? reason : null;
 
-        public override ActionResult Submit(TableAction action) =>
-            _news.Offers.TryGetValue(action, out var number) ? Act(GuestAct.Offer, writer => writer.Write(number)) : default; // Something from before is over.
+        public override ActionResult Submit(TableAction action)
+        {
+            if (FindOffer(action) is int number) return Act(GuestAct.Offer, writer => writer.Write(number));
+            Tell("That is not possible any more. The game has gone on.");
+            return default;
+        }
+
+        /// <summary>
+        /// Every message brings new offers, also when only somebody else's connection has changed. A button from before it
+        /// still means the same, as long as that is offered.
+        /// </summary>
+        private int? FindOffer(TableAction action)
+        {
+            if (_news.Offers.TryGetValue(action, out var number)) return number;
+            if (action.QuestionId != _news.QuestionId) return null;
+            foreach (var offer in _news.Offers.OrderBy(o => o.Value))
+            {
+                var other = offer.Key;
+                if (other.Text == action.Text && other.CardId == action.CardId && other.PlayerId == action.PlayerId && other.IsAbility == action.IsAbility) return offer.Value;
+            }
+            return null;
+        }
 
         public override ActionResult Hold()
         {

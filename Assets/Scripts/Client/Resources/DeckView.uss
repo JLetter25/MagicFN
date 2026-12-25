@@ -73,6 +73,13 @@
     white-space: normal;
 }
 
+.deck-name--long {
+    max-height: 62px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 23px;
+}
+
 .deck-colors > .row--commander > .row-name {
     color: var(--accent);
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");

@@ -101,6 +101,9 @@ namespace Commander.Table3D
         /// <summary>The answers to a question. Everything else is done with the two buttons and by selecting cards.</summary>
         public abstract IReadOnlyList<TableAction> GetActions();
 
+        /// <summary>The question that these answers are for, sorted for showing it. Null when you are not asked anything.</summary>
+        public TableQuestion GetQuestion() => TableQuestion.Find(this);
+
         /// <summary>What selecting a card can do. Actions that read the same, like playing one of two Forests, count once.</summary>
         public abstract IReadOnlyList<TableAction> GetActions(TableCard card);
 

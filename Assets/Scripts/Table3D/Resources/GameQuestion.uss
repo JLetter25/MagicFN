@@ -1,4 +1,4 @@
-/* A question for you, in the middle of the table */
+/* A question for you or the cards of a pile, in the middle of the table. The colors come from Look.uss. */
 .question-place {
     position: absolute;
     left: 0;
@@ -11,6 +11,7 @@
 
 .question {
     max-width: 620px;
+    max-height: 90%;
     flex-direction: row;
     align-items: center;
     padding: 14px 18px;
@@ -19,6 +20,11 @@
     border-color: var(--respond);
     background-color: rgb(8, 10, 19);
     box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
+}
+
+.question--cards {
+    max-width: 96%;
+    align-items: stretch;
 }
 
 .question-picture {
@@ -31,6 +37,16 @@
 .question-text {
     flex-shrink: 1;
     min-width: 260px;
+}
+
+.question--cards > .question-text {
+    flex-grow: 1;
+}
+
+.question-text > .callout-title,
+.question-text > .question-prompt,
+.question-text > .question-reason {
+    flex-shrink: 0;
 }
 
 .question-text > .question-prompt {
@@ -48,6 +64,117 @@
     white-space: normal;
 }
 
-.question-answers > .plain-button {
+/* The answers as buttons, one under the other. A long list, such as all creature types, stands in rows. */
+.question-answers {
+    flex-shrink: 1;
+    max-height: 420px;
+}
+
+.question--cards .question-answers {
+    flex-shrink: 0;
+}
+
+.question-answers .plain-button {
     margin: 0 0 6px 0;
+}
+
+.question-answers--many .unity-scroll-view__content-container {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.question-answers--many .plain-button {
+    margin: 0 6px 6px 0;
+}
+
+.question-buttons {
+    flex-shrink: 0;
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 4px;
+}
+
+.question-buttons > .primary-button {
+    margin-right: 8px;
+}
+
+/* Cards as pictures. */
+.question-cards {
+    flex-shrink: 1;
+    min-height: 250px;
+    margin-bottom: 8px;
+}
+
+.question-cards .unity-scroll-view__content-container {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.question-card {
+    width: 178px;
+    margin: 0 10px 12px 0;
+    padding: 5px;
+    border-width: 2px;
+    border-radius: 12px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.question-card--usable:hover {
+    border-color: var(--accent);
+    background-color: rgba(255, 184, 77, 0.12);
+}
+
+.question-card-picture {
+    width: 164px;
+    height: 229px;
+}
+
+.question-card-face {
+    flex-grow: 1;
+    margin: 0;
+    padding: 8px;
+    border-width: 1px;
+    border-radius: 8px;
+    border-color: var(--line);
+    background-color: var(--panel);
+    font-size: 12px;
+    white-space: normal;
+    overflow: hidden;
+    -unity-text-align: upper-left;
+}
+
+.question-card-count {
+    position: absolute;
+    right: 6px;
+    top: 24px;
+    margin: 0;
+    padding: 1px 8px;
+    border-radius: 9px;
+    background-color: rgba(8, 10, 19, 0.92);
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.question-card-text {
+    margin: 4px 0 0 0;
+    padding: 0;
+    font-size: 14px;
+    white-space: normal;
+    -unity-text-align: upper-center;
+}
+
+.question-card > .plain-button {
+    margin: 5px 0 0 0;
+}
+
+/* In the callout, for what is chosen on the table itself. */
+.callout-answers {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.callout-answers > .plain-button {
+    min-height: 28px;
+    margin: 0 6px 4px 0;
+    padding: 2px 12px;
 }

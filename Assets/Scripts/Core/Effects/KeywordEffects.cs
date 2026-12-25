@@ -200,7 +200,9 @@ namespace Commander.Core.Effects
         {
             if (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield) yield break;
             context.Game.AddCounters(context.Source.InstanceId, "age", 1);
-            var cost = _costFor(context.Source.GetCounters("age"));
+            var age = context.Source.GetCounters("age");
+            if (age == 0) yield break; // Counters can't be put on it (Solemnity), so there is nothing to pay.
+            var cost = _costFor(age);
             foreach (var request in new UnlessPays(PlayerSet.You, cost, new Sacrifice(CardSet.Source)).Run(context)) yield return request;
         }
     }

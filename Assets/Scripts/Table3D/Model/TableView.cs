@@ -138,7 +138,7 @@ namespace Commander.Table3D
         public bool IsActive { get; internal set; }
         public bool IsDeciding { get; internal set; }
 
-        /// <summary>The number of cards in the hand and library, commander damage and tax, any mana, poison and other counters, and what the player is or has.</summary>
+        /// <summary>The number of cards in the hand and library, poison, commander damage and tax, any mana, other counters, and what the player is or has.</summary>
         public string Details { get; internal set; }
 
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
@@ -174,6 +174,7 @@ namespace Commander.Table3D
         {
             var details = new List<string> { $"Hand {player.Hand.Count}", $"Library {player.Library.Count}" };
             // What can end the game comes first, because a small label cannot show everything.
+            if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
             var damage = player.CommanderDamageReceivedByCardId.Where(d => d.Value > 0).OrderByDescending(d => d.Value).ToList();
             if (damage.Count == 1) details.Add($"{damage[0].Value} damage from {GetShortName(state, damage[0].Key)}");
             else if (damage.Count > 1) details.Add("Damage from " + string.Join(" / ", damage.Select(d => $"{GetShortName(state, d.Key)} {d.Value}")));
@@ -184,7 +185,6 @@ namespace Commander.Table3D
             var hidden = player.Exile.Count(c => c.IsHidden);
             if (hidden > 0) details.Add($"Exiled face down {hidden}");
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
-            if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
             details.AddRange(player.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{char.ToUpperInvariant(c.Key[0])}{c.Key.Substring(1)} {c.Value}"));
             if (state.MonarchId == player.PlayerId) details.Add("Monarch");
             if (player.HasCitysBlessing) details.Add("City's blessing");
@@ -195,8 +195,9 @@ namespace Commander.Table3D
             return string.Join(", ", details);
         }
 
-        /// <summary>"Krenko" for "Krenko, Mob Boss".</summary>
-        private static string GetShortName(GameState state, int cardId) => state.GetCard(cardId).Name.Split(',')[0];
+        /// <summary>"Krenko" for "Krenko, Mob Boss", and "Kodama" for "Kodama of the North Tree".</summary>
+        private static string GetShortName(GameState state, int cardId) =>
+            state.GetCard(cardId).Name.Split(new[] { ",", " of the ", " the " }, StringSplitOptions.None)[0];
     }
 
     /// <summary>A spell or ability that waits to happen, in words.</summary>
@@ -218,10 +219,16 @@ namespace Commander.Table3D
         public bool IsSpell { get; }
         public string Text { get; }
 
-        private static string DescribeTargets(GameState state, StackItem item, int viewerId)
+        /// <summary>For example " on your Bear" for a spell. Goes after what the spell or ability is.</summary>
+        internal static string DescribeTargets(GameState state, StackItem item, int viewerId)
         {
-            var targets = item.Targets.Where(t => !t.IsNone).Select(t => CardNotes.NameOf(state, t, viewerId)).ToList();
-            return targets.Count == 0 ? "" : $" (at {string.Join(", ", targets)})";
+            var targets = item.Targets.Where(t => !t.IsNone).Select(t => (IsYours(t) ? "your " : "") + CardNotes.NameOf(state, t, viewerId)).ToList();
+            if (targets.Count == 0) return "";
+            var names = string.Join(" and ", targets);
+            return item.Kind == StackItemKind.Spell ? " on " + names : $" (target: {names})";
+
+            bool IsYours(GameTarget target) => target.CardId is int id && state.TryGetCard(id, out var card) &&
+                (card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Stack ? card.ControllerId : card.OwnerId) == viewerId;
         }
     }
 

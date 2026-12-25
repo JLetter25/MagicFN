@@ -23,6 +23,9 @@ namespace Commander.Core.Engine
         public const int OpeningHandSize = 7;
         public const int CommanderTaxStep = 2;
 
+        /// <summary>So many mistakes after one action are skipped. After that the game cannot go on.</summary>
+        private const int MostFaults = 5;
+
         private readonly GameOptions _options;
         private readonly IEffectResolver _effects;
         private readonly LoopGuard _guard;
@@ -122,8 +125,19 @@ namespace Commander.Core.Engine
             _isRunning = true;
             try
             {
-                start();
-                Advance();
+                for (var faults = 0; start != null; faults++)
+                {
+                    try
+                    {
+                        start();
+                        start = null;
+                        Advance();
+                    }
+                    catch (Exception e) when (_options.SkipsFaults && !(e is GameLoopException))
+                    {
+                        start = SkipFault(e, isLast: faults == MostFaults);
+                    }
+                }
             }
             catch (GameLoopException loop)
             {
@@ -227,6 +241,13 @@ namespace Commander.Core.Engine
         private void StopLoop(GameLoopException loop)
         {
             _guard.Reset(nameof(GameLimits.StepsPerAction), nameof(GameLimits.Recalculations));
+            StopGame();
+            Raise(new LoopGuardTripped(loop.Limit, loop.Value, loop.Message), "Loop guard: " + loop.Message);
+            Raise(new GameEnded(null), "The game is a draw, because it was stuck in a loop.");
+        }
+
+        private void StopGame()
+        {
             _process = null;
             _request = null;
             State.Decision = DecisionType.None;
@@ -235,8 +256,32 @@ namespace Commander.Core.Engine
             State.Touch();
             State.IsGameOver = true;
             State.WinnerId = null;
-            Raise(new LoopGuardTripped(loop.Limit, loop.Value, loop.Message), "Loop guard: " + loop.Message);
-            Raise(new GameEnded(null), "The game is a draw, because it was stuck in a loop.");
+        }
+
+        /// <summary>Leaves out the rest of what went wrong, so that everybody can play on.</summary>
+        /// <param name="fault">The mistake in the program.</param>
+        /// <param name="isLast">It goes wrong again and again.</param>
+        /// <returns>How to go on, or null when the game is over.</returns>
+        private Action SkipFault(Exception fault, bool isLast)
+        {
+            var item = _process != null && _resolving != null && State.Stack.Contains(_resolving) ? _resolving : null;
+            _process = null;
+            _request = null;
+            Raise(new FaultSkipped(item?.Name, fault), $"{item?.Name ?? "Something"} could not be carried out because of a mistake in the program.");
+            if (isLast)
+            {
+                StopGame();
+                Raise(new GameEnded(null), "The game is a draw, because it could not go on.");
+                return null;
+            }
+            return () =>
+            {
+                State.Touch();
+                if (item == null) return;
+                State.MutableStack.Remove(item);
+                var card = State.GetCard(item.SourceCardId);
+                if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card, item);
+            };
         }
 
         // ---------------------------------------------------------------- Processes

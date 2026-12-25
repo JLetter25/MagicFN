@@ -82,14 +82,13 @@ namespace Commander.Core.Effects
         /// Returns the exiled cards under their owners' control, with one more counter on those that have the type for it.
         /// </summary>
         /// <param name="find">Which counter a card gets, and what it has to be for that.</param>
-        public static IEnumerable<ChoiceRequest> ReturnGrown(EffectContext c, Func<CardInstance, (string Counter, string Type)> find)
+        public static IEnumerable<ChoiceRequest> ReturnGrown(EffectContext c, params (string Counter, string Type)[] counters)
         {
             var cards = CardSet.Selected.Find(c).Where(o => o.Zone == ZoneType.Exile).ToList();
             foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), id => id.OwnerId, false)) yield return request;
             foreach (var card in cards.Where(o => o.Zone == ZoneType.Battlefield))
             {
-                var (counter, type) = find(card);
-                if (card.Effective.HasType(type)) c.Game.AddCounters(card.InstanceId, counter, 1);
+                foreach (var counter in counters.Where(o => card.Effective.HasType(o.Type)).Select(o => o.Counter).ToList()) c.Game.AddCounters(card.InstanceId, counter, 1);
             }
         }
 

@@ -96,6 +96,7 @@ namespace Commander.Core.Engine
             if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
             // Damage to several players and permanents at once is one event, except for abilities that ask who was dealt it.
             if ((type == TriggerType.DealsDamage || type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
+            if (type == TriggerType.IsDealtDamage && when.IsForEachSource == happened.IsAllDamage) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle) && !(when.OrToPlaneswalkers && happened.IsToPlaneswalker)) return false;
             if (when.OnlyFromSpells && happened.Item?.Kind != StackItemKind.Spell) return false;
             if (when.ExceptFromBattlefield && happened.IsFromBattlefield) return false;

@@ -461,8 +461,16 @@ namespace Commander.Core.Cards
             new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
             new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?: or a planeswalker they control)?", (p, m) =>
                 p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) : null),
-            new Rule("for each (?<what>.+? you control), create a token that's a copy of (?:that [a-z]+|it)", (p, m) =>
-                p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter ? new CreateTokenCopy(CardSet.All(filter), 1) : null),
+            new Rule("for each (?<what>[^,]+? you control(?: that entered this turn)?), create a (?<tapped>tapped and attacking )?token that's a copy of (?:that [a-z]+|it)", (p, m) =>
+            {
+                if (!(p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter)) return null;
+                var before = p._scope.That;
+                p._scope.That = CardSet.All(filter);
+                var made = p.ParseClause($"create a {m.Groups["tapped"].Value}token that's a copy of that creature");
+                if (made == null) p._scope.That = before;
+                p._scope.Those = CardSet.Selected;
+                return made;
+            }),
             new Rule("(?<cards>~|it|target .+?) becomes? a copy of (?<of>.+?)(?:, except (?<except>.+?))?(?<eot> until end of turn)?", (p, m) =>
             {
                 var cards = p.ParseCards(m.Groups["cards"].Value);

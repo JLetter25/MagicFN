@@ -281,7 +281,7 @@ namespace Commander.Core.Effects
         {
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                var count = c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && e.Card == c.Source && e.DoneBy == player.PlayerId).Sum(e => e.Amount);
+                var count = c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && e.Card == c.Source && e.DoneBy == player.PlayerId).Sum(e => e.Amount);
                 if (count == 0) continue;
                 foreach (var request in new DrawCards(new PlayerSet(player.Name, _ => new[] { player }), count).Run(c)) yield return request;
             }

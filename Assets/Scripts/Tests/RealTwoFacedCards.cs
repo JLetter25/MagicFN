@@ -18,6 +18,12 @@ namespace Commander.Tests
                     "Flying\nLand creatures you control have vigilance.\nAt the beginning of combat on your turn, earthbend 2. (Target land you control becomes a " +
                     "0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Aang, Swift Savior", "{1}{W}{U}", "Legendary Creature — Human Avatar Ally",
+                    "Flash\nFlying\nWhen Aang enters, airbend up to one other target creature or spell. (Exile it. While it's exiled, its owner may cast it for {2} " +
+                    "rather than its mana cost.)\nWaterbend {8}: Transform Aang.", "2", "3"),
+                Card("Aang and La, Ocean's Fury", "", "Legendary Creature — Avatar Spirit Ally",
+                    "Reach, trample\nWhenever Aang and La attack, put a +1/+1 counter on each tapped creature you control.", "5", "5")),
+            TestCards.TwoFaced("transform",
                 Card("Aclazotz, Deepest Betrayal", "{3}{B}{B}", "Legendary Creature — Bat God",
                     "Flying, lifelink\nWhenever Aclazotz attacks, each opponent discards a card. For each opponent who can't, you draw a card.\nWhenever an " +
                     "opponent discards a land card, create a 1/1 black Bat creature token with flying.\nWhen Aclazotz dies, return it to the battlefield tapped " +
@@ -396,6 +402,11 @@ namespace Commander.Tests
                     "Flying, vigilance, haste\nWhenever you play a land from exile or cast a spell from exile, put a +1/+1 counter on Ghost-Spider.\nRemove two " +
                     "counters from Ghost-Spider: Exile the top card of your library. You may play that card this turn.", "4", "4")),
             TestCards.TwoFaced("modal_dfc",
+                Card("Hagra Mauling", "{2}{B}{B}", "Instant",
+                    "This spell costs {1} less to cast if an opponent controls no basic lands.\nDestroy target creature."),
+                Card("Hagra Broodpit", "", "Land",
+                    "This land enters tapped.\n{T}: Add {B}.")),
+            TestCards.TwoFaced("modal_dfc",
                 Card("Halvar, God of Battle", "{2}{W}{W}", "Legendary Creature — God",
                     "Creatures you control that are enchanted or equipped have double strike.\nAt the beginning of each combat, you may attach target Aura or " +
                     "Equipment attached to a creature you control to target creature you control.", "4", "4"),
@@ -582,6 +593,12 @@ namespace Commander.Tests
                     "Other Wolves and Werewolves you control get +1/+1.\nWhenever this creature attacks, add {R} or {G}. Until end of turn, you don't lose " +
                     "this mana as steps and phases end.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next " +
                     "turn.)", "3", "3")),
+            TestCards.TwoFaced("transform",
+                Card("Kuja, Genome Sorcerer", "{2}{B}{R}", "Legendary Creature — Human Mutant Wizard",
+                    "At the beginning of your end step, create a tapped 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token " +
+                    "deals 1 damage to each opponent.\" Then if you control four or more Wizards, transform Kuja.", "3", "4"),
+                Card("Trance Kuja, Fate Defied", "", "Legendary Creature — Avatar Wizard",
+                    "Flare Star — If a Wizard you control would deal damage to a permanent or player, it deals double that damage instead.", "4", "6")),
             TestCards.TwoFaced("split",
                 Card("Life", "{G}", "Sorcery",
                     "All lands you control become 1/1 creatures until end of turn. They're still lands."),
@@ -614,6 +631,11 @@ namespace Commander.Tests
                 Card("Benevolent Geist", "", "Creature — Spirit Wizard",
                     "Flying\nNoncreature spells you control can't be countered.\nIf Benevolent Geist would be put into a graveyard from anywhere, exile it " +
                     "instead.", "2", "2")),
+            TestCards.TwoFaced("adventure",
+                Card("Marang River Regent", "{4}{U}{U}", "Creature — Dragon",
+                    "Flying\nWhen this creature enters, return up to two other target nonland permanents to their owners' hands.", "6", "7"),
+                Card("Coil and Catch", "{3}{U}", "Instant — Omen",
+                    "Draw three cards, then discard a card. (Then shuffle this card into its owner's library.)")),
             TestCards.TwoFaced("transform",
                 Card("Matzalantli, the Great Door", "{3}", "Legendary Artifact",
                     "{T}: Draw a card, then discard a card.\n{4}, {T}: Transform Matzalantli. Activate only if there are four or more permanent types among " +
@@ -971,6 +993,11 @@ namespace Commander.Tests
                     "those cards this turn."),
                 Card("Embereth Blaze", "{1}{R}", "Instant — Adventure",
                     "Embereth Blaze deals 2 damage to any target. (Then exile this card. You may cast the enchantment later from exile.)")),
+            TestCards.TwoFaced("adventure",
+                Card("Virtue of Knowledge", "{4}{U}", "Enchantment",
+                    "If a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."),
+                Card("Vantress Visions", "{1}{U}", "Instant — Adventure",
+                    "Copy target activated or triggered ability you control. You may choose new targets for the copy.")),
             TestCards.TwoFaced("adventure",
                 Card("Virtue of Strength", "{5}{G}{G}", "Enchantment",
                     "If you tap a basic land for mana, it produces three times as much of that mana instead."),

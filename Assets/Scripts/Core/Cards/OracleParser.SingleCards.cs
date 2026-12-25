@@ -542,7 +542,7 @@ namespace Commander.Core.Cards
             ["Whenever an opponent taps an artifact for mana, gain control of that artifact until the end of your next turn."] = (p, line) => p.When(line,
                 new TriggerCondition(TriggerType.TapsForMana, TriggerSubject.Matching, new CardFilter("artifact", "Artifact")) { Player = Side.Opponent }, new GainControl(CardSet.TriggerCard, Duration.UntilEndOfYourNextTurn)),
             // Phyrexian Obliterator
-            ["Whenever a source deals damage to ~, that source's controller sacrifices that many permanents of their choice."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source), new Script(SingleCards.Obliterator)),
+            ["Whenever a source deals damage to ~, that source's controller sacrifices that many permanents of their choice."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source) { IsForEachSource = true }, new Script(SingleCards.Obliterator)),
             // Terror of the Peaks
             ["Spells your opponents cast that target ~ cost an additional 3 life to cast."] = (p, line) => p.Always(line, new RuleChange(RuleType.TargetingCostsLife) { Number = 3 }),
             // Mangara, the Diplomat

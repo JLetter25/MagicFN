@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -59,6 +60,9 @@ namespace Commander.Core.Effects
         internal bool HasOwnTargets { get; set; }
 
         private bool IsSame(EffectContext now, int cardId) => now.State.GetCard(cardId).ZoneChangeCount == _zoneChanges[cardId];
+
+        /// <summary>The tokens that were meant when this was set up, and that are still there.</summary>
+        internal IEnumerable<CardInstance> FindTokens(EffectContext now) => Selected.Where(id => IsSame(now, id)).Select(now.State.GetCard).Where(c => c.IsToken);
 
         /// <summary>What is known already while the targets are chosen: "when you do, ... with mana value X or less, where X is the result".</summary>
         internal void RestoreAmounts(EffectContext now)
@@ -127,6 +131,12 @@ namespace Commander.Core.Effects
         public bool IsRepeated { get; set; }
         public bool IsOnlyThisTurn { get; set; }
         public bool IsUntilYourNextTurn { get; set; }
+
+        /// <summary>The same trigger with something else to do.</summary>
+        public SetUpTrigger With(Func<Effect, Effect> change) => new SetUpTrigger(_text, _when, change(_effect))
+        {
+            Cards = Cards, IsRepeated = IsRepeated, IsOnlyThisTurn = IsOnlyThisTurn, IsUntilYourNextTurn = IsUntilYourNextTurn
+        };
 
         protected override void Apply(EffectContext context)
         {

@@ -322,7 +322,7 @@ namespace Commander.Core.Cards
             if (!types.Contains("Land")) return;
             for (var i = 0; i < BasicLandTypes.Length; i++)
             {
-                if (types.Contains(BasicLandTypes[i])) _behavior.ManaOptions.Add(new ManaOption((ManaType)i));
+                if (types.Contains(BasicLandTypes[i])) _behavior.ManaOptions.Add(new ManaOption((ManaType)i) { IsOfLandType = true });
             }
         }
 

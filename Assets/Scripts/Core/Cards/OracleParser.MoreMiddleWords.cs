@@ -520,7 +520,7 @@ namespace Commander.Core.Cards
                 c.State.History.Count(e => e.Type == TriggerType.Mills && Equals(e.Moment, c.Trigger?.Moment) && e.Snapshot?.Looks.HasType("Land") != true))),
             new Reading<Amount>("the sacrificed (?:enchantment|land|token|vehicle|equipment)'s (?<stat>power|toughness|mana value)", (p, m) => p._scope.Sacrificed == null ? null
                 : m.Groups["stat"].Value == "power" ? Amount.PowerOf(p._scope.Sacrificed) : m.Groups["stat"].Value == "toughness" ? Amount.ToughnessOf(p._scope.Sacrificed) : Amount.ManaValueOf(p._scope.Sacrificed)),
-            new Reading<Amount>("the amount of damage dealt to (?:it|~) this turn", (p, m) => new Amount(m.Value, c => c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && e.Card == c.Source).Sum(e => e.Amount))),
+            new Reading<Amount>("the amount of damage dealt to (?:it|~) this turn", (p, m) => new Amount(m.Value, c => c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && e.Card == c.Source).Sum(e => e.Amount))),
             new Reading<Amount>("the (?:amount of )?damage dealt to (?<who>target opponent|that player) this turn", (p, m) =>
             {
                 var who = p.ParsePlayers(m.Groups["who"].Value);

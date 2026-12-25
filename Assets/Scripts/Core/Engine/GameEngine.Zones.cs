@@ -289,8 +289,11 @@ namespace Commander.Core.Engine
         /// Counters that a permanent enters with are put on it like any others, so effects may change their number. Its
         /// controller puts them there (122.6a), whoever's spell or turn it is.
         /// </summary>
-        private int CountOnEntering(CardInstance card, string type, int amount) =>
-            ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, type, new[] { card }, doneBy: card.ControllerId);
+        private int CountOnEntering(CardInstance card, string type, int amount, IReadOnlyCollection<CardInstance> together = null) =>
+            ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, type, WithItself(card, together), doneBy: card.ControllerId);
+
+        private static IReadOnlyCollection<CardInstance> WithItself(CardInstance card, IReadOnlyCollection<CardInstance> together) =>
+            together == null ? new[] { card } : together.Append(card).ToArray();
 
         private void RemoveFromZone(CardInstance card)
         {
@@ -544,12 +547,15 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
             card.ChosenPlayerId = chosenPlayerId;
             (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);
             if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
             // Only now does the card have the controller that other permanents look at.
-            card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
+            // Neither it nor what enters with it was there yet to have a say (614.12).
+            var newcomers = WithItself(card, entered);
+            card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card, newcomers).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card, newcomers).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
             card.GiftedPlayerId = spell?.GiftedPlayerId;
@@ -573,16 +579,16 @@ namespace Commander.Core.Engine
             // Animate Dead is attached to a card in a graveyard at first.
             if (attachTo != null && face.Behavior.Enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
             else if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
-            if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters), controllerId);
+            if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters, entered), controllerId);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
             {
-                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1), controllerId);
+                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1, entered), controllerId);
             }
-            if (changes?.CountersOfX != null && spell?.X > 0) ChangeCounters(card, changes.CountersOfX, CountOnEntering(card, changes.CountersOfX, spell.X), controllerId);
+            if (changes?.CountersOfX != null && spell?.X > 0) ChangeCounters(card, changes.CountersOfX, CountOnEntering(card, changes.CountersOfX, spell.X, entered), controllerId);
             foreach (var gift in (spell?.ManaGifts ?? Array.Empty<ManaGift>()).Where(g => g.Counter != null))
             {
                 var number = !gift.IsForEachCast ? 1 : player.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? tax / CommanderTaxStep : 0;
-                if (number > 0) ChangeCounters(card, gift.Counter, CountOnEntering(card, gift.Counter, number), controllerId);
+                if (number > 0) ChangeCounters(card, gift.Counter, CountOnEntering(card, gift.Counter, number, entered), controllerId);
             }
             if (spell?.ManaGifts.Any(g => g.GivesHaste) == true)
             {
@@ -590,14 +596,14 @@ namespace Commander.Core.Engine
                 ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, ends, controllerId));
             }
             foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
-            foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
+            foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count, entered), controllerId);
             AddCountersForEntering(card, entered);
             for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
             {
                 var ask = ChoiceRequest.YesOrNo(controllerId, $"{card.Name} has riot. How does it enter?", card.InstanceId, "With a +1/+1 counter", "With haste");
                 var canGetCounter = !CannotGetCounters(card, CounterType.PlusOnePlusOne);
                 if (canGetCounter) yield return ask;
-                if (canGetCounter && ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1), controllerId);
+                if (canGetCounter && ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1, entered), controllerId);
                 else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
             }
             if (face.Behavior.IsSacrificedAfterFlash && spell?.WasSorceryTime == false)
@@ -675,7 +681,7 @@ namespace Commander.Core.Engine
                 var context = new EffectContext(State, active.Source, active.ControllerId);
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
                 var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
-                if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, count, active.Ability.Replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
+                if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, CountOnEntering(card, active.Ability.Replacement.CounterType, count, together), card.ControllerId);
                 // "... and as a Mutant in addition to its other types."
                 if (active.Ability.Replacement.AddsTypes is IReadOnlyList<string> types)
                 {
@@ -684,7 +690,7 @@ namespace Commander.Core.Engine
             }
             foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null && r.AmountFor == null).ToList())
             {
-                ChangeCounters(card, replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, replacement.Plus, replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
+                ChangeCounters(card, replacement.CounterType, CountOnEntering(card, replacement.CounterType, replacement.Plus, together), card.ControllerId);
             }
         }
 

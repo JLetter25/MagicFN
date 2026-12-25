@@ -174,7 +174,7 @@ namespace Commander.Core.State
         public int? PlayerId { get; internal set; }
         public int Amount { get; internal set; }
 
-        /// <summary>For damage: true for all that the source dealt at that moment, false for the part of one player or permanent.</summary>
+        /// <summary>For damage: true for all that the source dealt, or the permanent was dealt, at that moment, and false for the part of one target or source.</summary>
         internal bool IsAllDamage { get; set; }
 
         /// <summary>For permanents that leave the battlefield: whether they died.</summary>

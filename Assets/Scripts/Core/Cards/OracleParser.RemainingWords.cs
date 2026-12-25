@@ -151,6 +151,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseRemainingCondition(string text)
         {
+            if (ParseSceneCondition(text) is Condition scene) return scene;
             if (Regex.IsMatch(text, "^it's the first end step of the turn$", Options)) return new Condition(text, c => c.State.History.Count(e => e.Type == TriggerType.EndStep) <= 1);
             if (Regex.IsMatch(text, "^an opponent controls more lands than you$", Options))
             {

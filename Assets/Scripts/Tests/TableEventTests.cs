@@ -239,8 +239,8 @@ namespace Commander.Tests
             Assert.That(motion.DrawOrder.Any(c => c.IsLeaving), Is.False);
             for (var i = 0; i < layout.Cards.Count; i++)
             {
-                var (now, place) = (motion.Cards[i].Now, layout.Cards[i]);
-                if (System.Math.Abs(now.X - place.X) + System.Math.Abs(now.Z - place.Z) + System.Math.Abs(now.Scale - place.Scale) > 0.02f) Assert.Fail($"{place.Card.Name} has not arrived.");
+                var (now, place, pose) = (motion.Cards[i].Now, layout.Cards[i], layout.Cards[i].Pose);
+                if (System.Math.Abs(now.X - pose.X) + System.Math.Abs(now.Z - pose.Z) + System.Math.Abs(now.Scale - pose.Scale) + System.Math.Abs(now.Turn - pose.Turn) > 0.02f) Assert.Fail($"{place.Card.Name} has not arrived.");
             }
         }
     }

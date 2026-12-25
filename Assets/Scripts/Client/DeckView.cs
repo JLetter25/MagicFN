@@ -19,6 +19,10 @@ namespace Commander.Client
 
         private readonly List<Row> _rows = new List<Row>();
         private readonly Label _deckName;
+        private readonly VisualElement _header;
+        private readonly VisualElement _art;
+        private readonly Label _artist;
+        private readonly ManaCostView _colors;
         private readonly Label _commanders;
         private readonly Label _counts;
         private readonly Label _verdict;
@@ -26,6 +30,7 @@ namespace Commander.Client
         private readonly ScrollView _issues;
         private readonly ListView _cardList;
         private readonly CardPreview _preview;
+        private readonly CardArt _pictures;
 
         private readonly struct Row
         {
@@ -47,11 +52,21 @@ namespace Commander.Client
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
             AddToClassList("columns");
             var deckColumn = this.Add(new VisualElement(), "deck-column");
-            _deckName = deckColumn.Add(new Label(), "deck-name");
-            _commanders = deckColumn.Add(new Label(), "deck-detail");
-            _counts = deckColumn.Add(new Label(), "deck-detail");
-            _coverage = deckColumn.Add(new Label { name = "coverage" }, "deck-detail");
-            _verdict = deckColumn.Add(new Label { name = "verdict" }, "verdict");
+            _pictures = new CardArt(scryfall);
+            _header = deckColumn.Add(new VisualElement(), "deck-header");
+            var picture = _header.Add(new VisualElement(), "deck-picture");
+            _art = picture.Add(new VisualElement { name = "deck-art" }, "art");
+            _art.AddToClassList("deck-art");
+            _artist = picture.Add(new Label(), "art-credit");
+            var facts = _header.Add(new VisualElement(), "deck-facts");
+            var title = facts.Add(new VisualElement(), "deck-title");
+            _deckName = title.Add(new Label(), "deck-name");
+            _colors = title.Add(new ManaCostView(), "deck-colors");
+            _commanders = facts.Add(new Label(), "deck-detail");
+            var chips = facts.Add(new VisualElement(), "deck-chips");
+            _verdict = chips.Add(new Label { name = "verdict" }, "chip");
+            _coverage = chips.Add(new Label { name = "coverage" }, "chip");
+            _counts = chips.Add(new Label(), "chip");
             _issues = deckColumn.Add(new ScrollView(), "issues");
             _cardList = deckColumn.Add(new ListView(_rows, 28, MakeRow, BindRow)
             {
@@ -82,15 +97,23 @@ namespace Commander.Client
             _verdict.RemoveFromClassList("verdict--pass");
             _verdict.RemoveFromClassList("verdict--fail");
             _preview.ShowNothing();
+            _header.style.visibility = Visibility.Hidden;
+            _pictures.Show(_art, null);
+            _artist.text = "";
+            _colors.Show("");
         }
 
         /// <summary>Shows the deck with its commander selected.</summary>
         public void Show(DeckList deck, CardResolveResult result)
         {
             ShowNothing();
+            _header.style.visibility = Visibility.Visible;
             _deckName.text = deck.Name;
-            _commanders.text = "Commander: " +
-                (deck.Commanders.Count == 0 ? "none" : string.Join(" + ", deck.Commanders.Select(c => c.Name)));
+            _commanders.text = deck.Commanders.Count == 0 ? "No commander" : string.Join(" + ", deck.Commanders.Select(c => c.Name));
+            var commanders = deck.Commanders.Select(c => result.Cards.TryGetValue(c.LookupKey, out var card) ? card : null).Where(c => c != null).ToList();
+            _pictures.Show(_art, commanders.FirstOrDefault());
+            _artist.text = GetCredit(commanders.FirstOrDefault());
+            _colors.Show(GetColors(commanders));
 
             var excluded = deck.Excluded.GroupBy(x => x.Reason)
                 .Select(g => $"{g.Sum(x => x.Entry.Quantity)} {g.Key}").ToList();
@@ -98,7 +121,10 @@ namespace Commander.Client
                 (excluded.Count == 0 ? "" : $"  (left out: {string.Join(", ", excluded)})");
 
             var coverage = DeckCoverageReport.Create(deck, result.Cards);
-            _coverage.text = $"In the game: {coverage.Full} cards work fully, {coverage.Partial} partly, {coverage.Unimplemented} not yet";
+            var isComplete = coverage.Partial + coverage.Unimplemented == 0;
+            _coverage.text = isComplete ? "Every card works" : $"{coverage.Full} cards work fully, {coverage.Partial} partly, {coverage.Unimplemented} not yet";
+            _coverage.EnableInClassList("verdict--pass", isComplete);
+            _coverage.EnableInClassList("verdict--warning", !isComplete);
 
             var report = CommanderValidator.Validate(deck, result.Cards);
             var errors = report.Errors.Count();
@@ -116,7 +142,21 @@ namespace Commander.Client
             if (_rows.Count > 0) _cardList.SetSelection(0);
         }
 
-        public void Dispose() => _preview.Dispose();
+        public void Dispose()
+        {
+            _preview.Dispose();
+            _pictures.Dispose();
+        }
+
+        /// <summary>The artist, for a place that shows the art without its frame.</summary>
+        public static string GetCredit(CardDefinition card) => string.IsNullOrEmpty(card?.Artist) || card.GetImageUris()?.ArtCrop == null ? "" : "Art: " + card.Artist;
+
+        /// <summary>The colors of a deck with these commanders, as mana symbols.</summary>
+        public static string GetColors(IReadOnlyCollection<CardDefinition> commanders)
+        {
+            var colors = "WUBRG".Where(color => commanders.Any(c => c.ColorIdentity.Contains(color.ToString()))).Select(color => $"{{{color}}}").ToList();
+            return colors.Count > 0 || commanders.Count == 0 ? string.Concat(colors) : "{C}";
+        }
 
         private static IEnumerable<Row> ToRows(IEnumerable<CardEntry> entries, CardResolveResult result, bool isCommander) =>
             entries.Select(e => new Row(e, result.Cards.TryGetValue(e.LookupKey, out var card) ? card : null, isCommander));

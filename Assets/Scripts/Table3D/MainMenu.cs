@@ -37,7 +37,12 @@ namespace Commander.Table3D
         private bool _isSureToLeave;
         private string _shownSetup;
 
-        private readonly Texture2D _background;
+        private readonly CardArt _art;
+
+        /// <summary>The commanders of all decks in the menu that have been looked up, by <see cref="CardEntry.LookupKey"/>.</summary>
+        private readonly Dictionary<string, CardDefinition> _commanders = new Dictionary<string, CardDefinition>();
+        private Texture2D _background;
+        private string _backgroundColors;
         private readonly ScrollView _savedDecks;
         private readonly TextField _deckField;
         private readonly Button _addButton;
@@ -63,23 +68,24 @@ namespace Commander.Table3D
         /// <param name="services">For the decks and their cards.</param>
         /// <param name="setup">What has been chosen so far. It stays when the table is shown.</param>
         /// <param name="online">The friends who play along.</param>
+        /// <param name="art">For the pictures of the commanders.</param>
         /// <param name="onStart">Gets the cards for the bots' practice decks, and something to know about the game or nothing.</param>
         /// <param name="canContinue">Tells whether a game is waiting at the table.</param>
         /// <param name="onContinue">Goes back to that game.</param>
         /// <param name="onSettings">Opens the settings.</param>
         /// <param name="onOnline">Opens the window for hosting and joining.</param>
-        public MainMenu(DeckServices services, GameSetup setup, OnlinePlay online, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
+        public MainMenu(DeckServices services, GameSetup setup, OnlinePlay online, CardArt art, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
             Func<bool> canContinue, Action onContinue, Action onSettings, Action onOnline)
         {
             _services = services;
             _setup = setup;
             _online = online;
+            _art = art;
             _onStart = onStart;
             _canContinue = canContinue;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
             AddToClassList("menu");
-            _background = Backdrop.Create();
-            style.backgroundImage = new StyleBackground(_background);
+            ShowBackground(null);
 
             var top = this.Add(new VisualElement(), "menu-top");
             top.Add(new Label("MagicFN"), "title");
@@ -154,6 +160,7 @@ namespace Commander.Table3D
             _startButton.AddToClassList("menu-start");
             _hint = this.Add(new Label { name = "menu-hint" }, "note");
             _hint.AddToClassList("menu-hint");
+            this.Add(new Label("An unofficial fan project. Card images and art are © Wizards of the Coast and come from Scryfall."), "menu-credit");
 
             ShowSetup();
             ShowSavedDecks(openFirst: true);
@@ -188,12 +195,14 @@ namespace Commander.Table3D
                 var decks = await Task.Run(importer.GetSavedDecks, token);
                 if (token.IsCancellationRequested) return;
 
+                foreach (var art in _savedDecks.Query(className: "saved-deck-art").ToList()) _art.Forget(art);
                 _savedDecks.Clear();
                 if (decks.Count == 0) _savedDecks.Add(new Label("None yet. Add your first deck below, or try a ready-made one."), "note");
                 foreach (var deck in decks) _savedDecks.Add(CreateDeckButton(deck));
                 var readyMade = PracticeDecks.CreateAll();
                 _savedDecks.Add(new Label("Ready-made decks"), "heading").AddToClassList("menu-ready-made");
                 foreach (var deck in readyMade) _savedDecks.Add(CreateDeckButton(deck));
+                ShowCommanders(decks.Concat(readyMade));
                 if (openFirst && _openDeckId == null) OpenSavedDeck((decks.Count > 0 ? decks : readyMade)[0].SourceId);
                 ShowOpenDeck();
             }
@@ -213,10 +222,70 @@ namespace Commander.Table3D
             var button = new Button(() => OpenSavedDeck(deck.SourceId)) { userData = deck.SourceId };
             button.AddToClassList("choice");
             button.AddToClassList("saved-deck");
-            button.Add(new Label(deck.Name), "saved-deck-name");
+            button.Add(new VisualElement(), "art").AddToClassList("saved-deck-art");
+            var text = button.Add(new VisualElement(), "saved-deck-text");
+            text.Add(new Label(deck.Name), "saved-deck-name");
             var commanders = deck.Commanders.Count == 0 ? "No commander" : string.Join(" + ", deck.Commanders.Select(c => c.Name));
-            button.Add(new Label($"{commanders}\n{deck.TotalCards} cards{(deck.SavedAt == null ? "" : $", saved on {deck.SavedAt:d}")}"), "saved-deck-details");
+            text.Add(new Label(commanders), "saved-deck-details");
+            var bottom = text.Add(new VisualElement(), "saved-deck-bottom");
+            bottom.Add(new ManaCostView(), "saved-deck-colors");
+            bottom.Add(new Label(), "saved-deck-credit");
+            button.tooltip = $"{deck.TotalCards} cards{(deck.SavedAt == null ? "" : $", saved on {deck.SavedAt:d}")}";
             return button;
+        }
+
+        /// <summary>
+        /// Looks up all commanders at once and then shows their art and colors. The menu can be used without them, so nothing
+        /// is said when that fails.
+        /// </summary>
+        private async void ShowCommanders(IEnumerable<DeckList> decks)
+        {
+            var token = _closing.Token;
+            var list = decks.ToList();
+            try
+            {
+                var missing = list.SelectMany(d => d.Commanders).Where(c => !_commanders.ContainsKey(c.LookupKey)).ToList();
+                if (missing.Count > 0)
+                {
+                    foreach (var card in (await _services.Scryfall.ResolveAsync(missing, null, token)).Cards) _commanders[card.Key] = card.Value;
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (ServiceException)
+            {
+                // No connection.
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            if (token.IsCancellationRequested) return;
+            foreach (var button in _savedDecks.Children().OfType<Button>())
+            {
+                var cards = FindCommanders(list.FirstOrDefault(d => Equals(d.SourceId, button.userData)));
+                _art.Show(button.Q(className: "saved-deck-art"), cards.FirstOrDefault());
+                button.Q<ManaCostView>().Show(DeckView.GetColors(cards));
+                button.Q<Label>(className: "saved-deck-credit").text = DeckView.GetCredit(cards.FirstOrDefault());
+            }
+            _shownSetup = null; // The pictures of the players are here now, too.
+            ShowSetup();
+        }
+
+        private IReadOnlyList<CardDefinition> FindCommanders(DeckList deck) => deck == null ? new List<CardDefinition>()
+            : deck.Commanders.Select(c => _commanders.TryGetValue(c.LookupKey, out var card) ? card : null).Where(c => c != null).ToList();
+
+        /// <summary>The colors of the open deck light the menu.</summary>
+        private void ShowBackground(IReadOnlyList<string> colors)
+        {
+            var key = Backdrop.GetKey(colors);
+            if (key == _backgroundColors) return;
+            _backgroundColors = key;
+            if (_background != null) UnityEngine.Object.Destroy(_background);
+            _background = Backdrop.Create(colors);
+            style.backgroundImage = new StyleBackground(_background);
         }
 
         private void ShowOpenDeck()
@@ -269,6 +338,8 @@ namespace Commander.Table3D
                 _deckView.Show(list, cards);
                 _openDeck = new LoadedDeck(list, cards.Cards);
                 _openDeckId = list.SourceId;
+                foreach (var commander in list.Commanders.Where(c => cards.Cards.ContainsKey(c.LookupKey))) _commanders[commander.LookupKey] = cards.Cards[commander.LookupKey];
+                ShowBackground(FindCommanders(list).SelectMany(c => c.ColorIdentity).Distinct().ToList());
                 SetStatus(isDownload && list.SavedAt == null ? $"Saved: {list.Name}" : "");
                 if (isDownload)
                 {
@@ -314,6 +385,9 @@ namespace Commander.Table3D
         }
 
         // ---------------------------------------------------------------- Who plays what
+
+        /// <summary>Another game with the same decks.</summary>
+        public void PlayAgain() => StartGame();
 
         private void ChooseDeck()
         {
@@ -394,6 +468,7 @@ namespace Commander.Table3D
                 : _online.IsGuest ? "" : $"{choosing}|{_online.IsHost}|{string.Join("|", Enumerable.Range(0, _setup.PlayerCount).Select(p => $"{_setup.NameOf(p)}/{_setup.GetDeckName(p)}/{_setup.HasDeck(p)}/{_setup.IsBot(p)}"))}";
             if (shown == _shownSetup) return;
             _shownSetup = shown;
+            foreach (var picture in _seats.Query<Label>(className: "player-picture").ToList()) _art.Forget(picture);
             _seats.Clear();
             if (lobby != null)
             {
@@ -409,8 +484,10 @@ namespace Commander.Table3D
                 var player = i;
                 if (_setup.FindGuest(player) is GameSetup.Guest guest)
                 {
-                    AddOtherSeat(player, guest.Name, guest.Deck?.Name ?? "Choosing a deck...")
-                        .Add(new Button(() => _online.Remove(guest)) { text = "Remove", name = "remove-" + (player + 1) }, "quiet-button").AddToClassList("danger");
+                    var place = AddOtherSeat(player, guest.Name, guest.Deck?.Name ?? "Choosing a deck...");
+                    var card = guest.Deck?.Commanders.Select(c => guest.Cards != null && guest.Cards.TryGetValue(c.LookupKey, out var found) ? found : null).FirstOrDefault(c => c != null);
+                    _art.Show(place.Q<Label>(className: "player-picture"), card);
+                    place.Add(new Button(() => _online.Remove(guest)) { text = "Remove", name = "remove-" + (player + 1) }, "quiet-button").AddToClassList("danger");
                     continue;
                 }
                 var seat = _seats.Add(new Button(() =>
@@ -420,7 +497,9 @@ namespace Commander.Table3D
                 }) { name = "seat-" + (player + 1) }, "choice");
                 seat.AddToClassList("menu-seat");
                 seat.EnableInClassList("choice--on", player == choosing);
-                seat.Add(new Label(player == TableGame.You ? "Y" : "B" + player), "player-picture").AddToClassList("player-color-" + player);
+                var picture = seat.Add(new Label(player == TableGame.You ? "Y" : "B" + player), "player-picture");
+                picture.AddToClassList("player-color-" + player);
+                _art.Show(picture, FindCommanders(_setup.FindDeck(player)).FirstOrDefault());
                 var text = seat.Add(new VisualElement(), "seat-text");
                 text.Add(new Label(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player) + (_setup.HasDeck(player) ? "" : ", practice deck")), "menu-seat-name");
                 text.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");

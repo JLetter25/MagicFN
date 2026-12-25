@@ -39,6 +39,7 @@ namespace Commander.Services
                 Toughness = Text(RootOrFront("toughness")),
                 Loyalty = Text(RootOrFront("loyalty")),
                 Defense = Text(RootOrFront("defense")),
+                Artist = Text(RootOrFront("artist")) ?? "",
                 Legalities = ParseLegalities(json["legalities"] as JObject),
                 ImageUris = ParseImages(json["image_uris"] as JObject),
                 CardFaces = faceObjects.Select(ParseFace).ToArray()

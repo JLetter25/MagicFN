@@ -22,13 +22,18 @@
     flex-grow: 1;
     margin: 8px 0 0 12px;
     padding: 0;
-    font-size: 19px;
+    font-size: 21px;
+    -unity-font-definition: resource("Fonts/Titling-Regular");
     color: var(--accent);
 }
 
 #quit,
 .menu-top > .primary-button {
     margin-left: 10px;
+}
+
+.menu-top > .title {
+    font-size: 44px;
 }
 
 .menu-middle {
@@ -41,7 +46,7 @@
 
 .menu-decks {
     flex-shrink: 0;
-    width: 360px;
+    width: 380px;
     margin-right: 14px;
 }
 
@@ -70,21 +75,75 @@
 }
 
 .saved-deck {
-    align-items: stretch;
-    margin: 0 4px 8px 0;
-    padding: 10px 14px;
+    flex-direction: row;
+    align-items: center;
+    margin: 0 6px 8px 2px;
+    padding: 7px 12px 7px 7px;
+    border-radius: 12px;
+}
+
+.saved-deck-art {
+    width: 88px;
+    height: 64px;
+    margin-right: 13px;
+}
+
+.saved-deck-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.saved-deck-bottom {
+    flex-direction: row;
+    align-items: center;
+    height: 18px;
+    margin-top: 3px;
+}
+
+.saved-deck-colors {
+    margin-right: 7px;
+}
+
+.saved-deck-colors > .mana {
+    width: 15px;
+    height: 15px;
+    margin: 0 3px 0 0;
+    border-radius: 8px;
+    font-size: 10px;
+}
+
+.saved-deck-credit {
+    flex-shrink: 1;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--muted);
 }
 
 .saved-deck-name {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: upper-left;
     font-size: 17px;
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
-    white-space: normal;
 }
 
-.saved-deck > .saved-deck-details {
-    margin-top: 2px;
+.saved-deck-details {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: upper-left;
     font-size: 13px;
-    white-space: normal;
     color: var(--muted);
 }
 
@@ -156,7 +215,10 @@
 }
 
 .menu-seat > .player-picture {
-    margin-right: 10px;
+    width: 44px;
+    height: 44px;
+    margin-right: 12px;
+    border-radius: 22px;
     -unity-text-align: middle-center;
 }
 
@@ -185,6 +247,17 @@
 .menu-hint {
     flex-shrink: 0;
     margin: 10px 0 0 4px;
+    padding-right: 560px;
+}
+
+.menu-credit {
+    position: absolute;
+    right: 30px;
+    bottom: 14px;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    color: rgba(160, 170, 200, 0.65);
 }
 
 .menu-play-online {
@@ -225,9 +298,9 @@
 /* A seat that belongs to somebody else, so it cannot be selected. */
 .menu-seat--guest {
     border-width: 2px;
-    border-color: rgba(0, 0, 0, 0);
+    border-color: rgba(150, 170, 230, 0.10);
     border-radius: 10px;
-    background-color: var(--raised);
+    background-color: rgba(58, 68, 104, 0.40);
 }
 
 .menu-seat > .seat-text {

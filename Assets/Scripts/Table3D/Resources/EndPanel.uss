@@ -1,0 +1,116 @@
+/* The end of a game. Colors and buttons come from Look.uss, and the pictures of the players from GameTable.uss. */
+
+.end {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    background-image: radial-gradient(ellipse farthest-side at center, rgba(5, 7, 14, 0.96), rgba(5, 7, 14, 0.90) 55%, rgba(5, 7, 14, 0.66));
+    backdrop-filter: blur(6px);
+    transition-property: opacity;
+    transition-duration: 0.5s;
+}
+
+.end--shown {
+    opacity: 1;
+}
+
+.end-window {
+    align-items: center;
+}
+
+.end-title {
+    margin: 0;
+    padding: 0;
+    font-size: 128px;
+    letter-spacing: 6px;
+    -unity-font-definition: resource("Fonts/Titling-Regular");
+    color: var(--text);
+}
+
+.end-title--won {
+    color: rgb(255, 206, 122);
+    text-shadow: 0 0 40px rgba(255, 170, 60, 0.7);
+}
+
+.end-title--lost {
+    color: rgb(214, 128, 128);
+}
+
+.end-text {
+    margin: 0 0 34px 0;
+    padding: 0;
+    font-size: 22px;
+    color: var(--muted);
+}
+
+.end-players {
+    flex-direction: row;
+    justify-content: center;
+    margin-bottom: 40px;
+}
+
+.end-player {
+    align-items: center;
+    width: 190px;
+    margin: 0 9px;
+    padding: 22px 12px 16px 12px;
+    border-width: 1px;
+    border-radius: 18px;
+    border-color: rgba(140, 160, 220, 0.16);
+    background-color: rgba(60, 72, 110, 0.20);
+}
+
+.end-player--winner {
+    border-color: var(--accent);
+    background-color: rgba(120, 88, 44, 0.32);
+    box-shadow: 0 0 30px rgba(255, 170, 60, 0.30);
+}
+
+.end-player > .player-picture {
+    width: 104px;
+    height: 104px;
+    margin: 0 0 14px 0;
+    border-width: 3px;
+    border-radius: 52px;
+    font-size: 38px;
+}
+
+.end-player > .player-picture.has-art {
+    font-size: 0;
+}
+
+.end-name {
+    margin: 0;
+    padding: 0;
+    font-size: 19px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.end-result {
+    margin: 2px 0 4px 0;
+    padding: 0;
+    color: var(--muted);
+}
+
+.end-player--winner > .end-result {
+    color: var(--accent);
+}
+
+.end-buttons {
+    flex-direction: row;
+}
+
+.end-buttons > .plain-button,
+.end-buttons > .primary-button {
+    height: 52px;
+    min-width: 180px;
+    margin: 0 7px;
+    padding: 0 24px;
+    border-radius: 14px;
+    font-size: 19px;
+}

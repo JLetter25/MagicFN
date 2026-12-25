@@ -11,7 +11,7 @@ namespace Commander.Table3D
         internal MovingCard(TableCard card, CardPose to, float width)
         {
             Card = card;
-            To = Now = From = to;
+            To = Now = From = Shown = to;
             VisibleWidth = width;
         }
 
@@ -19,6 +19,12 @@ namespace Commander.Table3D
 
         /// <summary>Where and how it lies now.</summary>
         public CardPose Now { get; internal set; }
+
+        /// <summary>The same with a card of your hand raised while it is pointed at. Only the drawing of the card follows this.</summary>
+        public CardPose Shown { get; internal set; }
+
+        /// <summary>From 0 in its place to 1 when it is raised.</summary>
+        public float Raised { get; internal set; }
 
         /// <summary>Like <see cref="CardPlacement.VisibleWidth"/> when it has arrived.</summary>
         public float VisibleWidth { get; }
@@ -116,6 +122,11 @@ namespace Commander.Table3D
         /// <summary>The size of a card that comes from or goes to a player's label.</summary>
         private const float SmallScale = 0.5f;
 
+        /// <summary>How long a card of your hand takes to come up, and how much larger it is then.</summary>
+        private const float RaiseTime = 0.1f;
+        private const float RaisedScale = 1.3f;
+
+        private int? _raised;
         private List<MovingCard> _cards = new List<MovingCard>();
         private readonly List<TableFlash> _flashes = new List<TableFlash>();
         private TableLayout _layout;
@@ -139,6 +150,9 @@ namespace Commander.Table3D
         /// <summary>True until the damage of the last events is dealt. Until then nobody should see what comes of it.</summary>
         public bool IsBeforeHit => _time < _hitTime;
 
+        /// <summary>Raises the card of your hand that is pointed at, so that all of it can be seen, or none.</summary>
+        public void Raise(TableCard card) => _raised = card != null && card.Zone == ZoneType.Hand && card.IsFaceUp ? card.CardIds[0] : (int?)null;
+
         /// <summary>Forgets where the cards were, for a new game.</summary>
         public void Reset()
         {
@@ -146,6 +160,7 @@ namespace Commander.Table3D
             _flashes.Clear();
             DrawOrder = Array.Empty<MovingCard>();
             _layout = null;
+            _raised = null;
             _time = _busyTime = _hitTime = 0;
         }
 
@@ -154,7 +169,7 @@ namespace Commander.Table3D
         /// <param name="isSameView">False when the table is looked at in another way, because then nothing has really moved.</param>
         public void Show(TableLayout layout, IReadOnlyList<TableEvent> events, bool isSameView = true)
         {
-            var next = layout.Cards.Select(p => new MovingCard(p.Card, new CardPose(p.X, p.Z, p.Scale, p.Card.IsTapped ? 1 : 0), p.VisibleWidth)).ToList();
+            var next = layout.Cards.Select(p => new MovingCard(p.Card, p.Pose, p.VisibleWidth)).ToList();
             var leaving = new List<MovingCard>();
             if (Speed > 0 && _layout != null && isSameView)
             {
@@ -168,6 +183,10 @@ namespace Commander.Table3D
                 _flashes.Clear();
                 _busyTime = _hitTime = _time;
             }
+            foreach (var card in next.Where(c => c.Card.Zone == ZoneType.Hand && c.Card.IsFaceUp))
+            {
+                card.Raised = _cards.FirstOrDefault(c => c.Raised > 0 && c.Card.Zone == ZoneType.Hand && c.Card.CardIds[0] == card.Card.CardIds[0])?.Raised ?? 0;
+            }
             _layout = layout;
             _cards = next;
             DrawOrder = leaving.Where(c => !c.IsFlying).Concat(next.Where(c => !c.IsFlying)).Concat(next.Concat(leaving).Where(c => c.IsFlying)).ToList();
@@ -177,12 +196,42 @@ namespace Commander.Table3D
         /// <returns>False when nothing moves.</returns>
         public bool Tick(float seconds)
         {
-            if (!IsBusy && _flashes.Count == 0) return false;
+            var isRaising = TickRaised(seconds);
+            if (!IsBusy && _flashes.Count == 0)
+            {
+                if (isRaising) Place();
+                return isRaising;
+            }
             _time += seconds * Speed;
             Place();
             _flashes.RemoveAll(f => _time > f.Start + f.Time);
             if (!IsBusy && DrawOrder.Any(c => c.IsLeaving)) DrawOrder = DrawOrder.Where(c => !c.IsLeaving).ToList();
             return true;
+        }
+
+        private bool TickRaised(float seconds)
+        {
+            var isChanged = false;
+            foreach (var card in _cards)
+            {
+                var goal = card.Card.IsFaceUp && card.Card.CardIds[0] == _raised ? 1 : 0;
+                if (card.Raised == goal) continue;
+                var step = Speed <= 0 ? 1 : seconds / RaiseTime;
+                card.Raised = goal > card.Raised ? Math.Min(1, card.Raised + step) : Math.Max(0, card.Raised - step);
+                isChanged = true;
+            }
+            return isChanged;
+        }
+
+        /// <summary>Its lower edge stays where it is, so that the mouse does not lose it, and all of it stays on the table.</summary>
+        private CardPose GetRaised(MovingCard card)
+        {
+            if (card.Raised <= 0 || _layout == null) return card.Now;
+            var now = card.Now;
+            var scale = now.Scale * RaisedScale;
+            var room = Math.Max(0, _layout.Width / 2 - TableLayout.CardWidth * scale / 2);
+            var x = Math.Max(-room, Math.Min(room, now.X));
+            return CardPose.Between(now, new CardPose(x, now.Z + TableLayout.CardDepth * (scale - now.Scale) / 2, scale, 0), card.Raised);
         }
 
         private static float FindEnd(MovingCard card) => Math.Max(card.Hits == null ? 0 : card.HitStart + LungeTime,
@@ -204,6 +253,7 @@ namespace Commander.Table3D
                     pose = new CardPose(pose.X + (target.X - pose.X) * way, pose.Z + (target.Z - pose.Z) * way, pose.Scale, pose.Turn);
                 }
                 card.Now = pose;
+                card.Shown = GetRaised(card);
             }
             foreach (var flash in _flashes)
             {

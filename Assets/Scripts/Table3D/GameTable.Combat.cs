@@ -105,9 +105,18 @@ namespace Commander.Table3D
                 if (!(FindArrowEnd(arrow, from) is Vector2 end) || float.IsNaN(end.x)) continue;
                 var color = arrow.Kind == TableArrowKind.Attack ? AttackColor : arrow.Kind == TableArrowKind.Block ? BlockColor : TargetColor;
                 if (arrow.IsPlanned) color.a = PlannedStrength;
-                shown.Add(new ArrowLayer.Arrow(from.center, end, color));
+                shown.Add(new ArrowLayer.Arrow(FindArrowStart(from, end), end, color));
             }
             _arrowLayer.Show(shown);
+        }
+
+        /// <summary>On the edge of the card, so that the arrow does not cover the card itself.</summary>
+        private static Vector2 FindArrowStart(Rect from, Vector2 end)
+        {
+            var way = end - from.center;
+            if (way == Vector2.zero || from.Contains(end)) return from.center;
+            var part = Mathf.Min(Mathf.Abs(way.x) < 0.01f ? 1 : from.width / 2 / Mathf.Abs(way.x), Mathf.Abs(way.y) < 0.01f ? 1 : from.height / 2 / Mathf.Abs(way.y));
+            return from.center + way * Mathf.Min(1, part);
         }
 
         private Vector2? FindArrowEnd(TableArrow arrow, Rect from)

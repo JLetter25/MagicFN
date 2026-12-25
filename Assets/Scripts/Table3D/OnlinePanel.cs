@@ -40,11 +40,11 @@ namespace Commander.Table3D
             _online = online;
             _getResponseSeconds = getResponseSeconds;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
-            AddToClassList("online");
+            AddToClassList("window-back");
             name = "online";
 
             var window = this.Add(new VisualElement(), "online-window");
-            window.AddToClassList("panel");
+            window.AddToClassList("window");
             var top = window.Add(new VisualElement(), "online-top");
             top.Add(new Label("Play Online"), "title");
             top.Add(new Button(Close) { text = "Close", name = "close-online" }, "plain-button");

@@ -1,19 +1,7 @@
 /* The window for playing with friends. Colors, buttons and fields come from Look.uss. */
 
-.online {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    align-items: center;
-    justify-content: center;
-    background-color: rgba(5, 8, 15, 0.7);
-}
-
 .online-window {
-    width: 640px;
-    padding: 24px;
+    width: 660px;
 }
 
 .online-top {

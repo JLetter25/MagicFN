@@ -94,6 +94,7 @@ namespace Commander.Table3D
         private sealed class CardLabel
         {
             public VisualElement Root;
+            public VisualElement Face;
             public VisualElement Glow;
             public VisualElement Text;
             public Label Name;
@@ -214,6 +215,7 @@ namespace Commander.Table3D
         {
             var now = Time.unscaledTime;
             var last = _shownLife.TryGetValue(seat.PlayerId, out var shown) ? shown : (seat.Life, 0, 0);
+            var oldLife = last.Life;
             if (last.Life != seat.Life)
             {
                 var change = seat.Life - last.Life + (now < last.Until ? last.Change : 0);
@@ -223,12 +225,14 @@ namespace Commander.Table3D
             label.Life.text = seat.HasLost ? "out" : seat.Life.ToString();
             label.LifeChange.text = last.Change > 0 ? "+" + last.Change : last.Change.ToString();
             label.LifeChange.EnableInClassList("seat-life-change--loss", last.Change < 0);
+            if (seat.Life < oldLife) ShowHit(label);
         }
 
         private void ShowPicture(Label label, int playerId)
         {
             var picture = playerId < playerPictures.Length ? playerPictures[playerId] : null;
-            label.style.backgroundImage = picture == null ? new StyleBackground(StyleKeyword.Null) : new StyleBackground(picture);
+            if (picture != null) label.style.backgroundImage = new StyleBackground(picture);
+            else _art.Show(label, _commanders.TryGetValue(playerId, out var commander) ? commander : null);
             // Bots differ by their number, and not by their first letter.
             var name = NameOf(playerId);
             label.text = picture != null ? "" : GameSetup.GetInitials(name);
@@ -321,10 +325,14 @@ namespace Commander.Table3D
             for (var i = 0; i < _layout.Cards.Count && i < _cardLabels.Count; i++)
             {
                 var place = _layout.Cards[i];
-                var bounds = GetBounds(place, _motion.Cards[i].Now);
+                var moving = _motion.Cards[i];
+                SetBounds(_cardLabels[i].Root, GetBounds(place, moving.Now));
+                // The mouse finds a raised card in its old place, so that it does not lose the cards next to it.
+                var isRaised = moving.Raised > 0;
+                var bounds = isRaised ? GetBounds(place.X, place.Card.IsTapped, moving.Shown) : GetBounds(place, moving.Now);
                 var (width, height) = (bounds.width, bounds.height);
-                SetBounds(_cardLabels[i].Root, bounds);
                 if (float.IsNaN(height)) continue;
+                PlaceFace(_cardLabels[i], bounds, isRaised, isRaised ? moving.Shown : moving.Now, GetBounds(place.X, place.Card.IsTapped, moving.Now).width);
                 // The lower edge of a tapped card is on the left.
                 var isTapped = place.Card.IsTapped;
                 _cardLabels[i].Text.style.left = isTapped ? height * TableLayout.CardDepth / TableLayout.CardWidth * CreditLines : 0;
@@ -364,6 +372,29 @@ namespace Commander.Table3D
             return new Rect(topLeft, ToTableArea(left + place.VisibleWidth * size, pose.Z - place.Depth * size / 2) - topLeft);
         }
 
+        /// <summary>Where all of the card is, also what lies under the next one.</summary>
+        private Rect GetBounds(float _, bool isTapped, CardPose pose)
+        {
+            var half = new Vector2(isTapped ? TableLayout.CardDepth : TableLayout.CardWidth, isTapped ? TableLayout.CardWidth : TableLayout.CardDepth) * pose.Scale / 2;
+            var topLeft = ToTableArea(pose.X - half.x, pose.Z + half.y);
+            return new Rect(topLeft, ToTableArea(pose.X + half.x, pose.Z - half.y) - topLeft);
+        }
+
+        /// <summary>The glow and the text go with the card when it is raised, and lean with it in the hand.</summary>
+        private static void PlaceFace(CardLabel label, Rect bounds, bool isRaised, CardPose pose, float fullWidth)
+        {
+            label.Root.EnableInClassList("table-card--raised", isRaised);
+            var root = label.Root;
+            label.Face.style.left = bounds.x - root.style.left.value.value;
+            label.Face.style.top = bounds.y - root.style.top.value.value;
+            label.Face.style.width = bounds.width;
+            label.Face.style.height = bounds.height;
+            // A quarter turn, which is a tapped card, has labels that stay upright.
+            var lean = label.Card.IsTapped || pose.Turn > 0.5f ? 0 : pose.Turn * 90;
+            label.Face.style.rotate = new Rotate(new Angle(lean, AngleUnit.Degree));
+            label.Face.style.transformOrigin = new TransformOrigin((isRaised ? bounds.width : fullWidth) / 2, bounds.height / 2, 0);
+        }
+
         /// <summary>Where the player's label is.</summary>
         private Rect GetBounds(SeatPlacement seat, bool isLarge)
         {
@@ -385,12 +416,13 @@ namespace Commander.Table3D
         private CardLabel CreateCardLabel()
         {
             var root = _tableArea.Add(new VisualElement(), "table-card");
-            var glow = root.Add(new VisualElement(), "glow");
-            glow.Add(new VisualElement { pickingMode = PickingMode.Ignore }, "glow-inside");
-            var text = root.Add(new VisualElement(), "table-card-text");
+            var face = root.Add(new VisualElement(), "table-card-face");
+            var glow = face.Add(new VisualElement(), "glow");
+            var text = face.Add(new VisualElement(), "table-card-text");
             var label = new CardLabel
             {
                 Root = root,
+                Face = face,
                 Glow = glow,
                 Text = text,
                 Name = text.Add(new Label(), "table-card-name"),
@@ -399,7 +431,7 @@ namespace Commander.Table3D
             text.Add(new VisualElement(), "table-card-space");
             label.Count = text.Add(new Label(), "table-card-count");
             label.Stats = text.Add(new Label(), "table-card-stats");
-            foreach (var child in root.Children().Concat(text.Children())) child.pickingMode = PickingMode.Ignore;
+            foreach (var child in root.Query<VisualElement>().ToList().Where(c => c != root)) child.pickingMode = PickingMode.Ignore;
             root.RegisterCallback<PointerEnterEvent>(_ => PointAt(label, null));
             root.RegisterCallback<PointerLeaveEvent>(_ =>
             {
@@ -518,6 +550,7 @@ namespace Commander.Table3D
         {
             _pointedLabel = label;
             _pointedCard = card;
+            _motion.Raise(label?.Card);
             // A name in the side panel shows which card on the table it means.
             foreach (var other in _cardLabels)
             {
@@ -602,6 +635,7 @@ namespace Commander.Table3D
             _areaNames = _tableArea.Add(new VisualElement { pickingMode = PickingMode.Ignore }, "area-names");
             BuildCombat();
             BuildBanner();
+            BuildHurt();
             _callout = _tableArea.Add(new VisualElement { name = "callout" }, "callout");
             _calloutPicture = _callout.Add(new Label(), "player-picture");
             var calloutText = _callout.Add(new VisualElement(), "seat-text");
@@ -632,8 +666,9 @@ namespace Commander.Table3D
             _mainButton = side.Add(new Button(() => Do(() => _game.MainButton?.Press() ?? default)) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
-            _menu = new MainMenu(_services, _setup, _online, StartGame, () => CanContinue, ShowTable, OpenSettings, () => _onlinePanel.Open());
+            _menu = new MainMenu(_services, _setup, _online, _art, StartGame, () => CanContinue, ShowTable, OpenSettings, () => _onlinePanel.Open());
             root.Add(_menu);
+            AddEndPanel(root);
             AddOnlinePanel(root);
             AddSettingsPanel(root);
         }

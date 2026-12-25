@@ -78,7 +78,7 @@ namespace Commander.Table3D
             left.Add(new Label("MagicFN"), "home-title");
             left.Add(new Label("Commander"), "home-format");
             _continue = AddEntry(left, "continue-game", "Continue Game", "Back to the table", actions.Continue);
-            _lobby = AddEntry(left, "open-lobby", "Back to the Lobby", "Your friends are there", actions.Play);
+            _lobby = AddEntry(left, "open-lobby", "Back to the Lobby", "Where everybody chooses a deck", actions.Play);
             _play = AddEntry(left, "play", "Play", "Against one to three bots", actions.Play);
             _playOnline = AddEntry(left, "play-online", "Play Online", "Host a game, or join a friend with a code", actions.Online);
             AddEntry(left, "open-decks", "Decks", "Look through your decks, or add one from Archidekt", actions.Decks);

@@ -54,6 +54,9 @@ namespace Commander.Table3D
         private CardImages _images;
         private CardObjects _cardObjects;
         private PlayMat _playMat;
+
+        /// <summary>What the camera shows at the table. In the menus it shows nothing, because the cards would shine through a little.</summary>
+        private int _shownLayers;
         private Table _game;
         private TableView _shownView;
         private TableLayout _layout;
@@ -73,6 +76,7 @@ namespace Commander.Table3D
                 enabled = false;
                 return;
             }
+            _shownLayers = tableCamera.cullingMask;
             _services = new DeckServices();
             _images = new CardImages(_services.Scryfall, () => _needsRefresh = true);
             _cardObjects = new CardObjects(cardPrefab, transform);
@@ -89,6 +93,7 @@ namespace Commander.Table3D
         private void OnDisable()
         {
             _isAtTable = false;
+            if (_services != null && tableCamera != null) tableCamera.cullingMask = _shownLayers;
             UnloadUpdates();
             UnloadOnline();
             UnloadSettings();
@@ -175,6 +180,7 @@ namespace Commander.Table3D
         private void HideTable()
         {
             _isAtTable = false;
+            tableCamera.cullingMask = 0;
             _columns.style.display = DisplayStyle.None;
             _endPanel.Close();
         }
@@ -182,6 +188,7 @@ namespace Commander.Table3D
         private void ShowTable()
         {
             _isAtTable = true;
+            tableCamera.cullingMask = _shownLayers;
             _menu.Close();
             _match.Close();
             _columns.style.display = DisplayStyle.Flex;

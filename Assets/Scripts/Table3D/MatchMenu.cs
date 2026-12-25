@@ -506,7 +506,8 @@ namespace Commander.Table3D
             _continueButton.style.display = _canContinue() ? DisplayStyle.Flex : DisplayStyle.None;
             ShowOnline();
             _title.text = _isForDecks ? "Decks" : _online.IsReady ? "Online Game" : "New Game";
-            _players.style.display = _hint.style.display = _isForDecks ? DisplayStyle.None : DisplayStyle.Flex;
+            _players.style.display = _isForDecks ? DisplayStyle.None : DisplayStyle.Flex;
+            _hint.style.visibility = _isForDecks ? Visibility.Hidden : Visibility.Visible; // The credit next to it needs its line.
             var choosing = _setup.ChoosingPlayer;
             _chooseButton.text = choosing == TableGame.You ? "Play This Deck" : $"Give This Deck to {GameSetup.GetPlayerName(choosing)}";
             _chooseButton.SetEnabled(_openDeck != null && _openDeck.Cards.Count > 0);

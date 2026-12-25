@@ -274,6 +274,68 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void EverybodyReadsWhyTheGameStandsStill()
+        {
+            using (var meeting = new Meeting("Anna", "Ben"))
+            {
+                meeting.Start();
+                var host = new TableClicker(1);
+                var ben = new TableClicker(2);
+                void Others()
+                {
+                    host.Act(meeting.Host.Table);
+                    ben.Act(meeting.Guests.Last().Table);
+                }
+                meeting.Pass(20, Others); // Everybody has kept but Anna.
+                Assert.That(meeting.Host.Table.State.DecisionPlayerId, Is.EqualTo(1));
+                Assert.That(meeting.Guests[1].Table.Prompt, Is.EqualTo("Anna looks at an opening hand."));
+                meeting.Guests.RemoveAt(0); // Her computer has crashed.
+                meeting.Network.Cut();
+                meeting.Pass(5, Others);
+                Assert.That(meeting.Guests[0].IsConnected, Is.True, "Ben is back at once.");
+                foreach (var table in new Table[] { meeting.Host.Table, meeting.Guests[0].Table })
+                {
+                    Assert.That(table.Prompt, Does.StartWith("Anna has lost the connection. The game waits a minute"));
+                }
+                meeting.Pass(70);
+                foreach (var table in new Table[] { meeting.Host.Table, meeting.Guests[0].Table }) Assert.That(table.Prompt, Does.Not.Contain("Anna has lost"));
+            }
+        }
+
+        [Test]
+        public void AGuestLearnsWhatToDoWhenTheHostIsGoneForLong()
+        {
+            using (var meeting = new Meeting("Anna"))
+            {
+                meeting.Start();
+                meeting.Network.IsDown = true;
+                meeting.Network.Cut();
+                meeting.Pass(3);
+                Assert.That(meeting.Guests[0].Table.Prompt, Is.EqualTo("The connection is lost. Trying to come back..."));
+                meeting.Pass(20);
+                Assert.That(meeting.Guests[0].Table.Prompt, Does.Contain("Ask the host").And.Contain("Leave Game"));
+                meeting.Network.IsDown = false;
+                meeting.Pass(5);
+                Assert.That(meeting.Guests[0].Table.Prompt, Does.Not.Contain("lost"));
+            }
+        }
+
+        [Test]
+        public void TheHostIsToldAboutANewCodeAndAboutWhoComesTooLate()
+        {
+            using (var meeting = new Meeting("Anna"))
+            {
+                meeting.Start();
+                meeting.Network.Code = "OTHER";
+                meeting.Pass(1);
+                Assert.That(meeting.Notices.Last(), Does.StartWith("Your code has changed to OTHER."));
+                meeting.Join("Eve");
+                meeting.Pass(1);
+                Assert.That(meeting.Notices.Last(), Does.StartWith("Eve wants to join"));
+            }
+        }
+
+        [Test]
         public void APulledPlugIsNoticed()
         {
             using (var meeting = new Meeting("Anna"))
@@ -494,6 +556,26 @@ namespace Commander.Tests
                 Assert.That(meeting.Guests[0].Table.GetView().Seats[1].Name, Is.EqualTo("Hannah"));
                 meeting.Guests[0].SetResponseSeconds(0);
                 meeting.Pass(1);
+                Assert.That(meeting.Guests[0].EndReason, Is.Null);
+            }
+        }
+
+        [Test]
+        public void AGuestCanStopAtEveryStepAndSeesWhyCardsCannotBePlayed()
+        {
+            using (var meeting = new Meeting("Anna"))
+            {
+                meeting.Guests[0].SetStopsEverywhere(true);
+                var (stops, reasons) = (0, 0);
+                meeting.Start();
+                meeting.Play(6000, _ =>
+                {
+                    var table = meeting.Guests[0].Table;
+                    if (!table.IsWaitingForYou) return;
+                    if (table.IsResponding && table.ResponseLeft == null) stops++;
+                    if (table.YourDecision == DecisionType.Priority && table.GetView().Seats[0].Hand.Any(c => table.ExplainWhyNotPlay(c)?.Contains(" mana") == true)) reasons++;
+                });
+                Assert.That((stops > 0, reasons > 0), Is.EqualTo((true, true)));
                 Assert.That(meeting.Guests[0].EndReason, Is.Null);
             }
         }

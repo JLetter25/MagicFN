@@ -17,6 +17,7 @@ namespace Commander.Network
     {
         private readonly GameSetup _setup;
         private readonly string _version;
+        private bool _stopsEverywhere;
         private readonly Func<DeckList, CancellationToken, Task<IReadOnlyDictionary<string, CardDefinition>>> _findCards;
         private readonly string _usualName;
         private CancellationTokenSource _closing;
@@ -67,7 +68,7 @@ namespace Commander.Network
             : _host != null ? "You are hosting. Friends join with"
             : _guest == null ? ""
             : _guest.Name == null ? "Looking for the game..."
-            : !_guest.IsConnected ? "The connection is lost. Trying to come back..."
+            : !_guest.IsConnected ? _guest.LossText
             : Lobby == null ? "You have joined the game."
             : $"You have joined {Lobby.Players[0].Name}'s game as {_guest.Name}.";
 
@@ -77,6 +78,10 @@ namespace Commander.Network
             get
             {
                 if (IsGameRunning) return "The online game is running. Continue Game goes back to it.";
+                if (IsHost && _setup.Guests.Count == 0 && _setup.CanStart && _setup.ChoosingPlayer == TableGame.You)
+                {
+                    return "Nobody has joined yet. Send your friends the code and wait for them, or start with bots only.";
+                }
                 if (_guest == null) return null;
                 if (!_setup.HasDeck(TableGame.You)) return "Open a deck on the left, look through it, then select Play This Deck.";
                 if (!_guest.IsConnected) return Status;
@@ -112,6 +117,7 @@ namespace Commander.Network
             Problem = null;
             _setup.SelectPlayer(TableGame.You);
             _guest = new GuestSession(token => Start(() => service.JoinAsync(code, token)), name, key, _version, responseSeconds);
+            _guest.SetStopsEverywhere(_stopsEverywhere);
             if (_setup.GetDeck(TableGame.You) is DeckList deck) _guest.ChooseDeck(deck);
             _isChanged = true;
         }
@@ -127,6 +133,13 @@ namespace Commander.Network
         }
 
         public void SetResponseSeconds(int seconds) => _guest?.SetResponseSeconds(seconds);
+
+        /// <summary>The same for stopping at every step. It is remembered for the next game you join.</summary>
+        public void SetStopsEverywhere(bool value)
+        {
+            _stopsEverywhere = value;
+            _guest?.SetStopsEverywhere(value);
+        }
 
         /// <summary>See <see cref="HostSession.Start"/>.</summary>
         public bool StartGame(int seed, IReadOnlyDictionary<string, CardDefinition> practiceCards, TablePace pace) =>

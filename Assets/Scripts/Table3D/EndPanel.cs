@@ -45,6 +45,8 @@ namespace Commander.Table3D
             style.display = DisplayStyle.None;
         }
 
+        public bool IsOpen => style.display == DisplayStyle.Flex;
+
         public void Close()
         {
             style.display = DisplayStyle.None;

@@ -19,6 +19,8 @@ namespace Commander.Table3D
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
             var notes = new List<string>();
+            if (card.IsHidden) notes.Add("face down for others");
+            if (card.Zone == ZoneType.Exile) AddCounters(notes, card); // Such as the time counters of a suspended card.
             if (card.Zone != ZoneType.Battlefield) return notes;
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
@@ -27,8 +29,8 @@ namespace Commander.Table3D
             if (blocked != null) notes.Add($"blocks {state.GetCard(blocked.CardId).Name}");
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
-            notes.AddRange(card.Counters.Where(c => c.Value > 0 && c.Key != CounterType.Loyalty && c.Key != CounterType.Defense)
-                .Select(c => $"{c.Value} {c.Key}"));
+            AddCounters(notes, card);
+            if (state.GetPlayer(card.ControllerId).RingBearer == card) notes.Add("carries the Ring");
             if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");
             if (card.IsCreature && card.SummoningSickness && !card.HasKeyword(Keyword.Haste)) notes.Add("summoning sick");
             if (card.IsToken) notes.Add("token");
@@ -36,6 +38,9 @@ namespace Commander.Table3D
             if (card.ControllerId != card.OwnerId) notes.Add($"owned by {state.GetPlayer(card.OwnerId).Name}");
             return notes;
         }
+
+        private static void AddCounters(List<string> notes, CardInstance card) =>
+            notes.AddRange(card.Counters.Where(c => c.Value > 0 && c.Key != CounterType.Loyalty && c.Key != CounterType.Defense).Select(c => $"{c.Value} {c.Key}"));
 
         public static string NameOf(GameState state, GameTarget target, int viewerId) =>
             target.PlayerId is int player ? player == viewerId ? "you" : state.GetPlayer(player).Name : state.NameOf(target);

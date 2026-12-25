@@ -53,6 +53,26 @@ namespace Commander.Tests
             Assert.That(moved.Card, Is.Null);
         }
 
+        [Test]
+        public void OnlyItsOwnerKnowsAForetoldCard()
+        {
+            var test = new TestGame(2).Main();
+            var card = test.Put(0, RealCards.Real("Saw It Coming"), ZoneType.Hand);
+            test.GiveMana(0, "CC");
+            var lines = test.Engine.Log.Count;
+            test.Events.Clear();
+            test.Use(0, card, "Foretell");
+
+            Assert.That(test.Engine.Log.Skip(lines), Is.EqualTo(new[] { "P0 exiles a card from their hand face down." }));
+            Assert.That(Record(test, test.Events, 0).Single(e => e.ToZone == ZoneType.Exile).Card.Name, Is.EqualTo("Saw It Coming"));
+            Assert.That(Record(test, test.Events, 1).Where(e => e.Card != null || e.Text.Length > 0), Is.Empty);
+
+            var own = new TableView(test.State, 0).Seats[0];
+            Assert.That((own.Exile.Name, own.Exile.Notes.Single()), Is.EqualTo(("Saw It Coming", "face down for others")));
+            var others = new TableView(test.State, 1).Seats[0];
+            Assert.That((others.Exile.IsFaceUp, others.Exile.Count, others.Exile.Name), Is.EqualTo((false, 1, "")));
+        }
+
         /// <summary>Nothing that comes out of whole games may name a card that the viewer cannot know.</summary>
         [Test]
         public void EventsOfWholeGamesGiveNothingAway([Range(2, 4)] int players)

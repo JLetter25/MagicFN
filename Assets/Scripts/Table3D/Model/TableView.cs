@@ -127,7 +127,7 @@ namespace Commander.Table3D
         public bool IsActive { get; internal set; }
         public bool IsDeciding { get; internal set; }
 
-        /// <summary>The number of cards in the hand and library, and any mana, poison, commander damage and tax.</summary>
+        /// <summary>The number of cards in the hand and library, any mana, poison and other counters, what the player is or has, commander damage and tax.</summary>
         public string Details { get; internal set; }
 
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
@@ -147,8 +147,8 @@ namespace Commander.Table3D
         private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int viewerId)
         {
             if (cards.Count == 0) return null;
-            // Cards that were exiled face down only count.
-            var known = cards.Where(c => !c.IsHidden).Reverse().ToList();
+            // Cards that were exiled face down only count, except for whoever may look at them.
+            var known = cards.Where(c => c.IsKnownTo(viewerId)).Reverse().ToList();
             return known.Count == 0 ? TableCard.FaceDown(seatId, cards[0].Zone, cards.Count) : TableCard.FaceUp(state, seatId, known, viewerId, cards.Count);
         }
 
@@ -168,6 +168,11 @@ namespace Commander.Table3D
             if (hidden > 0) details.Add($"Exiled face down {hidden}");
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
             if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
+            details.AddRange(player.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{char.ToUpperInvariant(c.Key[0])}{c.Key.Substring(1)} {c.Value}"));
+            if (state.MonarchId == player.PlayerId) details.Add("Monarch");
+            if (player.HasCitysBlessing) details.Add("City's blessing");
+            if (player.Speed > 0) details.Add($"Speed {player.Speed}");
+            if (player.TimesTempted > 0) details.Add($"Tempted by the Ring {player.TimesTempted}");
             details.AddRange(player.CommanderDamageReceivedByCardId.Select(d => $"{d.Value} damage from {state.GetCard(d.Key).Name}"));
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
                 .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {state.GetCard(t.Key).Name}"));

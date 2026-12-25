@@ -493,8 +493,9 @@ namespace Commander.Table3D
         {
             // A name such as "Bot 2" stays on one line.
             _prompt.text = _shownView.Seats.Aggregate(_game.Prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
-            ShowButton(_mainButton, _game.MainButton);
-            ShowButton(_secondButton, _game.SecondButton);
+            ShowButton(_mainButton, MainButtonText);
+            WatchMainButton();
+            ShowButton(_secondButton, _game.SecondButton?.Text);
             _giveUp.style.visibility = _game.IsOver ? Visibility.Hidden : Visibility.Visible;
             _giveUp.text = "Give Up";
             _isSureToGiveUp = false;
@@ -512,10 +513,10 @@ namespace Commander.Table3D
         }
 
         /// <summary>A button that is not needed keeps its place, so that nothing jumps.</summary>
-        private static void ShowButton(Button button, TableButton content)
+        private static void ShowButton(Button button, string text)
         {
-            button.style.visibility = content == null ? Visibility.Hidden : Visibility.Visible;
-            if (content != null) button.text = content.Text;
+            button.style.visibility = text == null ? Visibility.Hidden : Visibility.Visible;
+            if (text != null) button.text = text;
         }
 
         private List<Choice> FindChoices()
@@ -599,7 +600,7 @@ namespace Commander.Table3D
             _previewText.text = card == null ? "Point at a card to read it."
                 : !card.IsFaceUp ? card.Zone == ZoneType.Library ? $"Library: {card.Count} cards" : "A face-down card"
                 : $"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}";
-            var notes = card == null || card.Zone != ZoneType.Battlefield ? Enumerable.Empty<string>() : new[] { card.Stats }.Concat(card.Notes);
+            var notes = card == null || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) ? Enumerable.Empty<string>() : new[] { card.Stats }.Concat(card.Notes);
             _previewNotes.text = string.Join(", ", notes.Where(n => n.Length > 0));
         }
 
@@ -686,14 +687,15 @@ namespace Commander.Table3D
 
             _time = side.Add(new VisualElement { name = "time" }, "time");
             _timeLeft = _time.Add(new VisualElement(), "time-left");
-            _secondButton = side.Add(new Button(() => Do(() => _game.SecondButton?.Press() ?? default)) { name = "second-button" }, "plain-button");
+            _secondButton = side.Add(new Button(PressSecondButton) { name = "second-button" }, "plain-button");
             _secondButton.AddToClassList("second-button");
-            _mainButton = side.Add(new Button(() => Do(() => _game.MainButton?.Press() ?? default)) { name = "main-button" }, "primary-button");
+            _mainButton = side.Add(new Button(PressMainButton) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
             _menu = new MainMenu(_services, _setup, _online, _art, StartGame, () => CanContinue, ShowTable, OpenSettings, () => _onlinePanel.Open());
             root.Add(_menu);
             AddEndPanel(root);
+            AddHelp(root);
             AddOnlinePanel(root);
             AddSettingsPanel(root);
         }

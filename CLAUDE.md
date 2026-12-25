@@ -38,9 +38,12 @@ Bots take the free places, and are there to test against. They only have to play
 - **You set the pace of your own turn, and nobody passes priority by hand.** One button, named after what it does ("Go to
   Combat", "End Turn"), goes to the next part. Parts in which you can do nothing go by themselves, and a bar at the top
   always shows the current part.
-- **Responses are timed.** When you can respond to a bot, the cards you can use glow for 3 seconds and the game goes on by
-  itself after that. Wait stops the time. If you cannot respond, you are not asked. This is a first version to try out, so
-  expect the timing to change.
+- **Responses are timed, and only asked for when an answer makes sense:** to counter something, when it is about your own
+  things or everybody (`LegalActionGenerator.IsUsefulAnswer`), after the blocks when you are attacked, and at the end of the
+  turn before yours. The cards you can use glow for 6 seconds and the game goes on by itself after that. Wait stops the time.
+  "Stop at every step" (E) stops wherever you can do anything, without a time. Expect the timing to change.
+- **The screen explains itself** to people who do not know the rules: `HelpPanel`, `WordHelp` for words on cards, and the reason
+  why a card cannot be played (`Table.ExplainWhyNotPlay`). New mechanics that players see need a line in `WordHelp`.
 - **Attacks and blocks work both ways around:** creatures first and then whom, or first whom and then creatures. Any permanent
   of an opponent stands for that player. Nothing is sent before you confirm it, and arrows show it. See `CombatPicks`.
 - **Animations explain the game and never decide it.** `TableMotion` compares two layouts and gets what happened between them as
@@ -127,7 +130,7 @@ cards that need something of their own.
 | Changeling, and "choose a creature type" | Done |
 | Vehicles and crew, hideaway, Classes | Done |
 | Regeneration, phasing out, goad, emblems, extra phases, attack costs | Done |
-| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table does not show them in a place of their own yet. |
+| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table lists them in the player's details, without a place of their own. |
 | Suspend, foretell, plot, miracle, impending, ninjutsu, encore, gift, spree, tiered, escalate | Done. Gift only on instants and sorceries. |
 | Station, explore, divided damage, Roles, reconfigure, earthbend, airbend, firebending | Done |
 | Choosing a color as a card enters | Done. Choosing a card name is missing. |
@@ -155,15 +158,15 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 15 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 17 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
-- Version 0.3.0 has everything up to pull request 15: online play, the app for friends, choosing attacks, animations, many more
+- Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
   cards, better bots, the settings and the new look. `CHANGELOG.md` lists it.
 - On 2026-12-25 that pull request compiled in Unity 6000.7.1f1, and all its tests passed there. The menu, the board, its
   three views and the settings were looked at in pictures from a scripted game. Nobody has tried the mouse, the keys, the
   sound or the resolution by hand yet. Unity's analyzer gives 45 warnings about static fields (UAL0010 and UAL0013).
-- The richer look after 0.3.0 (commander art, the fan of cards, the end screen) was looked at the same way, in 19 pictures.
+- The richer look after 0.4.0 (commander art, the fan of cards, the end screen) was looked at the same way, in 19 pictures.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
@@ -203,7 +206,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
@@ -232,10 +235,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
-- **Responding:** you cannot respond to your own spells, and there is no pause to act in your own draw step or end step, in a
-  bot's upkeep or draw step, or while a bot attacks another bot.
 - **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
-  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring have no place of their own.
+  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
 - **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as

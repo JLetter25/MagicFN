@@ -62,6 +62,9 @@ namespace Commander.Core.Effects
         /// <summary>For "controlled by different players": none of the other targets may have the same controller.</summary>
         internal bool HasOwnController { get; set; }
 
+        /// <summary>For "that share a card type": the targets have one that all of them are.</summary>
+        internal bool SharesCardType { get; set; }
+
         /// <summary>For "with total power 10 or less".</summary>
         internal TargetTotal Total { get; set; }
 
@@ -70,7 +73,10 @@ namespace Commander.Core.Effects
 
         private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
-            (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId));
+            (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId)) &&
+            (!SharesCardType || !(target.CardId is int one) || before.All(b => !(b.CardId is int other) || CardTypesOf(state.GetCard(other)).Intersect(CardTypesOf(state.GetCard(one))).Any()));
+
+        private static IEnumerable<string> CardTypesOf(CardInstance card) => new[] { "Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker" }.Where(card.Effective.HasType);
 
         public static TargetSpec AnyTarget =>
             new TargetSpec("any target", new CardFilter("any target", "Creature", "Planeswalker", "Battle")) { Players = Side.Any };
@@ -189,7 +195,7 @@ namespace Commander.Core.Effects
                 var error = GetError(specs[i], targets[i], context);
                 if (targets[i].IsNone && specs[i].IsNeededIfPossible && GetLegalTargets(specs[i], context, targets.Take(i).ToList()).Any()) error = $"It needs {specs[i].Text}.";
                 if (error != null) return error;
-                if (!targets[i].IsNone && !specs[i].GoesWith(targets[i], targets.Take(i), context)) return specs[i].Total != null ? $"Choose {specs[i].Text}." : specs[i].HasOwnManaValue ? "Choose targets with different mana values." : specs[i].HasOwnController ? "Choose targets of different players." : "Choose different targets.";
+                if (!targets[i].IsNone && !specs[i].GoesWith(targets[i], targets.Take(i), context)) return specs[i].Total != null ? $"Choose {specs[i].Text}." : specs[i].HasOwnManaValue ? "Choose targets with different mana values." : specs[i].HasOwnController ? "Choose targets of different players." : specs[i].SharesCardType ? "Choose targets that share a type." : "Choose different targets.";
             }
             return null;
         }

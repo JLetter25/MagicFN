@@ -591,14 +591,14 @@ namespace Commander.Core.Engine
         private void AddCountersForEntering(CardInstance card, IReadOnlyCollection<CardInstance> together)
         {
             // An amount such as "equal to its toughness" is about the permanent with the ability.
-            foreach (var active in State.FindStatics(s => s.Replacement?.Type == ReplacementType.EntersWithCounters && s.Replacement.Amount != null).Where(s => together?.Contains(s.Source) != true).ToList())
+            foreach (var active in State.FindStatics(s => s.Replacement?.Type == ReplacementType.EntersWithCounters && (s.Replacement.Amount != null || s.Replacement.AmountFor != null)).Where(s => together?.Contains(s.Source) != true).ToList())
             {
                 var context = new EffectContext(State, active.Source, active.ControllerId);
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
-                var count = active.Ability.Replacement.Amount.Evaluate(context);
+                var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
                 if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, count, active.Ability.Replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
             }
-            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null).ToList())
+            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null && r.AmountFor == null).ToList())
             {
                 ChangeCounters(card, replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, replacement.Plus, replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
             }

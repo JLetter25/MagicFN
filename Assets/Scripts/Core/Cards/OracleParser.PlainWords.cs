@@ -95,6 +95,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Events
 
         private static readonly Regex GroupBecomes = new Regex("^one or more (?<who>.+?) (?<what>become tapped|become blocked)$", Options);
+        private static readonly Regex FirstUpkeep = new Regex("^the beginning of (?<whose>enchanted player's|your) first upkeep each turn$", Options);
         private static readonly Regex DrawsNth = new Regex("^you draw your (?<nth>second|third|fourth|fifth) card in a turn$", Options);
         private static readonly Regex OthersFlip = new Regex("^(?<who>an opponent|a player) (?<how>wins|loses) a coin flip$", Options);
 
@@ -109,6 +110,14 @@ namespace Commander.Core.Cards
                 {
                     IsOncePerMoment = true
                 });
+            }
+            match = FirstUpkeep.Match(text);
+            if (match.Success)
+            {
+                var upkeep = ParseEvent($"the beginning of {match.Groups["whose"].Value} upkeep");
+                if (upkeep?.Count != 1 || upkeep[0].Fits != null) return null;
+                upkeep[0].Fits = (_, c) => c.State.History.Count(e => e.Type == TriggerType.BeginningOfUpkeep) <= 1;
+                return upkeep;
             }
             match = DrawsNth.Match(text);
             if (match.Success) return ParseEvent($"you draw your {match.Groups["nth"].Value} card each turn");

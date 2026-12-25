@@ -715,6 +715,7 @@ namespace Commander.Core.Engine
             State.Combat = null;
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;
+            (State.MoreUpkeeps, State.IsLoneUpkeep) = (0, false);
             State.IsTurnEnding = true;
             State.Touch();
         }

@@ -434,21 +434,32 @@ namespace Commander.Core.Effects
             if (total > 0) c.Game.ChangeLife(opponent.PlayerId, -total);
         }
 
-        public static IEnumerable<ChoiceRequest> GiftsUngiven(EffectContext c)
+        public static IEnumerable<ChoiceRequest> GiftsUngiven(EffectContext c) => SearchAndOpponentChooses(c, "cards with different names", _ => true, 4, 2, PlayerSet.Target(), true, false);
+
+        /// <summary>"Search your library for up to four land cards with different names and reveal them. An opponent chooses two of those cards."</summary>
+        /// <param name="who">The opponent that was targeted, or null when you choose one now.</param>
+        /// <param name="toHand">Where the cards go that were not chosen: to the hand, or onto the battlefield.</param>
+        public static IEnumerable<ChoiceRequest> SearchAndOpponentChooses(EffectContext c, string what, Func<CardInstance, bool> fits, int count, int chosen, PlayerSet who, bool toHand, bool isTapped)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "cards with different names", _ => true, 4, found, hasDifferentNames: true)) yield return request;
+            foreach (var request in Search(c, c.Controller, c.Controller, what, fits, count, found, hasDifferentNames: true)) yield return request;
             c.Game.Write($"{c.Controller.Name} reveals {NamesOf(found)}.");
-            var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
+            var opponent = who?.Find(c).FirstOrDefault();
+            if (who == null && found.Count > 0)
+            {
+                foreach (var request in new ChooseOpponent(PlayerSet.Opponents, false).Run(c)) yield return request;
+                opponent = ChooseOpponent.Chosen.Find(c).FirstOrDefault();
+            }
             var away = new List<CardInstance>();
-            while (opponent != null && away.Count < Math.Min(2, found.Count))
+            while (opponent != null && away.Count < Math.Min(chosen, found.Count))
             {
                 var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s graveyard.", found.Except(away), "Choose {0}");
                 yield return ask;
                 away.Add(c.State.GetCard(ask.CardId.Value));
             }
             c.Game.MoveCards(Ids(away), ZoneType.Graveyard);
-            c.Game.MoveCards(Ids(found.Except(away)), ZoneType.Hand);
+            if (toHand) c.Game.MoveCards(Ids(found.Except(away)), ZoneType.Hand);
+            else foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found.Except(away)), _ => c.ControllerId, isTapped)) yield return request;
             c.Game.Shuffle(c.ControllerId);
         }
 

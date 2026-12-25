@@ -12,7 +12,7 @@ namespace Commander.Core.Cards
     internal sealed partial class OracleParser
     {
         private static readonly Regex CountersOnIt = new Regex(@"^(?<what>it|~|that creature|that permanent) (?:has|had) (?:(?<fewer>fewer than )?(?<n>[a-z]+|\d+)(?<limit> or more| or fewer)?|an?|(?<no>no)) (?:(?<type>[+-]\d/[+-]\d|[a-z]+) )?counters? on (?:it|them)$", Options);
-        private static readonly Regex ManaPaid = new Regex(@"^(?:at least (?<least>[a-z]+)|(?<more>[a-z]+) or more|(?<symbols>(?:\{[WUBRGC]\})+)) (?:mana )?(?:was|were) spent to cast (?:it|~|this spell|them)$", Options);
+        private static readonly Regex ManaPaid = new Regex(@"^(?:at least (?<least>[a-z]+)|(?<more>[a-z]+) or more|(?<symbols>(?:\{[WUBRGC]\})+)) (?:mana )?(?:was|were) spent to cast (?:it|~|this spell|that spell|them)$", Options);
         private static readonly Regex PlayerHas = new Regex(@"^(?<who>that player|that opponent|defending player|they|each player|each opponent) (?:(?<controls>controls?) (?<what>.+)|(?:has|have) (?<has>.+))$", Options);
         private static readonly Regex NothingDone = new Regex(@"^you (?:didn't|haven't) (?<what>cast|gain|gained|lose|lost|draw|drawn|discard|discarded|sacrifice|sacrificed|create|created) (?<rest>.+ this turn)$", Options);
 

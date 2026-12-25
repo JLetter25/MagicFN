@@ -40,6 +40,13 @@ namespace Commander.Core.Engine
             if (permission.OnceKey is PlayLimit limit && --limit.Left <= 0) State.PlayPermissions.RemoveAll(p => p.OnceKey == permission.OnceKey);
         }
 
+        void IGameEffects.AddUpkeepSteps(int count, bool isAfterThisStep)
+        {
+            count = Math.Min(count, 100); // Enough for any game, and an end to a turn.
+            if (isAfterThisStep) State.MoreUpkeeps += count;
+            else State.ExtraPhases.InsertRange(0, Enumerable.Repeat(TurnStep.Upkeep, Math.Max(0, count)));
+        }
+
         void IGameEffects.AddExtraPhases(params TurnStep[] phases) => State.ExtraPhases.InsertRange(0, phases);
 
         void IGameEffects.SkipNextUntap(int cardId)

@@ -139,6 +139,9 @@ namespace Commander.Core.Engine
         /// <summary>Puts phases after the current one.</summary>
         void AddExtraPhases(params TurnStep[] phases);
 
+        /// <summary>Upkeep steps after the current step, or else after the current phase.</summary>
+        void AddUpkeepSteps(int count, bool isAfterThisStep);
+
         /// <summary>The permanent stays tapped in its controller's next untap step.</summary>
         void SkipNextUntap(int cardId);
 

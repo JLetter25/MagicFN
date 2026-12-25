@@ -132,7 +132,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSentenceCondition(string text)
         {
-            if ((ParseCraftCondition(text) ?? ParsePlainCondition(text)) is Condition early) return early;
+            if ((ParseCraftCondition(text) ?? ParsePlainCondition(text) ?? ParsePlainFamilyCondition(text)) is Condition early) return early;
             if (Regex.IsMatch(text, "^it's an extra turn$", Options)) return new Condition(text, c => c.State.IsExtraTurn);
             if (Regex.IsMatch(text, "^it's not one of your first turns$", Options)) return ParseCondition("it's your first, second, or third turn of the game")?.Not;
             var exiled = Regex.Match(text, "^there are (?<n>[a-z]+) or more cards in exile$", Options);
@@ -258,7 +258,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearSentence(string text)
         {
-            if ((ParseMeldClause(text) ?? Try(() => ParsePlainSentence(text))) is Effect early) return early;
+            if ((ParseMeldClause(text) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text))) is Effect early) return early;
             var other = TradesLife.Match(text);
             if (other.Success)
             {

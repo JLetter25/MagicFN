@@ -449,6 +449,9 @@ namespace Commander.Core.Cards
         /// <summary>For "if a card would be put into a graveyard": tokens are no cards, so they still die.</summary>
         internal bool OnlyCards { get; set; }
 
+        /// <summary>For amounts that belong to the card it happens to: "for each mana from a Treasure spent to cast it".</summary>
+        internal Func<CardInstance, int> AmountFor { get; set; }
+
         /// <summary>For "instead exile it and you gain 2 life".</summary>
         internal int AlsoGainsLife { get; set; }
 

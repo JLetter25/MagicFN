@@ -138,6 +138,9 @@ namespace Commander.Core.Cards
             public CopyOnStack Copied;
             public TakeSpell Taken;
 
+            /// <summary>The two permanents of "exchange control of two target creatures", for "if you control neither creature".</summary>
+            public CardSet Exchanged;
+
             /// <summary>Cards from a library were looked at, revealed or exiled, so that "the rest" and "from among them" mean something.</summary>
             public bool HasPile;
 

@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-25
+
 - **The lobby shows what counts in the match.** Starting life, time to respond, the bracket limit and whether banned cards are allowed are next to
   the deck, with one click for each, and the other rules in a list below. Friends who join see everything that the host has set.
 - **A bracket limit.** Allow all of the official Commander brackets or set the highest one. Lower brackets are always fine. The rules and the Game Changers

@@ -166,6 +166,7 @@ cards that need something of their own.
 | Level up, cipher and companion | Done, in `LevelCipherCompanionTests`. `Companions` checks a deck. The companion lies in the command zone with `IsCompanion`. |
 | Abilities for cards in a hand or a graveyard, keywords for all spells, no lands or draws, "as though it had flash if" | Done, in `BroadWordsTests`. `OracleParser.BroadWords.cs` reads them, and `GivenAbilities` gives them to cards that are not on the battlefield. |
 | Passages that only mean something as a whole, mana by a choice, additional end steps, switched off hexproof and ward, attacks by one creature | Done, in `RemainingWordsTests` and `WholeSceneTests`. `OracleParser.RemainingWords.cs` and `OracleParser.WholeScenes.cs` read them. |
+| Damage as though it was not blocked, abilities for any player, effects that a player pays to ignore, what an owner may play from exile | Done, in `SharedWordsTests`. `OracleParser.SharedWords.cs` reads them. `RuleType.DamageAsUnblocked` and `ActivatedAbility.IsForOthers` are the new parts. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -175,9 +176,9 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,981 | 15 | 4 |
-| First 3,500 | 2,531 | 3,381 | 93 | 26 |
-| First 10,500 | not measured | 8,797 | 1,199 | 504 |
+| First 2,000 | 1,678 | 1,983 | 14 | 3 |
+| First 3,500 | 2,531 | 3,384 | 92 | 24 |
+| First 10,500 | not measured | 8,829 | 1,182 | 489 |
 
 What each of the last 2,002 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That and the tests found about fifty errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
@@ -218,6 +219,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.9.0 has pull requests 57 (Stable or Beta in the settings) and 58, 139 more cards with level up, cipher, companion and wider sentences. `Protocol.Version` is 8.
 - Version 0.10.0 has pull requests 60 (the Mac app updates itself where it was downloaded: macOS runs such an app from a hidden read-only place, and `MacPlace` finds the real
   one), 61 (the main menu) and 62 (113 more cards, with passages that are read as a whole). `Protocol.Version` is still 8. There was no 0.9.1 on the Releases page.
+- After 0.10.0: 36 more cards with wordings that less played cards share, among them all of two decks that are really played.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

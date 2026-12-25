@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **36 more cards work fully**, among them all that were unfinished in two decks that are really played. Of the 10,500 most played cards 8,829 are Full
+  now, of the first 3,500 it is 3,384, and of the first 2,000 it is 1,983.
+- **A blocked creature can hit the player** when a card says so (Indomitable Might, Siege Behemoth). The table asks who gets the damage.
+- **Abilities that any player may activate** (Feral Hydra) can be used on a card of an opponent, and so can effects that you pay to ignore (Leonin Arbiter).
+- **More kinds of sentences are understood:** spells that nobody can cast, protection from spells and abilities of some colors only, exiled cards that
+  their owner may play, tables of die rolls that let you roll again, searches for one card of each color, abilities that work only once, and losing
+  a third or half of something.
+- **Fixed:** "Create one of those tokens" now makes a token that attacks, if the first one did.
+
 ## 0.10.0 - 2026-12-25
 
 - **Fix:** on a Mac, the app also updates itself when it was opened right where it was downloaded. Before, it only did so after it had been moved to

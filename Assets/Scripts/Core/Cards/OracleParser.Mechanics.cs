@@ -30,10 +30,18 @@ namespace Commander.Core.Cards
                     AppliesTo = TriggerSubject.Source, Change = new Modification { AddTypes = new[] { "Creature" } }, Condition = HasCharges(needed)
                 });
             }
+            if (_isSpell) return null;
             var match = OnlyWith.Match(original);
-            if (!match.Success || _isSpell) return null;
-            var condition = match.Groups["max"].Success ? new Condition("you have max speed", c => c.Controller.Speed >= Designations.MaximumSpeed) : HasCharges(int.Parse(match.Groups["n"].Value));
-            var line = Normalize(match.Groups["text"].Value);
+            if (match.Groups["n"].Success)
+            {
+                // The results of a die are written like this as well.
+                if (!_behavior.Activated.Any(a => a.Text == Station)) return null;
+                _chargesNeeded = int.Parse(match.Groups["n"].Value);
+            }
+            // The lines below a station symbol belong to it, until the next one.
+            if (!match.Success && _chargesNeeded == null) return null;
+            var condition = match.Groups["max"].Success ? new Condition("you have max speed", c => c.Controller.Speed >= Designations.MaximumSpeed) : HasCharges(_chargesNeeded.Value);
+            var line = Normalize(match.Success ? match.Groups["text"].Value : original);
             if (ParseKeywords(line) is string[] keywords)
             {
                 _behavior.Statics.Add(new StaticAbility(original) { AppliesTo = TriggerSubject.Source, Change = new Modification { Keywords = keywords }, Condition = condition });
@@ -52,6 +60,9 @@ namespace Commander.Core.Cards
             _behavior.Include(behavior);
             return true;
         }
+
+        private const string Station = "Station";
+        private int? _chargesNeeded;
 
         private static Condition HasCharges(int number) => new Condition($"{number} or more charge counters", c => c.Source.GetCounters(CounterType.Charge) >= number);
 
@@ -99,10 +110,10 @@ namespace Commander.Core.Cards
                 _behavior.Keywords.Add(Keyword.StartYourEngines);
                 return true;
             }
-            if (Keyword.Is(text, "station") && !_isSpell)
+            if (Keyword.Is(text, Station) && !_isSpell)
             {
                 var other = new CardFilter("other creature", "Creature") { ExcludesSource = true };
-                _behavior.Activated.Add(new ActivatedAbility("Station", new Cost { TapCount = 1, Tap = other },
+                _behavior.Activated.Add(new ActivatedAbility(Station, new Cost { TapCount = 1, Tap = other },
                     new Mode("Put charge counters equal to the tapped creature's power on it.", new AddCounters(CardSet.Source, CounterType.Charge,
                         new Amount("the power of the tapped creature", c => Math.Max(0, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => p.Card.Power).FirstOrDefault()))))) { IsSorcerySpeed = true });
                 return true;
@@ -287,7 +298,7 @@ namespace Commander.Core.Cards
                     new ChangeUntilEot(land, _ => new Modification { AddTypes = new[] { "Creature" }, Keywords = new[] { Keyword.Haste }, SetPower = 0, SetToughness = 0 }) { Duration = Duration.Permanent },
                     new AddCounters(land, CounterType.PlusOnePlusOne, n),
                     new SetUpTrigger("Return it to the battlefield tapped.", new TriggerCondition(TriggerType.LeavesBattlefield) { Fits = (e, _) => e.MovesTo == ZoneType.Graveyard || e.MovesTo == ZoneType.Exile },
-                        new MoveToZone(CardSet.TriggerCard, ZoneType.Battlefield) { IsTapped = true }) { Cards = land }));
+                        new MoveToZone(CardSet.TriggerCard, ZoneType.Battlefield) { IsTapped = true, UnderYourControl = true }) { Cards = land }));
             }),
         };
 

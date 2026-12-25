@@ -433,7 +433,7 @@ namespace Commander.Core.Cards
             if (ability == null) return false;
             if (everywhere.Success && (condition != null || !(ability.Change.AddsChosenType || ability.Change.AddsEveryCreatureType))) return false;
             ability.AppliesInAllZones = everywhere.Success;
-            ability.Condition = condition;
+            ability.Condition = And(condition, ability.Condition);
             _behavior.Statics.Add(ability);
             return true;
         }

@@ -20,10 +20,16 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **Many more cards.** Of the 1,050 most played Commander cards, 971 are Full now, up from 629.
+- **Many more cards.** Of the 1,050 most played Commander cards, 984 are Full now, up from 629, and of the 3,500 most played
+  2,531, up from 1,427.
 - **New mechanics:** effects at the beginning of a later step, copies of spells and abilities, new targets, permanents that
   become copies, convoke, delve, improvise, storm, cascade, vehicles, hideaway, face-down exile, regeneration, phasing out,
   goad, emblems, extra combat phases, Classes, attack costs, and choosing a color as a card enters.
+- **Things that players have:** the monarch, the city's blessing, energy, experience counters, the Ring, and speed.
+- **More ways to cast:** suspend, foretell, plot, miracle, impending, ninjutsu, encore, gifts, and spells whose modes each cost
+  something or can be chosen more than once (spree, tiered, escalate and the Confluences).
+- **More mechanics:** station, exploring, damage divided among targets, Role tokens, reconfigure, decayed, earthbend, airbend
+  and firebending.
 - **From the graveyard:** escape, retrace, jump-start, unearth, embalm, and abilities that work there.
 - **Extra mana** from lands, such as with Mirari's Wake and Wild Growth, also counts when lands are tapped automatically.
 - **Table:** a card that is exiled face down stays hidden, and a seat shows how many of its permanents are phased out.
@@ -53,7 +59,7 @@ Changes are first listed under Unreleased. To make a version:
 - **Five more ready-made decks:** Blue Skies, Restless Dead, Token Parade, Sparks and Spells, and Iron Banner. You can open
   all eight in the main menu, and play them yourself or give them to a bot.
 - **Table:** tapped cards in a very full row no longer hang over the side.
-- **Tests** with the official text of 354 cards, and of all cards in the ready-made decks.
+- **Tests** with the official text of 406 cards, and of all cards in the ready-made decks.
 
 ## 0.2.0 - 2026-12-24
 

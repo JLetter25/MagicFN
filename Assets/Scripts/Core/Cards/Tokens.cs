@@ -56,7 +56,7 @@ namespace Commander.Core.Cards
                 case "Young Hero": text = "Enchanted creature has \"Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it.\""; break;
                 default: return null;
             }
-            return Create(name + " Role", "Token Enchantment — Aura Role", "Enchant creature\n" + text);
+            return Create(name, "Token Enchantment — Aura Role", "Enchant creature\n" + text);
         }
 
         /// <summary>A token that is no creature.</summary>

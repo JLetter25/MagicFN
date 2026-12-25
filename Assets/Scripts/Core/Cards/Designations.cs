@@ -73,7 +73,8 @@ namespace Commander.Core.Cards
                         {
                             c.Selected.Clear();
                             c.Selected.AddRange(c.State.Combat?.Attackers.Where(a => a.CardId == c.Trigger.Card.InstanceId).SelectMany(a => a.BlockerIds) ?? new int[0]);
-                        }), new SetUpTrigger("Their controllers sacrifice the creatures that blocked your Ring-bearer.", new TriggerCondition(TriggerType.EndOfCombat), new Sacrifice(CardSet.Selected))), Tempted(3));
+                        }), new SetUpTrigger("Their controllers sacrifice the creatures that blocked your Ring-bearer.", new TriggerCondition(TriggerType.EndOfCombat),
+                            new Act(c => c.Game.Sacrifice(CardSet.Selected.Find(c).Where(b => b.Zone == ZoneType.Battlefield).Select(b => b.InstanceId).ToList())))), Tempted(3));
                     Add("Each opponent loses 3 life.", new TriggerCondition(TriggerType.DealsCombatDamage, TriggerSubject.Matching, RingBearer) { OnlyToPlayers = true },
                         new LoseLife(PlayerSet.Opponents, 3), Tempted(4));
                     break;

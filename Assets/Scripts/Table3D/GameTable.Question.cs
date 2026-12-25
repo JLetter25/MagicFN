@@ -64,9 +64,8 @@ namespace Commander.Table3D
         private void PlaceQuestion()
         {
             if (!IsAsking || float.IsNaN(_questionPanel.layout.height)) return;
-            var middle = _callout.style.top.value.value + _callout.style.height.value.value / 2;
             _questionPanel.style.left = (_tableArea.layout.width - _questionPanel.layout.width) / 2;
-            _questionPanel.style.top = Mathf.Clamp(middle - _questionPanel.layout.height / 2, 0, Mathf.Max(0, _tableArea.layout.height - _questionPanel.layout.height));
+            _questionPanel.style.top = Mathf.Max(0, (_tableArea.layout.height - _questionPanel.layout.height) / 2);
         }
     }
 }

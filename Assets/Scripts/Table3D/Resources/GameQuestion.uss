@@ -1,4 +1,4 @@
-/* A question for you, in the place of the callout */
+/* A question for you, in the middle of the table */
 .question {
     position: absolute;
     max-width: 620px;

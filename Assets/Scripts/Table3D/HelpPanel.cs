@@ -43,10 +43,10 @@ namespace Commander.Table3D
         public HelpPanel()
         {
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
-            AddToClassList("help");
+            AddToClassList("window-back");
             name = "help";
             var window = this.Add(new VisualElement(), "help-window");
-            window.AddToClassList("panel");
+            window.AddToClassList("window");
             var top = window.Add(new VisualElement(), "help-top");
             top.Add(new Label("How to Play"), "title");
             top.Add(new Button(Close) { text = "Close", name = "close-help" }, "primary-button");

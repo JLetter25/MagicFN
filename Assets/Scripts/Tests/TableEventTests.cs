@@ -254,13 +254,53 @@ namespace Commander.Tests
             Assert.That(hasMoved, Is.True);
         }
 
+        [Test]
+        public void AHandIsAFanAndTheCardPointedAtComesUp()
+        {
+            var test = new TestGame(2).Main();
+            for (var i = 0; i < 9; i++) test.Put(0, TestGame.Bear, ZoneType.Hand);
+            var layout = Lay(test);
+            var hand = layout.Cards.Where(c => c.Card.Zone == ZoneType.Hand && c.Card.SeatId == 0).ToList();
+            Assert.That(hand.First().Tilt, Is.EqualTo(-hand.Last().Tilt).Within(0.001f).And.LessThan(0));
+            Assert.That(hand.First().Drop, Is.GreaterThan(hand[hand.Count / 2].Drop));
+            Assert.That(hand.Min(c => c.Pose.Z - c.Depth / 2), Is.GreaterThan(-TableLayout.TableDepth / 2), "The line with the artist stays in view.");
+
+            var motion = new TableMotion();
+            motion.Show(layout, new TableEvent[0]);
+            foreach (var place in new[] { hand.First(), hand.Last() })
+            {
+                motion.Raise(place.Card);
+                for (var i = 0; i < 20; i++) motion.Tick(0.02f);
+                var card = motion.Cards.Single(c => c.Card == place.Card);
+                Assert.That(card.Shown.Scale, Is.GreaterThan(card.Now.Scale));
+                Assert.That(card.Shown.Z - TableLayout.CardDepth * card.Shown.Scale / 2, Is.EqualTo(card.Now.Z - TableLayout.CardDepth * card.Now.Scale / 2).Within(0.001f), "It does not leave the mouse.");
+                Assert.That(System.Math.Abs(card.Shown.X) + TableLayout.CardWidth * card.Shown.Scale / 2, Is.LessThanOrEqualTo(layout.Width / 2 + 0.001f), "All of it can be seen.");
+                Assert.That(motion.Cards.Count(c => c.Raised > 0), Is.EqualTo(1));
+            }
+            motion.Raise(null);
+            for (var i = 0; i < 20; i++) motion.Tick(0.02f);
+            Assert.That(motion.Cards.All(c => c.Shown.Scale == c.Now.Scale), Is.True);
+            Assert.That(motion.Tick(0.02f), Is.False);
+            Assert.That(motion.IsBusy, Is.False, "The game does not wait for it.");
+        }
+
+        /// <summary>Cards have to stand out from it, whatever the colors of the commander.</summary>
+        [Test]
+        public void TheBackgroundStaysDark([Values("", "W", "R", "WUBRG", "C")] string colors)
+        {
+            var pixels = BackdropPainter.Paint(64, 36, colors.Select(c => c.ToString()));
+            Assert.That(pixels.Length, Is.EqualTo(64 * 36 * 3));
+            Assert.That(pixels.Max(), Is.InRange((byte)60, (byte)165));
+            Assert.That(BackdropPainter.Paint(64, 36, colors.Select(c => c.ToString())), Is.EqualTo(pixels));
+        }
+
         private static void CheckArrived(TableMotion motion, TableLayout layout)
         {
             Assert.That(motion.DrawOrder.Any(c => c.IsLeaving), Is.False);
             for (var i = 0; i < layout.Cards.Count; i++)
             {
-                var (now, place) = (motion.Cards[i].Now, layout.Cards[i]);
-                if (System.Math.Abs(now.X - place.X) + System.Math.Abs(now.Z - place.Z) + System.Math.Abs(now.Scale - place.Scale) > 0.02f) Assert.Fail($"{place.Card.Name} has not arrived.");
+                var (now, place, pose) = (motion.Cards[i].Now, layout.Cards[i], layout.Cards[i].Pose);
+                if (System.Math.Abs(now.X - pose.X) + System.Math.Abs(now.Z - pose.Z) + System.Math.Abs(now.Scale - pose.Scale) + System.Math.Abs(now.Turn - pose.Turn) > 0.02f) Assert.Fail($"{place.Card.Name} has not arrived.");
             }
         }
     }

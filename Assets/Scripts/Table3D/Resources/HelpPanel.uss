@@ -1,21 +1,9 @@
 /* The window that explains how to play. Colors, text and buttons come from Look.uss. */
 
-.help {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    align-items: center;
-    justify-content: center;
-    background-color: rgba(5, 8, 15, 0.7);
-}
-
 .help-window {
     width: 860px;
     max-width: 94%;
     max-height: 94%;
-    padding: 24px;
 }
 
 .help-top {
@@ -63,8 +51,12 @@
     top: 10px;
     width: 300px;
     padding: 10px 14px;
+    border-width: 1px;
+    border-color: rgba(150, 170, 230, 0.24);
     border-radius: 12px;
-    background-color: rgb(12, 17, 29);
+    background-color: rgb(17, 20, 34);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+    z-index: 2; /* Over a raised card of your hand. */
     white-space: normal;
     font-size: 15px;
 }

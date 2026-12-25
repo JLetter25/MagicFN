@@ -6,22 +6,25 @@
  *   Buttons   primary-button (one per screen: what to do next), plain-button (everything else), quiet-button (no box),
  *             plus danger for what cannot be taken back
  *   Choices   choice, and choice--on for the chosen one
- *   Boxes     panel
+ *   Boxes     panel, chip, art, and window on window-back
  *   Fields    text-field (with SetHint), option (a checkbox), slider, dropdown
  *   Colors    var(--text), var(--accent) and the others below
  *
- * Bold text uses the SemiBold font file, not -unity-font-style, which would only smear the letters.
+ * Bold text uses the SemiBold font file, not -unity-font-style, which would only smear the letters. Titles that name a place
+ * or a moment, such as a window, a deck, whose turn it is or the end of a game, use the Titling font.
+ *
+ * Gradients and box-shadow need Unity 6000.7. A gradient has at most four colors, and an element one shadow.
  */
 
 .screen {
-    --ink: rgb(12, 17, 29);
-    --panel: rgb(21, 28, 45);
-    --raised: rgb(33, 43, 66);
-    --raised-hover: rgb(45, 58, 87);
-    --line: rgb(54, 68, 100);
+    --ink: rgb(9, 11, 20);
+    --panel: rgb(20, 24, 40);
+    --raised: rgb(38, 45, 70);
+    --raised-hover: rgb(52, 62, 94);
+    --line: rgb(62, 72, 106);
 
-    --text: rgb(237, 241, 250);
-    --muted: rgb(154, 168, 198);
+    --text: rgb(240, 242, 250);
+    --muted: rgb(160, 170, 200);
 
     /* What to do next, your own turn, and cards you can play. */
     --accent: rgb(255, 184, 77);
@@ -45,7 +48,6 @@
 }
 
 /* Text */
-.title,
 .heading,
 .strong {
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
@@ -54,7 +56,8 @@
 .title {
     margin: 0;
     padding: 0;
-    font-size: 34px;
+    font-size: 36px;
+    -unity-font-definition: resource("Fonts/Titling-Regular");
 }
 
 .heading {
@@ -86,8 +89,12 @@
 /* Boxes */
 .panel {
     padding: 16px;
-    border-radius: 14px;
-    background-color: var(--panel);
+    border-width: 1px;
+    border-radius: 16px;
+    border-color: rgba(140, 160, 220, 0.16);
+    background-color: rgba(12, 15, 27, 0.72);
+    background-image: linear-gradient(to bottom, rgba(70, 82, 124, 0.26), rgba(24, 29, 48, 0.10));
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38);
 }
 
 .toolbar {
@@ -102,35 +109,57 @@
 .quiet-button,
 .choice {
     margin: 0;
-    border-width: 0;
+    border-width: 1px;
     border-radius: 10px;
+    border-color: rgba(0, 0, 0, 0);
     color: var(--text);
-    transition-property: background-color, border-color, opacity;
+    transition-property: background-color, border-color, opacity, box-shadow, translate;
     transition-duration: 0.12s;
+}
+
+.primary-button:active,
+.plain-button:active,
+.choice:active {
+    translate: 0 1px;
 }
 
 .primary-button {
     height: 38px;
     padding: 0 22px;
+    border-color: rgb(255, 226, 164);
     background-color: var(--accent);
+    background-image: linear-gradient(to bottom, rgb(255, 212, 128), rgb(246, 160, 56));
+    box-shadow: 0 3px 14px rgba(255, 160, 50, 0.24);
     color: var(--on-accent);
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
 .primary-button:hover {
     background-color: var(--accent-hover);
+    background-image: linear-gradient(to bottom, rgb(255, 230, 170), rgb(255, 182, 84));
+    box-shadow: 0 3px 22px rgba(255, 170, 60, 0.45);
+}
+
+.primary-button:disabled {
+    border-color: var(--line);
+    background-color: var(--raised);
+    background-image: none;
+    box-shadow: none;
+    color: var(--text);
 }
 
 .plain-button {
     flex-shrink: 0;
     min-height: 34px;
     padding: 5px 14px;
-    background-color: var(--raised);
+    border-color: rgba(150, 170, 230, 0.20);
+    background-color: rgba(66, 78, 118, 0.46);
     white-space: normal;
 }
 
 .plain-button:hover {
-    background-color: var(--raised-hover);
+    border-color: rgba(170, 190, 245, 0.42);
+    background-color: rgba(88, 104, 154, 0.62);
 }
 
 .quiet-button {
@@ -167,24 +196,218 @@
 .choice {
     padding: 8px 14px;
     border-width: 2px;
-    border-color: rgba(0, 0, 0, 0);
-    background-color: var(--raised);
+    border-color: rgba(150, 170, 230, 0.10);
+    background-color: rgba(58, 68, 104, 0.40);
 }
 
 .choice:hover {
-    background-color: var(--raised-hover);
+    border-color: rgba(170, 190, 245, 0.30);
+    background-color: rgba(80, 95, 142, 0.52);
 }
 
 .choice.choice--on,
 .choice.choice--on:hover,
 .choice.choice--on:focus {
     border-color: var(--accent);
+    background-color: rgba(120, 88, 44, 0.42);
+    box-shadow: 0 0 14px rgba(255, 176, 66, 0.20);
+}
+
+/* A window over everything else, and what it lies on. */
+.window-back {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(4, 6, 13, 0.66);
+    backdrop-filter: blur(9px);
+}
+
+.window {
+    padding: 28px;
+    border-width: 1px;
+    border-radius: 20px;
+    border-color: rgba(150, 170, 230, 0.24);
+    background-color: rgb(17, 20, 34);
+    background-image: linear-gradient(to bottom, rgb(34, 40, 64), rgb(17, 20, 34) 220px);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+}
+
+/* A short fact, such as whether a deck is legal. */
+.chip {
+    flex-shrink: 0;
+    margin: 0 8px 6px 0;
+    padding: 3px 11px;
+    border-width: 1px;
+    border-radius: 13px;
+    border-color: rgba(150, 170, 230, 0.22);
+    background-color: rgba(66, 78, 118, 0.34);
+    font-size: 14px;
+}
+
+/* The art of a card, never covered and never in other colors. */
+.art {
+    flex-shrink: 0;
+    border-radius: 8px;
+    background-color: rgba(80, 95, 142, 0.25);
+    -unity-background-scale-mode: scale-and-crop;
 }
 
 .choice > .unity-label {
     margin: 0;
     padding: 0;
     -unity-text-align: upper-left;
+}
+
+/* Mana symbols, see ManaCostView */
+.mana-cost {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.mana {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    font-size: 15px;
+}
+
+.deck-detail {
+    flex-shrink: 0;
+    margin: 2px 0 10px 0;
+    padding: 0;
+    font-size: 17px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.deck-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.verdict--pass {
+    border-color: rgba(112, 217, 164, 0.40);
+    background-color: rgba(60, 150, 104, 0.20);
+    color: var(--good);
+}
+
+.verdict--fail {
+    border-color: rgba(255, 125, 125, 0.45);
+    background-color: rgba(170, 60, 60, 0.22);
+    color: var(--danger);
+}
+
+.verdict--warning {
+    border-color: rgba(246, 212, 134, 0.38);
+    background-color: rgba(150, 120, 50, 0.20);
+    color: var(--warning);
+}
+
+.issues {
+    flex-grow: 0;
+    flex-shrink: 0;
+    max-height: 150px;
+    margin-bottom: 10px;
+}
+
+.issue--error,
+.issue--warning {
+    margin: 1px 0;
+    font-size: 14px;
+    white-space: normal;
+}
+
+.issue--error {
+    color: var(--danger);
+}
+
+.issue--warning {
+    color: var(--warning);
+}
+
+.card-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    border-radius: 12px;
+    background-color: rgba(5, 7, 14, 0.42);
+}
+
+.row {
+    flex-direction: row;
+    align-items: center;
+    padding: 0 10px;
+}
+
+.row > Label {
+    height: 28px;
+    margin: 0;
+    padding: 0 4px 0 0;
+    -unity-text-align: middle-left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.row-quantity {
+    width: 34px;
+    color: var(--muted);
+}
+
+.row-name {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.row-type {
+    flex-grow: 1;
+    flex-basis: 0;
+    color: var(--muted);
+}
+
+.row-cost {
+    width: 150px;
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+.mana {
+    width: 20px;
+    height: 20px;
+    margin: 0 0 0 3px;
+    padding: 0;
+    border-radius: 10px;
+    background-color: rgb(196, 200, 210);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    color: rgb(20, 22, 30);
+    font-size: 13px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    -unity-text-align: middle-center;
+}
+
+.mana-W {
+    background-color: rgb(247, 236, 196);
+}
+
+.mana-U {
+    background-color: rgb(134, 190, 240);
+}
+
+.mana-B {
+    background-color: rgb(168, 152, 180);
+}
+
+.mana-R {
+    background-color: rgb(243, 142, 112);
+}
+
+.mana-G {
+    background-color: rgb(130, 200, 140);
 }
 
 /* Fields */
@@ -206,7 +429,7 @@
     border-width: 1px;
     border-radius: 10px;
     border-color: var(--line);
-    background-color: var(--ink);
+    background-color: rgba(5, 7, 14, 0.72);
     color: var(--text);
     -unity-text-align: middle-left;
 }

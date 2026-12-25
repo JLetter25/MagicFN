@@ -143,7 +143,7 @@ namespace Commander.Network
         private static CardDefinition CreateDefinition(string id, Face face, string image)
         {
             var definition = new CardDefinition { Id = id, Name = face.Name, TypeLine = face.TypeLine, OracleText = face.Text, ManaCost = face.ManaCost };
-            var uris = image.Length == 0 ? null : new CardImageUris { Png = image };
+            var uris = image.Length == 0 ? null : new CardImageUris { Png = image, ArtCrop = image.Replace("/png/", "/art_crop/").Replace(".png", ".jpg") };
             if (face.ImageIndex == 0) definition.ImageUris = uris;
             else definition.CardFaces = Enumerable.Range(0, face.ImageIndex + 1).Select(i => new CardFace { ImageUris = i == face.ImageIndex ? uris : null }).ToArray();
             return definition;

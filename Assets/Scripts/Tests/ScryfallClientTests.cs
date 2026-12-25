@@ -178,6 +178,17 @@ namespace Commander.Tests
             Assert.That(_server.ImageRequests, Is.EqualTo(1));
         }
 
+        [Test]
+        public void ArtComesWithItsArtist()
+        {
+            var card = ScryfallCardParser.Parse(Newtonsoft.Json.Linq.JObject.Parse(@"{ ""name"": ""Sol Ring"", ""artist"": ""Mike Bierek"",
+                ""image_uris"": { ""png"": ""https://cards.scryfall.io/png/front/a/b/ab.png?1"", ""art_crop"": ""https://cards.scryfall.io/art_crop/front/a/b/ab.jpg?1"" } }"));
+            Assert.That(card.Artist, Is.EqualTo("Mike Bierek"));
+            var art = Run(() => CreateClient().GetArtAsync(card));
+            Assert.That(art, Does.EndWith(".jpg").And.Not.EqualTo(Run(() => CreateClient().GetCardImageAsync(card))));
+            Assert.That(Run(() => CreateClient().GetArtAsync(new CardDefinition())), Is.Null);
+        }
+
         [TestCase("https://example.com/card.png")]
         [TestCase("http://cards.scryfall.io/card.png")]
         [TestCase("https://evilscryfall.io/card.png")]

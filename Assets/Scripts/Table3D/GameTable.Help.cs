@@ -117,7 +117,7 @@ namespace Commander.Table3D
 
         private void PressMainButtonWithSpace()
         {
-            if (Keyboard.current?.spaceKey.wasPressedThisFrame == true) PressMainButton();
+            if (!_endPanel.IsOpen && Keyboard.current?.spaceKey.wasPressedThisFrame == true) PressMainButton();
         }
 
         // ---------------------------------------------------------------- Words
@@ -148,7 +148,7 @@ namespace Commander.Table3D
             {
                 // Right above your own cards, where you are looking.
                 var table = _tableArea.worldBound;
-                var place = _pointedLabel.Root.worldBound;
+                var place = _pointedLabel.Face.worldBound; // Where it is drawn, because a raised card is higher than its place.
                 _wordHelp.style.left = Mathf.Clamp(place.center.x - table.x - WordHelpWidth / 2, WordHelpMargin, Mathf.Max(WordHelpMargin, table.width - WordHelpWidth - WordHelpMargin));
                 _wordHelp.style.right = StyleKeyword.Auto;
                 _wordHelp.style.top = StyleKeyword.Auto;

@@ -20,6 +20,11 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **A richer look:** the art of the commander on every deck in the menu and as the picture of each player, and a background in
+  the colors of your commander. Buttons, windows and the glow of cards are softer.
+- **The hand is a fan,** and the card you point at comes up so that you can see all of it.
+- **The end of a game** has a screen of its own: who has won, how everybody stands, and Play Again.
+- Players flare up when they lose life, and tokens and other cards without a picture have a proper face.
 - **248 more cards work fully**, among the 4,200 most played in Commander. Of the 1,050 most played, 1,015 are Full now (984
   before), and of the first 2,000, 1,837 (1,678 before). New are cards that ask you to choose one of two sides as they enter
   (the Sieges), exert, boast, and many cards with a wording of their own, such as Demonic Consultation, Muldrotha, Genesis

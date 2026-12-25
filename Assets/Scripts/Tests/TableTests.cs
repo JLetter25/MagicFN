@@ -532,6 +532,27 @@ namespace Commander.Tests
             Assert.That((game.MainButton, game.SecondButton), Is.EqualTo(((TableButton)null, (TableButton)null)));
         }
 
+        [Test]
+        public void BeingOutIsADefeatAndNotADraw()
+        {
+            TableEnd EndOf(TableGame game, bool othersPlayOn) => new TableEnd(game.GetView(), id => "Player " + (id + 1), othersPlayOn);
+
+            var three = new TableGame(CreateMain(3).Engine);
+            three.Concede();
+            var end = EndOf(three, othersPlayOn: true);
+            Assert.That((end.Title, end.IsLost, end.Text), Is.EqualTo(("Defeat", true, "You are out of the game. The others play on.")));
+            Assert.That(three.GetView().Seats.Select(end.Describe), Is.EqualTo(new[] { "Out", "Still in", "Still in" }));
+            Assert.That(EndOf(three, othersPlayOn: false).Text, Is.EqualTo("You are out of the game, with 2 players left."));
+
+            var two = new TableGame(CreateMain(2).Engine);
+            Assert.That(EndOf(two, othersPlayOn: false).Title, Is.EqualTo("Draw"), "Everybody is still in when a runaway game is stopped");
+            two.Concede();
+            end = EndOf(two, othersPlayOn: false);
+            Assert.That((end.Title, end.IsWon), Is.EqualTo(("Defeat", false)));
+            Assert.That(two.GetView().Seats.Select(end.Describe), Is.EqualTo(new[] { "Out", "Winner" }));
+            Assert.That(end.Text, Does.StartWith("Player 2 wins with "));
+        }
+
         // ---------------------------------------------------------------- Layout
 
         [Test]

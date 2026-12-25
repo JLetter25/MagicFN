@@ -33,15 +33,17 @@
     align-items: center;
     height: 52px;
     padding: 0 14px;
-    background-color: var(--ink);
+    border-bottom-width: 1px;
+    border-color: rgba(140, 160, 220, 0.12);
+    background-color: rgba(8, 10, 19, 0.80);
 }
 
 .turn-name {
     min-width: 124px;
     margin: 0 14px 0 18px;
     padding: 0;
-    font-size: 20px;
-    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    font-size: 23px;
+    -unity-font-definition: resource("Fonts/Titling-Regular");
     color: var(--others);
 }
 
@@ -54,8 +56,8 @@
     flex-direction: row;
     flex-shrink: 0;
     padding: 3px;
-    border-radius: 10px;
-    background-color: var(--panel);
+    border-radius: 18px;
+    background-color: rgba(60, 72, 110, 0.28);
 }
 
 .turn-part,
@@ -64,7 +66,7 @@
     margin: 0;
     padding: 0 14px;
     border-width: 0;
-    border-radius: 8px;
+    border-radius: 15px;
     background-color: rgba(0, 0, 0, 0);
     font-size: 15px;
     color: var(--muted);
@@ -73,12 +75,14 @@
 
 .turn-part--now {
     background-color: var(--others);
+    box-shadow: 0 0 14px rgba(120, 156, 255, 0.45);
     color: var(--ink);
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
 .bar--yours > .turn-parts > .turn-part--now {
     background-color: var(--accent);
+    box-shadow: 0 0 14px rgba(255, 176, 66, 0.45);
 }
 
 .bar-space {
@@ -112,26 +116,49 @@
     position: absolute;
     margin: 0;
     padding: 0;
-    font-size: 15px;
-    color: rgba(170, 188, 226, 0.6);
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: rgba(190, 204, 240, 0.34);
     -unity-text-align: middle-center;
 }
 
+/* The two rows of your side say it at their left end, away from the middle. */
+.area-name--row {
+    padding-left: 20px;
+    -unity-text-align: middle-left;
+}
+
 .area-name--small {
+    letter-spacing: 0;
     font-size: 9px;
 }
 
 /* Text on the cards */
 .table-card {
     position: absolute;
+}
+
+/* A card of your hand while the mouse points at it. It comes in front of the others. */
+.table-card--raised {
+    z-index: 1;
+}
+
+.table-card-face {
+    position: absolute;
     border-width: 2px;
     border-radius: 8px;
     border-color: rgba(0, 0, 0, 0);
 }
 
-.table-card:hover,
-.table-card.table-card--pointed {
+.table-card:hover > .table-card-face,
+.table-card.table-card--pointed > .table-card-face {
     border-color: rgb(255, 255, 255);
+    box-shadow: 0 0 16px 1px rgba(255, 255, 255, 0.35);
+}
+
+.table-card.table-card--raised > .table-card-face {
+    border-color: rgba(0, 0, 0, 0);
+    box-shadow: 0 10px 34px 4px rgba(0, 0, 0, 0.55);
 }
 
 .table-card-text {
@@ -146,7 +173,7 @@
     color: rgb(255, 255, 255);
 }
 
-.table-card--small > .table-card-text {
+.table-card--small > .table-card-face > .table-card-text {
     padding: 2px 3px 0 3px;
     font-size: 11px;
 }
@@ -162,7 +189,7 @@
     text-shadow: 1px 1px 1px rgb(0, 0, 0);
 }
 
-.table-card--small > .table-card-text > .table-card-name {
+.table-card--small > .table-card-face > .table-card-text > .table-card-name {
     overflow: hidden;
     white-space: nowrap;
 }
@@ -184,7 +211,7 @@
     color: var(--warning);
 }
 
-.table-card--small > .table-card-text > .table-card-notes {
+.table-card--small > .table-card-face > .table-card-text > .table-card-notes {
     padding: 0 3px;
     font-size: 10px;
 }
@@ -218,64 +245,49 @@
     -unity-text-align: middle-center;
 }
 
-.table-card--small > .table-card-text > .table-card-count,
-.table-card--small > .table-card-text > .table-card-stats {
+.table-card--small > .table-card-face > .table-card-text > .table-card-count,
+.table-card--small > .table-card-face > .table-card-text > .table-card-stats {
     padding: 0 5px;
     border-radius: 5px;
     font-size: 14px;
 }
 
-.table-card--pile > .table-card-text > .table-card-count {
+.table-card--pile > .table-card-face > .table-card-text > .table-card-count {
     font-size: 14px;
     white-space: nowrap;
 }
 
-.table-card--small.table-card--pile > .table-card-text > .table-card-count {
+.table-card--small.table-card--pile > .table-card-face > .table-card-text > .table-card-count {
     padding: 0 2px;
     font-size: 10px;
 }
 
-/* Around a card that you can use now, and never on it. The outer line is fainter, which looks like a glow. */
+/* Around a card that you can use now, and never on it. */
 .glow {
     position: absolute;
-    left: -8px;
-    top: -8px;
-    right: -8px;
-    bottom: -8px;
-    border-width: 4px;
-    border-radius: 14px;
-    border-color: rgba(255, 184, 77, 0.35);
-}
-
-.glow-inside {
-    flex-grow: 1;
+    left: -5px;
+    top: -5px;
+    right: -5px;
+    bottom: -5px;
     border-width: 3px;
-    border-radius: 10px;
-    border-color: var(--accent);
+    border-radius: 11px;
+    border-color: rgb(255, 196, 98);
+    box-shadow: 0 0 12px 1px rgba(255, 170, 60, 0.60);
 }
 
 .glow--respond {
-    border-color: rgba(84, 220, 255, 0.45);
-}
-
-.glow--respond > .glow-inside {
     border-color: var(--respond);
+    box-shadow: 0 0 14px 2px rgba(84, 220, 255, 0.70);
 }
 
 .glow--picked {
-    border-color: rgba(255, 96, 76, 0.45);
-}
-
-.glow--picked > .glow-inside {
-    border-color: rgb(255, 96, 76);
+    border-color: rgb(255, 104, 84);
+    box-shadow: 0 0 13px 1px rgba(255, 80, 60, 0.65);
 }
 
 .glow--block {
-    border-color: rgba(92, 184, 255, 0.45);
-}
-
-.glow--block > .glow-inside {
     border-color: rgb(92, 184, 255);
+    box-shadow: 0 0 13px 1px rgba(70, 160, 255, 0.65);
 }
 
 /* The players. The one with the largest part of the table has the larger label. */
@@ -285,39 +297,72 @@
     align-items: center;
     padding: 0 10px 0 5px;
     border-width: 2px;
-    border-radius: 12px;
+    border-radius: 25px;
     border-color: rgba(0, 0, 0, 0);
-    background-color: rgba(12, 17, 29, 0.8);
-    transition-property: background-color, border-color;
-    transition-duration: 0.15s;
+    background-color: rgba(8, 10, 19, 0.62);
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: 0.18s;
 }
 
 .seat:hover {
-    background-color: var(--raised);
+    background-color: rgba(60, 72, 110, 0.75);
 }
 
 .seat--large {
-    padding: 0 10px 0 8px;
-    border-radius: 18px;
+    padding: 0 18px 0 6px;
+    border-radius: 44px;
 }
 
 .seat--active {
     border-color: var(--others);
+    box-shadow: 0 0 20px rgba(120, 156, 255, 0.45);
 }
 
 .seat--yours.seat--active {
     border-color: var(--accent);
+    box-shadow: 0 0 22px rgba(255, 176, 66, 0.40);
 }
 
 .seat.seat--usable {
     border-color: var(--accent);
-    background-color: rgba(120, 82, 24, 0.95);
+    background-color: rgba(84, 60, 26, 0.88);
+    box-shadow: 0 0 18px rgba(255, 170, 60, 0.50);
+}
+
+.seat.seat--usable:hover {
+    background-color: rgba(140, 98, 38, 0.95);
 }
 
 /* Your next creatures attack this one. */
 .seat.seat--aim {
     border-color: rgb(255, 96, 76);
-    background-color: rgba(122, 38, 28, 0.95);
+    background-color: rgba(104, 34, 28, 0.92);
+    box-shadow: 0 0 20px rgba(255, 80, 60, 0.60);
+}
+
+/* For a moment, when the player loses life. */
+.seat.seat--hit {
+    border-color: rgb(255, 120, 104);
+    background-color: rgba(176, 38, 30, 0.95);
+    box-shadow: 0 0 34px 6px rgba(255, 60, 40, 0.85);
+    transition-duration: 0.04s;
+}
+
+.hurt {
+    position: absolute;
+    left: -14px;
+    top: -6px;
+    right: -14px;
+    bottom: -8px;
+    opacity: 0;
+    box-shadow: inset 0 0 90px 0 rgba(255, 40, 24, 0.50);
+    transition-property: opacity;
+    transition-duration: 0.6s;
+}
+
+.hurt--on {
+    opacity: 1;
+    transition-duration: 0.05s;
 }
 
 .seat--lost {
@@ -333,7 +378,7 @@
     border-width: 2px;
     border-radius: 17px;
     overflow: hidden;
-    background-color: var(--raised);
+    background-color: rgb(28, 34, 56);
     -unity-background-scale-mode: scale-and-crop;
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
     -unity-text-align: middle-center;
@@ -347,6 +392,11 @@
     border-width: 3px;
     border-radius: 31px;
     font-size: 28px;
+}
+
+/* The letter only stands in for the art. */
+.player-picture.has-art {
+    font-size: 0;
 }
 
 .player-color-0 {
@@ -453,15 +503,15 @@
 /* What is about to happen */
 .callout {
     position: absolute;
-    right: 0;
     width: 24%;
     flex-direction: row;
     align-items: center;
     padding: 0 14px 0 10px;
     border-width: 2px;
-    border-radius: 18px;
+    border-radius: 44px;
     border-color: var(--respond);
-    background-color: rgba(12, 17, 29, 0.92);
+    background-color: rgba(8, 10, 19, 0.92);
+    box-shadow: 0 0 22px rgba(84, 220, 255, 0.35);
 }
 
 .callout-title {
@@ -483,7 +533,9 @@
     flex-shrink: 0;
     width: 316px;
     padding: 12px 14px 14px 14px;
-    background-color: var(--ink);
+    border-left-width: 1px;
+    border-color: rgba(140, 160, 220, 0.12);
+    background-color: rgba(8, 10, 19, 0.80);
 }
 
 .table-preview {
@@ -501,8 +553,10 @@
     flex-grow: 1;
     margin: 0;
     padding: 16px;
+    border-width: 1px;
     border-radius: 14px;
-    background-color: var(--panel);
+    border-color: rgba(140, 160, 220, 0.14);
+    background-color: rgba(60, 72, 110, 0.18);
     white-space: normal;
     font-size: 16px;
 }
@@ -571,14 +625,13 @@
 /* Whose turn begins */
 .turn-banner {
     position: absolute;
-    left: 30%;
-    width: 40%;
+    left: 26%;
+    right: 26%;
     margin: 0;
     padding: 0;
-    border-radius: 18px;
-    background-color: rgba(12, 17, 29, 0.95);
-    font-size: 34px;
-    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    background-image: radial-gradient(ellipse farthest-side at center, rgba(6, 8, 16, 0.94), rgba(6, 8, 16, 0.86) 45%, rgba(6, 8, 16, 0));
+    font-size: 46px;
+    -unity-font-definition: resource("Fonts/Titling-Regular");
     -unity-text-align: middle-center;
     color: var(--others);
     opacity: 0;
@@ -593,8 +646,9 @@
     position: absolute;
     margin: 0;
     padding: 0 12px;
-    border-radius: 14px;
-    background-color: rgba(122, 20, 14, 0.95);
+    border-radius: 21px;
+    background-color: rgba(168, 26, 18, 0.96);
+    box-shadow: 0 0 26px 6px rgba(255, 60, 40, 0.65);
     color: rgb(255, 255, 255);
     font-size: 32px;
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
@@ -609,6 +663,7 @@
     border-radius: 11px;
     border-color: rgba(255, 143, 77, 0.6);
     background-color: rgb(255, 232, 170);
+    box-shadow: 0 0 24px 8px rgba(255, 130, 50, 0.85);
 }
 
 .table-side > .status {

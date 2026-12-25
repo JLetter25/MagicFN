@@ -63,6 +63,9 @@ Bots take the free places, and are there to test against. They only have to play
   of the multiplayer package. It must not report how it is used. Its analytics are off in the settings, and `NoReports` in
   `AppBuilder.cs` turns off, in every build, the diagnostics that Unity 6.7 turns on by itself for a project that is linked to
   its cloud. Make apps with the menu item anyway, because only that adds the note and the zip file.
+- **The art of commanders** stands for decks and players until there are pictures of our own. Scryfall allows art without its
+  frame only with the artist's name or the full card nearby, and without other colors, blur or anything drawn over it.
+  `CardArt` shows it. The background therefore takes only the colors of the commander, not the art (`BackdropPainter`).
 - **Fonts and the app icon are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
 - **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
@@ -102,7 +105,7 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 | Camera views with hotkeys: full board, one player, free view | Done |
 | Play mat with marked card areas | Done |
 | Play mat background image | Play Mat Picture on the Game Table object. Choosing one in the game: later |
-| Avatar (profile picture) | A place with a letter or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
+| Avatar (profile picture) | The art of the player's commander, or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
 | Life counter large enough for 100 | Done as a plain number. |
 | Life counter themes: Swamp, a human skull with the counter in its eyes; Forest, a brown squirrel holding an acorn with the numbers on it; Island, an orange or pale crab with its pinchers up, snapping at the life; Mountain, a flaming torch with a brown oak handle; Plains, a rectangular green and black banner hanging from a bright silver handle | Later |
 | 1v1 life counter that turns towards whoever looks at it | Later |
@@ -150,19 +153,21 @@ dredge, multikicker, and choosing a card name as a card enters.
 
 It is a step towards the client, not a manual tabletop: every move goes through the rules engine and only legal actions
 are offered. It already has card images, all zones, spells on the stack, and a preview when pointing at a card. Still
-missing from step 4: a hand fan, and cards for abilities on the stack. Its first look, a
+missing from step 4: cards for abilities on the stack. Its first look, a
 table seen at an angle and shared by all players, was replaced on request by one seen from your own seat.
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 17, 19, 20 and 21 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 21 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
   cards, better bots, the settings and the new look. `CHANGELOG.md` lists it.
 - On 2026-12-25 that pull request compiled in Unity 6000.7.1f1, and all its tests passed there. The menu, the board, its
   three views and the settings were looked at in pictures from a scripted game. Nobody has tried the mouse, the keys, the
-  sound or the resolution by hand yet. Unity's analyzer gives 44 warnings about static fields (UAL0010 and UAL0013).
+  sound or the resolution by hand yet. Unity's analyzer gives 45 warnings about static fields (UAL0010 and UAL0013).
+- The richer look after 0.4.0 (commander art, the fan of cards, the end screen) was looked at the same way. Clicks, keys and an
+  online table were checked there with scripted input, not by hand.
 - Pull request 20 (248 more cards) came after 0.4.0 and is listed under Unreleased. It compiled in Unity and all 1,668 tests passed
   there. Its `Protocol.Version` is 3, so it cannot join a game of 0.4.0, which has 2.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
@@ -202,9 +207,9 @@ cannot run tests from the command line on a folder that the editor has open.
 | --- | --- |
 | `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`ManaPlanner`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
-| `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView` and `CardPreview`. Screens build their interface in code. |
-| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
+| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |

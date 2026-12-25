@@ -1,21 +1,9 @@
 /* The settings window. Colors, buttons and fields come from Look.uss. */
 
-.settings {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    align-items: center;
-    justify-content: center;
-    background-color: rgba(5, 8, 15, 0.7);
-}
-
 .settings-window {
     width: 820px;
     height: 90%;
     max-height: 760px;
-    padding: 24px;
 }
 
 .settings-top {
@@ -23,6 +11,10 @@
     flex-shrink: 0;
     align-items: center;
     margin-bottom: 10px;
+}
+
+.settings-title {
+    margin-right: 24px;
 }
 
 .settings-top > .choice {
@@ -51,7 +43,7 @@
     flex-shrink: 0;
     width: 180px;
     margin: 0;
-    padding: 8px 12px 0 0;
+    padding: 10px 12px 0 0;
 }
 
 .settings-value {

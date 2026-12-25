@@ -75,6 +75,7 @@ namespace Commander.Table3D
             _images = new CardImages(_services.Scryfall, () => _needsRefresh = true);
             _cardObjects = new CardObjects(cardPrefab, transform);
             _playMat = new PlayMat(transform, playMatPicture);
+            _art = new CardArt(_services.Scryfall);
             LoadSettings();
             LoadOnline();
             BuildInterface(GetComponent<UIDocument>().OpenScreen(StyleSheetResource));
@@ -88,6 +89,8 @@ namespace Commander.Table3D
             UnloadSettings();
             _menu?.Dispose();
             _menu = null;
+            _art?.Dispose();
+            _art = null;
             _game = null;
             _layout = null;
             _cardObjects?.Dispose();
@@ -126,6 +129,7 @@ namespace Commander.Table3D
         {
             _isAtTable = false;
             _columns.style.display = DisplayStyle.None;
+            _endPanel.Close();
             _menu.Open();
         }
 
@@ -158,6 +162,8 @@ namespace Commander.Table3D
             _selected = null;
             _lastPreviewed = null;
             _shownLife.Clear();
+            _commanders.Clear();
+            _endPanel.Close();
             StartStory();
             _view.ShowBoard();
             SetStatus(note);
@@ -223,6 +229,7 @@ namespace Commander.Table3D
             ReturnToOwnCards();
             var view = _shownView = _game.GetView();
             _layout = new TableLayout(view, _tableWidth, _view.Seat);
+            FindCommanders(view);
             ShowEvents();
             _playMat.Show(_layout.Areas);
             if (!_motion.IsBeforeHit) ShowTurn(view);
@@ -230,6 +237,7 @@ namespace Commander.Table3D
             ShowLabels(view);
             ShowArrows();
             if (!_motion.IsBeforeHit || !_game.IsOver) ShowPanel(); // The end is not told before the last hit.
+            ShowEnd(view);
             _images.ReleaseUnused();
         }
     }

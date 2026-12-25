@@ -38,6 +38,9 @@ namespace Commander.Core.Models
         /// <summary>For battles.</summary>
         public string Defense { get; set; }
 
+        /// <summary>Who painted the front, for the credit that art without its frame needs.</summary>
+        public string Artist { get; set; } = "";
+
         /// <summary>Format name to status, e.g. "commander" to "legal", "not_legal", "banned" or "restricted".</summary>
         public IReadOnlyDictionary<string, string> Legalities { get; set; } = new Dictionary<string, string>();
 

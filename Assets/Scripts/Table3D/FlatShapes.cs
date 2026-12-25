@@ -33,10 +33,13 @@ namespace Commander.Table3D
         }
 
         /// <param name="area">X to the right and Y towards the top of the screen.</param>
-        public void AddBox(Rect area, Vector2 corner, Color color)
+        public void AddBox(Rect area, Vector2 corner, Color color) => AddBox(area, corner, color, color);
+
+        /// <summary>A box whose color changes from its lower to its upper edge.</summary>
+        public void AddBox(Rect area, Vector2 corner, Color bottom, Color top)
         {
-            var middle = AddPoint(area.center, area, color);
-            var edge = AddOutline(area, corner, color, area);
+            var middle = AddPoint(area.center, area, Color.Lerp(bottom, top, 0.5f));
+            var edge = AddOutline(area, corner, bottom, top, area);
             for (var i = 0; i < edge.Count; i++) AddTriangle(middle, edge[i], edge[(i + 1) % edge.Count]);
         }
 
@@ -44,13 +47,46 @@ namespace Commander.Table3D
         public void AddBorder(Rect area, float corner, float width, Color inner, Color outer)
         {
             var outside = new Rect(area.x - width, area.y - width, area.width + 2 * width, area.height + 2 * width);
-            var from = AddOutline(area, Vector2.one * corner, inner, area);
-            var to = AddOutline(outside, Vector2.one * (corner + width), outer, area);
+            var from = AddOutline(area, Vector2.one * corner, inner, inner, area);
+            var to = AddOutline(outside, Vector2.one * (corner + width), outer, outer, area);
             for (var i = 0; i < from.Count; i++)
             {
                 var next = (i + 1) % from.Count;
                 AddTriangle(from[i], to[i], to[next]);
                 AddTriangle(from[i], to[next], from[next]);
+            }
+        }
+
+        /// <summary>A star with four long points and, between them, four short ones. Each point has a light and a dark side.</summary>
+        /// <param name="inner">How far the sides between the points come in, as a part of the size.</param>
+        public void AddStar(Vector2 center, Vector2 size, float inner, Color light, Color dark)
+        {
+            const int points = 16;
+            Vector2 Find(int i)
+            {
+                var length = i % 4 == 0 ? 1 : i % 2 == 0 ? 0.62f : inner;
+                var angle = i * 2 * Mathf.PI / points;
+                return center + new Vector2(Mathf.Sin(angle) * size.x, Mathf.Cos(angle) * size.y) * length;
+            }
+            var around = new Rect(center - size, 2 * size);
+            for (var i = 0; i < points; i++)
+            {
+                var color = i % 2 == 0 ? light : dark;
+                AddTriangle(AddPoint(center, around, color), AddPoint(Find(i), around, color), AddPoint(Find(i + 1), around, color));
+            }
+        }
+
+        /// <summary>A thin circle.</summary>
+        public void AddRing(Vector2 center, float radius, float width, Color color)
+        {
+            const int steps = 96;
+            var around = new Rect(center - Vector2.one * radius, Vector2.one * radius * 2);
+            int Point(int i, float far) => AddPoint(center + new Vector2(Mathf.Sin(i * 2 * Mathf.PI / steps), Mathf.Cos(i * 2 * Mathf.PI / steps)) * far, around, color);
+            for (var i = 0; i < steps; i++)
+            {
+                var (a, b, c, d) = (Point(i, radius - width), Point(i, radius), Point(i + 1, radius), Point(i + 1, radius - width));
+                AddTriangle(a, b, c);
+                AddTriangle(a, c, d);
             }
         }
 
@@ -72,7 +108,7 @@ namespace Commander.Table3D
         }
 
         /// <summary>Clockwise as seen from above, which is the side that Unity shows.</summary>
-        private List<int> AddOutline(Rect area, Vector2 corner, Color color, Rect imageArea)
+        private List<int> AddOutline(Rect area, Vector2 corner, Color bottom, Color upper, Rect imageArea)
         {
             var edge = new List<int>();
             for (var side = 0; side < 4; side++)
@@ -84,7 +120,8 @@ namespace Commander.Table3D
                 for (var i = 0; i <= CornerSteps; i++)
                 {
                     var angle = (90 - 90 * side - 90f * i / CornerSteps) * Mathf.Deg2Rad;
-                    edge.Add(AddPoint(center + new Vector2(Mathf.Cos(angle) * corner.x, Mathf.Sin(angle) * corner.y), imageArea, color));
+                    var place = center + new Vector2(Mathf.Cos(angle) * corner.x, Mathf.Sin(angle) * corner.y);
+                    edge.Add(AddPoint(place, imageArea, bottom == upper ? bottom : Color.Lerp(bottom, upper, Mathf.InverseLerp(area.yMin, area.yMax, place.y))));
                 }
             }
             return edge;

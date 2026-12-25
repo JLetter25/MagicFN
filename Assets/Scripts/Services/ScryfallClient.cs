@@ -71,10 +71,18 @@ namespace Commander.Services
         /// The image is stored exactly as Scryfall serves it, artist and copyright line included.
         /// </summary>
         /// <returns>The path of the PNG or JPG file, or null when Scryfall has no image for that side.</returns>
-        public async Task<string> GetCardImageAsync(CardDefinition card, int faceIndex = 0,
-            CancellationToken cancellationToken = default)
+        public Task<string> GetCardImageAsync(CardDefinition card, int faceIndex = 0, CancellationToken cancellationToken = default) =>
+            DownloadImageAsync(card.GetImageUris(faceIndex)?.BestFullCard, card, cancellationToken);
+
+        /// <summary>
+        /// Downloads the art of a card without its frame, unless it is already on disk. Whoever shows it must name the artist,
+        /// see <see cref="CardDefinition.Artist"/>, or show the full card as well.
+        /// </summary>
+        public Task<string> GetArtAsync(CardDefinition card, CancellationToken cancellationToken = default) =>
+            DownloadImageAsync(card.GetImageUris()?.ArtCrop, card, cancellationToken);
+
+        private async Task<string> DownloadImageAsync(string url, CardDefinition card, CancellationToken cancellationToken)
         {
-            var url = card.GetImageUris(faceIndex)?.BestFullCard;
             if (url == null) return null;
 
             var uri = new Uri(url);

@@ -59,12 +59,13 @@ namespace Commander.Table3D
             _onListen = onListen;
             _onClose = onClose;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
-            AddToClassList("settings");
+            AddToClassList("window-back");
             name = "settings";
 
             var window = this.Add(new VisualElement(), "settings-window");
-            window.AddToClassList("panel");
+            window.AddToClassList("window");
             var top = window.Add(new VisualElement(), "settings-top");
+            top.Add(new Label("Settings"), "title").AddToClassList("settings-title");
             _matchTab = top.Add(new Button(() => ShowTab(true)) { text = "Match", name = "match-tab" }, "choice");
             _localTab = top.Add(new Button(() => ShowTab(false)) { text = "Sound and Display", name = "local-tab" }, "choice");
             top.Add(new VisualElement(), "settings-space");

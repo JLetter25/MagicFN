@@ -16,6 +16,7 @@ namespace Commander.Client
         private readonly Label _imageStatus;
         private readonly Button _flipButton;
         private readonly Label _name;
+        private readonly ManaCostView _cost;
         private readonly Label _type;
         private readonly Label _text;
 
@@ -32,7 +33,9 @@ namespace Commander.Client
             _imageStatus = _image.Add(new Label(), "image-status");
             _flipButton = this.Add(new Button(Flip) { text = "Show other side", name = "flip-card" }, "primary-button");
             _flipButton.AddToClassList("flip-button");
-            _name = this.Add(new Label(), "card-name");
+            var top = this.Add(new VisualElement(), "card-name-row");
+            _name = top.Add(new Label(), "card-name");
+            _cost = top.Add(new ManaCostView(), "card-cost");
             _type = this.Add(new Label(), "card-type");
             _text = this.Add(new ScrollView(), "card-text-area").Add(new Label(), "card-text");
             ShowNothing();
@@ -45,7 +48,7 @@ namespace Commander.Client
         public void Show(string name, CardDefinition card)
         {
             if (card == null) Show(null, name, "", "This card was not found on Scryfall.");
-            else Show(card, string.IsNullOrEmpty(card.ManaCost) ? card.Name : $"{card.Name}  {card.ManaCost.Replace("}{", " ").Trim('{', '}')}", card.TypeLine + FormatStats(card), card.OracleText);
+            else Show(card, card.Name, card.TypeLine + FormatStats(card), card.OracleText);
         }
 
         public void Dispose()
@@ -59,6 +62,7 @@ namespace Commander.Client
             _card = card;
             _face = 0;
             _name.text = name;
+            _cost.Show(card?.ManaCost);
             _type.text = type;
             _text.text = text;
             _flipButton.style.display = card != null && card.ImageCount > 1 ? DisplayStyle.Flex : DisplayStyle.None;

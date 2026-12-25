@@ -10,18 +10,32 @@ namespace Commander.Table3D
     internal sealed class PlayMat : IDisposable
     {
         private const float Corner = 0.09f;
-        private const float LineWidth = 0.018f;
+        private const float LineWidth = 0.014f;
+        private const float SeatLineWidth = 0.035f;
 
         /// <summary>A picture is darkened, so that the cards stand out from it.</summary>
         private static readonly Color PictureColor = new Color(0.62f, 0.62f, 0.66f);
-        private static readonly Color PlaceColor = new Color(0.02f, 0.04f, 0.08f, 0.32f);
-        private static readonly Color SeatColor = new Color(0.02f, 0.04f, 0.08f, 0.24f);
+        private static readonly Color PlaceColor = new Color(0.01f, 0.02f, 0.05f, 0.30f);
+        private static readonly Color SeatTopColor = new Color(0.01f, 0.02f, 0.05f, 0.52f);
+        private static readonly Color SeatBottomColor = new Color(0.01f, 0.02f, 0.05f, 0.16f);
+        private static readonly Color RowColor = new Color(0.01f, 0.02f, 0.05f, 0.14f);
 
         /// <summary>It looks brighter than its share says, because Unity mixes light instead of screen colors.</summary>
-        private static readonly Color LineColor = new Color(0.70f, 0.80f, 1f, 0.075f);
+        private static readonly Color LineColor = new Color(0.80f, 0.86f, 1f, 0.06f);
+
+        /// <summary>The circles and the star in the middle of your side.</summary>
+        private static readonly Color OrnamentColor = new Color(0.85f, 0.90f, 1f, 0.022f);
+        private const float OrnamentSize = 1.95f;
+
+        /// <summary>The same as player-color-0 and so on in GameTable.uss.</summary>
+        private static readonly Color[] PlayerColors =
+        {
+            new Color32(255, 184, 77, 255), new Color32(134, 167, 255, 255), new Color32(255, 143, 177, 255), new Color32(112, 217, 164, 255)
+        };
 
         private readonly Texture2D _picture;
-        private readonly Texture2D _ownBackground;
+        private Texture2D _ownBackground;
+        private string _ownColors = "";
         private readonly Material _backgroundMaterial;
         private readonly Material _placeMaterial;
         private readonly Mesh _backgroundMesh;
@@ -48,6 +62,17 @@ namespace Commander.Table3D
             FlatShapes.CreateObject("Places", _root.transform, _placeMesh, _placeMaterial, -1);
         }
 
+        /// <summary>Lights a mat without a picture in the colors of your commander.</summary>
+        /// <param name="colors">Letters from WUBRG.</param>
+        public void SetColors(IReadOnlyList<string> colors)
+        {
+            var key = Backdrop.GetKey(colors);
+            if (_picture != null || key == _ownColors) return;
+            _ownColors = key;
+            Object.Destroy(_ownBackground);
+            _backgroundMaterial.mainTexture = _ownBackground = Backdrop.Create(colors);
+        }
+
         /// <summary>Makes the background as large as the screen. A picture reaches beyond it rather than being stretched.</summary>
         public void Resize(Rect area)
         {
@@ -69,11 +94,41 @@ namespace Commander.Table3D
             var shapes = new FlatShapes();
             for (var i = 0; i < areas.Count; i++)
             {
-                var isSeat = areas[i].Area == MatArea.Seat;
-                shapes.AddBox(places[i], Vector2.one * Corner, isSeat ? SeatColor : PlaceColor);
-                if (!isSeat) shapes.AddBorder(places[i], Corner, LineWidth, LineColor, LineColor);
+                switch (areas[i].Area)
+                {
+                    case MatArea.Seat:
+                        shapes.AddBox(places[i], Vector2.one * Corner, SeatBottomColor, SeatTopColor);
+                        // A line in the player's color tells whose place it is.
+                        var line = new Rect(places[i].x + Corner, places[i].y, places[i].width - 2 * Corner, SeatLineWidth);
+                        var color = PlayerColors[areas[i].PlayerId % PlayerColors.Length];
+                        shapes.AddBox(line, Vector2.one * SeatLineWidth / 2, new Color(color.r, color.g, color.b, 0.35f));
+                        break;
+                    case MatArea.Creatures:
+                        AddOrnament(shapes, places[i].center);
+                        break;
+                    case MatArea.Lands:
+                        shapes.AddBox(places[i], Vector2.one * Corner, RowColor);
+                        break;
+                    case MatArea.Hand:
+                        break;
+                    default:
+                        // Piles are the places that stay when they are empty.
+                        shapes.AddBox(places[i], Vector2.one * Corner, PlaceColor);
+                        shapes.AddBorder(places[i], Corner, LineWidth, LineColor, LineColor);
+                        break;
+                }
             }
             shapes.WriteTo(_placeMesh);
+        }
+
+        /// <summary>Your side is mostly empty when a game begins, so something quiet is there to look at.</summary>
+        private static void AddOrnament(FlatShapes shapes, Vector2 center)
+        {
+            shapes.AddRing(center, OrnamentSize, 0.03f, OrnamentColor);
+            shapes.AddRing(center, OrnamentSize * 0.94f, 0.012f, OrnamentColor);
+            shapes.AddRing(center, OrnamentSize * 0.52f, 0.018f, OrnamentColor);
+            var dark = new Color(OrnamentColor.r, OrnamentColor.g, OrnamentColor.b, OrnamentColor.a * 0.45f);
+            shapes.AddStar(center, Vector2.one * OrnamentSize * 0.9f, 0.24f, OrnamentColor, dark);
         }
 
         public void Dispose()

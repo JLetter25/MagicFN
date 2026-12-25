@@ -616,6 +616,11 @@ namespace Commander.Core.Engine
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
                 var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
                 if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, count, active.Ability.Replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
+                // "... and as a Mutant in addition to its other types."
+                if (active.Ability.Replacement.AddsTypes is IReadOnlyList<string> types)
+                {
+                    ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = types }, Duration.Permanent, active.ControllerId));
+                }
             }
             foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null && r.AmountFor == null).ToList())
             {

@@ -22,8 +22,32 @@ namespace Commander.Core.Cards
         private static readonly Regex NamesHost = new Regex(@"^(?<rest>Enchanted creature [^""]+?) named (?<name>[^.""]+)\.$", Options);
         private static readonly Regex LessForStack = new Regex(@"^~ costs \{(?<n>\d+)\} less to cast if it targets a spell or ability that targets (?<what>an? [^.]+)\.$", Options);
 
+        private static readonly Regex LibraryInsteadOfGraveyard = new Regex(@"^If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard\.$", Options);
+        private static readonly Regex TriggersWhenPrevented = new Regex(@"^(?<first>If [^.]+?, prevent that damage\.) When damage is prevented this way, (?<then>.+)$", Options);
+
         private bool TryLastTextLine(string line)
         {
+            if (LibraryInsteadOfGraveyard.IsMatch(line))
+            {
+                _behavior.Statics.Add(new StaticAbility(line) { Rule = new RuleChange(RuleType.DiscardsOntoLibrary) { Player = Side.You } });
+                return true;
+            }
+            var prevented = TriggersWhenPrevented.Match(line);
+            if (prevented.Success)
+            {
+                var count = _behavior.Statics.Count;
+                if (!TryStatic(prevented.Groups["first"].Value) || _behavior.Statics.Count != count + 1 || _behavior.Statics[count].Rule?.Prevents != true) return false;
+                _scope.ThatMuch = Amount.ThatMany;
+                _scope.Mention(CardSet.Source);
+                var then = ParseWhenYouDo(prevented.Groups["then"].Value);
+                if (then == null) return false;
+                _behavior.Statics[count].Rule.WhenPrevented = (game, c, _, __, amount) =>
+                {
+                    c.LastAmount = amount;
+                    then.SetUp(game, c);
+                };
+                return true;
+            }
             var match = RaisesDamage.Match(line);
             if (match.Success)
             {
@@ -71,6 +95,9 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- What spells and abilities do
 
         private const int MostExtraTargets = 12;
+
+        /// <summary>Noted on a creature that adapts as though it had no +1/+1 counters, the next time this turn.</summary>
+        private const string AdaptsFreely = "adapts freely";
 
         private static readonly Rule[] LastTextPassages =
         {
@@ -176,10 +203,33 @@ namespace Commander.Core.Cards
             new Rule(@"Roll a d20\. Each opponent exiles cards from the top of their library until they exile an instant or sorcery card, then shuffles the rest into their library\. You may cast up to X instant and/or sorcery spells from among cards exiled this way without paying their mana costs\.\n1[—–-]9 \| X is one\.\n10[—–-]19 \| X is two\.\n20 \| X is three\.", (p, m) =>
                 new Script(LastTextScripts.WandOfWonder)),
             // Lae'zel's Acrobatics
-            new Rule(@"Exile all nontoken creatures you control, then roll a d20\.\n1[—–-]9 \| Return those cards to the battlefield under their owner's control at the beginning of the next end step\.\n10[—–-]20 \| Return those cards to the battlefield under their owner's control, then exile them again\. Return those cards to the battlefield under their owner's control at the beginning of the next end step\.", (p, m) =>
+            new Rule(@"Exile all nontoken creatures you control\. Roll a d20\.\n1[—–-]9 \| Return those cards to the battlefield under their owner's control at the beginning of the next end step\.\n10[—–-]20 \| Return those cards to the battlefield under their owner's control, then exile them again\. Return those cards to the battlefield under their owner's control at the beginning of the next end step\.", (p, m) =>
                 new Script(LastTextScripts.Acrobatics)),
+            // Comeuppance
+            new Rule(@"(?<first>Prevent all damage [^.]+\.) If damage from a creature source is prevented this way, ~ deals that much damage to that creature\. If damage from a noncreature source is prevented this way, ~ deals that much damage to the source's controller\.", (p, m) =>
+            {
+                if (!(p.ParseEffect(m.Groups["first"].Value) is ChangeRules rules) || rules.Abilities.Any(a => a.Rule?.Prevents != true)) return null;
+                foreach (var rule in rules.Abilities.Select(a => a.Rule))
+                {
+                    rule.IsForEachSource = true;
+                    rule.WhenPrevented = (game, c, source, _, amount) =>
+                    {
+                        var isCreature = source.Effective.HasType("Creature");
+                        if (!isCreature || source.Zone == ZoneType.Battlefield) game.DealDamage(c.Source.InstanceId, isCreature ? GameTarget.Card(source.InstanceId) : GameTarget.Player(source.ControllerId), amount);
+                    };
+                }
+                return rules;
+            }),
+            // Biomancer's Familiar
+            new Rule(@"The next time (?<cards>target creature[^.]*?) adapts this turn, it adapts as though it had no \+1/\+1 counters on it\.", (p, m) =>
+                p.On(m, cards => new Act(c =>
+                {
+                    foreach (var card in cards.Find(c)) card.UseOncePerTurn(AdaptsFreely);
+                }))),
+            // Misleading Signpost
+            new Rule(@"(?:Y|y)ou may reselect which player or permanent (?<cards>target attacking creature) is attacking\.", (p, m) => p.On(m, cards => new Script(c => LastTextScripts.Reselect(c, cards)))),
             // Wyll's Reversal
-            new Rule(@"Choose target spell or ability with one or more targets\. Roll a d20 and add the greatest power among creatures you control\.\n1[—–-]14 \| You may choose new targets for that spell or ability\.\n15\+ \| You may choose new targets for that spell or ability\. Then copy it\. You may choose new targets for the copy\.", (p, m) =>
+            new Rule(@"Choose target spell or ability with one or more targets\. Roll a d20, plus the greatest power among creatures you control\.\n1[—–-]14 \| You may choose new targets for that spell or ability\.\n15\+ \| You may choose new targets for that spell or ability\. Then copy it(?:\. You| and you) may choose new targets for the copy\.", (p, m) =>
             {
                 var index = p.AddStackTarget("target spell or ability");
                 if (index < 0) return null;

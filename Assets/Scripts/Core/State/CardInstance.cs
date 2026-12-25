@@ -166,7 +166,7 @@ namespace Commander.Core.State
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
 
         /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
-        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard;
+        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard || CurrentFaceIndex == SpecialFace.FaceDownForest;
 
         /// <summary>Whether it was cast for its bestow cost and is still an Aura.</summary>
         internal bool IsBestowed => CurrentFaceIndex == SpecialFace.Alternate && CopiedFace == null && GetFace(0).Behavior.Alternate?.Name == AlternateFace.Bestow;
@@ -222,6 +222,9 @@ namespace Commander.Core.State
 
         /// <summary>The X that was chosen for it as a spell. It counts for the mana value while on the stack.</summary>
         internal int SpellX { get; set; }
+
+        /// <summary>For Jeweled Amulet: the type of mana that was noted last, or null.</summary>
+        internal ManaType? NotedMana { get; set; }
 
         /// <summary>For a copy of a card that waits in exile to be cast, as with prepared creatures: the only face that it has. Null for everything else.</summary>
         internal int? OnlyFace { get; set; }
@@ -446,6 +449,9 @@ namespace Commander.Core.State
         internal bool UseOncePerTurn(object what) => _usedThisTurn.Add(what);
         internal bool WasUsedThisTurn(object what) => _usedThisTurn.Contains(what);
 
+        /// <summary>For "the next time it adapts this turn": true once after it was noted down with <see cref="UseOncePerTurn"/>.</summary>
+        internal bool TakeNote(object what) => _usedThisTurn.Remove(what);
+
         /// <summary>For exhaust abilities, which work again only when the card becomes a new object.</summary>
         internal void Exhaust(object what) => _exhausted.Add(what);
         internal bool IsExhausted(object what) => _exhausted.Contains(what);
@@ -516,6 +522,7 @@ namespace Commander.Core.State
             WasCast = false;
             CastFrom = null;
             ManaSpent = null;
+            NotedMana = null;
             TreasureMana = 0;
             Convokers = Array.Empty<(CardInstance, int)>();
             SkipsNextUntap = false;

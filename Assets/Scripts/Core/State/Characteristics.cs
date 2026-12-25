@@ -142,6 +142,8 @@ namespace Commander.Core.State
             _isEveryCreatureType |= change.MakesEveryCreatureType;
         }
 
+        internal void AddTypes(IEnumerable<string> types) => _types.UnionWith(types);
+
         internal void SetColors(IEnumerable<ManaType> colors)
         {
             _colors.Clear();

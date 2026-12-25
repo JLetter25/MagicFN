@@ -228,6 +228,7 @@ namespace Commander.Core.State
             {
                 case Layer.Types:
                     looks.ChangeTypes(change, context?.Source.ChosenType);
+                    if (change.TypesOf != null) looks.AddTypes(change.TypesOf(context).ToList());
                     break;
                 case Layer.Colors:
                     if (!change.SetsChosenColor) looks.SetColors(change.SetColors);

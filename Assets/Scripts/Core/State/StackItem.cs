@@ -78,6 +78,9 @@ namespace Commander.Core.State
         /// <summary>The value chosen for {X}.</summary>
         public int X { get; internal set; }
 
+        /// <summary>For "the greatest power among creatures you controlled as you cast this spell": what it was then. Copies keep it.</summary>
+        internal int Noted { get; set; }
+
         /// <summary>The name of the alternative or optional cost that was used, such as "Overload", or null.</summary>
         public string CastingOption { get; internal set; }
         public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();

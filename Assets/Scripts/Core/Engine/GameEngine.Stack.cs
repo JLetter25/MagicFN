@@ -46,8 +46,8 @@ namespace Commander.Core.Engine
             if (source.Zone == ZoneType.Battlefield && FindReplacements(ReplacementType.DoesNotTrigger, source.ControllerId, source).Any(r => IsCausedBy(r, happened, source))) return;
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var isRoom = Dungeons.IsDungeon(source);
-            var times = 1 + ((source.Zone != ZoneType.Battlefield && !isRoom) || ability.IsOncePerTurn ? 0
-                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => (r.Cause == TriggerType.EntersRoom) == isRoom && (r.Cause == null || IsCausedBy(r, happened, source))));
+            var times = 1 + ((source.Zone != ZoneType.Battlefield && !isRoom && !source.IsEmblem) || ability.IsOncePerTurn ? 0
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => (!source.IsEmblem || r.IncludesEmblems) && (r.Cause == TriggerType.EntersRoom) == isRoom && (r.Cause == null || IsCausedBy(r, happened, source))));
             if (ability.When.IsForEach && !ability.IsOncePerTurn) times *= Math.Max(1, happened.Amount);
             for (var i = 0; i < times; i++)
             {
@@ -175,6 +175,7 @@ namespace Commander.Core.Engine
             if (!choices.IsSuccess)
             {
                 WriteLog($"{trigger.Source.Name}'s ability has no legal target.");
+                ReportCausedTrigger(trigger, null);
                 yield break;
             }
 
@@ -185,6 +186,19 @@ namespace Commander.Core.Engine
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
             ReportCrime(item);
+            ReportCausedTrigger(trigger, item);
+        }
+
+        /// <summary>For "whenever a creature attacking causes a triggered ability of that creature to trigger". What that sets off goes on top of the ability.</summary>
+        /// <param name="trigger">What has just triggered.</param>
+        /// <param name="item">The ability on the stack, or null if it had no legal target.</param>
+        private void ReportCausedTrigger(PendingTrigger trigger, StackItem item)
+        {
+            var (source, happened) = (trigger.Source, trigger.Event);
+            if (happened?.Type != TriggerType.Attacks || trigger.Memory != null || source.Zone != ZoneType.Battlefield || !source.IsCreature) return;
+            // "Whenever you attack" has no card, and "whenever one or more creatures attack" only one of them.
+            var isOwnAttack = happened.Card == source || ((happened.Card == null || trigger.Ability.When.IsOncePerMoment) && !source.AttackTarget.IsNone);
+            if (isOwnAttack) Trigger(new TriggerEvent(TriggerType.CausesTrigger) { Card = source, PlayerId = source.ControllerId, Item = item });
         }
 
         /// <summary>Tells permanents that something targets them, which is what ward waits for.</summary>

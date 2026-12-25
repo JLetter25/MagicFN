@@ -13,6 +13,7 @@ namespace Commander.Core.Effects
     {
         private readonly IReadOnlyList<StaticAbility> _abilities;
         private readonly Duration _duration;
+        internal IReadOnlyList<StaticAbility> Abilities => _abilities;
 
         public ChangeRules(IReadOnlyList<StaticAbility> abilities, Duration duration)
         {

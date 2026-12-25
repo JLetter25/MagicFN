@@ -83,7 +83,7 @@ namespace Commander.Core.Cards
                     c.Game.Shuffle(c.Source.OwnerId);
                 });
             }
-            if (TwiceRadiation.IsMatch(text) && _scope.ThatMuch != null) return new AddPlayerCounters(PlayerSet.TriggerPlayer, CounterType.Rad, _scope.ThatMuch.Times(2));
+            if (TwiceRadiation.IsMatch(text) && _scope.ThatMuch != null) return new AddPlayerCounters(_scope.ThatPlayer ?? PlayerSet.TriggerPlayer, CounterType.Rad, _scope.ThatMuch.Times(2));
             if (PutsEachBelow.IsMatch(text) && _scope.Those is CardSet those)
             {
                 return new Act(c =>

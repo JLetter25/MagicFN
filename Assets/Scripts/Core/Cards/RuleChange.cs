@@ -178,6 +178,9 @@ namespace Commander.Core.Cards
         /// <summary>One more loyalty ability of matching planeswalkers can be activated each turn, for each time that this applies.</summary>
         LoyaltyOnceMore,
 
+        /// <summary>What an effect makes the player discard can go on top of their library instead of into the graveyard.</summary>
+        DiscardsOntoLibrary,
+
         /// <summary>Matching creatures can attack some players, <see cref="RuleChange.OnlyPlayersWho"/>, as though they didn't have defender.</summary>
         AttacksDespiteDefender,
 

@@ -39,7 +39,12 @@ namespace Commander.Core.Engine
         void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
+
+        /// <summary>Discards cards without a question, as a cost does. What an effect says uses <see cref="DiscardByEffect"/>.</summary>
         void Discard(int playerId, IReadOnlyList<int> cardIds);
+
+        /// <summary>Discards cards because an effect says so. May ask whether they go on top of the library, for Library of Leng.</summary>
+        IEnumerable<ChoiceRequest> DiscardByEffect(int playerId, IReadOnlyList<int> cardIds);
         void AddMana(int playerId, ManaType[] mana, bool isKept = false, ManaRestriction restriction = null);
 
         /// <summary>A negative amount removes counters.</summary>
@@ -90,6 +95,9 @@ namespace Commander.Core.Engine
 
         /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
         IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked);
+
+        /// <summary>Puts a card onto the battlefield face down as a Forest land without other types or abilities.</summary>
+        IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
 
         /// <summary>Nothing happens to a permanent that is face up already. Instants and sorceries stay face down.</summary>
         void TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
@@ -212,6 +220,9 @@ namespace Commander.Core.Engine
         void Report(TriggerEvent happened);
 
         void PutIntoAttack(int cardId, GameTarget target);
+
+        /// <summary>Lets an attacking creature attack somebody else, which does not count as attacking again.</summary>
+        void RedirectAttack(int cardId, GameTarget target);
 
         /// <summary>The card will be attacking when it enters, before anything triggers. Null for no card any more.</summary>
         void LetEnterAttacking(int? cardId, GameTarget target);

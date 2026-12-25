@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
         private const string End = @"(?:\.|(?<=\.""))";
 
         /// <summary>The results of a die are lines of their own, but belong to the roll before them.</summary>
-        private static readonly Regex DieRow = new Regex(@"^(?<from>\d+)(?:[—–-](?<to>\d+))? \| (?<text>.+)$", Options);
+        private static readonly Regex DieRow = new Regex(@"^(?<from>\d+)(?:(?<open>\+)|[—–-](?<to>\d+))? \| (?<text>.+)$", Options);
 
         private static readonly Regex OneMoreCopy = new Regex(@"(?<copy>\bcopy (?:that spell|that ability|that spell or ability|it)\b[^."",]*)\. You may choose (?:a )?new targets? for (?<which>the cop(?:y|ies)|that copy)\.", Options);
 
@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
                     if (effect == null) return null;
                     (p._scope.It, p._scope.That) = (it, that);
                     var from = int.Parse(row.Groups["from"].Value);
-                    results.Add((from, row.Groups["to"].Success ? int.Parse(row.Groups["to"].Value) : from, effect));
+                    results.Add((from, row.Groups["open"].Success ? int.MaxValue : row.Groups["to"].Success ? int.Parse(row.Groups["to"].Value) : from, effect));
                 }
                 return new Sequence(roll, new DieTable(results));
             }),

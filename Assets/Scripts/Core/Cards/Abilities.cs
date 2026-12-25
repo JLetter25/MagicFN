@@ -321,7 +321,10 @@ namespace Commander.Core.Cards
         Connives,
 
         /// <summary>A card was exiled. The player is its owner.</summary>
-        PutIntoExile
+        PutIntoExile,
+
+        /// <summary>An ability of a creature triggered because that creature attacked. The item is that ability.</summary>
+        CausesTrigger
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -519,6 +522,12 @@ namespace Commander.Core.Cards
         // For triggers: what has to cause them, or null for anything.
         public TriggerType? Cause { get; internal set; }
         public CardFilter CausedBy { get; internal set; }
+
+        /// <summary>For "a triggered ability of this creature or an emblem you own": emblems of its controller count too.</summary>
+        internal bool IncludesEmblems { get; set; }
+
+        /// <summary>For "with additional counters and as a Mutant in addition to its other types". Null for no types.</summary>
+        internal IReadOnlyList<string> AddsTypes { get; set; }
     }
 
     /// <summary>Abilities for cards in a hand or a graveyard, such as "each land card in your hand has cycling {R}".</summary>
@@ -562,6 +571,9 @@ namespace Commander.Core.Cards
         /// <summary>For "is the chosen type": the creature type chosen for the permanent with the ability.</summary>
         public bool AddsChosenType { get; internal set; }
 
+        /// <summary>For "has the creature types of the last creature card exiled with it": looked up when the types are worked out.</summary>
+        internal Func<EffectContext, IEnumerable<string>> TypesOf { get; set; }
+
         /// <summary>For "is every creature type".</summary>
         public bool AddsEveryCreatureType { get; internal set; }
 
@@ -588,7 +600,7 @@ namespace Commander.Core.Cards
 
         /// <summary>Changeling that is given to something also changes its types.</summary>
         internal bool MakesEveryCreatureType => AddsEveryCreatureType || Keywords.Contains(Keyword.Changeling);
-        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes || SetsLandTypes;
+        internal bool ChangesTypes => TypesOf != null || AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes || SetsLandTypes;
 
         /// <summary>Replaces all colors when it is not null.</summary>
         public IReadOnlyList<ManaType> SetColors { get; internal set; }

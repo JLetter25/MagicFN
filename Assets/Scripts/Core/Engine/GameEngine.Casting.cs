@@ -161,6 +161,7 @@ namespace Commander.Core.Engine
             var item = PutOnStack(spell, StackItemKind.Spell);
             item.Payment = payment.Where(u => !u.IsHelp).ToList();
             item.ManaSpent = item.Payment.Select(u => u.Type).ToList();
+            item.Noted = card.Face.Behavior.NotedAsCast?.Evaluate(new EffectContext(State, card, player.PlayerId)) ?? 0;
             // Known at once, for "When you cast ~, ... where X is the amount of mana spent to cast it" and for what it is worth as it enters.
             card.ManaSpent = item.ManaSpent;
             card.Convokers = item.Convokers = _convoked.ToList();

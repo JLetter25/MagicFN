@@ -154,6 +154,7 @@ namespace Commander.Core.Engine
                 IsCopy = true,
                 Modes = original.Modes,
                 X = original.X,
+                Noted = original.Noted,
                 CastingOption = original.CastingOption,
                 Targets = original.Targets,
                 TargetSpecs = original.TargetSpecs,

@@ -69,14 +69,19 @@ namespace Commander.Core.Engine
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
 
-        private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards)
+        /// <param name="player">Who discards.</param>
+        /// <param name="cards">What is discarded.</param>
+        /// <param name="onTop">Those of them that go on top of the library, the last one last. Null for none.</param>
+        private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards, IReadOnlyList<CardInstance> onTop = null)
         {
             var discarded = cards.Where(c => c.Zone == ZoneType.Hand && !c.HasLeftGame).ToList();
             if (discarded.Count == 0) return;
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
             // Madness: into exile first, and from there it can be cast.
-            var mad = discarded.Where(c => c.Face.Behavior.Madness != null).ToList();
-            MoveTogether(discarded.Except(mad).ToList(), ZoneType.Graveyard);
+            var kept = onTop?.Where(discarded.Contains).ToList() ?? new List<CardInstance>();
+            var mad = discarded.Where(c => c.Face.Behavior.Madness != null && !kept.Contains(c)).ToList();
+            MoveTogether(discarded.Except(mad).Except(kept).ToList(), ZoneType.Graveyard);
+            foreach (var card in kept) MoveTogether(new[] { card }, ZoneType.Library);
             MoveTogether(mad, ZoneType.Exile);
             foreach (var card in mad.Where(c => c.Zone == ZoneType.Exile))
             {
@@ -596,6 +601,22 @@ namespace Commander.Core.Engine
         void IGameEffects.DrawCards(int playerId, int count) => DrawCards(State.GetPlayer(playerId), count);
 
         void IGameEffects.Discard(int playerId, IReadOnlyList<int> cardIds) => DiscardCards(State.GetPlayer(playerId), FindCards(cardIds));
+
+        IEnumerable<ChoiceRequest> IGameEffects.DiscardByEffect(int playerId, IReadOnlyList<int> cardIds)
+        {
+            var (player, onTop) = (State.GetPlayer(playerId), new List<CardInstance>());
+            var why = State.FindRules(RuleType.DiscardsOntoLibrary, player).FirstOrDefault();
+            while (why.Source != null)
+            {
+                var options = FindCards(cardIds).Where(c => c.Zone == ZoneType.Hand && !onTop.Contains(c)).ToList();
+                if (options.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(playerId, $"{why.Source.Name}: put a card that you discard on top of your library instead of into your graveyard?", options, "Put {0} on top", "Discard the rest into your graveyard");
+                yield return ask;
+                if (ask.CardId == null) break;
+                onTop.Add(State.GetCard(ask.CardId.Value));
+            }
+            DiscardCards(player, FindCards(cardIds), onTop);
+        }
 
         void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept, ManaRestriction restriction)
         {

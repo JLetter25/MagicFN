@@ -36,7 +36,7 @@ namespace Commander.Core.Effects
             var (highest, lowest) = (chosen.Max(p => p.Number), chosen.Min(p => p.Number));
             c.Game.DealDamage(c.Source.InstanceId, chosen.Where(p => p.Number == highest).Select(p => GameTarget.Player(p.Player.PlayerId)).ToList(), highest);
             var others = chosen.Where(p => p.Number != lowest).Select(p => p.Player).ToList();
-            foreach (var player in others) c.Game.Discard(player.PlayerId, Ids(player.Hand));
+            foreach (var player in others) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, Ids(player.Hand))) yield return request;
             foreach (var player in others) c.Game.DrawCards(player.PlayerId, count);
         }
 
@@ -180,6 +180,24 @@ namespace Commander.Core.Effects
             var moves = exiled.Select(o => o.ZoneChangeCount).ToList();
             AtNextEndStep(c, "Return those cards to the battlefield under their owner's control.", x =>
                 x.Game.PutOntoBattlefieldTogether(Ids(exiled.Where((o, i) => o.ZoneChangeCount == moves[i])), o => o.OwnerId, false));
+        }
+
+        /// <summary>"You may reselect which player or permanent target attacking creature is attacking." Not its controller or what they control.</summary>
+        public static IEnumerable<ChoiceRequest> Reselect(EffectContext c, CardSet cards)
+        {
+            foreach (var card in cards.Find(c).ToList())
+            {
+                var current = card.AttackTarget;
+                var options = c.State.TurnOrderFrom(c.ControllerId).Select(p => (p.Name, Target: GameTarget.Player(p.PlayerId)))
+                    .Concat(c.State.Battlefield.Where(o => o.IsPlaneswalker || o.IsBattle).Select(o => (o.Name, Target: GameTarget.Card(o.InstanceId))))
+                    .Where(o => o.Target != current && ActionRules.GetDefendingPlayer(c.State, o.Target) is int defender && defender != card.ControllerId)
+                    .Select(o => new ChoiceOption("Attack " + o.Name, o.Target.CardId) { Target = o.Target }).ToList();
+                if (options.Count == 0) continue;
+                options.Add(new ChoiceOption("Change nothing") { Target = GameTarget.None });
+                var ask = new ChoiceRequest(ChoiceType.Target, c.ControllerId, $"{c.Source.Name}: choose what {card.Name} attacks.", options, card.InstanceId);
+                yield return ask;
+                if (!ask.Answer.Target.IsNone) c.Game.RedirectAttack(card.InstanceId, ask.Answer.Target);
+            }
         }
 
         /// <summary>Wyll's Reversal: new targets, and with a high result a copy as well.</summary>

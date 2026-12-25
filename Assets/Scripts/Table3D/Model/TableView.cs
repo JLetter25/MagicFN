@@ -72,14 +72,14 @@ namespace Commander.Table3D
         {
             var card = cards[0];
             // The copy of a face-down creature is a 2/2 without a name as well, and must not show what it was made from either.
-            if (card.Face.Name == FaceDownName && !(card.IsFaceDown && card.IsKnownTo(viewerId))) return FaceDownCreature(state, seatId, card, viewerId);
+            if (Commander.Core.Cards.FaceDown.Is(card.Face) && !(card.IsFaceDown && card.IsKnownTo(viewerId))) return FaceDownCreature(state, seatId, card, viewerId);
             // Whoever controls it may look at it, but it is still a 2/2 without abilities.
             var isTurned = card.IsFaceDown;
             return new TableCard(seatId, card.Zone, Math.Max(count, cards.Count), cards.Select(c => c.InstanceId).ToList())
             {
                 Name = isTurned ? $"{card.GetFace(0).Name} (face down)" : card.Name,
                 TypeLine = card.Face.TypeLine,
-                Text = isTurned ? $"A 2/2 creature for the others. Under it: {card.GetFace(0).OracleText}" : card.Face.OracleText,
+                Text = isTurned ? $"{(card.Face.HasType("Land") ? "A Forest" : "A 2/2 creature")} for the others. Under it: {card.GetFace(0).OracleText}" : card.Face.OracleText,
                 ManaCost = card.Face.ManaCost?.Text ?? "",
                 Stats = CardNotes.GetStats(card),
                 Notes = CardNotes.Get(state, card, viewerId),
@@ -93,12 +93,10 @@ namespace Commander.Table3D
             };
         }
 
-        private const string FaceDownName = Commander.Core.Cards.FaceDown.Name;
-
         /// <summary>A face-down permanent or spell of somebody else. Only what everybody sees may be in here.</summary>
         private static TableCard FaceDownCreature(GameState state, int seatId, CardInstance card, int viewerId) => new TableCard(seatId, card.Zone, 1, new[] { card.InstanceId })
         {
-            Name = FaceDownName,
+            Name = card.Face.Name,
             TypeLine = card.Face.TypeLine,
             Text = card.Face.OracleText,
             Stats = CardNotes.GetStats(card),
@@ -107,7 +105,7 @@ namespace Commander.Table3D
             StatsTrend = CardReasons.GetStatsTrend(card),
             Colors = GetColors(card),
             IsTapped = card.IsTapped,
-            Definition = Commander.Core.Cards.FaceDown.GetPublicDefinition(card.Face.OracleText.Length > 0)
+            Definition = Commander.Core.Cards.FaceDown.GetPublicDefinition(card.Face)
         };
 
         private static IReadOnlyCollection<ManaType> GetColors(CardInstance card) => !card.Effective.HasType("Land") ? card.Effective.Colors

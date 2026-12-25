@@ -28,7 +28,10 @@ namespace Commander.Core.State
 
         /// <summary>For bestow, mutate, prototype and cleave. See <see cref="AlternateFace"/>.</summary>
         public const int Alternate = First + 4;
-        public const int Count = 5;
+
+        /// <summary>For "return it to the battlefield face down. It's a Forest land."</summary>
+        public const int FaceDownForest = First + 5;
+        public const int Count = 6;
     }
 
     /// <summary>
@@ -162,6 +165,8 @@ namespace Commander.Core.State
                 case SpecialFace.FaceDownWithWard:
                     var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
                     return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2", "2");
+                case SpecialFace.FaceDownForest:
+                    return Build(FaceDown.LandName, "", "Land — Forest", "", Array.Empty<string>(), FaceDown.CreateForest(left));
                 case SpecialFace.Alternate:
                     var alternate = left.Behavior.Alternate;
                     return Build(left.Name, alternate.ManaCost ?? left.ManaCost.Text, alternate.FindTypeLine(left), alternate.Text ?? left.OracleText, Array.Empty<string>(),

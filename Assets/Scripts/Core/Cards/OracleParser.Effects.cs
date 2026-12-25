@@ -769,7 +769,7 @@ namespace Commander.Core.Cards
             new Rule("regenerate (?<cards>.+)", (p, m) => p.On(m, c => new Regenerate(c))),
             new Rule("goad (?<cards>.+)", (p, m) => p.On(m, c => new Goad(c))),
             new Rule("(?<cards>it|that creature|~|target (?:[a-z]+ )?creature(?: you control)?|target [a-z]+ you control) connives(?: (?<n>#))?", (p, m) => p.On(m, c => m.Groups["n"].Success ? p.With(m, n => new Connive(c, n)) : new Connive(c, 1))),
-            new Rule("adapt (?<n>#)", (p, m) => p.With(m, n => new Conditional(new Condition("it has no +1/+1 counters", c => c.Source.GetCounters(CounterType.PlusOnePlusOne) == 0), new AddCounters(p._scope.This, CounterType.PlusOnePlusOne, n)))),
+            new Rule("adapt (?<n>#)", (p, m) => p.With(m, n => new Conditional(new Condition("it has no +1/+1 counters", c => c.Source.TakeNote(AdaptsFreely) || c.Source.GetCounters(CounterType.PlusOnePlusOne) == 0), new AddCounters(p._scope.This, CounterType.PlusOnePlusOne, n)))),
             new Rule("discover (?<n>#)", (p, m) => p.With(m, n => new DigForSpell(n, isDiscover: true))),
             new Rule("if (?<cards>it|that creature|~) would leave the battlefield, exile it instead of putting it anywhere else", (p, m) => p.On(m, c => new ExileWhenLeaving(c))),
             new Rule("exile (?:target player's|(?<all>all)) graveyards?", (p, m) =>

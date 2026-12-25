@@ -116,6 +116,15 @@ namespace Commander.Core.Engine
             State.Touch();
         }
 
+        void IGameEffects.RedirectAttack(int cardId, GameTarget target)
+        {
+            var attack = State.Combat?.Attackers.FirstOrDefault(a => a.CardId == cardId);
+            if (attack == null || !(ActionRules.GetDefendingPlayer(State, target) is int defender) || defender == State.GetCard(cardId).ControllerId) return;
+            State.Combat.Redirect(attack, target, defender, State.Step <= TurnStep.DeclareAttackers);
+            State.Touch();
+            WriteLog($"{State.GetCard(cardId).Name} now attacks {(target.CardId is int id ? State.GetCard(id).Name : State.GetPlayer(defender).Name)}.");
+        }
+
         // State-based actions take the player out of the game right after the effect.
         void IGameEffects.LoseGame(int playerId, string reason) => State.GetPlayer(playerId).ReasonToLose = State.GetPlayer(playerId).ReasonToLose ?? reason;
 

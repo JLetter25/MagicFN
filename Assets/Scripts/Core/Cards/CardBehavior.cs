@@ -304,6 +304,9 @@ namespace Commander.Core.Cards
         /// <summary>For "costs {7} less to cast if it targets a spell or ability that targets ...".</summary>
         internal Func<StackItem, EffectContext, int> CostsLessForStackTarget { get; set; }
 
+        /// <summary>For "the greatest power among creatures you controlled as you cast this spell". Null for nothing to remember.</summary>
+        internal Amount NotedAsCast { get; set; }
+
         /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
         internal string NewNameOfHost { get; set; }
 
@@ -364,6 +367,7 @@ namespace Commander.Core.Cards
                 CostsLessForTarget = CostsLessForTarget,
                 CostsLessForStackTarget = CostsLessForStackTarget,
                 NewNameOfHost = NewNameOfHost,
+                NotedAsCast = NotedAsCast,
                 NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,

@@ -54,10 +54,10 @@ namespace Commander.Core.State
         }
 
         public int CardId { get; }
-        public GameTarget Target { get; }
+        public GameTarget Target { get; internal set; }
 
         /// <summary>The attacked player, the controller of the attacked planeswalker, or the protector of the attacked battle.</summary>
-        public int DefendingPlayerId { get; }
+        public int DefendingPlayerId { get; internal set; }
 
         /// <summary>
         /// True once the attacked planeswalker or battle has left the battlefield, changed controllers or stopped being
@@ -118,6 +118,15 @@ namespace Commander.Core.State
         {
             _attackers.Add(attacker);
             if (canStillBlock && !DefendersToDeclare.Contains(attacker.DefendingPlayerId)) DefendersToDeclare.Add(attacker.DefendingPlayerId);
+        }
+
+        /// <summary>Another player, planeswalker or battle is attacked instead.</summary>
+        internal void Redirect(AttackingCreature attacker, GameTarget target, int defenderId, bool canStillBlock)
+        {
+            (attacker.Target, attacker.DefendingPlayerId, attacker.HasLostTarget) = (target, defenderId, false);
+            if (!canStillBlock) return;
+            DefendersToDeclare.RemoveAll(id => _attackers.All(a => a.DefendingPlayerId != id));
+            if (!DefendersToDeclare.Contains(defenderId)) DefendersToDeclare.Add(defenderId);
         }
 
         /// <summary>Takes a permanent out of combat, whether it attacks, blocks or is attacked.</summary>

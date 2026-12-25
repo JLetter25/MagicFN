@@ -100,10 +100,13 @@ namespace Commander.Core.Effects
         /// <summary>For "when you do, choose two".</summary>
         public (int Minimum, int Maximum) Number { get; set; } = (1, 1);
 
-        protected override void Apply(EffectContext context)
+        protected override void Apply(EffectContext context) => SetUp(context.Game, context);
+
+        /// <summary>Also for what happens without an effect that resolves, such as "when damage is prevented this way".</summary>
+        internal void SetUp(IGameEffects game, EffectContext context)
         {
             // What "it" and "that much" were stays known, but the targets are chosen now.
-            context.Game.AddReflexiveTrigger(new DelayedTrigger
+            game.AddReflexiveTrigger(new DelayedTrigger
             {
                 Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), new TriggerCondition(TriggerType.EndStep), _modes) { MinimumModes = Number.Minimum, MaximumModes = Number.Maximum },
                 Source = context.Source,
@@ -114,7 +117,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    internal sealed class DiscardAtRandom : SimpleEffect
+    internal sealed class DiscardAtRandom : Effect
     {
         private readonly PlayerSet _who;
         private readonly Amount _count;
@@ -125,14 +128,14 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var count = _count.Evaluate(context);
             foreach (var player in _who.Find(context))
             {
                 var hand = player.Hand.Select(c => c.InstanceId).ToList();
                 context.State.Random.Shuffle(hand);
-                context.Game.Discard(player.PlayerId, hand.Take(count).ToList());
+                foreach (var request in context.Game.DiscardByEffect(player.PlayerId, hand.Take(count).ToList())) yield return request;
             }
         }
     }

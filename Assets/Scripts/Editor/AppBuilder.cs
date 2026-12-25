@@ -58,7 +58,8 @@ Joining a friend
 2. Enter the code that your friend has sent you, and select Join.
 3. Select a deck on the left, and then Play This Deck. Your friend starts the game.
 
-Everybody needs the same version of MagicFN.
+Everybody needs the same version of MagicFN. It gets new versions by itself, and installs
+them when you quit.
 
 The first game needs an internet connection, to download the cards.
 To close the game, select Quit in the main menu.

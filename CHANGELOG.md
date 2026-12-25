@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-25
+
 - **Playing with friends, made clearer:** when somebody loses the connection, everybody reads why the game stands still. If you
   cannot get back to the host for a while, the table says what you can do. The host is told when the code has changed, and when
   somebody comes too late for a running game. Quitting or removing a friend in a running online game takes a second try.

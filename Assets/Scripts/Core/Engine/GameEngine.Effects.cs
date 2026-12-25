@@ -638,6 +638,9 @@ namespace Commander.Core.Engine
         void IGameEffects.CounterAndExile(int cardId) =>
             Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId), ZoneType.Exile);
 
+        void IGameEffects.CounterInto(int cardId, ZoneType zone) =>
+            Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId), zone);
+
         void IGameEffects.CounterStackItem(int stackItemId) => Counter(State.Stack.FirstOrDefault(i => i.Id == stackItemId));
 
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>

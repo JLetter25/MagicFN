@@ -336,7 +336,7 @@ namespace Commander.Core.Engine
                     var count = cost.GetCount(kind, 0);
                     if (count > 0 && GetCostOptions(cost, kind).Count() < count) return DescribeMissing(kind);
                 }
-                if (cost.TapPower > 0 && FindCrew().Sum(c => c.Power) < cost.TapPower) return "Your untapped creatures do not have enough power.";
+                if (cost.TapPower > 0 && FindCrew().Sum(GetCrewPower) < cost.TapPower) return "Your untapped creatures do not have enough power.";
                 if (Player.Library.Count < cost.MillCount) return "There are not enough cards in your library.";
                 if (cost.ExilesSource && Card.HasLeftGame) return $"{Card.Name} is gone.";
             }
@@ -375,8 +375,11 @@ namespace Commander.Core.Engine
         /// <summary>The cards that can still be exiled to collect evidence.</summary>
         public IEnumerable<CardInstance> FindEvidence() => Player.Graveyard.Where(c => c != Card && c.ManaValue > 0 && CostCards.All(p => p.CardId != c.InstanceId));
 
+        /// <summary>The power that counts for crew and saddle.</summary>
+        public int GetCrewPower(CardInstance card) => card.Power + State.FindRules(RuleType.CrewsWithMorePower, Player).Where(r => r.Fits(r.Ability.Rule.Cards, card)).Sum(r => r.Ability.Rule.Number);
+
         /// <summary>The creatures that can still be tapped for crew.</summary>
-        public IEnumerable<CardInstance> FindCrew() => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && c.Power > 0 && CostCards.All(p => p.CardId != c.InstanceId));
+        public IEnumerable<CardInstance> FindCrew() => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && GetCrewPower(c) > 0 && CostCards.All(p => p.CardId != c.InstanceId));
 
         private static string DescribeMissing(CostKind kind)
         {

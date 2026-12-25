@@ -284,6 +284,11 @@ namespace Commander.Core.Cards
             new Rule($"get (?<e>{Energy})", (p, m) => new AddPlayerCounters(p._who, CounterType.Energy, m.Groups["e"].Length / 3)),
             new Rule(@"get (?<n>#|an amount of) \{E\}(?: equal to (?<what>.+))?", (p, m) => m.Groups["what"].Success
                 ? p.WithExpression(m, n => new AddPlayerCounters(p._who, CounterType.Energy, n)) : p.With(m, n => new AddPlayerCounters(p._who, CounterType.Energy, n))),
+            new Rule("gets? (?<n>#|that many) rad counters?", (p, m) =>
+            {
+                var count = m.Groups["n"].Value.Equals("that many", StringComparison.OrdinalIgnoreCase) ? p._scope.ThatMuch : p.ParseNumber(m.Groups["n"].Value);
+                return count == null ? null : new AddPlayerCounters(p._who, CounterType.Rad, count);
+            }),
             new Rule("get (?<n>#) experience counters?", (p, m) => p.With(m, n => new AddPlayerCounters(p._who, CounterType.Experience, n))),
             new Rule("earthbend (?<n>#|X)", (p, m) =>
             {

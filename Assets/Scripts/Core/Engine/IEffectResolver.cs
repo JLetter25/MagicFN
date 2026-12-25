@@ -49,6 +49,7 @@ namespace Commander.Core.Engine
         /// <summary>Energy, experience and the like.</summary>
         void AddPlayerCounters(int playerId, string type, int amount);
         void BecomeMonarch(int playerId);
+        void LoseRadCounters(int playerId, int amount);
 
         /// <summary>One more ability for the Ring, before the player chooses who carries it.</summary>
         void ImproveRing(int playerId);
@@ -181,6 +182,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Counters a spell and exiles it instead of putting it into a graveyard.</summary>
         void CounterAndExile(int cardId);
+        void CounterInto(int cardId, ZoneType zone);
 
         /// <summary>For "whenever an opponent searches their library".</summary>
         void ReportSearch(int playerId);

@@ -59,12 +59,15 @@ namespace Commander.Core.State
         /// <summary>For "When that mana is spent to cast a creature spell, scry 1.": which spells, and what happens.</summary>
         internal (Effects.CardFilter Spells, Cards.TriggeredAbility Ability)? WhenSpent { get; set; }
 
+        /// <summary>For "If that mana is spent on a creature spell, it gains haste."</summary>
+        internal ManaGift Gift { get; set; }
+
         /// <summary>For "and that spell can't be countered".</summary>
         public bool MakesUncounterable { get; internal set; }
 
         /// <summary>The restriction for mana from one permanent, whose chosen type no longer changes.</summary>
         internal ManaRestriction For(CardInstance source) => source.ChosenType == null || !Text.Contains(ChosenType) ? this
-            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent };
+            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent, Gift = Gift };
 
         /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
         public bool Allows(ManaPurpose purpose) => purpose != null && _allows(purpose, _chosenType);
@@ -73,6 +76,22 @@ namespace Commander.Core.State
 
         public static ManaRestriction ToCast(string type) =>
             new ManaRestriction($"only to cast {type.ToLowerInvariant()} spells", p => p.IsSpellOf(type));
+    }
+
+    /// <summary>What mana does for the spell that it pays for. It is not a limit: the mana can still pay for anything.</summary>
+    internal sealed class ManaGift
+    {
+        public Effects.CardFilter Spells { get; set; }
+        public bool GivesHaste { get; set; }
+
+        /// <summary>For "until end of turn".</summary>
+        public bool IsOnlyThisTurn { get; set; }
+        public bool CannotBeCountered { get; set; }
+
+        /// <summary>The kind of counter that the permanent enters with, or null.</summary>
+        public string Counter { get; set; }
+
+        public bool Fits(CardInstance spell, GameState state, int playerId) => Spells?.Matches(spell, new Effects.EffectContext(state, spell, playerId)) != false;
     }
 
     /// <summary>One unit of mana together with what the rules still need to know about where it came from.</summary>

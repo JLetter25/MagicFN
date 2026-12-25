@@ -173,12 +173,16 @@ namespace Commander.Core.Effects
         /// <summary>"If that spell is countered this way, exile it instead."</summary>
         internal bool Exiles { get; set; }
 
+        /// <summary>For "put it into its owner's hand instead of into that player's graveyard".</summary>
+        internal ZoneType? PutsInto { get; set; }
+
         protected override void Apply(EffectContext context)
         {
             foreach (var spell in _spells.Find(context).ToList())
             {
                 // One that cannot be countered stays where it is.
-                if (!Exiles) context.Game.CounterSpell(spell.InstanceId);
+                if (PutsInto != null) context.Game.CounterInto(spell.InstanceId, PutsInto.Value);
+                else if (!Exiles) context.Game.CounterSpell(spell.InstanceId);
                 else context.Game.CounterAndExile(spell.InstanceId);
             }
         }

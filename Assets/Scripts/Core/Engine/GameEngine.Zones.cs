@@ -444,6 +444,12 @@ namespace Commander.Core.Engine
                 if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1), controllerId);
             }
             if (changes?.CountersOfX != null && spell?.X > 0) ChangeCounters(card, changes.CountersOfX, CountOnEntering(card, changes.CountersOfX, spell.X), controllerId);
+            foreach (var gift in (spell?.ManaGifts ?? Array.Empty<ManaGift>()).Where(g => g.Counter != null)) ChangeCounters(card, gift.Counter, CountOnEntering(card, gift.Counter, 1), controllerId);
+            if (spell?.ManaGifts.Any(g => g.GivesHaste) == true)
+            {
+                var ends = spell.ManaGifts.Any(g => g.GivesHaste && !g.IsOnlyThisTurn) ? Duration.Permanent : Duration.EndOfTurn;
+                ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, ends, controllerId));
+            }
             foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
             AddCountersForEntering(card, entered);
             if (card.HasKeyword(Keyword.Riot))

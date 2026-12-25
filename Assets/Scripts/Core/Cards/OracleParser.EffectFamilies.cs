@@ -136,7 +136,7 @@ namespace Commander.Core.Cards
             }
             match = MorePhases.Match(text);
             if (match.Success) return match.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat);
-            return ParseSecondFamily(text) ?? ParseBecoming(text);
+            return ParseSecondFamily(text) ?? ParseSum(text) ?? ParseBecoming(text);
         }
 
         private Condition ParsePhaseCondition(string text)

@@ -214,6 +214,11 @@ namespace Commander.Core.Cards
                 {
                     if (restriction != null || (restriction = ParseWhenSpent(spent, sentence)) == null) return false;
                 }
+                else if (ParseManaGift(sentence) is ManaRestriction gift)
+                {
+                    if (restriction != null) return false;
+                    restriction = gift;
+                }
                 else if (instead.Success)
                 {
                     var better = ParseCondition(instead.Groups["condition"].Value);

@@ -773,7 +773,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if ((ParsePopularExpression(text) ?? ParsePlaytestExpression(text)) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text)) is Amount popular) return popular;
             if (Regex.IsMatch(text, "^(?:the amount of )?excess damage dealt (?:to (?:that creature|it) )?this way$", Options)) return Excess;
             if (_scope.HasRolled && Regex.IsMatch(text, "^the (?:total |)result(?:s)?$", Options)) return new Amount(text, c => c.DieResult);
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);

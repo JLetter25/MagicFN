@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules))
+            foreach (var rule in TargetCostRules.Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -391,7 +391,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Spells and abilities on the stack
 
-        private static readonly Regex OnStack = new Regex(@"^target (?<what>spell or ability|spell, activated ability, or triggered ability|instant or sorcery spell, activated ability, or triggered ability|activated or triggered ability|triggered ability|activated ability|[a-z, ]*?spell)(?<side> you control| you don't control)?(?<single> with a single target)?$", Options);
+        private static readonly Regex OnStack = new Regex(@"^target (?<what>spell or ability|activated ability, triggered ability, or (?:[a-z]+ )*spell|instant spell, sorcery spell, or triggered ability|triggered ability or (?:[a-z]+ )*spell|spell, activated ability, or triggered ability|instant or sorcery spell, activated ability, or triggered ability|activated or triggered ability|triggered ability|activated ability|[a-z, ]*?spell)(?<side> you control| you don't control)?(?: from an? (?:(?<from>[a-z]+) source))?(?<single> with a single target)?$", Options);
 
         /// <summary>Adds a target on the stack. Returns its number, or -1.</summary>
         private int AddStackTarget(string text)
@@ -401,6 +401,8 @@ namespace Commander.Core.Cards
             var what = match.Groups["what"].Value.ToLowerInvariant();
             var side = !match.Groups["side"].Success ? Side.Any : match.Groups["side"].Value.Contains("don't") ? Side.Opponent : Side.You;
             var isSingle = match.Groups["single"].Success;
+            CardFilter from = null;
+            if (match.Groups["from"].Success && (!what.Contains("ability") || what.Contains("spell") || (from = ParsePermanents(match.Groups["from"].Value + " permanents")) == null)) return -1;
             CardFilter spells = null;
             var spell = Regex.Match(what, @"^(?<noun>[a-z, ]*?spell)(?=$| or ability|, )", Options);
             if (spell.Success)
@@ -420,7 +422,7 @@ namespace Commander.Core.Cards
             {
                 var activated = what.Contains("activated") || what.Contains("or ability");
                 var triggered = what.Contains("triggered") || what.Contains("or ability");
-                spec.Abilities = (item, context) => (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
+                spec.Abilities = (item, context) => (from == null || from.MatchesSnapshot(item.SourceSnapshot, context)) && (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
                     (item.Ability is ActivatedAbility ? activated : triggered);
             }
             _scope.Targets.Add(spec);

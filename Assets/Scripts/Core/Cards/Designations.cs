@@ -17,6 +17,7 @@ namespace Commander.Core.Cards
         public const string EnduringStory = "Enduring Story";
         public const string Ring = "The Ring";
         public const string Speed = "Speed";
+        public const string Radiation = "Radiation";
         public const int MaximumSpeed = 4;
 
         public static CardDefinition Create(string name) => new CardDefinition
@@ -33,6 +34,7 @@ namespace Commander.Core.Cards
                     "Tempted twice: Whenever your Ring-bearer attacks, draw a card, then discard a card.\n" +
                     "Three times: Whenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat.\n" +
                     "Four times: Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.";
+                case Radiation: return "At the beginning of your precombat main phase, if you have any rad counters, mill that many cards. For each nonland card milled this way, you lose 1 life and a rad counter.";
                 case Speed: return "Whenever one or more opponents lose life during your turn, if your speed is less than 4, increase your speed by 1. This ability triggers only once each turn.";
                 default: return "";
             }
@@ -59,6 +61,18 @@ namespace Commander.Core.Cards
                 case Speed:
                     Add("Increase your speed by 1.", new TriggerCondition(TriggerType.LoseLife) { Player = Side.Opponent }, new Act(c => c.Game.IncreaseSpeed(c.ControllerId)),
                         new Condition("it is your turn and your speed is less than 4", c => c.State.ActivePlayerId == c.ControllerId && c.Controller.Speed < MaximumSpeed), isOnce: true);
+                    break;
+
+                case Radiation:
+                    Add("Mill a card for each rad counter. For each nonland card milled this way, lose 1 life and a rad counter.", new TriggerCondition(TriggerType.PrecombatMain) { Player = Side.You }, new Act(c =>
+                    {
+                        var cards = c.Controller.Library.Take(c.Controller.GetCounters(CounterType.Rad)).ToList();
+                        var nonlands = cards.Count(o => !o.Face.IsLand);
+                        c.Game.Mill(c.ControllerId, cards.Select(o => o.InstanceId).ToList());
+                        if (nonlands == 0) return;
+                        c.Game.ChangeLife(c.ControllerId, -nonlands);
+                        c.Game.LoseRadCounters(c.ControllerId, nonlands);
+                    }), new Condition("you have any rad counters", c => c.Controller.GetCounters(CounterType.Rad) > 0));
                     break;
 
                 case Ring:

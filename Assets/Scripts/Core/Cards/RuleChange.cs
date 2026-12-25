@@ -90,6 +90,9 @@ namespace Commander.Core.Cards
         /// <summary>"For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
         PaysLifeForBlack,
 
+        /// <summary>For Pilots: these creatures count as stronger when they crew a Vehicle or saddle a Mount.</summary>
+        CrewsWithMorePower,
+
         /// <summary>For the Defilers: 2 life can be paid in place of one mana symbol of a spell.</summary>
         PaysLifeForOneSymbol,
 
@@ -170,6 +173,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For SpellsHaveKeyword: from where the spell has to be cast, or null for anywhere.</summary>
         internal System.Func<ZoneType, bool> IsFrom { get; set; }
+
+        /// <summary>For "Target player can't cast spells this turn": the players it is about, or null.</summary>
+        internal System.Collections.Generic.IReadOnlyList<int> OnlyPlayerIds { get; set; }
 
         /// <summary>For PaysLifeForOneSymbol, such as "{G}".</summary>
         internal string ManaSymbol { get; set; }
@@ -283,7 +289,7 @@ namespace Commander.Core.Cards
 
         public void Deconstruct(out CardInstance source, out StaticAbility ability) => (source, ability) = (Source, Ability);
 
-        public bool IsAbout(PlayerState player) => Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
+        public bool IsAbout(PlayerState player) => Ability.Rule.OnlyPlayerIds != null ? Ability.Rule.OnlyPlayerIds.Contains(player.PlayerId) : Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
 
         public bool Fits(CardFilter cards, CardInstance card) => cards == null || cards.Matches(card, new EffectContext(card.Game, Source, ControllerId));
     }

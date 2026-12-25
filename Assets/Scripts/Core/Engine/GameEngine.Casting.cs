@@ -143,9 +143,10 @@ namespace Commander.Core.Engine
 
             var item = PutOnStack(spell, StackItemKind.Spell);
             item.ManaSpent = payment.Where(u => !u.IsHelp).Select(u => u.Type).ToList();
+            item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
             item.CommanderTaxPaid = spell.Tax;
-            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true) | UseUpRules(player, card);
+            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId))) | UseUpRules(player, card);
             item.CastingOption = spell.Option?.Name ?? spell.Permission?.Name;
             item.TimesPaid = spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             item.PhyrexianPaidWithLife = spell.PhyrexianPaidWithLife;
@@ -397,13 +398,13 @@ namespace Commander.Core.Engine
                 {
                     var crew = a.FindCrew().ToList();
                     if (crew.Count == 0) yield break;
-                    var options = crew.Select(c => new ChoiceOption($"Tap {c.Name} ({c.Power} power)", c.InstanceId)).ToList();
+                    var options = crew.Select(c => new ChoiceOption($"Tap {c.Name} ({a.GetCrewPower(c)} power)", c.InstanceId)).ToList();
                     if (canCancel) options.Add(CreateCancel());
                     var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose who crews it ({cost.TapPower - power} more power needed).", options, a.Card.InstanceId);
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
                     a.CostCards.Add((CostKind.Tap, ask.CardId.Value));
-                    power += State.GetCard(ask.CardId.Value).Power;
+                    power += a.GetCrewPower(State.GetCard(ask.CardId.Value));
                 }
             }
             foreach (var cost in a.Costs.Where(c => c.TakesCountersFrom != null))

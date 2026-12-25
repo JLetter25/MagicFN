@@ -27,6 +27,7 @@ namespace Commander.Core.State
         // For players.
         public const string Energy = "energy";
         public const string Experience = "experience";
+        public const string Rad = "rad";
 
         /// <summary>One of these is removed instead of damage, or instead of being destroyed by an effect.</summary>
         public const string Shield = "shield";

@@ -307,6 +307,16 @@ namespace Commander.Core.Cards
                     changes.Counters.Add((match.Groups["counter"].Value, type));
                     continue;
                 }
+                match = Regex.Match(part, @"^(?<it>it|the token) has (?<keywords>[^""]+?),? and ""(?<quoted>[^""]+)""$", Options);
+                if (match.Success)
+                {
+                    var both = ParseCopyChanges($"it has {match.Groups["keywords"].Value}");
+                    var abilitiesToo = ParseQuoted(match.Groups["quoted"].Value);
+                    if (both == null || abilitiesToo == null) return null;
+                    changes.Abilities.Keywords.AddRange(both.Abilities.Keywords);
+                    changes.Abilities.Include(abilitiesToo);
+                    continue;
+                }
                 match = Regex.Match(part, @"^(?:it|the token) has (?:""(?<quoted>[^""]+)""|(?<keywords>[^""]+))$", Options);
                 if (!match.Success) return null;
                 if (match.Groups["quoted"].Success)
@@ -455,6 +465,7 @@ namespace Commander.Core.Cards
                 _behavior.Statics.AddRange(rules);
                 return true;
             }
+            if (_scope.Targets.Count == 0 && (TryStaticForBoth(line) || TryStaticPair(line))) return true;
             if (Regex.IsMatch(line, @"^~ is every creature type\.$", Options))
             {
                 // That is what changeling means.

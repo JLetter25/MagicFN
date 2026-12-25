@@ -64,7 +64,7 @@ namespace Commander.Core.Effects
 
         public bool Matches(CardInstance card, EffectContext context)
         {
-            if (ExcludesSource && context.Source == card) return false;
+            if (ExcludesSource && (context.OtherThan ?? context.Source) == card) return false;
             if (Side != Side.Any && (card.ControllerId == context.ControllerId) != (Side == Side.You)) return false;
 
             var looks = card.Effective;

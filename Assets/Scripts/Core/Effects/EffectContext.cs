@@ -126,6 +126,21 @@ namespace Commander.Core.Effects
         public CardInstance Source { get; }
         public int ControllerId { get; }
 
+        /// <summary>
+        /// In the condition of "whenever a Mountain you control enters, if you control at least five other Mountains", the card
+        /// that entered. Everywhere else "other" means other than the source, and this is null.
+        /// </summary>
+        internal CardInstance OtherThan { get; set; }
+
+        /// <summary>Whether the "if" of a triggered ability is true.</summary>
+        internal bool Allows(TriggeredAbility ability)
+        {
+            OtherThan = ability.When.Subject == TriggerSubject.Matching ? Trigger?.Card : null;
+            var isMet = ability.Condition?.IsMet(this) != false;
+            OtherThan = null;
+            return isMet;
+        }
+
         /// <summary>Null outside a resolution.</summary>
         public StackItem Item { get; }
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = new GameTarget[0];

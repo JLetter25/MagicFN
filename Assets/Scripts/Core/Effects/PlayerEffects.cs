@@ -572,6 +572,48 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Skip your next turn", or your next untap step and the like.</summary>
+    public sealed class SkipNext : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        private readonly TurnStep? _step;
+
+        /// <param name="who">Who skips it.</param>
+        /// <param name="step">The step, or the beginning of combat for the whole combat phase. Null for a turn.</param>
+        public SkipNext(PlayerSet who, TurnStep? step)
+        {
+            _who = who;
+            _step = step;
+        }
+
+        public int Count { get; internal set; } = 1;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in _who.Find(context)) context.Game.SkipNext(player.PlayerId, _step, Count);
+        }
+    }
+
+    /// <summary>"End the turn."</summary>
+    public sealed class EndTheTurn : Effect
+    {
+        private readonly string _question;
+
+        /// <param name="question">What the player whose turn it is gets asked, or null when it just happens.</param>
+        public EndTheTurn(string question) => _question = question;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            if (_question != null)
+            {
+                var ask = ChoiceRequest.YesOrNo(context.State.ActivePlayerId, $"{context.Source.Name}: {_question}", context.Source.InstanceId);
+                yield return ask;
+                if (!ask.IsYes) yield break;
+            }
+            context.Game.EndTurn();
+        }
+    }
+
     public sealed class AddExtraTurn : SimpleEffect
     {
         private readonly PlayerSet _who;

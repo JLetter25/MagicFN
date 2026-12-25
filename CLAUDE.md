@@ -54,8 +54,6 @@ Bots take the free places, and are there to test against. They only have to play
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
 - **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit
   or publish a build: Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice.
-- **The Windows app is tried on GitHub**, because it is made on a Mac: `.github/workflows/windows-app.yml` starts it, clicks and
-  takes pictures. The zip file goes into a draft release, which is never published and is deleted afterwards.
 - **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
 - **The app contacts Unity only for online play** over the internet: signing in without a name, Relay, and the message channel

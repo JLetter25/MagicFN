@@ -85,6 +85,16 @@ namespace Commander.Core.Engine
             return !isFromHand && Concerns(state, top, play.PlayerId); // Cycling and the like can wait.
         }
 
+        private static readonly Regex OnlyInOneStep = new Regex("^Forecast —|only during your (?:upkeep|draw step|end step)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>Whether the text allows it only in a short step of your own turn, such as "Activate only during your upkeep".</summary>
+        public static bool IsOnlyForThisStep(GameState state, GameAction play)
+        {
+            var text = play is CastSpell cast ? state.GetCard(cast.CardId).GetFace(cast.FaceIndex).OracleText
+                : play is ActivateAbility use ? state.GetCard(use.CardId).Effective.Activated[use.AbilityIndex].Text : "";
+            return OnlyInOneStep.IsMatch(text);
+        }
+
         private static bool Concerns(GameState state, StackItem item, int playerId)
         {
             var targets = item.Targets.Where(t => !t.IsNone).ToList();

@@ -23,6 +23,7 @@ namespace Commander.Core.Effects
             ZoneChangeCount = card.ZoneChangeCount;
             IsFaceDown = card.IsFaceDown;
             CastingOption = card.CastingOption;
+            GiftedPlayerId = card.GiftedPlayerId;
             TimesPaid = card.TimesPaid;
             WasCast = card.WasCast;
             EnchantedPlayerId = card.AttachedToPlayerId;
@@ -48,6 +49,7 @@ namespace Commander.Core.Effects
         public int ZoneChangeCount { get; }
         internal bool IsFaceDown { get; }
         internal string CastingOption { get; }
+        internal int? GiftedPlayerId { get; }
         internal int TimesPaid { get; }
         internal bool WasCast { get; }
         internal int? EnchantedPlayerId { get; }

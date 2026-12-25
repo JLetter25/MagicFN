@@ -39,8 +39,41 @@ namespace Commander.Core.Cards
             return true;
         }
 
+        private static readonly Regex ChampionLine = new Regex("^Champion (?:an? )?(?<what>[a-z][a-z ]*)$", Options);
+
+        /// <summary>Champion is two abilities that belong together (702.72).</summary>
+        private bool TryChampion(string line)
+        {
+            var match = ChampionLine.Match(line);
+            var what = match.Success ? ParsePermanents(match.Groups["what"].Value + " you control") : null;
+            if (what == null) return false;
+            var when = new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source);
+            _behavior.Triggers.Add(new TriggeredAbility($"When this enters, sacrifice it unless you exile another {match.Groups["what"].Value} you control.", when, new Mode("", new Champion(what))));
+            return TryTrigger("When ~ leaves the battlefield, return the exiled card to the battlefield under its owner's control.");
+        }
+
+        private static readonly Regex ManaForAnyPlayer = new Regex(@"^\{T\}: (?:A player of your choice adds (?<mana>\{[WUBRGC]\})|Choose a player\. That player adds one mana of any color they choose)\.$", Options);
+        private static readonly Regex Forecast = new Regex("^Forecast — (?<cost>.+), Reveal ~ from your hand: (?<then>.+)$", Options);
+
         private bool TryGapLine(string line)
         {
+            var forecast = Forecast.Match(line);
+            if (forecast.Success)
+            {
+                if (!TryActivated(forecast.Groups["cost"].Value, forecast.Groups["then"].Value + " Activate only during your upkeep. Activate only once each turn.", line)) return false;
+                _behavior.Activated.Last().Zone = ZoneType.Hand; // Showing the card is the rest of the cost, and always possible.
+                return true;
+            }
+            var gift = ManaForAnyPlayer.Match(line);
+            if (gift.Success)
+            {
+                var before = _behavior.ManaOptions.Count;
+                if (!TryActivated("{T}", "Add " + (gift.Groups["mana"].Success ? gift.Groups["mana"].Value : "one mana of any color") + ".", line)) return false;
+                var yours = _behavior.ManaOptions.Skip(before).ToList();
+                // Whoever gets mana of any color chooses the color.
+                _behavior.ManaOptions.AddRange((yours.Count == 1 ? yours : new List<ManaOption> { new ManaOption(ManaType.C) { AnyCombinationOf = yours.SelectMany(o => o.Produces).ToList() } }).Select(o => o.ForAnother()));
+                return true;
+            }
             var match = LosesTimeInExile.Match(line);
             if (!match.Success) return false;
             var start = _behavior.Triggers.Count;

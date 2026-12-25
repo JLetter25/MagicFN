@@ -47,6 +47,36 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Sacrifice it unless you exile another creature you control" (702.72a).</summary>
+    internal sealed class Champion : Effect
+    {
+        private readonly CardFilter _what;
+
+        public Champion(CardFilter what)
+        {
+            _what = what;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            // An exiled card would not come back when the champion has already left.
+            if (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield) yield break;
+            var champion = context.Source;
+            var ask = ChoiceRequest.ForCards(context.ControllerId, $"{champion.Name}: exile another {_what.Text.Replace(" you control", "")} until it leaves, or sacrifice it.",
+                _what.FindIn(ZoneType.Battlefield, context).Where(c => c != champion), "Exile {0}", $"Sacrifice {champion.Name}");
+            yield return ask;
+            if (!(ask.CardId is int id))
+            {
+                context.Game.Sacrifice(new[] { champion.InstanceId });
+                yield break;
+            }
+            var card = context.State.GetCard(id);
+            var happened = new TriggerEvent(TriggerType.IsChampioned) { Card = card, Snapshot = new CardSnapshot(card), Source = champion, PlayerId = context.ControllerId };
+            foreach (var request in new ExilePermanent(new CardSet(card.Name, _ => new[] { card })).Run(context)) yield return request;
+            context.Game.Report(happened);
+        }
+    }
+
     /// <summary>"You control target player during that player's next turn" (724).</summary>
     internal sealed class ControlPlayer : SimpleEffect
     {

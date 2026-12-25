@@ -1541,6 +1541,10 @@ namespace Commander.Tests
                 "control.", "5", "5"),
             Card("Crawlspace", "{3}", "Artifact",
                 "No more than two creatures can attack you each combat."),
+            Card("Círdan the Shipwright", "{3}{G}{U}", "Legendary Creature — Elf Noble",
+                "Vigilance\nSecret council — Whenever Círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. Each " +
+                "player draws a card for each vote they received. Each player who received no votes may put a permanent card from their hand onto the " +
+                "battlefield.", "3", "4"),
             Card("Cream of the Crop", "{1}{G}", "Enchantment",
                 "Whenever a creature you control enters, you may look at the top X cards of your library, where X is that creature's power. If you do, put one of " +
                 "those cards on top of your library and the rest on the bottom of your library in any order."),
@@ -4627,6 +4631,9 @@ namespace Commander.Tests
                 "Permanents you control have \"Ward—Sacrifice a permanent.\"\nEach artifact card in your graveyard has unearth {1}{B}{R}. ({1}{B}{R}: Return the " +
                 "card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. " +
                 "Unearth only as a sorcery.)", "4", "4"),
+            Card("Mistbind Clique", "{3}{U}", "Creature — Faerie Wizard",
+                "Flash\nFlying\nChampion a Faerie (When this enters, sacrifice it unless you exile another Faerie you control. When this leaves the " +
+                "battlefield, that card returns to the battlefield.)\nWhen a Faerie is championed with this creature, tap all lands target player controls.", "4", "4"),
             Card("Mister Gutsy", "{2}", "Artifact Creature — Robot Soldier",
                 "Whenever you cast an Aura or Equipment spell, put a +1/+1 counter on this creature.\nWhen this creature dies, create X Junk tokens, where X is " +
                 "the number of +1/+1 counters on it. (They're artifacts with \"{T}, Sacrifice this token: Exile the top card of your library. You may play that " +
@@ -4657,6 +4664,9 @@ namespace Commander.Tests
             Card("Mnemonic Betrayal", "{1}{U}{B}", "Sorcery",
                 "Exile all opponents' graveyards. You may cast spells from among those cards this turn, and mana of any type can be spent to cast them. At the " +
                 "beginning of the next end step, if any of those cards remain exiled, return them to their owners' graveyards.\nExile Mnemonic Betrayal."),
+            Card("Mob Verdict", "{2}{R}{R}", "Sorcery",
+                "Secret council — Each player secretly votes for another player, then those votes are revealed. For each vote an opponent received, Mob Verdict " +
+                "deals 2 damage to that player and each creature that player controls. For each vote you received, draw a card."),
             Card("Mobilizer Mech", "{1}{U}", "Artifact — Vehicle",
                 "Flying\nWhenever this Vehicle becomes crewed, up to one other target Vehicle you control becomes an artifact creature until end of turn.\nCrew 3 " +
                 "(Tap any number of creatures you control with total power 3 or more: This Vehicle becomes an artifact creature until end of turn.)", "3", "4"),
@@ -6492,6 +6502,9 @@ namespace Commander.Tests
                 "Add one mana of any color."),
             Card("Skycoach Waypoint", "", "Land",
                 "{T}: Add {C}.\n{3}, {T}: Target creature becomes prepared. (Only creatures with prepare spells can become prepared.)"),
+            Card("Skyscribing", "{X}{U}{U}", "Sorcery",
+                "Each player draws X cards.\nForecast — {2}{U}, Reveal this card from your hand: Each player draws a card. (Activate only during your upkeep " +
+                "and only once each turn.)"),
             Card("Skyserpent Seeker", "{G}{U}", "Creature — Snake",
                 "Flying, deathtouch\nExhaust — {4}: Reveal cards from the top of your library until you reveal two land cards. Put those land cards onto the " +
                 "battlefield tapped and the rest on the bottom of your library in a random order. Put a +1/+1 counter on this creature. (Activate each exhaust " +
@@ -6648,6 +6661,8 @@ namespace Commander.Tests
             Card("Spectra Ward", "{3}{W}{W}", "Enchantment — Aura",
                 "Enchant creature\nEnchanted creature gets +2/+2 and has protection from each color. This effect doesn't remove Auras. (It can't be blocked, " +
                 "targeted, or dealt damage by anything that's white, blue, black, red, or green.)"),
+            Card("Spectral Searchlight", "{3}", "Artifact",
+                "{T}: Choose a player. That player adds one mana of any color they choose."),
             Card("Spell Burst", "{X}{U}", "Instant",
                 "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nCounter target spell " +
                 "with mana value X."),
@@ -7699,6 +7714,10 @@ namespace Commander.Tests
                 "Draw a card, then discard a card. You lose 1 life. If this spell was cast from your hand, create a 0/1 black Wizard creature token with " +
                 "\"Whenever you cast a noncreature spell, this token deals 1 damage to each opponent.\"\nRebound (If you cast this spell from your hand, exile it " +
                 "as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)"),
+            Card("Trap the Trespassers", "{2}{U}", "Instant",
+                "Secret council — Each player secretly votes for a creature you don't control, then those votes are revealed. For each creature with one or " +
+                "more votes, put that many stun counters on it, then tap it. (If a permanent with a stun counter would become untapped, remove one from it " +
+                "instead.)"),
             Card("Travel the Overworld", "{5}{U}{U}", "Sorcery",
                 "Affinity for Towns (This spell costs {1} less to cast for each Town you control.)\nDraw four cards."),
             Card("Traverse the Outlands", "{4}{G}", "Sorcery",
@@ -8159,6 +8178,10 @@ namespace Commander.Tests
             Card("Wandering Fumarole", "", "Land",
                 "This land enters tapped.\n{T}: Add {U} or {R}.\n{2}{U}{R}: Until end of turn, this land becomes a 1/4 blue and red Elemental creature with \"{0}: " +
                 "Switch this creature's power and toughness until end of turn.\" It's still a land."),
+            Card("Wanderwine Prophets", "{4}{U}{U}", "Creature — Merfolk Wizard",
+                "Champion a Merfolk (When this enters, sacrifice it unless you exile another Merfolk you control. When this leaves the battlefield, that card " +
+                "returns to the battlefield.)\nWhenever this creature deals combat damage to a player, you may sacrifice a Merfolk. If you do, take an extra " +
+                "turn after this one.", "4", "4"),
             Card("War Report", "{3}{W}", "Instant",
                 "You gain life equal to the number of creatures on the battlefield plus the number of artifacts on the battlefield."),
             Card("War Room", "", "Land",

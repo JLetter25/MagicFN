@@ -423,7 +423,9 @@ namespace Commander.Table3D
             }
             if (State.ActivePlayerId == Actor)
             {
-                if (isEnding) return pass;
+                // The game does not stop in the short steps, except for what cannot be done at any other time.
+                _isResponse = !State.Step.IsMainPhase() && Plays.Any(p => LegalActionGenerator.IsOnlyForThisStep(State, p));
+                if (_isResponse || isEnding) return pass;
                 switch (State.Step)
                 {
                     case TurnStep.PrecombatMain: return null;

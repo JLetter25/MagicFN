@@ -290,6 +290,13 @@ namespace Commander.Core.Engine
             return helpers;
         }
 
+        /// <summary>
+        /// How many permanents can help to pay. Those that are tapped for a waterbend cost pay for that cost only, and not for
+        /// the rest of the spell. Null without a limit, as for convoke.
+        /// </summary>
+        public int? FindMostTapHelpers(int x) => HasKeyword(Keyword.Convoke) || HasKeyword(Keyword.Improvise) || !Costs.Any(c => c.IsWaterbend) ? (int?)null
+            : Costs.Where(c => c.IsWaterbend).Sum(c => c.Mana.Generic + x * c.Mana.XCount);
+
         /// <summary>The generic mana in the cost with the choices so far.</summary>
         public int GenericMana => Math.Max(0, Mana.Generic + X * Mana.XCount + FindExtra(X));
 
@@ -507,7 +514,7 @@ namespace Commander.Core.Engine
         public IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps() => Mana != null && (TapsForMana || FindHelpers().Count > 0) ? FindTaps(GetTerms(X, PhyrexianPaidWithLife)) : null;
 
         private IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps(PaymentTerms terms) => ManaPlanner.FindTaps(State, Player, Mana, terms,
-            FindReserved(), canSacrifice: Costs.All(c => c.Sacrifice == null), helpers: FindHelpers(), onlyHelpers: !TapsForMana);
+            FindReserved(), canSacrifice: Costs.All(c => c.Sacrifice == null), helpers: FindHelpers(), onlyHelpers: !TapsForMana, mostTapped: FindMostTapHelpers(terms.X));
 
         /// <summary>What must not be tapped for mana, because the rest of the cost needs it.</summary>
         private IReadOnlyCollection<CardInstance> FindReserved()

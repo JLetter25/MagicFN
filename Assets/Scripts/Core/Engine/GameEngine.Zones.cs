@@ -500,6 +500,7 @@ namespace Commander.Core.Engine
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
+            card.GiftedPlayerId = spell?.GiftedPlayerId;
             card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
             card.WasCast = spell != null && !card.IsToken;
@@ -621,6 +622,7 @@ namespace Commander.Core.Engine
         /// <param name="moment">The same for everything that entered together, or null.</param>
         private void AnnounceEntering(CardInstance card, object moment = null)
         {
+            card.EnteredWith = moment ?? card;
             // 702.131b: ascend works at once, also in the middle of an effect that asks about the blessing next.
             var player = State.GetPlayer(card.ControllerId);
             if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);

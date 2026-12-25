@@ -665,7 +665,7 @@ namespace Commander.Core.Engine
             {
                 foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
             }
-            foreach (var card in entered) AnnounceEntering(card);
+            foreach (var card in entered) AnnounceEntering(card, entered);
         }
 
         void IGameEffects.Destroy(IReadOnlyList<int> cardIds, bool canRegenerate) => DestroyCards(FindCards(cardIds), canRegenerate);

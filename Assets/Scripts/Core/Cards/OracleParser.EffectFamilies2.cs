@@ -51,6 +51,7 @@ namespace Commander.Core.Cards
             var match = PlayersWho.Match(text);
             if (!match.Success) return null;
             var all = match.Groups["group"].Value.Equals("player", StringComparison.OrdinalIgnoreCase) ? PlayerSet.Everyone : PlayerSet.Opponents;
+            if (_scope.IsVoteForPlayer && match.Groups["limit"].Value.Equals("who received no votes", StringComparison.OrdinalIgnoreCase)) return new PlayerSet(text, c => all.Find(c).Where(p => Vote.CountFor(c, p.PlayerId) == 0).ToList());
             var did = DidOrNot.Match(match.Groups["limit"].Value);
             if (did.Success || DidThis.IsMatch(match.Groups["limit"].Value))
             {

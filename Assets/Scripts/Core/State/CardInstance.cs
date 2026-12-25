@@ -262,6 +262,12 @@ namespace Commander.Core.State
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
+        /// <summary>The same for all permanents that entered at one moment.</summary>
+        internal object EnteredWith { get; set; }
+
+        /// <summary>The opponent who was promised the gift, or null.</summary>
+        internal int? GiftedPlayerId { get; set; }
+
         /// <summary>For "if it doesn't have suspend, it gains suspend". It keeps it for as long as it stays in exile.</summary>
         internal bool HasGainedSuspend { get => _hasGainedSuspend; set => Change(ref _hasGainedSuspend, value); }
         private bool _hasGainedSuspend;
@@ -531,6 +537,7 @@ namespace Commander.Core.State
             HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
+            GiftedPlayerId = null;
             HasGainedSuspend = false;
             HasSuspendHaste = false;
             TimesPaid = 0;

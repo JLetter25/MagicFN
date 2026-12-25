@@ -553,7 +553,8 @@ namespace Commander.Tests
                 var rock = game.Put(1, Rock);
                 game.Cast(0, Real("Scrapshooter"), "CGG");
                 if (game.State.PendingChoice != null) game.Say(isGift ? "Gift" : "Normally");
-                game.ResolveStack(isGift ? new[] { "destroy", "P2" } : new string[0]);
+                if (isGift) game.Say("P2");
+                game.ResolveStack(isGift ? new[] { "destroy" } : new string[0]);
                 Assert.That((rock.Zone, game.Player(2).Hand.Count), Is.EqualTo(isGift ? (ZoneType.Graveyard, 1) : (ZoneType.Battlefield, 0)));
             }
         }

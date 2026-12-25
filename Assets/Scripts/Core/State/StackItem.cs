@@ -86,6 +86,9 @@ namespace Commander.Core.State
 
         /// <summary>The name of the alternative or optional cost that was used, such as "Overload", or null.</summary>
         public string CastingOption { get; internal set; }
+
+        /// <summary>The opponent who was promised the gift, which is part of casting the spell (rule 702.174a). Null without a gift.</summary>
+        public int? GiftedPlayerId { get; internal set; }
         public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();
 
         /// <summary>The same mana, with where it came from.</summary>

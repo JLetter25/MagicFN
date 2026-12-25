@@ -36,6 +36,15 @@ namespace Commander.Core.Engine
                 yield break;
             }
 
+            var receiver = player;
+            if (option.IsForAnother)
+            {
+                var others = State.TurnOrderFrom(player.PlayerId).Where(p => p != player);
+                var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{card.Name}: who gets the mana?", others.Select(p => new ChoiceOption(p.Name, value: p.PlayerId) { Target = GameTarget.Player(p.PlayerId) }), card.InstanceId);
+                yield return ask;
+                receiver = State.GetPlayer(ask.Value);
+            }
+
             CardInstance sacrificed = null;
             if (option.Sacrifice != null)
             {
@@ -68,17 +77,17 @@ namespace Commander.Core.Engine
                 mana.Clear();
                 while (mana.Count < count)
                 {
-                    var ask = AskForColor(player, card, option.AnyCombinationOf);
+                    var ask = AskForColor(receiver, card, option.AnyCombinationOf);
                     yield return ask;
                     mana.Add(new ManaUnit((ManaType)ask.Value, card.Effective.HasType("Snow"), option.Restriction?.For(card), from: card));
                 }
             }
 
             if (option.OnceFor != null) card.UseOncePerTurn(option.OnceFor);
-            foreach (var unit in mana) player.ManaPool.Add(unit);
+            foreach (var unit in mana) receiver.ManaPool.Add(unit);
             var types = mana.Select(u => u.Type).ToList();
-            Raise(new ManaAdded(player.PlayerId, card.InstanceId, types),
-                $"{player.Name} {(option.TapsSource ? "taps" : "uses")} {card.Name} for {ManaCost.Format(types)}.");
+            Raise(new ManaAdded(receiver.PlayerId, card.InstanceId, types),
+                $"{player.Name} {(option.TapsSource ? "taps" : "uses")} {card.Name} for {ManaCost.Format(types)}{(receiver == player ? "" : " for " + receiver.Name)}.");
             DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
@@ -138,6 +147,19 @@ namespace Commander.Core.Engine
             var choices = new Outcome();
             foreach (var request in MakeChoices(spell, action?.Modes ?? Array.Empty<int>(), action?.X, action?.Targets ?? Array.Empty<GameTarget>(), action?.PhyrexianPaidWithLife, true, choices)) yield return request;
             if (!choices.IsSuccess) yield break;
+            PlayerState gifted = null;
+            if (spell.Option?.IsGift == true)
+            {
+                var opponents = State.TurnOrderFrom(player.PlayerId).Where(p => p != player).ToList();
+                gifted = opponents[0];
+                if (opponents.Count > 1)
+                {
+                    var ask = new ChoiceRequest(ChoiceType.Player, player.PlayerId, $"{spell.Face.Name}: who gets the gift?", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)).Concat(new[] { CreateCancel() }), card.InstanceId);
+                    yield return ask;
+                    if (ask.Answer.IsCancel) yield break;
+                    gifted = State.GetPlayer(ask.Value);
+                }
+            }
             foreach (var request in TapForCost(player, spell)) yield return request;
             var payment = spell.FindPayment();
             if (payment == null) yield break;
@@ -167,11 +189,12 @@ namespace Commander.Core.Engine
             item.CommanderTaxPaid = spell.Tax;
             item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId))) | UseUpRules(player, card);
             item.CastingOption = spell.Option?.Name ?? spell.Permission?.Name;
+            item.GiftedPlayerId = gifted?.PlayerId;
             item.TimesPaid = spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             item.PhyrexianPaidWithLife = spell.PhyrexianPaidWithLife;
             PayCosts(spell, item);
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
-                (isFromCommandZone ? $" from the command zone (tax {spell.Tax})." : "."));
+                (isFromCommandZone ? $" from the command zone (tax {spell.Tax})" : "") + (gifted == null ? "." : $", with a gift for {gifted.Name}."));
             State.SpellsCast.Add((player.PlayerId, card.Name));
             if (card.OnlyFace != null) ForgetPreparedCopy(card);
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
@@ -582,7 +605,7 @@ namespace Commander.Core.Engine
                 }
             }
 
-            var most = chosen.Count + a.GenericMana + a.Mana.Symbols.Count;
+            var most = chosen.Count + Math.Min(a.GenericMana + a.Mana.Symbols.Count, a.FindMostTapHelpers(a.X) ?? int.MaxValue);
             a.ChosenHelpers = chosen;
             while (chosen.Count < most)
             {
@@ -703,7 +726,7 @@ namespace Commander.Core.Engine
         /// <summary>Every mana ability the player can use now. Permanents that do the same are listed once.</summary>
         private List<(CardInstance Card, ManaOption Option)> FindManaAbilities(PlayerState player) =>
             player.Battlefield.SelectMany(c => c.Effective.ManaOptions.Select(o => (Card: c, Option: o)))
-                .Where(m => ActionRules.GetManaError(State, player, m.Card, m.Option) == null)
+                .Where(m => !m.Option.IsForAnother && ActionRules.GetManaError(State, player, m.Card, m.Option) == null)
                 .GroupBy(m => TapForMana.Describe(m.Card, m.Option)).Select(g => g.First()).ToList();
 
         /// <summary>A rough check by numbers, so that players are not asked about costs far beyond their means.</summary>

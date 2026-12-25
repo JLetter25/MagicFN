@@ -44,6 +44,8 @@ namespace Commander.Core.Engine
             var newestWorld = permanents.Where(c => c.Effective.HasType("World")).OrderByDescending(c => c.Timestamp).FirstOrDefault();
             if (newestWorld != null)
             {
+                // Those that entered together are equally new, and then none of them stays (704.5k).
+                if (newestWorld.EnteredWith != null && permanents.Any(c => c != newestWorld && c.EnteredWith == newestWorld.EnteredWith && c.Effective.HasType("World"))) newestWorld = null;
                 leaving.AddRange(permanents.Where(c => c != newestWorld && c.Effective.HasType("World") && leaving.All(l => l.Card != c))
                     .Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.WorldRule)));
             }

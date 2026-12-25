@@ -95,7 +95,7 @@ namespace Commander.Core.Engine
             if (!isAimedAtMe && (top.Kind != StackItemKind.Spell || state.GetCard(top.SourceCardId).ManaValue < WorthCountering)) return null;
 
             var wanted = top.Kind == StackItemKind.Spell ? GameTarget.Card(top.SourceCardId) : GameTarget.Ability(top.Id);
-            foreach (var play in LegalActionGenerator.GetPlays(state, _playerId).Where(p => !(p is PlayLand)))
+            foreach (var play in LegalActionGenerator.GetPlays(state, _playerId).Where(p => !(p is PlayLand) && !IsOfOthers(state, p)))
             {
                 var card = state.GetCard(play is CastSpell cast ? cast.CardId : ((ActivateAbility)play).CardId);
                 var ability = play is CastSpell spell ? card.GetFace(spell.FaceIndex).Behavior.Spell : (Ability)card.Effective.Activated[((ActivateAbility)play).AbilityIndex];
@@ -202,6 +202,9 @@ namespace Commander.Core.Engine
 
         private static (int, int, int) KeyOf(CardInstance card, int ability) => (card.InstanceId, card.ZoneChangeCount, ability);
 
+        /// <summary>Bots leave alone what any player may activate on the cards of others.</summary>
+        private bool IsOfOthers(GameState state, GameAction play) => play is ActivateAbility use && state.GetCard(use.CardId).ControllerId != _playerId;
+
         /// <summary>What an ability does, without the cost, which often says "sacrifice" or "discard".</summary>
         private static string AfterCost(string text)
         {
@@ -211,7 +214,7 @@ namespace Commander.Core.Engine
 
         private GameAction UseAbility(GameState state, PlayerState player, IReadOnlyList<GameAction> plays, Moment moment)
         {
-            var uses = plays.OfType<ActivateAbility>().Where(a => !_uses.ContainsKey(KeyOf(state.GetCard(a.CardId), a.AbilityIndex)))
+            var uses = plays.OfType<ActivateAbility>().Where(a => !IsOfOthers(state, a) && !_uses.ContainsKey(KeyOf(state.GetCard(a.CardId), a.AbilityIndex)))
                 .OrderByDescending(a => GetLoyaltyRank(state.GetCard(a.CardId), state.GetCard(a.CardId).Effective.Activated[a.AbilityIndex]));
             foreach (var use in uses)
             {

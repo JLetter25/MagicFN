@@ -166,7 +166,11 @@ namespace Commander.Core.Cards
         DamageStays,
 
         /// <summary>"Enchanted creature can attack as though it had haste."</summary>
-        AttacksWithoutHaste
+        AttacksWithoutHaste,
+        /// <summary>The attacking player may have the damage of these creatures go to what they attack, as though they weren't blocked.</summary>
+        DamageAsUnblocked,
+        /// <summary>These permanents can't be the targets of what a player does with the sources in <see cref="RuleChange.OtherCards"/>.</summary>
+        CannotBeTargeted
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -263,6 +267,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For AbilitiesCostLess: only equip abilities.</summary>
         internal bool OnlyEquip { get; set; }
+        /// <summary>Whether players can do something to ignore this rule for a turn. See <see cref="IgnoreKey"/>.</summary>
+        internal bool CanBeIgnored { get; set; }
+        internal static object IgnoreKey(int playerId) => ("ignores the rule", playerId);
 
         /// <summary>For AbilitiesCostLess: only abilities of this kind, such as cycling.</summary>
         internal System.Func<ActivatedAbility, bool> OnlyAbilities { get; set; }
@@ -391,7 +398,7 @@ namespace Commander.Core.Cards
 
         public void Deconstruct(out CardInstance source, out StaticAbility ability) => (source, ability) = (Source, Ability);
 
-        public bool IsAbout(PlayerState player) => Ability.Rule.OnlyPlayersWho?.Invoke(Source.Game, player.PlayerId) != false && IsAboutAnyway(player);
+        public bool IsAbout(PlayerState player) => !(Ability.Rule.CanBeIgnored && Source.WasUsedThisTurn(RuleChange.IgnoreKey(player.PlayerId))) && Ability.Rule.OnlyPlayersWho?.Invoke(Source.Game, player.PlayerId) != false && IsAboutAnyway(player);
 
         private bool IsAboutAnyway(PlayerState player) => Ability.Rule.OnlyPlayerIds != null ? Ability.Rule.OnlyPlayerIds.Contains(player.PlayerId) : Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
 

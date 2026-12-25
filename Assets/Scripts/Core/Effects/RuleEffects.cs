@@ -124,6 +124,9 @@ namespace Commander.Core.Effects
         /// <summary>Which spells can be cast, or null for all.</summary>
         public CardFilter Spells { get; set; }
 
+        /// <summary>"A spell cast by an opponent this way costs {2} more to cast."</summary>
+        internal ManaCost MoreForOpponents { get; set; }
+
         protected override void Apply(EffectContext context)
         {
             var limit = Most == null ? null : new PlayLimit { Left = Most.Evaluate(context) };
@@ -137,7 +140,7 @@ namespace Commander.Core.Effects
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
                         SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
-                        PaysLifeInstead = PaysLifeInstead, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
+                        PaysLifeInstead = PaysLifeInstead, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
                 }

@@ -527,6 +527,8 @@ namespace Commander.Table3D
                     case DecisionType.AssignDamage:
                         var fighter = State.GetCard(State.AssigningCardId.Value);
                         var isAttacker = State.Combat.Attackers.Any(a => a.CardId == fighter.InstanceId);
+                        var isOne = isAttacker && State.Combat.Attackers.First(a => a.CardId == fighter.InstanceId).BlockerIds.Count < 2;
+                        if (isOne) return $"{fighter.Name} is blocked, but may deal its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage as though it was not. Who gets it?";
                         return $"{fighter.Name} {(isAttacker ? "is blocked by" : "blocks")} several creatures. Who gets its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage?";
                 }
                 if (State.Step == TurnStep.DeclareBlockers) return $"{DescribeBlocks()} Use a glowing card now, or go on to the damage.";
@@ -542,7 +544,7 @@ namespace Commander.Table3D
             {
                 if (IsOver) return "";
                 if (YourDecision == DecisionType.Choice) return QuestionHelp.Explain(State);
-                if (YourDecision == DecisionType.AssignDamage) return "Deal Damage gives each creature enough to die, one after the other.";
+                if (YourDecision == DecisionType.AssignDamage) return LegalActionGenerator.CanDamageAsUnblocked(State) ? "Deal Damage hits the blockers. Or choose whom it attacks, and the blockers get none of it." : "Deal Damage gives each creature enough to die, one after the other.";
                 if (!_isResponse) return "";
                 var what = State.Stack.Count > 0 ? "it happens" : "the game goes on";
                 return _isHeld ? $"Press \"{ResponseText}\" when you are done, and {what}." : $"If you do nothing, {what} when the time is up.";

@@ -67,6 +67,10 @@ namespace Commander.Core.Engine
                 case DecisionType.DeclareBlockers: return Block(state);
                 case DecisionType.AssignDamage:
                     var creature = state.AssigningCardId.Value;
+                    if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature) is AttackingCreature attack && ActionRules.DamagesAsUnblocked(state, attack))
+                    {
+                        return new AssignDamage(_playerId, creature, new DamageAssignment(attack.Target, ActionRules.GetCombatDamage(state, state.GetCard(creature))));
+                    }
                     return new AssignDamage(_playerId, creature, LegalActionGenerator.GetDefaultAssignment(state, creature).ToArray());
                 default: return Play(state) ?? Respond(state) ?? new PassPriority(_playerId);
             }

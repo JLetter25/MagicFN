@@ -225,14 +225,15 @@ namespace Commander.Core.Engine
                 foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
                 if (ability.IsCompanionMove) WriteLog($"{player.Name} puts their companion {card.Name} into their hand.");
                 // Nobody else may learn which card was foretold.
-                if (!ability.IsByRules) WriteLog(card.IsHidden ? $"{player.Name} exiles a card from their hand face down." : $"{player.Name} exiles {card.Name} from their hand to cast it later.");
+                if (card.Zone == ZoneType.Battlefield && !ability.IsByRules) WriteLog($"{player.Name} uses {card.Name}.");
+                else if (!ability.IsByRules) WriteLog(card.IsHidden ? $"{player.Name} exiles a card from their hand face down." : $"{player.Name} exiles {card.Name} from their hand to cast it later.");
                 yield break;
             }
             var item = PutOnStack(announcement, StackItemKind.Ability);
             item.ManaSpent = payment.Select(u => u.Type).ToList();
             if (ability.IsLoyalty || card.Effective.IsOnceEachTurn(ability)) ActionRules.UseUp(card, ability);
             var isPermanent = card.Zone == ZoneType.Battlefield;
-            if (ability.IsExhaust) card.Exhaust(ability);
+            if (ability.IsExhaust || ability.IsOnlyOnceEver) card.Exhaust(ability);
             PayCosts(announcement, item);
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
             Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item, IsFromBattlefield = isPermanent });

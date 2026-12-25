@@ -131,6 +131,11 @@ namespace Commander.Core.Cards
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
+        /// <summary>Who may activate it besides its controller: nobody, "any player", or instead of the controller "only your opponents".</summary>
+        /// <summary>"Activate only once." It works again only when the card becomes a new object.</summary>
+        internal bool IsOnlyOnceEver { get; set; }
+        internal bool IsForOthers { get; set; }
+        internal bool IsOnlyForOthers { get; set; }
         public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
 
         /// <summary>For "Activate only if ...". Null means always.</summary>

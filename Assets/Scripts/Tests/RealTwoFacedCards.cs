@@ -378,6 +378,13 @@ namespace Commander.Tests
                     "You may have this creature enter as a copy of any creature card in a graveyard, except it's a 4/4 black Zombie in addition to its other " +
                     "colors and types.", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Ikoria", "{X}{G}{G}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
+                    "transformed.)\nWhen this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put " +
+                    "it onto the battlefield. If you search your library this way, shuffle."),
+                Card("Zilortha, Apex of Ikoria", "", "Legendary Creature — Dinosaur",
+                    "Reach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.", "8", "8")),
+            TestCards.TwoFaced("transform",
                 Card("Invasion of Kaldheim", "{3}{R}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, exile all cards from your hand, then draw that many cards. Until the end of your next turn, you may " +

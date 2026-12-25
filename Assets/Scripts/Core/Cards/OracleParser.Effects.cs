@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -641,9 +641,11 @@ namespace Commander.Core.Cards
             var who = _who;
             var isAttacking = match.Groups["attacking"].Success;
             if (isAttacking && !IsYou) return null;
-            _scope.ThoseTokens = n => new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success || isAttacking };
+            var whom = _scope.AttacksWhom;
+            Effect Attacking(Effect made) => isAttacking ? new Sequence(made, new JoinAttack(CardSet.Selected) { Whom = whom }) : made;
+            _scope.ThoseTokens = n => Attacking(new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success || isAttacking });
             _scope.Mention(CardSet.Selected);
-            return isAttacking ? new Sequence(_scope.ThoseTokens(count), new JoinAttack(CardSet.Selected) { Whom = _scope.AttacksWhom }) : _scope.ThoseTokens(count);
+            return _scope.ThoseTokens(count);
         }
 
         private Effect ParseToken(string text)
@@ -693,9 +695,11 @@ namespace Commander.Core.Cards
             var token = count == null || (isAttacking && !IsYou) ? null : ParseTokenDefinition(what);
             if (token == null) return null;
             _scope.Mention(CardSet.Selected);
-            _scope.ThoseTokens = n => new CreateToken(token, n, who) { IsTapped = isTapped };
-            var create = _scope.ThoseTokens(count);
-            return isAttacking ? new Sequence(create, new JoinAttack(CardSet.Selected) { Whom = _scope.AttacksWhom }) : create;
+            var whom = _scope.AttacksWhom;
+            _scope.ThoseTokens = n => isAttacking
+                ? new Sequence(new CreateToken(token, n, who) { IsTapped = isTapped }, new JoinAttack(CardSet.Selected) { Whom = whom })
+                : (Effect)new CreateToken(token, n, who) { IsTapped = isTapped };
+            return _scope.ThoseTokens(count);
         }
 
         /// <summary>What a token looks like: "Treasure token" or "1/1 red Goblin creature token with haste". Null if any part is unknown.</summary>

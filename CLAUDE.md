@@ -52,7 +52,14 @@ Bots take the free places, and are there to test against. They only have to play
   When you suddenly need your own cards, such as for a response, the full board comes back.
 - **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
-- **Fonts are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
+- **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit
+  or publish a build: Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice.
+- **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
+  so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
+- **The app contacts Unity only for online play** over the internet: Unity Relay, and signing in without a name for it. Its analytics are off in the settings, and `AppBuilder` turns off the diagnostics that
+  Unity 6.7 turns on by itself for a project that is linked to its cloud. That setting is kept in `Library` and not in git,
+  so do not make apps with Unity's own Build button.
+- **Fonts and the app icon are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
 - **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
 - **A time-out gives 30 more seconds** when your turn time runs out, by itself. After the last one the turn ends, and
@@ -157,7 +164,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 
 - `Assets/Scenes/GameTable.unity` is the game: press Play for the main menu, open a deck, press Play This Deck, choose 1, 2
   or 3 bots, then Start Game. The first start downloads the bots' cards. Menu keeps the game, and Continue Game goes
-  back to it. This scene is not in the build settings.
+  back to it. This is the only scene in the build settings.
 - The Settings button or Escape opens the settings: the rules of the next match, and your time to respond, sound and display.
 - Bot Seconds and Fixed Seed on the Game Table object change the speed of the bots and the shuffle. They count from the next
   Start Game.
@@ -188,6 +195,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
+| `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
 | `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
@@ -203,8 +211,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.
 - Every file in `Assets` needs its `.meta` file committed with it.
-- Unity changes `.vscode/settings.json` and `ProjectSettings/ProjectSettings.asset` by itself. Leave those edits out of
-  commits unless they are intended.
+- Unity changes `.vscode/settings.json` and `ProjectSettings/ProjectSettings.asset` by itself, and making an app also changes
+  files in `Assets/Settings` and `ProjectSettings`. Leave those edits out of commits unless they are intended.
 - The repository is public. Do not commit secrets or personal details.
 
 ## Known gaps

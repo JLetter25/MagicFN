@@ -87,6 +87,7 @@ namespace Commander.Table3D
             _onlineButton = top.Add(new Button(onOnline) { text = "Play Online", name = "play-online" }, "plain-button");
             _onlineButton.AddToClassList("menu-play-online");
             top.Add(new Button(onSettings) { text = "Settings", name = "open-settings" }, "plain-button");
+            if (!Application.isEditor) top.Add(new Button(Application.Quit) { text = "Quit", name = "quit" }, "plain-button");
             _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
 
             _onlineBar = this.Add(new VisualElement(), "menu-online");

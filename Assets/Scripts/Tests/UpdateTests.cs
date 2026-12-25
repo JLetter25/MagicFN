@@ -203,10 +203,18 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void AnAppThatTheMacRunsFromAHiddenPlaceIsLeftToThePerson()
+        public void AnAppThatTheMacRunsFromAHiddenPlaceIsReplacedWhereItReallyIs()
         {
-            Assert.That(AppPlace.Find("/private/var/folders/x/AppTranslocation/1/d/MagicFN.app/Contents", isMac: true).CanBeReplaced, Is.False);
-            Assert.That(AppPlace.Find("/Applications/MagicFN.app/Contents", isMac: true).CanBeReplaced, Is.True);
+            const string hidden = "/private/var/folders/x/AppTranslocation/1/d/MagicFN.app/Contents";
+            var known = AppPlace.Find(hidden, isMac: true, app => app.EndsWith("/d/MagicFN.app") ? "/Users/me/Downloads/MagicFN/MagicFN.app" : null);
+            Assert.That(known.CanBeReplaced, Is.True);
+            Assert.That(known.ZipFile, Does.StartWith("/Users/me/Downloads/MagicFN/.MagicFN update"));
+            var unknown = AppPlace.Find(hidden, isMac: true, _ => null);
+            Assert.That(unknown.CanBeReplaced, Is.False);
+            Assert.That(unknown.ShouldMove, Is.True);
+            var usual = AppPlace.Find("/Applications/MagicFN.app/Contents", isMac: true);
+            Assert.That(usual.CanBeReplaced, Is.True);
+            Assert.That(usual.ShouldMove, Is.False);
         }
 
         [Test]

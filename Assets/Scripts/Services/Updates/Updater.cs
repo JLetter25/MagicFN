@@ -49,6 +49,9 @@ namespace Commander.Services
         /// <summary>The last look did not get to its end, for example without a connection, so nobody knows whether this is the newest version.</summary>
         public bool HasFailed => _hasFailed;
 
+        /// <summary>See <see cref="AppPlace.ShouldMove"/>.</summary>
+        public bool ShouldMove => _place.ShouldMove;
+
         public bool IsLooking => _isLooking == 1;
 
         /// <summary>Does nothing while another look is not over.</summary>
@@ -74,6 +77,7 @@ namespace Commander.Services
                 }
                 if (_state == UpdateState.Ready && _version == update.Version) return;
                 Show(UpdateState.None, null); // Another one that was ready is about to be removed.
+                if (!_place.CanBeReplaced) _log("The Mac did not tell where the app really is.");
                 if (!_place.CanBeReplaced || _place.FindFailed() == update.Version.ToString() || !Prepare())
                 {
                     Show(UpdateState.ByHand, update.Version);

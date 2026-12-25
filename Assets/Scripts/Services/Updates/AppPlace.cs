@@ -33,8 +33,9 @@ namespace Commander.Services
         }
 
         /// <param name="dataPath">Unity's Application.dataPath: MagicFN.app/Contents, or the folder MagicFN_Data.</param>
+        /// <param name="findOriginal">For tests. Finds where an app really lies that a Mac runs from a hidden place.</param>
         /// <returns>Null when this is not an app of the expected kind, such as in the editor.</returns>
-        public static AppPlace Find(string dataPath, bool isMac)
+        public static AppPlace Find(string dataPath, bool isMac, Func<string, string> findOriginal = null)
         {
             var data = Path.GetFullPath(dataPath);
             var parent = Path.GetDirectoryName(data);
@@ -42,6 +43,7 @@ namespace Commander.Services
             if (isMac)
             {
                 if (Path.GetFileName(data) != "Contents" || !parent.EndsWith(".app", StringComparison.Ordinal)) return null;
+                if (MacPlace.IsHidden(parent)) parent = (findOriginal ?? MacPlace.FindOriginal)(parent) ?? parent;
                 return new AppPlace(true, parent, null, Path.Combine(Path.GetDirectoryName(parent), ".MagicFN update"));
             }
             const string ending = "_Data";
@@ -60,10 +62,11 @@ namespace Commander.Services
         private string FailedFile => Path.Combine(_work, FailedName);
         private string Script => Path.Combine(_work, _isMac ? "install.sh" : "install.cmd");
 
-        /// <summary>
-        /// A Mac runs an app that was downloaded, and never moved, from a place where nothing can be changed.
-        /// </summary>
-        public bool CanBeReplaced => !_isMac || _app.IndexOf("/AppTranslocation/", StringComparison.Ordinal) < 0;
+        /// <summary>False when only the hidden place is known, see <see cref="MacPlace"/>.</summary>
+        public bool CanBeReplaced => !_isMac || !MacPlace.IsHidden(_app);
+
+        /// <summary>Moving the app to the Applications folder could help when it cannot be changed where it is.</summary>
+        public bool ShouldMove => _isMac && _app.IndexOf("/Applications/", StringComparison.Ordinal) < 0;
 
         /// <summary>The version that could not be installed the last time, or null.</summary>
         public string FindFailed() => File.Exists(FailedFile) ? File.ReadAllText(FailedFile).Trim() : null;

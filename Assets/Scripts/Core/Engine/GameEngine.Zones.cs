@@ -355,6 +355,17 @@ namespace Commander.Core.Engine
                 }
             }
 
+            // Whoever gets it makes the other choices.
+            if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true && State.LivingPlayers.Any(p => p.PlayerId != controllerId))
+            {
+                var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which opponent gets it.",
+                    State.TurnOrderFrom(controllerId).Where(p => p.PlayerId != controllerId).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+                yield return ask;
+                controllerId = ask.Value;
+                player = State.GetPlayer(controllerId);
+                WriteLog($"{face.Name} enters under the control of {player.Name}.");
+            }
+
             if (hasOwnRules && face.Behavior.Enters?.Price is EntersPrice price)
             {
                 var given = new List<CardInstance>();
@@ -533,6 +544,7 @@ namespace Commander.Core.Engine
                 var ends = spell.ManaGifts.Any(g => g.GivesHaste && !g.IsOnlyThisTurn) ? Duration.Permanent : Duration.EndOfTurn;
                 ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, ends, controllerId));
             }
+            foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
             foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
             AddCountersForEntering(card, entered);
             if (card.HasKeyword(Keyword.Riot))

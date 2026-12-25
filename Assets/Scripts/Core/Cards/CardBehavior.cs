@@ -28,6 +28,9 @@ namespace Commander.Core.Cards
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
 
+        /// <summary>For "enters under the control of an opponent of your choice".</summary>
+        internal bool IsForOpponent { get; set; }
+
         /// <summary>For "enters prepared".</summary>
         internal bool IsPrepared { get; set; }
 

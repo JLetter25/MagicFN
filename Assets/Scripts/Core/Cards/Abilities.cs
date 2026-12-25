@@ -48,6 +48,12 @@ namespace Commander.Core.Cards
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
 
+        /// <summary>For "Each mode must target a different player."</summary>
+        internal bool HasOwnPlayerForEachMode { get; set; }
+
+        /// <summary>For "you may choose two": none or that many.</summary>
+        internal bool MayChooseNoMode { get; set; }
+
         /// <summary>For "You may choose the same mode more than once."</summary>
         internal bool MayRepeatModes { get; set; }
 
@@ -64,10 +70,14 @@ namespace Commander.Core.Cards
         /// <summary>For escalate: the cost of each mode after the first.</summary>
         internal ManaCost Escalate { get; set; }
 
+        /// <summary>For escalate with another cost than mana, such as tapping a creature.</summary>
+        internal Cost EscalateCost { get; set; }
+
         /// <summary>For "you may choose both instead": unless this is true, only one mode can be chosen.</summary>
         public Condition MoreModesIf { get; internal set; }
 
-        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : MaximumModes;
+        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : !HasOwnPlayerForEachMode ? MaximumModes
+            : System.Math.Min(MaximumModes, Modes.SelectMany(m => m.Targets.Where(t => t.Players != null)).SelectMany(t => Targeting.GetLegalTargets(t, context)).Where(t => t.PlayerId != null).Distinct().Count());
 
         public bool IsModal => Modes.Count > 1;
 

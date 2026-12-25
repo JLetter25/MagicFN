@@ -53,7 +53,7 @@ namespace Commander.Core.Cards
         {
             if (KickerOfX.IsMatch(line))
             {
-                if (!TryLine("Kicker {X}")) return false;
+                if (!TryAddKeyword("Kicker {X}")) return false;
                 var kicker = _behavior.CastingOptions.FirstOrDefault(o => o.Name == "Kicker");
                 if (kicker == null) return false;
                 kicker.MinimumX = 1;

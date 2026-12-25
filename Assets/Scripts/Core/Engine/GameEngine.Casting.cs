@@ -16,9 +16,17 @@ namespace Commander.Core.Engine
             var card = State.GetCard(action.CardId);
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
-            if (card.Zone != ZoneType.Hand) UsePermission(ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands));
+            var permission = card.Zone == ZoneType.Hand ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
+            if (permission != null) UsePermission(permission);
             foreach (var request in EnterBattlefield(card, player.PlayerId, false, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
+            if (permission?.Gift != null && card.Zone == ZoneType.Battlefield) GiveAfterPlaying(card, permission.Gift, player.PlayerId);
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = from });
+        }
+
+        /// <summary>For "If you do, it gains ...". It is about this permanent only for as long as it stays there.</summary>
+        private void GiveAfterPlaying(CardInstance card, ManaGift gift, int playerId)
+        {
+            if (gift.Change != null) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, gift.Change, gift.IsOnlyThisTurn ? Duration.EndOfTurn : Duration.Permanent, playerId));
         }
 
         private IEnumerable<ChoiceRequest> UseManaAbility(PlayerState player, CardInstance card, ManaOption option)
@@ -157,7 +165,7 @@ namespace Commander.Core.Engine
             card.ManaSpent = item.ManaSpent;
             card.Convokers = item.Convokers = _convoked.ToList();
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
-            item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
+            item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Append(spell.Permission?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
             item.WasSorceryTime = isSorceryTime;
             item.CommanderTaxPaid = spell.Tax;
@@ -296,7 +304,7 @@ namespace Commander.Core.Engine
             {
                 var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
-                if (a.Modes.Count >= a.Ability.MinimumModes) options.Add(new ChoiceOption("No more modes", value: -1));
+                if (a.Modes.Count >= a.Ability.MinimumModes || (a.Modes.Count == 0 && a.Ability.MayChooseNoMode)) options.Add(new ChoiceOption("No more modes", value: -1));
                 var number = a.Ability.MinimumModes > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.MinimumModes})" : "";
                 var ask = Request(ChoiceType.Mode, $"choose what it does{number}.", options);
                 yield return ask;
@@ -308,6 +316,7 @@ namespace Commander.Core.Engine
             }
             if (a.Ability != null && a.Modes.Count < a.Ability.MinimumModes) yield break;
             a.Modes.Sort(); // They happen in the order in which they are printed.
+            a.Costs = a.Costs.Concat(a.GetEscalateCosts(a.Modes.Count)).ToList();
 
             if (x != null)
             {

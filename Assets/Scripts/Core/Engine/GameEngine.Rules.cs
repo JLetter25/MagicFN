@@ -35,6 +35,7 @@ namespace Commander.Core.Engine
 
         private void UsePermission(PlayPermission permission)
         {
+            if (permission.AlsoUses != null) UsePermission(permission.AlsoUses);
             permission.OnceFrom?.UseOncePerTurn(permission.OnceKey);
             // "You may play one of those cards": the permission for the others is gone.
             if (permission.OnceKey is PlayLimit limit && --limit.Left <= 0) State.PlayPermissions.RemoveAll(p => p.OnceKey == permission.OnceKey);

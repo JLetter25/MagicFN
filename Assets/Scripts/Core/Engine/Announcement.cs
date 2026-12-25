@@ -202,9 +202,14 @@ namespace Commander.Core.Engine
             return mana;
         }
 
-        /// <summary>Whether the mana for the spell with these modes is there.</summary>
+        /// <summary>For escalate with another cost than mana: once for each mode after the first.</summary>
+        internal IEnumerable<Cost> GetEscalateCosts(int modes) => Enumerable.Repeat(Ability?.EscalateCost, Ability?.EscalateCost == null ? 0 : Math.Max(0, modes - 1));
+
+        /// <summary>Whether the mana for the spell with these modes is there, and what else they cost.</summary>
         public bool CanPayFor(IReadOnlyList<int> modes)
         {
+            // Each mode after the first takes another card, so there have to be enough of them.
+            if (Ability?.EscalateCost is Cost each && CostKinds.Any(k => each.GetCount(k, 0) > 0 && GetCostOptions(each, k).Count() < each.GetCount(k, 0) * (modes.Count - 1))) return false;
             if (Ability == null || Mana == null || (Ability.Escalate == null && Ability.Modes.All(m => m.Cost == null))) return true;
             var before = Modes;
             Modes = modes.ToList();
@@ -573,7 +578,16 @@ namespace Commander.Core.Engine
             foreach (var (change, times) in always.Where(c => c.Change.Less != null && c.Times > 0))
             {
                 // Generic reductions also count against commander tax and X, so they are kept apart.
-                if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
+                if (change.Times != null && change.Less.Colors.Any())
+                {
+                    // Mana of that color first, and then generic mana. (118.7c)
+                    for (var i = 0; i < times; i++)
+                    {
+                        if (mana.Text.Contains(change.Less.Text)) mana = mana.Minus(change.Less);
+                        else _extraGeneric--;
+                    }
+                }
+                else if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
                 else _extraGeneric -= change.Less.Generic * times;
             }
             if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = mana.Minus(less, false);

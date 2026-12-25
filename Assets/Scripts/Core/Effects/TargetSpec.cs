@@ -46,6 +46,9 @@ namespace Commander.Core.Effects
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
 
+        /// <summary>For "This ability still resolves if its target becomes illegal."</summary>
+        internal bool MayBecomeIllegal { get; set; }
+
         /// <summary>For "for each player, target creature that player controls": it is only left out when there is none.</summary>
         internal bool IsNeededIfPossible { get; set; }
 
@@ -152,6 +155,9 @@ namespace Commander.Core.Effects
         private static bool IgnoresHexproof(EffectContext context, CardInstance card) => context.State.FindRules(RuleType.IgnoresHexproof).Any(r =>
             (r.Ability.Rule.Player == Side.Any || r.ControllerId == context.ControllerId) && (card == null ? r.Ability.Rule.AlsoPlayers : r.Fits(r.Ability.Rule.Cards, card)));
 
+        /// <summary>Whether a spell chooses its targets, and not an ability.</summary>
+        private static bool IsBySpell(EffectContext context) => context.Item == null ? context.IsAnnouncing : context.Item.Kind == StackItemKind.Spell;
+
         /// <summary>Hexproof, shroud and protection.</summary>
         private static string GetProtectionError(CardInstance card, EffectContext context)
         {
@@ -160,10 +166,11 @@ namespace Commander.Core.Effects
             if (card.ControllerId != context.ControllerId && !IgnoresHexproof(context, card))
             {
                 if (card.HasKeyword(Keyword.Hexproof)) return $"{card.Name} has hexproof.";
+                if (card.HasKeyword(Keyword.HexproofFrom + Keyword.Abilities) && !IsBySpell(context)) return $"{card.Name} has hexproof from abilities.";
                 if (card.HasQualityKeyword(Keyword.HexproofFrom, source)) return $"{card.Name} has hexproof from {source.Name}.";
             }
             var ban = context.State.FindRules(RuleType.CannotBeTargeted).FirstOrDefault(r => RuleChange.IsAbout(r.Ability.Rule.Player, r.ControllerId, context.ControllerId) && r.Fits(r.Ability.Rule.Cards, card) && r.Fits(r.Ability.Rule.OtherCards, source) &&
-                (!r.Ability.Rule.OnlyBySpells || (context.Item?.Kind == StackItemKind.Spell || (context.Item == null && context.IsAnnouncing))));
+                (!r.Ability.Rule.OnlyBySpells || IsBySpell(context)));
             if (ban.Source != null) return $"{card.Name} can't be the target of {source.Name}.";
             return card.IsProtectedFrom(source) ? $"{card.Name} has protection from {source.Name}." : null;
         }

@@ -149,8 +149,8 @@ namespace Commander.Core.Cards
             switch (match.Groups["name"].Value.ToLowerInvariant())
             {
                 case "escalate":
-                    if (!_isSpell || !isOnlyMana) return false;
-                    _escalate = cost.Mana;
+                    if (!_isSpell || (cost.Mana != null && !isOnlyMana)) return false;
+                    (_escalate, _escalateCost) = (cost.Mana, isOnlyMana ? null : cost);
                     return true;
 
                 case "ninjutsu":
@@ -222,6 +222,7 @@ namespace Commander.Core.Cards
 
         /// <summary>Set by "Escalate {G}", which comes before the modes.</summary>
         private ManaCost _escalate;
+        private Cost _escalateCost;
 
         private static bool WithoutManaIsEmpty(Cost cost) => cost.Mana != null && cost.Text == cost.Mana.Text;
 

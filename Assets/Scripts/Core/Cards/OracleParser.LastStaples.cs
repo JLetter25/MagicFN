@@ -16,6 +16,14 @@ namespace Commander.Core.Cards
     // loyalty abilities that planeswalkers get, and what happens to a permanent because of how it was played.
     internal sealed partial class OracleParser
     {
+        // ---------------------------------------------------------------- The same in other words
+
+        private static readonly (Regex From, string To)[] LastRewords = new[]
+        {
+            // Where else would a discarded card be?
+            (@"^(Whenever (?:an opponent|a player|you) discards? a card, )exile (?:it|that card) from (?:their|your|that player's) graveyard\b", "$1exile that card")
+        }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
+
         // ---------------------------------------------------------------- Costs
 
         private static readonly Regex OfValueX = new Regex("^(?<verb>discard|sacrifice) (?<what>an? [a-z ]+?) with mana value X$", Options);
@@ -85,8 +93,11 @@ namespace Commander.Core.Cards
 
         private static readonly Regex LikeTheTopCard = new Regex(@"^As long as the top card of your library is an? (?<what>[a-z]+ card), ~ has all activated abilities of that card\.$", Options);
 
+        private static readonly Regex ForAnOpponent = new Regex("^~ enters under the control of an opponent of your choice\\.$", Options);
+
         private bool TryLastLine(string line)
         {
+            if (ForAnOpponent.IsMatch(line)) return (_behavior.Enters = _behavior.Enters ?? new EntersRule()).IsForOpponent = true;
             var top = LikeTheTopCard.Match(line);
             if (top.Success)
             {
@@ -142,15 +153,69 @@ namespace Commander.Core.Cards
             {
                 Rules(m, new RuleChange(RuleType.EverythingIsColorless)),
                 new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = new CardFilter("permanents"), Change = new Modification { SetColors = Array.Empty<ManaType>() } }
+            }),
+            new StaticRule(@"Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost", (p, m) => Once(m, Condition.YourTurn,
+                new[] { ZoneType.Hand, ZoneType.Library }.Select(zone => new RuleChange(RuleType.PlayFromZone) { Zone = zone, ForSpells = true, IsFree = true }).ToArray())),
+            new StaticRule(@"Once each turn, you may pay \{0\} rather than pay the mana cost for a spell you cast from exile", (p, m) => Once(m, null,
+                new RuleChange(RuleType.PlayFromZone) { Zone = ZoneType.Exile, OfAnyOwner = true, ForSpells = true, IsFree = true, OnlyIfCastable = true })),
+            new StaticRule(@"Once during each of your turns, you may play a land from your graveyard or cast an? (?<what>[^.]+? spell(?: with [^.]+?)?) from your graveyard", (p, m) =>
+            {
+                var spells = p.ParseSpells(m.Groups["what"].Value);
+                return spells == null ? null : Once(m, Condition.YourTurn, new RuleChange(RuleType.PlayFromZone) { Zone = ZoneType.Graveyard, ForLands = true },
+                    new RuleChange(RuleType.PlayFromZone) { Zone = ZoneType.Graveyard, ForSpells = true, Cards = spells.Value.Filter });
+            }),
+            new StaticRule(@"(?<rule>(?:Once during each of your turns, you|You) may [^""]+?)\. If you (?:cast an? [a-z ]*spell this way|do), it gains (?<what>[^."" ]+|"".+"")(?<now> until end of turn)?", (p, m) =>
+            {
+                var rules = p.ParseStaticRules(m.Groups["rule"].Value);
+                var change = new Modification();
+                if (m.Groups["what"].Value[0] == '"') change.Abilities = ParseQuoted(m.Groups["what"].Value.Trim('"'));
+                else change.Keywords = ParseKeywords(m.Groups["what"].Value) ?? Array.Empty<string>();
+                if (rules == null || (change.Abilities == null && change.Keywords.Count == 0) || rules.Any(r => r.Rule?.Type != RuleType.PlayFromZone)) return null;
+                foreach (var rule in rules) rule.Rule.Gift = new ManaGift { Change = change, IsOnlyThisTurn = m.Groups["now"].Success };
+                return rules;
+            }),
+            new StaticRule(@"You may play cards you don't own with (?<type>[a-z]+) counters on them from exile, and mana of any type can be spent to cast those spells", (p, m) =>
+            {
+                var type = m.Groups["type"].Value.ToLowerInvariant();
+                return Once(m, null, false, new RuleChange(RuleType.PlayFromZone)
+                {
+                    Zone = ZoneType.Exile, OfAnyOwner = true, ForLands = true, ForSpells = true, SpendsAnyMana = true,
+                    Cards = new CardFilter($"cards you don't own with {type} counters") { Where = (card, c) => card.OwnerId != c.ControllerId && card.GetCounters(type) > 0 }
+                });
+            }),
+            new StaticRule(@"(?<start>The first [^.]+? you cast each turn costs) (?<cost>\{[WUBRG]\})(?: \(or \{1\}\))? (?<end>less to cast for each .+)", (p, m) =>
+            {
+                var rules = p.ParseStaticRules($"{m.Groups["start"].Value} {{1}} {m.Groups["end"].Value}");
+                if (rules == null || rules.Count != 1 || !(rules[0].CostChange is CostChange change)) return null;
+                return new[] { new StaticAbility(m.Value) { CostChange = new CostChange(change.Spells, change.Caster, ManaCost.Parse(m.Groups["cost"].Value)) { Times = change.Times, Applies = change.Applies } } };
             })
         };
+
+        /// <summary>Rules about playing cards that share one limit: "once during each of your turns".</summary>
+        private static List<StaticAbility> Once(Match match, Condition condition, params RuleChange[] rules) => Once(match, condition, true, rules);
+
+        private static List<StaticAbility> Once(Match match, Condition condition, bool isOnce, params RuleChange[] rules)
+        {
+            var limit = new object();
+            foreach (var rule in rules) (rule.Player, rule.IsOncePerTurn, rule.SharedLimit) = (Side.You, isOnce, isOnce ? limit : null);
+            return rules.Select(r => new StaticAbility(match.Value) { Rule = r, Condition = condition }).ToList();
+        }
 
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex LoyaltyAgain = new Regex("^for each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn$", Options);
 
+        private static readonly Regex UnlessEnergy = new Regex(@"^(?<rest>(?:(?!, then ).)+) unless you pay an amount of \{E\} equal to (?<what>.+)$", Options);
+
         private Effect ParseLastSentence(string text)
         {
+            var match = UnlessEnergy.Match(text);
+            if (match.Success)
+            {
+                var rest = ParseClause(match.Groups["rest"].Value);
+                var much = rest == null ? null : ParseExpression(match.Groups["what"].Value);
+                return much == null ? null : new UnlessPays(PlayerSet.You, c => Math.Max(0, much.Evaluate(c)) is var n && n > 0 ? new Cost { Energy = n } : Cost.OfMana("{0}"), rest);
+            }
             // It changes the rules for the turn, so it is also about planeswalkers that come later.
             if (LoyaltyAgain.IsMatch(text)) return new ChangeRules(new[] { new StaticAbility(text) { Rule = new RuleChange(RuleType.LoyaltyOnceMore) { Player = Side.You, Cards = new CardFilter("planeswalkers", "Planeswalker") } } }, Duration.EndOfTurn);
             return null;
@@ -158,8 +223,30 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Several sentences
 
+        private static Condition HasExchanged => new Condition("they were exchanged", c => c.Selected.Count == 2);
+
         private static readonly Rule[] LastPassages =
         {
+            new Rule(@"(?<exchange>Exchange control of [^.]+)\. If you do, (?<then>.+)", (p, m) =>
+            {
+                var exchange = p.ParseExchange(m.Groups["exchange"].Value);
+                var then = exchange == null ? null : p.ParseEffect(Capitalize(m.Groups["then"].Value));
+                return then == null ? null : new Sequence(exchange, new Conditional(HasExchanged, then));
+            }),
+            new Rule(@"(?<exchange>Exchange control of [^.]+)\. If you don't(?: or can't make an exchange)?, (?<then>[^.]+)\.(?<still> This ability still resolves if its target becomes illegal\.)?", (p, m) =>
+            {
+                var exchange = p.ParseExchange(m.Groups["exchange"].Value);
+                var then = exchange == null ? null : p.ParseSentence(m.Groups["then"].Value);
+                if (then == null) return null;
+                foreach (var target in p._scope.Targets) target.MayBecomeIllegal = m.Groups["still"].Success;
+                return new Sequence(exchange, new Conditional(HasExchanged, new Nothing(), then));
+            }),
+            new Rule(@"Choose a counter on (?<cards>target [^.]+)\. Put an additional counter of that kind on that (?:permanent|creature)\.", (p, m) => p.On(m, cards => new Script(c => LastScripts.AddOneOfAKind(c, cards)))),
+            new Rule(@"(?<who>its controller|they) exiles? the top card of (?<whose>that [a-z]+)'s library face down\. They may play that card for as long as it remains exiled\. Mana of any type can be spent to cast a spell this way\.", (p, m) =>
+            {
+                var (who, whose) = (p.ParsePlayers(m.Groups["who"].Value), p.ParsePlayers("that player"));
+                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, SpendsAnyMana = true });
+            }),
             new Rule(@"Search your library for (?<what>an? [^.]+?) and cast that card without paying its mana cost\. Then shuffle\.", (p, m) =>
             {
                 var noun = p.ParseNoun(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));

@@ -250,7 +250,7 @@ namespace Commander.Core.Cards
             var modes = ParseModes(UpperFirst(match.Groups["modes"].Value), out var minimum, out var maximum);
             var usesX = _scope.UsesX && _scope.X == null;
             _scope = outer;
-            if (modes == null || usesX || _moreModesIf != null || _onlyNewModes) return null;
+            if (modes == null || usesX || _moreModesIf != null || _onlyNewModes || _hasOwnPlayers || _mayChooseNoMode) return null;
             var then = new WhenYouDo("When you do, " + match.Groups["modes"].Value, modes.ToArray()) { Number = (minimum, maximum) };
             if (isAboutAnother) return new OptionalMay(UpperFirst(first) + "?", new Script(c => PlainScripts.IfMoved(c, does, then)));
             return !isMay ? new Sequence(does, then) : (Effect)new OptionalMay(UpperFirst(first) + "?", new Sequence(does, then)) { Cost = cost };

@@ -321,8 +321,9 @@ namespace Commander.Core.Cards
             if (text.IndexOf("your choice of ", StringComparison.OrdinalIgnoreCase) >= 0 && ParseYourChoice(text) is Effect chosen) return chosen;
             if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
+            // "Draw a card, then sacrifice ~ unless you pay {2}": only the last part depends on it.
             var match = Unless.Match(text);
-            if (match.Success && Try(() =>
+            if (match.Success && !Regex.IsMatch(match.Groups["rest"].Value, ", then [^\"]*$", Options) && Try(() =>
             {
                 var rest = ParseClause(match.Groups["rest"].Value);
                 var who = rest == null ? null : ParsePlayers(match.Groups["who"].Value);
@@ -796,7 +797,7 @@ namespace Commander.Core.Cards
             new Rule("tap (?<cards>.+)", (p, m) => p.On(m, c => new TapPermanent(c))),
             new Rule("untap (?<cards>.+)", (p, m) => p.On(m, c => new UntapPermanent(c))),
             new Rule("transform (?<cards>~|it)|(?<cards>~|it) transforms", (p, m) => p.On(m, c => new Transform(c))),
-            new Rule("sacrifice (?<cards>~|it|them|that token|those tokens)", (p, m) => p.On(m, c => new Sacrifice(c))),
+            new Rule("sacrifice (?<cards>~|it|them|that token|those tokens|that creature|that permanent)", (p, m) => p.On(m, c => new Sacrifice(c))),
             new Rule("attach (?<what>~|it) to (?<cards>.+)", (p, m) =>
             {
                 // In "attach ~ to it", "it" is still what was mentioned before.

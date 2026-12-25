@@ -226,7 +226,7 @@ namespace Commander.Core.Engine
             if (item.Kind == StackItemKind.Spell && card.IsBestowed && item.LegalTargets.All(t => t.IsNone)) card.CurrentFaceIndex = 0;
             // So does one with mutate (702.140b).
             else if (item.Kind == StackItemKind.Spell && card.Face.Behavior.IsMutating && item.LegalTargets.All(t => t.IsNone)) StopMutating(card);
-            else if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
+            else if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone) && !item.TargetSpecs.Any(s => s.MayBecomeIllegal))
             {
                 RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.", hasLostTargets: true);
                 yield break;

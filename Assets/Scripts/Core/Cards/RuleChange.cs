@@ -310,6 +310,15 @@ namespace Commander.Core.Cards
         /// <summary>For PlayFromZone: only cards exiled with the permanent, whoever owns them.</summary>
         internal bool OnlyExiledWithIt { get; set; }
 
+        /// <summary>For PlayFromZone: mana of any type can be spent to cast it.</summary>
+        internal bool SpendsAnyMana { get; set; }
+
+        /// <summary>For PlayFromZone: "If you cast a spell this way, it gains ...".</summary>
+        internal ManaGift Gift { get; set; }
+
+        /// <summary>For PlayFromZone: only spells that something else lets the player cast from there for their mana cost.</summary>
+        internal bool OnlyIfCastable { get; set; }
+
         /// <summary>For PlayFromZone: "from any graveyard".</summary>
         internal bool OfAnyOwner { get; set; }
 

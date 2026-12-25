@@ -582,38 +582,60 @@ namespace Commander.Core.Engine
         /// <summary>What lets a player play a card from an unusual place, or in an unusual way.</summary>
         public static IEnumerable<PlayPermission> FindPermissions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face)
         {
-            foreach (var permission in state.PlayPermissions)
-            {
-                if (permission.PlayerId != player.PlayerId || !permission.IsFor(card) || state.TurnNumber < permission.FirstTurn) continue;
-                if (permission.IsSorcerySpeed && !IsSorceryTime(state, player)) continue;
-                yield return permission;
-            }
+            var own = state.PlayPermissions.Where(p => p.PlayerId == player.PlayerId && p.IsFor(card) && state.TurnNumber >= p.FirstTurn && !(p.IsSorcerySpeed && !IsSorceryTime(state, player))).ToList();
+            foreach (var permission in own) yield return permission;
             if ((card.Zone != ZoneType.Hand && card.Zone != ZoneType.Graveyard && card.Zone != ZoneType.Library && card.Zone != ZoneType.Exile && !(card.Zone == ZoneType.Command && card.IsCommander))) yield break;
-            foreach (var active in state.FindRules(RuleType.PlayFromZone, player))
+            var rules = state.FindRules(RuleType.PlayFromZone, player).Where(r => IsAllowedBy(state, player, r, card, face)).ToList();
+            foreach (var active in rules.Where(r => !r.Ability.Rule.OnlyIfCastable)) yield return PermitBy(player, active, card);
+            if (face.IsLand || !rules.Any(r => r.Ability.Rule.OnlyIfCastable)) yield break;
+
+            // Another cost for what can be cast from there anyway. Only one such cost can be paid, so not for what already has one.
+            bool IsUsual(PlayPermission p) => p.ForSpells && !p.IsFree && !p.PaysLifeInstead && p.InsteadOfMana == null;
+            var usual = own.Where(IsUsual).Concat(rules.Where(r => !r.Ability.Rule.OnlyIfCastable).Select(r => PermitBy(player, r, card)).Where(IsUsual)).ToList();
+            if (IsCastableByItself(player, card)) usual.Add(null);
+            foreach (var active in rules.Where(r => r.Ability.Rule.OnlyIfCastable))
             {
-                var rule = active.Ability.Rule;
-                if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && player.Library[0] != card)) continue;
-                if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) continue;
-                if (face.IsLand ? !rule.ForLands : !rule.ForSpells) continue;
-                if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) continue;
-                var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
-                if (rule.Cards != null && !FitsSpell(state, player, active, card, index)) continue;
-                yield return new PlayPermission
+                foreach (var from in usual.GroupBy(p => p?.Extra?.Text ?? "").Select(g => g.First()))
                 {
-                    PlayerId = player.PlayerId,
-                    CardId = card.InstanceId,
-                    ZoneChanges = card.ZoneChangeCount,
-                    ForLands = rule.ForLands,
-                    ForSpells = rule.ForSpells,
-                    PaysLifeInstead = rule.PaysLifeInstead,
-                    IsFree = rule.IsFree,
-                    InsteadOfMana = rule.InsteadOfMana,
-                    ExilesAfterwards = rule.ExilesAfterwards,
-                    Extra = rule.Extra,
-                    OnceFrom = rule.IsOncePerTurn ? active.Source : null,
-                    OnceKey = rule.SharedLimit ?? rule
-                };
+                    var free = PermitBy(player, active, card);
+                    (free.ExilesAfterwards, free.Extra, free.Gift) = (from?.ExilesAfterwards == true, from?.Extra, from?.Gift);
+                    free.AlsoUses = from;
+                    yield return free;
+                }
             }
+        }
+
+        private static bool IsAllowedBy(GameState state, PlayerState player, ActiveStatic active, CardInstance card, CardCharacteristics face)
+        {
+            var rule = active.Ability.Rule;
+            if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && player.Library[0] != card)) return false;
+            if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) return false;
+            if (face.IsLand ? !rule.ForLands : !rule.ForSpells) return false;
+            if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) return false;
+            var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
+            return rule.Cards == null || FitsSpell(state, player, active, card, index);
+        }
+
+        private static PlayPermission PermitBy(PlayerState player, ActiveStatic active, CardInstance card)
+        {
+            var rule = active.Ability.Rule;
+            return new PlayPermission
+            {
+                PlayerId = player.PlayerId,
+                CardId = card.InstanceId,
+                ZoneChanges = card.ZoneChangeCount,
+                ForLands = rule.ForLands,
+                ForSpells = rule.ForSpells,
+                PaysLifeInstead = rule.PaysLifeInstead,
+                IsFree = rule.IsFree,
+                InsteadOfMana = rule.InsteadOfMana,
+                ExilesAfterwards = rule.ExilesAfterwards,
+                SpendsAnyMana = rule.SpendsAnyMana,
+                Gift = rule.Gift,
+                Extra = rule.Extra,
+                OnceFrom = rule.IsOncePerTurn ? active.Source : null,
+                OnceKey = rule.SharedLimit ?? rule
+            };
         }
 
         /// <summary>The ways to cast a spell that its text and the action allow. Not all of them have to be affordable.</summary>

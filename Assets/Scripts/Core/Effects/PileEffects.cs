@@ -70,13 +70,13 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var cards = _one.Find(context).Concat(_other?.Find(context) ?? Enumerable.Empty<CardInstance>()).Where(c => c.Zone == ZoneType.Battlefield).Distinct().ToList();
+            context.Selected.Clear();
             if (cards.Count != 2 || cards[0].ControllerId == cards[1].ControllerId) return;
             var controllers = cards.Select(c => c.ControllerId).ToList();
             for (var i = 0; i < 2; i++)
             {
                 context.Game.AddContinuousEffect(new ContinuousEffect(new[] { cards[i] }, new Modification(), Duration.Permanent, context.ControllerId) { NewControllerId = controllers[1 - i] });
             }
-            context.Selected.Clear();
             context.Selected.AddRange(cards.Select(c => c.InstanceId));
         }
     }

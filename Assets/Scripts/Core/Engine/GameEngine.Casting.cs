@@ -149,6 +149,7 @@ namespace Commander.Core.Engine
             PayCosts(spell, item);
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
                 (isFromCommandZone ? $" from the command zone (tax {spell.Tax})." : "."));
+            State.SpellsCast.Add((player.PlayerId, card.Name));
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
             TriggerManaSpent(player, card, payment);
             TriggerTargets(item);
@@ -260,6 +261,7 @@ namespace Commander.Core.Engine
                 if (ask.Answer.IsCancel) yield break;
                 if (ask.Value < 0) break;
                 a.Modes.Add(ask.Value);
+                if (a.Ability.OnlyNewModes) a.Card.UseOncePerTurn((a.Ability, ask.Value));
             }
             if (a.Ability != null && a.Modes.Count < a.Ability.MinimumModes) yield break;
             a.Modes.Sort(); // They happen in the order in which they are printed.

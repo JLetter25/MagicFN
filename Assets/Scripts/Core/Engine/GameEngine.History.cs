@@ -29,6 +29,9 @@ namespace Commander.Core.Engine
         private bool FitsHistory(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)
         {
             if (when.IsAlone && !(happened.Moment is List<AttackingCreature> attackers && attackers.Count == 1)) return false;
+            if (when.OnlyUntapped && happened.Card.IsTapped) return false;
+            if (when.IsFirstThisTurn && State.History.Count(e => e.Type == happened.Type && e.Card == happened.Card && e.Snapshot.ZoneChangeCount == happened.Card.ZoneChangeCount) != 1) return false;
+            if (when.CounterNumber > 0 && !(happened.Card.GetCounters(when.CounterType) >= when.CounterNumber && happened.Card.GetCounters(when.CounterType) - happened.Amount < when.CounterNumber)) return false;
             if (when.ExceptFirstInDrawStep && happened.IsFirstInDrawStep) return false;
             return when.NumberThisTurn == 0 || when.NumberThisTurn == State.History.Count(e =>
                 e.Type == happened.Type && e.PlayerId == happened.PlayerId && (when.Cards == null || e == happened || when.Cards.MatchesSnapshot(e.Snapshot, context)));

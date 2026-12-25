@@ -530,4 +530,143 @@ namespace Commander.Core.Effects
             foreach (var request in new DiscardCards(new PlayerSet("those who can't", _ => others), 1).Run(context)) yield return request;
         }
     }
+
+    /// <summary>"You may draw two additional cards. If you do, choose two cards in your hand drawn this turn. For each of them, pay 4 life or put it on top of your library."</summary>
+    internal sealed class SylvanLibrary : Effect
+    {
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var player = context.Controller;
+            var may = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: draw two additional cards?", context.Source.InstanceId, "Draw two cards", "No");
+            yield return may;
+            if (!may.IsYes) yield break;
+            context.Game.DrawCards(player.PlayerId, 2);
+            var chosen = new List<CardInstance>();
+            while (chosen.Count < 2)
+            {
+                var options = player.Hand.Where(c => c.DrawnOnTurn == context.State.TurnNumber && !chosen.Contains(c)).ToList();
+                if (options.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose a card that you drew this turn.", options, "Choose {0}");
+                yield return ask;
+                chosen.Add(context.State.GetCard(ask.CardId.Value));
+            }
+            foreach (var card in chosen)
+            {
+                if (player.CanPayLife(4))
+                {
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: pay 4 life to keep {card.Name}?", card.InstanceId, "Pay 4 life", "Put it on top of your library");
+                    yield return ask;
+                    if (ask.IsYes)
+                    {
+                        context.Game.ChangeLife(player.PlayerId, -4);
+                        continue;
+                    }
+                }
+                context.Game.MoveCard(card.InstanceId, ZoneType.Library);
+            }
+        }
+    }
+
+    /// <summary>"Roll a d20." The result is "that much" for what comes after it.</summary>
+    internal sealed class RollDie : SimpleEffect
+    {
+        private readonly int _sides;
+        public RollDie(int sides) => _sides = sides;
+
+        protected override void Apply(EffectContext context)
+        {
+            context.LastAmount = context.State.Random.Next(_sides) + 1;
+            context.Game.Write($"{context.Controller.Name} rolls a {context.LastAmount}.");
+        }
+    }
+
+    /// <summary>"Look at the top three cards of your library. Put one of them into your hand, one on the bottom, and exile one. You may play the exiled card this turn."</summary>
+    internal sealed class SortThree : Effect
+    {
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var player = context.Controller;
+            var cards = player.Library.Take(3).ToList();
+            context.Selected.Clear();
+            foreach (var (question, zone) in new[] { ("into your hand", ZoneType.Hand), ("on the bottom of your library", ZoneType.Library), ("into exile, where you may play it this turn", ZoneType.Exile) })
+            {
+                if (cards.Count == 0) yield break;
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which card goes {question}?", cards, "Put {0} there");
+                yield return ask;
+                cards.RemoveAll(c => c.InstanceId == ask.CardId);
+                context.Game.MoveCard(ask.CardId.Value, zone, toLibraryBottom: true);
+                if (zone == ZoneType.Exile) context.Selected.Add(ask.CardId.Value);
+            }
+        }
+    }
+
+    /// <summary>"Put it into its owner's library seventh from the top."</summary>
+    internal sealed class PutIntoLibraryAt : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly int _position;
+
+        public PutIntoLibraryAt(CardSet cards, int position)
+        {
+            _cards = cards;
+            _position = position;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context))
+            {
+                var above = context.State.GetPlayer(card.OwnerId).Library.Take(_position - 1).Select(c => c.InstanceId).ToList();
+                context.Game.MoveCard(card.InstanceId, ZoneType.Library);
+                // A token that is a copy, or a commander that goes elsewhere, is not there.
+                if (card.Zone == ZoneType.Library) context.Game.ArrangeLibraryTop(card.OwnerId, above.Concat(new[] { card.InstanceId }).ToList());
+            }
+        }
+    }
+
+    /// <summary>"Move a counter from one permanent onto another."</summary>
+    internal sealed class MoveCounter : Effect
+    {
+        private readonly CardSet _from;
+        private readonly CardSet _to;
+
+        public MoveCounter(CardSet from, CardSet to)
+        {
+            _from = from;
+            _to = to;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var from = _from.Find(context).FirstOrDefault();
+            var to = _to.Find(context).FirstOrDefault();
+            var types = from?.Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList();
+            if (to == null || types == null || types.Count == 0) yield break;
+            var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: which counter moves?", types.Select((t, i) => new ChoiceOption(t, value: i)), context.Source.InstanceId);
+            yield return ask;
+            context.Game.AddCounters(from.InstanceId, types[ask.Value], -1);
+            context.Game.AddCounters(to.InstanceId, types[ask.Value], 1);
+        }
+    }
+
+    /// <summary>"Creatures your opponents control attack this turn if able", which also counts for creatures that come later.</summary>
+    internal sealed class ChangeEvenLater : SimpleEffect
+    {
+        private readonly CardFilter _cards;
+        private readonly Func<EffectContext, Modification> _change;
+        private readonly Duration _duration;
+
+        public ChangeEvenLater(CardFilter cards, Func<EffectContext, Modification> change, Duration duration)
+        {
+            _cards = cards;
+            _change = change;
+            _duration = duration;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            var about = new EffectContext(context.State, context.Source, context.ControllerId);
+            context.Game.AddContinuousEffect(new ContinuousEffect(new CardInstance[0], _change(context), _duration, context.ControllerId) { AlsoLater = card => _cards.Matches(card, about) });
+        }
+    }
 }

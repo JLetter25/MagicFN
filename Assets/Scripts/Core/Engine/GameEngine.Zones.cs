@@ -41,7 +41,7 @@ namespace Commander.Core.Engine
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
                 var snapshot = card.LastKnown = new CardSnapshot(card);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
-                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
+                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);
             }
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
@@ -69,11 +69,14 @@ namespace Commander.Core.Engine
         /// <summary>Nothing enters the battlefield by this, so no ability triggers and no counters are lost.</summary>
         private void PhaseIn(PlayerState player)
         {
-            var returning = State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId).ToList();
+            var away = State.Cards.Where(c => c.Zone == ZoneType.PhasedOut).ToList();
+            // What is attached to something comes back together with it, whoever controls it.
+            var returning = away.Where(c => c.ControllerId == player.PlayerId && !away.Any(host => host.InstanceId == c.AttachedToId)).ToList();
+            for (var i = 0; i < returning.Count; i++) returning.AddRange(away.Where(c => c.AttachedToId == returning[i].InstanceId && !returning.Contains(c)).ToList());
             foreach (var card in returning)
             {
                 State.GetPlayer(card.OwnerId).MutableZone(ZoneType.PhasedOut).Remove(card);
-                player.MutableZone(ZoneType.Battlefield).Add(card);
+                State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Add(card);
                 card.Zone = ZoneType.Battlefield;
             }
             if (returning.Count == 0) return;
@@ -151,7 +154,8 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
             if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
-            return FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any() ? ZoneType.Exile : destination;
+            if (FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any()) return ZoneType.Exile;
+            return (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior.ShufflesInsteadOfGraveyard ? ZoneType.Library : destination;
         }
 
         /// <param name="type">What is about to happen.</param>
@@ -260,6 +264,7 @@ namespace Commander.Core.Engine
 
             // What it copies comes first, because everything after that is about what it has become.
             CopyChanges changes = null;
+            var copiesOnlyThisTurn = false;
             if (face.Behavior.EntersAsCopy is CopyRule copy)
             {
                 var originals = copy.Cards.FindIn(ZoneType.Battlefield, new EffectContext(State, card, controllerId)).ToList();
@@ -270,6 +275,7 @@ namespace Commander.Core.Engine
                     if (ask.CardId != null)
                     {
                         changes = copy.Changes;
+                        copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
                         var original = State.GetCard(ask.CardId.Value);
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
                         face = copiedFace = original.Face.With(changes);
@@ -354,6 +360,7 @@ namespace Commander.Core.Engine
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
             card.ChosenType = chosenType;
+            if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
             // Only now does the card have the controller that other permanents look at.
             card.IsTapped = isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any();
             card.ProtectorId = protectorId;

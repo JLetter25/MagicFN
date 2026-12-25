@@ -142,6 +142,10 @@ namespace Commander.Core.State
         /// <summary>For damage: true for all that the source dealt at that moment, false for the part of one player or permanent.</summary>
         internal bool IsAllDamage { get; set; }
 
+        /// <summary>For permanents that leave the battlefield: whether they died.</summary>
+        internal bool IsDeath { get; set; }
+        internal bool IsToPlaneswalker { get; set; }
+
         /// <summary>For cards put into a graveyard: whether they were permanents, and so died.</summary>
         internal bool IsFromBattlefield { get; set; }
 

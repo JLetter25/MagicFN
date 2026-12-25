@@ -129,6 +129,9 @@ namespace Commander.Core.State
         /// <summary>The X that was chosen for it as a spell. It counts for the mana value while on the stack.</summary>
         internal int SpellX { get; set; }
 
+        /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
+        internal int DrawnOnTurn { get; set; }
+
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
@@ -290,6 +293,7 @@ namespace Commander.Core.State
             IsOnAdventure = false;
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
+            DrawnOnTurn = 0;
             CastingOption = null;
             WasCast = false;
             CastFrom = null;

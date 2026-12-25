@@ -246,6 +246,9 @@ namespace Commander.Core.Effects
         /// <summary>For cards that enter the battlefield.</summary>
         public bool IsTapped { get; internal set; }
 
+        /// <summary>For "two basic land cards that share a land type".</summary>
+        internal bool MustShareLandType { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             context.Selected.Clear();
@@ -260,7 +263,8 @@ namespace Commander.Core.Effects
                 for (var i = 0; i < _destinations.Length; i++)
                 {
                     // Copies of the same card are interchangeable here, so each name is offered once.
-                    var options = player.Library.Except(found).Where(c => _filter.Matches(c, context)).GroupBy(c => c.Name).Select(g => g.First()).ToList();
+                    var options = player.Library.Except(found).Where(c => _filter.Matches(c, context) &&
+                        (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
                     var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : "on top of your library";
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: search for a {_filter.Text} to put {place}.", options, "Find {0}", "Find nothing");

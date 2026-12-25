@@ -57,6 +57,9 @@ namespace Commander.Core.Cards
         /// <summary>Null for an exact copy.</summary>
         public CopyChanges Changes { get; }
 
+        /// <summary>For "until end of turn".</summary>
+        public bool IsUntilEndOfTurn { get; internal set; }
+
         /// <summary>It enters tapped when it copies something.</summary>
         public bool IsTapped { get; internal set; }
     }
@@ -114,6 +117,12 @@ namespace Commander.Core.Cards
         /// </summary>
         public IReadOnlyList<string> ChoosesTypeFrom { get; internal set; }
 
+        /// <summary>For "If this would be put into a graveyard from anywhere, shuffle it into its owner's library instead."</summary>
+        public bool ShufflesInsteadOfGraveyard { get; internal set; }
+
+        /// <summary>For "If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
+        public bool MayBeginInPlay { get; internal set; }
+
         /// <summary>For Auras: what they can enchant.</summary>
         public TargetSpec Enchant { get; internal set; }
         public Cost AdditionalCost { get; internal set; }
@@ -168,7 +177,9 @@ namespace Commander.Core.Cards
                 Power = Power,
                 Toughness = Toughness,
                 LastChapter = LastChapter,
-                IsRegistered = IsRegistered
+                IsRegistered = IsRegistered,
+                ShufflesInsteadOfGraveyard = ShufflesInsteadOfGraveyard,
+                MayBeginInPlay = MayBeginInPlay
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

@@ -102,6 +102,11 @@ namespace Commander.Core.State
         /// <summary>Exiled cards whose time is up. They return before anything else happens.</summary>
         internal List<LinkedExile> CardsToReturn { get; } = new List<LinkedExile>();
         internal List<PendingTrigger> PendingTriggers { get; } = new List<PendingTrigger>();
+        internal bool HasOfferedOpeningCards { get; set; }
+
+        /// <summary>Every spell that was cast this game, by the player who cast it.</summary>
+        internal List<(int PlayerId, string Name)> SpellsCast { get; } = new List<(int, string)>();
+
         /// <summary>Permanents that are a copy of something else until the end of the turn, with what they were before.</summary>
         internal List<(CardInstance Card, int ZoneChanges, CardCharacteristics Before)> TemporaryCopies { get; } = new List<(CardInstance, int, CardCharacteristics)>();
 

@@ -199,7 +199,7 @@ namespace Commander.Core.Engine
         /// <summary>Modes that could be chosen now, because there are targets for them.</summary>
         public IEnumerable<int> GetPossibleModes() => Ability == null
             ? Enumerable.Empty<int>()
-            : Enumerable.Range(0, Ability.Modes.Count).Where(m => Targeting.CanChooseAll(Ability.Modes[m].Targets, Context));
+            : Enumerable.Range(0, Ability.Modes.Count).Where(m => Targeting.CanChooseAll(Ability.Modes[m].Targets, Context) && !(Ability.OnlyNewModes && Card.WasUsedThisTurn((Ability, m))));
 
         /// <summary>Everything can be chosen and paid in at least one way.</summary>
         /// <returns>Why not, or null.</returns>

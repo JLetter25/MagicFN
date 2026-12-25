@@ -41,6 +41,7 @@ namespace Commander.Core.Engine
                     break;
                 }
                 MoveOrAsk(new[] { card }, ZoneType.Hand, toBottom: false);
+                card.DrawnOnTurn = State.TurnNumber;
                 if (State.Step != TurnStep.Setup) Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
@@ -75,8 +76,21 @@ namespace Commander.Core.Engine
                 UseShieldCounter(card);
             }
             if (canRegenerate) destroyed.RemoveAll(TryRegenerate);
+            destroyed.RemoveAll(TryUmbraArmor);
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             MoveTogether(destroyed, ZoneType.Graveyard);
+        }
+
+        /// <summary>Destroys an Aura with umbra armor instead of what it enchants.</summary>
+        private bool TryUmbraArmor(CardInstance card)
+        {
+            var aura = State.Battlefield.FirstOrDefault(c => c.AttachedToId == card.InstanceId && c.HasKeyword(Keyword.UmbraArmor));
+            if (aura == null) return false;
+            WriteLog($"{aura.Name} protects {card.Name}.");
+            card.DamageMarked = 0;
+            card.HasDeathtouchDamage = false;
+            DestroyCards(new[] { aura });
+            return true;
         }
 
         /// <summary>Uses up a regeneration shield instead of destroying the permanent: it is tapped, healed and out of combat.</summary>
@@ -214,7 +228,7 @@ namespace Commander.Core.Engine
                     foreach (var hit in dealt)
                     {
                         var isToBattle = hit.Target.CardId is int id && State.GetCard(id).IsBattle;
-                        Trigger(new TriggerEvent(type) { Card = card, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsToBattle = isToBattle, Moment = moment });
+                        Trigger(new TriggerEvent(type) { Card = card, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsToBattle = isToBattle, IsToPlaneswalker = hit.Target.CardId is int planeswalkerId && State.GetCard(planeswalkerId).IsPlaneswalker, Moment = moment });
                     }
                 }
                 foreach (var hit in dealt.Where(h => h.Target.CardId != null))

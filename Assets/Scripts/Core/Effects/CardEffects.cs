@@ -521,13 +521,18 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public ExileAndReturnTransformed(CardSet cards) => _cards = cards;
 
+        internal bool IsTapped { get; set; }
+
+        /// <summary>For a card that has just died: it returns from there, and to its owner.</summary>
+        internal bool FromGraveyard { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
-                context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
-                if (card.Zone != ZoneType.Exile || card.Definition.CardFaces.Length < 2) continue;
-                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, context.ControllerId, false, faceIndex: 1)) yield return request;
+                if (!FromGraveyard) context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+                if (card.Zone != (FromGraveyard ? ZoneType.Graveyard : ZoneType.Exile) || card.Definition.CardFaces.Length < 2) continue;
+                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, FromGraveyard ? card.OwnerId : context.ControllerId, IsTapped, faceIndex: 1)) yield return request;
             }
         }
     }

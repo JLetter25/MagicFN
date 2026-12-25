@@ -46,9 +46,12 @@ namespace Commander.Core.Cards
                 condition = ParseCondition(intervening.Groups["condition"].Value);
                 if (condition == null) return false;
                 text = intervening.Groups["rest"].Value;
+                if (_scope.It == null && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
             var modes = ParseModes(text, out var minimum, out var maximum);
-            if (modes == null || (_scope.UsesX && _scope.X == null)) return false;
+            // Only "when this enters" knows the X that was paid, and targets that depend on it are chosen too early for that.
+            var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source) && !_scope.Targets.Any(t => t.NeedsX > 0);
+            if (modes == null || _moreModesIf != null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
             foreach (var when in conditions)
             {
                 _behavior.Triggers.Add(new TriggeredAbility(line, when, modes.ToArray())
@@ -56,6 +59,7 @@ namespace Commander.Core.Cards
                     MinimumModes = minimum,
                     MaximumModes = maximum,
                     IsOncePerTurn = isOnce,
+                    OnlyNewModes = _onlyNewModes,
                     Condition = condition
                 });
             }
@@ -117,7 +121,7 @@ namespace Commander.Core.Cards
 
             if (text.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase)) return ParseGroupEvent(text.Substring("one or more ".Length));
             var match = Regex.Match(text, @"^(?<who>.+?) (?<events>enters or attacks|enters or dies|enters or is put into a graveyard from the battlefield|enters or leaves the battlefield|enters or deals combat damage to (?<player>a player)|dies or is put into exile from the battlefield|attacks or blocks|attacks or becomes the target of a spell|attacks or dies|enters|dies|leaves the battlefield|is put into a graveyard from the battlefield|" +
-                @"attacks|blocks|becomes blocked|becomes tapped|becomes the target of a spell or ability(?: an opponent controls)?|becomes the target of a spell|is dealt damage|deals combat damage to (?<player>a player|an opponent|a player or battle)|deals combat damage|deals damage to (?<player>a player|an opponent)|deals damage)" +
+                @"attacks|blocks|becomes blocked|becomes tapped|becomes the target of a spell or ability(?: an opponent controls)?|becomes the target of a spell|is dealt damage|deals combat damage to (?<player>a player|an opponent|a player or battle|a player or planeswalker)|deals combat damage|deals damage to (?<player>a player|an opponent)|deals damage)" +
                 @"(?: (?<under>under your control))?$", Options);
             if (!match.Success) return null;
 
@@ -136,6 +140,7 @@ namespace Commander.Core.Cards
                     {
                         OnlyFromSpells = one.EndsWith("of a spell", StringComparison.OrdinalIgnoreCase),
                         OnlyToPlayers = match.Groups["player"].Success && one.StartsWith("deals", StringComparison.OrdinalIgnoreCase),
+                        OrToPlaneswalkers = match.Groups["player"].Value == "a player or planeswalker",
                         OrToBattles = match.Groups["player"].Value == "a player or battle",
                         Player = match.Groups["player"].Value == "an opponent" || one.EndsWith("an opponent controls", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any
                     });

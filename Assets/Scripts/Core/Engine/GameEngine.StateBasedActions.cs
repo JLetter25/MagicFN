@@ -165,7 +165,7 @@ namespace Commander.Core.Engine
             foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
             {
                 var legends = player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).FirstOrDefault(g => g.Count() > 1);
-                if (legends != null)
+                if (legends != null && !State.FindRules(RuleType.IgnoresLegendRule, player).Any())
                 {
                     Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",
                         legends.Select(c => new ChoiceOption($"Keep {c}", c.InstanceId)));

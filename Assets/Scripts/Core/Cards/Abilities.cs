@@ -39,6 +39,9 @@ namespace Commander.Core.Cards
         public IReadOnlyList<Mode> Modes { get; }
         public int MinimumModes { get; internal set; } = 1;
         public int MaximumModes { get; internal set; } = 1;
+        /// <summary>For "choose one that hasn't been chosen this turn".</summary>
+        public bool OnlyNewModes { get; internal set; }
+
         /// <summary>For "you may choose both instead": unless this is true, only one mode can be chosen.</summary>
         public Condition MoreModesIf { get; internal set; }
 
@@ -207,6 +210,18 @@ namespace Commander.Core.Cards
 
         /// <summary>For PutIntoGraveyard: "from anywhere other than the battlefield".</summary>
         public bool ExceptFromBattlefield { get; internal set; }
+
+        /// <summary>For "enters untapped".</summary>
+        public bool OnlyUntapped { get; internal set; }
+
+        /// <summary>For "attacks for the first time each turn".</summary>
+        public bool IsFirstThisTurn { get; internal set; }
+
+        /// <summary>For "when the twelfth hour counter is put on this": how many there are then. 0 for any.</summary>
+        public int CounterNumber { get; internal set; }
+
+        /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or planeswalker".</summary>
+        public bool OrToPlaneswalkers { get; internal set; }
 
         /// <summary>For "attacks alone".</summary>
         public bool IsAlone { get; internal set; }

@@ -74,6 +74,7 @@ namespace Commander.Core.State
             });
             foreach (var card in permanents)
             {
+                card.Effective.BasePower = card.Effective.Power;
                 var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
                 card.Effective.Power += bonus;
                 card.Effective.Toughness += bonus;

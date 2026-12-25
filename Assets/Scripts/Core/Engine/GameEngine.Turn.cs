@@ -12,6 +12,21 @@ namespace Commander.Core.Engine
     {
         // ---------------------------------------------------------------- Opening hands
 
+        /// <summary>"If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
+        private IEnumerable<ChoiceRequest> BeginInPlay(IReadOnlyList<PlayerState> order)
+        {
+            foreach (var player in order)
+            {
+                foreach (var card in player.Hand.Where(c => c.Face.Behavior.MayBeginInPlay).ToList())
+                {
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"Begin the game with {card.Name} on the battlefield?", card.InstanceId, "Yes", "Keep it in hand");
+                    yield return ask;
+                    if (!ask.IsYes) continue;
+                    foreach (var request in EnterBattlefield(card, player.PlayerId, false, 0, text: $"{player.Name} begins the game with {card.Name} on the battlefield.")) yield return request;
+                }
+            }
+        }
+
         /// <summary>
         /// Players decide in turn order, then everyone who mulligans draws a new hand, and so on until all have
         /// kept. A kept hand gives up one card per mulligan that was not free (the London mulligan).
@@ -42,6 +57,12 @@ namespace Commander.Core.Engine
             var mulliganing = order.Where(p => !p.HasKeptHand).ToList();
             if (mulliganing.Count == 0)
             {
+                if (!State.HasOfferedOpeningCards)
+                {
+                    State.HasOfferedOpeningCards = true;
+                    StartProcess(order[0], BeginInPlay(order));
+                    return;
+                }
                 BeginTurn(order[0]);
                 return;
             }

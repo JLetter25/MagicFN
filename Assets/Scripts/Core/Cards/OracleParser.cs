@@ -50,6 +50,10 @@ namespace Commander.Core.Cards
         private Scope _scope = new Scope();
         private bool _isBelowLevelLine;
 
+        // What ParseModes found out about how many modes can be chosen, besides the numbers.
+        private Condition _moreModesIf;
+        private bool _onlyNewModes;
+
         private OracleParser(string name, string manaCost, string typeLine)
         {
             _name = name;
@@ -123,6 +127,12 @@ namespace Commander.Core.Cards
 
             /// <summary>For "becomes a copy of ..., except it has this ability": gets the ability once it is complete.</summary>
             public CopyChanges KeepsThisAbility;
+
+            /// <summary>What "the chosen cards" are, after "choose two target creature cards".</summary>
+            public CardSet Chosen;
+
+            /// <summary>A target that an opponent controls, for "that player".</summary>
+            public CardSet ControlledTarget;
 
             public Scope Copy()
             {
@@ -275,6 +285,7 @@ namespace Commander.Core.Cards
         {
             // A modal spell with more text around its modes would need both at once.
             if (_behavior.Spell != null) return false;
+            if (TryKickedInstead(line)) return true;
             var modes = ParseModes(line, out var minimum, out var maximum);
             if (modes == null && _spellModes.Count > 0)
             {
@@ -288,7 +299,7 @@ namespace Commander.Core.Cards
             if (modes.Count > 1)
             {
                 if (_spellModes.Count > 0) return false;
-                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum };
+                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum, MoreModesIf = _moreModesIf };
                 return true;
             }
             _spellModes.Add(modes[0]);
@@ -377,12 +388,13 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Modes
 
-        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|one or both|one or more|any number) —\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen this turn)? —|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
         {
             minimum = maximum = 1;
+            (_moreModesIf, _onlyNewModes) = (null, false);
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
@@ -391,6 +403,9 @@ namespace Commander.Core.Cards
                 return effect == null ? null : new List<Mode> { new Mode(text, effect, _scope.Targets.ToArray()) };
             }
 
+            Condition moreIf = null;
+            // It is asked while the spell is cast, so "as you cast this spell" is now.
+            if (choose.Groups["if"].Success && (moreIf = ParseCondition(choose.Groups["if"].Value.Replace(" as you cast ~", ""))) == null) return null;
             var modes = new List<Mode>();
             var start = _scope;
             var usesX = false;
@@ -408,10 +423,17 @@ namespace Commander.Core.Cards
             switch (choose.Groups["count"].Value.ToLowerInvariant())
             {
                 case "two": minimum = maximum = 2; break;
+                case "up to one": minimum = 0; break;
                 case "one or both": maximum = 2; break;
                 case "one or more": maximum = modes.Count; break;
                 case "any number": minimum = 0; maximum = modes.Count; break;
             }
+            if (moreIf != null)
+            {
+                if (maximum != 1) return null;
+                maximum = choose.Groups["more"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase) || choose.Groups["more"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase) ? modes.Count : 2;
+            }
+            (_moreModesIf, _onlyNewModes) = (moreIf, choose.Groups["new"].Success);
             return modes;
         }
     }

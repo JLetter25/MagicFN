@@ -50,6 +50,13 @@ namespace Commander.Core.Cards
 
         public static bool IsCreatureType(string type) => Creatures.Contains(type);
 
+        /// <summary>Whether two cards have a creature type in common.</summary>
+        internal static bool ShareCreatureType(State.Characteristics one, State.Characteristics other)
+        {
+            if (one.IsEveryCreatureType) return other.IsEveryCreatureType || other.Types.Any(IsCreatureType);
+            return one.Types.Where(IsCreatureType).Any(type => other.IsEveryCreatureType || other.Types.Contains(type));
+        }
+
         /// <summary>The singular form of a subtype, or null when the word is not one.</summary>
         public static string Find(string word)
         {

@@ -38,6 +38,9 @@ namespace Commander.Core.State
         /// <summary>For changeling and "is every creature type". <see cref="Types"/> does not list them.</summary>
         public bool IsEveryCreatureType { get; private set; }
         public IReadOnlyCollection<ManaType> Colors => _colors;
+
+        /// <summary>The power before counters and effects such as "gets +1/+1". Only known on the battlefield.</summary>
+        public int BasePower { get; internal set; }
         public IReadOnlyList<string> Keywords => _keywords;
         public IReadOnlyList<TriggeredAbility> Triggers => _triggers;
         public IReadOnlyList<ActivatedAbility> Activated => _activated;

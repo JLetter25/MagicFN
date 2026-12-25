@@ -41,13 +41,24 @@ namespace Commander.Core.Engine
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
-                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => r.Cause == null ||
-                    (r.Cause == happened.Type && r.CausedBy.MatchesSnapshot(happened.Snapshot, new EffectContext(State, source, source.ControllerId)))));
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => r.Cause == null || IsCausedBy(r, happened, source)));
             for (var i = 0; i < times; i++)
             {
                 _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
                 State.PendingTriggers.Add(new PendingTrigger(ability, source, source.ControllerId, happened));
             }
+        }
+
+        /// <summary>For "if a creature dying causes a triggered ability ... to trigger".</summary>
+        private bool IsCausedBy(ReplacementEffect replacement, TriggerEvent happened, CardInstance source)
+        {
+            var cause = replacement.Cause;
+            // Dying is also leaving the battlefield and going to a graveyard. "Whenever you attack" has no card, but creatures attacked.
+            var isIt = cause == TriggerType.CastSpell ? happened.Type == TriggerType.CastSpell || happened.Type == TriggerType.CopiesSpell
+                : cause == happened.Type || (cause == TriggerType.Dies && ((happened.Type == TriggerType.LeavesBattlefield && happened.IsDeath) || (happened.Type == TriggerType.PutIntoGraveyard && happened.IsFromBattlefield)));
+            if (!isIt || (cause == TriggerType.CastSpell && happened.PlayerId != source.ControllerId)) return false;
+            if (happened.Card == null) return cause == TriggerType.Attacks;
+            return replacement.CausedBy.MatchesSnapshot(happened.Snapshot, new EffectContext(State, source, source.ControllerId));
         }
 
         private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
@@ -61,7 +72,7 @@ namespace Commander.Core.Engine
             if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
             // Damage to several players and permanents at once is one event, except for abilities that ask who was dealt it.
             if ((type == TriggerType.DealsDamage || type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
-            if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle)) return false;
+            if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle) && !(when.OrToPlaneswalkers && happened.IsToPlaneswalker)) return false;
             if (when.OnlyFromSpells && happened.Item?.Kind != StackItemKind.Spell) return false;
             if (when.ExceptFromBattlefield && happened.IsFromBattlefield) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
@@ -142,7 +153,8 @@ namespace Commander.Core.Engine
             item.Trigger = trigger.Event;
             item.SourceSnapshot = trigger.SourceSnapshot;
             item.Memory = trigger.Memory;
-            if (trigger.Memory != null) item.X = trigger.Memory.X;
+            // "When this enters, each creature gets -X/-X" means the X that was paid for it.
+            item.X = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : item.X);
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
         }

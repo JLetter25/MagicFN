@@ -59,6 +59,7 @@ namespace Commander.Core.State
         public const string CannotBeBlocked = "Can't be blocked";
         public const string CannotBlock = "Can't block";
         public const string CannotAttack = "Can't attack";
+        public const string UmbraArmor = "Umbra armor";
         public const string MustAttack = "Attacks each combat if able";
         public const string CannotBeCountered = "Can't be countered";
         public const string AttacksDespiteDefender = "Can attack as though it didn't have defender";

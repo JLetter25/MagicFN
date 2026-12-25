@@ -54,7 +54,8 @@ namespace Commander.Core.Cards
         ExtraMana,
 
         /// <summary>"If you would draw a card while your library has no cards in it, you win the game instead."</summary>
-        WinsInsteadOfDrawing
+        WinsInsteadOfDrawing,
+        IgnoresLegendRule
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>

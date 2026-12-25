@@ -147,8 +147,9 @@ namespace Commander.Core.Cards
         private Effect Paid(PlayerSet who, Match m)
         {
             var cost = ParseCost(m.Groups["cost"].Value);
-            // "That creature" would now be the one that was sacrificed, which nothing keeps track of.
-            if (cost?.Sacrifice != null || cost?.Discard != null) _scope.Mention(null);
+            // "That creature" is now the one that was sacrificed.
+            if (cost?.Sacrifice != null) _scope.Mention(cost.SacrificeCount == 1 ? _scope.Sacrificed = CardSet.Sacrificed : null);
+            else if (cost?.Discard != null) _scope.Mention(null);
             var then = cost == null ? null : ParseSentence(m.Groups["then"].Value);
             return then == null ? null : new OptionalMay(Capitalize(m.Groups["cost"].Value) + "?", then) { Who = who, Cost = cost };
         }
@@ -281,9 +282,23 @@ namespace Commander.Core.Cards
             {
                 var rest = ParseClause(match.Groups["rest"].Value);
                 var who = rest == null ? null : ParsePlayers(match.Groups["who"].Value);
+                if (who != null && match.Groups["cost"].Value == "{X}" && _scope.X is Amount x)
+                {
+                    _scope.UsesX = true;
+                    return new UnlessPays(who, c => Cost.OfMana("{" + Math.Max(0, x.Evaluate(c)) + "}"), rest);
+                }
                 var cost = who == null ? null : ParseCost("pay " + match.Groups["cost"].Value);
                 return cost == null ? null : new UnlessPays(who, cost, rest);
             }) is Effect unless) return unless;
+
+            // "You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn"
+            match = Condition2.Match(text);
+            if (match.Success && Regex.IsMatch(match.Groups["rest"].Value, "^you may (?:play|cast) ", Options) && Try(() =>
+            {
+                var condition = ParseCondition(match.Groups["condition"].Value);
+                var rest = condition == null ? null : ParseClause(match.Groups["rest"].Value);
+                return rest == null ? null : new Conditional(condition, rest);
+            }) is Effect mayIf) return mayIf;
 
             match = May.Match(text);
             if (match.Success && Try(() => ParseMay(match)) is Effect may) return may;
@@ -298,6 +313,15 @@ namespace Commander.Core.Cards
                 var rest = condition == null ? null : ParseClause(match.Groups["rest"].Value);
                 return rest == null ? null : new Conditional(condition, rest);
             }) is Effect conditional) return conditional;
+            // "Counter target spell if it's blue": the condition is about what comes before it.
+            match = Condition2.Match(text);
+            if (match.Success && match.Groups["condition"].Value.StartsWith("it", StringComparison.OrdinalIgnoreCase) && Try(() =>
+            {
+                _scope.Mention(null);
+                var rest = ParseClause(match.Groups["rest"].Value);
+                var condition = rest == null || _scope.It == null ? null : ParseCondition(match.Groups["condition"].Value);
+                return condition == null ? null : new Conditional(condition, rest);
+            }) is Effect about) return about;
 
             match = ForEach.Match(text);
             if (match.Success && _scope.Factor == null && Try(() =>
@@ -334,6 +358,14 @@ namespace Commander.Core.Cards
             // The player who may do it is also the one who does it. With "each player may", everyone decides separately.
             var actor = isYou ? who : PlayerSet.Deciding;
             _scope.Subject = actor;
+            // "You may have that player lose 2 life"
+            var have = Regex.Match(rest, "^have (?<other>(?:that player|target opponent|target player|each opponent|it|~) (?<verb>[a-z]+) .+)$", Options);
+            if (isYou && have.Success)
+            {
+                var plural = have.Groups["verb"].Value == "lose" ? "loses" : have.Groups["verb"].Value + "s";
+                var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
+                return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
+            }
             var effect = ParsePredicate(actor, rest) ?? (isYou ? ParseClause(rest) : null);
             return effect == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", effect) { Who = who };
         }
@@ -357,7 +389,9 @@ namespace Commander.Core.Cards
                 var players = ParsePlayers(subject.Groups["who"].Value);
                 if (players == null) return null;
                 _scope.Subject = players;
-                return ParsePredicate(players, ToBaseVerb(subject.Groups["rest"].Value) ?? subject.Groups["rest"].Value);
+                var does = ToBaseVerb(subject.Groups["rest"].Value) ?? subject.Groups["rest"].Value;
+                // "... and you untap all lands you control"
+                return ParsePredicate(players, does) ?? (players.Text == PlayerSet.You.Text ? Apply(CardRules, does) : null);
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);

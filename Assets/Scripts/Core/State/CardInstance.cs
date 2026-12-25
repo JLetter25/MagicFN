@@ -206,6 +206,7 @@ namespace Commander.Core.State
 
         /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
         internal IReadOnlyList<ManaType> ManaSpent { get; set; }
+        internal int TreasureMana { get; set; }
 
         /// <summary>The zone it was in before this one. Null for a new token.</summary>
         internal ZoneType? CameFrom { get; set; }
@@ -402,6 +403,7 @@ namespace Commander.Core.State
             WasCast = false;
             CastFrom = null;
             ManaSpent = null;
+            TreasureMana = 0;
             SkipsNextUntap = false;
             IsNewThisTurn = false;
             PreparedCopyId = null;

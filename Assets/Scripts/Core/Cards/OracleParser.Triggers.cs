@@ -41,11 +41,14 @@ namespace Commander.Core.Cards
         private bool TryTriggerText(string line, string text, List<TriggerCondition> conditions, bool isOnce)
         {
             Condition condition = null;
+            var (isAlsoInCommandZone, isInExile) = (false, false);
             var intervening = Intervening.Match(text);
             if (intervening.Success)
             {
                 condition = ParseCondition(intervening.Groups["condition"].Value);
                 if (condition == null) return false;
+                isAlsoInCommandZone = AlsoInCommandZone.IsMatch(intervening.Groups["condition"].Value);
+                isInExile = OnlyInExile.IsMatch(intervening.Groups["condition"].Value);
                 text = intervening.Groups["rest"].Value;
                 if (_scope.It == null && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
@@ -62,7 +65,8 @@ namespace Commander.Core.Cards
                     IsOncePerTurn = isOnce,
                     OnlyNewModes = _onlyNewModes,
                     Condition = condition,
-                    Zone = FindZoneOfEffect(text) == ZoneType.Graveyard && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
+                    IsAlsoInCommandZone = isAlsoInCommandZone,
+                    Zone = isInExile ? ZoneType.Exile : FindZoneOfEffect(text) == ZoneType.Graveyard && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
                 });
             }
             return true;

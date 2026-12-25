@@ -63,8 +63,11 @@ namespace Commander.Core.Cards
             new Rule(@"(?<first>[^.]+)\. If (?<condition>[^.,]+), (?:instead (?<then>[^.]+)|(?<then>[^.]+) instead)\.(?<rest>.*)", (p, m) =>
             {
                 var condition = p.ParseCondition(m.Groups["condition"].Value);
+                var (it, that) = (p._scope.It, p._scope.That);
                 var first = condition == null ? null : p.ParseSentence(m.Groups["first"].Value);
                 var targets = p._scope.Targets.Count;
+                // When the second half happens, the token of the first one was never created, so "it" is not that token.
+                if (it != null && m.Groups["first"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (p._scope.It, p._scope.That) = (it, that);
                 var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
                 // A second set of targets would have to be chosen before anyone knows which half happens.
                 return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, new Conditional(condition, then, first));
@@ -204,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -397,7 +400,7 @@ namespace Commander.Core.Cards
                 });
                 if (both != null) return both;
             }
-            return null;
+            return ParseSameMeaning(text);
         }
 
         private Effect ParseMay(Match match)

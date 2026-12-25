@@ -25,6 +25,8 @@ Everything here is about the official rules, which every game has unless the pla
 These situations can come up with cards that count as Full, and the engine then does not do exactly what the rules say:
 
 - Face-down cards are only shown to everybody when they leave the battlefield, and not when their owner loses or the game ends.
+- **Naming a card** (201.4): you choose from the cards that lie open and those of your own deck, not from all cards that exist. The names in
+  other decks would tell you what is in them.
 - Dredge replaces normal draws, but not a draw that is part of an effect written for one single card.
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
 - Creatures and artifacts tapped for waterbending can also pay the generic mana in the cost of the spell itself.
@@ -93,6 +95,7 @@ These situations can come up with cards that count as Full, and the engine then 
 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
+| 201.4 | Choosing a card name | Partly: see "Known differences" | `ConditionFamilyTests.PithingNeedleStopsOneNameButNotItsMana`, `ConditionFamilyTests.NamesFromHiddenCardsOfOthersAreNotOffered`, `ConditionFamilyTests.DisruptorFluteMakesOneNameMoreExpensive` |
 | 202.3 | Mana value, also of split and double-faced cards | Tested | `RulesInteractionTests.ManaValueLooksAtBothHalvesAndAtTheFront` |
 | 205.1b | "In addition to its other types", "still a land" and "artifact creature" keep what the permanent was | Tested | `PlaytestTests.BelloMakesCreaturesDuringYourTurnOnly`, `PlaytestTests.LandsCanBeCreaturesAndStayLands` |
 | 205.4e | Legendary instants and sorceries need a legendary creature or planeswalker | Tested | `RulesSpellTests.ALegendarySorceryNeedsALegendaryCreatureOrPlaneswalker` |
@@ -167,9 +170,11 @@ These situations can come up with cards that count as Full, and the engine then 
 | 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse` |
 | 608.2b | Illegal targets | Tested | `RulesSpellTests.NoPartOfASpellWithoutLegalTargetsHappens`, `TriggerTests.ASpellStillAffectsItsOtherLegalTargets`, `RulesSpellTests.ATargetThatGainsHexproofIsIllegalWhenTheSpellResolves` |
 | 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController` |
+| 608.2c | What was done "this way" | Tested | `ConditionFamilyTests.KayasWrathCountsOnlyYourOwnCreatures`, `ConditionFamilyTests.SiblingEffectsDoNotCountForEachOther`, `ConditionFamilyTests.ComeBackWrongDoesNotReturnAToken` |
 | 608.3 | A permanent spell becomes a permanent, and a countered one never does | Tested | `RulesSpellTests.ACounteredPermanentSpellNeverEnters` |
 | 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves` |
 | 611.3a | A static ability applies to whatever is there now | Tested | `RulesObjectTests.AStaticAbilityAlsoAffectsWhatComesLater` |
+| 113.6b | Abilities that also work in the command zone (eminence) | Tested | `ConditionFamilyTests.EdgarMarkovMakesVampiresFromTheCommandZone`, `ConditionFamilyTests.OnlyTheOwnerHasEminence`, `ConditionFamilyTests.TheUrDragonMakesDragonsCheaperFromTheCommandZone` |
 | 612 | Changing text | Missing | |
 | 611.2b | Effects that last "for as long as" something is true | Tested | `CardInteractionTests.SowerGivesTheCreatureBackWhenItLeaves`, `CardInteractionTests.SowerThatIsAlreadyGoneTakesNothing` |
 | 613.1b | Layer 2: control | Tested | `RulesObjectTests.TheLatestControlEffectWinsAndTheEarlierOneIsStillThere` |

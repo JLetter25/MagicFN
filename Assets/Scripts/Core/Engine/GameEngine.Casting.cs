@@ -145,6 +145,7 @@ namespace Commander.Core.Engine
             item.ManaSpent = payment.Where(u => !u.IsHelp).Select(u => u.Type).ToList();
             // Known at once, for "When you cast ~, ... where X is the amount of mana spent to cast it" and for what it is worth as it enters.
             card.ManaSpent = item.ManaSpent;
+            card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
             item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
             item.CommanderTaxPaid = spell.Tax;

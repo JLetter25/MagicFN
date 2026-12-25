@@ -99,7 +99,7 @@ namespace Commander.Core.Engine
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
             foreach (var card in State.Battlefield.Concat(State.Emblems)) card.ForgetUses();
-            ForgetTurn();
+            ForgetTurn(before);
             State.LastActivePlayerId = before;
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;

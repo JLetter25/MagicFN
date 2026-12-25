@@ -97,8 +97,9 @@ namespace Commander.Core.State
     /// <summary>One unit of mana together with what the rules still need to know about where it came from.</summary>
     public readonly struct ManaUnit
     {
-        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false, bool isForCombat = false)
+        public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false, bool isForCombat = false, bool isFromTreasure = false)
         {
+            IsFromTreasure = isFromTreasure;
             Type = type;
             IsSnow = isSnow;
             Restriction = restriction;
@@ -119,6 +120,9 @@ namespace Commander.Core.State
         public bool IsSnow { get; }
         public ManaRestriction Restriction { get; }
 
+        /// <summary>For cards that ask whether mana from a Treasure was spent.</summary>
+        internal bool IsFromTreasure { get; }
+
         /// <summary>Not really mana: a creature that was tapped for convoke, or a card that was exiled for delve.</summary>
         internal bool IsHelp { get; }
 
@@ -132,7 +136,7 @@ namespace Commander.Core.State
         internal bool IsOnlyGeneric => IsHelp && Type == ManaType.C;
 
         internal bool IsSameAs(ManaUnit other) =>
-            IsHelp == other.IsHelp && IsOnlyGeneric == other.IsOnlyGeneric && Type == other.Type && IsSnow == other.IsSnow && IsKept == other.IsKept && IsForCombat == other.IsForCombat && Restriction?.Text == other.Restriction?.Text;
+            IsHelp == other.IsHelp && IsOnlyGeneric == other.IsOnlyGeneric && Type == other.Type && IsSnow == other.IsSnow && IsKept == other.IsKept && IsForCombat == other.IsForCombat && IsFromTreasure == other.IsFromTreasure && Restriction?.Text == other.Restriction?.Text;
     }
 
     /// <summary>A player's unspent mana.</summary>

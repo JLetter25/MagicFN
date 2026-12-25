@@ -146,7 +146,7 @@ namespace Commander.Core.Engine
             var isSnow = card.Effective.HasType("Snow");
             var restriction = option.Restriction?.For(card);
             var produces = option.ProducesNow?.Invoke(new EffectContext(state, card, player.PlayerId)) ?? option.Produces;
-            var mana = Enumerable.Repeat(produces, units).SelectMany(m => m).Select(type => new ManaUnit(type, isSnow, restriction)).ToList();
+            var mana = Enumerable.Repeat(produces, units).SelectMany(m => m).Select(type => new ManaUnit(type, isSnow, restriction, isFromTreasure: card.Effective.HasType("Treasure"))).ToList();
             if (!option.TapsSource || mana.Count == 0) return mana;
 
             // First what the permanent makes is multiplied, and then comes what other cards add to it.

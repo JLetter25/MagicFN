@@ -126,6 +126,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Where the card has to be. Most abilities only work on the battlefield.</summary>
         public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
+
+        /// <summary>For eminence: it also works while the card is in the command zone.</summary>
+        internal bool IsAlsoInCommandZone { get; set; }
         public bool IsOncePerTurn { get; internal set; }
 
         /// <summary>It only prepares something for later, such as the return of a dashed creature, so nobody has to put it in order.</summary>
@@ -579,6 +582,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "As long as this card is in your graveyard".</summary>
         public bool WorksInGraveyard { get; internal set; }
+
+        /// <summary>For eminence: "as long as this is in the command zone or on the battlefield".</summary>
+        internal bool IsAlsoInCommandZone { get; set; }
 
         /// <summary>For "As long as ...". Null means always.</summary>
         public Condition Condition { get; internal set; }

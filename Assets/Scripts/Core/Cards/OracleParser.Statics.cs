@@ -365,7 +365,7 @@ namespace Commander.Core.Cards
 
         private bool TryEntersLine(string line)
         {
-            if (TryRareEntersLine(line) || TryEntersAsCopy(line) || TryChooseType(line)) return true;
+            if (TryRareEntersLine(line) || TryEntersAsCopy(line) || TryChooseType(line) || TryChooseName(line)) return true;
             var match = Regex.Match(line, @"^~ enters tapped(?: unless (?<unless>[^.]+))?\.$", Options);
             if (match.Success)
             {
@@ -453,13 +453,16 @@ namespace Commander.Core.Cards
                 text = Regex.Replace(text, "^it ", (about.Success ? Capitalize(about.Value) : "~") + " ", Options);
             }
             if (condition == null && (TryRuleChange(line) || TryEnchantedPlayerRule(line))) return true;
+            var isEminence = condition != null && AlsoInCommandZone.IsMatch(match.Groups["if"].Value);
+            // What changes cards is worked out from the battlefield alone.
+            bool WorksWithEminence(StaticAbility one) => !isEminence || (one.IsAlsoInCommandZone = one.Change == null && one.Replacement == null);
             var during = Regex.Match(text, "^(?:During your turn, (?<rest>.+)|(?<rest>.+ (?:can't|has|have|gets?) .+) during your turn\\.)$", Options);
             if (during.Success && condition == null) (condition, text) = (Condition.YourTurn, during.Groups["rest"].Value.TrimEnd('.') + ".");
             if (ParseStaticRules(text) is List<StaticAbility> rules)
             {
                 foreach (var rule in rules)
                 {
-                    if (condition != null && rule.Condition != null) return false;
+                    if ((condition != null && rule.Condition != null) || !WorksWithEminence(rule)) return false;
                     rule.Condition = rule.Condition ?? condition;
                 }
                 _behavior.Statics.AddRange(rules);
@@ -476,7 +479,7 @@ namespace Commander.Core.Cards
             var everywhere = Regex.Match(text, @"^(?<rest>Creatures you control are [^.]+)\. The same is true for creature spells you control and creature cards you own that aren't on the battlefield\.$", Options);
             if (everywhere.Success) text = everywhere.Groups["rest"].Value;
             var ability = ParseModification(text.TrimEnd('.'), line);
-            if (ability == null) return false;
+            if (ability == null || !WorksWithEminence(ability)) return false;
             if (everywhere.Success && (condition != null || !(ability.Change.AddsChosenType || ability.Change.AddsEveryCreatureType))) return false;
             ability.AppliesInAllZones = everywhere.Success;
             ability.Condition = And(condition, ability.Condition);

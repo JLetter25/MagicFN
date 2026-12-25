@@ -16,10 +16,16 @@ namespace Commander.Core.Engine
             State.History.Add(happened);
         }
 
-        private void ForgetTurn()
+        private const int RememberedTurns = 8;
+
+        /// <param name="playerId">Whose turn it was.</param>
+        private void ForgetTurn(int playerId)
         {
+            State.PastTurns.Add((playerId, State.History.ToList()));
+            if (State.PastTurns.Count > RememberedTurns) State.PastTurns.RemoveAt(0);
             State.SpellsLastTurn = State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId != null).GroupBy(e => e.PlayerId.Value).ToDictionary(g => g.Key, g => g.Count());
             State.History.Clear();
+            State.Moves.Clear();
             State.CombatsThisTurn = 0;
         }
 

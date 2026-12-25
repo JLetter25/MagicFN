@@ -100,7 +100,6 @@ namespace Commander.Tests
             foreach (var card in Deck.Concat(new[] { CavernOfSouls, SecludedCourtyard, ThreeTreeCity, Morophon })) Assert.That(Missing(card), Is.Empty, card.Name);
         }
 
-        [TestCase("Artifact", "As this artifact enters, choose a nonland card name.\nSpells of the chosen type cost {1} less to cast.")]
         [TestCase("Creature", "As this creature enters, choose a basic land type.\nLands you control are the chosen type in addition to their other types.")]
         [TestCase("Artifact", "As this artifact enters, choose a color and a creature type.\nCreatures of the chosen type get +1/+1.")]
         [TestCase("Creature", "As this creature enters, an opponent chooses a creature type.\nCreatures of the chosen type get +1/+1.")]
@@ -108,6 +107,13 @@ namespace Commander.Tests
         public void OtherChoicesAreReportedWithEverythingThatNeedsThem(string typeLine, string text)
         {
             Assert.That(Missing(MockDecks.Card("Test Card", "{G}", typeLine, text, 2, 2)), Is.EqualTo(text.Split('\n')));
+        }
+
+        [Test]
+        public void ACardNameIsNotACreatureType()
+        {
+            var card = MockDecks.Card("Test Card", "{G}", "Artifact", "As this artifact enters, choose a nonland card name.\nSpells of the chosen type cost {1} less to cast.");
+            Assert.That(Missing(card), Is.EqualTo(new[] { "Spells of the chosen type cost {1} less to cast." }));
         }
 
         [TestCase("Artifact", "Creatures you control of the chosen type get +1/+1.")]

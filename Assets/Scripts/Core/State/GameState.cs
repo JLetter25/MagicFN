@@ -121,6 +121,12 @@ namespace Commander.Core.State
 
         /// <summary>Everything that has happened this turn, for "if a creature died this turn" and "their second spell each turn".</summary>
         internal List<TriggerEvent> History { get; } = new List<TriggerEvent>();
+
+        /// <summary>What happened in the turns before this one, the latest last, and whose turns they were. Only the last few are kept.</summary>
+        internal List<(int PlayerId, List<TriggerEvent> Events)> PastTurns { get; } = new List<(int, List<TriggerEvent>)>();
+
+        /// <summary>Every card that changed zones this turn, as it was before that. For "exiled this way".</summary>
+        internal List<(CardSnapshot Card, ZoneType From, ZoneType To)> Moves { get; } = new List<(CardSnapshot, ZoneType, ZoneType)>();
         internal int CombatsThisTurn { get; set; }
 
         /// <summary>All damage beyond what was lethal, in the whole game. Effects look at how much it grows.</summary>
@@ -230,6 +236,10 @@ namespace Commander.Core.State
                 if (isWanted(ability) && ability.Condition?.IsMet(new EffectContext(this, source, controllerId)) != false) found.Add(new ActiveStatic(source, ability, controllerId));
             }
             foreach (var card in Battlefield) foreach (var ability in card.Effective.Statics) Add(card, ability, card.ControllerId);
+            foreach (var card in LivingPlayers.SelectMany(p => p.CommandZone).Where(c => !c.IsEmblem))
+            {
+                foreach (var ability in card.Face.Behavior.Statics.Where(s => s.IsAlsoInCommandZone)) Add(card, ability, card.OwnerId);
+            }
             foreach (var emblem in Emblems) foreach (var ability in emblem.Face.Behavior.Statics) Add(emblem, ability, emblem.OwnerId);
             foreach (var rule in RuleEffects) Add(rule.Source, rule.Ability, rule.ControllerId);
             return found;

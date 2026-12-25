@@ -35,6 +35,14 @@ namespace Commander.Table3D
         /// <summary>Everything that can be attacked or blocked by at least one creature.</summary>
         public IReadOnlyList<GameTarget> Options { get; }
 
+        /// <summary>The creatures that can attack or block something.</summary>
+        internal IEnumerable<int> Creatures => _possible.Select(p => p.Key);
+
+        internal IEnumerable<GameTarget> GetPossibleTargets(int creatureId) => _possible[creatureId];
+
+        /// <summary>What was picked from the start.</summary>
+        internal IReadOnlyDictionary<int, GameTarget> Start => _start;
+
         /// <summary>The attacks or blocks so far, by creature.</summary>
         public IReadOnlyDictionary<int, GameTarget> Targets => _targets;
 

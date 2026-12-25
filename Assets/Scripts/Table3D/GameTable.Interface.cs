@@ -133,11 +133,11 @@ namespace Commander.Table3D
 
         // ---------------------------------------------------------------- The turn
 
-        private void ShowTurn()
+        private void ShowTurn(TableView view)
         {
-            var state = _game.State;
-            var isYours = state.ActivePlayerId == TableGame.You;
-            _turn.text = _game.Part == null ? "Opening hands" : isYours ? "Your turn" : $"{state.GetPlayer(state.ActivePlayerId).Name}'s turn";
+            var active = view.Seats.FirstOrDefault(s => s.IsActive);
+            var isYours = active?.PlayerId == TableGame.You;
+            _turn.text = _game.Part == null ? "Opening hands" : active == null ? "The game is over" : isYours ? "Your turn" : $"{active.Name}'s turn";
             _turnBar.EnableInClassList("bar--yours", isYours && _game.Part != null);
             for (var i = 0; i < TurnParts.Length; i++) _turnParts[i].EnableInClassList("turn-part--now", TurnParts[i].Part == _game.Part);
         }
@@ -260,16 +260,16 @@ namespace Commander.Table3D
         /// <summary>What is about to happen, on the table itself, because abilities have no card there.</summary>
         private void ShowCallout()
         {
-            var stack = _game.State.Stack;
+            var stack = _shownView.StackItems;
             _callout.style.display = stack.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             if (stack.Count == 0) return;
             var top = stack[stack.Count - 1];
-            ShowPicture(_calloutPicture, top.ControllerId);
-            var verb = top.Kind == StackItemKind.Spell ? "cast" : "use";
-            _calloutTitle.text = (top.ControllerId == TableGame.You ? $"You {verb}" : $"{NameOf(top.ControllerId)} {verb}s")
+            ShowPicture(_calloutPicture, top.PlayerId);
+            var verb = top.IsSpell ? "cast" : "use";
+            _calloutTitle.text = (top.PlayerId == TableGame.You ? $"You {verb}" : $"{NameOf(top.PlayerId)} {verb}s")
                                  + (stack.Count == 1 ? "" : $" (then {stack.Count - 1} more)");
-            _calloutText.text = DescribeStackItem(top);
-            _callout.tooltip = string.Join("\n", stack.Reverse().Select(i => $"{NameOf(i.ControllerId)}: {DescribeStackItem(i)}"));
+            _calloutText.text = top.Text;
+            _callout.tooltip = string.Join("\n", stack.Reverse().Select(i => $"{NameOf(i.PlayerId)}: {i.Text}"));
         }
 
         private void ShowCard(CardLabel label)
@@ -420,7 +420,6 @@ namespace Commander.Table3D
 
         private void ShowPanel()
         {
-            var state = _game.State;
             _prompt.text = _game.Prompt;
             ShowButton(_mainButton, _game.MainButton);
             ShowButton(_secondButton, _game.SecondButton);
@@ -429,7 +428,7 @@ namespace Commander.Table3D
             _isSureToGiveUp = false;
 
             // A new question comes before whatever was being looked at.
-            var question = state.PendingChoice?.Id;
+            var question = _game.QuestionId;
             if (question != _question) _selected = null;
             _question = question;
             ShowChoices(FindChoices());
@@ -495,14 +494,7 @@ namespace Commander.Table3D
             }
         }
 
-        private string DescribeStackItem(StackItem item)
-        {
-            var targets = item.Targets.Where(t => !t.IsNone).Select(t => t.PlayerId is int player
-                ? NameOf(player) : _game.State.NameOf(t)).ToList();
-            return item.Describe() + (targets.Count == 0 ? "" : $" (at {string.Join(", ", targets)})");
-        }
-
-        private string NameOf(int player) => player == TableGame.You ? "You" : _game.State.GetPlayer(player).Name;
+        private string NameOf(int player) => player == TableGame.You ? "You" : _shownView.Seats[player].Name;
 
         // ---------------------------------------------------------------- The large card
 

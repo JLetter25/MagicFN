@@ -50,7 +50,7 @@ namespace Commander.Table3D
         private CardImages _images;
         private CardObjects _cardObjects;
         private PlayMat _playMat;
-        private TableGame _game;
+        private Table _game;
         private TableView _shownView;
         private TableLayout _layout;
         private float _tableWidth = TableLayout.MinimumWidth;
@@ -143,7 +143,7 @@ namespace Commander.Table3D
 
         // ---------------------------------------------------------------- Acting
 
-        private void Submit(TableAction action) => Do(() => _game.Submit(action.Action));
+        private void Submit(TableAction action) => Do(() => _game.Submit(action));
 
         /// <summary>Does something that changes what the table shows, and shows it at once.</summary>
         private void Do(Func<ActionResult> act)
@@ -161,7 +161,7 @@ namespace Commander.Table3D
         private void SelectCard(TableCard card)
         {
             var actions = _game.GetActions(card);
-            if (actions.Count == 1 && !(actions[0].Action is ActivateAbility) && !IsPile(card))
+            if (actions.Count == 1 && !actions[0].IsAbility && !IsPile(card))
             {
                 Submit(actions[0]);
                 return;
@@ -193,7 +193,7 @@ namespace Commander.Table3D
             _layout = new TableLayout(view, _tableWidth, _view.Seat);
             _cardObjects.Show(_layout.Cards, _images);
             _playMat.Show(_layout.Areas);
-            ShowTurn();
+            ShowTurn(view);
             ShowView();
             ShowLabels(view);
             ShowArrows();

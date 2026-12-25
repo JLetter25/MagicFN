@@ -145,6 +145,6 @@ namespace Commander.Tests
             Assert.That(game.ExplainWhyNot(Show(test, 0, tapped)), Is.EqualTo($"{tapped.Name} is new this turn. It can attack from your next turn on."));
         }
 
-        private static TableCard Show(TestGame test, int seat, CardInstance card) => TableCard.FaceUp(test.State, seat, new[] { card });
+        private static TableCard Show(TestGame test, int seat, CardInstance card) => TableCard.FaceUp(test.State, seat, new[] { card }, TableGame.You);
     }
 }

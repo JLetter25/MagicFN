@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Commander.Client;
 using Commander.Core.Engine;
 using Commander.Core.Models;
+using Commander.Network;
 using Commander.Services;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -14,7 +15,8 @@ namespace Commander.Table3D
 {
     /// <summary>
     /// The first screen: the saved and the ready-made decks, a look into each of them, which one you play, and how many
-    /// bots there are. No cards are dealt before Start Game is selected.
+    /// bots there are. No cards are dealt before Start Game is selected. While you host a game or have joined one, it also
+    /// shows who is there.
     /// </summary>
     internal sealed class MainMenu : VisualElement, IDisposable
     {
@@ -22,7 +24,9 @@ namespace Commander.Table3D
 
         private readonly DeckServices _services;
         private readonly GameSetup _setup;
-        private readonly Action<IReadOnlyList<PlayerSeat>, string> _onStart;
+        private readonly OnlinePlay _online;
+        private readonly Action<IReadOnlyDictionary<string, CardDefinition>, string> _onStart;
+        private readonly Func<bool> _canContinue;
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
         private CancellationTokenSource _loading;
 
@@ -30,6 +34,8 @@ namespace Commander.Table3D
         private LoadedDeck _openDeck;
         private string _openDeckId;
         private bool _isStarting;
+        private bool _isSureToLeave;
+        private string _shownSetup;
 
         private readonly Texture2D _background;
         private readonly ScrollView _savedDecks;
@@ -41,21 +47,35 @@ namespace Commander.Table3D
         private readonly Toggle _includeSideboard;
         private readonly DeckView _deckView;
         private readonly List<Button> _playerCounts = new List<Button>();
+        private readonly VisualElement _bots;
         private readonly VisualElement _seats;
+        private readonly Button _onlineButton;
+        private readonly VisualElement _onlineBar;
+        private readonly Label _onlineStatus;
+        private readonly Label _code;
+        private readonly Button _copyButton;
+        private readonly Label _notice;
+        private readonly Button _leaveButton;
         private readonly Label _hint;
         private readonly Button _continueButton;
         private readonly Button _startButton;
 
         /// <param name="services">For the decks and their cards.</param>
         /// <param name="setup">What has been chosen so far. It stays when the table is shown.</param>
-        /// <param name="onStart">Gets everyone's name and deck, and something to know about the game or nothing.</param>
-        /// <param name="onContinue">Goes back to the game that is waiting.</param>
+        /// <param name="online">The friends who play along.</param>
+        /// <param name="onStart">Gets the cards for the bots' practice decks, and something to know about the game or nothing.</param>
+        /// <param name="canContinue">Tells whether a game is waiting at the table.</param>
+        /// <param name="onContinue">Goes back to that game.</param>
         /// <param name="onSettings">Opens the settings.</param>
-        public MainMenu(DeckServices services, GameSetup setup, Action<IReadOnlyList<PlayerSeat>, string> onStart, Action onContinue, Action onSettings)
+        /// <param name="onOnline">Opens the window for hosting and joining.</param>
+        public MainMenu(DeckServices services, GameSetup setup, OnlinePlay online, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
+            Func<bool> canContinue, Action onContinue, Action onSettings, Action onOnline)
         {
             _services = services;
             _setup = setup;
+            _online = online;
             _onStart = onStart;
+            _canContinue = canContinue;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
             AddToClassList("menu");
             _background = Backdrop.Create();
@@ -64,8 +84,24 @@ namespace Commander.Table3D
             var top = this.Add(new VisualElement(), "menu-top");
             top.Add(new Label("MagicFN"), "title");
             top.Add(new Label("Commander"), "menu-format");
+            _onlineButton = top.Add(new Button(onOnline) { text = "Play Online", name = "play-online" }, "plain-button");
+            _onlineButton.AddToClassList("menu-play-online");
             top.Add(new Button(onSettings) { text = "Settings", name = "open-settings" }, "plain-button");
             _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
+
+            _onlineBar = this.Add(new VisualElement(), "menu-online");
+            _onlineBar.AddToClassList("panel");
+            _onlineStatus = _onlineBar.Add(new Label { name = "online-status" }, "strong");
+            _code = _onlineBar.Add(new Label { name = "online-code" }, "menu-code");
+            _copyButton = _onlineBar.Add(new Button(() =>
+            {
+                GUIUtility.systemCopyBuffer = _online.Code;
+                Tell("Copied. Send it to your friends.");
+            }) { text = "Copy", name = "copy-code" }, "plain-button");
+            _notice = _onlineBar.Add(new Label { name = "online-notice" }, "note");
+            _notice.AddToClassList("menu-notice");
+            _leaveButton = _onlineBar.Add(new Button(Leave) { name = "leave-online" }, "quiet-button");
+            _leaveButton.AddToClassList("danger");
 
             var middle = this.Add(new VisualElement(), "menu-middle");
             var left = middle.Add(new VisualElement(), "menu-decks");
@@ -101,7 +137,7 @@ namespace Commander.Table3D
 
             var bottom = this.Add(new VisualElement(), "menu-bottom");
             bottom.AddToClassList("panel");
-            var players = bottom.Add(new VisualElement(), "menu-players");
+            var players = _bots = bottom.Add(new VisualElement(), "menu-players");
             players.Add(new Label("Bots"), "heading");
             for (var count = GameEngine.MinimumPlayers; count <= GameEngine.MaximumPlayers; count++)
             {
@@ -122,10 +158,10 @@ namespace Commander.Table3D
             ShowSavedDecks(openFirst: true);
         }
 
-        /// <param name="canContinue">True when a game is waiting at the table.</param>
-        public void Open(bool canContinue)
+        public void Open()
         {
-            _continueButton.style.display = canContinue ? DisplayStyle.Flex : DisplayStyle.None;
+            _isSureToLeave = false;
+            ShowSetup();
             style.display = DisplayStyle.Flex;
         }
 
@@ -281,6 +317,7 @@ namespace Commander.Table3D
         private void ChooseDeck()
         {
             _setup.Choose(_openDeck.Deck, _openDeck.Cards);
+            if (_setup.ChoosingPlayer == TableGame.You) _online.ChooseDeck(_openDeck.Deck);
             ShowSetup();
         }
 
@@ -318,13 +355,15 @@ namespace Commander.Table3D
             }
             if (token.IsCancellationRequested) return;
             ShowSetup();
-            _onStart(_setup.CreateSeats(cards), entries.All(e => cards.ContainsKey(e.LookupKey)) ? ""
+            _onStart(cards, entries.All(e => cards.ContainsKey(e.LookupKey)) ? ""
                 : "The bots' decks could not be downloaded, so the bots play simpler ones without pictures.");
         }
 
         /// <summary>Shows what has been chosen. Also needed after the settings of the match have changed.</summary>
         public void ShowSetup()
         {
+            _continueButton.style.display = _canContinue() ? DisplayStyle.Flex : DisplayStyle.None;
+            ShowOnline();
             var choosing = _setup.ChoosingPlayer;
             _chooseButton.text = choosing == TableGame.You ? "Play This Deck" : $"Give This Deck to {GameSetup.GetPlayerName(choosing)}";
             _chooseButton.SetEnabled(_openDeck != null && _openDeck.Cards.Count > 0);
@@ -335,10 +374,41 @@ namespace Commander.Table3D
                 _playerCounts[i].EnableInClassList("choice--on", GameEngine.MinimumPlayers + i == _setup.PlayerCount);
             }
 
+            ShowSeats(choosing);
+            _bots.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
+            _startButton.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
+            _startButton.SetEnabled(_setup.CanStart && !_isStarting && !_online.IsGameRunning);
+            var rules = _online.IsGuest ? _online.Lobby?.Rules ?? new string[0] : _setup.Match.Describe();
+            _hint.text = (_online.Hint ?? _setup.Hint) + (rules.Count == 0 ? "" : $" Match: {string.Join(", ", rules)}.");
+        }
+
+        /// <summary>They are only made anew when they differ, because news about the others must not take a click away.</summary>
+        private void ShowSeats(int choosing)
+        {
+            var lobby = _online.IsGuest ? _online.Lobby?.Players : null;
+            var shown = lobby != null ? string.Join("|", lobby.Select(p => $"{p.Name}/{p.DeckName}/{p.IsBot}/{p.IsYou}"))
+                : _online.IsGuest ? "" : $"{choosing}|{_online.IsHost}|{string.Join("|", Enumerable.Range(0, _setup.PlayerCount).Select(p => $"{_setup.NameOf(p)}/{_setup.GetDeckName(p)}/{_setup.HasDeck(p)}/{_setup.IsBot(p)}"))}";
+            if (shown == _shownSetup) return;
+            _shownSetup = shown;
             _seats.Clear();
+            if (lobby != null)
+            {
+                for (var i = 0; i < lobby.Count; i++)
+                {
+                    AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."));
+                }
+                return;
+            }
+            if (_online.IsGuest) return;
             for (var i = 0; i < _setup.PlayerCount; i++)
             {
                 var player = i;
+                if (_setup.FindGuest(player) is GameSetup.Guest guest)
+                {
+                    AddOtherSeat(player, guest.Name, guest.Deck?.Name ?? "Choosing a deck...")
+                        .Add(new Button(() => _online.Remove(guest)) { text = "Remove", name = "remove-" + (player + 1) }, "quiet-button").AddToClassList("danger");
+                    continue;
+                }
                 var seat = _seats.Add(new Button(() =>
                 {
                     _setup.SelectPlayer(player);
@@ -351,9 +421,53 @@ namespace Commander.Table3D
                 text.Add(new Label(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player) + (_setup.HasDeck(player) ? "" : ", practice deck")), "menu-seat-name");
                 text.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");
             }
-            _startButton.SetEnabled(_setup.CanStart && !_isStarting);
-            var rules = _setup.Match.Describe();
-            _hint.text = _setup.Hint + (rules.Count == 0 ? "" : $" Match: {string.Join(", ", rules)}.");
+        }
+
+        /// <summary>A seat that cannot be selected.</summary>
+        private VisualElement AddOtherSeat(int player, string playerName, string deckName)
+        {
+            var seat = _seats.Add(new VisualElement { name = "seat-" + (player + 1) }, "menu-seat");
+            seat.AddToClassList("menu-seat--guest");
+            seat.Add(new Label(playerName == "You" ? "Y" : GameSetup.GetInitials(playerName)), "player-picture").AddToClassList("player-color-" + player);
+            var text = seat.Add(new VisualElement(), "seat-text");
+            text.Add(new Label(playerName), "menu-seat-name");
+            text.Add(new Label(deckName), "menu-seat-deck");
+            return seat;
+        }
+
+        // ---------------------------------------------------------------- Playing with friends
+
+        /// <summary>Something about the others.</summary>
+        public void Tell(string notice) => _notice.text = notice;
+
+        private void ShowOnline()
+        {
+            _onlineButton.style.display = _online.IsReady ? DisplayStyle.None : DisplayStyle.Flex;
+            _onlineBar.style.display = _online.IsReady ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!_online.IsReady)
+            {
+                _isSureToLeave = false;
+                _notice.text = "";
+                return;
+            }
+            _onlineStatus.text = _online.Status;
+            _code.style.display = _copyButton.style.display = _online.IsHost ? DisplayStyle.Flex : DisplayStyle.None;
+            _code.text = _online.Code ?? "";
+            _leaveButton.text = _isSureToLeave ? "Really?" : _online.IsHost ? "Stop Hosting" : "Leave Game";
+        }
+
+        /// <summary>It takes a second click when others are in the game.</summary>
+        private void Leave()
+        {
+            if (!_isSureToLeave && (_online.IsGameRunning || _setup.Guests.Count > 0))
+            {
+                _isSureToLeave = true;
+                ShowOnline();
+                return;
+            }
+            _isSureToLeave = false;
+            _online.Stop();
+            ShowSetup();
         }
     }
 }

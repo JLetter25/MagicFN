@@ -139,6 +139,13 @@ namespace Commander.Table3D
 
         public bool HasDeck(int player) => GetPick(player) != null;
 
+        /// <summary>The deck that was chosen for the player, or null.</summary>
+        public DeckList GetDeck(int player) => GetPick(player)?.Deck;
+
+        /// <summary>Stands for a player who has no picture. Players whose names only differ by their number stay apart.</summary>
+        public static string GetInitials(string name) =>
+            name.Length > 1 && char.IsDigit(name[name.Length - 1]) ? name.Substring(0, 1) + name[name.Length - 1] : name.Substring(0, 1);
+
         /// <summary>The name of the player's deck, or null if a person has not chosen one.</summary>
         public string GetDeckName(int player) => GetPick(player)?.Deck.Name ?? (IsBot(player) ? CreatePracticeDeck(player).Name : null);
 

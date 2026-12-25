@@ -10,8 +10,8 @@ using UnityEngine.UIElements;
 namespace Commander.Table3D
 {
     /// <summary>
-    /// The game table for one person against bots, seen from straight above. It shows the rules engine's state with the
-    /// card prefab, and submits its legal actions. The main menu comes first.
+    /// The game table for one person, against bots or friends on other computers, seen from straight above. It shows the
+    /// state of the game with the card prefab, and submits its legal actions. The main menu comes first.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     [AddComponentMenu("Commander/Game Table")]
@@ -73,6 +73,7 @@ namespace Commander.Table3D
             _cardObjects = new CardObjects(cardPrefab, transform);
             _playMat = new PlayMat(transform, playMatPicture);
             LoadSettings();
+            LoadOnline();
             BuildInterface(GetComponent<UIDocument>().OpenScreen(StyleSheetResource));
             OpenMenu();
         }
@@ -80,6 +81,7 @@ namespace Commander.Table3D
         private void OnDisable()
         {
             _isAtTable = false;
+            UnloadOnline();
             UnloadSettings();
             _menu?.Dispose();
             _menu = null;
@@ -98,11 +100,12 @@ namespace Commander.Table3D
         private void Update()
         {
             ToggleSettingsWithEscape();
-            if (_game == null || !_isAtTable || _settings.IsOpen) return;
             var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
-            // Nothing new happens before you have seen the last thing. A game elsewhere still has to be listened to.
-            if (_game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;
-            if (_needsRefresh) Refresh();
+            TickOnline(seconds);
+            if (_game == null || !_isAtTable || _settings.IsOpen) return;
+            // Nothing new happens before you have seen the last thing. Online it can happen, but it is shown after that.
+            if (!IsOnlineGame && _game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;
+            if (_needsRefresh && !(IsOnlineGame && _motion.IsBusy)) Refresh();
             Animate(seconds);
             if (_view.Tick(Time.unscaledDeltaTime)) PlaceCamera();
             ShowTime();
@@ -117,7 +120,7 @@ namespace Commander.Table3D
         {
             _isAtTable = false;
             _columns.style.display = DisplayStyle.None;
-            _menu.Open(canContinue: _game != null && !_game.IsOver);
+            _menu.Open();
         }
 
         private void ShowTable()
@@ -128,13 +131,24 @@ namespace Commander.Table3D
             _columns.Focus(); // For the keys.
         }
 
-        /// <param name="seats">You and the bots.</param>
+        /// <param name="practiceCards">See <see cref="GameSetup.CreateSeats"/>.</param>
         /// <param name="note">Something to know about this game, or nothing.</param>
-        private void StartGame(IReadOnlyList<PlayerSeat> seats, string note)
+        private void StartGame(IReadOnlyDictionary<string, CardDefinition> practiceCards, string note)
         {
+            if (_online.IsOn)
+            {
+                if (!StartOnlineGame(practiceCards, note)) _menu.ShowSetup(); // Somebody has just come or gone.
+                return;
+            }
             var seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, 1000000);
-            _game = new TableGame(seed, seats, CreatePace(), new GameOptions { Rules = _setup.Match.CreateRules() });
-            _logTitle.text = $"Newest first. You are Player 1. Seed {seed}";
+            var game = new TableGame(seed, _setup.CreateSeats(practiceCards), CreatePace(), new GameOptions { Rules = _setup.Match.CreateRules() });
+            ShowGame(game, $"Newest first. You are Player 1. Seed {seed}", note);
+        }
+
+        private void ShowGame(Table game, string logTitle, string note)
+        {
+            _game = game;
+            _logTitle.text = logTitle;
             _selected = null;
             _lastPreviewed = null;
             _shownLife.Clear();

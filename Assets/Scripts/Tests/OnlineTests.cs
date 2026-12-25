@@ -530,5 +530,94 @@ namespace Commander.Tests
             Assert.That(TcpService.TryParse("10.0.0.5:4000", out host, out port) && host == "10.0.0.5" && port == 4000, Is.True);
             Assert.That(TcpService.TryParse("", out _, out _) || TcpService.TryParse("10.0.0.5:x", out _, out _) || TcpService.TryParse("a b", out _, out _), Is.False);
         }
+
+        // ---------------------------------------------------------------- As the screens see it
+
+        private static OnlinePlay CreatePlay(int? deck)
+        {
+            var setup = new GameSetup();
+            if (deck is int number)
+            {
+                var (own, cards) = CreateDeck(number);
+                setup.Choose(own, cards);
+            }
+            return new OnlinePlay(setup, "1.0", (d, _) => Task.FromResult(FindCards(d)));
+        }
+
+        private static void Pass(TestNetwork network, float seconds, params OnlinePlay[] plays)
+        {
+            for (var time = 0f; time < seconds; time += Frame)
+            {
+                network.Pass(Frame);
+                foreach (var play in plays) play.Tick(Frame, Frame);
+                Thread.Sleep(1); // Opening and joining finish in the background.
+            }
+        }
+
+        [Test]
+        public void HostingAndJoiningIsToldInWords()
+        {
+            var network = new TestNetwork();
+            using var host = CreatePlay(0);
+            using var guest = CreatePlay(1);
+            Assert.That(host.IsOn, Is.False);
+            host.Host(network, "Hannah");
+            Pass(network, 1, host);
+            Assert.That(host.IsReady && host.IsHost, Is.True);
+            Assert.That(host.Code, Is.EqualTo("TEST"));
+
+            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey(), 3);
+            Assert.That(guest.IsReady, Is.False);
+            Pass(network, 2, host, guest);
+            Assert.That(guest.Status, Is.EqualTo("You have joined Hannah's game as Gus."));
+            Assert.That(guest.Hint, Is.EqualTo("Ready. Hannah starts the game."), "A deck that was chosen before is sent along.");
+            Assert.That(host.TakeNotice(), Is.EqualTo("Gus has joined."));
+
+            Assert.That(guest.StartGame(1, new Dictionary<string, CardDefinition>(), new TablePace()), Is.False);
+            Assert.That(host.StartGame(1, new Dictionary<string, CardDefinition>(), new TablePace()), Is.True);
+            Pass(network, 1, host, guest);
+            Assert.That(host.IsGameRunning && guest.IsGameRunning, Is.True);
+            Assert.That(guest.Table.GetView().Seats[0].Name, Is.EqualTo("Gus"));
+            Assert.That(host.StartGame(1, new Dictionary<string, CardDefinition>(), new TablePace()), Is.False, "A running game must not end by accident.");
+
+            host.Stop();
+            Pass(network, 1, host, guest);
+            Assert.That(guest.IsOn || host.IsOn, Is.False);
+            Assert.That(guest.Problem, Is.EqualTo("The host has closed the game."));
+        }
+
+        [Test]
+        public void AFailedAttemptSaysWhy()
+        {
+            var network = new TestNetwork { IsDown = true };
+            using var guest = CreatePlay(null);
+            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey(), 3);
+            Pass(network, 1, guest);
+            Assert.That(guest.IsOn, Is.False);
+            Assert.That(guest.Problem, Is.EqualTo("Nobody is there."));
+        }
+
+        [Test]
+        public void AfterHostingYouPlayAloneAgain()
+        {
+            var network = new TestNetwork();
+            var setup = new GameSetup();
+            using var host = new OnlinePlay(setup, "1.0", (d, _) => Task.FromResult(FindCards(d)));
+            using var guest = CreatePlay(1);
+            host.Host(network, "Hannah");
+            Pass(network, 1, host);
+            guest.Join(network, "TEST", "Gus", GuestSession.CreateKey(), 3);
+            Pass(network, 1, host, guest);
+            Assert.That(setup.Guests.Count, Is.EqualTo(1));
+            host.Stop();
+            Assert.That(setup.Guests, Is.Empty);
+            Assert.That(setup.NameOf(0), Is.EqualTo("Player 1"));
+        }
+
+        [TestCase("Bot 2", "B2")]
+        [TestCase("Anna", "A")]
+        [TestCase("X", "X")]
+        [TestCase("7", "7")]
+        public void InitialsTellBotsApart(string name, string expected) => Assert.That(GameSetup.GetInitials(name), Is.EqualTo(expected));
     }
 }

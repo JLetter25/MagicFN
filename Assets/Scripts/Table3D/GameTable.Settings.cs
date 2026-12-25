@@ -1,3 +1,4 @@
+using System.Collections;
 using Commander.Client;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -14,6 +15,10 @@ namespace Commander.Table3D
         /// <summary>From here on the time is shown in red.</summary>
         private const float ShortTime = 15;
 
+        /// <summary>For how long, in seconds, the game waits until the window has its new size.</summary>
+        private const float ResizeTime = 2;
+
+        private Coroutine _centering;
         private LocalSettings _local;
         private GameAudio _audio;
         private SettingsPanel _settings;
@@ -82,10 +87,28 @@ namespace Commander.Table3D
 
         private void ApplyDisplay()
         {
+            if (Application.isEditor) return; // The editor decides the size.
             // Of the monitor that the game is on, which need not be the main one.
             var monitor = Screen.mainWindowDisplayInfo;
             var (width, height) = _local.FindSize(monitor.width, monitor.height);
             Screen.SetResolution(width, height, _local.IsFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+            if (_centering != null) StopCoroutine(_centering);
+            _centering = _local.IsFullscreen ? null : StartCoroutine(CenterWindow(width, height));
+        }
+
+        /// <summary>A window grows from where it is, and its edges could leave the screen, with the button that closes it.</summary>
+        private IEnumerator CenterWindow(int width, int height)
+        {
+            // The size changes at the end of the frame, or later when the game leaves the full screen.
+            var until = Time.unscaledTime + ResizeTime;
+            do yield return null;
+            while (Time.unscaledTime < until && (Screen.fullScreen || Screen.width != width || Screen.height != height));
+            yield return null;
+            _centering = null;
+            if (Screen.fullScreen) yield break;
+            var monitor = Screen.mainWindowDisplayInfo;
+            var free = monitor.workArea;
+            yield return Screen.MoveMainWindowTo(monitor, new Vector2Int(free.x + Mathf.Max(0, (free.width - width) / 2), free.y + Mathf.Max(0, (free.height - height) / 2)));
         }
 
         private TablePace CreatePace() => _pace = new TablePace

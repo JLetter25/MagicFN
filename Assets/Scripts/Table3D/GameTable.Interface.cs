@@ -318,8 +318,8 @@ namespace Commander.Table3D
             // A card on its way has no place yet.
             var isPlaced = place.Card != null;
             var isSmall = isAcross ? place.Scale < LargeText : isOnBattlefield && isPlaced && place.Scale < SmallText;
-            var notes = pick ?? string.Join(", ", isAcross ? card.Notes.Except(MinorNotes) : card.Notes);
-            var isAttacking = notes.StartsWith(AttackNote, StringComparison.Ordinal);
+            var isAttacking = (pick ?? card.Notes.FirstOrDefault())?.StartsWith(AttackNote, StringComparison.Ordinal) == true;
+            var notes = pick ?? string.Join(", ", isAcross || isAttacking ? card.Notes.Except(MinorNotes) : card.Notes);
             ShowTag(label.Notes, isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth)) ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.

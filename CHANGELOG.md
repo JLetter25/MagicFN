@@ -36,6 +36,7 @@ Changes are first listed under Unreleased. To make a version:
 - **Tokens have pictures:** those of the printed token with the same name, colors, power and toughness.
 - **Saved decks can be removed** from the list in the menu.
 - With many cards in your hand they get smaller instead of covering each other's costs. The card you point at is as large as before.
+- A window is put in the middle of the screen when its size changes, so that none of its edges are out of reach.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 - **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question
   is shown there too. Before, it was only a line in the side panel, and nobody could see the card.

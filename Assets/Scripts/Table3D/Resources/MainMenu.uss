@@ -257,7 +257,7 @@
 .menu-hint {
     flex-shrink: 0;
     margin: 10px 0 0 4px;
-    padding-right: 560px;
+    padding-right: 640px;
 }
 
 .menu-credit {

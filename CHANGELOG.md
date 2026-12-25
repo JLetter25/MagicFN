@@ -68,7 +68,6 @@ Changes are first listed under Unreleased. To make a version:
 - **Preventing damage works as the official rules say:** the next damage (Healing Salve), half of it (Gisela), all but 1 (Temple
   Altisaur), the next time a source of your choice deals damage (Circle of Protection), and what else happens then (Nine Lives).
   Damage that can't be prevented (Skullcrack) now also goes through protection and shield counters.
-- More abilities that trigger because something is so, such as "when you control seven or more Thrulls".
 - Phyrexian Unlife and Everlasting Torment. With the changes to damage, 22 more cards work fully.
 - "Create X tokens, where X is that spell's mana value" and "that creature's power" now looks at that card. It created nothing before.
 

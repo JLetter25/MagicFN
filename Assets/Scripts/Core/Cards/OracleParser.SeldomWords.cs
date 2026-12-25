@@ -18,6 +18,12 @@ namespace Commander.Core.Cards
     {
         // ---------------------------------------------------------------- The same in other words
 
+        private static string RewordSeldom(string line)
+        {
+            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases)) line = from.Replace(line, to);
+            return line;
+        }
+
         private static readonly (Regex From, string To)[] SeldomRewords = new[]
         {
             (@"\bfrom among the milled cards\b", "from among them"),

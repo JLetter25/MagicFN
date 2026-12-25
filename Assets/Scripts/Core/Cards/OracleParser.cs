@@ -189,7 +189,18 @@ namespace Commander.Core.Cards
         public static CardBehavior Parse(string name, string manaCost, string typeLine, string oracleText)
         {
             if (oracleText?.Contains("Gift a") == true && ParseWithGift(name, manaCost, typeLine, oracleText) is CardBehavior gift) return gift;
-            var parser = new OracleParser(name, manaCost ?? "", typeLine);
+            var behavior = Read(name, manaCost ?? "", typeLine, oracleText, null, out var missed);
+            if (missed.Count == 0) return behavior;
+            // Only the lines that nothing else explains are read once more with the wordings of seldom played cards, so those can never
+            // change what the lines of other cards mean.
+            var again = Read(name, manaCost ?? "", typeLine, oracleText, missed, out var stillMissed);
+            return stillMissed.Count < missed.Count ? again : behavior;
+        }
+
+        private static CardBehavior Read(string name, string manaCost, string typeLine, string oracleText, HashSet<string> seldomLines, out HashSet<string> missed)
+        {
+            var parser = new OracleParser(name, manaCost, typeLine) { _seldomLines = seldomLines };
+            missed = parser._missedLines;
             parser.AddBasicLandTypes();
             if (typeLine.Contains("Siege"))
             {
@@ -209,7 +220,12 @@ namespace Commander.Core.Cards
         /// <summary>Abilities in quotation marks, as in "Creatures you control have '{T}: Add {G}.'"</summary>
         private static CardBehavior ParseQuoted(string text)
         {
-            var parser = new OracleParser("", "", "Creature");
+            return ParseQuoted(text, null) ?? ParseQuoted(text, new HashSet<string> { text });
+        }
+
+        private static CardBehavior ParseQuoted(string text, HashSet<string> seldomLines)
+        {
+            var parser = new OracleParser("", "", "Creature") { _seldomLines = seldomLines };
             parser.ParseLine(text);
             WriteNames(parser._behavior, "this permanent");
             return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
@@ -222,10 +238,18 @@ namespace Commander.Core.Cards
             var lines = new List<string>();
             foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
             {
-                if ((line.StartsWith("•", StringComparison.Ordinal) || DieRow.IsMatch(line) || line.StartsWith("+ {", StringComparison.Ordinal) || line.StartsWith("{P}", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                var last = lines.Count > 0 ? lines[lines.Count - 1] : null;
+                if (last != null && (line.StartsWith("•", StringComparison.Ordinal) || IsDieRow(line, last) || line.StartsWith("+ {", StringComparison.Ordinal) || line.StartsWith("{P}", StringComparison.Ordinal))) lines[lines.Count - 1] += "\n" + line;
                 else if (line.Length > 0) lines.Add(line);
             }
             return lines;
+        }
+
+        /// <summary>"15+ | ..." is only a row of a table after another row. By itself it is what a Spacecraft gets with that many counters.</summary>
+        private static bool IsDieRow(string line, string before)
+        {
+            var row = DieRow.Match(line);
+            return row.Success && (!row.Groups["more"].Success || DieRow.IsMatch(before.Substring(before.LastIndexOf('\n') + 1)) && before.Contains("\n"));
         }
 
         private CardBehavior Finish()
@@ -272,7 +296,25 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>Lines that the first reading did not understand, and those that are now read with the wordings of seldom played cards.</summary>
+        private readonly HashSet<string> _missedLines = new HashSet<string>();
+        private HashSet<string> _seldomLines;
+
+        /// <summary>The line that is read now is one of them. See the files OracleParser.Seldom*.cs.</summary>
+        private bool _isSeldom;
+
+        /// <summary>For a part of the line that is read as a card of its own.</summary>
+        private HashSet<string> SeldomLikeThis(string line) => _isSeldom ? new HashSet<string> { line } : null;
+
         private void ParseLine(string original)
+        {
+            _isSeldom = _seldomLines?.Contains(original) == true;
+            var missing = _behavior.UnimplementedLines.Count;
+            ReadLine(original);
+            if (_behavior.UnimplementedLines.Count > missing) _missedLines.Add(original);
+        }
+
+        private void ReadLine(string original)
         {
             var line = Normalize(original);
             if (line.Length == 0) return; // Nothing but reminder text.
@@ -294,7 +336,7 @@ namespace Commander.Core.Cards
                 return;
             }
             _scope = new Scope();
-            if (Reinforces.IsMatch(line) && TrySharedLine(line) || (SeldomKeyword.IsMatch(line) && TrySeldomLine(line)))
+            if (Reinforces.IsMatch(line) && TrySharedLine(line) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)))
             {
                 _behavior.ImplementedLines.Add(original);
                 return;
@@ -334,7 +376,8 @@ namespace Commander.Core.Cards
             // Writers put the comma of a list inside the quotation marks.
             line = Regex.Replace(line, ",\"(?= )", ".\",");
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
-            return RewordCraftAndMeld(Reword(AbilityWord.Replace(line, "")));
+            line = Reword(AbilityWord.Replace(line, ""));
+            return RewordCraftAndMeld(_isSeldom ? RewordSeldom(line) : line);
         }
 
         /// <summary>"Rosie Cotton" of Rosie Cotton of South Lane: as many words of the name as the text uses.</summary>
@@ -356,7 +399,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TrySeldomLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
+            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || (_isSeldom && TrySeldomLine(line)) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);

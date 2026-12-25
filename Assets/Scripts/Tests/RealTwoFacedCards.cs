@@ -10,6 +10,14 @@ namespace Commander.Tests
         private static readonly Dictionary<string, CardDefinition> ByName = new[]
         {
             TestCards.TwoFaced("transform",
+                Card("Aang, at the Crossroads", "{2}{G}{W}{U}", "Legendary Creature — Human Avatar Ally",
+                    "Flying\nWhen Aang enters, look at the top five cards of your library. You may put a creature card with mana value 4 or less from among them " +
+                    "onto the battlefield. Put the rest on the bottom of your library in a random order.\nWhen another creature you control leaves the " +
+                    "battlefield, transform Aang at the beginning of the next upkeep.", "3", "3"),
+                Card("Aang, Destined Savior", "", "Legendary Creature — Avatar Ally",
+                    "Flying\nLand creatures you control have vigilance.\nAt the beginning of combat on your turn, earthbend 2. (Target land you control becomes a " +
+                    "0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)", "4", "4")),
+            TestCards.TwoFaced("transform",
                 Card("Aclazotz, Deepest Betrayal", "{3}{B}{B}", "Legendary Creature — Bat God",
                     "Flying, lifelink\nWhenever Aclazotz attacks, each opponent discards a card. For each opponent who can't, you draw a card.\nWhenever an " +
                     "opponent discards a land card, create a 1/1 black Bat creature token with flying.\nWhen Aclazotz dies, return it to the battlefield tapped " +
@@ -30,6 +38,12 @@ namespace Commander.Tests
                     "Wretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as " +
                     "long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, " +
                     "indestructible, lifelink, menace, protection, reach, trample, and vigilance.", "*", "*")),
+            TestCards.TwoFaced("transform",
+                Card("Archangel Avacyn", "{3}{W}{W}", "Legendary Creature — Angel",
+                    "Flash\nFlying, vigilance\nWhen Archangel Avacyn enters, creatures you control gain indestructible until end of turn.\nWhen a non-Angel " +
+                    "creature you control dies, transform Archangel Avacyn at the beginning of the next upkeep.", "4", "4"),
+                Card("Avacyn, the Purifier", "", "Legendary Creature — Angel",
+                    "Flying\nWhen this creature transforms into Avacyn, the Purifier, it deals 3 damage to each other creature and each opponent.", "6", "5")),
             TestCards.TwoFaced("transform",
                 Card("Arlinn Kord", "{2}{R}{G}", "Legendary Planeswalker — Arlinn",
                     "+1: Until end of turn, up to one target creature gets +2/+2 and gains vigilance and haste.\n0: Create a 2/2 green Wolf creature token. " +

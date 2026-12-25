@@ -787,5 +787,22 @@ namespace Commander.Tests
         [TestCase(" localhost ", true)]
         [TestCase("JKBT6M", false)]
         public void AnAddressIsNotACode(string code, bool isAddress) => Assert.That(TcpService.IsAddress(code), Is.EqualTo(isAddress));
+
+        [Test]
+        public void TheCompanionOfAGuestReachesTheHost()
+        {
+            var deck = CreateDeck(1).Deck;
+            Assert.That(Send(deck).Companion, Is.Null);
+            deck.Companion = new CardEntry { Name = "Lurrus of the Dream-Den", Quantity = 1, SetCode = "iko", CollectorNumber = "226" };
+            var arrived = Send(deck);
+            Assert.That((arrived.Companion.LookupKey, arrived.TotalCards), Is.EqualTo((deck.Companion.LookupKey, deck.TotalCards)));
+
+            DeckList Send(DeckList sent)
+            {
+                var writer = new MessageWriter(GuestMessage.Hello);
+                Visitors.WriteDeck(writer, sent);
+                return Visitors.ReadDeck(new MessageReader(writer.ToMessage()));
+            }
+        }
     }
 }

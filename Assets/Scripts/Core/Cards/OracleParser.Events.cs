@@ -51,7 +51,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^~ (?:enter|attack|die)$", Options)) return ParseEvent(text + "s");
             var simpler = Regex.Replace(Regex.Replace(text, "(?:another )one of your opponents", "another opponent", Options), "one of your opponents", "an opponent", Options);
             if (simpler != text) return ParseEvent(simpler);
-            return ParsePlainEvent(text) ?? ParseFaceUpEvent(text) ?? ParseDesignationEvent(text) ?? ParseEventSuffix(text) ?? ParseSpellSuffix(text) ?? ParseAttackEvent(text) ?? ParseCardEvent(text) ?? ParseOtherEvent(text) ?? ParseEitherEvent(text) ?? ParseMoreEvents(text);
+            return ParsePlainEvent(text) ?? ParseBroadEvent(text) ?? ParseFaceUpEvent(text) ?? ParseDesignationEvent(text) ?? ParseEventSuffix(text) ?? ParseSpellSuffix(text) ?? ParseAttackEvent(text) ?? ParseCardEvent(text) ?? ParseOtherEvent(text) ?? ParseEitherEvent(text) ?? ParseMoreEvents(text);
         }
 
         private void ForgetEvent() => _scope = new Scope();
@@ -243,6 +243,8 @@ namespace Commander.Core.Cards
         private Func<PlayerState, EffectContext, bool> ParsePlayerLimit(string text)
         {
             text = text.Trim();
+            var poisoned = Regex.Match(text, "^(?:who has|with) (?<n>[a-z]+) or more poison counters$", Options);
+            if (poisoned.Success && ParseWord(poisoned.Groups["n"].Value.ToLowerInvariant()) is var poison && poison > 0) return (p, _) => p.PoisonCounters >= poison;
             if (Regex.IsMatch(text, "^who lost life this turn$", Options)) return (p, c) => c.State.History.Any(e => e.Type == TriggerType.LoseLife && e.PlayerId == p.PlayerId);
             var match = Regex.Match(text, "^who controls (?:more (?<more>.+) than you|(?<n>[a-z]+) or more (?<what>.+)|(?<no>no) (?<what>.+)|an? (?<what>.+))$", Options);
             if (!match.Success) match = Regex.Match(text, "^who (?<no>doesn't control) (?:an? |any )(?<what>.+)$", Options);

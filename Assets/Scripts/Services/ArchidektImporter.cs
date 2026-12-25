@@ -41,6 +41,7 @@ namespace Commander.Services
         /// sideboards. Other categories are not matched by name: many owners have a "Tokens" category for
         /// real cards that make tokens.
         /// </summary>
+        private const string CompanionReason = "Companion";
         private static readonly string[] AlwaysExcludedCategories = { "Maybeboard", SideboardCategory };
 
         private static readonly string[] NonDeckTypes =
@@ -254,7 +255,9 @@ namespace Commander.Services
 
                 var reason = GetExclusionReason((JObject)item, entry, excludedCategories);
                 if (reason != null) deck.Excluded.Add(new ExcludedCard(entry, reason));
-                else if (entry.Categories.Any(premierCategories.Contains)) deck.Commanders.Add(entry);
+                if (reason == CompanionReason) deck.Companion = deck.Companion ?? new CardEntry { Name = entry.Name, SetCode = entry.SetCode, CollectorNumber = entry.CollectorNumber, OracleId = entry.OracleId };
+                if (reason != null) continue;
+                if (entry.Categories.Any(premierCategories.Contains)) deck.Commanders.Add(entry);
                 else deck.Mainboard.Add(entry);
             }
 
@@ -310,7 +313,7 @@ namespace Commander.Services
         private static string GetExclusionReason(JObject item, CardEntry entry, HashSet<string> excludedCategories)
         {
             // A companion starts outside the game, though Archidekt may count it towards the deck size.
-            if (IsFlag(item["companion"], true)) return "Companion";
+            if (IsFlag(item["companion"], true)) return CompanionReason;
 
             // Only the primary category decides, which is how Archidekt itself counts deck size.
             var primary = entry.Categories.FirstOrDefault();

@@ -73,6 +73,7 @@ namespace Commander.Core.Engine
                 foreach (var card in seats[i].Commanders) CreateCard(i, card, ZoneType.Command, isCommander: true);
                 foreach (var card in seats[i].Library) CreateCard(i, card, ZoneType.Library);
                 State.GetPlayer(i).CommanderColorIdentity = seats[i].Commanders.SelectMany(c => c.ColorIdentity).Distinct().ToList();
+                if (seats[i].Companion is CardDefinition companion) AddCompanion(i, companion, seats[i]);
             }
         }
 

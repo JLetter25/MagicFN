@@ -22,6 +22,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "you may reveal an Island or Swamp card from your hand. If you don't, it enters tapped."</summary>
         public CardFilter RevealToEnterUntapped { get; internal set; }
+
+        /// <summary>For "you may behold a Jace": one on the battlefield counts as well.</summary>
+        internal bool IsBeheld { get; set; }
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
 
@@ -149,6 +152,12 @@ namespace Commander.Core.Cards
         /// <summary>For sneak: the spell can be cast then, even if it is no instant.</summary>
         internal bool IsAnyTime { get; set; }
 
+        /// <summary>For "as though it had flash if it targets a commander": what each target has to be.</summary>
+        internal Effects.CardFilter OnlyTargets { get; set; }
+
+        /// <summary>For "as though it had flash if X is 3 or less".</summary>
+        internal int? MaximumX { get; set; }
+
         /// <summary>Taken off the generic mana.</summary>
         internal Amount CostsLess { get; set; }
 
@@ -231,6 +240,9 @@ namespace Commander.Core.Cards
         /// <summary>For disturb and "more than meets the eye": how the back of the card is cast. Without it only the front can be.</summary>
         internal CastingOption BackOption { get; set; }
 
+        /// <summary>For companion: what the card asks of the deck that it starts next to.</summary>
+        internal CompanionRule Companion { get; set; }
+
         /// <summary>For "as an additional cost, ... or ...": every way to cast it is in <see cref="CastingOptions"/>.</summary>
         public bool NeedsOption { get; internal set; }
 
@@ -248,6 +260,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For "This spell costs {2} less to cast if it targets a legendary creature."</summary>
         internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
+
+        /// <summary>For "This spell costs {U} less to cast if ...".</summary>
+        internal (ManaCost Less, Condition If)? ColoredCostsLess { get; set; }
+
+        /// <summary>For "If X is 5 or more, this spell can't be countered and the damage can't be prevented."</summary>
+        internal int? IsSureFromX { get; set; }
 
         /// <summary>For a power or toughness of "*". These work in every zone.</summary>
         public Amount Power { get; internal set; }

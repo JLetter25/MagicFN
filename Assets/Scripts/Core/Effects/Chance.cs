@@ -91,7 +91,7 @@ namespace Commander.Core.Effects
             context.DieResults = Enumerable.Range(0, System.Math.Min(100, System.Math.Max(0, _count.Evaluate(context)))).Select(_ => context.State.Random.Next(_sides) + 1).ToList();
             if (context.DieResults.Count == 0) return;
             context.Game.Write($"{context.Controller.Name} rolls {string.Join(", ", context.DieResults)} on a die with {_sides} sides.");
-            context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = context.ControllerId, Amount = context.DieResults.Sum() });
+            context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = context.ControllerId, Amount = context.DieResults.Sum(), Dice = (context.DieResults, _sides) });
         }
     }
 

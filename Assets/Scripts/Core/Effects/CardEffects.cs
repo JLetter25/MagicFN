@@ -433,11 +433,15 @@ namespace Commander.Core.Effects
             _duration = duration;
         }
 
-        protected override void Apply(EffectContext context) =>
-            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification(), _duration, context.ControllerId)
-            {
-                NewControllerId = context.ControllerId
-            });
+        /// <summary>Who gains control.</summary>
+        internal PlayerSet Who { get; set; } = PlayerSet.You;
+
+        protected override void Apply(EffectContext context)
+        {
+            var player = Who.Find(context).FirstOrDefault();
+            if (player == null) return;
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification(), _duration, context.ControllerId) { NewControllerId = player.PlayerId });
+        }
     }
 
     /// <summary>Sacrifices certain permanents, or lets players choose what to sacrifice.</summary>

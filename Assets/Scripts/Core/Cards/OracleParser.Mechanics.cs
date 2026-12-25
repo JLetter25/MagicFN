@@ -31,6 +31,7 @@ namespace Commander.Core.Cards
                 });
             }
             if (_isSpell) return null;
+            if (TryLevelerLine(original) is bool isLeveler) return isLeveler;
             var match = OnlyWith.Match(original);
             if (match.Groups["n"].Success)
             {
@@ -40,8 +41,14 @@ namespace Commander.Core.Cards
             }
             // The lines below a station symbol belong to it, until the next one.
             if (!match.Success && _chargesNeeded == null) return null;
-            var condition = match.Groups["on"].Success ? Harnessed : match.Groups["max"].Success ? new Condition("you have max speed", c => c.Controller.Speed >= Designations.MaximumSpeed) : HasCharges(_chargesNeeded.Value);
-            var line = Normalize(match.Success ? match.Groups["text"].Value : original);
+            return TryLineWhile(match.Groups["on"].Success ? Harnessed : match.Groups["max"].Success ? new Condition("you have max speed", c => c.Controller.Speed >= Designations.MaximumSpeed) : HasCharges(_chargesNeeded.Value),
+                match.Success ? match.Groups["text"].Value : original, original);
+        }
+
+        /// <summary>A line whose abilities only count while the condition is met.</summary>
+        private bool TryLineWhile(Condition condition, string text, string original)
+        {
+            var line = Normalize(text);
             if (ParseKeywords(line) is string[] keywords)
             {
                 _behavior.Statics.Add(new StaticAbility(original) { AppliesTo = TriggerSubject.Source, Change = new Modification { Keywords = keywords }, Condition = condition });
@@ -105,6 +112,7 @@ namespace Commander.Core.Cards
 
         private bool TryMechanicKeyword(string text)
         {
+            if (TryLevelUp(text) || TryCipher(text)) return true;
             if (Keyword.Is(text, "Soulbond") && !_isSpell)
             {
                 AddSoulbond();

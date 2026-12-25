@@ -17,17 +17,23 @@ namespace Commander.Core.Models
         public List<CardEntry> Commanders { get; } = new List<CardEntry>();
         public List<CardEntry> Mainboard { get; } = new List<CardEntry>();
 
+        /// <summary>
+        /// A card with companion that starts outside the game, or null. It is not one of the 100 cards, so it is among the
+        /// <see cref="Excluded"/> as well.
+        /// </summary>
+        public CardEntry Companion { get; set; }
+
         /// <summary>Cards on the deck page that are not part of the deck, such as the maybeboard.</summary>
         public List<ExcludedCard> Excluded { get; } = new List<ExcludedCard>();
 
         /// <summary>Problems found while importing that did not stop the import.</summary>
         public List<string> ImportWarnings { get; } = new List<string>();
 
-        /// <summary>Commanders first, then the mainboard.</summary>
-        public IEnumerable<CardEntry> AllEntries => Commanders.Concat(Mainboard);
+        /// <summary>Commanders first, then the mainboard, and the companion last.</summary>
+        public IEnumerable<CardEntry> AllEntries => Commanders.Concat(Mainboard).Concat(Companion == null ? Enumerable.Empty<CardEntry>() : new[] { Companion });
 
-        /// <summary>Number of cards including commanders, counting every copy.</summary>
-        public int TotalCards => AllEntries.Sum(entry => entry.Quantity);
+        /// <summary>Number of cards including commanders, counting every copy, but without the companion.</summary>
+        public int TotalCards => Commanders.Concat(Mainboard).Sum(entry => entry.Quantity);
     }
 
     /// <summary>One line of a deck list: a number of copies of one printing.</summary>

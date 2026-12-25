@@ -61,7 +61,7 @@ namespace Commander.Core.Engine
                 Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
                 // Miracle. Everybody sees which card it is once it can be cast this way.
                 if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;
-                foreach (var miracle in card.Face.Behavior.Triggers.Where(t => t.Zone == ZoneType.Hand))
+                foreach (var miracle in card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).ToList())
                 {
                     AddTrigger(miracle, card, new TriggerEvent(TriggerType.DrawsCard) { Card = card, PlayerId = player.PlayerId, Amount = 1 });
                 }
@@ -166,6 +166,7 @@ namespace Commander.Core.Engine
         private void ChangeLife(PlayerState player, int change)
         {
             if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
+            if (change > 0 && State.FindRules(RuleType.LosesInsteadOfGaining, player).Any()) change = -change;
             if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change < 0 && State.FindRules(RuleType.CannotLoseLife, player).Any()) return;
             if (change > 0) change = ReplaceAmount(ReplacementType.GainLife, player.PlayerId, null, change);
@@ -235,8 +236,11 @@ namespace Commander.Core.Engine
             return amount;
         }
 
+        /// <summary>"If X is 5 or more, this spell can't be countered and the damage can't be prevented."</summary>
+        private bool IsSure(StackItem item) => item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId).Face.Behavior.IsSureFromX is int least && item.X >= least;
+
         /// <summary>615.12</summary>
-        private bool CannotBePrevented(CardInstance source, bool isCombatDamage) => State.FindRules(RuleType.DamageCannotBePrevented).Any(r =>
+        private bool CannotBePrevented(CardInstance source, bool isCombatDamage) => (_resolving != null && _resolving.SourceCardId == source.InstanceId && IsSure(_resolving)) || State.FindRules(RuleType.DamageCannotBePrevented).Any(r =>
             (!r.Ability.Rule.OnlyCombat || isCombatDamage) && r.IsAbout(State.GetPlayer(source.ControllerId)) && r.Fits(r.Ability.Rule.Cards, source));
 
         private int ApplyTo(int damage, ActiveStatic active)
@@ -374,7 +378,7 @@ namespace Commander.Core.Engine
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
             foreach (var (card, keywords, dealtBySource) in sources)
             {
-                bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
+                bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword)) || GivesDamageKeyword(card, keyword);
                 var excess = new Dictionary<GameTarget, int>();
                 var dealt = dealtBySource.Where(h =>
                 {
@@ -426,11 +430,15 @@ namespace Commander.Core.Engine
             return limits.Count == 0 ? 0 : Math.Max(0, amount - limits.Min());
         }
 
+        /// <summary>"Instant and sorcery spells you control have lifelink."</summary>
+        private bool GivesDamageKeyword(CardInstance source, string keyword) => State.FindRules(RuleType.DamageHasKeyword).Any(r =>
+            r.Ability.Rule.Cards != null && r.Ability.Rule.Keyword == keyword && source.Zone == ZoneType.Stack && r.Fits(r.Ability.Rule.Cards, source));
+
         /// <returns>False when no damage is dealt.</returns>
         private bool TryDealDamage(CardInstance source, IReadOnlyList<string> keywords, GameTarget target, int amount, bool isCombatDamage)
         {
             bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword)) ||
-                State.FindRules(RuleType.DamageHasKeyword).Any(r => r.Ability.Rule.Keyword == keyword && (!r.Ability.Rule.OnlyToPlayers || (target.PlayerId is int id && RuleChange.IsAbout(r.Ability.Rule.Harmed, r.ControllerId, id))));
+                GivesDamageKeyword(source, keyword) || State.FindRules(RuleType.DamageHasKeyword).Any(r => r.Ability.Rule.Cards == null && r.Ability.Rule.Keyword == keyword && (!r.Ability.Rule.OnlyToPlayers || (target.PlayerId is int id && RuleChange.IsAbout(r.Ability.Rule.Harmed, r.ControllerId, id))));
             if (amount <= 0) return false;
             if (target.PlayerId is int playerId)
             {
@@ -446,7 +454,7 @@ namespace Commander.Core.Engine
 
                 var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
                 if (Has(Keyword.Infect)) poison += amount;
-                else ChangeLife(player, -(player.Life - amount < 1 && player.Life > 0 && State.FindRules(RuleType.DamageLeavesOneLife, player).Any() ? player.Life - 1 : amount));
+                else if (!State.FindRules(RuleType.DamageCostsNoLife, player).Any()) ChangeLife(player, -(player.Life - amount < 1 && player.Life > 0 && State.FindRules(RuleType.DamageLeavesOneLife, player).Any() ? player.Life - 1 : amount));
                 if (poison > 0) AddPoison(player, poison);
                 return true;
             }
@@ -474,8 +482,8 @@ namespace Commander.Core.Engine
 
         private void AddPoison(PlayerState player, int amount)
         {
-            amount = ChangePlayerCounters(player, amount, "poison");
-            if (amount <= 0) return;
+            amount = amount > 0 ? ChangePlayerCounters(player, amount, "poison") : Math.Max(amount, -player.PoisonCounters);
+            if (amount == 0) return;
             player.PoisonCounters += amount;
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
         }

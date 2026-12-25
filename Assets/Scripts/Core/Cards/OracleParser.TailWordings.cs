@@ -92,7 +92,7 @@ namespace Commander.Core.Cards
         private static readonly Regex TwiceX = new Regex(@"^(?<cards>.+?) gets? twice (?<size>[+-]X/[+-]X) until end of turn$", Options);
         private static readonly Regex TheyGrow = new Regex(@"^(?<who>target player|target opponent|that player) puts (?<n>an?|two|three|X) (?<type>[+-]1/[+-]1) counters? on each creature they control$", Options);
         private static readonly Regex BelowTheTop = new Regex(@"^put (?<cards>it|~|that card|target [^,.]+?) into its owner's library (?<place>second|third|fourth|fifth) from the top$", Options);
-        private static readonly Regex CopiesAgain = new Regex(@"^copy (?<what>target (?:activated or triggered ability|triggered ability|activated ability|(?:instant or sorcery |instant |sorcery )?spell)(?: you control)?) (?<n>twice|(?:X|two|three) times)$", Options);
+        private static readonly Regex CopiesAgain = new Regex(@"^copy (?<what>target (?:activated or triggered ability|triggered ability|activated ability|(?:instant or sorcery |instant |sorcery |permanent |creature )?spell)(?: you control)?) (?<n>twice|(?:X|two|three|four) times)$", Options);
         private static readonly Regex MoreBeginning = new Regex(@"^there is an additional beginning phase after this phase$", Options);
 
         private static readonly Regex LifeBecomes = new Regex(@"^(?<who>your|that player's|target player's|target opponent's|each player's|each opponent's) life total becomes (?<n>.+)$", Options);

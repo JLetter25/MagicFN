@@ -25,6 +25,9 @@ namespace Commander.Core.State
         public const string Time = "time";
         public const string Charge = "charge";
 
+        /// <summary>For cards that level up.</summary>
+        public const string Level = "level";
+
         // For players.
         public const string Energy = "energy";
         public const string Experience = "experience";
@@ -123,6 +126,9 @@ namespace Commander.Core.State
 
         /// <summary>An emblem only has abilities. It stays in the command zone for the rest of the game.</summary>
         public bool IsEmblem { get; internal set; }
+
+        /// <summary>For the companion of a deck. It lies in the command zone until its player puts it into their hand.</summary>
+        public bool IsCompanion { get; internal set; }
         internal GameState Game => _state;
 
         // Everything that can change what permanents look like tells the game about it.
@@ -262,6 +268,9 @@ namespace Commander.Core.State
         /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
         internal IReadOnlyList<ManaType> ManaSpent { get; set; }
         internal int TreasureMana { get; set; }
+
+        /// <summary>How many creatures were tapped for its convoke.</summary>
+        internal int ConvokedBy { get; set; }
 
         /// <summary>The zone it was in before this one. Null for a new token.</summary>
         internal ZoneType? CameFrom { get; set; }
@@ -507,6 +516,7 @@ namespace Commander.Core.State
             CastFrom = null;
             ManaSpent = null;
             TreasureMana = 0;
+            ConvokedBy = 0;
             SkipsNextUntap = false;
             IsNewThisTurn = false;
             PreparedCopyId = null;

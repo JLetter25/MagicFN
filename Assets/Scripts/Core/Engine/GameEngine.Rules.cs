@@ -82,7 +82,7 @@ namespace Commander.Core.Engine
             return Cast(player, card, FindWaysToCast(player, card, permission, spells), null, outcome);
         }
 
-        bool IGameEffects.CanPlayLand(int playerId, int cardId) => State.TryGetCard(cardId, out var card) && card.GetFace(0).IsLand &&
+        bool IGameEffects.CanPlayLand(int playerId, int cardId) => State.TryGetCard(cardId, out var card) && card.GetFace(0).IsLand && !State.FindRules(RuleType.CannotPlayLands, State.GetPlayer(playerId)).Any() &&
             State.ActivePlayerId == playerId && State.GetPlayer(playerId).LandPlaysRemaining > 0;
 
         IEnumerable<ChoiceRequest> IGameEffects.PlayLand(int playerId, int cardId)

@@ -27,6 +27,7 @@ namespace Commander.Core.Engine
             {
                 if (option.Help == Keyword.Delve) MoveCard(card, ZoneType.Exile, text: $"{player.Name} exiles {card.Name}.");
                 else SetTapped(card, true);
+                if (option.Help == Keyword.Convoke) _convoked++;
                 foreach (var unit in ManaPlanner.GetMana(State, player, card, option)) player.ManaPool.Add(unit);
                 yield break;
             }
@@ -154,6 +155,7 @@ namespace Commander.Core.Engine
             item.ManaSpent = item.Payment.Select(u => u.Type).ToList();
             // Known at once, for "When you cast ~, ... where X is the amount of mana spent to cast it" and for what it is worth as it enters.
             card.ManaSpent = item.ManaSpent;
+            card.ConvokedBy = item.ConvokedBy = _convoked;
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
             item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
@@ -221,6 +223,7 @@ namespace Commander.Core.Engine
                 if (ability.IsOncePerTurn) ActionRules.UseUp(card, ability);
                 PayCosts(announcement);
                 foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
+                if (ability.IsCompanionMove) WriteLog($"{player.Name} puts their companion {card.Name} into their hand.");
                 // Nobody else may learn which card was foretold.
                 if (!ability.IsByRules) WriteLog(card.IsHidden ? $"{player.Name} exiles a card from their hand face down." : $"{player.Name} exiles {card.Name} from their hand to cast it later.");
                 yield break;
@@ -468,11 +471,17 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Payment
 
+        /// <summary>How many creatures were tapped for the convoke of the spell that is being paid for.</summary>
+        private int _convoked;
+
         /// <summary>Uses mana abilities for what the pool is missing, if the player wanted that.</summary>
-        private IEnumerable<ChoiceRequest> TapForCost(PlayerState player, Announcement announcement) =>
-            (announcement.FindTaps() ?? Array.Empty<(CardInstance, ManaOption)>()).OrderBy(t => t.Option.Help == null ? 0 : 1)
+        private IEnumerable<ChoiceRequest> TapForCost(PlayerState player, Announcement announcement)
+        {
+            _convoked = 0;
+            return (announcement.FindTaps() ?? Array.Empty<(CardInstance, ManaOption)>()).OrderBy(t => t.Option.Help == null ? 0 : 1)
                 // Mana that other cards add can make the last ones unnecessary.
                 .SelectMany(tap => announcement.FindPayment() != null ? Enumerable.Empty<ChoiceRequest>() : UseManaAbility(player, tap.Card, tap.Option));
+        }
 
         private static string VerbOf(CostKind kind)
         {

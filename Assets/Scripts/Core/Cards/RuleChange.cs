@@ -151,7 +151,22 @@ namespace Commander.Core.Cards
         IgnoresHexproof,
 
         /// <summary>"If a nontoken creature would enter and it wasn't cast, exile it instead."</summary>
-        ExilesUncast
+        ExilesUncast,
+
+        /// <summary>"If an opponent would gain life, that player loses that much life instead."</summary>
+        LosesInsteadOfGaining,
+
+        /// <summary>"Damage doesn't cause you to lose life."</summary>
+        DamageCostsNoLife,
+
+        /// <summary>"You can't play lands."</summary>
+        CannotPlayLands,
+
+        /// <summary>"Damage isn't removed from ~ during cleanup steps."</summary>
+        DamageStays,
+
+        /// <summary>"Enchanted creature can attack as though it had haste."</summary>
+        AttacksWithoutHaste
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -245,6 +260,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For AbilitiesCostLess: only equip abilities.</summary>
         internal bool OnlyEquip { get; set; }
+
+        /// <summary>For AbilitiesCostLess: only abilities of this kind, such as cycling.</summary>
+        internal System.Func<ActivatedAbility, bool> OnlyAbilities { get; set; }
 
         /// <summary>For PlayFromZone: "you may pay ... rather than pay the mana cost".</summary>
         internal ManaCost InsteadOfMana { get; set; }

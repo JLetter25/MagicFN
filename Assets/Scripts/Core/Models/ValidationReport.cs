@@ -20,7 +20,8 @@ namespace Commander.Core.Models
         Singleton,
         ColorIdentity,
         FormatLegality,
-        UnresolvedCard
+        UnresolvedCard,
+        Companion
     }
 
     public sealed class ValidationIssue

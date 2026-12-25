@@ -636,7 +636,7 @@ namespace Commander.Core.Cards
                 case "the attacking player":
                 case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
                 case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => p.PlayerId == c.Source.ChosenPlayerId)) : null;
-                default: return ParsePlayersWho(text);
+                default: return ParsePlayersWho(text) ?? ParseBroadPlayers(text);
             }
         }
 

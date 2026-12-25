@@ -337,7 +337,7 @@ namespace Commander.Core.Engine
                     }
                     foreach (var card in State.Battlefield)
                     {
-                        card.DamageMarked = 0;
+                        if (!State.FindRules(RuleType.DamageStays).Any(r => r.Fits(r.Ability.Rule.Cards, card))) card.DamageMarked = 0;
                         card.HasDeathtouchDamage = false;
                         card.RegenerationShields = 0;
                         card.IsExiledIfDying = false;

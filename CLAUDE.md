@@ -161,6 +161,8 @@ cards that need something of their own.
 | Half of what somebody has, "lesser" power or toughness, what triggers once more, behold, tokens that are Equipment or Vehicles | Done, in `NearWordsTests`. `OracleParser.NearWords.cs` and `OracleParser.NearSentences.cs` read them. |
 | Craft and meld | Done, in `CraftAndMeldTests`. `MeldedCards` has the seven results, which Scryfall lists as cards of their own, and `CraftMaterials` finds what can be exiled. |
 | "If you don't", one of two costs, modes after "when you do", odd and even, coins of others, additional upkeep steps | Done, in `PlainWordsTests`. `OracleParser.PlainWords.cs` and `OracleParser.PlainFamilies.cs` read them. |
+| Level up, cipher and companion | Done, in `LevelCipherCompanionTests`. `Companions` checks a deck. The companion lies in the command zone with `IsCompanion`. |
+| Abilities for cards in a hand or a graveyard, keywords for all spells, no lands or draws, "as though it had flash if" | Done, in `BroadWordsTests`. `OracleParser.BroadWords.cs` reads them, and `GivenAbilities` gives them to cards that are not on the battlefield. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -170,13 +172,13 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,955 | 38 | 7 |
-| First 3,500 | 2,531 | 3,263 | 170 | 67 |
-| First 10,500 | not measured | 8,545 | 1,362 | 593 |
+| First 2,000 | 1,678 | 1,957 | 36 | 7 |
+| First 3,500 | 2,531 | 3,272 | 162 | 66 |
+| First 10,500 | not measured | 8,684 | 1,268 | 548 |
 
-What each of the last 1,750 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
-in random games. That and the tests found about thirty-five errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
-cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are level up, cipher and companion.
+What each of the last 1,889 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+in random games. That and the tests found about forty errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
+cards. What is left are mostly cards with a wording of their own. Champion, for example, would help two of them.
 
 ### How the card table (PR 3) fits step 4
 
@@ -187,7 +189,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 55 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 58 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -210,8 +212,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   50 (mutate, and sentences about several players or things at once), and 51 (wordings close to ones that worked before).
 - Version 0.8.0 has pull requests 53 to 55. `Protocol.Version` is 7. They are 53 (small faults on the screen), 54 (craft, meld, and sentences that many old
   cards share, 107 more cards) and 55 (the app updates itself). It is the first version on the Releases page.
+- After 0.8.0: pull request 57 (Stable or Beta in the settings) and 58, 139 more cards with level up, cipher, companion and wider sentences. `Protocol.Version` is 8.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
-  does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
+  does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 

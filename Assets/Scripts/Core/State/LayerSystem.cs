@@ -95,6 +95,13 @@ namespace Commander.Core.State
             {
                 foreach (var (source, change) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId)) looks.ChangeTypes(change, source.ChosenType);
             }
+            if ((card.Zone == ZoneType.Hand || card.Zone == ZoneType.Graveyard) && !card.HasLeftGame)
+            {
+                foreach (var (source, given) in state.GivenElsewhere.Where(g => g.Given.Zone == card.Zone && (g.Given.IsForEverybody || g.Source.ControllerId == card.OwnerId)))
+                {
+                    if (given.Cards.Matches(card, new EffectContext(state, source, source.ControllerId))) looks.AddAbilities(given.Abilities, source.Timestamp);
+                }
+            }
             DefineStats(card, state);
         }
 
@@ -198,7 +205,7 @@ namespace Commander.Core.State
             switch (layer)
             {
                 case Layer.Types: return change.ChangesTypes;
-                case Layer.Colors: return change.SetColors != null;
+                case Layer.Colors: return change.SetColors != null || change.SetsChosenColor;
                 case Layer.Abilities: return change.RemovesAbilities || change.Keywords.Any(k => !Keyword.IsRestriction(k)) || change.RemoveKeywords.Count > 0 || change.Abilities != null || change.ActivatedOf != null || change.KeywordsOf != null;
                 case Layer.SetStats: return change.SetPower != null || change.SetToughness != null;
                 case Layer.ChangeStats: return change.Power != null || change.Toughness != null;
@@ -217,7 +224,8 @@ namespace Commander.Core.State
                     looks.ChangeTypes(change, context?.Source.ChosenType);
                     break;
                 case Layer.Colors:
-                    looks.SetColors(change.SetColors);
+                    if (!change.SetsChosenColor) looks.SetColors(change.SetColors);
+                    else if (ManaCost.TryParseColor(context?.Source.ChosenType, out var chosenColor)) looks.SetColors(new[] { chosenColor });
                     break;
                 case Layer.Abilities:
                     if (change.RemovesAbilities) looks.RemoveAbilities();

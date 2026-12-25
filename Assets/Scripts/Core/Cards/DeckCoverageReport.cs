@@ -73,11 +73,11 @@ namespace Commander.Core.Cards
         /// <summary>Copies of cards at this level.</summary>
         public int Count(CoverageLevel level) => Cards.Where(c => c.Level == level).Sum(c => c.Quantity);
 
-        /// <param name="deck">Commanders and mainboard count, other boards do not.</param>
+        /// <param name="deck">Commanders, mainboard and companion count, other boards do not.</param>
         /// <param name="cards">Card data by <see cref="CardEntry.LookupKey"/>, as the Scryfall client returns it.</param>
         public static DeckCoverageReport Create(DeckList deck, IReadOnlyDictionary<string, CardDefinition> cards)
         {
-            var entries = deck.Commanders.Concat(deck.Mainboard).Where(e => e.Quantity > 0).ToList();
+            var entries = deck.AllEntries.Where(e => e.Quantity > 0).ToList();
             return new DeckCoverageReport(deck.Name,
                 entries.Where(e => cards.ContainsKey(e.LookupKey)).Select(e => new CardCoverage(cards[e.LookupKey], e.Quantity)),
                 entries.Where(e => !cards.ContainsKey(e.LookupKey)).Select(e => e.Name));

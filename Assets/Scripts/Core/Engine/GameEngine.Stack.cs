@@ -354,7 +354,7 @@ namespace Commander.Core.Engine
         private void Counter(StackItem item, ZoneType destination = ZoneType.Graveyard)
         {
             if (item == null) return;
-            if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered) ||
+            if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || IsSure(item) || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered) ||
                 State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => !r.Ability.Rule.IsOnlyNext && r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
             {
                 WriteLog($"{item.Name} can't be countered.");

@@ -69,7 +69,7 @@ namespace Commander.Core.Engine
                 return "Only a creature you control can attack.";
             }
             if (card.IsTapped) return $"{card.Name} is tapped.";
-            if (card.IsHeldBySummoningSickness) return $"{card.Name} has summoning sickness.";
+            if (card.IsHeldBySummoningSickness && !state.FindRules(RuleType.AttacksWithoutHaste).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"{card.Name} has summoning sickness.";
             if (card.HasKeyword(Keyword.Defender) && !card.HasKeyword(Keyword.AttacksDespiteDefender)) return $"{card.Name} has defender.";
             if (card.HasKeyword(Keyword.CannotAttack)) return $"{card.Name} can't attack.";
             var goaders = FindGoaders(card);
@@ -410,6 +410,7 @@ namespace Commander.Core.Engine
                 return "That card is not in your hand.";
             }
             if (!card.PlayableFaces.Contains(action.FaceIndex) || !card.GetFace(action.FaceIndex).IsLand) return "That is not a land.";
+            if (state.FindRules(RuleType.CannotPlayLands, player).Select(r => r.Source).FirstOrDefault() is CardInstance ban) return $"You can't play lands because of {ban.Name}.";
             if (!IsSorceryTime(state, player)) return "Lands can only be played in your main phase while the stack is empty.";
             return player.LandPlaysRemaining > 0 ? null : "You have already played a land this turn.";
         }
@@ -640,13 +641,26 @@ namespace Commander.Core.Engine
             });
         }
 
+        /// <summary>"Each instant and sorcery spell you cast has casualty 1." The permanent that says so copies the spell.</summary>
+        private static IEnumerable<CastingOption> FindGivenCasualty(GameState state, PlayerState player, CardInstance card, CardCharacteristics face)
+        {
+            var index = card.GetFace(0) == face ? 0 : 1;
+            var given = state.FindRules(RuleType.SpellsHaveKeyword, player).Where(r => r.Ability.Rule.Keyword == "Casualty" && FitsSpell(state, player, r, card, index)).Select(r => r.Ability.Rule.Number).ToList();
+            if (given.Count == 0) yield break;
+            var power = given.Min();
+            yield return new CastingOption(OracleParser.GivenCasualtyName)
+            {
+                Extra = new Cost { SacrificeCount = 1, Sacrifice = new CardFilter($"creature with power {power} or greater", "Creature") { Where = (c, _) => c.Power >= power } }
+            };
+        }
+
         private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
         {
             var context = new EffectContext(state, card, player.PlayerId);
             // The back of a card can only be cast in its own way.
             var isBack = card.OnlyFace == null && card.Definition.Layout == "transform" && card.GetFace(0).Behavior.BackOption != null && face == card.GetFace(1);
             var options = isBack ? new[] { card.GetFace(0).Behavior.BackOption }
-                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Concat(FindSplices(player, card, face));
+                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Concat(FindSplices(player, card, face)).Concat(FindGivenCasualty(state, player, card, face));
             return options.Where(o => (o?.IsFromGraveyard == true) == isFlashback && o?.Condition?.IsMet(context) != false)
                 .SelectMany(o => o?.Variants == null ? new[] { o } : o.Variants(context));
         }

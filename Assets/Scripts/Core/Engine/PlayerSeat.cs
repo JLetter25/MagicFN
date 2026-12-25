@@ -8,8 +8,9 @@ namespace Commander.Core.Engine
     /// <summary>A player's name and deck at the start of a game.</summary>
     public sealed class PlayerSeat
     {
-        public PlayerSeat(string name, IEnumerable<CardDefinition> commanders, IEnumerable<CardDefinition> library)
+        public PlayerSeat(string name, IEnumerable<CardDefinition> commanders, IEnumerable<CardDefinition> library, CardDefinition companion = null)
         {
+            Companion = companion;
             Name = name;
             Commanders = commanders.ToList();
             Library = library.ToList();
@@ -21,6 +22,9 @@ namespace Commander.Core.Engine
         /// <summary>One entry per copy. The order does not matter, because the engine shuffles.</summary>
         public IReadOnlyList<CardDefinition> Library { get; }
 
+        /// <summary>Waits outside the game, if the deck keeps to what it asks for. Null for none.</summary>
+        public CardDefinition Companion { get; }
+
         /// <summary>Builds a seat from an imported deck. Cards that could not be looked up are left out.</summary>
         public static PlayerSeat FromDeck(string name, DeckList deck, IReadOnlyDictionary<string, CardDefinition> cards)
         {
@@ -28,7 +32,8 @@ namespace Commander.Core.Engine
                 .Where(e => cards.ContainsKey(e.LookupKey))
                 .SelectMany(e => Enumerable.Repeat(cards[e.LookupKey], Math.Max(0, e.Quantity)));
 
-            return new PlayerSeat(name, Expand(deck.Commanders), Expand(deck.Mainboard));
+            return new PlayerSeat(name, Expand(deck.Commanders), Expand(deck.Mainboard),
+                deck.Companion != null && cards.TryGetValue(deck.Companion.LookupKey, out var companion) ? companion : null);
         }
     }
 

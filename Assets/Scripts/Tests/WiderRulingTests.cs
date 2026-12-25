@@ -158,7 +158,7 @@ namespace Commander.Tests
             cards = game.Player(1).Hand.Count;
             game.Cast(1, Creature(4, 4), "G");
             game.ResolveStack();
-            Assert.That((game.State.PendingChoice, game.Player(1).Hand.Count), Is.EqualTo(((ChoiceRequest)null, cards)));
+            Assert.That((game.State.PendingChoice, game.Player(1).Hand.Count), Is.EqualTo(((PendingChoice)null, cards)));
             game.Cast(1, Creature(5, 5), "G");
             game.ResolveStack();
             Assert.That(game.State.PendingChoice?.PlayerId, Is.EqualTo(1), "Its controller may draw.");
@@ -537,7 +537,7 @@ namespace Commander.Tests
             var apprentice = game.Resolve(0, Real("Marionette Apprentice"), "BC");
             game.Engine.MoveCard(apprentice, ZoneType.Graveyard);
             game.ResolveStack();
-            Assert.That((game.State.PendingChoice, game.Named(0, "Servo").Count), Is.EqualTo(((ChoiceRequest)null, 1)), "The counter cannot be put on it.");
+            Assert.That((game.State.PendingChoice, game.Named(0, "Servo").Count), Is.EqualTo(((PendingChoice)null, 1)), "The counter cannot be put on it.");
         }
 
         [Test]
@@ -596,7 +596,7 @@ namespace Commander.Tests
             Assert.That(game.State.Stack.Count, Is.EqualTo(1));
             game.Engine.MoveCard(land, ZoneType.Graveyard);
             game.ResolveStack();
-            Assert.That((game.State.PendingChoice, game.Named(0, "Plains").Count), Is.EqualTo(((ChoiceRequest)null, 0)));
+            Assert.That((game.State.PendingChoice, game.Named(0, "Plains").Count), Is.EqualTo(((PendingChoice)null, 0)));
         }
 
         [Test]

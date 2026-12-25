@@ -90,6 +90,9 @@ namespace Commander.Core.Cards
         /// <summary>"If you would flip a coin, instead flip two coins and ignore one."</summary>
         FlipsTwoCoins,
 
+        /// <summary>One die more is rolled, and the lowest result does not count.</summary>
+        RollsOneMore,
+
         /// <summary>"Combat damage can't be prevented."</summary>
         DamageCannotBePrevented,
 
@@ -252,6 +255,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For SpellsHaveKeyword: from where the spell has to be cast, or null for anywhere.</summary>
         internal System.Func<ZoneType, bool> IsFrom { get; set; }
+
+        /// <summary>For CannotSearchLibraries: only their own spells and abilities do not let them search.</summary>
+        internal bool OnlyByOwnEffects { get; set; }
+
+        /// <summary>For CannotBeTargeted and SpellsCannotBeCountered: only what spells do counts, and not what abilities do.</summary>
+        internal bool OnlyBySpells { get; set; }
 
         /// <summary>For "Target player can't cast spells this turn": the players it is about, or null.</summary>
         internal System.Collections.Generic.IReadOnlyList<int> OnlyPlayerIds { get; set; }

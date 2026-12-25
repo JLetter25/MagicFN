@@ -120,6 +120,9 @@ namespace Commander.Core.Cards
         /// <summary>For the door of a Room: which half it unlocks.</summary>
         internal bool IsUnlock { get; set; }
 
+        /// <summary>For "Plotting cards from your hand costs {2} less."</summary>
+        internal bool IsPlot { get; set; }
+
         /// <summary>For turning a face-down permanent face up.</summary>
         internal bool IsTurnUp { get; set; }
 
@@ -221,6 +224,9 @@ namespace Commander.Core.Cards
         PutIntoGraveyard,
         LeavesGraveyard,
         BecomesUntapped,
+
+        /// <summary>An Aura or Equipment comes off and stays on the battlefield. Amount is the number of the permanent it was on.</summary>
+        BecomesUnattached,
         /// <summary>A card was discarded for its own cycling ability. The amount is the X that was paid.</summary>
         Cycles,
         /// <summary>An ability was activated that is not a mana ability. The item is that ability.</summary>

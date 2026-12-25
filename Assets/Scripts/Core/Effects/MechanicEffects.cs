@@ -60,8 +60,9 @@ namespace Commander.Core.Effects
         {
             if (!context.IsSourceStillThere || context.Paid.Count == 0) yield break;
             var target = context.Paid[0].Card.Attacks;
+            if (!target.IsNone) context.Game.LetEnterAttacking(context.Source.InstanceId, target);
             foreach (var request in context.Game.PutOntoBattlefield(context.Source.InstanceId, context.ControllerId, isTapped: true)) yield return request;
-            if (context.Source.Zone == ZoneType.Battlefield && !target.IsNone) context.Game.PutIntoAttack(context.Source.InstanceId, target);
+            context.Game.LetEnterAttacking(null, GameTarget.None);
         }
     }
 

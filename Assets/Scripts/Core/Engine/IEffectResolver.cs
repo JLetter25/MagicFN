@@ -212,6 +212,9 @@ namespace Commander.Core.Engine
         void Report(TriggerEvent happened);
 
         void PutIntoAttack(int cardId, GameTarget target);
+
+        /// <summary>The card will be attacking when it enters, before anything triggers. Null for no card any more.</summary>
+        void LetEnterAttacking(int? cardId, GameTarget target);
         void LoseGame(int playerId, string reason);
         void WinGame(int playerId, string reason);
         void Shuffle(int playerId);

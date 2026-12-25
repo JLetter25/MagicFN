@@ -111,9 +111,14 @@ namespace Commander.Core.Effects
     {
         private readonly string _text;
         private readonly Effect _then;
+        private readonly TurnStep[] _more;
 
-        public AddCombatWith(string text, Effect then)
+        /// <param name="text">What happens at the beginning of that combat, in words.</param>
+        /// <param name="then">What happens then.</param>
+        /// <param name="more">The phases after that combat.</param>
+        public AddCombatWith(string text, Effect then, params TurnStep[] more)
         {
+            _more = more;
             _text = text;
             _then = then;
         }
@@ -123,7 +128,7 @@ namespace Commander.Core.Effects
             // The new phase comes first, so it has begun once only those are left that were there before.
             int CountCombats() => context.State.ExtraPhases.Count(p => p == TurnStep.BeginningOfCombat);
             var before = CountCombats();
-            context.Game.AddExtraPhases(TurnStep.BeginningOfCombat);
+            context.Game.AddExtraPhases(new[] { TurnStep.BeginningOfCombat }.Concat(_more).ToArray());
             var when = new TriggerCondition(TriggerType.BeginningOfCombat) { Fits = (_, __) => CountCombats() == before };
             foreach (var _ in new SetUpTrigger("At the beginning of that combat, " + _text, when, _then) { IsOnlyThisTurn = true }.Run(context)) { }
         }
@@ -132,7 +137,7 @@ namespace Commander.Core.Effects
     /// <summary>Who really searches a library, and what becomes of the cards. Every effect that searches goes through this.</summary>
     internal static class Searching
     {
-        public static bool IsPossible(EffectContext c, PlayerState searcher) => !c.State.FindRules(RuleType.CannotSearchLibraries, searcher).Any();
+        public static bool IsPossible(EffectContext c, PlayerState searcher) => !c.State.FindRules(RuleType.CannotSearchLibraries, searcher).Any(r => !r.Ability.Rule.OnlyByOwnEffects || c.ControllerId == searcher.PlayerId);
 
         /// <summary>The cards that the player gets to see: all of them, or only the top ones with Aven Mindcensor.</summary>
         public static IEnumerable<CardInstance> FindCards(EffectContext c, PlayerState searcher, PlayerState library) =>

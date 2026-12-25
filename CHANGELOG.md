@@ -29,6 +29,13 @@ Changes are first listed under Unreleased. To make a version:
 - **The time to respond is part of the match now,** the same for everybody, instead of a setting of each player. Your old choice is kept.
 - When the host changes the rules after you have chosen a deck, you are told at once if it no longer fits.
 - Online, both players need this version.
+- **53 more cards work fully.** Of the 10,500 most played cards 8,882 are Full now, of the first 3,500 it is 3,402, and of the first 2,000 it is 1,985.
+- **More kinds of sentences are understood:** spells that do more when they were not cast from your hand, creatures that fight after something else happened,
+  detained permanents, reinforce, protection that keeps your Auras, Equipment that takes its creature with it, one die more, and mana for as many
+  counters as you like.
+- **Fixed:** cumulative upkeep that is something to do, such as "Add {R}" or "Sacrifice a creature", never worked.
+- **Fixed:** a creature that enters attacking with ninjutsu is attacking already when its own abilities look at it.
+- **Fixed:** some cards that roll a die did not count as rolling one for other cards.
 
 ## 0.11.0 - 2026-12-25
 

@@ -41,6 +41,7 @@ namespace Commander.Core.Cards
         private bool TryTriggerText(string line, string text, List<TriggerCondition> conditions, bool isOnce)
         {
             Condition condition = null;
+            _manaSaved = null;
             var (isAlsoInCommandZone, isInExile) = (false, false);
             _scope.EventCard = _scope.That;
             var intervening = Intervening.Match(text);
@@ -51,9 +52,10 @@ namespace Commander.Core.Cards
                 isAlsoInCommandZone = AlsoInCommandZone.IsMatch(intervening.Groups["condition"].Value);
                 isInExile = OnlyInExile.IsMatch(intervening.Groups["condition"].Value);
                 text = intervening.Groups["rest"].Value;
+                RememberFromCondition(intervening.Groups["condition"].Value);
                 if (_scope.It == null && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
-            if (_scope.X == null && conditions.All(c => c.Type == TriggerType.CastSpell) && SpellWithX.IsMatch(line)) _scope.X = XOfTheSpell;
+            if (_scope.X == null && conditions.All(c => c.Type == TriggerType.CastSpell && (_hasX && c.Subject == TriggerSubject.Source || SpellWithX.IsMatch(line)))) _scope.X = XOfTheSpell;
             var modes = ParseModes(text, out var minimum, out var maximum);
             // Only "when this enters" knows the X that was paid.
             var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source);

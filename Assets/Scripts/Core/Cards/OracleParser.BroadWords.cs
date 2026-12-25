@@ -93,8 +93,6 @@ namespace Commander.Core.Cards
                 _behavior.CastingOptions.Add(option);
                 return true;
             }
-            match = UpkeepOtherwise.Match(line);
-            if (match.Success && !_isSpell) return AddUnusualUpkeep(line, match.Groups["what"].Value);
             if (OnlyFromGraveyard.IsMatch(line))
             {
                 _behavior.CastOnlyIf = And(_behavior.CastOnlyIf, new Condition("it is in your graveyard", c => c.Source.Zone == ZoneType.Graveyard || c.Source.Zone == ZoneType.Stack));

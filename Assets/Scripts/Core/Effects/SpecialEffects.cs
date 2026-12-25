@@ -603,8 +603,8 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            context.LastAmount = context.State.Random.Next(_sides) + 1;
-            context.Game.Write($"{context.Controller.Name} rolls a {context.LastAmount}.");
+            RollDice.Roll(context, 1, _sides);
+            context.LastAmount = context.DieResult;
         }
     }
 

@@ -181,6 +181,7 @@ namespace Commander.Core.Cards
                 case "plot":
                     AddSpecialAction(text, cost, new Sequence(new ExilePermanent(CardSet.Source) { SelectsCards = true },
                         new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, IsForLaterTurns = true, IsFree = true, IsSorcerySpeed = true, Name = "Plot" }), true);
+                    _behavior.Activated.Last().IsPlot = true;
                     return true;
 
                 case "miracle":

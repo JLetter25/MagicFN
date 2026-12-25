@@ -115,6 +115,8 @@ namespace Commander.Table3D
             ("Mobilize", "Whenever it attacks, that many Warriors attack with it. They are sacrificed at the end of the turn."),
             ("Bushido", "Gets this much larger for the turn when it blocks or is blocked."),
             ("Bargain", "You may sacrifice an artifact, an enchantment or a token for a stronger spell."),
+            ("Detain", "Until the next turn of whoever does it, that permanent can't attack or block, and its activated abilities can't be used."),
+            ("Reinforce", "Pay this and discard the card from your hand to put +1/+1 counters on a creature, at any time you could cast an instant."),
             ("Cumulative upkeep", "In each of your upkeeps, pay this once more than the last time, or sacrifice it."),
             ("Demonstrate", "You may copy it. If you do, an opponent of your choice copies it, too."),
             ("Entwine", "Pay this as well to do both things."),

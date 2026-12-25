@@ -57,6 +57,8 @@ namespace Commander.Core.Effects
 
         /// <param name="who">Who can't.</param>
         /// <param name="spells">Which spells, or null for all.</param>
+        internal Duration Duration { get; set; } = Duration.EndOfTurn;
+
         public ForbidSpells(PlayerSet who, CardFilter spells)
         {
             _who = who;
@@ -68,7 +70,7 @@ namespace Commander.Core.Effects
             var ids = _who.Find(context).Select(p => p.PlayerId).ToList();
             if (ids.Count == 0) return;
             var rule = new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = _spells, OnlyPlayerIds = ids };
-            context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility("Some players can't cast spells this turn.") { Rule = rule }, Duration.EndOfTurn);
+            context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility("Some players can't cast spells for now.") { Rule = rule }, Duration);
         }
     }
 }

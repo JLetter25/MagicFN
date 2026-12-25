@@ -102,6 +102,11 @@ namespace Commander.Core.Engine
 
         void IGameEffects.ReportSearch(int playerId) => Trigger(new TriggerEvent(TriggerType.SearchesLibrary) { PlayerId = playerId });
 
+        // For ninjutsu: a card on its way onto the battlefield, and whom it will be attacking.
+        private (int CardId, GameTarget Target)? _entersAttacking;
+
+        void IGameEffects.LetEnterAttacking(int? cardId, GameTarget target) => _entersAttacking = cardId is int id ? (id, target) : ((int, GameTarget)?)null;
+
         void IGameEffects.PutIntoAttack(int cardId, GameTarget target)
         {
             var card = State.GetCard(cardId);

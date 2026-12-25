@@ -158,6 +158,18 @@ namespace Commander.Tests
             Assert.That(game.Player(0).Life, Is.EqualTo(life));
         }
 
+        [TestCase("Each player sacrifices a creature of their choice.", "a creature.")]
+        [TestCase("Each player sacrifices two creatures of their choice.", "a creature (1 of 2).")]
+        [TestCase("Each player sacrifices an artifact or enchantment of their choice.", "an artifact or enchantment.")]
+        public void PlayersReadWhatTheyHaveToSacrifice(string text, string asked)
+        {
+            var game = new TestGame().Main();
+            foreach (var name in new[] { "Ape", "Cat", "Dog" }) game.Put(0, MockDecks.Creature(name, "{1}{G}", name, 2, 2));
+            foreach (var name in new[] { "Rock", "Stone" }) game.Put(0, MockDecks.Card(name, "{2}", "Artifact"));
+            game.Resolve(0, Card("Edict", "{B}", "Sorcery", text), "B");
+            Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Edict: sacrifice " + asked));
+        }
+
         // ---------------------------------------------------------------- Names
 
         [Test]

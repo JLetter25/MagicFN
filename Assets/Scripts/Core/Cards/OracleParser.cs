@@ -23,7 +23,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
-            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class)\b", Options);
+            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|artifact creature|enchantment creature)\b", Options);
 
         // Words in front of an ability that mean nothing by themselves. Others, such as "Solved" and "Max speed",
         // are conditions, so they are left in and the line is not understood.
@@ -270,11 +270,23 @@ namespace Commander.Core.Cards
                 line = line.Replace(_name, "~");
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
-                var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? _name.Split(' ')[0] : null;
+                var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 if (shortName != null && shortName.Length > 2 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
             }
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
             return Reword(AbilityWord.Replace(line, ""));
+        }
+
+        /// <summary>"Rosie Cotton" of Rosie Cotton of South Lane: as many words of the name as the text uses.</summary>
+        private string FindShortName(string line)
+        {
+            var words = _name.Split(' ');
+            for (var count = words.Length - 1; count > 1; count--)
+            {
+                var part = string.Join(" ", words.Take(count));
+                if (words[count - 1].Length > 2 && char.IsUpper(words[count - 1][0]) && line.Contains(part)) return part;
+            }
+            return words[0];
         }
 
         private bool TryLine(string line)

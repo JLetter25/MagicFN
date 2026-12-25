@@ -71,6 +71,8 @@ namespace Commander.Core.State
         public const string NeedsThreeBlockers = "Can't be blocked except by three or more creatures";
         public const string OnlyOneBlocker = "Can't be blocked by more than one creature";
         public const string BlocksOnlyFlying = "Can block only creatures with flying";
+        public const string DamageByToughness = "Assigns combat damage equal to its toughness";
+        public const string CannotBeSacrificed = "Can't be sacrificed";
         public const string Ascend = "Ascend";
         public const string StartYourEngines = "Start your engines!";
 
@@ -99,7 +101,8 @@ namespace Commander.Core.State
 
         private static readonly string[] Restrictions =
         {
-            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap, MayStayTapped
+            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap, MayStayTapped,
+            DamageByToughness, CannotBeSacrificed
         };
 
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>

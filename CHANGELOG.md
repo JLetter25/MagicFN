@@ -20,6 +20,11 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The game understands card text in a more general way.** It now puts together when something happens (who does what, to whom,
+  from where, how often and in whose turn) and what is always true (costs by zone or by number of spells, how creatures fight and
+  block, what happens instead) from parts, instead of knowing each sentence. That made 316 of the 10,500 most played cards Full,
+  such as Doran, Edric, Norin the Wary, Torpor Orb, Primal Vigor, Maelstrom Nexus, Questing Beast and the Vivid lands. Of the
+  first 3,500, 2,839 are Full now (2,769 before).
 - **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
   When an opponent has too many for one row, they lie in two, so that every power and toughness can be read.
   Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,

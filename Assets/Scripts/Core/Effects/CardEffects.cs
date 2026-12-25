@@ -296,6 +296,12 @@ namespace Commander.Core.Effects
     {
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            var times = context.State.FindStatics(context.Controller, s => s.Replacement?.Type == Cards.ReplacementType.Proliferate).Aggregate(1, (n, s) => n * s.Replacement.Times);
+            for (var i = 0; i < times; i++) foreach (var request in RunOnce(context)) yield return request;
+        }
+
+        private static IEnumerable<ChoiceRequest> RunOnce(EffectContext context)
+        {
             var state = context.State;
             var left = state.Battlefield.Where(c => c.Counters.Count > 0)
                 .Select(c => new ChoiceOption($"{c.Name} ({state.GetPlayer(c.ControllerId).Name})", c.InstanceId) { Target = GameTarget.Card(c.InstanceId) })
@@ -320,6 +326,7 @@ namespace Commander.Core.Effects
                 }
                 else foreach (var type in state.GetCard(target.CardId.Value).Counters.Keys.ToList()) context.Game.AddCounters(target.CardId.Value, type, 1);
             }
+            context.Game.Report(new TriggerEvent(TriggerType.Proliferates) { PlayerId = context.ControllerId });
         }
     }
 
@@ -452,7 +459,7 @@ namespace Commander.Core.Effects
             if (_cards != null)
             {
                 // Only the controller of a permanent can sacrifice it.
-                chosen.AddRange(_cards.Find(context).Where(c => c.ControllerId == context.ControllerId).Select(c => c.InstanceId));
+                chosen.AddRange(_cards.Find(context).Where(c => c.ControllerId == context.ControllerId && !c.HasKeyword(Keyword.CannotBeSacrificed)).Select(c => c.InstanceId));
             }
             else
             {
@@ -461,7 +468,7 @@ namespace Commander.Core.Effects
                 {
                     for (var i = 0; i < count; i++)
                     {
-                        var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && _filter.Matches(c, context)).ToList();
+                        var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)).ToList();
                         if (options.Count == 0) break;
                         var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < int.MaxValue ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
                         yield return ask;
@@ -570,6 +577,8 @@ namespace Commander.Core.Effects
             var (firstPower, secondPower) = (first.Power, second.Power);
             context.Game.DealDamage(first.InstanceId, GameTarget.Card(second.InstanceId), firstPower);
             context.Game.DealDamage(second.InstanceId, GameTarget.Card(first.InstanceId), secondPower);
+            var moment = new object();
+            foreach (var card in new[] { first, second }.Distinct()) context.Game.Report(new TriggerEvent(TriggerType.Fights) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }
     }
 }

@@ -73,24 +73,36 @@ namespace Commander.Core.Cards
         /// </summary>
         private List<TriggerCondition> ParseEvent(string text)
         {
+            if (ParseKnownEvent(text) is List<TriggerCondition> known) return known;
+            ForgetEvent();
+            return ParseEventFamily(text.Trim());
+        }
+
+        private List<TriggerCondition> ParseKnownEvent(string text)
+        {
             text = text.Trim();
             // "~ enters and whenever you cast a creature spell"
-            var several = Regex.Split(text, " and when(?:ever)? ", Options);
+            var several = Regex.Split(text, " and (?:when(?:ever)?|at) ", Options);
+            // "~ enters and whenever it deals combat damage to a player"
+            if (several[0].StartsWith("~ ", StringComparison.Ordinal)) several = several.Select(s => Regex.Replace(s, "^it |(?<= )it$", w => w.Value.Replace("it", "~"), Options)).ToArray();
             if (several.Length > 1)
             {
                 var all = new List<TriggerCondition>();
                 (CardSet It, CardSet That, PlayerSet Player, Amount Much)? meaning = null;
+                CardSet self = null;
                 foreach (var one in several)
                 {
                     _scope = new Scope();
                     var found = ParseEvent(one);
                     if (found == null) return null;
                     all.AddRange(found);
+                    self = self == null || self.Text == _scope.This.Text ? _scope.This : SelfInTrigger;
                     var now = (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch);
                     // Words such as "it" can only be used when they mean the same after each event.
                     meaning = meaning == null || (meaning.Value.It?.Text == now.It?.Text && meaning.Value.Player?.Text == now.ThatPlayer?.Text) ? now : (null, null, null, null);
                 }
                 (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch) = meaning.Value;
+                _scope.This = self;
                 return all;
             }
             if (ParseRareEvent(text) is List<TriggerCondition> rare) return rare;

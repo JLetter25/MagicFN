@@ -33,13 +33,36 @@ namespace Commander.Core.Engine
             if (when.IsFirstThisTurn && State.History.Count(e => e.Type == happened.Type && e.Card == happened.Card && e.Snapshot.ZoneChangeCount == happened.Card.ZoneChangeCount) != 1) return false;
             if (when.CounterNumber > 0 && !(happened.Card.GetCounters(when.CounterType) >= when.CounterNumber && happened.Card.GetCounters(when.CounterType) - happened.Amount < when.CounterNumber)) return false;
             if (when.ExceptFirstInDrawStep && happened.IsFirstInDrawStep) return false;
+            if (when.IsFirstOfItsKind && State.History.Any(e => e != happened && (e.Moment == null || !Equals(e.Moment, happened.Moment)) && IsSameKind(when, source, e, happened, context))) return false;
             return when.NumberThisTurn == 0 || when.NumberThisTurn == State.History.Count(e =>
                 e.Type == happened.Type && e.PlayerId == happened.PlayerId && (when.Cards == null || e == happened || when.Cards.MatchesSnapshot(e.Snapshot, context)));
         }
 
+        /// <summary>Whether something earlier this turn was also what an ability is about.</summary>
+        private static bool IsSameKind(TriggerCondition when, CardInstance source, TriggerEvent earlier, TriggerEvent happened, EffectContext context)
+        {
+            if (earlier.Type != happened.Type || earlier.PlayerId != happened.PlayerId || earlier.IsAllDamage != happened.IsAllDamage) return false;
+            if (when.Subject == TriggerSubject.Source && earlier.Card != source) return false;
+            if (when.Subject == TriggerSubject.Attached && earlier.Card?.InstanceId != source.AttachedToId) return false;
+            if (when.Subject == TriggerSubject.Matching && !when.Cards.MatchesSnapshot(earlier.Snapshot, context)) return false;
+            return when.Fits?.Invoke(earlier, context) != false;
+        }
+
         /// <summary>For "one or more": damage counts once for each player it is dealt to, everything else just once.</summary>
         private static bool IsNewMoment(TriggeredAbility ability, CardInstance source, TriggerEvent happened) => happened.Moment == null ||
-            source.UseOncePerTurn((ability, happened.Moment, happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage ? happened.PlayerId : null));
+            source.UseOncePerTurn((ability, happened.Moment, !ability.When.IsOnceForAllPlayers && (ability.When.IsOncePerPlayer || happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage) ? happened.PlayerId : null));
+
+        void IGameEffects.Report(TriggerEvent happened) => Trigger(happened);
+
+        /// <summary>Takes mana out of a player's pool, and counts how much they have spent this turn.</summary>
+        private void SpendMana(PlayerState player, IEnumerable<ManaUnit> payment)
+        {
+            var mana = payment.ToList();
+            player.ManaPool.Spend(mana);
+            if (mana.Count == 0) return;
+            var before = State.History.Where(e => e.Type == TriggerType.SpendsMana && e.PlayerId == player.PlayerId).Sum(e => e.Amount);
+            Trigger(new TriggerEvent(TriggerType.SpendsMana) { PlayerId = player.PlayerId, Amount = mana.Count, Total = before + mana.Count });
+        }
 
         private void FireDelayedTriggers(TriggerEvent happened)
         {

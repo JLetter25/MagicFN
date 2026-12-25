@@ -144,9 +144,10 @@ cards that need something of their own.
 
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 984 | 1,015 | 23 | 12 |
-| First 2,000 | 1,678 | 1,837 | 110 | 53 |
-| First 3,500 | 2,531 | 2,769 | 505 | 226 |
+| First 1,050 | 984 | 1,016 | 24 | 10 |
+| First 2,000 | 1,678 | 1,849 | 111 | 40 |
+| First 3,500 | 2,531 | 2,839 | 476 | 185 |
+| First 10,500 | not measured | 6,617 | 2,583 | 1,300 |
 
 The new Full cards were also played in random games. They found one error, which is fixed, but not every card was cast. What is
 left are mostly cards with a wording of their own. The mechanics that would still help several cards are manifest, morph,
@@ -233,6 +234,9 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   `PopularCardTests`.
 - `LayerSystem` applies what cards do to other cards, in the order of rules 613.1 to 613.8. It finds out by trying whether one effect depends
   on another. `LayerSystem.Explain` lists for one permanent what was applied to it, and by which card.
+- Whole families of wordings are put together from parts: events in `OracleParser.Events.cs` (who, what, to whom, from where, when)
+  and rules that are always true in `OracleParser.StaticFamilies.cs`. Prefer them over single sentences. `Commander.Tools why` lists
+  the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
 - "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a
   card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.

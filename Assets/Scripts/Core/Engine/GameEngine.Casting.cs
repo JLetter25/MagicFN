@@ -51,7 +51,7 @@ namespace Commander.Core.Engine
 
             if (option.Cost != null && option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out var payment))
             {
-                player.ManaPool.Spend(payment);
+                SpendMana(player, payment);
             }
             var isRich = option.TapsSource ? State.FindRules(RuleType.ExtraMana, player).Count(r => r.Ability.Rule.AddsAnyColor && r.Fits(r.Ability.Rule.Cards, card)) : 0;
             if (option.TapsSource) SetTapped(card, true);
@@ -132,7 +132,7 @@ namespace Commander.Core.Engine
 
             // Something that resolves is still in the middle of its effect, and the active player gets priority after it.
             if (action != null) KeepPriority(player);
-            player.ManaPool.Spend(payment);
+            SpendMana(player, payment);
             if (spell.Permission != null) UsePermission(spell.Permission);
             var castFrom = card.Zone;
             var isFromCommandZone = castFrom == ZoneType.Command;
@@ -198,7 +198,7 @@ namespace Commander.Core.Engine
             if (payment == null) yield break;
 
             KeepPriority(player);
-            player.ManaPool.Spend(payment);
+            SpendMana(player, payment);
             if (ability.IsSpecialAction)
             {
                 if (ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
@@ -558,7 +558,7 @@ namespace Commander.Core.Engine
                 var mana = payment.FindPayment();
                 outcome.IsSuccess = mana != null;
                 if (mana == null) yield break;
-                player.ManaPool.Spend(mana);
+                SpendMana(player, mana);
                 PayCosts(payment, outcome: outcome);
                 WriteLog($"{player.Name} pays {cost.Text} for {source.Name}.");
                 yield break;

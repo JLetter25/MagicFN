@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Commander.Client;
 using Commander.Core.Engine;
 using Commander.Core.Models;
+using Commander.Core.State;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -49,7 +50,8 @@ namespace Commander.Table3D
         private CardImages _images;
         private CardObjects _cardObjects;
         private PlayMat _playMat;
-        private TableGame _game;
+        private Table _game;
+        private TableView _shownView;
         private TableLayout _layout;
         private float _tableWidth = TableLayout.MinimumWidth;
 
@@ -97,8 +99,11 @@ namespace Commander.Table3D
         {
             ToggleSettingsWithEscape();
             if (_game == null || !_isAtTable || _settings.IsOpen) return;
-            if (_game.Tick(Mathf.Min(Time.deltaTime, LongestFrame))) _needsRefresh = true;
+            var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
+            // Nothing new happens before you have seen the last thing. A game elsewhere still has to be listened to.
+            if (_game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;
             if (_needsRefresh) Refresh();
+            Animate(seconds);
             if (_view.Tick(Time.unscaledDeltaTime)) PlaceCamera();
             ShowTime();
             ShowTurnTime();
@@ -133,6 +138,7 @@ namespace Commander.Table3D
             _selected = null;
             _lastPreviewed = null;
             _shownLife.Clear();
+            StartStory();
             _view.ShowBoard();
             SetStatus(note);
             ShowTable();
@@ -141,7 +147,7 @@ namespace Commander.Table3D
 
         // ---------------------------------------------------------------- Acting
 
-        private void Submit(TableAction action) => Do(() => _game.Submit(action.Action));
+        private void Submit(TableAction action) => Do(() => _game.Submit(action));
 
         /// <summary>Does something that changes what the table shows, and shows it at once.</summary>
         private void Do(Func<ActionResult> act)
@@ -159,24 +165,25 @@ namespace Commander.Table3D
         private void SelectCard(TableCard card)
         {
             var actions = _game.GetActions(card);
-            if (actions.Count == 1 && !(actions[0].Action is ActivateAbility) && !IsPile(card))
+            if (actions.Count == 1 && !actions[0].IsAbility && !IsPile(card))
             {
                 Submit(actions[0]);
                 return;
             }
-            if (_game.CanPick(card)) _game.Pick(card);
-            else _selected = card.IsFaceUp ? card : null;
+            if (SelectForCombat(card)) return;
+            _selected = card.IsFaceUp ? card : null;
             if (actions.Count > 0) _game.Hold(); // Reading the list must not cost the time to respond.
             Refresh();
         }
 
         private static bool IsPile(TableCard card) => card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Exile;
 
-        /// <summary>Chooses the player as a target when that is the question, and otherwise looks at them closely.</summary>
+        /// <summary>Chooses the player as a target or to attack when that is the question, and otherwise looks at them closely.</summary>
         private void SelectPlayer(int playerId)
         {
             var actions = _game.GetActions(playerId);
             if (actions.Count > 0) Submit(actions[0]);
+            else if (_game.FindCombatTarget(playerId) is GameTarget target) ChooseCombatTarget(target);
             else LookAt(playerId);
         }
 
@@ -186,14 +193,15 @@ namespace Commander.Table3D
         {
             _needsRefresh = false;
             ReturnToOwnCards();
-            var view = _game.GetView();
+            var view = _shownView = _game.GetView();
             _layout = new TableLayout(view, _tableWidth, _view.Seat);
-            _cardObjects.Show(_layout.Cards, _images);
+            ShowEvents();
             _playMat.Show(_layout.Areas);
-            ShowTurn();
+            if (!_motion.IsBeforeHit) ShowTurn(view);
             ShowView();
             ShowLabels(view);
-            ShowPanel();
+            ShowArrows();
+            if (!_motion.IsBeforeHit || !_game.IsOver) ShowPanel(); // The end is not told before the last hit.
             _images.ReleaseUnused();
         }
     }

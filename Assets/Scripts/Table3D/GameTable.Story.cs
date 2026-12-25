@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Client;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Commander.Table3D
+{
+    // Showing what happens: cards that move, numbers for damage, whose turn begins, and the list of what everybody did.
+    public sealed partial class GameTable
+    {
+        private const int MostStoryLines = 80;
+
+        /// <summary>How long the name of the next player is shown when a turn begins, in seconds.</summary>
+        private const float BannerTime = 1.3f;
+
+        /// <summary>How far a number rises, in parts of the table's depth of 10.</summary>
+        private const float FlashRise = 0.5f;
+
+        private readonly TableMotion _motion = new TableMotion();
+        private readonly List<Label> _flashLabels = new List<Label>();
+        private TableStory _story;
+        private int _shownStory;
+        private ScrollView _storyList;
+        private bool _isStoryPointedAt;
+        private Label _banner;
+        private float _bannerUntil;
+
+        // What the last picture of the table looked like, to tell a card that moves from a table that is looked at in another way.
+        private (float Width, int? Seat) _shownLook;
+
+        private void BuildBanner() => _banner = _tableArea.Add(new Label { pickingMode = PickingMode.Ignore }, "turn-banner");
+
+        private void BuildStory(VisualElement side)
+        {
+            _flashLabels.Clear();
+            _shownStory = -1;
+            _storyList = side.Add(new ScrollView { name = "story", horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "story");
+            // The newest line is at the bottom, and stays in view when the list or its lines change their size.
+            _storyList.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
+            _storyList.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
+        }
+
+        private void StartStory()
+        {
+            _motion.Reset();
+            _story = new TableStory(TableGame.You, NameOf);
+            _shownStory = -1;
+            _bannerUntil = 0;
+        }
+
+        /// <summary>Takes in what happened, and starts moving the cards there.</summary>
+        private void ShowEvents()
+        {
+            var events = _game.TakeEvents();
+            _story.Add(events);
+            var look = (_tableWidth, _view.Seat);
+            _motion.Speed = _local.AnimationSpeed;
+            _motion.Show(_layout, events, look == _shownLook);
+            _shownLook = look;
+            _cardObjects.Show(_motion.DrawOrder, _images);
+
+            var turn = events.LastOrDefault(e => e.Kind == TableEventKind.TurnBegins);
+            if (turn == null) return;
+            _banner.BringToFront(); // The labels of cards are added later.
+            _banner.text = turn.PlayerId == TableGame.You ? "Your turn" : $"{NameOf(turn.PlayerId)}'s turn";
+            _banner.EnableInClassList("turn-banner--yours", turn.PlayerId == TableGame.You);
+            _bannerUntil = Time.unscaledTime + BannerTime;
+        }
+
+        /// <summary>What changes with every picture while something moves.</summary>
+        private void Animate(float seconds)
+        {
+            // Spells lie in the same row, and are more important.
+            _banner.style.opacity = _shownView.Stack.Count > 0 ? 0 : Mathf.Clamp01((_bannerUntil - Time.unscaledTime) * 3);
+            var before = (_motion.IsBusy, _motion.IsBeforeHit);
+            if (!_motion.Tick(seconds)) return;
+            if (before != (_motion.IsBusy, _motion.IsBeforeHit))
+            {
+                Refresh(); // Now everybody may see what came of it, or cards have arrived that were only shown on their way.
+                return;
+            }
+            _cardObjects.Place(_motion.DrawOrder);
+            PlaceLabels();
+        }
+
+        private void PlaceFlashes()
+        {
+            while (_flashLabels.Count < _motion.Flashes.Count) _flashLabels.Add(_tableArea.Add(new Label { pickingMode = PickingMode.Ignore }, "flash"));
+            for (var i = 0; i < _flashLabels.Count; i++)
+            {
+                var flash = i < _motion.Flashes.Count ? _motion.Flashes[i] : null;
+                var label = _flashLabels[i];
+                label.style.display = flash?.Part == null ? DisplayStyle.None : DisplayStyle.Flex;
+                if (!(flash?.Part is float part)) continue;
+                var isShot = flash.Text == null;
+                label.text = flash.Text ?? "";
+                label.EnableInClassList("flash--shot", isShot);
+                var place = isShot ? ToTableArea(Mathf.Lerp(flash.FromX, flash.X, part), Mathf.Lerp(flash.FromZ, flash.Z, part)) : ToTableArea(flash.X, flash.Z + FlashRise * part);
+                if (float.IsNaN(place.x)) continue;
+                label.style.left = place.x;
+                label.style.top = place.y;
+                label.style.opacity = isShot ? 1 : Mathf.Clamp01((1 - part) * 3);
+            }
+        }
+
+        /// <summary>What everybody did since your last turn began. Pointing at a line shows its card.</summary>
+        private void ShowStory()
+        {
+            if (_story.Version == _shownStory || _motion.IsBeforeHit) return;
+            _shownStory = _story.Version;
+            if (_isStoryPointedAt) PointAt(null, null);
+            _isStoryPointedAt = false;
+            _storyList.Clear();
+            foreach (var line in _story.Lines.Skip(Math.Max(0, _story.Lines.Count - MostStoryLines)))
+            {
+                var label = _storyList.Add(new Label(line.Text), line.IsTurn ? "story-turn" : "story-line");
+                label.AddToClassList("player-color-" + line.PlayerId);
+                if (line.Card == null) continue;
+                label.RegisterCallback<PointerEnterEvent>(_ =>
+                {
+                    _isStoryPointedAt = true;
+                    PointAt(null, line.Card);
+                });
+                label.RegisterCallback<PointerLeaveEvent>(_ =>
+                {
+                    _isStoryPointedAt = false;
+                    PointAt(null, null);
+                });
+            }
+        }
+
+        private void ScrollStory() => _storyList.scrollOffset = new Vector2(0, Mathf.Max(0, _storyList.contentContainer.layout.height - _storyList.contentViewport.layout.height));
+    }
+}

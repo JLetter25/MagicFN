@@ -149,7 +149,7 @@ namespace Commander.Tests
             var banner = Resolve(game, Banner, "CCCCC", "Elf");
             Assert.That(banner.ChosenType, Is.EqualTo("Elf"));
             Assert.That(game.Engine.Log, Has.Some.Contains("chooses Elf for Vanquisher's Banner"));
-            Assert.That(CardNotes.Get(game.State, banner), Has.Member("chose Elf"), "Players can see it at the table.");
+            Assert.That(CardNotes.Get(game.State, banner, TableGame.You), Has.Member("chose Elf"), "Players can see it at the table.");
             game.Resolve(0, TestCards.ChaosWarp, "RRR", TestGame.On(banner));
             Assert.That(banner.ChosenType, Is.Null);
         }

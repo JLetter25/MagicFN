@@ -184,6 +184,7 @@ namespace Commander.Table3D
             details.AddRange(player.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{char.ToUpperInvariant(c.Key[0])}{c.Key.Substring(1)} {c.Value}"));
             if (state.MonarchId == player.PlayerId) details.Add("Monarch");
             if (player.HasCitysBlessing) details.Add("City's blessing");
+            if (player.HasEnduringStory) details.Add("Enduring story");
             if (player.Speed > 0) details.Add($"Speed {player.Speed}");
             if (player.TimesTempted > 0) details.Add($"Tempted by the Ring {player.TimesTempted}");
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)

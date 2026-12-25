@@ -74,7 +74,15 @@ namespace Commander.Core.Engine
             var discarded = cards.Where(c => c.Zone == ZoneType.Hand && !c.HasLeftGame).ToList();
             if (discarded.Count == 0) return;
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
-            MoveTogether(discarded, ZoneType.Graveyard);
+            // Madness: into exile first, and from there it can be cast.
+            var mad = discarded.Where(c => c.Face.Behavior.Madness != null).ToList();
+            MoveTogether(discarded.Except(mad).ToList(), ZoneType.Graveyard);
+            MoveTogether(mad, ZoneType.Exile);
+            foreach (var card in mad.Where(c => c.Zone == ZoneType.Exile))
+            {
+                AddTrigger(new TriggeredAbility("Madness", new TriggerCondition(TriggerType.Discards, TriggerSubject.Source), new Mode("Cast it for its madness cost, or put it into your graveyard.", new CastForMadness())),
+                    card, new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId });
+            }
             foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded });
         }
 

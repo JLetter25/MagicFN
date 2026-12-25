@@ -147,11 +147,7 @@ namespace Commander.Core.Cards
                     {
                         var price = ParseCost(match.Groups["cost"].Value);
                         price.ReturnCount = 1;
-                        price.Return = new CardFilter("unblocked attacker you control")
-                        {
-                            Where = (card, c) => c.State.Step >= TurnStep.DeclareBlockers && c.State.Step <= TurnStep.EndOfCombat && c.State.Combat?.DefendersToDeclare.Count == 0 &&
-                                c.State.Combat.Attackers.Any(a => a.CardId == card.InstanceId && !a.IsBlocked)
-                        };
+                        price.Return = CreateUnblockedAttacker(onlyInBlockersStep: false);
                         _behavior.Activated.Add(new ActivatedAbility(text, price, new Mode(text, new Ninjutsu())) { Zone = zone });
                     }
                     return true;
@@ -352,6 +348,7 @@ namespace Commander.Core.Cards
                 return null;
             }
             if (Regex.IsMatch(text, "^you have the city's blessing$", Options)) return new Condition(text, c => c.Controller.HasCitysBlessing);
+            if (Regex.IsMatch(text, "^you have an enduring story$", Options)) return new Condition(text, c => c.Controller.HasEnduringStory);
             if (Regex.IsMatch(text, "^you don't have the city's blessing$", Options)) return new Condition(text, c => !c.Controller.HasCitysBlessing);
             if (Regex.IsMatch(text, "^you have max speed$", Options)) return new Condition(text, c => c.Controller.Speed >= Designations.MaximumSpeed);
             match = Regex.Match(text, "^(?:~|this spell) was (?<name>foretold|suspended)$", Options);

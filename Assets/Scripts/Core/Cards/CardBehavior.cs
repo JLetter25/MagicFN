@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Effects;
@@ -111,6 +112,18 @@ namespace Commander.Core.Cards
         /// <summary>What the spell does when it is cast this way. Null means the same as always.</summary>
         public SpellAbility Ability { get; internal set; }
         public Condition Condition { get; internal set; }
+
+        /// <summary>For multikicker, replicate and squad: the extra cost can be paid any number of times.</summary>
+        internal bool IsRepeatable { get; set; }
+
+        /// <summary>For sneak: the spell can be cast then, even if it is no instant.</summary>
+        internal bool IsAnyTime { get; set; }
+
+        /// <summary>Taken off the generic mana.</summary>
+        internal Amount CostsLess { get; set; }
+
+        /// <summary>For emerge and harmonize: one way for each creature that can help to pay. They take the place of this one.</summary>
+        internal Func<EffectContext, IEnumerable<CastingOption>> Variants { get; set; }
     }
 
     /// <summary>
@@ -154,6 +167,12 @@ namespace Commander.Core.Cards
         public TargetSpec Enchant { get; internal set; }
         public Cost AdditionalCost { get; internal set; }
         public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
+
+        /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
+        internal CastingOption Madness { get; set; }
+
+        /// <summary>For disturb and "more than meets the eye": how the back of the card is cast. Without it only the front can be.</summary>
+        internal CastingOption BackOption { get; set; }
 
         /// <summary>For "as an additional cost, ... or ...": every way to cast it is in <see cref="CastingOptions"/>.</summary>
         public bool NeedsOption { get; internal set; }
@@ -209,7 +228,9 @@ namespace Commander.Core.Cards
                 ExiledInsteadOfGraveyard = ExiledInsteadOfGraveyard,
                 ExiledInsteadOfDying = ExiledInsteadOfDying,
                 MayBeginInPlay = MayBeginInPlay,
-                IsReconfigurable = IsReconfigurable
+                IsReconfigurable = IsReconfigurable,
+                Madness = Madness,
+                BackOption = BackOption
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

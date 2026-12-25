@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Effects;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -258,7 +259,9 @@ namespace Commander.Core.Engine
                 case TurnStep.Draw:
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
-                    if (!active.HasLost && !isSkipped) DrawCards(active, 1);
+                    if (active.HasLost || isSkipped) break;
+                    if (Dredge.IsPossible(active)) StartProcess(active, Dredge.Draw(State, this, active, 1));
+                    else DrawCards(active, 1);
                     break;
 
                 case TurnStep.PrecombatMain:

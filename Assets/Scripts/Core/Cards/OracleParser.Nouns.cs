@@ -705,6 +705,9 @@ namespace Commander.Core.Cards
                 case "it was kicked":
                 case "he was kicked":
                 case "she was kicked": return _isSpell || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith(Keyword.Kicker) : null;
+                case "this spell was bargained":
+                case "~ was bargained":
+                case "it was bargained": return _isSpell || text.StartsWith("~") || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith("Bargain") : null;
                 case "you have no cards in hand": return new Condition(text, c => c.Controller.Hand.Count == 0);
                 case "you control your commander":
                 case "you control a commander":

@@ -434,8 +434,7 @@ namespace Commander.Core.Engine
             }
             if (face.IsLand) return "Lands are played, not cast.";
             if (FindCastingBan(state, player, card, action.FaceIndex) is string ban) return ban;
-            if (!face.HasType("Instant") && !face.HasKeyword(Keyword.Flash) && !IsSorceryTime(state, player) &&
-                !state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, action.FaceIndex)))
+            if (!IsTimeToCast(state, player, card, action.FaceIndex) && !face.Behavior.CastingOptions.Any(o => o.IsAnyTime))
             {
                 return $"{face.Name} can only be cast in your main phase while the stack is empty.";
             }
@@ -531,13 +530,14 @@ namespace Commander.Core.Engine
         {
             var face = card.GetFace(action.FaceIndex);
             var ways = new List<Announcement>();
+            var isTime = IsTimeToCast(state, player, card, action.FaceIndex);
             if (IsCastableByItself(player, card))
             {
                 ways.AddRange(FindOptions(state, player, card, face, card.Zone == ZoneType.Graveyard)
-                    .Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
+                    .Where(o => isTime || o?.IsAnyTime == true).Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
                     .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, action.TapsForMana)));
             }
-            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells))
+            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells && isTime))
             {
                 ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
                     .Where(w => action.Option == null || action.Option == (permission.Name ?? w.Option?.Name ?? CastSpell.Normally)));
@@ -556,9 +556,21 @@ namespace Commander.Core.Engine
                 .Select(o => Announcement.ForSpell(state, player, card, faceIndex, o, tapsForMana, permission));
         }
 
-        private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback) =>
-            (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Where(o => (o?.IsFromGraveyard == true) == isFlashback)
-                .Where(o => o?.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) != false);
+        private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
+        {
+            var context = new EffectContext(state, card, player.PlayerId);
+            // The back of a card can only be cast in its own way.
+            var isBack = card.OnlyFace == null && card.Definition.Layout == "transform" && card.GetFace(0).Behavior.BackOption != null && face == card.GetFace(1);
+            var options = isBack ? new[] { card.GetFace(0).Behavior.BackOption }
+                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions);
+            return options.Where(o => (o?.IsFromGraveyard == true) == isFlashback && o?.Condition?.IsMet(context) != false)
+                .SelectMany(o => o?.Variants == null ? new[] { o } : o.Variants(context));
+        }
+
+        /// <summary>Instants and flash work at any time, and everything else when a sorcery could be cast.</summary>
+        private static bool IsTimeToCast(GameState state, PlayerState player, CardInstance card, int faceIndex) => IsSorceryTime(state, player) ||
+            card.GetFace(faceIndex).HasType("Instant") || card.GetFace(faceIndex).HasKeyword(Keyword.Flash) ||
+            state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, faceIndex));
 
         /// <summary>Checks the choices that came along with an action. The game asks for the others.</summary>
         public static string GetGivenChoicesError(Announcement spell, IReadOnlyList<GameTarget> targets, IReadOnlyList<int> modes, int? x, int? phyrexianPaidWithLife)

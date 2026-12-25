@@ -415,10 +415,13 @@ namespace Commander.Core.Engine
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
+            card.TimesPaid = spell?.TimesPaid ?? 0;
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
             card.SpellX = spell?.X ?? 0;
+            // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
+            if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters), controllerId);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
@@ -437,7 +440,20 @@ namespace Commander.Core.Engine
             ReportMissingRules(card);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
-            if (HasChapters(card)) ChangeCounters(card, CounterType.Lore, 1);
+            if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
+            if (HasChapters(card))
+            {
+                var chapter = 1;
+                if (card.HasKeyword("Read ahead"))
+                {
+                    var ask = new ChoiceRequest(ChoiceType.X, controllerId, $"{card.Name}: with which chapter does it start?", Enumerable.Range(1, card.Face.Behavior.LastChapter).Select(n => new ChoiceOption($"Chapter {n}", value: n)), card.InstanceId);
+                    yield return ask;
+                    chapter = ask.Value;
+                    // The chapters before it are skipped, so only this one triggers.
+                    card.AddCounters(CounterType.Lore, chapter - 1);
+                }
+                ChangeCounters(card, CounterType.Lore, 1);
+            }
             if (spell != null && faceIndex < 2 && copiedFace == null && card.IsRoom) AnnounceDoor(card, faceIndex, isFull: false);
             if (rule?.IsPrepared == true) ((IGameEffects)this).SetPrepared(card.InstanceId, true);
             if (rule?.StartsDay == true && State.IsNight == null) ((IGameEffects)this).SetNight(false);

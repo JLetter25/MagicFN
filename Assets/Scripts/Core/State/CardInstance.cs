@@ -174,6 +174,9 @@ namespace Commander.Core.State
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
+        /// <summary>For permanents: how often multikicker or squad was paid.</summary>
+        internal int TimesPaid { get; set; }
+
         /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
         internal bool WasCast { get; set; }
 
@@ -268,15 +271,15 @@ namespace Commander.Core.State
                     case "split":
                         // A half with aftermath can only be cast from the graveyard.
                         return Enumerable.Range(0, Definition.CardFaces.Length + (CardCharacteristics.CanFuse(Definition) ? 1 : 0))
-                            .Where(i => i >= Definition.CardFaces.Length || !Definition.CardFaces[i].OracleText.StartsWith("Aftermath", StringComparison.Ordinal));
+                            .Where(i => i >= Definition.CardFaces.Length || Zone == ZoneType.Graveyard || !Definition.CardFaces[i].OracleText.StartsWith("Aftermath", StringComparison.Ordinal));
                     default:
-                        return new[] { 0 };
+                        return GetFace(0).Behavior.BackOption is Cards.CastingOption back && back.IsFromGraveyard == (Zone == ZoneType.Graveyard) ? new[] { 0, 1 } : new[] { 0 };
                 }
             }
         }
 
         /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
-        internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard));
+        internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard)) || GetFace(0).Behavior.BackOption?.IsFromGraveyard == true;
 
         internal bool IsRoom => Definition.Layout == "split" && CopiedFace == null && Face.HasType("Room");
 
@@ -361,6 +364,7 @@ namespace Commander.Core.State
             HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
+            TimesPaid = 0;
             WasCast = false;
             CastFrom = null;
             ManaSpent = null;

@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
         {
             // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
             // "Enchant creature, land, or planeswalker" is one ability.
-            var parts = Regex.IsMatch(line, "^(?:enchant [a-z ,]+, or |flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            var parts = Regex.IsMatch(line, "^(?:enchant [a-z ,]+, or |flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
             if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' -]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?(?: \d+)?—.+$|^Start your engines!$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 
@@ -84,7 +84,7 @@ namespace Commander.Core.Cards
             if (match.Success) return TryOverload(match.Groups["cost"].Value);
             match = Regex.Match(text, $"^(?<name>flashback|evoke)(?: (?<cost>{Mana})|—(?<cost>.+?)\\.?)$", Options);
             if (match.Success) return TryAlternativeCost(match.Groups["name"].Value, match.Groups["cost"].Value);
-            return TryTriggeredKeyword(text) || TryLongKeyword(text);
+            return TryTriggeredKeyword(text) || TryCastingKeyword(text) || TryLongKeyword(text);
         }
 
         /// <summary>Flashback and evoke: another cost with a consequence.</summary>
@@ -241,6 +241,13 @@ namespace Commander.Core.Cards
                 return true;
             }
             return false;
+        }
+
+        /// <summary>A cost on its own, for ward.</summary>
+        internal static Cost ParseCostText(string text)
+        {
+            var parser = new OracleParser("", "", "Creature") { _scope = new Scope() };
+            return parser.ParseCost(parser.Normalize(text));
         }
 
         private static Cost WithoutMana(Cost cost)

@@ -14,6 +14,7 @@ namespace Commander.Core.Cards
         public const string Layout = "designation";
         public const string Monarch = "The Monarch";
         public const string CitysBlessing = "City's Blessing";
+        public const string EnduringStory = "Enduring Story";
         public const string Ring = "The Ring";
         public const string Speed = "Speed";
         public const int MaximumSpeed = 4;

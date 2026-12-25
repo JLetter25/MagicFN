@@ -147,6 +147,8 @@ namespace Commander.Core.Engine
             item.CommanderTaxPaid = spell.Tax;
             item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true) | UseUpRules(player, card);
             item.CastingOption = spell.Option?.Name ?? spell.Permission?.Name;
+            item.TimesPaid = spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
+            item.PhyrexianPaidWithLife = spell.PhyrexianPaidWithLife;
             PayCosts(spell, item);
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
                 (isFromCommandZone ? $" from the command zone (tax {spell.Tax})." : "."));
@@ -298,6 +300,18 @@ namespace Commander.Core.Engine
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 a.X = ask.Value;
+            }
+
+            if (a.Option?.IsRepeatable == true)
+            {
+                var times = a.GetPossibleTimes().ToList();
+                if (times.Count > 1)
+                {
+                    var ask = Request(ChoiceType.X, $"how many times do you pay {a.Option.Extra.Text}?", times.Select(n => new ChoiceOption(Wording.Count(n, "time"), value: n)));
+                    yield return ask;
+                    if (ask.Answer.IsCancel) yield break;
+                    a.TimesPaid = ask.Value;
+                }
             }
 
             a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets);

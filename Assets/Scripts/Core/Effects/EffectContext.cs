@@ -21,6 +21,7 @@ namespace Commander.Core.Effects
             ManaValue = card.ManaValue;
             ZoneChangeCount = card.ZoneChangeCount;
             CastingOption = card.CastingOption;
+            TimesPaid = card.TimesPaid;
             WasCast = card.WasCast;
             CastFrom = card.CastFrom;
             ManaSpent = card.ManaSpent;
@@ -43,6 +44,7 @@ namespace Commander.Core.Effects
         public int ManaValue { get; }
         public int ZoneChangeCount { get; }
         internal string CastingOption { get; }
+        internal int TimesPaid { get; }
         internal bool WasCast { get; }
         internal ZoneType? CastFrom { get; }
         internal IReadOnlyList<ManaType> ManaSpent { get; }

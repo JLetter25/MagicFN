@@ -130,10 +130,34 @@ namespace Commander.Core.Engine
         /// <summary>Null when there is no way to pay, as for a card without a mana cost.</summary>
         public ManaCost Mana
         {
-            get => AddModeCosts(_mana, Modes);
+            get => AddRepeats(AddModeCosts(_mana, Modes), TimesPaid);
             private set => _mana = value;
         }
         private ManaCost _mana;
+
+        /// <summary>How often the extra cost is paid, for multikicker and the like. Once is part of the mana already.</summary>
+        public int TimesPaid { get; set; } = 1;
+
+        private ManaCost AddRepeats(ManaCost mana, int times)
+        {
+            for (var i = 1; i < times && mana != null; i++) mana = mana.Plus(Option.Extra.Mana);
+            return mana;
+        }
+
+        /// <summary>The numbers of times that the extra cost can be paid.</summary>
+        public IEnumerable<int> GetPossibleTimes()
+        {
+            var before = TimesPaid;
+            for (var times = 1; ; times++)
+            {
+                TimesPaid = times;
+                var isPossible = GetPhyrexianChoices(X).Any();
+                TimesPaid = before;
+                if (!isPossible) yield break;
+                yield return times;
+                if (Option.Extra.Mana.ManaValue == 0) yield break;
+            }
+        }
 
         /// <summary>For spree, tiered and escalate, where the modes cost something themselves.</summary>
         private ManaCost AddModeCosts(ManaCost mana, IReadOnlyList<int> modes)
@@ -438,7 +462,7 @@ namespace Commander.Core.Engine
                 if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
                 else ExtraGeneric -= change.Less.Generic * times;
             }
-            ExtraGeneric -= Face.Behavior.CostsLess?.Evaluate(Context) ?? 0;
+            ExtraGeneric -= (Face.Behavior.CostsLess?.Evaluate(Context) ?? 0) + (Option?.CostsLess?.Evaluate(Context) ?? 0);
             if (State.FindRules(RuleType.PaysLifeForBlack, Player).Any()) mana = mana.WithPhyrexianBlack();
             Mana = mana;
         }

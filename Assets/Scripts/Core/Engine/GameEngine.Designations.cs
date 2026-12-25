@@ -34,6 +34,12 @@ namespace Commander.Core.Engine
             foreach (var player in State.LivingPlayers.ToList())
             {
                 if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
+                if (!player.HasEnduringStory && player.Battlefield.Any(c => c.HasKeyword("Storied")) && player.Battlefield.Count(c => c.Effective.HasType("Artifact") || c.Effective.HasType("Legendary") || c.Effective.HasType("Saga")) >= 3)
+                {
+                    player.HasEnduringStory = true;
+                    AddDesignation(player, Designations.EnduringStory);
+                    WriteLog($"{player.Name} has an enduring story for the rest of the game.");
+                }
                 if (player.Speed == 0 && player.Battlefield.Any(c => c.HasKeyword(Keyword.StartYourEngines)))
                 {
                     AddDesignation(player, Designations.Speed);

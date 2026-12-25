@@ -26,6 +26,7 @@ Changes are first listed under Unreleased. To make a version:
 - **Sharper on large screens:** at 1440p, 4K and on wide screens there is more room for cards, and text grows with the screen
   without taking all of it. The large card at the side gets larger too.
 - **The settings are sorted** into Match Rules, Your Game, Sound and Display. The interface can be smaller or larger.
+- The list of resolutions opened over the other settings and out of its window. It is now a row of buttons, and Automatic is new.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 
 ## 0.5.0 - 2026-12-25

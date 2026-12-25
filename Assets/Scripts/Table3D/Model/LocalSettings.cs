@@ -15,6 +15,11 @@ namespace Commander.Table3D
         /// <summary>In parts of the screen. The rest is for the title bar and the task bar.</summary>
         private const float LargestWindow = 0.85f;
 
+        // The interface does not fit well on less, and more sizes than this only make it hard to choose.
+        private const int SmallestWidth = 1280;
+        private const int SmallestHeight = 720;
+        private const int MostSizes = 11;
+
         private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
         private int _responseSeconds = 6;
         private int _frameRate = 60;
@@ -85,6 +90,16 @@ namespace Commander.Table3D
             var part = IsFullscreen ? 1 : LargestWindow;
             var fit = Math.Min(1, Math.Min(screenWidth * part / width, screenHeight * part / height));
             return ((int)Math.Round(width * fit), (int)Math.Round(height * fit));
+        }
+
+        /// <summary>The sizes to choose from: 0 by 0 for no choice, then those of the monitor from large to small.</summary>
+        /// <param name="offered">What the monitor can show, in any order. The same size can be in it for several frame rates.</param>
+        /// <param name="chosen">Stays in the list, also when this monitor does not have it.</param>
+        public static IReadOnlyList<(int Width, int Height)> ChooseSizes(IEnumerable<(int Width, int Height)> offered, int screenWidth, int screenHeight, (int Width, int Height) chosen)
+        {
+            var sizes = offered.Where(s => s.Width >= SmallestWidth && s.Height >= SmallestHeight && s.Width <= screenWidth && s.Height <= screenHeight)
+                .Distinct().OrderByDescending(s => (long)s.Width * s.Height).Take(MostSizes);
+            return new[] { (0, 0), chosen }.Concat(sizes).Distinct().ToList();
         }
 
         public string ToText()

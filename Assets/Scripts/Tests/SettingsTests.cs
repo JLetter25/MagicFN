@@ -116,6 +116,14 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ResolutionsAreFewAndFitTheScreen()
+        {
+            var offered = new[] { (640, 480), (1280, 720), (1920, 1080), (1920, 1080), (2560, 1440), (3840, 2160) };
+            Assert.That(LocalSettings.ChooseSizes(offered, 2560, 1440, (0, 0)), Is.EqualTo(new[] { (0, 0), (2560, 1440), (1920, 1080), (1280, 720) }));
+            Assert.That(LocalSettings.ChooseSizes(offered, 1920, 1080, (3840, 2160)), Is.EqualTo(new[] { (0, 0), (3840, 2160), (1920, 1080), (1280, 720) }));
+        }
+
+        [Test]
         public void TheInterfaceNeverGetsTooLargeForTheScreen()
         {
             Assert.That(ScreenScale.Find(1920, 1080, 120), Is.EqualTo(1.2f).Within(0.001f));

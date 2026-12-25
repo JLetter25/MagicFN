@@ -199,16 +199,14 @@ namespace Commander.Table3D
                 _local.IsFullscreen = value;
                 _onDisplayChange();
             });
-            var resolutions = Screen.resolutions.Select(r => (r.width, r.height)).Distinct().Reverse().ToList();
-            var current = _local.Width > 0 ? (_local.Width, _local.Height) : (Screen.width, Screen.height);
-            if (!resolutions.Contains(current)) resolutions.Insert(0, current);
-            var dropdown = AddRow("Resolution", null).Add(new DropdownField(resolutions.Select(s => $"{s.Item1} x {s.Item2}").ToList(), resolutions.IndexOf(current)) { name = "resolution" }, "dropdown");
-            dropdown.RegisterValueChangedCallback(_ =>
+            // Buttons, because Unity's own list opens outside of the window, without our look, and over other settings.
+            var monitor = Screen.mainWindowDisplayInfo;
+            var resolutions = LocalSettings.ChooseSizes(Screen.resolutions.Select(r => (r.width, r.height)), monitor.width, monitor.height, (_local.Width, _local.Height));
+            AddChoices("Resolution", resolutions.Select(s => (s, s.Width == 0 ? "Automatic" : $"{s.Width} x {s.Height}")).ToArray(), () => (_local.Width, _local.Height), value =>
             {
-                var (width, height) = resolutions[dropdown.index];
-                _local.SetResolution(width, height);
+                _local.SetResolution(value.Width, value.Height);
                 _onDisplayChange();
-            });
+            }, "Automatic is the sharpest. A window is never larger than the screen.");
         }
 
         private static float GetScale(int percent) => ScreenScale.Find(Screen.width, Screen.height, percent);

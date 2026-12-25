@@ -174,7 +174,8 @@ namespace Commander.Core.Cards
             {
                 // Of a spell that was countered or copied by this very effect, nobody remembers it.
                 var which = Regex.IsMatch(text, "that spell$", Options) ? _scope.That ?? _scope.It : _scope.It ?? CardSet.Source;
-                var isSource = which?.Text == CardSet.Source.Text || text.EndsWith("~", StringComparison.Ordinal);
+                // Tokens that were just created are not cast, so then "it" is the card itself.
+                var isSource = which?.Text == CardSet.Source.Text || (!text.EndsWith("spell", StringComparison.OrdinalIgnoreCase) && which?.Text == CardSet.Selected.Text) || Regex.IsMatch(text, " (?:her|him)$", Options) || text.EndsWith("~", StringComparison.Ordinal);
                 if (!isSource && which?.Text != CardSet.TriggerCard.Text) return null;
                 return new Amount(text, c => ((isSource ? c.Source.ManaSpent : c.Trigger?.Item?.ManaSpent ?? c.Trigger?.Card?.ManaSpent) ?? Array.Empty<ManaType>()).Count);
             }

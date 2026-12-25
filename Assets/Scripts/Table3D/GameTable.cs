@@ -26,6 +26,9 @@ namespace Commander.Table3D
         /// <summary>A hiccup must not use up the time for a response.</summary>
         private const float LongestFrame = 0.1f;
 
+        /// <summary>The others are on real time, also while this window is hidden and drawn only now and then.</summary>
+        private const float LongestOnlineFrame = 1;
+
         [SerializeField, Tooltip("Assets/Prefabs/CardPrefab")]
         private GameObject cardPrefab;
 
@@ -101,7 +104,7 @@ namespace Commander.Table3D
         {
             ToggleSettingsWithEscape();
             var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
-            TickOnline(seconds);
+            TickOnline(Mathf.Min(Time.unscaledDeltaTime, LongestOnlineFrame));
             if (_game == null || !_isAtTable || _settings.IsOpen) return;
             // Nothing new happens before you have seen the last thing. Online it can happen, but it is shown after that.
             if (!IsOnlineGame && _game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;
@@ -160,6 +163,13 @@ namespace Commander.Table3D
         }
 
         // ---------------------------------------------------------------- Acting
+
+        /// <summary>Moves the game on, and goes back to the menu once it is over.</summary>
+        private void PressMainButton()
+        {
+            if (_game.IsOver) OpenMenu();
+            else Do(() => _game.MainButton?.Press() ?? default);
+        }
 
         private void Submit(TableAction action) => Do(() => _game.Submit(action));
 

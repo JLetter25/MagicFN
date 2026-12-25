@@ -410,7 +410,7 @@ namespace Commander.Table3D
                 if (_setup.FindGuest(player) is GameSetup.Guest guest)
                 {
                     AddOtherSeat(player, guest.Name, guest.Deck?.Name ?? "Choosing a deck...")
-                        .Add(new Button(() => _online.Remove(guest)) { text = "Remove", name = "remove-" + (player + 1) }, "quiet-button").AddToClassList("danger");
+                        .Add(CreateRemoveButton(guest, "remove-" + (player + 1)), "quiet-button").AddToClassList("danger");
                     continue;
                 }
                 var seat = _seats.Add(new Button(() =>
@@ -440,6 +440,24 @@ namespace Commander.Table3D
         }
 
         // ---------------------------------------------------------------- Playing with friends
+
+        /// <summary>It takes a second click while the guest is playing.</summary>
+        private Button CreateRemoveButton(GameSetup.Guest guest, string buttonName)
+        {
+            var button = new Button { text = "Remove", name = buttonName };
+            var isSure = false;
+            button.clicked += () =>
+            {
+                if (isSure || !_online.IsGameRunning)
+                {
+                    _online.Remove(guest);
+                    return;
+                }
+                isSure = true;
+                button.text = "Really?";
+            };
+            return button;
+        }
 
         /// <summary>Something about the others.</summary>
         public void Tell(string notice) => _notice.text = notice;

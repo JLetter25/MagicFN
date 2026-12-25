@@ -100,8 +100,14 @@ namespace Commander.Core.State
         public bool SummoningSickness { get; internal set; }
         public int DamageMarked { get; internal set; }
 
-        /// <summary>Whether it is exiled face down. Nobody may be shown which card it is.</summary>
+        /// <summary>Whether it is exiled face down. Only somebody it is known to may be shown which card it is.</summary>
         public bool IsHidden { get; internal set; }
+
+        /// <summary>For a card that is exiled face down: the player who may look at it, as with foretell and hideaway, or null.</summary>
+        internal int? HiddenFor { get; set; }
+
+        /// <summary>False when it is exiled face down and this player may not look at it.</summary>
+        public bool IsKnownTo(int playerId) => !IsHidden || HiddenFor == playerId;
 
         /// <summary>For Classes. Every other permanent stays at 1.</summary>
         public int ClassLevel { get; internal set; } = 1;
@@ -321,6 +327,7 @@ namespace Commander.Core.State
             SpellX = 0;
             ClassLevel = 1;
             IsHidden = false;
+            HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
             WasCast = false;

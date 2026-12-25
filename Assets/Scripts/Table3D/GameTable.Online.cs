@@ -27,10 +27,35 @@ namespace Commander.Table3D
         /// <summary>There is something to go back to at the table.</summary>
         private bool CanContinue => _game != null && (!_game.IsOver || (IsOnlineGame && _online.IsGameRunning));
 
-        private void LoadOnline() => _online = new OnlinePlay(_setup, Application.version, FindCards);
+        /// <summary>For how many seconds a second try to quit is taken as an answer.</summary>
+        private const float SureToQuitTime = 10;
+        private float _askedToQuitAt = float.NegativeInfinity;
+
+        private void LoadOnline()
+        {
+            _online = new OnlinePlay(_setup, Application.version, FindCards);
+            Application.wantsToQuit += AskBeforeQuitting;
+        }
+
+        /// <summary>Quitting, also with the keys or the window, takes a second try while others are in the game.</summary>
+        private bool AskBeforeQuitting()
+        {
+            if (_online?.IsGameRunning != true || (_online.IsHost && _setup.Guests.Count == 0) || Time.realtimeSinceStartup - _askedToQuitAt < SureToQuitTime) return true;
+            _askedToQuitAt = Time.realtimeSinceStartup;
+            Announce(_online.IsHost ? "Your friends are still playing, and the game ends when you quit. Quit once more to do that."
+                : "The game is still running. Quit once more to leave it. A bot plays on for you.");
+            return false;
+        }
+
+        private void Announce(string notice)
+        {
+            SetStatus(notice);
+            _menu.Tell(notice);
+        }
 
         private void UnloadOnline()
         {
+            Application.wantsToQuit -= AskBeforeQuitting;
             _online?.Dispose();
             _online = null;
             _onlineGame = null;
@@ -62,11 +87,7 @@ namespace Commander.Table3D
             var isWatching = _isAtTable && !_settings.IsOpen && _motion.IsBusy;
             var isChanged = _online.Tick(seconds, isWatching ? 0 : seconds);
             StayAwake(_online.IsOn);
-            while (_online.TakeNotice() is string notice)
-            {
-                SetStatus(notice);
-                _menu.Tell(notice);
-            }
+            while (_online.TakeNotice() is string notice) Announce(notice);
             if (!isChanged) return;
 
             _needsRefresh = true;

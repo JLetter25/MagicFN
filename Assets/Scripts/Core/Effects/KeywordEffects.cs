@@ -63,7 +63,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: choose the card to hide.", cards, "Hide {0}");
             yield return ask;
-            context.Game.ExileFaceDown(new[] { ask.CardId.Value });
+            context.Game.ExileFaceDown(new[] { ask.CardId.Value }, context.ControllerId);
             context.Game.LinkExiledCards(context.Item, new[] { ask.CardId.Value }, false);
             var rest = cards.Where(c => c.InstanceId != ask.CardId).Select(c => c.InstanceId).ToList();
             context.State.Random.Shuffle(rest);

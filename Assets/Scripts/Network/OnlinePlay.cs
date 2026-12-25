@@ -67,7 +67,7 @@ namespace Commander.Network
             : _host != null ? "You are hosting. Friends join with"
             : _guest == null ? ""
             : _guest.Name == null ? "Looking for the game..."
-            : !_guest.IsConnected ? "The connection is lost. Trying to come back..."
+            : !_guest.IsConnected ? _guest.LossText
             : Lobby == null ? "You have joined the game."
             : $"You have joined {Lobby.Players[0].Name}'s game as {_guest.Name}.";
 
@@ -77,6 +77,10 @@ namespace Commander.Network
             get
             {
                 if (IsGameRunning) return "The online game is running. Continue Game goes back to it.";
+                if (IsHost && _setup.Guests.Count == 0 && _setup.CanStart && _setup.ChoosingPlayer == TableGame.You)
+                {
+                    return "Nobody has joined yet. Send your friends the code and wait for them, or start with bots only.";
+                }
                 if (_guest == null) return null;
                 if (!_setup.HasDeck(TableGame.You)) return "Open a deck on the left, look through it, then select Play This Deck.";
                 if (!_guest.IsConnected) return Status;

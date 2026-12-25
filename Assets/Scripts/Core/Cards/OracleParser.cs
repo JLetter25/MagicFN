@@ -171,7 +171,7 @@ namespace Commander.Core.Cards
             var parser = new OracleParser("", "", "Creature");
             parser.ParseLine(text);
             WriteNames(parser._behavior, "this permanent");
-            return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Statics.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
+            return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
                 ? parser._behavior : null;
         }
 
@@ -214,7 +214,7 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>In the order of <see cref="ManaType"/>, because each makes one color.</summary>
-        private static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
+        private static string[] BasicLandTypes => Subtypes.BasicLandTypes;
 
         private void AddBasicLandTypes()
         {

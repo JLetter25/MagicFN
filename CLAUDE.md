@@ -213,7 +213,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 501 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 536 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -228,6 +228,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   `Effects/SingleCards.cs`. Try a shared wording in `OracleParser.Popular.cs` first. When a card does nothing, look for the kind
   of sentence behind it, as in `OracleParser.Playtest.cs`, so that all cards with that wording work. Each new one needs a test in
   `PopularCardTests`.
+- `LayerSystem` applies what cards do to other cards, in the order of rules 613.1 to 613.8. It finds out by trying whether one effect depends
+  on another. `LayerSystem.Explain` lists for one permanent what was applied to it, and by which card.
 - "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a
   card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.

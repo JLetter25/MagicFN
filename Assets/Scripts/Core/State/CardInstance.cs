@@ -311,6 +311,8 @@ namespace Commander.Core.State
         internal void CountResolution(object ability) => _resolvedThisTurn[ability] = GetResolutions(ability) + 1;
         internal int GetResolutions(object ability) => _resolvedThisTurn.TryGetValue(ability, out var n) ? n : 0;
 
+        internal int EffectiveVersion => _effectiveVersion;
+
         internal void SetEffective(Characteristics characteristics, int version)
         {
             _effective = characteristics;

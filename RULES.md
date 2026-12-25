@@ -27,8 +27,6 @@ These situations can come up with cards that count as Full, and the engine then 
 - **Order of replacement effects** (616.1): the affected player is not asked. The engine adds before it multiplies, which
   is almost always the better order.
 - **The legend rule** (704.5j) is asked after all other state-based actions of the same check, not together with them.
-- **Dependency** (613.8) only counts when one effect takes away the ability that another comes from. Everything else in the
-  same layer goes by age.
 - **World permanents that enter together** (704.5k): one stays, although all of them should go.
 - **Trample over a single blocker** (702.19b): the blocker always gets just lethal damage. You cannot give it more.
 - **Scry and surveil** (701.22, 701.25): you choose the order of the cards that stay on top, but not of those that go to the bottom.
@@ -83,7 +81,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1i, 122.1j | Rad counters, hone counters | Missing | |
 | 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
 | 122.5 | Moving counters | Partly: only on single cards such as Forgotten Ancient | |
-| 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters` |
+| 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith` |
 
 ## 2 to 4. Cards and zones
 
@@ -99,7 +97,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 303.4 | Auras on players (Curses) | Missing | |
 | 305.2 | One land each turn, and more with effects | Tested | `TurnAndPriorityTests.OneLandPerTurnAndOnlyInYourOwnMainPhase`, `RulesSpellTests.AnExtraLandDropAddsToTheNormalOne` |
 | 305.6 | Basic land types make mana | Tested | `RulesInteractionTests.ALandWithAnotherBasicTypeAlsoMakesThatMana` |
-| 305.7 | Lands that become another basic land type (Blood Moon) | Partly: lands can gain a basic land type, but not lose their own types and abilities for it | `RealEffectTests.ExtraLandTypesAlsoMakeMana` |
+| 305.7 | Lands that become another basic land type (Blood Moon) | Tested | `CardInteractionTests.BloodMoonMakesNonbasicLandsMountainsAndNothingElse`, `CardInteractionTests.SongOfTheDryadsLeavesNothingOfACreature`, `RealEffectTests.ExtraLandTypesAlsoMakeMana` |
 | 306, 606 | Planeswalkers and loyalty abilities | Tested | `TriggerTests.PlaneswalkersActOncePerTurnAtSorcerySpeed` |
 | 309 | Dungeons | Missing | |
 | 310 | Battles | Partly: see "Known differences" | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
@@ -167,15 +165,15 @@ These situations can come up with cards that count as Full, and the engine then 
 | 611.3a | A static ability applies to whatever is there now | Tested | `RulesObjectTests.AStaticAbilityAlsoAffectsWhatComesLater` |
 | 612 | Changing text | Missing | |
 | 613.1b | Layer 2: control | Tested | `RulesObjectTests.TheLatestControlEffectWinsAndTheEarlierOneIsStillThere` |
-| 613.1d, 613.1e | Layers 4 and 5: types and colors | Tested, except for land types | `CreatureTypeTests.ConspiracyReplacesCreatureTypes`, `CreatureTypeTests.TypesCanChangeUntilEndOfTurn` |
+| 613.1d, 613.1e | Layers 4 and 5: types and colors | Tested | `CardInteractionTests.AshayasCreaturesAreMountainsUnderBloodMoon`, `CreatureTypeTests.ConspiracyReplacesCreatureTypes`, `CreatureTypeTests.TypesCanChangeUntilEndOfTurn` |
 | 613.1f | Layer 6: abilities | Tested | `RulesObjectTests.AbilitiesGainedAfterLosingAllOfThemStay` |
 | 613.4 | Layer 7: power and toughness | Tested | `RulesObjectTests.ChangesOfPowerApplyAfterBasePowerIsSetWhateverTheirOrder`, `RulesObjectTests.CountersApplyOnTopOfASetBasePower`, `RulesObjectTests.TheLatestEffectThatSetsBasePowerWins`, `RulesObjectTests.ASetBasePowerReplacesAStar`, `RulesObjectTests.AStarIsZeroWhenItsAbilityIsLost` |
 | 613.4d | Switching power and toughness | Missing | |
-| 613.8 | Dependency | Partly: see "Known differences" | `RulesInteractionTests.ALordThatLosesItsAbilitiesGivesNothingAnyMore`, `RulesInteractionTests.OfTwoCreaturesThatTakeAwayEachOthersAbilitiesTheOlderOneWins` |
+| 613.8 | Dependency | Tested | `CardInteractionTests.UrborgIsOnlyAMountainUnderBloodMoon`, `CardInteractionTests.AshayasCreaturesAreLandsForEveryOtherEffect`, `CardInteractionTests.ALordSeesTypesThatAnotherCardGives`, `RulesInteractionTests.ALordThatLosesItsAbilitiesGivesNothingAnyMore`, `RulesInteractionTests.OfTwoCreaturesThatTakeAwayEachOthersAbilitiesTheOlderOneWins` |
 | 614 | Replacement effects | Partly: cards drawn, life gained, tokens, counters, entering tapped, exile instead of a graveyard, extra triggers, and draws that go to another player | `RulesReplacementTests.TwoPlayersWhoTakeEachOthersDrawsDoNotGoOnForever`, `PermanentTests.ReplacementEffectsChangeWhatHappens`, `RulesObjectTests.ACardThatIsExiledInsteadDoesNotDie` |
 | 614.9 | Damage that is changed or dealt to something else | Missing | |
 | 614.10 | Skipping a turn, phase or step | Partly: only draw steps | `RealEffectTests.ASkippedDrawStepDrawsNothing` |
-| 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes` |
+| 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes`, `CardInteractionTests.ALandThatLosesItsAbilitiesEntersUntapped`, `CardInteractionTests.ACreatureThatLosesItsAbilitiesEntersWithoutItsCounters` |
 | 615 | Preventing damage | Partly: protection, shield counters, "prevent all combat damage", what happens for the prevented damage, and damage that can't be prevented | `RulesReplacementTests.PreventedDamageCanDoSomethingElse`, `RulesReplacementTests.DamageThatCannotBePreventedIsDealt`, `RealEffectTests.PreventedCombatDamageNeverHappens`, `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
 | 616.1 | Several replacement effects | Partly: see "Known differences" | `RulesObjectTests.TheAffectedPlayerGetsTheBetterOrderOfReplacements`, `RulesObjectTests.TwoDoublingsMultiply` |
 

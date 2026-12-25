@@ -1009,16 +1009,14 @@ namespace Commander.Core.Cards
                 var type = ParseType(m.Groups["type"].Value);
                 var (subject, cards) = p.ParseSubject(m.Groups["what"].Value);
                 if (type == null || subject == TriggerSubject.Anything || m.Groups["what"].Value.Contains("permanent") != m.Groups["land"].Success) return null;
-                var abilities = new CardBehavior();
-                abilities.ManaOptions.Add(new ManaOption((ManaType)Array.IndexOf(BasicLandTypes, type)));
                 return new[]
                 {
                     new StaticAbility(m.Value)
                     {
                         AppliesTo = subject, Cards = cards, Change = new Modification
                         {
-                            RemovesAbilities = true, ReplacesTypes = m.Groups["land"].Success, RemoveTypes = m.Groups["land"].Success ? new string[0] : Subtypes.LandTypes.Where(t => t != type).ToArray(),
-                            AddTypes = m.Groups["land"].Success ? new[] { "Land", type } : new[] { type }, SetColors = m.Groups["colorless"].Success ? new ManaType[0] : null, Abilities = abilities
+                            SetsLandTypes = true, ReplacesTypes = m.Groups["land"].Success,
+                            AddTypes = m.Groups["land"].Success ? new[] { "Land", type } : new[] { type }, SetColors = m.Groups["colorless"].Success ? new ManaType[0] : null
                         }
                     }
                 };

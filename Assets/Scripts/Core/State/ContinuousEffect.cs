@@ -37,6 +37,9 @@ namespace Commander.Core.State
         /// <summary>Effects apply in the order in which they started.</summary>
         internal int Timestamp { get; set; }
         internal int Turn { get; set; }
+
+        /// <summary>The spell or the permanent whose ability it comes from, if that is known.</summary>
+        public int? SourceCardId { get; internal set; }
         internal bool IsEmpty => _affected.Count == 0 && AlsoLater == null;
 
         /// <summary>For effects such as "creatures your opponents control attack this turn if able", which also count for those that come later.</summary>

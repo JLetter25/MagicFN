@@ -44,14 +44,16 @@ namespace Commander.Table3D
         {
             var answers = _game.YourDecision == DecisionType.Choice ? _game.GetActions() : new List<TableAction>();
             var subject = _game.GetTopOfStack();
-            // Cards are chosen on the table or in the side panel, where there is room for their names.
-            var isShown = subject != null && answers.Count > 0 && answers.Count <= MostAnswers && answers.All(a => _game.GetCard(a) == null);
+            // Cards are chosen on the table or in the side panel, except for hidden ones, as when you order them after scry.
+            var isShown = subject != null && answers.Count > 0 && answers.Count <= MostAnswers && answers.Select(_game.GetCard).All(c => c == null || c.Zone == ZoneType.Library);
             _questionPanel.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
             if (!isShown)
             {
                 _shownAnswers = null;
                 return;
             }
+            // Labels of cards are added to the table later, and would lie over it.
+            _questionPanel.BringToFront();
             var picture = subject.Zone == ZoneType.Library ? _images.Get(subject) : null;
             _questionPicture.image = picture;
             _questionPicture.style.display = picture == null ? DisplayStyle.None : DisplayStyle.Flex;
@@ -60,7 +62,13 @@ namespace Commander.Table3D
             if (shown == _shownAnswers) return;
             _shownAnswers = shown;
             _questionAnswers.Clear();
-            foreach (var answer in answers) _questionAnswers.Add(new Button(() => Submit(answer)) { text = answer.Text }, "plain-button");
+            foreach (var answer in answers)
+            {
+                var button = _questionAnswers.Add(new Button(() => Submit(answer)) { text = answer.Text }, "plain-button");
+                if (!(_game.GetCard(answer) is TableCard card)) continue;
+                button.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, card));
+                button.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
+            }
         }
 
         private void PlaceQuestion()

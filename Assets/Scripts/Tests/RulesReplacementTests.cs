@@ -85,7 +85,7 @@ namespace Commander.Tests
             var bear = game.Put(1, TestGame.Bear, ZoneType.Library);
             game.Resolve(0, RealCards.Real("Praetor's Grasp"), "BBC", At(1));
             game.Say("Bear");
-            Assert.That(Enumerable.Range(0, 4).Where(i => game.State.CanLookAtExiled(bear, i)), Is.EqualTo(new[] { 0 }));
+            Assert.That(Enumerable.Range(0, 4).Where(i => bear.IsKnownTo(i)), Is.EqualTo(new[] { 0 }));
         }
     }
 }

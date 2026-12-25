@@ -108,6 +108,42 @@ namespace Commander.Tests
             Assert.That(game.MainButton, Is.Null);
         }
 
+        [Test]
+        public void YouCanCastYourOwnForetoldCardFromExile()
+        {
+            var test = CreateMain();
+            var card = test.Put(0, RealCards.Real("Saw It Coming"), ZoneType.Hand);
+            test.GiveMana(0, "CC");
+            test.Use(0, card, "Foretell");
+            test.Main(1);
+            test.Cast(1, TestGame.Bear, "GG");
+            test.Pass();
+            test.GiveMana(0, "UC");
+            var game = WaitForAChance(new TableGame(test.Engine));
+            var pile = game.GetView().Seats[0].Exile;
+            Assert.That(game.GetCards(pile).Single().Name, Is.EqualTo("Saw It Coming"));
+            Assert.That(game.GetActions(pile), Is.Not.Empty);
+        }
+
+        [Test]
+        public void WhatPlayersHaveIsInTheirDetails()
+        {
+            var test = CreateMain();
+            IGameEffects effects = test.Engine;
+            effects.AddPlayerCounters(1, CounterType.Energy, 3);
+            effects.BecomeMonarch(1);
+            effects.IncreaseSpeed(1);
+            effects.ImproveRing(1);
+            var bear = test.Put(1, TestGame.Bear);
+            effects.ChooseRingBearer(1, bear.InstanceId);
+            var suspended = test.Put(1, TestGame.Bear, ZoneType.Exile);
+            effects.AddCounters(suspended.InstanceId, CounterType.Time, 4);
+            var seat = new TableView(test.State, 0).Seats[1];
+            Assert.That(seat.Details, Does.Contain("Energy 3, Monarch, Speed 1, Tempted by the Ring 1"));
+            Assert.That(seat.FrontRow.Single().Notes, Has.Member("carries the Ring"));
+            Assert.That(seat.Exile.Notes, Is.EqualTo(new[] { "4 time" }));
+        }
+
         // ---------------------------------------------------------------- Zones
 
         [Test]

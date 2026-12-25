@@ -139,7 +139,7 @@ namespace Commander.Core.Engine
         void RemoveFromCombat(int cardId);
 
         /// <summary>Exiles cards face down.</summary>
-        void ExileFaceDown(IReadOnlyList<int> cardIds);
+        void ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo = null);
 
         /// <summary>For "Level 2" on a Class.</summary>
         void SetClassLevel(int cardId, int level);

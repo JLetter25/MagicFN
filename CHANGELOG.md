@@ -20,6 +20,25 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **248 more cards work fully**, among the 4,200 most played in Commander. Of the 1,050 most played, 1,015 are Full now (984
+  before), and of the first 2,000, 1,837 (1,678 before). New are cards that ask you to choose one of two sides as they enter
+  (the Sieges), exert, boast, and many cards with a wording of their own, such as Demonic Consultation, Muldrotha, Genesis
+  Wave, K'rrik, Notion Thief, Vigor, Dark Depths and Terror of the Peaks.
+- **Scry and surveil show all the cards at once**, and you choose the order of those that stay on top.
+- **Every card exiled face down can be played from the table** by whoever may play it. In 0.4.0 that worked for foretold cards.
+- Abilities that trigger because something is so, damage that can't be prevented, and what happens for prevented damage.
+- Online games need the same version on all computers, because a guest is shown more than before.
+
+## 0.4.0 - 2026-12-25
+
+- **Playing with friends, made clearer:** when somebody loses the connection, everybody reads why the game stands still. If you
+  cannot get back to the host for a while, the table says what you can do. The host is told when the code has changed, and when
+  somebody comes too late for a running game. Quitting or removing a friend in a running online game takes a second try.
+- **Back to Menu** is on the main button once a game is over.
+- **More to see:** energy, experience and other counters of players, the monarch, the city's blessing, speed and the Ring are listed
+  with the player, and suspended cards show their time counters.
+- Fixed: you could not see or cast your own foretold cards. Everybody else still only sees a face-down card.
+- An online game keeps real time while the window is hidden or drawn slowly.
 - **Fewer pauses.** The game asks you to respond only when an answer makes sense: when you can counter something, when it is
   about your own cards or about everybody, after the blocks when you are attacked, and at the end of the turn before yours. In
   24 test games that was a third of the pauses. You now get 6 seconds instead of 3.
@@ -32,14 +51,6 @@ Changes are first listed under Unreleased. To make a version:
 - Your triggered abilities can go on the stack in any order with one click, and a question shows the card that asks it.
 - Bots no longer play a land that can only return itself to their hand, again and again.
 - Online games need the same version on all computers, because the messages have changed.
-- **248 more cards work fully**, among the 4,200 most played in Commander. Of the 1,050 most played, 1,015 are Full now (984
-  before), and of the first 2,000, 1,837 (1,678 before). New are cards that ask you to choose one of two sides as they enter
-  (the Sieges), exert, boast, and many cards with a wording of their own, such as Demonic Consultation, Muldrotha, Genesis
-  Wave, K'rrik, Notion Thief, Vigor, Dark Depths and Terror of the Peaks.
-- **Scry and surveil show all the cards at once**, and you choose the order of those that stay on top.
-- **A card that was exiled face down can be played from the table** by whoever may play it, such as a foretold card. Before,
-  not even its owner could see it there.
-- Abilities that trigger because something is so, damage that can't be prevented, and what happens for prevented damage.
 
 ## 0.3.0 - 2026-12-25
 

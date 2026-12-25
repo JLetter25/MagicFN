@@ -82,10 +82,14 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = from });
         }
 
-        void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds)
+        void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo)
         {
             ((IGameEffects)this).MoveCards(cardIds, ZoneType.Exile);
-            foreach (var card in cardIds.Select(State.GetCard).Where(c => c.Zone == ZoneType.Exile)) card.IsHidden = true;
+            foreach (var card in cardIds.Select(State.GetCard).Where(c => c.Zone == ZoneType.Exile))
+            {
+                card.IsHidden = true;
+                card.HiddenFor = knownTo;
+            }
         }
 
         void IGameEffects.RemoveFromCombat(int cardId)

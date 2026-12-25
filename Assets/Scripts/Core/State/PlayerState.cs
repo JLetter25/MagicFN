@@ -32,15 +32,35 @@ namespace Commander.Core.State
         public int PoisonCounters { get; internal set; }
         public int LandsPlayedThisTurn { get; internal set; }
 
+        /// <summary>Counts the current one, if it is this player's.</summary>
+        public int TurnsTaken { get; internal set; }
+
         /// <summary>One in the player's own turn, plus what their permanents allow.</summary>
         public int LandPlaysRemaining => Game.ActivePlayerId != PlayerId ? 0
-            : Math.Max(0, 1 + Game.FindStatics(this, s => s.ExtraLandPlays > 0).Sum(s => s.ExtraLandPlays) - LandsPlayedThisTurn);
+            : Math.Max(0, 1 + Game.FindStatics(this, s => s.ExtraLandPlays > 0 && !s.IsForEveryone).Concat(Game.FindStatics(s => s.ExtraLandPlays > 0 && s.IsForEveryone).Select(s => s.Ability))
+                .Sum(s => s.ExtraLandPlays) - LandsPlayedThisTurn);
+
+        /// <summary>For hexproof, shroud and protection, which a player can have as well.</summary>
+        internal IEnumerable<string> Keywords => Game.FindRules(Cards.RuleType.PlayerHasKeyword, this).Select(r => r.Ability.Rule.Keyword);
+
+        internal bool HasKeyword(string keyword) => Keywords.Any(k => Keyword.Is(k, keyword));
+
+        internal bool IsProtectedFrom(CardInstance source) => Keywords.Any(k =>
+            k.StartsWith(Keyword.ProtectionFrom, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(Keyword.ProtectionFrom.Length), source, PlayerId));
 
         /// <summary>For "You have no maximum hand size."</summary>
-        public bool HasNoMaximumHandSize => Game.FindStatics(this, s => s.RemovesMaximumHandSize).Any();
+        public bool HasNoMaximumHandSize => HasNoMaximumHandSizeForever || Game.FindStatics(this, s => s.RemovesMaximumHandSize).Any() || Game.FindStatics(s => s.RemovesMaximumHandSize && s.IsForEveryone).Any();
+
+        /// <summary>For "for the rest of the game".</summary>
+        internal bool HasNoMaximumHandSizeForever { get; set; }
+        /// <summary>Paying life means losing it, so it does not work when the life total can't change.</summary>
+        internal bool CanPayLife(int amount) => amount <= 0 || (Life >= amount && !Game.FindRules(Cards.RuleType.LifeCannotChange, this).Any());
         public ManaPool ManaPool { get; } = new ManaPool();
         public bool AttemptedDrawFromEmptyLibrary { get; internal set; }
         public bool HasLost { get; internal set; }
+
+        /// <summary>Set by effects such as "you lose the game" and "you win the game", which make players lose.</summary>
+        internal string ReasonToLose { get; set; }
 
         /// <summary>Extra generic mana to cast each of this player's commanders from the command zone.</summary>
         public IReadOnlyDictionary<int, int> CommanderTaxByCardId => _commanderTax;

@@ -32,10 +32,11 @@ The game reads each card's rules text and carries out the wordings it knows. Eve
 Full means that the game understood the text. It does not mean that somebody tested that card.
 
 The main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
-**Coverage** button on the rules test screen described below. It is always up to date, so this file gives no totals.
+**Coverage** button on the rules test screen described below. It is always up to date.
 
-Among the things that do not work yet are copying spells, "at the beginning of the next end step", delve, convoke, cascade,
-storm, morph, vehicles, hideaway, regeneration, phasing, and choosing a color or a card name as a card enters.
+Of the 1,050 most played Commander cards, 971 were Full on December 25, 2026. Among the things that do not work yet are morph
+and other face-down creatures, choosing a card name as a card enters, energy, the monarch, dungeons, dice and coins, player
+Curses, multikicker, bestow, ninjutsu, madness, suspend and foretell.
 [CLAUDE.md](CLAUDE.md) has the detailed list, the other known gaps and the roadmap.
 
 ## Play it

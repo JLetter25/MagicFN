@@ -22,7 +22,16 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var player in _who.Find(context)) context.Game.DrawCards(player.PlayerId, _count.Evaluate(context));
+            var total = 0;
+            foreach (var player in _who.Find(context))
+            {
+                context.CurrentPlayerId = player.PlayerId;
+                var count = Math.Max(0, _count.Evaluate(context));
+                context.Game.DrawCards(player.PlayerId, count);
+                total += count;
+            }
+            // "For each card drawn this way" is about what these players drew.
+            context.LastAmount = total;
         }
     }
 
@@ -43,6 +52,7 @@ namespace Commander.Core.Effects
         {
             // Everybody chooses before anybody discards.
             var discards = new List<(int PlayerId, List<int> CardIds)>();
+            context.AmountByPlayer.Clear();
             foreach (var player in _who.Find(context))
             {
                 var hand = player.Hand.ToList();
@@ -61,6 +71,7 @@ namespace Commander.Core.Effects
                     chosen.Add(context.State.GetCard(ask.CardId.Value));
                 }
                 discards.Add((player.PlayerId, chosen.Select(c => c.InstanceId).ToList()));
+                context.AmountByPlayer[player.PlayerId] = chosen.Count;
             }
             context.LastAmount = discards.Sum(d => d.CardIds.Count);
             foreach (var (playerId, cardIds) in discards) context.Game.Discard(playerId, cardIds);
@@ -146,12 +157,24 @@ namespace Commander.Core.Effects
     public sealed class AddMana : Effect
     {
         private readonly ManaType[] _mana;
-        private readonly int _anyColor;
+        private readonly Amount _anyColor;
 
         public AddMana(params ManaType[] mana) => _mana = mana;
 
+        /// <summary>For "add {R} for each ...".</summary>
+        public Amount Times { get; internal set; }
+
+        /// <summary>What can be chosen.</summary>
+        public ManaType[] Colors { get; internal set; } = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+
+        /// <summary>For "that much mana of any one color".</summary>
+        public bool IsOneColor { get; internal set; }
+
+        /// <summary>For "until end of turn, you don't lose this mana as steps and phases end".</summary>
+        public bool IsKept { get; internal set; }
+
         /// <summary>That much mana, each of a color the player chooses.</summary>
-        public AddMana(int anyColor)
+        public AddMana(Amount anyColor)
         {
             _mana = Array.Empty<ManaType>();
             _anyColor = anyColor;
@@ -159,14 +182,23 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            context.Game.AddMana(context.ControllerId, _mana);
-            for (var i = 0; i < _anyColor; i++)
+            // Mana that is kept is not lost at the end of each step, only at the end of the turn.
+            for (var i = Times?.Evaluate(context) ?? 1; i > 0; i--) context.Game.AddMana(context.ControllerId, _mana, IsKept);
+            var count = _anyColor?.Evaluate(context) ?? 0;
+            ManaType? same = null;
+            for (var i = 0; i < count; i++)
             {
-                var colors = new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+                if (same != null)
+                {
+                    context.Game.AddMana(context.ControllerId, new[] { same.Value }, IsKept);
+                    continue;
+                }
+                var colors = Colors;
                 var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color of mana.",
                     colors.Select(c => new ChoiceOption("{" + c + "}", value: (int)c)), context.Source.InstanceId);
                 yield return ask;
-                context.Game.AddMana(context.ControllerId, (ManaType)ask.Value);
+                context.Game.AddMana(context.ControllerId, new[] { (ManaType)ask.Value }, IsKept);
+                if (IsOneColor) same = (ManaType)ask.Value;
             }
         }
     }
@@ -176,6 +208,9 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         private readonly Amount _count;
 
+        /// <summary>For "from among them": the milled cards are found as <see cref="CardSet.Selected"/>.</summary>
+        internal bool SelectsCards { get; set; }
+
         public Mill(PlayerSet who, Amount count)
         {
             _who = who;
@@ -184,9 +219,12 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
+            if (SelectsCards) context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
-                context.Game.MoveCards(player.Library.Take(Math.Max(0, _count.Evaluate(context))).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+                var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).Select(c => c.InstanceId).ToList();
+                context.Game.MoveCards(cards, ZoneType.Graveyard);
+                if (SelectsCards) context.Selected.AddRange(cards);
             }
         }
     }
@@ -214,16 +252,25 @@ namespace Commander.Core.Effects
         /// <summary>For cards that enter the battlefield.</summary>
         public bool IsTapped { get; internal set; }
 
+        /// <summary>For "two basic land cards that share a land type".</summary>
+        internal bool MustShareLandType { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             context.Selected.Clear();
             foreach (var player in Who.Find(context))
             {
+                if (context.State.FindRules(RuleType.CannotSearchLibraries, player).Any())
+                {
+                    context.Game.Shuffle(player.PlayerId);
+                    continue;
+                }
                 var found = new List<CardInstance>();
                 for (var i = 0; i < _destinations.Length; i++)
                 {
                     // Copies of the same card are interchangeable here, so each name is offered once.
-                    var options = player.Library.Except(found).Where(c => _filter.Matches(c, context)).GroupBy(c => c.Name).Select(g => g.First()).ToList();
+                    var options = player.Library.Except(found).Where(c => _filter.Matches(c, context) &&
+                        (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
                     var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : "on top of your library";
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: search for a {_filter.Text} to put {place}.", options, "Find {0}", "Find nothing");
@@ -240,6 +287,7 @@ namespace Commander.Core.Effects
                     if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
+                context.Game.ReportSearch(player.PlayerId);
                 context.Game.Shuffle(player.PlayerId);
                 foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
             }
@@ -323,6 +371,16 @@ namespace Commander.Core.Effects
         /// <param name="types">What can be chosen.</param>
         internal static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, IEnumerable<string> types)
         {
+            if (!types.All(Subtypes.IsCreatureType))
+            {
+                // Colors and card types. The colors of the deck come first.
+                var isColor = types.All(t => ManaCost.TryParseColor(t, out _));
+                var deck = state.GetPlayer(playerId).CommanderColorIdentity;
+                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {(isColor ? "a color" : "a card type")}.",
+                    types.OrderBy(t => isColor && ManaCost.TryParseColor(t, out var color) && deck.Contains(color.ToString()) ? 0 : 1)
+                        .Select(t => new ChoiceOption(t, value: ManaCost.TryParseColor(t, out var color) ? (int)color : 0)), card.InstanceId);
+            }
+
             // All own cards count, wherever they are, so that the order says nothing about a hand or library.
             var own = CountTypes(state.Cards.Where(c => c.OwnerId == playerId && !c.HasLeftGame));
             var others = CountTypes(state.Battlefield);

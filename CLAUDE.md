@@ -30,7 +30,8 @@ Until then there are bots to test against. They only have to play simply, not we
 - **The menu comes before the table.** You choose a deck and look through it before any cards are dealt, and a game cannot
   start without one. Bots play practice decks unless you give them another deck.
 - **Every card in the practice decks is Full**, so that a problem in a test game is not caused by a bot's card. This was
-  measured with real card data. No test checks it, so measure again after changing the decks or the parser.
+  measured with real card data, last on 2026-12-25. No test checks it, so measure again after changing the decks or the
+  parser.
 - **Bots spread their attacks.** They attack the opponent with the most life, so that they do not all go for the person.
 - **You set the pace of your own turn, and nobody passes priority by hand.** One button, named after what it does ("Go to
   Combat", "End Turn"), goes to the next part. Parts in which you can do nothing go by themselves, and a bar at the top
@@ -53,34 +54,40 @@ Until then there are bots to test against. They only have to play simply, not we
 | 1 | Deck import, card data and images, deck validation | Done |
 | 2 | Rules engine: turns, priority, stack, mana, combat, state-based actions | Done |
 | 3A | Effects, triggers, keywords, costs, card text parser, coverage report | Done |
-| 3B | Remaining mechanics and more cards | **In progress**, see below |
+| 3B | Remaining mechanics and more cards | **Mostly done**, see below |
 | 4 | The real client: hand fan, battlefield, stack, animations, targeting arrows, large card previews | Begun early by PR 3. A main menu, bots, the flow of a turn and a new board were added on request. The rest waits for step 3B. |
 | Later | Online play | Not started, and not planned in detail |
 
-### Step 3B, checked on 2026-12-24
+### Step 3B, checked on 2026-12-25
 
-Each mechanic was checked by running real cards through the coverage report. The rest is done in this order, one item at a
-time: card pictures and clipped labels on the rules screen, delayed triggers, copying spells, then delve, convoke and
-cascade, then vehicles and hideaway, and last the bot games and the cards that were never cast.
+The rules part is done, with tests that use the official text of real cards. What is left is on the rules screen, and in
+cards that need something of their own.
 
 | Item | Status |
 | --- | --- |
-| Flashback | Done in PR 4. Granting it (Snapcaster Mage) is missing. |
-| Copies of permanents | Entering as a copy, and token copies: done in PR 4. Becoming a copy later (Thespian's Stage) is missing. |
-| Copying spells, with new targets | Missing |
-| Delayed triggers ("at the beginning of the next end step / upkeep / combat") | Missing |
-| Delve, convoke, cascade | Missing |
-| Changeling, and "choose a creature type" | Done, with the cards that depend on them: lords, cost reductions, mana for the chosen type, Arcane Adaptation, Roaming Throne, spells such as Kindred Dominance. "Shares a creature type" (Coat of Arms, Path of Ancestry) is missing. |
-| Vehicles and crew | Missing |
-| Hideaway | Missing |
+| Flashback, escape, retrace, jump-start, unearth | Done, also when another card grants it (Snapcaster Mage, Underworld Breach). |
+| Copies of permanents, and becoming a copy later | Done |
+| Copying spells and abilities, with new targets | Done, with storm, cascade and changing targets |
+| Delayed triggers ("at the beginning of the next end step / upkeep / combat") | Done |
+| Delve, convoke, improvise, cascade | Done |
+| Changeling, and "choose a creature type" | Done |
+| Vehicles and crew, hideaway, Classes | Done |
+| Regeneration, phasing out, goad, emblems, extra phases, attack costs | Done |
+| Choosing a color as a card enters | Done. Choosing a card name is missing. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
-| Check of the 207 cards that were never cast in step 3A's bot games | No record that it was done |
-| Repeat of the bot games with 42 real decks | Not in the repository. `FullGameTests` plays only the built-in decks. |
 
-At the end of 3A, cards in real decks were on average 56% Full, 27% Partial and 17% Unimplemented. PR 4 measured
-differently: 607 of the 1,050 most played cards are Full, up from 576. With creature types it is 629, and 120 of 317 cards
-that mention creature types are Full, up from none.
+**Coverage on 2026-12-25**, measured with official card data:
+
+| Most played Commander cards | Full before | Full now | Partial | Unimplemented |
+| --- | --- | --- | --- | --- |
+| First 1,050 | 629 | 971 | 47 | 32 |
+| First 2,000 | 987 | 1,530 | 289 | 181 |
+| First 3,500 | 1,427 | 2,233 | 800 | 467 |
+
+The new Full cards were also played in random games, which found no errors, but not every one of them was cast. The most
+played cards that are still missing need their own work: Urza's Saga, Animate Dead, Mox Diamond, multikicker, spree, gift,
+manifest, dredge, and choosing a card name.
 
 ### How the card table (PR 3) fits step 4
 
@@ -89,11 +96,12 @@ are offered. It already has card images, all zones, spells on the stack, and a p
 missing from step 4: animations, targeting arrows, a hand fan, and cards for abilities on the stack. Its first look, a
 table seen at an angle and shared by all players, was replaced on request by one seen from your own seat.
 
-## Where things stand (2026-12-24, check before relying on it)
+## Where things stand (2026-12-25, check before relying on it)
 
 **`main` has everything that is finished.** Pull requests 1 to 6 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
+- The large batch of cards after version 0.2.0 is listed under Unreleased in `CHANGELOG.md`. It has not been tried in Unity.
 - Version 0.2.0 passes all tests with `dotnet test`. In Unity 6000.7.1f1, the tests were last run on an earlier
   state, before creature types, the main menu, the bots and the rules check.
 - The first table and the main menu were tried in Unity with a real deck. The bots, the new flow and the new board came after
@@ -131,7 +139,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView` and `CardPreview`. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `TableGame` is the flow of the game: what waits for you, what goes by itself and when bots act. `GameSetup` is who plays which deck. No Unity code. |
 | `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. |
-| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. |
+| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -141,7 +149,7 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 - `RULES.md` lists which official rules are tested, partly built, missing or left out, and the known differences. Change it
   together with the engine. Tests for a rule follow the official text, not what the engine does now.
 - Rules text the parser does not understand does nothing and is reported as unsupported. Some tests require certain
-  wordings to stay unsupported, such as "Draw two cards at the beginning of the next end step" in `OracleParserTests`.
+  wordings to stay unsupported. `OracleParserTests` has examples.
 - "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a
   card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.
@@ -152,8 +160,7 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 ## Known gaps
 
-- **Cards:** see step 3B above. "As this enters, choose a color / card name / card type / land type" is still missing. Only
-  creature types can be chosen. PR 4's description lists more.
+- **Cards:** see step 3B above. "As this enters, choose a card name / card type / land type" is still missing.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** never respond and never use activated abilities. Two of 16 games of four bots with the built-in mock decks ended in
   a standstill. All games with the practice decks finished, and Red Raiders is the weakest of the three.
@@ -170,5 +177,5 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 ## Possible next steps (suggestions, nothing is decided)
 
 1. Play the game and fix what looks or works wrong.
-2. Finish step 3B in the order given there.
+2. Finish the rules screen and the cards that are left in step 3B.
 3. Continue step 4 from the main menu and the card table.

@@ -26,15 +26,26 @@ namespace Commander.Core.Cards
             public bool HasZone;
             public bool IsCard;
             public bool IsSpell;
+
+            /// <summary>For "that's red or green".</summary>
+            public List<ManaType> OfColors;
+
+            /// <summary>A limit such as X, which is not known when targets are first looked for.</summary>
+            public bool HasOpenLimit;
         }
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"(?<you>(?:that )?you control)|(?<you>you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
             @"(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
-            @"of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
-            @"with (?<stat>power|toughness|mana value) (?<number>\d+)(?<limit> or less| or greater|)|" +
-            @"(?<counter>with a (?<type>[+-]1/[+-]1|[a-z]+) counter on (?:it|them))|with (?<keyword>[a-z ]+)|without (?<without>[a-z ]+)|" +
-            @"(?:in|from) (?<zone>your graveyard|a graveyard|graveyards|all graveyards|your hand|an opponent's graveyard|a single graveyard|your opponents' graveyards))$", Options);
+            @"(?<chosencolor>of the chosen color|that(?:'s| is| are) the chosen color)|of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
+            @"(?:each )?with power (?<above>greater than its base power)|" +
+            @"with (?<basic>a basic land type)|" +
+            @"with (?<stat>power|toughness|mana value) (?<number>\d+|X)(?<limit> or less| or greater|)|" +
+            @"with (?<stat>power|toughness|mana value) (?<limit>less|greater) than(?<orequal> or equal to)? (?<than>[^,]+)|" +
+            @"with (?<counter>(?:an? |one or more |(?<nocounter>no ))?(?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters?) on (?:it|them)|with (?<keyword>[a-z ]+)|without (?<without>[a-z ]+)|" +
+            @"that(?:'s| is| are) (?<colors>(?:white|blue|black|red|green|colorless|multicolored)(?:(?:, or |, | or )(?:white|blue|black|red|green|colorless|multicolored))*)|" +
+            @"that (?<did>was dealt damage|were dealt damage|entered(?: the battlefield)?(?: under your control)?|attacked) this turn|named (?<name>~|[A-Z][^ ,]*(?: (?!in |from |you |with |that )[^ ,]+)*)|" +
+            @"(?:in|from) (?<zone>your graveyard|a graveyard|graveyards|all graveyards|each graveyard|your hand|an opponent's graveyard|a single graveyard|your opponents' graveyards))$", Options);
 
         private static string Capitalize(string word) => word.Substring(0, 1).ToUpperInvariant() + word.Substring(1).ToLowerInvariant();
 
@@ -78,6 +89,11 @@ namespace Commander.Core.Cards
                 text = match.Groups["rest"].Value;
             }
             if (!AddWords(text, noun, conditions)) return null;
+            if (noun.OfColors != null)
+            {
+                if (filter.Colors.Count > 0) return null;
+                filter.Colors = noun.OfColors;
+            }
             if (conditions.Count > 0) filter.Where = (card, context) => conditions.All(c => c(card, context));
             if (noun.IsSpell) noun.Zone = ZoneType.Stack;
             // "Cards" are never on the battlefield, so without a zone the phrase only makes sense to the caller.
@@ -88,6 +104,8 @@ namespace Commander.Core.Cards
         {
             var filter = noun.Filter;
             if (match.Groups["you"].Success) filter.Side = Side.You;
+            else if (match.Groups["above"].Success) conditions.Add((card, _) => card.Power > card.Effective.BasePower);
+            else if (match.Groups["basic"].Success) conditions.Add((card, _) => BasicLandTypes.Any(card.Effective.HasType));
             else if (match.Groups["notyou"].Success) filter.Side = Side.Opponent;
             else if (match.Groups["player"].Success)
             {
@@ -96,6 +114,11 @@ namespace Commander.Core.Cards
                 conditions.Add((card, context) => players.Find(context).Any(p => p.PlayerId == card.ControllerId));
             }
             else if (match.Groups["other"].Success) filter.ExcludesSource = true;
+            else if (match.Groups["chosencolor"].Success)
+            {
+                if (!_choosesColor) return false;
+                conditions.Add((card, context) => ManaCost.TryParseColor(context.ChosenType, out var color) && card.Effective.Colors.Contains(color));
+            }
             else if (match.Groups["chosen"].Success || match.Groups["notchosen"].Success)
             {
                 var type = (match.Groups["chosen"].Success ? match.Groups["chosen"] : match.Groups["notchosen"]).Value.ToLowerInvariant();
@@ -104,6 +127,7 @@ namespace Commander.Core.Cards
             }
             else if (match.Groups["stat"].Success)
             {
+                if (match.Groups["than"].Success || match.Groups["number"].Value == "X") return AddLimit(match, noun, conditions);
                 var number = int.Parse(match.Groups["number"].Value);
                 var isMaximum = match.Groups["limit"].Value != " or greater";
                 var isMinimum = match.Groups["limit"].Value != " or less";
@@ -126,7 +150,28 @@ namespace Commander.Core.Cards
             else if (match.Groups["counter"].Success)
             {
                 var type = match.Groups["type"].Value;
-                conditions.Add((card, _) => card.GetCounters(type) > 0);
+                var isNone = match.Groups["nocounter"].Success;
+                conditions.Add((card, _) => (type.Length == 0 ? card.Counters.Values.Any(n => n > 0) : card.GetCounters(type) > 0) != isNone);
+            }
+            else if (match.Groups["colors"].Success)
+            {
+                var wanted = Regex.Split(match.Groups["colors"].Value, ", or |, | or ", Options);
+                var colors = wanted.Select(ParseColor).Where(c => c != null).Select(c => c.Value).ToList();
+                var (colorless, several) = (wanted.Contains("colorless"), wanted.Contains("multicolored"));
+                if (colors.Count == wanted.Length && filter.Colors.Count == 0) noun.OfColors = colors;
+                else conditions.Add((card, _) => card.Effective.Colors.Any(colors.Contains) || (colorless && card.Effective.Colors.Count == 0) || (several && card.Effective.Colors.Count > 1));
+            }
+            else if (match.Groups["did"].Success)
+            {
+                var did = match.Groups["did"].Value.ToLowerInvariant();
+                var type = did.StartsWith("entered", StringComparison.Ordinal) ? TriggerType.EntersBattlefield : did == "attacked" ? TriggerType.Attacks : TriggerType.IsDealtDamage;
+                conditions.Add((card, context) => context.State.History.Any(e => e.Type == type && e.Card == card && e.Snapshot.ZoneChangeCount == card.ZoneChangeCount));
+            }
+            else if (match.Groups["name"].Success)
+            {
+                var name = match.Groups["name"].Value == "~" ? _name : match.Groups["name"].Value;
+                if (name.Length == 0) return false;
+                conditions.Add((card, _) => card.Name == name);
             }
             else if (match.Groups["keyword"].Success || match.Groups["without"].Success)
             {
@@ -146,13 +191,43 @@ namespace Commander.Core.Cards
             return true;
         }
 
+        /// <summary>"With mana value X or less" and "with power less than or equal to ~'s power".</summary>
+        private bool AddLimit(Match match, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
+        {
+            Amount limit;
+            if (match.Groups["than"].Success)
+            {
+                limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your) ", Options) ? ParseExpression(match.Groups["than"].Value) : null;
+                // What the limit is about has to be the same for every card, wherever the phrase is used.
+                noun.HasOpenLimit = true;
+            }
+            else
+            {
+                if (_scope.X == null) _scope.UsesX = true;
+                limit = _scope.X ?? Amount.X;
+                noun.HasOpenLimit = true;
+            }
+            if (limit == null) return false;
+            var stat = match.Groups["stat"].Value.ToLowerInvariant();
+            var how = match.Groups["limit"].Value.Trim();
+            var allowsEqual = !match.Groups["than"].Success || match.Groups["orequal"].Success;
+            var (allowsLess, allowsMore) = (how == "or less" || how == "less", how == "or greater" || how == "greater");
+            conditions.Add((card, context) =>
+            {
+                var value = stat == "power" ? card.Power : stat == "toughness" ? card.Toughness : card.ManaValue;
+                var difference = value.CompareTo(limit.Evaluate(context));
+                return difference == 0 ? allowsEqual : difference < 0 ? allowsLess : allowsMore;
+            });
+            return true;
+        }
+
         /// <summary>
         /// Whether something chooses the creature type that a phrase refers to. The text may also be about a color or
         /// a card type that was chosen, which the engine does not know.
         /// </summary>
         private bool FindChosenType(string phrase)
         {
-            if (phrase != "the creature type of your choice") return _scope.ChoosesType || (phrase != "that type" && _behavior.ChoosesTypeFrom != null);
+            if (phrase != "the creature type of your choice") return _scope.ChoosesType || (phrase != "that type" && ChoosesType);
             if (!_scope.CanAsk || _scope.ChoosesType) return false;
             _scope.Before.Add(new ChooseCreatureType());
             return _scope.ChoosesType = true;
@@ -199,6 +274,11 @@ namespace Commander.Core.Cards
                     case "permanents": filter.IsPermanentCard = true; hasNoun = true; continue;
                     case "card":
                     case "cards": noun.IsCard = true; hasNoun = true; continue;
+                    case "commander":
+                    case "commanders":
+                        conditions.Add((card, _) => card.IsCommander);
+                        hasNoun = true;
+                        continue;
                     case "spell":
                     case "spells": noun.IsSpell = true; hasNoun = true; continue;
                     case "colorless": conditions.Add((card, _) => card.Effective.Colors.Count == 0); continue;
@@ -274,7 +354,7 @@ namespace Commander.Core.Cards
             return noun == null || noun.IsCard || noun.IsSpell || noun.HasZone ? null : noun.Filter;
         }
 
-        private static readonly Regex TargetText = new Regex(@"^(?<upto>up to )?(?:(?<count>one|two|three|four|five) )?(?<other>another |other )?target (?<noun>.+)$", Options);
+        private static readonly Regex TargetText = new Regex(@"^(?<upto>up to )?(?:(?<count>one or two|one, two, or three|one|two|three|four|five|six|X|any number of) )?(?<other>another |other )?target (?<noun>.+)$", Options);
 
         /// <summary>
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
@@ -285,9 +365,10 @@ namespace Commander.Core.Cards
             text = text.Trim();
             var lower = text.ToLowerInvariant();
             if (text == "~") return _scope.It = _scope.This;
-            if (lower == "it" || lower == "them") return _scope.It;
-            if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = _scope.That;
-            if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return CardSet.Attached;
+            if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
+            if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
+            if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;
+            if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return _scope.Mention(CardSet.Attached);
 
             // Only abilities of permanents keep track of what they have exiled.
             if (Regex.IsMatch(lower, "^the exiled cards?$")) return _isSpell ? null : _scope.Mention(CardSet.ExiledWithSource);
@@ -301,6 +382,19 @@ namespace Commander.Core.Cards
                 var noun = ParseNoun(all.Groups["noun"].Value);
                 if (noun == null || noun.IsSpell || (noun.IsCard && !noun.HasZone)) return null;
                 return _scope.Mention(CardSet.All(noun.Filter, noun.Zone));
+            }
+
+            if (Regex.IsMatch(lower, "^the sacrificed (?:creature|permanent|artifact|land|enchantment)$")) return _scope.Sacrificed;
+
+            var several = Regex.Match(text, $@"^(?:(?<any>any number of)|up to (?<count>{Number})) (?<noun>.+)$", Options);
+            if (several.Success)
+            {
+                var noun = ParseNoun(several.Groups["noun"].Value);
+                if (noun == null || noun.IsSpell || noun.Filter.Side != Side.You || (noun.IsCard && !noun.HasZone)) return null;
+                var count = several.Groups["any"].Success ? int.MaxValue : ParseNumber(several.Groups["count"].Value);
+                if (count == null) return null;
+                _scope.Before.Add(new ChooseCards(PlayerSet.You, noun.Filter, noun.Zone, count) { IsUpTo = true });
+                return _scope.Mention(CardSet.Selected);
             }
 
             var chosen = Regex.Match(text, $@"^(?<count>{Number}|another) (?<noun>.+)$", Options);
@@ -318,24 +412,37 @@ namespace Commander.Core.Cards
             return null;
         }
 
+        /// <summary>For "any number of target creatures". More than this is never needed in practice.</summary>
+        private const int MaximumTargets = 20;
+
         private CardSet AddCardTargets(Match target)
         {
             var noun = ParseNoun(target.Groups["noun"].Value);
-            if (noun == null || (noun.IsCard && !noun.HasZone)) return null;
+            if (noun == null || (noun.IsCard && !noun.HasZone) || noun.HasOpenLimit) return null;
             // Targets are chosen before the spell or ability asks for a type.
             if (_scope.ChoosesType && noun.Filter.IsOfChosenType != null) return null;
             if (target.Groups["other"].Success) noun.Filter.ExcludesSource = true;
 
-            var count = target.Groups["count"].Success ? ParseWord(target.Groups["count"].Value.ToLowerInvariant()) : 1;
+            var number = target.Groups["count"].Value;
+            var isX = number == "X";
+            if (isX && _scope.X != null) return null; // Targets are chosen before anything is counted.
+            if (isX) _scope.UsesX = true;
+            var isAnyNumber = number.Equals("any number of", StringComparison.OrdinalIgnoreCase);
+            var isSome = number.StartsWith("one or", StringComparison.OrdinalIgnoreCase) || number.StartsWith("one,", StringComparison.OrdinalIgnoreCase);
+            var count = isX || isAnyNumber ? MaximumTargets : isSome ? number.EndsWith("two", StringComparison.OrdinalIgnoreCase) ? 2 : 3 : target.Groups["count"].Success ? ParseWord(number.ToLowerInvariant()) : 1;
             var first = _scope.Targets.Count;
             for (var i = 0; i < count; i++)
             {
                 _scope.Targets.Add(new TargetSpec("target " + target.Groups["noun"].Value, noun.Filter, noun.Zone)
                 {
-                    IsOptional = target.Groups["upto"].Success,
+                    IsOptional = target.Groups["upto"].Success || isX || isAnyNumber || (isSome && i > 0),
+                    NeedsX = isX ? i + 1 : 0,
+                    CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),
                     IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0)
                 });
             }
+            // In "destroy target land an opponent controls. That player ...", that is its controller.
+            _scope.ControlledTarget = count == 1 && noun.Filter.Side == Side.Opponent && noun.Zone == ZoneType.Battlefield ? CardSet.Target(first) : null;
             return _scope.Mention(count == 1 ? CardSet.Target(first) : TargetRange(first, count));
         }
 
@@ -349,6 +456,8 @@ namespace Commander.Core.Cards
             switch (text.Trim().ToLowerInvariant())
             {
                 case "you": return PlayerSet.You;
+                case "you and target opponent": return PlayerSet.You.And(AddPlayerTarget(TargetSpec.Opponent));
+                case "you and that player": return _scope.ThatPlayer == null ? null : PlayerSet.You.And(_scope.ThatPlayer);
                 case "each player": return PlayerSet.Everyone;
                 case "each opponent": return PlayerSet.Opponents;
                 case "each other player": return PlayerSet.Opponents;
@@ -356,7 +465,8 @@ namespace Commander.Core.Cards
                 case "they":
                 case "the player":
                 case "defending player":
-                case "that opponent": return _scope.ThatPlayer;
+                case "that opponent": return _scope.ThatPlayer ?? (_scope.ControlledTarget == null ? null : PlayerSet.ControllerOf(_scope.ControlledTarget));
+                case "its controller" when _scope.ControllerOnStack != null: return _scope.ControllerOnStack;
                 case "its controller": return _scope.It == null ? null : PlayerSet.ControllerOf(_scope.It);
                 case "that creature's controller":
                 case "that permanent's controller":
@@ -414,26 +524,49 @@ namespace Commander.Core.Cards
         private Amount ParseExpression(string text)
         {
             text = text.Trim();
+            if (Regex.Match(text, "^half (?<what>.+?)(?:, rounded (?<how>up|down))?$", Options) is var half && half.Success)
+            {
+                // Without a word about it, the text leaves out something the player has to know.
+                return half.Groups["how"].Success ? ParseExpression(half.Groups["what"].Value)?.Half(half.Groups["how"].Value == "up") : null;
+            }
+            if (text.EndsWith(" this turn", StringComparison.OrdinalIgnoreCase) && ParseHistory(text) is Amount past) return past;
+            var plus = Regex.Match(text, "^(?<rest>the number of .+) plus (?<number>one|two|three)$", Options);
+            if (plus.Success) return ParseExpression(plus.Groups["rest"].Value)?.Plus(ParseWord(plus.Groups["number"].Value.ToLowerInvariant()));
             var match = Regex.Match(text, @"^(?<twice>twice )?the number of (?<noun>.+)$", Options);
-            if (match.Success)
+            if (match.Success && !text.StartsWith("the number of colors in your commander", StringComparison.OrdinalIgnoreCase))
             {
                 var count = ParseCount(match.Groups["noun"].Value);
                 return count != null && match.Groups["twice"].Success ? count.Times(2) : count;
             }
             match = Regex.Match(text, @"^(?<number>\d+) plus (?<rest>.+)$", Options);
             if (match.Success) return ParseExpression(match.Groups["rest"].Value)?.Plus(int.Parse(match.Groups["number"].Value));
-            match = Regex.Match(text, @"^the greatest power among (?<noun>.+)$", Options);
+            match = Regex.Match(text, @"^(?<rest>.+) (?<how>plus|minus) (?<number>one|two|three|\d+)$", Options);
+            if (match.Success) return ParseExpression(match.Groups["rest"].Value)?.Plus(ParseWord(match.Groups["number"].Value.ToLowerInvariant()) * (match.Groups["how"].Value == "plus" ? 1 : -1));
+            match = Regex.Match(text, @"^the (?<how>greatest|highest|total) (?<stat>power|toughness|mana value) (?:among|of) (?<noun>.+)$", Options);
             if (match.Success)
             {
-                var filter = ParsePermanents(match.Groups["noun"].Value);
-                return filter == null ? null : Amount.GreatestPowerOf(filter);
+                var noun = ParseNoun(Regex.Replace(match.Groups["noun"].Value, "^all ", "", Options));
+                if (noun == null || noun.IsSpell || (noun.IsCard && !noun.HasZone)) return null;
+                var stat = match.Groups["stat"].Value.ToLowerInvariant();
+                var isTotal = match.Groups["how"].Value.Equals("total", StringComparison.OrdinalIgnoreCase);
+                return new Amount(text, c =>
+                {
+                    var values = noun.Filter.FindIn(noun.Zone, c).Select(card => stat == "power" ? card.Power : stat == "toughness" ? card.Toughness : card.ManaValue).ToList();
+                    return Math.Max(0, isTotal ? values.Sum() : values.DefaultIfEmpty(0).Max());
+                });
             }
-            match = Regex.Match(text, @"^(?<what>its|~'s|that creature's|that card's|that permanent's|that spell's|the sacrificed creature's) (?<stat>power|toughness|mana value)$", Options);
+            match = Regex.Match(text, "^your devotion to (?<first>[a-z]+)(?: and (?:to )?(?<second>[a-z]+))?$", Options);
+            if (match.Success)
+            {
+                var colors = new[] { "first", "second" }.Where(g => match.Groups[g].Success).Select(g => ParseColor(match.Groups[g].Value)).ToList();
+                return colors.Contains(null) ? null : Amount.Devotion(colors.Select(c => c.Value).ToArray());
+            }
+            match = Regex.Match(text, @"^(?<what>its|~'s|that creature's|that card's|that permanent's|that spell's|the sacrificed (?:creature|permanent|artifact)'s) (?<stat>power|toughness|mana value)$", Options);
             if (match.Success)
             {
                 var what = match.Groups["what"].Value.ToLowerInvariant();
-                var cards = what == "~'s" ? _scope.This : what == "its" ? _scope.It : _scope.That;
-                if (cards == null || match.Groups["what"].Value.StartsWith("the sacrificed", StringComparison.Ordinal)) return null;
+                var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what == "~'s" ? _scope.This : what == "its" ? _scope.It : _scope.That;
+                if (cards == null) return null;
                 return match.Groups["stat"].Value == "power" ? Amount.PowerOf(cards)
                     : match.Groups["stat"].Value == "toughness" ? Amount.ToughnessOf(cards) : Amount.ManaValueOf(cards);
             }
@@ -443,6 +576,9 @@ namespace Commander.Core.Cards
                 case "the amount of life lost this way":
                 case "the total life lost this way":
                 case "the damage dealt this way": return Amount.ThatMany;
+                case "the greatest number of cards a player discarded this way": return _scope.DiscardedBy == null ? null : Amount.GreatestOfPlayers;
+                case "the number of colors in your commander's color identity":
+                case "the number of colors in your commanders' color identity": return new Amount(text, c => c.Controller.CommanderColorIdentity.Count);
                 case "your life total": return new Amount("your life total", c => c.Controller.Life);
                 case "that damage":
                 case "the damage dealt": return _scope.ThatMuch;
@@ -464,7 +600,57 @@ namespace Commander.Core.Cards
                 case "opponent":
                 case "opponents you have":
                 case "opponent you have": return new Amount("your opponents", c => c.State.LivingPlayers.Count(p => p.PlayerId != c.ControllerId));
+                case "creature in your party": return null;
+                case "card in target opponent's hand":
+                case "cards in target opponent's hand": return Amount.CardsInHand(AddPlayerTarget(TargetSpec.Opponent));
+                case "card in target player's hand":
+                case "cards in target player's hand": return Amount.CardsInHand(AddPlayerTarget(TargetSpec.Player));
+                case "basic land type among lands you control":
+                case "basic land types among lands you control":
+                    return new Amount(text, c => BasicLandTypes.Count(type => c.Controller.Battlefield.Any(card => card.Effective.HasType("Land") && card.Effective.HasType(type))));
+                case "card discarded this way":
+                case "card drawn this way":
+                case "cards discarded this way":
+                case "life lost this way": return Amount.ThatMany;
+                case "opponent who drew a card this way": return Amount.ThatMany;
                 case "player": return new Amount("players", c => c.State.LivingPlayers.Count());
+            }
+            // "For each creature destroyed this way"
+            if (Regex.IsMatch(text, "^(?:creature|permanent|artifact|enchantment|land|planeswalker)s? destroyed this way$", Options))
+            {
+                if (_scope.Destroyed == null) return null;
+                _scope.Destroyed.SelectsCards = true;
+                return new Amount(text, c => c.Selected.Count);
+            }
+            var shares = Regex.Match(text, "^(?<other>other .+) that shares (?:a|at least one) creature type with (?:it|that creature)$", Options);
+            if (shares.Success)
+            {
+                var (others, it) = (ParseNoun(Regex.Replace(shares.Groups["other"].Value, "^other ", "", Options)), _scope.It);
+                if (others == null || it == null || others.IsCard || others.IsSpell) return null;
+                return new Amount(text, c =>
+                {
+                    var one = it.Recall(c).FirstOrDefault();
+                    return one == null ? 0 : others.Filter.FindIn(ZoneType.Battlefield, c).Count(card => card != one && Subtypes.ShareCreatureType(c.Remember(one).Looks, card.Effective));
+                });
+            }
+            var among = Regex.Match(text, "^(?<what>colors?|card types?) among (?<cards>.+)$", Options);
+            if (among.Success)
+            {
+                var cards = ParseNoun(among.Groups["cards"].Value);
+                if (cards == null || cards.IsSpell || (cards.IsCard && !cards.HasZone)) return null;
+                var isColor = among.Groups["what"].Value.StartsWith("color", StringComparison.OrdinalIgnoreCase);
+                return new Amount(text, c =>
+                {
+                    var found = cards.Filter.FindIn(cards.Zone, c).ToList();
+                    return isColor ? found.SelectMany(card => card.Effective.Colors).Where(m => m != ManaType.C).Distinct().Count() : CardTypes.Count(type => found.Any(card => card.Effective.HasType(type)));
+                });
+            }
+            var named = Regex.Match(text, "^(?<noun>.+?) with different names(?<more> you control)?$|^differently named (?<noun>.+)$", Options);
+            if (named.Success)
+            {
+                var cards = ParseNoun(named.Groups["noun"].Value + named.Groups["more"].Value);
+                if (cards == null || cards.IsSpell || (cards.IsCard && !cards.HasZone)) return null;
+                return new Amount(text, c => cards.Filter.FindIn(cards.Zone, c).Select(card => card.Name).Distinct().Count());
             }
             var counters = Regex.Match(text, @"^(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?<what>~|it)$", Options);
             if (counters.Success)
@@ -472,8 +658,10 @@ namespace Commander.Core.Cards
                 var cards = counters.Groups["what"].Value == "~" ? _scope.This : _scope.It;
                 return cards == null ? null : Amount.CountersOn(cards, counters.Groups["type"].Value);
             }
+            if (ParseHistory(text) is Amount past) return past;
             var noun = ParseNoun(text);
             if (noun == null || noun.IsSpell || (noun.IsCard && !noun.HasZone)) return null;
+            _scope.Those = CardSet.All(noun.Filter, noun.Zone);
             return Amount.CountOf(noun.Filter, noun.Zone);
         }
 
@@ -483,6 +671,7 @@ namespace Commander.Core.Cards
         private Condition ParseCondition(string text)
         {
             text = text.Trim();
+            if (ParseRareCondition(text) is Condition rare) return rare;
             switch (text.ToLowerInvariant())
             {
                 case "it's your turn": return Condition.YourTurn;
@@ -497,7 +686,33 @@ namespace Commander.Core.Cards
                     return new Condition(text, c => c.Controller.Battlefield.Any(card => card.IsCommander && (text.Contains("a commander") || card.OwnerId == c.ControllerId)));
             }
 
-            var match = Regex.Match(text, @"^~ is (?<what>untapped|tapped|equipped|enchanted|attacking)$", Options);
+            var option = Regex.Match(text, "^(?:its|this creature's|~'s) (?<name>[a-z]+) cost was paid$", Options);
+            if (option.Success && _behavior.CastingOptions.Any(o => Keyword.Is(o.Name, option.Groups["name"].Value))) return Condition.CastWith(Capitalize(option.Groups["name"].Value));
+            if ((ParseHistoryCondition(text) ?? ParseConditionAboutIt(text) ?? ParseCountCondition(text)) is Condition special) return special;
+            foreach (Match split in Regex.Matches(text, " and (?=(?:you|~|it|that|an opponent|there) )", Options))
+            {
+                var first = ParseCondition(text.Substring(0, split.Index));
+                var second = first == null ? null : ParseCondition(text.Substring(split.Index + split.Length));
+                if (second != null) return And(first, second);
+            }
+            var match = Regex.Match(text, @"^X is (?<n>\d+)(?<limit> or more| or greater| or less|)$", Options);
+            if (match.Success)
+            {
+                if (_scope.X == null && !_hasX) return null;
+                var x = _scope.X ?? Amount.X;
+                var number = int.Parse(match.Groups["n"].Value);
+                var limit = match.Groups["limit"].Value;
+                return new Condition(text, c => limit == " or less" ? x.Evaluate(c) <= number : limit.Length == 0 ? x.Evaluate(c) == number : x.Evaluate(c) >= number);
+            }
+            match = Regex.Match(text, "^(?<who>an opponent|that player) controls more (?<noun>.+) than you$", Options);
+            if (match.Success)
+            {
+                var filter = ParsePermanents(match.Groups["noun"].Value);
+                var who = match.Groups["who"].Value.StartsWith("that", StringComparison.OrdinalIgnoreCase) ? _scope.ThatPlayer : PlayerSet.Opponents;
+                if (filter == null || who == null) return null;
+                return new Condition(text, c => who.Find(c).Any(p => p.Battlefield.Count(card => filter.Matches(card, c)) > c.Controller.Battlefield.Count(card => filter.Matches(card, c))));
+            }
+            match = Regex.Match(text, @"^~ is (?<what>untapped|tapped|equipped|enchanted|attacking)$", Options);
             if (match.Success)
             {
                 switch (match.Groups["what"].Value.ToLowerInvariant())
@@ -551,6 +766,49 @@ namespace Commander.Core.Cards
             return any.Count == 1 ? any[0] : new Condition(text, c => any.Any(a => a.IsMet(c)));
         }
 
+        private static readonly string[] CardTypes = { "Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery" };
+
+        /// <summary>Conditions that compare something that is counted with a number.</summary>
+        private Condition ParseCountCondition(string text)
+        {
+            Condition Compare(Amount amount, string number, string limit)
+            {
+                var n = ParseWord(number.ToLowerInvariant());
+                if (amount == null || n < 0) return null;
+                switch (limit)
+                {
+                    case "less than": return new Condition(text, c => amount.Evaluate(c) < n);
+                    case "or less":
+                    case "or fewer": return new Condition(text, c => amount.Evaluate(c) <= n);
+                    case "": return new Condition(text, c => amount.Evaluate(c) == n);
+                    default: return new Condition(text, c => amount.Evaluate(c) >= n);
+                }
+            }
+
+            var match = Regex.Match(text, @"^(?<what>your devotion to .+?|.+? (?:power|toughness|mana value) (?:among|of) .+?|X) is (?<than>less than )?(?<number>[a-z]+|\d+)(?: (?<limit>or greater|or more|or less))?$", Options);
+            if (match.Success && match.Groups["what"].Value != "X") return Compare(ParseExpression(match.Groups["what"].Value), match.Groups["number"].Value, match.Groups["than"].Success ? "less than" : match.Groups["limit"].Value);
+            match = Regex.Match(text, @"^(?<who>creatures you control) have total power (?<number>\d+) or greater$", Options);
+            if (match.Success) return Compare(ParseExpression("the total power of creatures you control"), match.Groups["number"].Value, "or greater");
+            match = Regex.Match(text, @"^~ has (?:(?<number>\w+) or (?<limit>more|fewer)|an?) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it$", Options);
+            if (match.Success) return Compare(Amount.CountersOn(_scope.This, match.Groups["type"].Value), match.Groups["number"].Success ? match.Groups["number"].Value : "one", "or " + (match.Groups["limit"].Success ? match.Groups["limit"].Value : "more"));
+            match = Regex.Match(text, @"^there are (?<number>\w+) or (?<limit>more|fewer) (?<what>(?:card types|colors) among .+|[a-z ]+ with different names.*|basic land types among lands you control|[+-]1/[+-]1 counters on ~|[a-z]+ counters on ~)$", Options);
+            if (!match.Success) match = Regex.Match(text, @"^you control (?<number>\w+) or (?<limit>more|fewer) (?<what>[a-z ]+ with different names)$", Options);
+            if (match.Success) return Compare(ParseCount(match.Groups["what"].Value + (text.StartsWith("you", StringComparison.OrdinalIgnoreCase) ? " you control" : "")), match.Groups["number"].Value, "or " + match.Groups["limit"].Value);
+            if (Regex.IsMatch(text, "^it's your first, second, or third turn of the game$", Options)) return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.Controller.TurnsTaken <= 3);
+            match = Regex.Match(text, "^(?<who>an opponent has|you have) more (?<what>life|cards in hand) than (?<than>you|an opponent|each opponent|each other player)$", Options);
+            if (!match.Success) return null;
+            var isLife = match.Groups["what"].Value.Equals("life", StringComparison.OrdinalIgnoreCase);
+            int Count(PlayerState p) => isLife ? p.Life : p.Hand.Count;
+            var isYou = match.Groups["who"].Value.StartsWith("you", StringComparison.OrdinalIgnoreCase);
+            if (isYou == match.Groups["than"].Value.Equals("you", StringComparison.OrdinalIgnoreCase)) return null;
+            var isAll = match.Groups["than"].Value.StartsWith("each", StringComparison.OrdinalIgnoreCase);
+            return new Condition(text, c =>
+            {
+                var others = c.State.LivingPlayers.Where(p => p != c.Controller).ToList();
+                return !isYou ? others.Any(p => Count(p) > Count(c.Controller)) : isAll ? others.All(p => Count(p) < Count(c.Controller)) : others.Any(p => Count(p) < Count(c.Controller));
+            });
+        }
+
         // ---------------------------------------------------------------- Keywords
 
         /// <summary>A list such as "flying, vigilance, and protection from red". Null if any of them is unknown.</summary>
@@ -572,6 +830,7 @@ namespace Commander.Core.Cards
             var simple = Keyword.Simple.FirstOrDefault(k => Keyword.Is(k, text));
             if (simple != null) return new[] { simple };
 
+            if (text.Equals("protection from each color", StringComparison.OrdinalIgnoreCase)) return new[] { "white", "blue", "black", "red", "green" }.Select(c => Keyword.ProtectionFrom + c).ToArray();
             var match = Regex.Match(text, @"^(?<which>protection|hexproof) from (?<what>.+)$", Options);
             if (match.Success)
             {
@@ -590,78 +849,6 @@ namespace Commander.Core.Cards
             }
             match = Regex.Match(text, @"^toxic (?<number>\d+)$", Options);
             return match.Success ? new[] { $"{Keyword.Toxic} {match.Groups["number"].Value}" } : null;
-        }
-
-        // ---------------------------------------------------------------- Costs
-
-        /// <summary>A list such as "{2}, {T}, Sacrifice a creature". Null if any part is unknown.</summary>
-        private Cost ParseCost(string text)
-        {
-            var cost = new Cost();
-            foreach (var part in Regex.Split(text.Trim(), @", and |, | and (?=pay |sacrifice |discard |exile )", Options).Select(p => p.Trim()))
-            {
-                if (Regex.IsMatch(part, $"^(?:pay )?{Mana}$", Options) && !part.Contains("{T}"))
-                {
-                    var mana = Regex.Replace(part, "^pay ", "", Options);
-                    if (cost.Mana != null || !ManaCost.Parse(mana).IsSupported) return null;
-                    cost.Mana = ManaCost.Parse(mana);
-                    continue;
-                }
-                if (part == "{T}")
-                {
-                    cost.TapsSource = true;
-                    continue;
-                }
-                var match = Regex.Match(part, @"^pay (?<life>\d+) life$", Options);
-                if (match.Success)
-                {
-                    cost.Life = int.Parse(match.Groups["life"].Value);
-                    continue;
-                }
-                if (Regex.IsMatch(part, "^sacrifice ~$", Options))
-                {
-                    cost.SacrificesSource = true;
-                    continue;
-                }
-                match = Regex.Match(part, $@"^sacrifice (?<count>another|{Number}) (?<noun>.+)$", Options);
-                if (match.Success && cost.Sacrifice == null)
-                {
-                    var isOther = match.Groups["count"].Value == "another";
-                    var number = isOther ? 1 : ParseWord(match.Groups["count"].Value.ToLowerInvariant());
-                    cost.Sacrifice = ParsePermanents((isOther ? "another " : "") + match.Groups["noun"].Value);
-                    cost.SacrificeCount = number;
-                    if (cost.Sacrifice == null || number < 1) return null;
-                    continue;
-                }
-                match = Regex.Match(part, $@"^discard (?<count>{Number}) (?<noun>.+)$", Options);
-                if (match.Success)
-                {
-                    var noun = ParseNoun(match.Groups["noun"].Value);
-                    cost.DiscardCount = ParseWord(match.Groups["count"].Value.ToLowerInvariant());
-                    if (noun == null || !noun.IsCard || noun.HasZone || cost.DiscardCount < 1) return null;
-                    cost.Discard = noun.Filter;
-                    continue;
-                }
-                match = Regex.Match(part, $@"^exile (?<count>{Number}) (?<noun>.+ from your hand)$", Options);
-                if (match.Success && cost.Exile == null)
-                {
-                    var noun = ParseNoun(match.Groups["noun"].Value);
-                    cost.ExileCount = ParseWord(match.Groups["count"].Value.ToLowerInvariant());
-                    if (noun == null || !noun.IsCard || noun.Zone != ZoneType.Hand || cost.ExileCount < 1) return null;
-                    cost.Exile = noun.Filter;
-                    continue;
-                }
-                match = Regex.Match(part, $@"^remove (?<count>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? from ~$", Options);
-                if (match.Success)
-                {
-                    cost.RemovesCounterType = match.Groups["type"].Value;
-                    cost.RemovesCounterCount = ParseWord(match.Groups["count"].Value.ToLowerInvariant());
-                    if (cost.RemovesCounterCount < 1) return null;
-                    continue;
-                }
-                return null;
-            }
-            return cost;
         }
     }
 }

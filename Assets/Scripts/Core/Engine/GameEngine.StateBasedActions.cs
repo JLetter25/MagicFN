@@ -34,6 +34,7 @@ namespace Commander.Core.Engine
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
+            if (leaving.RemoveAll(l => l.Reason == StateBasedAction.LethalDamage && (TryRegenerate(l.Card) || TryUmbraArmor(l.Card))) > 0) return true;
             var newestWorld = permanents.Where(c => c.Effective.HasType("World")).OrderByDescending(c => c.Timestamp).FirstOrDefault();
             if (newestWorld != null)
             {
@@ -73,8 +74,16 @@ namespace Commander.Core.Engine
             return true;
         }
 
-        private static (StateBasedAction Action, string Text)? FindLoss(PlayerState player)
+        private (StateBasedAction Action, string Text)? FindLoss(PlayerState player)
         {
+            if (State.FindRules(RuleType.CannotLoseTheGame, player).Any())
+            {
+                // Those two are about a single moment. Life, poison and commander damage are looked at again later.
+                player.ReasonToLose = null;
+                player.AttemptedDrawFromEmptyLibrary = false;
+                return null;
+            }
+            if (player.ReasonToLose != null) return (StateBasedAction.CardEffect, player.ReasonToLose);
             if (player.Life <= 0) return (StateBasedAction.ZeroLife, "has no life left");
             if (player.AttemptedDrawFromEmptyLibrary) return (StateBasedAction.EmptyLibraryDraw, "drew from an empty library");
             if (player.PoisonCounters >= LethalPoison) return (StateBasedAction.TenPoison, $"has {LethalPoison} poison counters");
@@ -156,7 +165,7 @@ namespace Commander.Core.Engine
             foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
             {
                 var legends = player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).FirstOrDefault(g => g.Count() > 1);
-                if (legends != null)
+                if (legends != null && !State.FindRules(RuleType.IgnoresLegendRule, player).Any())
                 {
                     Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",
                         legends.Select(c => new ChoiceOption($"Keep {c}", c.InstanceId)));
@@ -231,6 +240,9 @@ namespace Commander.Core.Engine
             }
             State.StrayTokens.RemoveAll(c => c.HasLeftGame);
             State.PendingTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
+            State.DelayedTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
+            State.PlayPermissions.RemoveAll(p => p.PlayerId == player.PlayerId);
+            State.RuleEffects.RemoveAll(e => e.ControllerId == player.PlayerId);
             State.MutableExtraTurns.RemoveAll(id => id == player.PlayerId);
             State.MutableContinuousEffects.RemoveAll(e => e.NewControllerId == player.PlayerId);
             State.Touch();
@@ -242,7 +254,7 @@ namespace Commander.Core.Engine
                 if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) MoveCard(source, ZoneType.Exile);
                 State.MutableStack.Remove(item);
             }
-            MoveTogether(player.Battlefield.ToList(), ZoneType.Exile);
+            MoveTogether(player.Battlefield.Concat(State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);
             player.ManaPool.Clear();
 

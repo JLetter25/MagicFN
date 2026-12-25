@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Engine;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>
+    /// What an effect was about when it set up a delayed triggered ability, so that "it" and "that card" still mean
+    /// the same later. Cards that have changed zones since are new objects and no longer found.
+    /// </summary>
+    public sealed class EffectMemory
+    {
+        private readonly EffectContext _then;
+        private readonly Dictionary<int, int> _zoneChanges;
+        private readonly bool _wasTriggerCardThere;
+
+        internal EffectMemory(EffectContext context)
+        {
+            _then = context;
+            _wasTriggerCardThere = context.IsTriggerCardStillThere;
+            Selected = context.Selected.ToList();
+            X = context.X;
+            var ids = Selected.Concat(context.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value)).Concat(context.Trigger?.Card == null ? new int[0] : new[] { context.Trigger.Card.InstanceId });
+            _zoneChanges = ids.Distinct().ToDictionary(id => id, id => context.State.GetCard(id).ZoneChangeCount);
+            foreach (var id in _zoneChanges.Keys) Snapshots[id] = new CardSnapshot(context.State.GetCard(id));
+            LastAmount = context.LastAmount;
+            ChosenType = context.ChosenType;
+        }
+
+        private List<int> Selected { get; }
+        private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
+        private int LastAmount { get; }
+        private string ChosenType { get; }
+        internal int X { get; }
+
+        /// <summary>For triggers on events with a card, such as "when that creature dies", the new event counts and not the old one.</summary>
+        internal bool KeepsNewEvent { get; set; }
+
+        /// <summary>For "when you do", where the targets are chosen when the new ability goes on the stack.</summary>
+        internal bool HasOwnTargets { get; set; }
+
+        private bool IsSame(EffectContext now, int cardId) => now.State.GetCard(cardId).ZoneChangeCount == _zoneChanges[cardId];
+
+        internal void Restore(EffectContext now)
+        {
+            foreach (var snapshot in Snapshots.Values) if (!now.Snapshots.ContainsKey(snapshot.CardId)) now.Snapshots[snapshot.CardId] = snapshot;
+            if (!HasOwnTargets) now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
+            now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
+            now.LastAmount = LastAmount;
+            now.ChosenType = ChosenType;
+            if (KeepsNewEvent) return;
+            now.Trigger = _then.Trigger;
+            now.IsTriggerCardStillThere = _wasTriggerCardThere && _then.Trigger?.Card != null && IsSame(now, _then.Trigger.Card.InstanceId);
+        }
+    }
+
+    /// <summary>An ability that a resolved spell or ability has set up for later. It does not need its source any more.</summary>
+    public sealed class DelayedTrigger
+    {
+        public TriggeredAbility Ability { get; internal set; }
+        public CardInstance Source { get; internal set; }
+        public CardSnapshot SourceSnapshot { get; internal set; }
+        public int ControllerId { get; internal set; }
+        public EffectMemory Memory { get; internal set; }
+
+        /// <summary>For "whenever ... this turn". Otherwise it triggers once.</summary>
+        public bool IsRepeated { get; internal set; }
+        public bool IsOnlyThisTurn { get; internal set; }
+    }
+
+    /// <summary>"At the beginning of the next end step, ..." and "When that creature dies this turn, ...".</summary>
+    internal sealed class SetUpTrigger : SimpleEffect
+    {
+        private readonly TriggerCondition _when;
+        private readonly Effect _effect;
+        private readonly string _text;
+
+        public SetUpTrigger(string text, TriggerCondition when, Effect effect)
+        {
+            _text = text;
+            _when = when;
+            _effect = effect;
+        }
+
+        /// <summary>For events that happen to certain cards. Null for the beginning of a step.</summary>
+        public CardSet Cards { get; set; }
+        public bool IsRepeated { get; set; }
+        public bool IsOnlyThisTurn { get; set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            var when = _when;
+            if (Cards != null)
+            {
+                var watched = Cards.Find(context).ToDictionary(c => c.InstanceId, c => c.ZoneChangeCount);
+                if (watched.Count == 0) return;
+                when = new TriggerCondition(_when.Type, TriggerSubject.Matching, new CardFilter(Cards.Text) { Where = (card, _) => watched.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount })
+                {
+                    OnlyToPlayers = _when.OnlyToPlayers, Player = _when.Player
+                };
+            }
+            context.Game.AddDelayedTrigger(new DelayedTrigger
+            {
+                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), when, new Mode(_text, _effect)),
+                Source = context.Source,
+                SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
+                ControllerId = context.ControllerId,
+                Memory = new EffectMemory(context) { KeepsNewEvent = Cards != null || _when.Subject != TriggerSubject.Anything },
+                IsRepeated = IsRepeated,
+                IsOnlyThisTurn = IsOnlyThisTurn
+            });
+        }
+    }
+}

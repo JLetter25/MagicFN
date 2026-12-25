@@ -14,11 +14,26 @@ namespace Commander.Core.Engine
         private void DrawCards(PlayerState player, int count)
         {
             if (player.HasLost || count <= 0) return;
-            count = State.Step == TurnStep.Setup ? count : ReplaceAmount(ReplacementType.Draw, player.PlayerId, null, count);
+            if (State.Step != TurnStep.Setup)
+            {
+                var isFirst = IsFirstDrawInDrawStep(player);
+                foreach (var replacement in FindReplacements(ReplacementType.Draw, player.PlayerId, null).ToList())
+                {
+                    var spared = replacement.ExceptFirstInDrawStep && isFirst ? 1 : 0;
+                    count = spared + (count - spared) * replacement.Times + replacement.Plus;
+                }
+            }
             var drawn = 0;
             for (; drawn < count; drawn++)
             {
+                var limits = State.Step == TurnStep.Setup ? null : State.FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
+                if (limits?.Count > 0 && State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) >= limits.Min()) break;
                 var card = player.Library.FirstOrDefault(c => !IsAwaitingMove(c));
+                if (card == null && State.FindRules(RuleType.WinsInsteadOfDrawing, player).Any())
+                {
+                    ((IGameEffects)this).WinGame(player.PlayerId, $"{player.Name} won by drawing from an empty library");
+                    break;
+                }
                 if (card == null)
                 {
                     player.AttemptedDrawFromEmptyLibrary = true;
@@ -26,7 +41,8 @@ namespace Commander.Core.Engine
                     break;
                 }
                 MoveOrAsk(new[] { card }, ZoneType.Hand, toBottom: false);
-                if (State.Step != TurnStep.Setup) Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1 });
+                card.DrawnOnTurn = State.TurnNumber;
+                if (State.Step != TurnStep.Setup) Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
@@ -37,7 +53,7 @@ namespace Commander.Core.Engine
             if (discarded.Count == 0) return;
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
             MoveTogether(discarded, ZoneType.Graveyard);
-            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId });
+            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded });
         }
 
         private void SacrificeCards(IReadOnlyList<CardInstance> cards)
@@ -46,12 +62,12 @@ namespace Commander.Core.Engine
             foreach (var card in sacrificed)
             {
                 WriteLog($"{State.GetPlayer(card.ControllerId).Name} sacrifices {card.Name}.");
-                Trigger(new TriggerEvent(TriggerType.Sacrificed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId });
+                Trigger(new TriggerEvent(TriggerType.Sacrificed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, Moment = sacrificed });
             }
             MoveTogether(sacrificed, ZoneType.Graveyard);
         }
 
-        private void DestroyCards(IReadOnlyList<CardInstance> cards)
+        private void DestroyCards(IReadOnlyList<CardInstance> cards, bool canRegenerate = true)
         {
             var destroyed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.Indestructible)).ToList();
             foreach (var card in destroyed.Where(c => c.GetCounters(CounterType.Shield) > 0).ToList())
@@ -59,8 +75,36 @@ namespace Commander.Core.Engine
                 destroyed.Remove(card);
                 UseShieldCounter(card);
             }
+            if (canRegenerate) destroyed.RemoveAll(TryRegenerate);
+            destroyed.RemoveAll(TryUmbraArmor);
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             MoveTogether(destroyed, ZoneType.Graveyard);
+        }
+
+        /// <summary>Destroys an Aura with umbra armor instead of what it enchants.</summary>
+        private bool TryUmbraArmor(CardInstance card)
+        {
+            var aura = State.Battlefield.FirstOrDefault(c => c.AttachedToId == card.InstanceId && c.HasKeyword(Keyword.UmbraArmor));
+            if (aura == null) return false;
+            WriteLog($"{aura.Name} protects {card.Name}.");
+            card.DamageMarked = 0;
+            card.HasDeathtouchDamage = false;
+            DestroyCards(new[] { aura });
+            return true;
+        }
+
+        /// <summary>Uses up a regeneration shield instead of destroying the permanent: it is tapped, healed and out of combat.</summary>
+        private bool TryRegenerate(CardInstance card)
+        {
+            if (card.RegenerationShields == 0) return false;
+            card.RegenerationShields--;
+            WriteLog($"{card.Name} regenerates.");
+            card.DamageMarked = 0;
+            card.HasDeathtouchDamage = false;
+            State.Combat?.Remove(card.InstanceId);
+            SetTapped(card, true);
+            State.Touch();
+            return true;
         }
 
         private void UseShieldCounter(CardInstance card)
@@ -85,7 +129,10 @@ namespace Commander.Core.Engine
 
         private void ChangeLife(PlayerState player, int change)
         {
+            if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
+            if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change > 0) change = ReplaceAmount(ReplacementType.GainLife, player.PlayerId, null, change);
+            if (change < 0) change = -ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, null, -change);
             if (change == 0 || player.HasLost) return;
             player.Life += change;
             State.Touch();
@@ -116,6 +163,32 @@ namespace Commander.Core.Engine
             if (type == CounterType.Defense && after == 0) Trigger(new TriggerEvent(TriggerType.Defeated) { Card = card });
         }
 
+        /// <summary>What permanents and earlier effects make of damage: less, more, or none at all.</summary>
+        private int ChangeDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage)
+        {
+            if (amount <= 0 || (target.CardId is int harmedId && (!State.TryGetCard(harmedId, out var victim) || victim.Zone != ZoneType.Battlefield))) return 0;
+            if (target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost) return 0;
+            var harmedCard = target.CardId is int id ? State.GetCard(id) : null;
+            var harmed = State.GetPlayer(target.PlayerId ?? harmedCard.ControllerId);
+            var rules = State.FindRules(RuleType.Damage).Where(r =>
+            {
+                var rule = r.Ability.Rule;
+                if ((rule.OnlyCombat && !isCombatDamage) || (rule.OnlyNoncombat && isCombatDamage)) return false;
+                if ((rule.OnlyToPlayers && harmedCard != null) || (rule.OnlyToPermanents && harmedCard == null)) return false;
+                if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
+                if (rule.HarmedCards != null && (harmedCard == null || !r.Fits(rule.HarmedCards, harmedCard))) return false;
+                return r.Fits(rule.Cards, source);
+            }).ToList();
+            if (rules.Any(r => r.Ability.Rule.Prevents))
+            {
+                WriteLog($"The damage from {source.Name} is prevented.");
+                return 0;
+            }
+            // Whoever is dealt the damage may choose the order, and adding last is best for them.
+            foreach (var rule in rules) amount *= rule.Ability.Rule.Times;
+            return amount + rules.Sum(r => r.Ability.Rule.Number);
+        }
+
         private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage) =>
             DealDamageTogether(new[] { (source, target, amount) }, isCombatDamage);
 
@@ -128,7 +201,8 @@ namespace Commander.Core.Engine
         /// <param name="lastKnown">The only source as it last was, if it has left the battlefield since. Its keywords still count.</param>
         private void DealDamageTogether(IEnumerable<(CardInstance Source, GameTarget Target, int Amount)> hits, bool isCombatDamage, CardSnapshot lastKnown = null)
         {
-            var all = hits.ToList();
+            var all = hits.Select(h => (h.Source, h.Target, Amount: ChangeDamage(h.Source, h.Target, h.Amount, isCombatDamage))).ToList();
+            var moment = new object();
             // One shield counter stops everything that is dealt at the same time.
             var shielded = all.Where(h => h.Amount > 0 && h.Target.CardId != null).Select(h => (h.Source, Card: State.GetCard(h.Target.CardId.Value)))
                 .Where(h => h.Card.Zone == ZoneType.Battlefield && h.Card.GetCounters(CounterType.Shield) > 0 && !h.Card.IsProtectedFrom(h.Source))
@@ -150,12 +224,17 @@ namespace Commander.Core.Engine
                 if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? card.ControllerId), total);
                 foreach (var type in isCombatDamage ? new[] { TriggerType.DealsDamage, TriggerType.DealsCombatDamage } : new[] { TriggerType.DealsDamage })
                 {
-                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true });
+                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true, Moment = moment });
                     foreach (var hit in dealt)
                     {
                         var isToBattle = hit.Target.CardId is int id && State.GetCard(id).IsBattle;
-                        Trigger(new TriggerEvent(type) { Card = card, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsToBattle = isToBattle });
+                        Trigger(new TriggerEvent(type) { Card = card, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsToBattle = isToBattle, IsToPlaneswalker = hit.Target.CardId is int planeswalkerId && State.GetCard(planeswalkerId).IsPlaneswalker, Moment = moment });
                     }
+                }
+                foreach (var hit in dealt.Where(h => h.Target.CardId != null))
+                {
+                    var harmed = State.GetCard(hit.Target.CardId.Value);
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment });
                 }
             }
         }
@@ -169,6 +248,11 @@ namespace Commander.Core.Engine
             {
                 var player = State.GetPlayer(playerId);
                 if (player.HasLost) return false;
+                if (player.IsProtectedFrom(source))
+                {
+                    WriteLog($"{player.Name} has protection from {source.Name}.");
+                    return false;
+                }
                 Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {player.Name}.");
                 if (isCombatDamage && source.IsCommander) player.AddCommanderDamage(source.InstanceId, amount);
 
@@ -296,9 +380,9 @@ namespace Commander.Core.Engine
 
         void IGameEffects.Discard(int playerId, IReadOnlyList<int> cardIds) => DiscardCards(State.GetPlayer(playerId), FindCards(cardIds));
 
-        void IGameEffects.AddMana(int playerId, params ManaType[] mana)
+        void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept)
         {
-            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(type);
+            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, isKept: isKept));
             if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
         }
 
@@ -336,12 +420,15 @@ namespace Commander.Core.Engine
             foreach (var card in entered) AnnounceEntering(card);
         }
 
-        void IGameEffects.Destroy(IReadOnlyList<int> cardIds) => DestroyCards(FindCards(cardIds));
+        void IGameEffects.Destroy(IReadOnlyList<int> cardIds, bool canRegenerate) => DestroyCards(FindCards(cardIds), canRegenerate);
 
         void IGameEffects.Sacrifice(IReadOnlyList<int> cardIds) => SacrificeCards(FindCards(cardIds));
 
         void IGameEffects.CounterSpell(int cardId) =>
             Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId));
+
+        void IGameEffects.CounterAndExile(int cardId) =>
+            Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId), ZoneType.Exile);
 
         void IGameEffects.CounterStackItem(int stackItemId) => Counter(State.Stack.FirstOrDefault(i => i.Id == stackItemId));
 
@@ -374,6 +461,7 @@ namespace Commander.Core.Engine
         {
             if (effect.IsEmpty) return;
             effect.Timestamp = State.NextId++;
+            effect.Turn = State.TurnNumber;
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();

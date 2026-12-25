@@ -100,6 +100,14 @@ namespace Commander.Core.State
         /// <summary>Creatures that had first strike or double strike when the first damage step began.</summary>
         internal HashSet<int> FirstStrikers { get; } = new HashSet<int>();
 
+        /// <param name="attacker">A creature that is attacking without having been declared.</param>
+        /// <param name="canStillBlock">Whether blockers have yet to be declared.</param>
+        internal void AddAttacker(AttackingCreature attacker, bool canStillBlock)
+        {
+            _attackers.Add(attacker);
+            if (canStillBlock && !DefendersToDeclare.Contains(attacker.DefendingPlayerId)) DefendersToDeclare.Add(attacker.DefendingPlayerId);
+        }
+
         /// <summary>Takes a permanent out of combat, whether it attacks, blocks or is attacked.</summary>
         internal void Remove(int cardId)
         {

@@ -39,6 +39,18 @@ namespace Commander.Core.State
         public const string Kicker = "Kicker";
         public const string Flashback = "Flashback";
         public const string Evoke = "Evoke";
+        public const string Convoke = "Convoke";
+        public const string Delve = "Delve";
+        public const string Improvise = "Improvise";
+
+        public const string NonbasicLandwalk = "Nonbasic landwalk";
+        public const string SplitSecond = "Split second";
+        public const string Rebound = "Rebound";
+        public const string Riot = "Riot";
+        public const string Buyback = "Buyback";
+
+        /// <summary>Followed by the number of the player who did it, because goaded creatures avoid that player.</summary>
+        internal const string GoadedBy = "Goaded by player ";
 
         /// <summary>"This card is every creature type", in every zone.</summary>
         public const string Changeling = "Changeling";
@@ -47,22 +59,24 @@ namespace Commander.Core.State
         public const string CannotBeBlocked = "Can't be blocked";
         public const string CannotBlock = "Can't block";
         public const string CannotAttack = "Can't attack";
+        public const string UmbraArmor = "Umbra armor";
         public const string MustAttack = "Attacks each combat if able";
         public const string CannotBeCountered = "Can't be countered";
+        public const string AttacksDespiteDefender = "Can attack as though it didn't have defender";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
         internal static readonly string[] Simple =
         {
             Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
-            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling,
-            "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
+            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
+            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };
 
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>
         internal static string GetLandwalkType(string keyword)
         {
-            if (!keyword.EndsWith("walk", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!keyword.EndsWith("walk", StringComparison.OrdinalIgnoreCase) || Is(keyword, NonbasicLandwalk)) return null;
             return keyword.Substring(0, 1).ToUpperInvariant() + keyword.Substring(1, keyword.Length - 5).ToLowerInvariant();
         }
 

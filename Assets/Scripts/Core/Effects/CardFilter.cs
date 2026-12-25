@@ -90,6 +90,45 @@ namespace Commander.Core.Effects
             return Where == null || Where(card, context);
         }
 
+        /// <summary>Whether a card fitted at a certain moment, for questions about the past.</summary>
+        internal bool MatchesSnapshot(CardSnapshot card, EffectContext context)
+        {
+            if (card == null || (ExcludesSource && context.Source.InstanceId == card.CardId)) return false;
+            if (Side != Side.Any && (card.ControllerId == context.ControllerId) != (Side == Side.You)) return false;
+            var looks = card.Looks;
+            if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
+            if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType) || !FitsChosenType(looks.HasType, context.ChosenType)) return false;
+            if ((Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) || NotColors.Any(looks.Colors.Contains)) return false;
+            if ((IsPermanentCard && !looks.IsPermanent) || (IsToken != null && context.State.GetCard(card.CardId).IsToken != IsToken)) return false;
+            if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
+            if (card.Power < MinPower || card.Power > MaxPower || card.Toughness > MaxToughness) return false;
+            if ((WithKeyword != null && !looks.HasKeyword(WithKeyword)) || (WithoutKeyword != null && looks.HasKeyword(WithoutKeyword))) return false;
+            return Where == null || Where(context.State.GetCard(card.CardId), context);
+        }
+
+        /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up.</summary>
+        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context)
+        {
+            if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
+            var face = card.GetFace(faceIndex);
+            if ((MinPower != null || MaxPower != null || MaxToughness != null) && !(face.Power >= (MinPower ?? int.MinValue) && face.Power <= (MaxPower ?? int.MaxValue) && face.Toughness <= (MaxToughness ?? int.MaxValue))) return false;
+            if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
+            var manaValue = face.ManaCost?.ManaValue ?? 0;
+            return (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
+                   (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) &&
+                   !(manaValue < MinManaValue) && !(manaValue > MaxManaValue) && (!IsPermanentCard || face.IsPermanent) &&
+                   FitsChosenType(face.HasType, context.ChosenType) && (Where == null || Where(card, context));
+        }
+
+        /// <summary>The same for mana that may only be spent on certain things. Null for the card when only its face is known.</summary>
+        internal bool MatchesFace(CardCharacteristics face, CardInstance card)
+        {
+            if (card != null) return Matches(card, new EffectContext(card.Game, card, card.ControllerId));
+            var manaValue = face.ManaCost?.ManaValue ?? 0;
+            return Where == null && (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
+                   (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) && !(manaValue < MinManaValue) && !(manaValue > MaxManaValue);
+        }
+
         /// <summary>When no type was chosen, nothing is of the chosen type, and nothing is of another one either.</summary>
         internal bool FitsChosenType(Func<string, bool> hasType, string chosenType) =>
             IsOfChosenType == null || (chosenType != null && hasType(chosenType) == IsOfChosenType);
@@ -148,6 +187,10 @@ namespace Commander.Core.Effects
         public static CardSet Attached => new CardSet("the attached permanent", c =>
             c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var card) ? new[] { card } : Array.Empty<CardInstance>());
 
+        /// <summary>What was sacrificed as a cost or because an effect said so.</summary>
+        internal static CardSet Sacrificed => new CardSet("the sacrificed permanent", _ => Array.Empty<CardInstance>(),
+            c => c.Paid.Where(p => p.Kind == Cards.CostKind.Sacrifice).Select(p => c.State.GetCard(p.Card.CardId)).Distinct());
+
         /// <summary>What an earlier effect found, chose or created.</summary>
         public static CardSet Selected => new CardSet("those cards", c => c.Selected.Select(c.State.GetCard));
 
@@ -179,6 +222,8 @@ namespace Commander.Core.Effects
         public List<PlayerState> Find(EffectContext context) => _find(context).Where(p => !p.HasLost).ToList();
 
         public static PlayerSet You => new PlayerSet("you", c => new[] { c.Controller });
+
+        internal PlayerSet And(PlayerSet other) => new PlayerSet($"{Text} and {other.Text}", c => Find(c).Concat(other.Find(c)).Distinct());
 
         /// <summary>Inside "each player may ...": the one who does it right now.</summary>
         internal static PlayerSet Deciding => new PlayerSet("the player who decides", c =>

@@ -48,7 +48,8 @@ namespace Commander.Core.Cards
             new Rule(@"You may (?<cost>(?:pay|sacrifice|discard) [^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.Paid(PlayerSet.You, m))),
             new Rule(@"You may (?!pay |sacrifice |discard )(?<first>[^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
-                var first = p.ParseSentence(m.Groups["first"].Value);
+                var have = Regex.Match(m.Groups["first"].Value, "^have (?<who>that player|target opponent|target player|each opponent) lose (?<rest>.+)$", Options);
+                var first = p.ParseSentence(have.Success ? $"{have.Groups["who"].Value} loses {have.Groups["rest"].Value}" : m.Groups["first"].Value);
                 var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
                 return then == null ? null : p.Then(m, new OptionalMay(m.Groups["first"].Value + "?", new Sequence(first, then)));
             }),
@@ -68,6 +69,22 @@ namespace Commander.Core.Cards
                 // A second set of targets would have to be chosen before anyone knows which half happens.
                 return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, new Conditional(condition, then, first));
             }),
+            new Rule(@"(?<first>[^.]+)\. (?<then>[^.]+) instead if (?<condition>[^.,]+)\.(?<rest>.*)", (p, m) =>
+            {
+                var condition = p.ParseCondition(m.Groups["condition"].Value);
+                var first = condition == null ? null : p.ParseSentence(m.Groups["first"].Value);
+                var targets = p._scope.Targets.Count;
+                var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
+                return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, new Conditional(condition, then, first));
+            }),
+            new Rule(@"(?<first>[^.]+)\. If (?<condition>[^.,]+), (?<then>[^.]+)\. Otherwise, (?<else>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.ParseEither(m))),
+            new Rule(@"If (?<condition>[^.,]+), (?<then>[^.]+)\. Otherwise, (?<else>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.ParseEither(m))),
+            new Rule(@"(?<then>[^.]+) if (?<condition>[^.,]+)\. Otherwise, (?<else>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.ParseEither(m))),
+            new Rule(@"At the beginning of your next upkeep, pay (?<cost>MANA)\. If you don't, you lose the game\.", (p, m) =>
+                new SetUpTrigger(m.Value, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You },
+                    new UnlessPays(PlayerSet.You, p.ParseCost("pay " + m.Groups["cost"].Value), new EndGame(PlayerSet.You, wins: false)))),
+            new Rule(@"(?:Until end of turn, whenever|Whenever) (?<cards>that creature|it) deals combat damage to a player(?: this turn)?, (?<rest2>.+)", (p, m) => p.WatchFor(m, TriggerType.DealsCombatDamage, isRepeated: true)),
+            new Rule(@"When (?<cards>that creature|it) dies this turn, (?<rest2>.+)", (p, m) => p.WatchFor(m, TriggerType.Dies, isRepeated: false)),
             new Rule(@"(?:Look at|Reveal) the top (?<count>#) cards of your library\. (?<may>You may )?(?:reveal |put )(?<what>[^.]+?) from among them (?:and put (?:it|that card|them|the revealed cards) )?(?<to>into your hand|onto the battlefield(?: tapped)?)\. (?:Then )?put the rest (?<rest1>on the bottom of your library in (?:any|a random) order|into your graveyard)\.(?<rest>.*)",
                 (p, m) => p.TakeFromTop(m, m.Groups["what"].Value)),
             new Rule(@"(?:Look at|Reveal) the top (?<count>#) cards of your library(?:\. Put|, then put) (?<what>one|two|three) of them (?<to>into your hand) and the (?:rest|others?) (?<rest1>on the bottom of your library(?: in (?:any|a random) order)?|into your graveyard)\.(?<rest>.*)",
@@ -94,11 +111,46 @@ namespace Commander.Core.Cards
             })
         };
 
+        /// <summary>"If it's a land, do this. Otherwise, do that." with an optional sentence in front.</summary>
+        private Effect ParseEither(Match m)
+        {
+            var first = m.Groups["first"].Success ? ParseSentence(m.Groups["first"].Value) : new Nothing();
+            var condition = first == null ? null : ParseCondition(m.Groups["condition"].Value);
+            var targets = _scope.Targets.Count;
+            var (it, that) = (_scope.It, _scope.That);
+            var then = condition == null ? null : ParseSentence(m.Groups["then"].Value);
+            (_scope.It, _scope.That) = (it, that);
+            var otherwise = then == null ? null : ParseSentence(m.Groups["else"].Value);
+            if (otherwise == null || _scope.Targets.Count != targets) return null;
+            _scope.Mention(null);
+            return new Sequence(first, new Conditional(condition, then, otherwise));
+        }
+
+        /// <summary>"When that creature dies this turn, ...", which is set up while the effect happens.</summary>
+        private Effect WatchFor(Match m, TriggerType type, bool isRepeated)
+        {
+            var cards = ParseCards(m.Groups["cards"].Value.ToLowerInvariant());
+            if (cards == null) return null;
+            var (before, targets) = (_scope, _scope.Targets.Count);
+            _scope = before.Copy();
+            _scope.Mention(CardSet.TriggerCard);
+            _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+            _scope.ThatMuch = type == TriggerType.Dies ? null : Amount.FromTrigger;
+            var effect = ParseEffect(m.Groups["rest2"].Value);
+            var isUsable = effect != null && _scope.Targets.Count == targets;
+            _scope = before;
+            return !isUsable ? null : new SetUpTrigger(m.Value, new TriggerCondition(type) { OnlyToPlayers = type == TriggerType.DealsCombatDamage }, effect)
+            {
+                Cards = cards, IsRepeated = isRepeated, IsOnlyThisTurn = true
+            };
+        }
+
         private Effect Paid(PlayerSet who, Match m)
         {
             var cost = ParseCost(m.Groups["cost"].Value);
-            // "That creature" would now be the one that was sacrificed, which nothing keeps track of.
-            if (cost?.Sacrifice != null || cost?.Discard != null) _scope.Mention(null);
+            // "That creature" is now the one that was sacrificed.
+            if (cost?.Sacrifice != null) _scope.Mention(cost.SacrificeCount == 1 ? _scope.Sacrificed = CardSet.Sacrificed : null);
+            else if (cost?.Discard != null) _scope.Mention(null);
             var then = cost == null ? null : ParseSentence(m.Groups["then"].Value);
             return then == null ? null : new OptionalMay(Capitalize(m.Groups["cost"].Value) + "?", then) { Who = who, Cost = cost };
         }
@@ -132,7 +184,7 @@ namespace Commander.Core.Cards
         private Effect ParseEffect(string text)
         {
             text = text.Trim();
-            foreach (var passage in Passages)
+            foreach (var passage in Passages.Concat(RarePassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -148,7 +200,7 @@ namespace Commander.Core.Cards
         }
 
         private static IEnumerable<string> SplitSentences(string text) =>
-            Regex.Split(text, @"(?<=\.""?) ").Select(s => s.Trim()).Where(s => s.Length > 0);
+            Regex.Split(text, @"(?<=\.""?) (?=(?:[^""]*""[^""]*"")*[^""]*$)").Select(s => s.Trim()).Where(s => s.Length > 0);
 
         /// <summary>Undoes everything that a failed attempt has noted down.</summary>
         private Effect Try(Func<Effect> parse)
@@ -163,14 +215,40 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex Where = new Regex(@"^(?<rest>.+), where X is (?<what>[^,]+)$", Options);
-        private static readonly Regex UntilFirst = new Regex(@"^Until end of turn, (?<rest>.+)$", Options);
+        private static readonly Regex UntilFirst = new Regex(@"^Until (?<when>end of turn|your next turn), (?<rest>.+)$", Options);
 
         private Effect ParseSentence(string sentence)
         {
             sentence = sentence.Trim().TrimEnd('.');
-            if (Regex.IsMatch(sentence, "^(?:it|they|that creature|those creatures|an? [a-z]+ destroyed this way|[a-z]+ destroyed this way) can't be regenerated$", Options)) return new Sequence(); // Nothing regenerates here.
+            if (Regex.IsMatch(sentence, "^(?:it|they|that creature|those creatures|an? [a-z]+ destroyed this way|[a-z]+ destroyed this way) can't be regenerated$", Options))
+            {
+                if (_scope.Destroyed == null) return null;
+                _scope.Destroyed.CannotRegenerate = true;
+                return new Sequence();
+            }
             var until = UntilFirst.Match(sentence);
-            if (until.Success) sentence = until.Groups["rest"].Value + " until end of turn";
+            var countedLast = until.Success ? Where.Match(until.Groups["rest"].Value) : Match.Empty;
+            if (countedLast.Success)
+            {
+                sentence = $"{countedLast.Groups["rest"].Value} until {until.Groups["when"].Value.ToLowerInvariant()}, where X is {countedLast.Groups["what"].Value}";
+            }
+            else if (until.Success)
+            {
+                var time = " until " + until.Groups["when"].Value.ToLowerInvariant();
+                if (Try(() => ParseTemporaryRule(until.Groups["rest"].Value + time) ?? ParsePermission(sentence)) is Effect rule) return rule;
+                // "Until your next turn, your life total can't change and you gain protection from everything."
+                foreach (Match split in Regex.Matches(until.Groups["rest"].Value, ", and | and ", Options))
+                {
+                    var both = Try(() =>
+                    {
+                        var first = ParseClause(until.Groups["rest"].Value.Substring(0, split.Index) + time);
+                        var second = first == null ? null : ParseClause(until.Groups["rest"].Value.Substring(split.Index + split.Length) + time);
+                        return second == null ? null : new Sequence(first, second);
+                    });
+                    if (both != null) return both;
+                }
+                sentence = until.Groups["rest"].Value + time;
+            }
 
             var where = Where.Match(sentence);
             if (!where.Success) return ParseClause(sentence);
@@ -192,9 +270,10 @@ namespace Commander.Core.Cards
         private static readonly Regex Condition1 = new Regex(@"^(?:then )?if (?<condition>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex Condition2 = new Regex(@"^(?<rest>.+) if (?<condition>[^,]+)$", Options);
         private static readonly Regex Unless = new Regex(@"^(?<rest>.+) unless (?<who>its controller|that player|they|you) pays? (?<cost>[^,]+)$", Options);
+        private static readonly Regex UnlessOther = new Regex(@"^(?<rest>.+) unless you (?<cost>(?:sacrifice|discard|return|exile|tap) [^,]+)$", Options);
         private static readonly Regex ForEach = new Regex(@"^(?:for each (?<noun>[^,]+), (?<rest>.+)|(?<rest>.+) for each (?<noun>[^,]+?)(?<tail> until end of turn)?)$", Options);
         private static readonly Regex May = new Regex(@"^(?<who>.+?) may (?<rest>.+)$", Options);
-        private static readonly Regex Subject = new Regex(@"^(?<who>you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
+        private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
             @"that (?:creature|permanent|spell|land)'s controller|defending player|the player|that opponent) (?<rest>[a-z]+(?: .+)?)$", Options);
 
         /// <summary>A sentence or a part of one. Longer ones are taken apart until every part is known.</summary>
@@ -202,14 +281,43 @@ namespace Commander.Core.Cards
         {
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
 
+            if (ParseLater(text) is Effect later) return later;
+            if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
+
             var match = Unless.Match(text);
             if (match.Success && Try(() =>
             {
                 var rest = ParseClause(match.Groups["rest"].Value);
                 var who = rest == null ? null : ParsePlayers(match.Groups["who"].Value);
+                if (who != null && match.Groups["cost"].Value == "{X}" && _scope.X is Amount x)
+                {
+                    _scope.UsesX = true;
+                    return new UnlessPays(who, c => Cost.OfMana("{" + Math.Max(0, x.Evaluate(c)) + "}"), rest);
+                }
                 var cost = who == null ? null : ParseCost("pay " + match.Groups["cost"].Value);
                 return cost == null ? null : new UnlessPays(who, cost, rest);
             }) is Effect unless) return unless;
+
+            // "Sacrifice ~ unless you sacrifice a land"
+            match = UnlessOther.Match(text);
+            if (match.Success && Try(() =>
+            {
+                var rest = ParseClause(match.Groups["rest"].Value);
+                var cost = rest == null ? null : ParseCost(match.Groups["cost"].Value);
+                return cost == null ? null : new UnlessPays(PlayerSet.You, cost, rest);
+            }) is Effect other) return other;
+
+            if (Regex.IsMatch(text, "^you may play the exiled card without paying its mana cost$", Options))
+                return _isSpell ? null : new CastNow(CardSet.ExiledWithSource) { IncludesLands = true };
+
+            // "You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn"
+            match = Condition2.Match(text);
+            if (match.Success && Regex.IsMatch(match.Groups["rest"].Value, "^you may (?:play|cast) ", Options) && Try(() =>
+            {
+                var condition = ParseCondition(match.Groups["condition"].Value);
+                var rest = condition == null ? null : ParseClause(match.Groups["rest"].Value);
+                return rest == null ? null : new Conditional(condition, rest);
+            }) is Effect mayIf) return mayIf;
 
             match = May.Match(text);
             if (match.Success && Try(() => ParseMay(match)) is Effect may) return may;
@@ -224,6 +332,15 @@ namespace Commander.Core.Cards
                 var rest = condition == null ? null : ParseClause(match.Groups["rest"].Value);
                 return rest == null ? null : new Conditional(condition, rest);
             }) is Effect conditional) return conditional;
+            // "Counter target spell if it's blue": the condition is about what comes before it.
+            match = Condition2.Match(text);
+            if (match.Success && match.Groups["condition"].Value.StartsWith("it", StringComparison.OrdinalIgnoreCase) && Try(() =>
+            {
+                _scope.Mention(null);
+                var rest = ParseClause(match.Groups["rest"].Value);
+                var condition = rest == null || _scope.It == null ? null : ParseCondition(match.Groups["condition"].Value);
+                return condition == null ? null : new Conditional(condition, rest);
+            }) is Effect about) return about;
 
             match = ForEach.Match(text);
             if (match.Success && _scope.Factor == null && Try(() =>
@@ -239,6 +356,7 @@ namespace Commander.Core.Cards
             // "Draw two cards, then discard a card" and "you gain 2 life and draw a card".
             foreach (Match split in Regex.Matches(text, @", then |, and | and |, ", Options))
             {
+                if (text.Take(split.Index).Count(c => c == '"') % 2 != 0) continue; // Inside of a quoted ability.
                 var both = Try(() =>
                 {
                     var first = ParseClause(text.Substring(0, split.Index));
@@ -259,6 +377,14 @@ namespace Commander.Core.Cards
             // The player who may do it is also the one who does it. With "each player may", everyone decides separately.
             var actor = isYou ? who : PlayerSet.Deciding;
             _scope.Subject = actor;
+            // "You may have that player lose 2 life"
+            var have = Regex.Match(rest, "^have (?<other>(?:that player|target opponent|target player|each opponent|it|~) (?<verb>[a-z]+) .+)$", Options);
+            if (isYou && have.Success)
+            {
+                var plural = have.Groups["verb"].Value == "lose" ? "loses" : have.Groups["verb"].Value + "s";
+                var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
+                return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
+            }
             var effect = ParsePredicate(actor, rest) ?? (isYou ? ParseClause(rest) : null);
             return effect == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", effect) { Who = who };
         }
@@ -280,20 +406,24 @@ namespace Commander.Core.Cards
             if (subject.Success)
             {
                 var players = ParsePlayers(subject.Groups["who"].Value);
+                // "They gain haste" is about cards when no player was mentioned.
+                if (players == null && subject.Groups["who"].Value.Equals("they", StringComparison.OrdinalIgnoreCase)) return Apply(CardRules, text);
                 if (players == null) return null;
                 _scope.Subject = players;
-                return ParsePredicate(players, ToBaseVerb(subject.Groups["rest"].Value) ?? subject.Groups["rest"].Value);
+                var does = ToBaseVerb(subject.Groups["rest"].Value) ?? subject.Groups["rest"].Value;
+                // "... and you untap all lands you control"
+                return ParsePredicate(players, does) ?? (players.Text == PlayerSet.You.Text ? Apply(CardRules, does) : null);
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text);
             _who = before;
             return effect;
         }
@@ -315,15 +445,27 @@ namespace Commander.Core.Cards
         {
             var match = Regex.Match(text, "^(?<verb>draw|lose|gain|discard|mill|sacrifice|create|shuffle|reveal|put|add|get|take|exile|return)s (?<rest>.+)$", Options);
             if (match.Success) return match.Groups["verb"].Value.ToLowerInvariant() + " " + match.Groups["rest"].Value;
-            return text.StartsWith("searches ", StringComparison.OrdinalIgnoreCase) ? "search " + text.Substring(9) : null;
+            if (!text.StartsWith("searches ", StringComparison.OrdinalIgnoreCase)) return null;
+            return "search " + Regex.Replace(Regex.Replace(text.Substring(9), "(, |then | and )(put|shuffle|reveal)s\\b", "$1$2", Options), "their library", "your library", Options);
         }
 
         // ---------------------------------------------------------------- What players do
 
         private static readonly Rule[] PlayerRules =
         {
-            new Rule("draw (?<n>#)(?: additional)? cards?", (p, m) => p.With(m, n => new DrawCards(p._who, n))),
+            new Rule("draw (?<n>#)(?: additional)? cards?", (p, m) => p.With(m, n => new DrawCards(p._who, m.Groups["n"].Value == "that many" ? p.OfEachPlayer(n) : n))),
             new Rule("draw cards equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => new DrawCards(p._who, n))),
+            new Rule("draw that many cards (?<how>plus|minus) one", (p, m) => p._scope.ThatMuch == null ? null
+                : new DrawCards(p._who, p.OfEachPlayer(p._scope.ThatMuch).Plus(m.Groups["how"].Value == "plus" ? 1 : -1))),
+            new Rule("discard(?:s)? all the cards in (?:your|their) hand", (p, m) => p.Remembering(new DiscardCards(p._who, null))),
+            new Rule("each draw (?<n>#) cards?", (p, m) => p.With(m, n => new DrawCards(p._who, n))),
+            new Rule("(?<what>lose|win) the game", (p, m) => new EndGame(p._who, m.Groups["what"].Value == "win")),
+            new Rule("amass (?<type>[A-Z][a-z]+s) (?<n>#)", (p, m) =>
+            {
+                var type = Subtypes.Find(m.Groups["type"].Value);
+                p._scope.Mention(CardSet.Selected);
+                return !p.IsYou || type == null ? null : p.With(m, n => new Amass(type, n));
+            }),
             new Rule("gain (?<n>#) life", (p, m) => p.With(m, n => new GainLife(p._who, n))),
             new Rule("gain life equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => new GainLife(p._who, n))),
             new Rule("lose (?<n>#) life", (p, m) => p.With(m, n => p.Remembering(new LoseLife(p._who, n)))),
@@ -352,7 +494,7 @@ namespace Commander.Core.Cards
             new Rule("create (?<what>.+)", (p, m) => p.ParseToken(m.Groups["what"].Value)),
             new Rule("search (?:your|their) library for (?<what>[^,]+|an? (?:[A-Z][a-z]+, )+or [A-Z][a-z]+ card), (?:(?:reveal|reveals) (?:it|that card|those cards|them), )?put (?:it|that card|them|those cards) (?<to>into (?:your|their) hand|onto the battlefield|into (?:your|their) graveyard)(?<tapped> tapped)?, then shuffle",
                 (p, m) => p.ParseSearch(m)),
-            new Rule("search (?:your|their) library for (?<what>[^,]+), (?:reveal (?:it|that card), )?then shuffle and put (?:it|that card) on top(?: of (?:your|their) library)?", (p, m) => p.ParseSearch(m)),
+            new Rule("search (?:your|their) library for (?<what>[^,]+), (?:reveal (?:it|that card), )?then shuffle and put (?:it|that card|the card) on top(?: of (?:your|their) library)?", (p, m) => p.ParseSearch(m)),
             new Rule("search (?:your|their) library for (?<what>up to two [^,]+), reveal those cards, put one (?<to>onto the battlefield)(?<tapped> tapped)? and the other into (?:your|their) hand, then shuffle",
                 (p, m) => p.ParseSearch(m, ZoneType.Hand)),
             new Rule("add (?<mana>MANA)", (p, m) =>
@@ -382,8 +524,15 @@ namespace Commander.Core.Cards
         private Effect Remembering(Effect effect)
         {
             _scope.ThatMuch = Amount.ThatMany;
+            _scope.DiscardedBy = effect is DiscardCards ? _who : null;
             return effect;
         }
+
+        /// <summary>
+        /// "Each player discards all the cards in their hand, then draws that many cards": every one of them draws as many
+        /// as they discarded themselves, not as many as everybody did together.
+        /// </summary>
+        private Amount OfEachPlayer(Amount thatMany) => _scope.DiscardedBy != null && _scope.DiscardedBy.Text == _who.Text ? Amount.ThatManyOfPlayer : thatMany;
 
         private static ManaType[] ParseMana(string text)
         {
@@ -414,7 +563,7 @@ namespace Commander.Core.Cards
         }
 
         private static readonly Regex TokenText = new Regex($@"^(?<tapped>tapped )?(?<power>\d+|X)/(?<toughness>\d+|X) (?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) " +
-            @"(?<types>[A-Z][A-Za-z' ]*?(?:artifact |enchantment )?)(?<creature>creature )tokens?(?: with (?<keywords>[^""]+))?$", RegexOptions.CultureInvariant);
+            @"(?<types>[A-Z][A-Za-z' \-]*?(?:artifact |enchantment )*)(?<creature>creature )tokens?(?: with (?<keywords>[^""]+))?$", RegexOptions.CultureInvariant);
 
         /// <summary>"A token that's a copy of target creature" and, after that, "five of those tokens".</summary>
         private Effect ParseTokenCopy(string text)
@@ -440,29 +589,98 @@ namespace Commander.Core.Cards
         private Effect ParseToken(string text)
         {
             if (ParseTokenCopy(text) is Effect copy) return copy;
-            var match = Regex.Match(text, $@"^(?<n>{Number}) (?<what>.+?)(?<attack> that's tapped and attacking| that are tapped and attacking)?$", Options);
-            if (!match.Success || match.Groups["attack"].Success) return null;
-            var count = ParseNumber(match.Groups["n"].Value);
-            if (count == null) return null;
-            var what = match.Groups["what"].Value;
-            _scope.Mention(CardSet.Selected);
 
-            var simple = Regex.Match(what, "^(?<tapped>tapped )?(?<name>Treasure|Food|Clue) tokens?$", RegexOptions.CultureInvariant);
-            if (simple.Success) return new CreateToken(Tokens.FindArtifact(simple.Groups["name"].Value), count, _who) { IsTapped = simple.Groups["tapped"].Success };
+            // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
+            foreach (Match split in Regex.Matches(text, " (?<how>or|and) (?=an? |one |two |three )", Options))
+            {
+                if (text.Take(split.Index).Count(c => c == '"') % 2 != 0) continue;
+                var both = Try(() =>
+                {
+                    var (left, right) = (text.Substring(0, split.Index), text.Substring(split.Index + split.Length));
+                    var first = ParseToken(left);
+                    var second = first == null ? null : ParseToken(right);
+                    if (!(second is CreateToken)) return null;
+                    if (split.Groups["how"].Value == "or") return new ModalChoice(PlayerSet.You, ("Create " + left, first), ("Create " + right, second));
+                    ((CreateToken)second).IsInAddition = true;
+                    return new Sequence(first, second);
+                });
+                if (both != null) return both;
+            }
+
+            var counted = Regex.Match(text, "^a number of (?<what>.+?) equal to (?<n>.+)$", Options);
+            var match = counted.Success ? counted : Regex.Match(text, $@"^(?<n>{Number}) (?<what>.+)$", Options);
+            if (!match.Success) return null;
+            var count = counted.Success ? ParseExpression(match.Groups["n"].Value) : ParseNumber(match.Groups["n"].Value);
+            var attacks = Regex.Match(match.Groups["what"].Value, "^(?<what>.+?) (?:that's|that are) tapped and attacking$", Options);
+            var what = attacks.Success ? attacks.Groups["what"].Value : match.Groups["what"].Value;
+            var isTapped = attacks.Success;
+            if (what.StartsWith("tapped and attacking ", StringComparison.OrdinalIgnoreCase))
+            {
+                what = what.Substring("tapped and attacking ".Length);
+                isTapped = true;
+            }
+            else if (what.StartsWith("tapped ", StringComparison.OrdinalIgnoreCase))
+            {
+                what = what.Substring("tapped ".Length);
+                isTapped = true;
+            }
+            var isAttacking = attacks.Success || match.Groups["what"].Value.StartsWith("tapped and attacking ", StringComparison.OrdinalIgnoreCase);
+            var who = _who;
+            var token = count == null || (isAttacking && !IsYou) ? null : ParseTokenDefinition(what);
+            if (token == null) return null;
+            _scope.Mention(CardSet.Selected);
+            _scope.ThoseTokens = n => new CreateToken(token, n, who) { IsTapped = isTapped };
+            var create = _scope.ThoseTokens(count);
+            return isAttacking ? new Sequence(create, new JoinAttack(CardSet.Selected)) : create;
+        }
+
+        /// <summary>What a token looks like: "Treasure token" or "1/1 red Goblin creature token with haste". Null if any part is unknown.</summary>
+        private Func<EffectContext, CardDefinition> ParseTokenDefinition(string what)
+        {
+            var simple = Regex.Match(what, "^(?<name>[A-Z][a-z]+) tokens?$", RegexOptions.CultureInvariant);
+            if (simple.Success)
+            {
+                var artifact = Tokens.FindArtifact(simple.Groups["name"].Value);
+                return artifact == null ? null : new Func<EffectContext, CardDefinition>(_ => artifact);
+            }
+
+            var quoted = Regex.Match(what, "^(?<rest>[^\"]+?) (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
+            if (quoted.Success) what = quoted.Groups["rest"].Value;
+            var named = Regex.Match(what, @"^(?<rest>.+?) named (?<name>[A-Z][A-Za-z', \-]*?)(?<with> with .+)?$", RegexOptions.CultureInvariant);
+            if (named.Success) what = named.Groups["rest"].Value + named.Groups["with"].Value;
+            var isLegendary = what.StartsWith("legendary ", StringComparison.Ordinal);
+            if (isLegendary) what = what.Substring("legendary ".Length);
 
             var token = TokenText.Match(what);
-            // A size of X would need a new kind of token for each number.
-            if (!token.Success || token.Groups["power"].Value == "X" || token.Groups["toughness"].Value == "X") return null;
+            if (!token.Success) return null;
             var keywords = token.Groups["keywords"].Success ? ParseKeywords(token.Groups["keywords"].Value) : new string[0];
             if (keywords == null) return null;
             var types = token.Groups["types"].Value.Trim().Split(' ');
-            var subtypes = types.Where(t => char.IsUpper(t[0])).ToList();
-            var others = types.Where(t => char.IsLower(t[0])).Select(Capitalize).ToList();
+            var subtypes = string.Join(" ", types.Where(t => t.Length > 0 && char.IsUpper(t[0])));
+            var others = types.Where(t => t.Length > 0 && char.IsLower(t[0])).Select(Capitalize).ToList();
+            if (isLegendary) others.Insert(0, "Legendary");
+            if (subtypes.Length == 0 || subtypes.Split(' ').Any(t => ParseType(t) == null && t != "Lord" && t != "Time")) return null;
             var colors = Regex.Matches(token.Groups["colors"].Value, "white|blue|black|red|green", Options).Cast<Match>()
                 .Select(c => "WUBRG"[(int)ParseColor(c.Value).Value].ToString()).ToArray();
-            var definition = Tokens.Creature(string.Join(" ", subtypes), int.Parse(token.Groups["power"].Value), int.Parse(token.Groups["toughness"].Value),
-                colors, string.Join(", ", keywords), others);
-            return new CreateToken(definition, count, _who) { IsTapped = token.Groups["tapped"].Success };
+            var text = string.Join("\n", new[] { string.Join(", ", keywords), quoted.Groups["quote"].Value }.Where(t => t.Length > 0));
+            CardDefinition Create(int power, int toughness)
+            {
+                var definition = Tokens.Creature(subtypes, power, toughness, colors, text, others);
+                if (named.Success) definition.Name = named.Groups["name"].Value;
+                return definition;
+            }
+
+            if (token.Groups["power"].Value != "X" && token.Groups["toughness"].Value != "X")
+            {
+                var definition = Create(int.Parse(token.Groups["power"].Value), int.Parse(token.Groups["toughness"].Value));
+                // A token whose own ability does nothing must not make the card that creates it look complete.
+                return Behaves(definition) ? _ => definition : (Func<EffectContext, CardDefinition>)null;
+            }
+            var (x, y) = (ParseNumber(token.Groups["power"].Value), ParseNumber(token.Groups["toughness"].Value));
+            if (x == null || y == null || !Behaves(Create(1, 1))) return null;
+            return c => Create(Math.Max(0, x.Evaluate(c)), Math.Max(0, y.Evaluate(c)));
+
+            bool Behaves(CardDefinition definition) => CardCharacteristics.Of(definition, 0).Behavior.UnimplementedLines.Count == 0;
         }
 
         // ---------------------------------------------------------------- What happens to cards
@@ -471,7 +689,13 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] CardRules =
         {
-            new Rule("destroy (?<cards>.+)", (p, m) => p.On(m, c => new DestroyPermanent(c))),
+            new Rule("destroy (?<cards>.+)", (p, m) => p.On(m, c => p._scope.Destroyed = new DestroyPermanent(c))),
+            new Rule("regenerate (?<cards>.+)", (p, m) => p.On(m, c => new Regenerate(c))),
+            new Rule("goad (?<cards>.+)", (p, m) => p.On(m, c => new Goad(c))),
+            new Rule("(?<cards>it|that creature|~|target creature(?: you control)?) connives(?: (?<n>#))?", (p, m) => p.On(m, c => m.Groups["n"].Success ? p.With(m, n => new Connive(c, n)) : new Connive(c, 1))),
+            new Rule("adapt (?<n>#)", (p, m) => p.With(m, n => new Conditional(new Condition("it has no +1/+1 counters", c => c.Source.GetCounters(CounterType.PlusOnePlusOne) == 0), new AddCounters(p._scope.This, CounterType.PlusOnePlusOne, n)))),
+            new Rule("discover (?<n>#)", (p, m) => p.With(m, n => new DigForSpell(n, isDiscover: true))),
+            new Rule("if (?<cards>it|that creature|~) would leave the battlefield, exile it instead of putting it anywhere else", (p, m) => p.On(m, c => new ExileWhenLeaving(c))),
             new Rule("exile (?:target player's|(?<all>all)) graveyards?", (p, m) =>
             {
                 var player = m.Groups["all"].Success ? PlayerSet.Everyone : p.AddPlayerTarget(TargetSpec.Player);
@@ -485,12 +709,11 @@ namespace Commander.Core.Cards
                 return new ExilePermanent(p._scope.This) { SelectsCards = true };
             }),
             new Rule("exile (?<cards>.+) until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, c => new ExilePermanent(c) { UntilSourceLeaves = true })),
+            new Rule("exile that card from your graveyard", (p, m) => p._scope.That == null ? null : new ExilePermanent(p._scope.That)),
             new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c => new ExilePermanent(c))),
             new Rule("return (?<cards>.+) to (?:its owner's hand|their owner's hand|their owners' hands|your hand|its owner's hands)", (p, m) => p.On(m, c => new ReturnToHand(c))),
-            new Rule("return (?<cards>.+) to the battlefield(?<tapped> tapped)?(?: under (?:(?<your>your)|its owner's|their owners') control)?(?<tapped2> tapped)?", (p, m) => p.On(m, c =>
-                new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success || m.Groups["tapped2"].Success, UnderYourControl = m.Groups["your"].Success })),
-            new Rule("put (?<cards>.+) onto the battlefield(?<tapped> tapped)?(?: under (?<your>your) control)?", (p, m) => p.On(m, c =>
-                new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success, UnderYourControl = m.Groups["your"].Success })),
+            new Rule("return (?<cards>.+) to the battlefield(?<tapped> tapped)?(?: under (?:(?<your>your)|its owner's|their owner's|their owners') control)?(?<tapped2> tapped)?", (p, m) => p.OntoBattlefield(m)),
+            new Rule("put (?<cards>.+) onto the battlefield(?<tapped> tapped)?(?: under (?<your>your) control)?", (p, m) => p.OntoBattlefield(m)),
             new Rule("put (?<cards>.+) (?:on (?:the )?(?<side>top|bottom) of (?:its owner's|your|their owners') (?:library|libraries)(?: in any order)?|into (?:your|its owner's) (?<hand>hand))", (p, m) => p.On(m, c =>
                 m.Groups["hand"].Success ? (Effect)new ReturnToHand(c) : new MoveToZone(c, ZoneType.Library) { ToLibraryBottom = m.Groups["side"].Value == "bottom" })),
             new Rule("shuffle (?<cards>.+) into (?:its owner's|your|their owners') (?:library|libraries)", (p, m) => p.On(m, c => new ShuffleIntoLibrary(c))),
@@ -498,7 +721,7 @@ namespace Commander.Core.Cards
             new Rule("tap (?<cards>.+)", (p, m) => p.On(m, c => new TapPermanent(c))),
             new Rule("untap (?<cards>.+)", (p, m) => p.On(m, c => new UntapPermanent(c))),
             new Rule("transform (?<cards>~|it)|(?<cards>~|it) transforms", (p, m) => p.On(m, c => new Transform(c))),
-            new Rule("sacrifice (?<cards>~|it)", (p, m) => p.On(m, c => new Sacrifice(c))),
+            new Rule("sacrifice (?<cards>~|it|them|that token|those tokens)", (p, m) => p.On(m, c => new Sacrifice(c))),
             new Rule("attach (?<what>~|it) to (?<cards>.+)", (p, m) =>
             {
                 // In "attach ~ to it", "it" is still what was mentioned before.
@@ -542,10 +765,41 @@ namespace Commander.Core.Cards
                 var keywords = m.Groups["keywords"].Success ? ParseKeywords(m.Groups["keywords"].Value) : new string[0];
                 return keywords == null ? null : p.On(m, c => new ModifyStatsUntilEot(c, p.ParseBonus(m.Groups["p"].Value), p.ParseBonus(m.Groups["t"].Value), keywords), allowGroups: true);
             }),
-            new Rule("(?<cards>.+?) gains? (?<keywords>.+?) until end of turn", (p, m) =>
+            new Rule("choose (?<cards>(?:up to )?(?:one |two |three )?target .+)", (p, m) => p.On(m, _ => new Nothing())),
+            new Rule("(?<verb>untap|tap) up to (?<n>#) (?<what>[a-z ]+)", (p, m) =>
+            {
+                var filter = p.ParsePermanents(m.Groups["what"].Value);
+                if (filter == null) return null;
+                p._scope.Mention(CardSet.Selected);
+                return p.With(m, n => new Sequence(new ChooseCards(PlayerSet.You, filter, ZoneType.Battlefield, n) { IsUpTo = true },
+                    m.Groups["verb"].Value.Equals("tap", StringComparison.OrdinalIgnoreCase) ? (Effect)new TapPermanent(CardSet.Selected) : new UntapPermanent(CardSet.Selected)));
+            }),
+            new Rule("(?<cards>it|that creature|that token|those tokens|those creatures|they|~) (?:gains?|has|have) (?<keywords>[a-z, ]+)", (p, m) =>
             {
                 var keywords = ParseKeywords(m.Groups["keywords"].Value);
-                return keywords == null ? null : p.On(m, c => new GrantKeywordUntilEot(c, keywords), allowGroups: true);
+                return keywords == null ? null : p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = keywords }) { Duration = Duration.Permanent });
+            }),
+            new Rule("(?<cards>.+?)(?: gets? (?<p>[+-](?:\\d+|X))/(?<t>[+-](?:\\d+|X)) and)? gains? \"(?<quoted>[^\"]+)\" until end of turn", (p, m) =>
+            {
+                var abilities = ParseQuoted(m.Groups["quoted"].Value);
+                if (abilities == null) return null;
+                return p.On(m, c =>
+                {
+                    var (power, toughness) = m.Groups["p"].Success ? (p.ParseBonus(m.Groups["p"].Value), p.ParseBonus(m.Groups["t"].Value)) : (null, null);
+                    return new ChangeUntilEot(c, x => new Modification { Abilities = abilities, Power = power?.Evaluate(x), Toughness = toughness?.Evaluate(x) });
+                }, allowGroups: true);
+            }),
+            new Rule(@"(?<cards>.+?) gains? (?<keywords>[a-z, ]+?) and gets? (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X)) until end of turn", (p, m) =>
+            {
+                var keywords = ParseKeywords(m.Groups["keywords"].Value);
+                return keywords == null ? null : p.On(m, c => new ModifyStatsUntilEot(c, p.ParseBonus(m.Groups["p"].Value), p.ParseBonus(m.Groups["t"].Value), keywords), allowGroups: true);
+            }),
+            new Rule("(?<cards>.+?) gains? (?<keywords>.+?) until (?<when>end of turn|your next turn)", (p, m) =>
+            {
+                var keywords = ParseKeywords(m.Groups["keywords"].Value);
+                return keywords == null ? null : p.On(m, c => m.Groups["when"].Value.StartsWith("your", StringComparison.OrdinalIgnoreCase)
+                    ? (Effect)new ChangeUntilEot(c, _ => new Modification { Keywords = keywords }) { Duration = Duration.UntilYourNextTurn }
+                    : new GrantKeywordUntilEot(c, keywords), allowGroups: true);
             }),
             new Rule(@"(?<cards>.+?)(?: each)? (?:gets? (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X)) and )?(?:(?<gain>gains?)|loses?) all creature types until end of turn", (p, m) => p.On(m, c =>
             {
@@ -593,6 +847,13 @@ namespace Commander.Core.Cards
             }
             return cards == null ? null : build(cards);
         }
+
+        private Effect OntoBattlefield(Match m) => On(m, c =>
+        {
+            // They are new objects now, so "they gain haste" has to be about what really entered.
+            _scope.Mention(CardSet.Selected);
+            return new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success || m.Groups["tapped2"].Success, UnderYourControl = m.Groups["your"].Success, SelectsCards = true };
+        });
 
         /// <summary>For "it deals damage": lifelink, deathtouch and protection look at that card, not at the one with the ability.</summary>
         private Effect FromSource(Match m, Func<Effect> parse)

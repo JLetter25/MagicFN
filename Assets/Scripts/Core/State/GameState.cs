@@ -102,6 +102,25 @@ namespace Commander.Core.State
         /// <summary>Exiled cards whose time is up. They return before anything else happens.</summary>
         internal List<LinkedExile> CardsToReturn { get; } = new List<LinkedExile>();
         internal List<PendingTrigger> PendingTriggers { get; } = new List<PendingTrigger>();
+        internal bool HasOfferedOpeningCards { get; set; }
+
+        /// <summary>Every spell that was cast this game, by the player who cast it.</summary>
+        internal List<(int PlayerId, string Name)> SpellsCast { get; } = new List<(int, string)>();
+
+        /// <summary>Permanents that are a copy of something else until the end of the turn, with what they were before.</summary>
+        internal List<(CardInstance Card, int ZoneChanges, CardCharacteristics Before)> TemporaryCopies { get; } = new List<(CardInstance, int, CardCharacteristics)>();
+
+        internal List<DelayedTrigger> DelayedTriggers { get; } = new List<DelayedTrigger>();
+
+        /// <summary>Everything that has happened this turn, for "if a creature died this turn" and "their second spell each turn".</summary>
+        internal List<TriggerEvent> History { get; } = new List<TriggerEvent>();
+        internal int CombatsThisTurn { get; set; }
+
+        /// <summary>For "after this phase, there is an additional combat phase".</summary>
+        internal List<TurnStep> ExtraPhases { get; } = new List<TurnStep>();
+        internal TurnStep? StepAfterExtraPhases { get; set; }
+        internal List<RuleEffect> RuleEffects { get; } = new List<RuleEffect>();
+        internal List<PlayPermission> PlayPermissions { get; } = new List<PlayPermission>();
 
         /// <summary>Tokens outside the battlefield, which are about to cease to exist.</summary>
         internal List<CardInstance> StrayTokens { get; } = new List<CardInstance>();
@@ -120,6 +139,15 @@ namespace Commander.Core.State
 
         public PlayerState GetPlayer(int playerId) => Players[playerId];
         public CardInstance GetCard(int cardId) => _cards[cardId];
+
+        /// <summary>What to call a target: the name of the player or card, or "Sol Ring's ability".</summary>
+        public string NameOf(GameTarget target)
+        {
+            if (target.PlayerId is int playerId) return GetPlayer(playerId).Name;
+            if (target.CardId is int cardId) return GetCard(cardId).Name;
+            if (target.AbilityId is int abilityId) return (Stack.FirstOrDefault(i => i.Id == abilityId)?.Name ?? "a former permanent") + "'s ability";
+            return "nothing";
+        }
 
         public bool TryGetCard(int cardId, out CardInstance card) =>
             _cards.TryGetValue(cardId, out card) && !card.HasLeftGame;
@@ -161,15 +189,33 @@ namespace Commander.Core.State
         }
 
         /// <summary>The static abilities on the battlefield that currently apply, with their sources.</summary>
-        internal IEnumerable<(CardInstance Source, StaticAbility Ability)> FindStatics(Func<StaticAbility, bool> isWanted) =>
-            (from card in Battlefield
-             from ability in card.Effective.Statics
-             where isWanted(ability) && ability.Condition?.IsMet(new EffectContext(this, card, card.ControllerId)) != false
-             select (card, ability)).ToList();
+        internal IReadOnlyList<ActiveStatic> FindStatics(Func<StaticAbility, bool> isWanted)
+        {
+            var found = new List<ActiveStatic>();
+            void Add(CardInstance source, StaticAbility ability, int controllerId)
+            {
+                if (isWanted(ability) && ability.Condition?.IsMet(new EffectContext(this, source, controllerId)) != false) found.Add(new ActiveStatic(source, ability, controllerId));
+            }
+            foreach (var card in Battlefield) foreach (var ability in card.Effective.Statics) Add(card, ability, card.ControllerId);
+            foreach (var emblem in Emblems) foreach (var ability in emblem.Face.Behavior.Statics) Add(emblem, ability, emblem.OwnerId);
+            foreach (var rule in RuleEffects) Add(rule.Source, rule.Ability, rule.ControllerId);
+            return found;
+        }
+
+        /// <summary>Players whose top card is not hidden, and whether everybody sees it or only they do.</summary>
+        public IEnumerable<(int PlayerId, bool IsForEverybody)> TopCardViews => FindRules(RuleType.SeesTopOfLibrary).Select(r => (r.ControllerId, r.Ability.Rule.IsRevealed));
+
+        internal IEnumerable<CardInstance> Emblems => LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c.IsEmblem);
+
+        /// <summary>The changes to the rules of one kind that apply now.</summary>
+        internal IEnumerable<ActiveStatic> FindRules(RuleType type) => FindStatics(s => s.Rule?.Type == type);
+
+        /// <summary>Those that are about a player.</summary>
+        internal IEnumerable<ActiveStatic> FindRules(RuleType type, PlayerState player) => FindRules(type).Where(r => r.IsAbout(player));
 
         /// <summary>The same for the permanents of one player.</summary>
         internal IEnumerable<StaticAbility> FindStatics(PlayerState controller, Func<StaticAbility, bool> isWanted) =>
-            FindStatics(isWanted).Where(s => s.Source.ControllerId == controller.PlayerId).Select(s => s.Ability);
+            FindStatics(isWanted).Where(s => s.ControllerId == controller.PlayerId).Select(s => s.Ability);
     }
 
     /// <summary>A card that an ability of a permanent has exiled. Both are new objects once they change zones.</summary>

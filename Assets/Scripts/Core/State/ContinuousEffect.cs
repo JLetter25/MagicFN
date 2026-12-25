@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 
 namespace Commander.Core.State
 {
-    public enum Duration { EndOfTurn, UntilYourNextTurn, Permanent }
+    public enum Duration { EndOfTurn, UntilYourNextTurn, UntilEndOfYourNextTurn, Permanent }
 
     /// <summary>
     /// A change to certain permanents that a resolved spell or ability leaves behind. Changes from static
@@ -35,9 +36,13 @@ namespace Commander.Core.State
 
         /// <summary>Effects apply in the order in which they started.</summary>
         internal int Timestamp { get; set; }
-        internal bool IsEmpty => _affected.Count == 0;
+        internal int Turn { get; set; }
+        internal bool IsEmpty => _affected.Count == 0 && AlsoLater == null;
+
+        /// <summary>For effects such as "creatures your opponents control attack this turn if able", which also count for those that come later.</summary>
+        internal Func<CardInstance, bool> AlsoLater { get; set; }
 
         /// <summary>A permanent that has left and come back is a new object, so the effect no longer applies.</summary>
-        internal bool Affects(CardInstance card) => _affected.TryGetValue(card.InstanceId, out var count) && count == card.ZoneChangeCount;
+        internal bool Affects(CardInstance card) => AlsoLater?.Invoke(card) == true || _affected.TryGetValue(card.InstanceId, out var count) && count == card.ZoneChangeCount;
     }
 }

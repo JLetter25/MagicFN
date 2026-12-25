@@ -351,7 +351,7 @@ namespace Commander.Table3D
         private string DescribeStackItem(StackItem item)
         {
             var targets = item.Targets.Where(t => !t.IsNone).Select(t => t.PlayerId is int player
-                ? NameOf(player) : _game.State.GetCard(t.CardId.Value).Name).ToList();
+                ? NameOf(player) : _game.State.NameOf(t)).ToList();
             return $"{NameOf(item.ControllerId)}: {item.Describe()}" + (targets.Count == 0 ? "" : $" (at {string.Join(", ", targets)})");
         }
 

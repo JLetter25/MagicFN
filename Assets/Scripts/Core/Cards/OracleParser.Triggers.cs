@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Commander.Core.Effects;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Cards
@@ -46,9 +47,12 @@ namespace Commander.Core.Cards
                 condition = ParseCondition(intervening.Groups["condition"].Value);
                 if (condition == null) return false;
                 text = intervening.Groups["rest"].Value;
+                if (_scope.It == null && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
             var modes = ParseModes(text, out var minimum, out var maximum);
-            if (modes == null || (_scope.UsesX && _scope.X == null)) return false;
+            // Only "when this enters" knows the X that was paid, and targets that depend on it are chosen too early for that.
+            var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source) && !_scope.Targets.Any(t => t.NeedsX > 0);
+            if (modes == null || _moreModesIf != null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
             foreach (var when in conditions)
             {
                 _behavior.Triggers.Add(new TriggeredAbility(line, when, modes.ToArray())
@@ -56,7 +60,9 @@ namespace Commander.Core.Cards
                     MinimumModes = minimum,
                     MaximumModes = maximum,
                     IsOncePerTurn = isOnce,
-                    Condition = condition
+                    OnlyNewModes = _onlyNewModes,
+                    Condition = condition,
+                    Zone = FindZoneOfEffect(text) == ZoneType.Graveyard && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
                 });
             }
             return true;
@@ -68,6 +74,35 @@ namespace Commander.Core.Cards
         private List<TriggerCondition> ParseEvent(string text)
         {
             text = text.Trim();
+            // "~ enters and whenever you cast a creature spell"
+            var several = Regex.Split(text, " and when(?:ever)? ", Options);
+            if (several.Length > 1)
+            {
+                var all = new List<TriggerCondition>();
+                (CardSet It, CardSet That, PlayerSet Player, Amount Much)? meaning = null;
+                foreach (var one in several)
+                {
+                    _scope = new Scope();
+                    var found = ParseEvent(one);
+                    if (found == null) return null;
+                    all.AddRange(found);
+                    var now = (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch);
+                    // Words such as "it" can only be used when they mean the same after each event.
+                    meaning = meaning == null || (meaning.Value.It?.Text == now.It?.Text && meaning.Value.Player?.Text == now.ThatPlayer?.Text) ? now : (null, null, null, null);
+                }
+                (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch) = meaning.Value;
+                return all;
+            }
+            if (ParseRareEvent(text) is List<TriggerCondition> rare) return rare;
+            var alone = Regex.Match(text, "^(?<who>.+) attacks alone$", Options);
+            if (alone.Success)
+            {
+                var (who1, cards1) = ParseSubject(alone.Groups["who"].Value);
+                if (who1 == TriggerSubject.Anything) return null;
+                _scope.Mention(who1 == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
+                _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+                return One(new TriggerCondition(TriggerType.Attacks, who1, cards1) { IsAlone = true });
+            }
             var step = ParseStep(text);
             if (step != null) return One(step);
             var cast = ParsePlayerEvent(text);
@@ -86,10 +121,9 @@ namespace Commander.Core.Cards
                 });
             }
 
-            // "One or more creatures" triggers once for all of them, which this engine cannot count.
-            if (text.StartsWith("one or more", StringComparison.OrdinalIgnoreCase)) return null;
-            var match = Regex.Match(text, @"^(?<who>.+?) (?<events>enters or attacks|enters or dies|attacks or blocks|enters|dies|leaves the battlefield|is put into a graveyard from the battlefield|" +
-                @"attacks|blocks|becomes blocked|becomes tapped|becomes the target of a spell or ability|deals combat damage to (?<player>a player|an opponent|a player or battle)|deals combat damage|deals damage to (?<player>a player|an opponent)|deals damage)" +
+            if (text.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase)) return ParseGroupEvent(text.Substring("one or more ".Length));
+            var match = Regex.Match(text, @"^(?<who>.+?) (?<events>enters or attacks|enters or dies|enters or is put into a graveyard from the battlefield|enters or leaves the battlefield|enters or deals combat damage to (?<player>a player)|dies or is put into exile from the battlefield|attacks or blocks|attacks or becomes the target of a spell|attacks or dies|enters|dies|leaves the battlefield|is put into a graveyard from the battlefield|" +
+                @"attacks|blocks|becomes blocked|becomes tapped|becomes the target of a spell or ability(?: an opponent controls)?|becomes the target of a spell|is dealt damage|deals combat damage to (?<player>a player|an opponent|a player or battle|a player or planeswalker)|deals combat damage|deals damage to (?<player>a player|an opponent)|deals damage)" +
                 @"(?: (?<under>under your control))?$", Options);
             if (!match.Success) return null;
 
@@ -100,13 +134,17 @@ namespace Commander.Core.Cards
                 var (subject, cards) = ParseSubject(part);
                 if (subject == TriggerSubject.Anything) return null;
                 if (match.Groups["under"].Success && cards != null) cards.Side = Side.You;
-                foreach (var one in Regex.Split(match.Groups["events"].Value, " or (?=attacks|dies|blocks)", Options))
+                foreach (var one in Regex.Split(match.Groups["events"].Value, " or (?=attacks|dies|blocks|is put|leaves|deals|becomes)", Options))
                 {
+                    // "Dies or is put into exile" needs an event that this engine does not have.
+                    if (one.StartsWith("is put into exile", StringComparison.OrdinalIgnoreCase)) return null;
                     results.Add(new TriggerCondition(ParseEventType(one), subject, cards)
                     {
-                        OnlyToPlayers = match.Groups["player"].Success,
+                        OnlyFromSpells = one.EndsWith("of a spell", StringComparison.OrdinalIgnoreCase),
+                        OnlyToPlayers = match.Groups["player"].Success && one.StartsWith("deals", StringComparison.OrdinalIgnoreCase),
+                        OrToPlaneswalkers = match.Groups["player"].Value == "a player or planeswalker",
                         OrToBattles = match.Groups["player"].Value == "a player or battle",
-                        Player = match.Groups["player"].Value == "an opponent" ? Side.Opponent : Side.Any
+                        Player = match.Groups["player"].Value == "an opponent" || one.EndsWith("an opponent controls", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any
                     });
                 }
             }
@@ -117,7 +155,7 @@ namespace Commander.Core.Cards
             _scope.Mention(isAboutItself && !isLeaving ? CardSet.Source : CardSet.TriggerCard);
             if (isLeaving && isAboutItself) _scope.This = CardSet.TriggerCard;
             _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-            if (results.All(r => r.Type == TriggerType.DealsCombatDamage || r.Type == TriggerType.DealsDamage)) _scope.ThatMuch = Amount.FromTrigger;
+            if (results.All(r => r.Type == TriggerType.DealsCombatDamage || r.Type == TriggerType.DealsDamage || r.Type == TriggerType.IsDealtDamage)) _scope.ThatMuch = Amount.FromTrigger;
             return results;
         }
 
@@ -135,8 +173,9 @@ namespace Commander.Core.Cards
                 case "blocks": return TriggerType.Blocks;
                 case "becomes blocked": return TriggerType.BecomesBlocked;
                 case "becomes tapped": return TriggerType.BecomesTapped;
-                case "becomes the target of a spell or ability": return TriggerType.BecomesTarget;
-                default: return text.StartsWith("deals combat damage", StringComparison.OrdinalIgnoreCase) ? TriggerType.DealsCombatDamage : TriggerType.DealsDamage;
+                case "is dealt damage": return TriggerType.IsDealtDamage;
+                default: if (text.StartsWith("becomes the target", StringComparison.OrdinalIgnoreCase)) return TriggerType.BecomesTarget;
+                    return text.StartsWith("deals combat damage", StringComparison.OrdinalIgnoreCase) ? TriggerType.DealsCombatDamage : TriggerType.DealsDamage;
             }
         }
 
@@ -150,9 +189,30 @@ namespace Commander.Core.Cards
             return filter == null ? (TriggerSubject.Anything, null) : (TriggerSubject.Matching, filter);
         }
 
+        /// <summary>What follows "one or more": it triggers once for everything that happens at the same time.</summary>
+        private List<TriggerCondition> ParseGroupEvent(string text)
+        {
+            var match = Regex.Match(text, @"^(?<who>.+?) (?<event>enter(?: the battlefield)?|die|attack|leave the battlefield|deal combat damage to (?<player>a player|an opponent)|deal combat damage|are sacrificed)(?<under> under your control)?$", Options);
+            if (!match.Success) return null;
+            var cards = ParsePermanents(match.Groups["who"].Value);
+            if (cards == null) return null;
+            if (match.Groups["under"].Success) cards.Side = Side.You;
+            var type = ParseEventType(Regex.Replace(match.Groups["event"].Value, "^(enter|die|attack|leave|deal)", "$1s", Options));
+            _scope.Mention(null);
+            if (type == TriggerType.DealsCombatDamage && match.Groups["player"].Success) _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+            return One(new TriggerCondition(type, TriggerSubject.Matching, cards)
+            {
+                IsOncePerMoment = true,
+                OnlyToPlayers = match.Groups["player"].Success,
+                Player = match.Groups["player"].Value == "an opponent" ? Side.Opponent : Side.Any
+            });
+        }
+
+        private static readonly string[] Ordinals = { "first", "second", "third", "fourth", "fifth" };
+
         private TriggerCondition ParseStep(string text)
         {
-            var match = Regex.Match(text, @"^the beginning of (?<whose>your|each opponent's|each player's|each|the) (?:next )?(?<step>upkeep|end step|draw step|precombat main phase|first main phase|combat(?: on your turn)?)$", Options);
+            var match = Regex.Match(text, @"^the beginning of (?:(?<whose>each of your|your|each opponent's|each player's|each|the) |(?=combat))(?:next )?(?<step>upkeep|end step|draw step|precombat main phase|first main phase|main phases|second main phase|postcombat main phase|combat(?: on your turn)?)$", Options);
             if (!match.Success || text.Contains("next")) return null;
             var whose = match.Groups["whose"].Value.ToLowerInvariant();
             var step = match.Groups["step"].Value.ToLowerInvariant();
@@ -160,9 +220,11 @@ namespace Commander.Core.Cards
             return new TriggerCondition(step == "upkeep" ? TriggerType.BeginningOfUpkeep
                 : step == "end step" ? TriggerType.EndStep
                 : step == "draw step" ? TriggerType.DrawStep
+                : step == "main phases" ? TriggerType.MainPhase
+                : step == "second main phase" || step == "postcombat main phase" ? TriggerType.PostcombatMain
                 : step.StartsWith("combat", StringComparison.Ordinal) ? TriggerType.BeginningOfCombat : TriggerType.PrecombatMain)
             {
-                Player = whose == "your" || step.EndsWith("your turn", StringComparison.Ordinal) ? Side.You : whose == "each opponent's" ? Side.Opponent : Side.Any
+                Player = whose == "your" || whose == "each of your" || step.EndsWith("your turn", StringComparison.Ordinal) ? Side.You : whose == "each opponent's" ? Side.Opponent : Side.Any
             };
         }
 
@@ -170,8 +232,33 @@ namespace Commander.Core.Cards
         {
             if (Regex.IsMatch(text, "^you cast ~$", Options)) return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Source);
             if (Regex.IsMatch(text, "^you attack$", Options)) return new TriggerCondition(TriggerType.Attacks) { Player = Side.You };
+            if (Regex.IsMatch(text, "^you create a token$", Options)) return new TriggerCondition(TriggerType.TokenCreated) { Player = Side.You };
 
-            var match = Regex.Match(text, @"^(?<who>you|an opponent|a player) (?<what>casts? (?<spell>.+)|gains? life|loses? life|draws? a card|discards? a card|sacrifices? (?<sacrifice>.+))$", Options);
+            // "Their second spell each turn", "your first creature spell each turn", "their second card each turn"
+            var nth = Regex.Match(text, @"^(?<who>you|an opponent|a player) (?<what>casts?|draws?) (?:their|your) (?<nth>first|second|third|fourth|fifth) (?<noun>.+?) each turn$", Options);
+            if (nth.Success)
+            {
+                var isDraw = nth.Groups["what"].Value.StartsWith("draw", StringComparison.OrdinalIgnoreCase);
+                var spell = isDraw ? null : ParseNoun(nth.Groups["noun"].Value);
+                if (isDraw ? nth.Groups["noun"].Value != "card" : spell == null || !spell.IsSpell || spell.Filter.Side != Side.Any) return null;
+                _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+                if (!isDraw) _scope.Mention(CardSet.TriggerCard);
+                _scope.IsAboutCastSpell = !isDraw;
+                return new TriggerCondition(isDraw ? TriggerType.DrawsCard : TriggerType.CastSpell, isDraw ? TriggerSubject.Anything : TriggerSubject.Matching, spell?.Filter)
+                {
+                    Player = nth.Groups["who"].Value.Equals("you", StringComparison.OrdinalIgnoreCase) ? Side.You : nth.Groups["who"].Value.StartsWith("an", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any,
+                    NumberThisTurn = Array.IndexOf(Ordinals, nth.Groups["nth"].Value.ToLowerInvariant()) + 1
+                };
+            }
+            var exceptFirst = Regex.Match(text, @"^(?<rest>.+ draws? a card) except the first one (?:you|they) draw in each of (?:your|their) draw steps$", Options);
+            if (exceptFirst.Success)
+            {
+                var draw = ParsePlayerEvent(exceptFirst.Groups["rest"].Value);
+                if (draw != null) draw.ExceptFirstInDrawStep = true;
+                return draw;
+            }
+
+            var match = Regex.Match(text, @"^(?<who>you|an opponent|a player) (?<what>casts?(?<copy> or cop(?:y|ies))? (?<spell>.+)|gains? life|loses? life|draws? a card|discards? a card|sacrifices? (?<sacrifice>.+))$", Options);
             if (!match.Success) return null;
             var who = match.Groups["who"].Value.ToLowerInvariant();
             var side = who == "you" ? Side.You : who == "an opponent" ? Side.Opponent : Side.Any;
@@ -183,7 +270,8 @@ namespace Commander.Core.Cards
                 var noun = ParseNoun(spell);
                 if (noun == null || !noun.IsSpell || noun.Filter.Side != Side.Any) return null;
                 _scope.Mention(CardSet.TriggerCard);
-                return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, noun.Filter) { Player = side };
+                _scope.IsAboutCastSpell = true;
+                return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, noun.Filter) { Player = side, OrCopies = match.Groups["copy"].Success };
             }
             if (match.Groups["sacrifice"].Success)
             {
@@ -195,6 +283,7 @@ namespace Commander.Core.Cards
 
             var what = match.Groups["what"].Value.ToLowerInvariant();
             if (what.EndsWith("life", StringComparison.Ordinal)) _scope.ThatMuch = Amount.FromTrigger;
+            if (Regex.IsMatch(what, "^discards? a card$")) _scope.Mention(CardSet.TriggerCard);
             return new TriggerCondition(what.StartsWith("gain", StringComparison.Ordinal) ? TriggerType.GainLife
                 : what.StartsWith("lose", StringComparison.Ordinal) ? TriggerType.LoseLife
                 : what.StartsWith("draw", StringComparison.Ordinal) ? TriggerType.DrawsCard : TriggerType.Discards) { Player = side };

@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Engine
+{
+    // What has happened this turn, and abilities that wait for something to happen later.
+    public sealed partial class GameEngine
+    {
+        private void Record(TriggerEvent happened)
+        {
+            if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
+            State.History.Add(happened);
+        }
+
+        private void ForgetTurn()
+        {
+            State.History.Clear();
+            State.CombatsThisTurn = 0;
+        }
+
+        private bool IsFirstDrawInDrawStep(PlayerState player) => State.Step == TurnStep.Draw && State.ActivePlayerId == player.PlayerId &&
+            !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId && e.IsFirstInDrawStep);
+
+        /// <summary>For "their second spell each turn": counts what fits the ability, including what has just happened.</summary>
+        private bool FitsHistory(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)
+        {
+            if (when.IsAlone && !(happened.Moment is List<AttackingCreature> attackers && attackers.Count == 1)) return false;
+            if (when.OnlyUntapped && happened.Card.IsTapped) return false;
+            if (when.IsFirstThisTurn && State.History.Count(e => e.Type == happened.Type && e.Card == happened.Card && e.Snapshot.ZoneChangeCount == happened.Card.ZoneChangeCount) != 1) return false;
+            if (when.CounterNumber > 0 && !(happened.Card.GetCounters(when.CounterType) >= when.CounterNumber && happened.Card.GetCounters(when.CounterType) - happened.Amount < when.CounterNumber)) return false;
+            if (when.ExceptFirstInDrawStep && happened.IsFirstInDrawStep) return false;
+            return when.NumberThisTurn == 0 || when.NumberThisTurn == State.History.Count(e =>
+                e.Type == happened.Type && e.PlayerId == happened.PlayerId && (when.Cards == null || e == happened || when.Cards.MatchesSnapshot(e.Snapshot, context)));
+        }
+
+        /// <summary>For "one or more": damage counts once for each player it is dealt to, everything else just once.</summary>
+        private static bool IsNewMoment(TriggeredAbility ability, CardInstance source, TriggerEvent happened) => happened.Moment == null ||
+            source.UseOncePerTurn((ability, happened.Moment, happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage ? happened.PlayerId : null));
+
+        private void FireDelayedTriggers(TriggerEvent happened)
+        {
+            foreach (var delayed in State.DelayedTriggers.Where(d => IsReady(d, happened)).ToList())
+            {
+                if (!delayed.IsRepeated) State.DelayedTriggers.Remove(delayed);
+                _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
+                State.PendingTriggers.Add(new PendingTrigger(delayed.Ability, delayed.Source, delayed.ControllerId, happened) { SourceSnapshot = delayed.SourceSnapshot, Memory = delayed.Memory });
+            }
+        }
+
+        private bool IsReady(DelayedTrigger delayed, TriggerEvent happened)
+        {
+            var when = delayed.Ability.When;
+            if (when.Type != happened.Type) return false;
+            if (when.Player != Side.Any && (happened.PlayerId == delayed.ControllerId) != (when.Player == Side.You)) return false;
+            if (when.OnlyToPlayers && happened.PlayerId == null) return false;
+            if ((when.Type == TriggerType.DealsDamage || when.Type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
+            return when.Cards == null || (happened.Card != null && when.Cards.Matches(happened.Card, new EffectContext(State, delayed.Source, delayed.ControllerId)));
+        }
+
+        void IGameEffects.AddDelayedTrigger(DelayedTrigger trigger) => State.DelayedTriggers.Add(trigger);
+
+        void IGameEffects.AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened) => State.PendingTriggers.Add(
+            new PendingTrigger(trigger.Ability, trigger.Source, trigger.ControllerId, happened) { SourceSnapshot = trigger.SourceSnapshot, Memory = trigger.Memory });
+
+        void IGameEffects.ReportSearch(int playerId) => Trigger(new TriggerEvent(TriggerType.SearchesLibrary) { PlayerId = playerId });
+
+        void IGameEffects.PutIntoAttack(int cardId, GameTarget target)
+        {
+            var card = State.GetCard(cardId);
+            if (State.Combat == null || card.Zone != ZoneType.Battlefield || !card.IsCreature || card.ControllerId != State.ActivePlayerId) return;
+            if (State.Combat.Attackers.Any(a => a.CardId == cardId) || !(ActionRules.GetDefendingPlayer(State, target) is int defender)) return;
+            State.Combat.AddAttacker(new AttackingCreature(cardId, target, defender), canStillBlock: State.Step <= TurnStep.DeclareAttackers);
+            State.Touch();
+        }
+
+        // State-based actions take the player out of the game right after the effect.
+        void IGameEffects.LoseGame(int playerId, string reason) => State.GetPlayer(playerId).ReasonToLose = State.GetPlayer(playerId).ReasonToLose ?? reason;
+
+        void IGameEffects.WinGame(int playerId, string reason)
+        {
+            foreach (var player in State.LivingPlayers.Where(p => p.PlayerId != playerId)) ((IGameEffects)this).LoseGame(player.PlayerId, reason);
+        }
+    }
+}

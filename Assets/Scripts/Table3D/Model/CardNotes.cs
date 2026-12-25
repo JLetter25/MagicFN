@@ -37,6 +37,6 @@ namespace Commander.Table3D
         }
 
         public static string NameOf(GameState state, GameTarget target) =>
-            target.PlayerId is int player ? state.GetPlayer(player).Name : state.GetCard(target.CardId.Value).Name;
+            target.PlayerId is int player ? state.GetPlayer(player).Name : state.NameOf(target);
     }
 }

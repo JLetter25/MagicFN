@@ -39,6 +39,14 @@ namespace Commander.Core.Cards
         public IReadOnlyList<Mode> Modes { get; }
         public int MinimumModes { get; internal set; } = 1;
         public int MaximumModes { get; internal set; } = 1;
+        /// <summary>For "choose one that hasn't been chosen this turn".</summary>
+        public bool OnlyNewModes { get; internal set; }
+
+        /// <summary>For "you may choose both instead": unless this is true, only one mode can be chosen.</summary>
+        public Condition MoreModesIf { get; internal set; }
+
+        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : MaximumModes;
+
         public bool IsModal => Modes.Count > 1;
 
         public override string ToString() => Text;
@@ -61,6 +69,9 @@ namespace Commander.Core.Cards
 
         public Cost Cost { get; }
 
+        /// <summary>For "This ability costs {1} less to activate for each ...".</summary>
+        public Amount CostsLess { get; internal set; }
+
         /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
@@ -81,6 +92,9 @@ namespace Commander.Core.Cards
         }
 
         public TriggerCondition When { get; }
+
+        /// <summary>Where the card has to be. Most abilities only work on the battlefield.</summary>
+        public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
         public bool IsOncePerTurn { get; internal set; }
 
         /// <summary>"Whenever ..., if ..., ...": checked when it triggers and again when it resolves.</summary>
@@ -94,6 +108,8 @@ namespace Commander.Core.Cards
         /// <summary>From the battlefield to the graveyard.</summary>
         Dies,
         CastSpell,
+        /// <summary>A copy of a spell was put on the stack.</summary>
+        CopiesSpell,
         /// <summary>A shorthand for CastSpell by an opponent.</summary>
         OpponentCastsSpell,
         Attacks,
@@ -105,6 +121,10 @@ namespace Commander.Core.Cards
         DrawStep,
         PrecombatMain,
         BeginningOfCombat,
+        PostcombatMain,
+        /// <summary>Either main phase.</summary>
+        MainPhase,
+        EndOfCombat,
         EndStep,
         GainLife,
         LoseLife,
@@ -118,8 +138,20 @@ namespace Commander.Core.Cards
         Sacrificed,
         /// <summary>The last defense counter was removed from a battle.</summary>
         Defeated,
+        TokenCreated,
+        IsDealtDamage,
+        /// <summary>A Class reached the level in <see cref="TriggerCondition.Chapter"/>.</summary>
+        ReachesLevel,
+
         /// <summary>A Saga reached the chapter in <see cref="TriggerCondition.Chapter"/>.</summary>
-        ChapterReached
+        ChapterReached,
+        TapsForMana,
+        PlaysLand,
+        SearchesLibrary,
+
+        /// <summary>From anywhere, including the battlefield.</summary>
+        PutIntoGraveyard,
+        LeavesGraveyard
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -161,11 +193,44 @@ namespace Commander.Core.Cards
         /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or battle".</summary>
         public bool OrToBattles { get; internal set; }
 
+        /// <summary>For BecomesTarget: "of a spell" leaves out abilities.</summary>
+        public bool OnlyFromSpells { get; internal set; }
+
+        /// <summary>For CastSpell: "cast or copy".</summary>
+        public bool OrCopies { get; internal set; }
+
         /// <summary>For CounterPlaced.</summary>
         public string CounterType { get; internal set; }
 
         /// <summary>For ChapterReached.</summary>
         public int Chapter { get; internal set; }
+
+        /// <summary>For "whenever one or more ...": once for everything that happens at the same time (to the same player).</summary>
+        public bool IsOncePerMoment { get; internal set; }
+
+        /// <summary>For "their second spell each turn". 0 for any.</summary>
+        public int NumberThisTurn { get; internal set; }
+
+        /// <summary>For PutIntoGraveyard: "from anywhere other than the battlefield".</summary>
+        public bool ExceptFromBattlefield { get; internal set; }
+
+        /// <summary>For "enters untapped".</summary>
+        public bool OnlyUntapped { get; internal set; }
+
+        /// <summary>For "attacks for the first time each turn".</summary>
+        public bool IsFirstThisTurn { get; internal set; }
+
+        /// <summary>For "when the twelfth hour counter is put on this": how many there are then. 0 for any.</summary>
+        public int CounterNumber { get; internal set; }
+
+        /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or planeswalker".</summary>
+        public bool OrToPlaneswalkers { get; internal set; }
+
+        /// <summary>For "attacks alone".</summary>
+        public bool IsAlone { get; internal set; }
+
+        /// <summary>For "except the first one they draw in each of their draw steps".</summary>
+        public bool ExceptFirstInDrawStep { get; internal set; }
     }
 
     public enum ReplacementType
@@ -182,7 +247,10 @@ namespace Commander.Core.Cards
         /// <summary>Matching permanents enter with more counters, as many as <see cref="ReplacementEffect.Plus"/>.</summary>
         EntersWithCounters,
         /// <summary>Triggered abilities of matching permanents trigger an additional time.</summary>
-        TriggersAgain
+        TriggersAgain,
+        /// <summary>Something does not make abilities of matching permanents trigger.</summary>
+        DoesNotTrigger,
+        LoseLife
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>
@@ -203,6 +271,26 @@ namespace Commander.Core.Cards
         public string CounterType { get; internal set; }
         public int Times { get; internal set; } = 1;
         public int Plus { get; internal set; }
+
+        /// <summary>For draws "except the first one you draw in each of your draw steps".</summary>
+        public bool ExceptFirstInDrawStep { get; internal set; }
+
+        // For tokens.
+        public string OnlyTokenName { get; internal set; }
+        public bool OnlyCreatureTokens { get; internal set; }
+
+        /// <summary>"Those tokens plus an additional Food token are created instead."</summary>
+        public CardDefinition ExtraToken { get; internal set; }
+
+        /// <summary>Whether there is an extra token for each of the others, and not only one.</summary>
+        public bool IsExtraForEach { get; internal set; }
+
+        /// <summary>"Instead create one of each", if the token is one of them.</summary>
+        public IReadOnlyList<string> OneOfEach { get; internal set; }
+
+        // For triggers: what has to cause them, or null for anything.
+        public TriggerType? Cause { get; internal set; }
+        public CardFilter CausedBy { get; internal set; }
     }
 
     /// <summary>What a static ability or a lasting effect changes about a permanent.</summary>
@@ -227,9 +315,21 @@ namespace Commander.Core.Cards
         /// <summary>For "loses all creature types". It happens before any are added.</summary>
         public bool RemovesCreatureTypes { get; internal set; }
         
+        /// <summary>For "isn't a creature".</summary>
+        public IReadOnlyList<string> RemoveTypes { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>For "loses all other card types and creature types": only supertypes and <see cref="AddTypes"/> are left.</summary>
+        public bool ReplacesTypes { get; internal set; }
+
+        /// <summary>For "loses flying".</summary>
+        public IReadOnlyList<string> RemoveKeywords { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>For "and can't have hexproof": later effects do not give it back.</summary>
+        public bool RemovesForGood { get; internal set; }
+
         /// <summary>Changeling that is given to something also changes its types.</summary>
         internal bool MakesEveryCreatureType => AddsEveryCreatureType || Keywords.Contains(Keyword.Changeling);
-        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes;
+        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes;
 
         /// <summary>Replaces all colors when it is not null.</summary>
         public IReadOnlyList<ManaType> SetColors { get; internal set; }
@@ -285,6 +385,13 @@ namespace Commander.Core.Cards
         public ReplacementEffect Replacement { get; internal set; }
         public bool RemovesMaximumHandSize { get; internal set; }
         public int ExtraLandPlays { get; internal set; }
+        public RuleChange Rule { get; internal set; }
+
+        /// <summary>For land plays and the maximum hand size: "each player" and not only "you".</summary>
+        public bool IsForEveryone { get; internal set; }
+
+        /// <summary>For "As long as this card is in your graveyard".</summary>
+        public bool WorksInGraveyard { get; internal set; }
 
         /// <summary>For "As long as ...". Null means always.</summary>
         public Condition Condition { get; internal set; }

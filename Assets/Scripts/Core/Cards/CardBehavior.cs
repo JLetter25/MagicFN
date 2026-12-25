@@ -29,6 +29,12 @@ namespace Commander.Core.Cards
         public List<string> AddTypes { get; } = new List<string>();
         public bool IsNotLegendary { get; internal set; }
 
+        // For embalm, offspring and "except it's 1/1". Null leaves what is printed.
+        public int? Power { get; internal set; }
+        public int? Toughness { get; internal set; }
+        public IReadOnlyList<ManaType> Colors { get; internal set; }
+        public bool HasNoManaCost { get; internal set; }
+
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();
 
@@ -50,6 +56,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Null for an exact copy.</summary>
         public CopyChanges Changes { get; }
+
+        /// <summary>For "until end of turn".</summary>
+        public bool IsUntilEndOfTurn { get; internal set; }
 
         /// <summary>It enters tapped when it copies something.</summary>
         public bool IsTapped { get; internal set; }
@@ -78,6 +87,9 @@ namespace Commander.Core.Cards
         /// <summary>For flashback: it only works from the graveyard, and the card is exiled afterwards.</summary>
         public bool IsFromGraveyard { get; internal set; }
 
+        /// <summary>For "you may cast this card from your graveyard" without a word about exiling it.</summary>
+        public bool StaysAfterwards { get; internal set; }
+
         /// <summary>What the spell does when it is cast this way. Null means the same as always.</summary>
         public SpellAbility Ability { get; internal set; }
         public Condition Condition { get; internal set; }
@@ -105,10 +117,19 @@ namespace Commander.Core.Cards
         /// </summary>
         public IReadOnlyList<string> ChoosesTypeFrom { get; internal set; }
 
+        /// <summary>For "If this would be put into a graveyard from anywhere, shuffle it into its owner's library instead."</summary>
+        public bool ShufflesInsteadOfGraveyard { get; internal set; }
+
+        /// <summary>For "If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
+        public bool MayBeginInPlay { get; internal set; }
+
         /// <summary>For Auras: what they can enchant.</summary>
         public TargetSpec Enchant { get; internal set; }
         public Cost AdditionalCost { get; internal set; }
         public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
+
+        /// <summary>For "as an additional cost, ... or ...": every way to cast it is in <see cref="CastingOptions"/>.</summary>
+        public bool NeedsOption { get; internal set; }
 
         /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
         public Amount CostsLess { get; internal set; }
@@ -152,10 +173,13 @@ namespace Commander.Core.Cards
                 Enchant = Enchant,
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,
+                NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,
                 LastChapter = LastChapter,
-                IsRegistered = IsRegistered
+                IsRegistered = IsRegistered,
+                ShufflesInsteadOfGraveyard = ShufflesInsteadOfGraveyard,
+                MayBeginInPlay = MayBeginInPlay
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -140,7 +141,7 @@ namespace Commander.Core.Engine
             var player = state.GetPlayer(playerId);
             candidates.Add(new PassPriority(playerId));
             candidates.AddRange(GetCardPlays(state, player, tapsForMana: false));
-            candidates.AddRange(player.Battlefield.SelectMany(card =>
+            candidates.AddRange(player.Battlefield.Concat(player.Hand.Where(c => c.Effective.ManaOptions.Any(o => o.Zone == ZoneType.Hand))).SelectMany(card =>
                 card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
             candidates.AddRange(GetAbilities(player, tapsForMana: false));
         }
@@ -149,15 +150,34 @@ namespace Commander.Core.Engine
         private static IEnumerable<GameAction> GetCardPlays(GameState state, PlayerState player, bool tapsForMana)
         {
             var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure))
-                .Concat(player.Graveyard.Where(c => c.HasFlashback))
+                .Concat(player.Graveyard.Where(c => c.HasFlashback)).Concat(FindPermittedCards(state, player)).Distinct()
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
             return playable.Select(p => (GameAction)new PlayLand(player.PlayerId, p.InstanceId, p.Face))
                 .Concat(playable.Select(p => new CastSpell(player.PlayerId, p.InstanceId, p.Face,
-                    option: state.GetCard(p.InstanceId).Zone == ZoneType.Graveyard ? Keyword.Flashback : null) { TapsForMana = tapsForMana }));
+                    option: GetGraveyardOption(state, player, state.GetCard(p.InstanceId), p.Face)) { TapsForMana = tapsForMana }));
+        }
+
+        /// <summary>"Flashback" or "Escape" for a card in the graveyard with one way to cast it from there. The game asks when there are more.</summary>
+        private static string GetGraveyardOption(GameState state, PlayerState player, CardInstance card, int faceIndex)
+        {
+            if (card.Zone != ZoneType.Graveyard || ActionRules.FindPermissions(state, player, card, card.GetFace(faceIndex)).Any()) return null;
+            var options = card.GetFace(faceIndex).Behavior.CastingOptions.Where(o => o.IsFromGraveyard).ToList();
+            return options.Count == 1 ? options[0].Name : null;
+        }
+
+        /// <summary>Cards that something allows the player to play from an unusual place.</summary>
+        private static IEnumerable<CardInstance> FindPermittedCards(GameState state, PlayerState player)
+        {
+            var cards = state.PlayPermissions.Where(p => p.PlayerId == player.PlayerId && state.TryGetCard(p.CardId, out var card) && p.IsFor(card)).Select(p => state.GetCard(p.CardId)).ToList();
+            foreach (var zone in state.FindRules(RuleType.PlayFromZone, player).Select(r => r.Ability.Rule.Zone.Value).Distinct())
+            {
+                cards.AddRange(zone == ZoneType.Library ? player.Library.Take(1) : player.GetZone(zone));
+            }
+            return cards;
         }
 
         private static IEnumerable<GameAction> GetAbilities(PlayerState player, bool tapsForMana) =>
-            player.Battlefield.Concat(player.Hand).SelectMany(card => card.Effective.Activated.Select((_, i) =>
+            player.Battlefield.Concat(player.Hand).Concat(player.Graveyard).SelectMany(card => card.Effective.Activated.Select((_, i) =>
                 new ActivateAbility(player.PlayerId, card.InstanceId, i) { TapsForMana = tapsForMana }));
     }
 }

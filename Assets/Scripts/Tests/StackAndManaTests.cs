@@ -128,7 +128,7 @@ namespace Commander.Tests
         [TestCase("Land", "{T}: Add {G} for each creature you control.", "{G}")]
         [TestCase("Land", "{T}: Add {G} for each hour you slept.", "")]
         [TestCase("Artifact", "{T}, Sacrifice this artifact: Add one mana of any color.", "{W} {U} {B} {R} {G}")]
-        [TestCase("Artifact", "{T}, Discard your hand: Add {G}.", "")]
+        [TestCase("Artifact", "{T}, Reveal your hand: Add {G}.", "")]
         public void OnlyFullyUnderstoodManaAbilitiesAreOffered(string typeLine, string text, string expected)
         {
             var face = CardCharacteristics.Of(MockDecks.Card("Source", "", typeLine, text), 0);

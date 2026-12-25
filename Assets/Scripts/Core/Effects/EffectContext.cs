@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Effects
@@ -20,6 +21,9 @@ namespace Commander.Core.Effects
             ManaValue = card.ManaValue;
             ZoneChangeCount = card.ZoneChangeCount;
             CastingOption = card.CastingOption;
+            WasCast = card.WasCast;
+            CastFrom = card.CastFrom;
+            Looks = card.Effective;
             Face = card.Face;
             ChosenType = card.ChosenType;
             Keywords = card.Effective.Keywords.ToList();
@@ -37,6 +41,11 @@ namespace Commander.Core.Effects
         public int ManaValue { get; }
         public int ZoneChangeCount { get; }
         internal string CastingOption { get; }
+        internal bool WasCast { get; }
+        internal ZoneType? CastFrom { get; }
+
+        /// <summary>Its types, colors and abilities at that moment.</summary>
+        internal Characteristics Looks { get; }
 
         /// <summary>What a copy of it looks like.</summary>
         internal CardCharacteristics Face { get; }
@@ -92,6 +101,16 @@ namespace Commander.Core.Effects
             {
                 _snapshots[Source.InstanceId] = item.SourceSnapshot;
             }
+            Pay(item.PaidCards);
+            item.Memory?.Restore(this);
+        }
+
+        /// <summary>For the "if" in "whenever ..., if ..., ...", at the moment when the event happens.</summary>
+        internal static EffectContext ForEvent(GameState state, CardInstance source, TriggerEvent happened)
+        {
+            var context = new EffectContext(state, source, source.ControllerId) { Trigger = happened, IsTriggerCardStillThere = true };
+            if (happened.Snapshot != null) context._snapshots[happened.Snapshot.CardId] = happened.Snapshot;
+            return context;
         }
 
         public GameState State { get; }
@@ -105,13 +124,16 @@ namespace Commander.Core.Effects
 
         /// <summary>Null outside a resolution.</summary>
         public StackItem Item { get; }
-        public IReadOnlyList<GameTarget> Targets { get; } = new GameTarget[0];
+        public IReadOnlyList<GameTarget> Targets { get; internal set; } = new GameTarget[0];
 
         /// <summary>What set off a triggered ability, otherwise null.</summary>
-        public TriggerEvent Trigger { get; }
+        public TriggerEvent Trigger { get; internal set; }
 
         /// <summary>The value chosen for {X}.</summary>
-        public int X => Item?.X ?? 0;
+        public int X => Item?.X ?? AnnouncedX;
+
+        /// <summary>X while the spell or ability is still being cast or used.</summary>
+        internal int AnnouncedX { get; set; }
 
         /// <summary>Cards that an earlier effect found, chose or created, for "that card" and "those cards".</summary>
         public List<int> Selected { get; } = new List<int>();
@@ -133,11 +155,18 @@ namespace Commander.Core.Effects
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
 
+        /// <summary>The same for each player, for "each player discards their hand, then draws that many cards".</summary>
+        internal Dictionary<int, int> AmountByPlayer { get; } = new Dictionary<int, int>();
+
+        /// <summary>The player an effect on several players is about right now.</summary>
+        internal int? CurrentPlayerId { get; set; }
+        internal Dictionary<int, CardSnapshot> Snapshots => _snapshots;
+
         /// <summary>
         /// False when the card that triggered the ability has moved on since, for example when it was exiled from
         /// the graveyard before "return it to its owner's hand".
         /// </summary>
-        internal bool IsTriggerCardStillThere { get; }
+        internal bool IsTriggerCardStillThere { get; set; }
 
         /// <summary>False when the source has changed zones since the ability was put on the stack.</summary>
         internal bool IsSourceStillThere => Item?.SourceSnapshot == null || Item.SourceSnapshot.ZoneChangeCount == Source.ZoneChangeCount;
@@ -147,6 +176,25 @@ namespace Commander.Core.Effects
             _snapshots.TryGetValue(card.InstanceId, out var snapshot) && snapshot.ZoneChangeCount != card.ZoneChangeCount
                 ? snapshot
                 : new CardSnapshot(card);
+
+        /// <summary>The permanent that a static ability is changing right now, for "each creature gets +1/+1 for each other creature that ...".</summary>
+        internal CardInstance Affected { get; set; }
+
+        /// <summary>Who controlled the spells and abilities that were targeted on the stack, by the number of the target.</summary>
+        internal Dictionary<int, int> TargetControllers { get; } = new Dictionary<int, int>();
+
+        /// <summary>What was sacrificed, discarded and so on for this, for "the sacrificed creature's power".</summary>
+        internal List<(CostKind Kind, CardSnapshot Card)> Paid { get; } = new List<(CostKind, CardSnapshot)>();
+
+        /// <summary>Remembers how cards looked before they were used up.</summary>
+        internal void Pay(IEnumerable<(CostKind Kind, CardSnapshot Card)> cards)
+        {
+            foreach (var paid in cards)
+            {
+                Paid.Add(paid);
+                _snapshots[paid.Card.CardId] = paid.Card;
+            }
+        }
 
         public PlayerState Controller => State.GetPlayer(ControllerId);
     }

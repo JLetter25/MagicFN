@@ -11,14 +11,14 @@ namespace Commander.Core.State
         public const string MinusOneMinusOne = "-1/-1";
         public const string Loyalty = "loyalty";
 
+        /// <summary>Removed instead of untapping the permanent.</summary>
+        public const string Stun = "stun";
+
         /// <summary>For battles.</summary>
         public const string Defense = "defense";
 
         /// <summary>For Sagas.</summary>
         public const string Lore = "lore";
-
-        /// <summary>Stays tapped: one of these is removed instead of untapping the permanent.</summary>
-        public const string Stun = "stun";
 
         /// <summary>One of these is removed instead of damage, or instead of being destroyed by an effect.</summary>
         public const string Shield = "shield";
@@ -67,6 +67,10 @@ namespace Commander.Core.State
         public bool IsCommander { get; }
         public bool IsToken { get; }
 
+        /// <summary>An emblem only has abilities. It stays in the command zone for the rest of the game.</summary>
+        public bool IsEmblem { get; internal set; }
+        internal GameState Game => _state;
+
         // Everything that can change what permanents look like tells the game about it.
         public int ControllerId { get => _controllerId; internal set => Change(ref _controllerId, value); }
         public ZoneType Zone { get => _zone; internal set => Change(ref _zone, value); }
@@ -87,6 +91,24 @@ namespace Commander.Core.State
         /// <summary>True until the controller starts a turn with this permanent. It only restricts creatures.</summary>
         public bool SummoningSickness { get; internal set; }
         public int DamageMarked { get; internal set; }
+
+        /// <summary>Whether it is exiled face down. Nobody may be shown which card it is.</summary>
+        public bool IsHidden { get; internal set; }
+
+        /// <summary>For Classes. Every other permanent stays at 1.</summary>
+        public int ClassLevel { get; internal set; } = 1;
+
+        /// <summary>For echo: whether it came under its controller's control since their last turn began.</summary>
+        internal bool IsNewThisTurn { get; set; }
+
+        /// <summary>How many times it can regenerate this turn.</summary>
+        internal int RegenerationShields { get; set; }
+
+        /// <summary>For unearth and similar: "if it would leave the battlefield, exile it instead".</summary>
+        internal bool IsExiledWhenLeaving { get; set; }
+
+        /// <summary>For exert and "doesn't untap during its controller's next untap step".</summary>
+        internal bool SkipsNextUntap { get; set; }
 
         /// <summary>For battles: the player who defends it.</summary>
         public int? ProtectorId { get; internal set; }
@@ -113,8 +135,17 @@ namespace Commander.Core.State
         /// <summary>The X that was chosen for it as a spell. It counts for the mana value while on the stack.</summary>
         internal int SpellX { get; set; }
 
+        /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
+        internal int DrawnOnTurn { get; set; }
+
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
+
+        /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
+        internal bool WasCast { get; set; }
+
+        /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
+        internal ZoneType? CastFrom { get; set; }
 
         /// <summary>What it looked like when it last left the battlefield, or null.</summary>
         internal Effects.CardSnapshot LastKnown { get; set; }
@@ -154,6 +185,13 @@ namespace Commander.Core.State
         public int Toughness => Effective.Toughness;
         public int Loyalty => GetCounters(CounterType.Loyalty);
         public int Defense => GetCounters(CounterType.Defense);
+        /// <summary>For "that shares a creature type with it".</summary>
+        internal bool SharesCreatureType(CardInstance other)
+        {
+            if (!Effective.HasAnyCreatureType || !other.Effective.HasAnyCreatureType) return false;
+            return Effective.IsEveryCreatureType || other.Effective.IsEveryCreatureType || Effective.Types.Where(Cards.Subtypes.IsCreatureType).Any(other.Effective.HasType);
+        }
+
         public bool IsCreature => Effective.HasType("Creature");
         public bool IsPlaneswalker => Effective.HasType("Planeswalker");
         public bool IsBattle => Effective.HasType("Battle");
@@ -261,7 +299,16 @@ namespace Commander.Core.State
             IsOnAdventure = false;
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
+            ClassLevel = 1;
+            IsHidden = false;
+            DrawnOnTurn = 0;
             CastingOption = null;
+            WasCast = false;
+            CastFrom = null;
+            SkipsNextUntap = false;
+            IsNewThisTurn = false;
+            RegenerationShields = 0;
+            IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
             CopiedFace = null;
             ChosenType = null;

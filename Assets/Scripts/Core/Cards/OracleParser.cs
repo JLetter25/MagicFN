@@ -23,11 +23,11 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
-            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle)\b", Options);
+            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class)\b", Options);
 
         // Words in front of an ability that mean nothing by themselves. Others, such as "Solved" and "Max speed",
         // are conditions, so they are left in and the line is not understood.
-        private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
+        private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Channel|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
             @"Fateful hour|Ferocious|Flurry|Formidable|Hellbent|Heroic|Inspired|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Radiance|Raid|Rally|Revolt|Spell mastery|" +
             @"Survival|Threshold|Undergrowth|Valiant|Vivid|Void) — |(?!Solved|To solve|Max speed|Boast|Exhaust|Channel)[A-Z][\w'\-]*(?: [\w'\-]+){0,4} — (?=(?:When|Whenever|At) ))", RegexOptions.CultureInvariant);
 
@@ -35,16 +35,24 @@ namespace Commander.Core.Cards
         private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
         private static readonly Regex ChapterLine = new Regex(@"^(?<numbers>[IV]+(?:, [IV]+)*) — (?<text>.+)$", RegexOptions.CultureInvariant);
         private static readonly Regex LoyaltyLine = new Regex(@"^(?<cost>\+\d+|-\d+|-X|0): (?<text>.+)$", RegexOptions.CultureInvariant);
-        private static readonly Regex ActivatedLine = new Regex(@"^(?<cost>[^:""]+): (?<text>.+)$", RegexOptions.CultureInvariant);
+        private static readonly Regex ActivatedLine = new Regex(@"^(?<cost>[^:""\n]+): (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         private readonly string _name;
         private readonly string _typeLine;
         private readonly bool _isSpell;
-        private readonly bool _hasX;
+        private bool _hasX;
+        private bool _choosesColor;
+
+        /// <summary>Whether the card chooses a creature type or card type as it enters, and not a color.</summary>
+        private bool ChoosesType => _behavior.ChoosesTypeFrom != null && !_choosesColor;
         private readonly CardBehavior _behavior = new CardBehavior();
         private readonly List<Mode> _spellModes = new List<Mode>();
         private Scope _scope = new Scope();
         private bool _isBelowLevelLine;
+
+        // What ParseModes found out about how many modes can be chosen, besides the numbers.
+        private Condition _moreModesIf;
+        private bool _onlyNewModes;
 
         private OracleParser(string name, string manaCost, string typeLine)
         {
@@ -68,11 +76,17 @@ namespace Commander.Core.Cards
 
             /// <summary>What "that creature" means: the same, but never the card itself after "put a counter on ~".</summary>
             public CardSet That;
+
+            /// <summary>What "the sacrificed creature" means, if something is sacrificed before.</summary>
+            public CardSet Sacrificed;
             public PlayerSet ThatPlayer;
 
             /// <summary>Who the last sentence was about, for "... and loses 2 life".</summary>
             public PlayerSet Subject = PlayerSet.You;
             public Amount ThatMuch;
+
+            /// <summary>Who has just discarded cards, for "then draws that many".</summary>
+            public PlayerSet DiscardedBy;
 
             /// <summary>For "where X is ...".</summary>
             public Amount X;
@@ -91,7 +105,38 @@ namespace Commander.Core.Cards
             /// <summary>True inside ParseSimple, the only place that takes notice of <see cref="Before"/>.</summary>
             public bool CanAsk;
 
-            public CardSet Mention(CardSet cards) => It = That = cards;
+            /// <summary>"Those creatures" after "for each creature you control".</summary>
+            public CardSet Those;
+
+            /// <summary>What "destroyed this way" and "it can't be regenerated" are about.</summary>
+            public DestroyPermanent Destroyed;
+
+            public CardSet Mention(CardSet cards)
+            {
+                Those = null;
+                ControllerOnStack = null;
+                return It = That = cards;
+            }
+
+            // What later sentences say more about, as in "You may choose new targets for the copy."
+            public AllowPlaying Permission;
+            public CastNow FreeCast;
+            public CopyOnStack Copied;
+
+            /// <summary>The ability triggers when a spell is cast, so "that spell" is on the stack.</summary>
+            public bool IsAboutCastSpell;
+
+            /// <summary>For "becomes a copy of ..., except it has this ability": gets the ability once it is complete.</summary>
+            public CopyChanges KeepsThisAbility;
+
+            /// <summary>What "the chosen cards" are, after "choose two target creature cards".</summary>
+            public CardSet Chosen;
+
+            /// <summary>"Its controller" after a target that may be an ability on the stack, which is not a card.</summary>
+            public PlayerSet ControllerOnStack;
+
+            /// <summary>A target that an opponent controls, for "that player".</summary>
+            public CardSet ControlledTarget;
 
             public Scope Copy()
             {
@@ -184,6 +229,7 @@ namespace Commander.Core.Cards
         {
             var line = Normalize(original);
             if (line.Length == 0) return; // Nothing but reminder text.
+            if (_typeLine.Contains("Class") && TryLevelLine(line, original)) return;
             _isBelowLevelLine |= LevelLine.IsMatch(line);
             if (_isBelowLevelLine)
             {
@@ -193,9 +239,10 @@ namespace Commander.Core.Cards
             if (TryKeywordLine(line, original)) return;
 
             _scope = new Scope();
+            var before = (_behavior.Triggers.Count, _behavior.Statics.Count, _behavior.Activated.Count);
             try
             {
-                (TryLine(line) ? _behavior.ImplementedLines : _behavior.UnimplementedLines).Add(original);
+                (TryLine(line) && TryLimitToLevel(before) ? _behavior.ImplementedLines : _behavior.UnimplementedLines).Add(original);
             }
             catch (Exception exception) when (!(exception is OutOfMemoryException))
             {
@@ -244,12 +291,21 @@ namespace Commander.Core.Cards
         {
             // A modal spell with more text around its modes would need both at once.
             if (_behavior.Spell != null) return false;
+            if (TryKickedInstead(line)) return true;
             var modes = ParseModes(line, out var minimum, out var maximum);
+            if (modes == null && _spellModes.Count > 0)
+            {
+                // "If you control three or more artifacts, exile that creature" is about the line before it.
+                _scope = new Scope();
+                modes = ParseModes(_spellModes[_spellModes.Count - 1].Text + " " + line, out minimum, out maximum);
+                if (modes == null || modes.Count > 1) return false;
+                _spellModes.RemoveAt(_spellModes.Count - 1);
+            }
             if (modes == null || (_scope.UsesX && !_hasX && _scope.X == null)) return false;
             if (modes.Count > 1)
             {
                 if (_spellModes.Count > 0) return false;
-                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum };
+                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum, MoreModesIf = _moreModesIf };
                 return true;
             }
             _spellModes.Add(modes[0]);
@@ -289,6 +345,8 @@ namespace Commander.Core.Cards
         private static readonly Regex OnlyYourTurn = new Regex(@" Activate only during your turn\.", Options);
         private static readonly Regex OnlyIf = new Regex(@" Activate only if (?<condition>[^.]+)\.", Options);
 
+        private static readonly Regex CostsLessToActivate = new Regex(@" This ability costs \{(?<n>\d+)\} less to activate for each (?<each>[^.]+)\.", Options);
+
         private bool TryActivated(string costText, string text, string line)
         {
             bool Take(Regex pattern, out Match match)
@@ -298,6 +356,7 @@ namespace Commander.Core.Cards
                 return match.Success;
             }
 
+            text = Regex.Replace(text, @" Activate only (?<first>(?:during|if) [^.]+) and only (?<second>once each turn|as a sorcery)\.", " Activate only ${first}. Activate only ${second}.", Options);
             var isSorcerySpeed = Take(OnlySorcery, out _);
             var isOnce = Take(OnlyOnce, out _);
             var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;
@@ -311,29 +370,38 @@ namespace Commander.Core.Cards
             if (cost == null) return false;
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
-            if (text.StartsWith("Add ", StringComparison.Ordinal) || AddOneColorEqual.IsMatch(text)) return !isOnce && TryManaAbility(cost, text, condition);
+            if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
+            if (StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text)) return !isOnce && !isSorcerySpeed && TryManaAbility(cost, costText, text, condition);
+
+            Amount less = null;
+            if (Take(CostsLessToActivate, out var cheaper) && (less = ParseCount(cheaper.Groups["each"].Value)?.Times(int.Parse(cheaper.Groups["n"].Value))) == null) return false;
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
-            _behavior.Activated.Add(new ActivatedAbility(line, cost, modes.ToArray())
+            var ability = new ActivatedAbility(line, cost, modes.ToArray())
             {
                 MinimumModes = minimum,
                 MaximumModes = maximum,
                 IsSorcerySpeed = isSorcerySpeed,
                 IsOncePerTurn = isOnce,
-                Condition = condition
-            });
+                Condition = condition,
+                CostsLess = less,
+                Zone = FindZoneOfEffect(text) ?? FindZone(cost, costText)
+            };
+            _behavior.Activated.Add(ability);
+            _scope.KeepsThisAbility?.Abilities.Activated.Add(ability);
             return true;
         }
 
         // ---------------------------------------------------------------- Modes
 
-        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|one or both|one or more|any number) —\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen this turn)? —|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
         {
             minimum = maximum = 1;
+            (_moreModesIf, _onlyNewModes) = (null, false);
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
@@ -342,6 +410,9 @@ namespace Commander.Core.Cards
                 return effect == null ? null : new List<Mode> { new Mode(text, effect, _scope.Targets.ToArray()) };
             }
 
+            Condition moreIf = null;
+            // It is asked while the spell is cast, so "as you cast this spell" is now.
+            if (choose.Groups["if"].Success && (moreIf = ParseCondition(choose.Groups["if"].Value.Replace(" as you cast ~", ""))) == null) return null;
             var modes = new List<Mode>();
             var start = _scope;
             var usesX = false;
@@ -359,10 +430,17 @@ namespace Commander.Core.Cards
             switch (choose.Groups["count"].Value.ToLowerInvariant())
             {
                 case "two": minimum = maximum = 2; break;
+                case "up to one": minimum = 0; break;
                 case "one or both": maximum = 2; break;
                 case "one or more": maximum = modes.Count; break;
                 case "any number": minimum = 0; maximum = modes.Count; break;
             }
+            if (moreIf != null)
+            {
+                if (maximum != 1) return null;
+                maximum = choose.Groups["more"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase) || choose.Groups["more"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase) ? modes.Count : 2;
+            }
+            (_moreModesIf, _onlyNewModes) = (moreIf, choose.Groups["new"].Success);
             return modes;
         }
     }

@@ -42,7 +42,7 @@ namespace Commander.Tests
         [TestCase("Instant", "Destroy target creature unless its controller sings a song.")]
         [TestCase("Instant", "Counter target spell or nonland permanent.")]
         [TestCase("Instant", "Target creature gets +2/+2 until the next full moon.")]
-        [TestCase("Instant", "Draw two cards at the beginning of the next end step.")]
+        [TestCase("Instant", "Draw two cards at the beginning of the next full moon.")]
         [TestCase("Sorcery", "Sacrifice a creature. You gain life equal to that creature's shoe size.")]
         [TestCase("Creature — Elf", "When this creature enters on a Tuesday, draw a card.")]
         [TestCase("Creature — Elf", "Whenever you sneeze, draw a card.")]

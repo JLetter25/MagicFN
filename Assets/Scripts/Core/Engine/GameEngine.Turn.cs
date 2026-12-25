@@ -12,6 +12,21 @@ namespace Commander.Core.Engine
     {
         // ---------------------------------------------------------------- Opening hands
 
+        /// <summary>"If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
+        private IEnumerable<ChoiceRequest> BeginInPlay(IReadOnlyList<PlayerState> order)
+        {
+            foreach (var player in order)
+            {
+                foreach (var card in player.Hand.Where(c => c.Face.Behavior.MayBeginInPlay).ToList())
+                {
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"Begin the game with {card.Name} on the battlefield?", card.InstanceId, "Yes", "Keep it in hand");
+                    yield return ask;
+                    if (!ask.IsYes) continue;
+                    foreach (var request in EnterBattlefield(card, player.PlayerId, false, 0, text: $"{player.Name} begins the game with {card.Name} on the battlefield.")) yield return request;
+                }
+            }
+        }
+
         /// <summary>
         /// Players decide in turn order, then everyone who mulligans draws a new hand, and so on until all have
         /// kept. A kept hand gives up one card per mulligan that was not free (the London mulligan).
@@ -42,6 +57,12 @@ namespace Commander.Core.Engine
             var mulliganing = order.Where(p => !p.HasKeptHand).ToList();
             if (mulliganing.Count == 0)
             {
+                if (!State.HasOfferedOpeningCards)
+                {
+                    State.HasOfferedOpeningCards = true;
+                    StartProcess(order[0], BeginInPlay(order));
+                    return;
+                }
                 BeginTurn(order[0]);
                 return;
             }
@@ -62,11 +83,15 @@ namespace Commander.Core.Engine
         {
             _guard.Reset(nameof(GameLimits.TriggersPerTurn));
             State.TurnNumber++;
+            player.TurnsTaken++;
             State.ActivePlayerId = player.PlayerId;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
             foreach (var card in State.Battlefield) card.ForgetUses();
-            EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == player.PlayerId);
+            ForgetTurn();
+            State.ExtraPhases.Clear();
+            State.StepAfterExtraPhases = null;
+            EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
         }
 
@@ -96,6 +121,7 @@ namespace Commander.Core.Engine
         private void EnterStep(TurnStep step, string text = null)
         {
             State.Step = step;
+            if (step == TurnStep.BeginningOfCombat) State.CombatsThisTurn++;
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;
             State.NextPriorityPlayerId = State.ActivePlayerId;
@@ -106,7 +132,7 @@ namespace Commander.Core.Engine
 
         private void AdvanceStep()
         {
-            foreach (var player in State.Players) player.ManaPool.Clear();
+            foreach (var player in State.Players) player.ManaPool.EndStep(isEndOfTurn: State.Step == TurnStep.Cleanup);
 
             switch (State.Step)
             {
@@ -118,7 +144,11 @@ namespace Commander.Core.Engine
                     break;
                 case TurnStep.EndOfCombat:
                     State.Combat = null;
-                    EnterStep(TurnStep.PostcombatMain);
+                    EnterNextPhase(TurnStep.PostcombatMain);
+                    break;
+                case TurnStep.PrecombatMain:
+                case TurnStep.PostcombatMain:
+                    EnterNextPhase(State.Step + 1);
                     break;
                 case TurnStep.Cleanup when State.CleanupNeedsPriority:
                     EnterStep(TurnStep.Cleanup); // Something happened during cleanup, so there is another one.
@@ -132,6 +162,22 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>Extra phases come before the one that would normally be next, and then the turn goes on there.</summary>
+        private void EnterNextPhase(TurnStep normal)
+        {
+            if (State.ExtraPhases.Count > 0)
+            {
+                State.StepAfterExtraPhases = State.StepAfterExtraPhases ?? normal;
+                var next = State.ExtraPhases[0];
+                State.ExtraPhases.RemoveAt(0);
+                EnterStep(next);
+                return;
+            }
+            var step = State.StepAfterExtraPhases ?? normal;
+            State.StepAfterExtraPhases = null;
+            EnterStep(step);
+        }
+
         /// <summary>
         /// Does what the current step begins with. If that needs a decision, it asks and is called again after
         /// the answer. If the active player has left the game, the turn goes on without them.
@@ -142,17 +188,24 @@ namespace Commander.Core.Engine
             switch (State.Step)
             {
                 case TurnStep.Untap:
+                    PhaseIn(active);
                     foreach (var card in active.Battlefield.ToList())
                     {
+                        card.IsNewThisTurn = card.SummoningSickness;
                         card.SummoningSickness = false;
-                        if (!card.HasKeyword(Keyword.DoesNotUntap)) SetTapped(card, false);
+                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap) SetTapped(card, false);
+                        card.SkipsNextUntap = false;
+                    }
+                    foreach (var rule in State.FindRules(RuleType.UntapsInOtherTurns).Where(r => r.ControllerId != active.PlayerId))
+                    {
+                        foreach (var card in State.Battlefield.Where(c => c.IsTapped && rule.Fits(rule.Ability.Rule.Cards, c)).ToList()) SetTapped(card, false);
                     }
                     break;
 
                 case TurnStep.Draw:
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
-                    if (!active.HasLost && !isSkipped) DrawCards(active, 1);
+                    if (!active.HasLost && !isSkipped && !State.FindRules(RuleType.SkipsDrawStep, active).Any()) DrawCards(active, 1);
                     break;
 
                 case TurnStep.PrecombatMain:
@@ -199,12 +252,17 @@ namespace Commander.Core.Engine
                     {
                         card.DamageMarked = 0;
                         card.HasDeathtouchDamage = false;
+                        card.RegenerationShields = 0;
                     }
-                    EndEffects(e => e.Duration == Duration.EndOfTurn);
+                    EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
+                        (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
+                    EndTemporaryCopies();
+                    State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
                     break;
             }
             State.HasTakenTurnBasedActions = true;
             if (FindStepTrigger(State.Step) is TriggerType trigger) Trigger(new TriggerEvent(trigger) { PlayerId = State.ActivePlayerId });
+            if (State.Step.IsMainPhase()) Trigger(new TriggerEvent(TriggerType.MainPhase) { PlayerId = State.ActivePlayerId });
         }
 
         private static TriggerType? FindStepTrigger(TurnStep step)
@@ -215,6 +273,8 @@ namespace Commander.Core.Engine
                 case TurnStep.Draw: return TriggerType.DrawStep;
                 case TurnStep.PrecombatMain: return TriggerType.PrecombatMain;
                 case TurnStep.BeginningOfCombat: return TriggerType.BeginningOfCombat;
+                case TurnStep.EndOfCombat: return TriggerType.EndOfCombat;
+                case TurnStep.PostcombatMain: return TriggerType.PostcombatMain;
                 case TurnStep.EndStep: return TriggerType.EndStep;
                 default: return null;
             }

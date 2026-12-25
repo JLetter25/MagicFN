@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>"Your opponents can't cast spells this turn.": changes the rules of the game for a while.</summary>
+    internal sealed class ChangeRules : SimpleEffect
+    {
+        private readonly IReadOnlyList<StaticAbility> _abilities;
+        private readonly Duration _duration;
+
+        public ChangeRules(IReadOnlyList<StaticAbility> abilities, Duration duration)
+        {
+            _abilities = abilities;
+            _duration = duration;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var ability in _abilities) context.Game.AddRule(context.Source, context.ControllerId, ability, _duration);
+        }
+    }
+
+    /// <summary>"Prevent all combat damage that would be dealt to and dealt by that creature this turn."</summary>
+    internal sealed class PreventDamage : SimpleEffect
+    {
+        private readonly CardSet _cards;
+
+        public PreventDamage(CardSet cards)
+        {
+            _cards = cards;
+        }
+
+        public bool OnlyCombat { get; set; }
+
+        /// <summary>Damage that the cards would deal.</summary>
+        public bool DealtBy { get; set; }
+
+        /// <summary>Damage that would be dealt to them.</summary>
+        public bool DealtTo { get; set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            var those = _cards.Find(context).ToDictionary(c => c.InstanceId, c => c.ZoneChangeCount);
+            if (those.Count == 0) return;
+            var filter = new CardFilter(_cards.Text) { Where = (card, _) => those.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount };
+            void Add(RuleChange rule) => context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility("Prevent damage") { Rule = rule }, Duration.EndOfTurn);
+            if (DealtBy) Add(new RuleChange(RuleType.Damage) { Prevents = true, OnlyCombat = OnlyCombat, Cards = filter });
+            if (DealtTo) Add(new RuleChange(RuleType.Damage) { Prevents = true, OnlyCombat = OnlyCombat, HarmedCards = filter });
+        }
+    }
+
+    /// <summary>"You may play that card this turn."</summary>
+    internal sealed class AllowPlaying : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly Duration _duration;
+
+        public AllowPlaying(CardSet cards, Duration duration)
+        {
+            _cards = cards;
+            _duration = duration;
+        }
+
+        /// <summary>Who may play them. Usually the controller of the effect.</summary>
+        public PlayerSet Who { get; set; } = PlayerSet.You;
+
+        /// <summary>For "cast": lands stay where they are.</summary>
+        public bool OnlySpells { get; set; }
+
+        /// <summary>For warp: not in the turn in which it is given.</summary>
+        public bool IsForLaterTurns { get; set; }
+
+        // Sentences after the permission can add these.
+        public bool SpendsAnyMana { get; set; }
+        public bool ExilesAfterwards { get; set; }
+        public bool IsFree { get; set; }
+
+        /// <summary>Which spells can be cast, or null for all.</summary>
+        public CardFilter Spells { get; set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in Who.Find(context))
+            {
+                foreach (var card in _cards.Find(context).Where(c => Spells?.Matches(c, context) != false))
+                {
+                    context.Game.AllowPlaying(new PlayPermission
+                    {
+                        PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
+                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree,
+                        FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
+                    });
+                }
+            }
+        }
+    }
+
+    /// <summary>"You may cast a spell from your hand without paying its mana cost.": it is cast in the middle of the effect.</summary>
+    internal sealed class CastNow : Effect
+    {
+        private readonly CardSet _cards;
+        private readonly CardFilter _spells;
+
+        /// <param name="cards">The cards to choose from.</param>
+        /// <param name="spells">What the spell has to be, or null for any.</param>
+        public CastNow(CardSet cards, CardFilter spells = null)
+        {
+            _cards = cards;
+            _spells = spells;
+        }
+
+        public PlayerSet Who { get; set; } = PlayerSet.You;
+
+        /// <summary>For "any number of spells".</summary>
+        public bool IsAnyNumber { get; set; }
+
+        /// <summary>False for "you may cast it" without a word about its cost.</summary>
+        public bool IsFree { get; set; } = true;
+        public bool ExilesAfterwards { get; set; }
+
+        /// <summary>For "you may play it", which can also be a land.</summary>
+        internal bool IncludesLands { get; set; }
+
+        /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
+        public Amount MaximumManaValue { get; set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var maximum = MaximumManaValue?.Evaluate(context);
+            var cards = _cards.Find(context).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
+            foreach (var player in Who.Find(context))
+            {
+                PlayPermission Permit(CardInstance card) => new PlayPermission
+                {
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards
+                };
+                foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
+                {
+                    var play = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: play {land.Name}?", land.InstanceId, "Play " + land.Name, "Don't play it");
+                    yield return play;
+                    if (!play.IsYes) continue;
+                    foreach (var request in context.Game.PlayLand(player.PlayerId, land.InstanceId)) yield return request;
+                    yield break;
+                }
+                while (true)
+                {
+                    var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count && !(c.Card.ManaValue > maximum)).Select(c => c.Card)
+                        .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), _spells)).ToList();
+                    if (options.Count == 0) break;
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: cast a spell{(IsFree ? " without paying its mana cost" : "")}?", options, "Cast {0}", "Cast nothing");
+                    yield return ask;
+                    if (ask.CardId == null) break;
+                    var card = context.State.GetCard(ask.CardId.Value);
+                    var outcome = new Outcome();
+                    foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, Permit(card), _spells, outcome)) yield return request;
+                    if (outcome.IsSuccess) context.LastAmount = 1;
+                    if (outcome.IsSuccess && !IsAnyNumber) break;
+                    // Somebody who takes a spell back can still choose another one, but is not asked about the same one for ever.
+                    if (!outcome.IsSuccess) cards.RemoveAll(c => c.Card == card);
+                }
+            }
+        }
+    }
+
+    /// <summary>"Exile the top three cards of your library." The cards are the ones that "them" means afterwards.</summary>
+    internal sealed class ExileTop : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        private readonly Amount _count;
+
+        /// <summary>For "face down": nobody is told which cards they are.</summary>
+        internal bool IsHidden { get; set; }
+
+        public ExileTop(PlayerSet who, Amount count)
+        {
+            _who = who;
+            _count = count;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            var count = Math.Max(0, _count.Evaluate(context));
+            var cards = _who.Find(context).SelectMany(p => p.Library.Take(count)).Select(c => c.InstanceId).ToList();
+            context.Selected.Clear();
+            if (cards.Count == 0) return;
+            var names = IsHidden ? $"{cards.Count} face-down {(cards.Count == 1 ? "card" : "cards")}" : string.Join(", ", cards.Select(id => context.State.GetCard(id).Name));
+            context.Game.Write($"{names} {(cards.Count == 1 ? "is" : "are")} exiled.");
+            if (IsHidden) context.Game.ExileFaceDown(cards);
+            else context.Game.MoveCards(cards, ZoneType.Exile);
+            context.Selected.AddRange(cards);
+        }
+    }
+
+    /// <summary>"After this phase, there is an additional combat phase."</summary>
+    internal sealed class AddPhases : SimpleEffect
+    {
+        private readonly TurnStep[] _phases;
+        public AddPhases(params TurnStep[] phases) => _phases = phases;
+
+        protected override void Apply(EffectContext context) => context.Game.AddExtraPhases(_phases);
+    }
+
+    /// <summary>"It doesn't untap during its controller's next untap step."</summary>
+    internal sealed class SkipUntap : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public SkipUntap(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context)) context.Game.SkipNextUntap(card.InstanceId);
+        }
+    }
+
+    /// <summary>"You have no maximum hand size for the rest of the game."</summary>
+    internal sealed class RemoveMaximumHandSize : SimpleEffect
+    {
+        protected override void Apply(EffectContext context) => context.Game.RemoveMaximumHandSize(context.ControllerId);
+    }
+
+    /// <summary>"You get an emblem with ..."</summary>
+    internal sealed class CreateEmblem : SimpleEffect
+    {
+        private readonly CardDefinition _emblem;
+        public CreateEmblem(CardDefinition emblem) => _emblem = emblem;
+
+        protected override void Apply(EffectContext context) => context.Game.CreateEmblem(context.ControllerId, _emblem);
+    }
+
+    /// <summary>"Copy target instant or sorcery spell. You may choose new targets for the copy."</summary>
+    internal sealed class CopyOnStack : Effect
+    {
+        private readonly Func<EffectContext, StackItem> _find;
+        private readonly Amount _count;
+
+        public CopyOnStack(Func<EffectContext, StackItem> find, Amount count = null)
+        {
+            _find = find;
+            _count = count ?? 1;
+        }
+
+        /// <summary>Set by the sentence "You may choose new targets for the copy."</summary>
+        public bool MayChooseTargets { get; set; }
+        public CopyChanges Changes { get; set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var original = _find(context);
+            if (original == null) yield break;
+            var count = _count.Evaluate(context);
+            for (var i = 0; i < count; i++)
+            {
+                foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets, Changes)) yield return request;
+            }
+        }
+    }
+
+    /// <summary>"You may choose new targets for target spell." and "Change the target of target spell with a single target."</summary>
+    internal sealed class Retarget : Effect
+    {
+        private readonly int _target;
+        public Retarget(int target) => _target = target;
+
+        /// <summary>For "change the target of that spell to ~". It only works when that is a legal target.</summary>
+        public CardSet To { get; set; }
+
+        /// <summary>For "change the target": it only stays when there is no other legal one.</summary>
+        public bool MustChange { get; set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var item = StackTargets.Find(context, _target);
+            if (item == null) yield break;
+            if (To == null)
+            {
+                foreach (var request in context.Game.ChooseNewTargets(item, context.ControllerId, MustChange)) yield return request;
+                yield break;
+            }
+            foreach (var card in To.Find(context).Take(1)) context.Game.ChangeTarget(item, GameTarget.Card(card.InstanceId));
+        }
+    }
+
+    /// <summary>"Counter target activated or triggered ability."</summary>
+    internal sealed class CounterOnStack : SimpleEffect
+    {
+        private readonly int _target;
+        public CounterOnStack(int target) => _target = target;
+
+        protected override void Apply(EffectContext context)
+        {
+            if (!(StackTargets.Find(context, _target) is StackItem item)) return;
+            context.TargetControllers[_target] = item.ControllerId;
+            context.Game.CounterStackItem(item.Id);
+        }
+    }
+
+    /// <summary>Finds spells and abilities on the stack.</summary>
+    internal static class StackTargets
+    {
+        /// <summary>The spell or ability that is the target with this number, or null.</summary>
+        public static StackItem Find(EffectContext context, int target)
+        {
+            if (target >= context.Targets.Count) return null;
+            var chosen = context.Targets[target];
+            return context.State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Ability ? i.Id == chosen.AbilityId : i.SourceCardId == chosen.CardId);
+        }
+
+        /// <summary>The spell that has just been cast, for "copy that spell". It can still be copied after it has left the stack.</summary>
+        public static StackItem OfTrigger(EffectContext context) => context.Trigger?.Item;
+
+        public static bool HasSingleTarget(StackItem item) => item.Targets.Count(t => !t.IsNone) == 1;
+    }
+}

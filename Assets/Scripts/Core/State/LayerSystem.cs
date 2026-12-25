@@ -56,9 +56,10 @@ namespace Commander.Core.State
             foreach (var card in permanents) AddGrantedKeywords(card);
             Apply(Layer.Types, effects, c => c.ChangesTypes, (card, change, context) => card.ChangeTypes(change, context?.Source.ChosenType));
             Apply(Layer.Colors, effects, c => c.SetColors != null, (card, change, _) => card.SetColors(change.SetColors));
-            Apply(Layer.Abilities, effects, c => c.RemovesAbilities || c.Keywords.Count > 0 || c.Abilities != null, (card, change, _) =>
+            Apply(Layer.Abilities, effects, c => c.RemovesAbilities || c.Keywords.Count > 0 || c.RemoveKeywords.Count > 0 || c.Abilities != null, (card, change, _) =>
             {
                 if (change.RemovesAbilities) card.RemoveAbilities();
+                foreach (var keyword in change.RemoveKeywords) card.RemoveKeyword(keyword, change.RemovesForGood);
                 foreach (var keyword in change.Keywords) card.AddKeyword(keyword);
                 if (change.Abilities != null) card.AddAbilities(change.Abilities);
             });
@@ -73,6 +74,7 @@ namespace Commander.Core.State
             });
             foreach (var card in permanents)
             {
+                card.Effective.BasePower = card.Effective.Power;
                 var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
                 card.Effective.Power += bonus;
                 card.Effective.Toughness += bonus;
@@ -87,11 +89,12 @@ namespace Commander.Core.State
         private static List<Applied> FindEffects(GameState state, List<CardInstance> permanents)
         {
             var effects = new List<Applied>();
-            foreach (var source in permanents)
+            var elsewhere = state.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c.Face.Behavior.Statics.Any(s => s.WorksInGraveyard)).ToList();
+            foreach (var source in permanents.Concat(elsewhere).Concat(state.Emblems))
             {
-                foreach (var ability in source.Effective.Statics)
+                foreach (var ability in source.Zone == ZoneType.Battlefield ? source.Effective.Statics : source.Face.Behavior.Statics)
                 {
-                    if (ability.Change == null) continue;
+                    if (ability.Change == null || ability.WorksInGraveyard != (source.Zone == ZoneType.Graveyard)) continue;
                     var context = new EffectContext(state, source, source.ControllerId);
                     effects.Add(new Applied
                     {
@@ -145,10 +148,14 @@ namespace Commander.Core.State
                 if (effect.Affected == null)
                 {
                     // An ability that has been removed no longer starts to apply, but one that already did goes on.
-                    if (layer >= Layer.Abilities && effect.Source?.Effective.HasLostAbilities == true) continue;
+                    if (layer >= Layer.Abilities && effect.Source?.Zone == ZoneType.Battlefield && effect.Source.Effective.HasLostAbilities) continue;
                     effect.Affected = effect.FindAffected().ToList();
                 }
-                foreach (var card in effect.Affected) change(card.Effective, effect.Change, effect.Context);
+                foreach (var card in effect.Affected)
+                {
+                    if (effect.Context != null) effect.Context.Affected = card;
+                    change(card.Effective, effect.Change, effect.Context);
+                }
             }
         }
 

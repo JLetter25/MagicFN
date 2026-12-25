@@ -91,6 +91,7 @@ namespace Commander.Core.Effects
                     var payment = new Outcome();
                     foreach (var request in context.Game.Pay(player.PlayerId, Cost, question, context.Source, payment)) yield return request;
                     if (!payment.IsSuccess) continue;
+                    context.Pay(payment.PaidCards);
                 }
                 else
                 {
@@ -108,22 +109,28 @@ namespace Commander.Core.Effects
     public sealed class UnlessPays : Effect
     {
         private readonly PlayerSet _who;
-        private readonly Cost _cost;
+        private readonly Func<EffectContext, Cost> _findCost;
         private readonly Effect _otherwise;
 
-        public UnlessPays(PlayerSet who, Cost cost, Effect otherwise)
+        public UnlessPays(PlayerSet who, Cost cost, Effect otherwise) : this(who, _ => cost, otherwise) { }
+
+        /// <param name="who">Who can pay.</param>
+        /// <param name="findCost">For a cost that is only known when it is paid, such as {X}.</param>
+        /// <param name="otherwise">What happens when they do not.</param>
+        public UnlessPays(PlayerSet who, Func<EffectContext, Cost> findCost, Effect otherwise)
         {
             _who = who;
-            _cost = cost;
+            _findCost = findCost;
             _otherwise = otherwise;
         }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var payment = new Outcome();
+            var cost = _findCost(context);
             foreach (var player in _who.Find(context))
             {
-                foreach (var request in context.Game.Pay(player.PlayerId, _cost, $"Pay {_cost.Text}?", context.Source, payment)) yield return request;
+                foreach (var request in context.Game.Pay(player.PlayerId, cost, $"Pay {cost.Text}?", context.Source, payment)) yield return request;
             }
             if (payment.IsSuccess) yield break;
             foreach (var request in _otherwise.Run(context)) yield return request;
@@ -161,6 +168,9 @@ namespace Commander.Core.Effects
     public sealed class Outcome
     {
         public bool IsSuccess { get; set; }
+
+        /// <summary>For a payment: what was sacrificed, discarded and so on, as it was before that.</summary>
+        internal IReadOnlyList<(Cards.CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(Cards.CostKind, CardSnapshot)>();
     }
 
     /// <summary>

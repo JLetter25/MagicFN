@@ -40,17 +40,19 @@ namespace Commander.Core.State
         private CardCharacteristics(CardCharacteristics original, CopyChanges changes)
         {
             Name = original.Name;
-            ManaCost = original.ManaCost;
+            ManaCost = changes.HasNoManaCost ? null : original.ManaCost;
             OracleText = original.OracleText;
-            Colors = original.Colors;
-            Power = original.Power;
-            Toughness = original.Toughness;
+            Colors = changes.Colors ?? original.Colors;
+            Power = changes.Power ?? original.Power;
+            Toughness = changes.Toughness ?? original.Toughness;
             Loyalty = original.Loyalty;
             Defense = original.Defense;
-            HasVariableToughness = original.HasVariableToughness;
+            HasVariableToughness = original.HasVariableToughness && changes.Toughness == null;
             _types = original._types.Where(t => !changes.IsNotLegendary || t != "Legendary").Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
+            if (changes.Power != null) Behavior.Power = null;
+            if (changes.Toughness != null) Behavior.Toughness = null;
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 

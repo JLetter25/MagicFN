@@ -25,13 +25,30 @@ namespace Commander.Core.Engine
             {
                 if (!card.HasKeyword(Keyword.Vigilance)) SetTapped(card, true);
             }
+            // The attackers are tapped before the cost is paid, so they cannot be tapped for it.
+            var tax = ActionRules.GetAttackTax(State, action.Attacks);
+            if (tax > 0) StartProcess(player, PayToAttack(player, action, tax, attackers));
+            else AnnounceAttack(player, action, attackers);
+        }
+
+        private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, int tax, List<AttackingCreature> attackers)
+        {
+            var payment = ActionRules.CreateAttackPayment(State, action, tax);
+            foreach (var request in TapForCost(player, payment)) yield return request;
+            player.ManaPool.Spend(payment.FindPayment());
+            WriteLog($"{player.Name} pays {{{tax}}} to attack.");
+            AnnounceAttack(player, action, attackers);
+        }
+
+        private void AnnounceAttack(PlayerState player, DeclareAttackers action, List<AttackingCreature> attackers)
+        {
             Raise(new AttackersDeclared(player.PlayerId, action.Attacks), $"{player.Name}: {action.Describe(State)}.");
 
             // Once for "whenever you attack", and once for each creature.
             Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId });
             foreach (var attack in attackers)
             {
-                Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId });
+                Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = attackers });
             }
         }
 

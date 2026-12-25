@@ -40,7 +40,7 @@ namespace Commander.Core.Engine
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
         void Discard(int playerId, IReadOnlyList<int> cardIds);
-        void AddMana(int playerId, params ManaType[] mana);
+        void AddMana(int playerId, ManaType[] mana, bool isKept = false);
 
         /// <summary>A negative amount removes counters.</summary>
         void AddCounters(int cardId, string counterType, int amount);
@@ -61,7 +61,7 @@ namespace Commander.Core.Engine
         /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 
-        void Destroy(IReadOnlyList<int> cardIds);
+        void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
         void Sacrifice(IReadOnlyList<int> cardIds);
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);
@@ -85,6 +85,81 @@ namespace Commander.Core.Engine
         void Attach(int cardId, int toCardId);
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
+
+        /// <summary>Changes the rules of the game for a while, as in "Your opponents can't cast spells this turn."</summary>
+        void AddRule(CardInstance source, int controllerId, StaticAbility ability, Duration duration);
+
+        /// <summary>For "you may play that card this turn".</summary>
+        void AllowPlaying(PlayPermission permission);
+
+        /// <summary>Puts phases after the current one.</summary>
+        void AddExtraPhases(params TurnStep[] phases);
+
+        /// <summary>The permanent stays tapped in its controller's next untap step.</summary>
+        void SkipNextUntap(int cardId);
+
+        /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
+        void RemoveMaximumHandSize(int playerId);
+        void CreateEmblem(int playerId, CardDefinition emblem);
+
+        /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
+        /// <param name="playerId">Who would cast it.</param>
+        /// <param name="cardId">The card, in any zone.</param>
+        /// <param name="permission">How it can be cast, for example without paying its mana cost.</param>
+        /// <param name="spells">What the spell has to be, or null for any.</param>
+        bool CanCast(int playerId, int cardId, PlayPermission permission, CardFilter spells);
+
+        /// <summary>Casts a card in the middle of an effect. The player can still decide against it.</summary>
+        IEnumerable<ChoiceRequest> Cast(int playerId, int cardId, PlayPermission permission, CardFilter spells, Outcome outcome);
+
+        /// <summary>Whether a player could play a card as a land in the middle of an effect. That is only allowed in their own turn.</summary>
+        bool CanPlayLand(int playerId, int cardId);
+
+        /// <summary>Plays a land in the middle of an effect, which counts as the land for the turn.</summary>
+        IEnumerable<ChoiceRequest> PlayLand(int playerId, int cardId);
+        void RemoveFromCombat(int cardId);
+
+        /// <summary>Exiles cards face down.</summary>
+        void ExileFaceDown(IReadOnlyList<int> cardIds);
+
+        /// <summary>For "Level 2" on a Class.</summary>
+        void SetClassLevel(int cardId, int level);
+
+        /// <summary>Puts a copy of a spell or ability on the stack.</summary>
+        /// <param name="original">What to copy.</param>
+        /// <param name="controllerId">Who gets the copy.</param>
+        /// <param name="mayChooseTargets">For "You may choose new targets for the copy."</param>
+        /// <param name="changes">What is different about the copy, or null.</param>
+        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null);
+
+        /// <summary>For "You may choose new targets for target spell."</summary>
+        IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false);
+
+        /// <summary>Gives a spell or ability with a single target another one, if that is legal.</summary>
+        void ChangeTarget(StackItem item, GameTarget target);
+
+        /// <summary>Sets up an ability that triggers later.</summary>
+        void AddDelayedTrigger(DelayedTrigger trigger);
+
+        /// <summary>Puts a creature into the current combat as an attacker, which does not count as declaring it.</summary>
+        /// <summary>For "when you do": puts an ability on the stack the next time that somebody would get priority.</summary>
+        void AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened);
+
+        /// <summary>Permanents and what is attached to them stop existing until their controller's next untap step.</summary>
+        void PhaseOut(IReadOnlyList<int> cardIds);
+
+        /// <summary>Makes a permanent a copy, without it leaving the battlefield.</summary>
+        void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn);
+
+        /// <summary>Counters a spell and exiles it instead of putting it into a graveyard.</summary>
+        void CounterAndExile(int cardId);
+
+        /// <summary>For "whenever an opponent searches their library".</summary>
+        void ReportSearch(int playerId);
+
+        void PutIntoAttack(int cardId, GameTarget target);
+        void LoseGame(int playerId, string reason);
+        void WinGame(int playerId, string reason);
         void Shuffle(int playerId);
         void Transform(int cardId);
 

@@ -20,6 +20,12 @@ namespace Commander.Core.Effects
         private readonly ZoneType _zone;
         private readonly Amount _count;
 
+        /// <summary>For "up to three" and "any number of".</summary>
+        public bool IsUpTo { get; internal set; }
+
+        /// <summary>For "from among them": only cards that an effect before this one has found.</summary>
+        internal bool IsFromSelected { get; set; }
+
         public ChooseCards(PlayerSet who, CardFilter filter, ZoneType zone, Amount count)
         {
             _who = who;
@@ -30,15 +36,18 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            var among = IsFromSelected ? context.Selected.ToList() : null;
             context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
                 for (var i = _count.Evaluate(context); i > 0; i--)
                 {
-                    var options = _filter.FindIn(_zone, context).Where(c => !context.Selected.Contains(c.InstanceId)).ToList();
+                    var options = _filter.FindIn(_zone, context).Where(c => !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
+                        .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {_filter.Text}.", options, "Choose {0}");
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {_filter.Text}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
+                    if (ask.CardId == null) break;
                     context.Selected.Add(ask.CardId.Value);
                 }
             }
@@ -49,7 +58,22 @@ namespace Commander.Core.Effects
     {
         private readonly CardSet _cards;
         public DestroyPermanent(CardSet cards) => _cards = cards;
-        protected override void Apply(EffectContext context) => context.Game.Destroy(_cards.Find(context).Select(c => c.InstanceId).ToList());
+
+        /// <summary>For "it can't be regenerated" in the next sentence.</summary>
+        public bool CannotRegenerate { get; internal set; }
+
+        /// <summary>Whether later effects find what was really destroyed as <see cref="CardSet.Selected"/>, and how many as "that many".</summary>
+        public bool SelectsCards { get; internal set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            var cards = _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
+            context.Game.Destroy(cards.Select(c => c.Card.InstanceId).ToList(), !CannotRegenerate);
+            if (!SelectsCards) return;
+            context.Selected.Clear();
+            context.Selected.AddRange(cards.Where(c => c.Card.ZoneChangeCount != c.Count).Select(c => c.Card.InstanceId));
+            context.LastAmount = context.Selected.Count;
+        }
     }
 
     public sealed class ExilePermanent : SimpleEffect
@@ -104,6 +128,9 @@ namespace Commander.Core.Effects
         /// <summary>Otherwise cards enter under their owner's control.</summary>
         public bool UnderYourControl { get; internal set; }
 
+        /// <summary>Whether later effects find the permanents as <see cref="CardSet.Selected"/>. They are new objects.</summary>
+        public bool SelectsCards { get; internal set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var cards = _cards.Find(context);
@@ -114,6 +141,9 @@ namespace Commander.Core.Effects
             }
             foreach (var request in context.Game.PutOntoBattlefieldTogether(cards.Select(c => c.InstanceId).ToList(),
                          card => UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped)) yield return request;
+            if (!SelectsCards) yield break;
+            context.Selected.Clear();
+            context.Selected.AddRange(cards.Where(c => c.Zone == ZoneType.Battlefield).Select(c => c.InstanceId));
         }
     }
 
@@ -123,11 +153,15 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public ShuffleIntoLibrary(CardSet cards) => _cards = cards;
 
+        /// <summary>Who shuffles even if there is nothing to put into the library.</summary>
+        internal PlayerSet AlsoShuffles { get; set; }
+
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context);
             context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Library);
-            foreach (var owner in cards.Select(c => c.OwnerId).Distinct()) context.Game.Shuffle(owner);
+            var others = AlsoShuffles?.Find(context).Select(p => p.PlayerId) ?? Enumerable.Empty<int>();
+            foreach (var owner in cards.Select(c => c.OwnerId).Concat(others).Distinct().ToList()) context.Game.Shuffle(owner);
         }
     }
 
@@ -136,9 +170,17 @@ namespace Commander.Core.Effects
         private readonly CardSet _spells;
         public CounterSpell(CardSet spells) => _spells = spells;
 
+        /// <summary>"If that spell is countered this way, exile it instead."</summary>
+        internal bool Exiles { get; set; }
+
         protected override void Apply(EffectContext context)
         {
-            foreach (var spell in _spells.Find(context)) context.Game.CounterSpell(spell.InstanceId);
+            foreach (var spell in _spells.Find(context).ToList())
+            {
+                // One that cannot be countered stays where it is.
+                if (!Exiles) context.Game.CounterSpell(spell.InstanceId);
+                else context.Game.CounterAndExile(spell.InstanceId);
+            }
         }
     }
 
@@ -153,25 +195,38 @@ namespace Commander.Core.Effects
 
     public sealed class CreateToken : SimpleEffect
     {
-        private readonly CardDefinition _token;
+        private readonly Func<EffectContext, CardDefinition> _token;
         private readonly Amount _count;
         private readonly PlayerSet _who;
 
         public CreateToken(CardDefinition token, Amount count, PlayerSet who = null)
         {
-            _token = token;
+            _token = _ => token;
             _count = count;
             _who = who ?? PlayerSet.You;
         }
+
+        /// <summary>For tokens whose size is only known when they are created.</summary>
+        internal CreateToken(Func<EffectContext, CardDefinition> token, Amount count, PlayerSet who)
+        {
+            _token = token;
+            _count = count;
+            _who = who;
+        }
+
+        /// <summary>For the second kind of token in "create a Food token and a Treasure token".</summary>
+        internal bool IsInAddition { get; set; }
 
         public bool IsTapped { get; internal set; }
 
         protected override void Apply(EffectContext context)
         {
-            context.Selected.Clear();
+            if (!IsInAddition) context.Selected.Clear();
+            var token = _token(context);
             foreach (var player in _who.Find(context))
             {
-                context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, _token, _count.Evaluate(context), IsTapped));
+                context.CurrentPlayerId = player.PlayerId;
+                context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, token, Math.Max(0, _count.Evaluate(context)), IsTapped));
             }
         }
     }
@@ -338,8 +393,11 @@ namespace Commander.Core.Effects
             _create = create;
         }
 
+        /// <summary>For "until your next turn", and for changes that never end, such as "it gains haste".</summary>
+        public Duration Duration { get; internal set; }
+
         protected override void Apply(EffectContext context) =>
-            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration.EndOfTurn, context.ControllerId));
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration, context.ControllerId));
     }
 
     public sealed class GainControl : SimpleEffect
@@ -404,6 +462,7 @@ namespace Commander.Core.Effects
                 }
             }
             context.LastAmount = chosen.Count;
+            context.Pay(chosen.Select(id => (Cards.CostKind.Sacrifice, new CardSnapshot(context.State.GetCard(id)))).ToList());
             context.Game.Sacrifice(chosen);
         }
     }
@@ -466,13 +525,18 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public ExileAndReturnTransformed(CardSet cards) => _cards = cards;
 
+        internal bool IsTapped { get; set; }
+
+        /// <summary>For a card that has just died: it returns from there, and to its owner.</summary>
+        internal bool FromGraveyard { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
-                context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
-                if (card.Zone != ZoneType.Exile || card.Definition.CardFaces.Length < 2) continue;
-                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, context.ControllerId, false, faceIndex: 1)) yield return request;
+                if (!FromGraveyard) context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+                if (card.Zone != (FromGraveyard ? ZoneType.Graveyard : ZoneType.Exile) || card.Definition.CardFaces.Length < 2) continue;
+                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, FromGraveyard ? card.OwnerId : context.ControllerId, IsTapped, faceIndex: 1)) yield return request;
             }
         }
     }

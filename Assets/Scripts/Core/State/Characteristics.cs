@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -37,6 +38,9 @@ namespace Commander.Core.State
         /// <summary>For changeling and "is every creature type". <see cref="Types"/> does not list them.</summary>
         public bool IsEveryCreatureType { get; private set; }
         public IReadOnlyCollection<ManaType> Colors => _colors;
+
+        /// <summary>The power before counters and effects such as "gets +1/+1". Only known on the battlefield.</summary>
+        public int BasePower { get; internal set; }
         public IReadOnlyList<string> Keywords => _keywords;
         public IReadOnlyList<TriggeredAbility> Triggers => _triggers;
         public IReadOnlyList<ActivatedAbility> Activated => _activated;
@@ -51,6 +55,7 @@ namespace Commander.Core.State
 
         /// <summary>Checks supertypes, card types and subtypes alike.</summary>
         public bool HasType(string type) => _types.Contains(type) || (IsEveryCreatureType && Subtypes.IsCreatureType(type));
+        internal bool HasAnyCreatureType => IsEveryCreatureType || _types.Any(Subtypes.IsCreatureType);
         public bool IsPermanent => !HasType("Instant") && !HasType("Sorcery");
         public bool HasKeyword(string keyword) => _keywords.Any(k => Keyword.Is(k, keyword));
 
@@ -61,6 +66,18 @@ namespace Commander.Core.State
             // Without a choice, "are the chosen type" has nothing to put in the place of the types it would take away.
             if (change.AddsChosenType && chosenType == null) return;
             if (change.RemovesCreatureTypes)
+            {
+                _types.RemoveWhere(Subtypes.IsCreatureType);
+                IsEveryCreatureType = false;
+            }
+            if (change.ReplacesTypes)
+            {
+                _types.RemoveWhere(t => t != "Legendary" && t != "Basic" && t != "Snow" && t != "World");
+                IsEveryCreatureType = false;
+            }
+            foreach (var type in change.RemoveTypes) _types.Remove(type);
+            // What is no creature has no creature types either.
+            if (change.RemoveTypes.Contains("Creature") && !_types.Contains("Kindred"))
             {
                 _types.RemoveWhere(Subtypes.IsCreatureType);
                 IsEveryCreatureType = false;
@@ -76,7 +93,20 @@ namespace Commander.Core.State
             _colors.UnionWith(colors);
         }
 
-        internal void AddKeyword(string keyword) => _keywords.Add(keyword);
+        internal void AddKeyword(string keyword)
+        {
+            if (_cannotHave?.Any(k => Keyword.Is(k, keyword)) != true) _keywords.Add(keyword);
+        }
+
+        /// <param name="keyword">For hexproof, "hexproof from ..." goes as well.</param>
+        /// <param name="isForGood">Whether it can't get it back in the same calculation.</param>
+        internal void RemoveKeyword(string keyword, bool isForGood)
+        {
+            _keywords.RemoveAll(k => Keyword.Is(k, keyword) || (Keyword.Is(keyword, Keyword.Hexproof) && k.StartsWith(Keyword.HexproofFrom, StringComparison.OrdinalIgnoreCase)));
+            if (isForGood) (_cannotHave = _cannotHave ?? new List<string>()).Add(keyword);
+        }
+
+        private List<string> _cannotHave;
 
         internal void AddAbilities(CardBehavior abilities)
         {

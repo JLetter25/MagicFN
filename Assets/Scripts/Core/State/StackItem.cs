@@ -3,31 +3,37 @@ using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Effects;
+using Commander.Core.Models;
 
 namespace Commander.Core.State
 {
     /// <summary>Something that a spell, ability or attack points at: a player or a card.</summary>
     public readonly struct GameTarget : IEquatable<GameTarget>
     {
-        private GameTarget(int? playerId, int? cardId)
+        private GameTarget(int? playerId, int? cardId, int? abilityId = null)
         {
             PlayerId = playerId;
             CardId = cardId;
+            AbilityId = abilityId;
         }
 
         public int? PlayerId { get; }
         public int? CardId { get; }
 
+        /// <summary>The <see cref="StackItem.Id"/> of an ability on the stack. Spells are cards.</summary>
+        public int? AbilityId { get; }
+
         /// <summary>For "up to one target" that was not used, and for targets that have become illegal.</summary>
         public static GameTarget None => default;
-        public bool IsNone => PlayerId == null && CardId == null;
+        public bool IsNone => PlayerId == null && CardId == null && AbilityId == null;
 
         public static GameTarget Player(int playerId) => new GameTarget(playerId, null);
         public static GameTarget Card(int cardId) => new GameTarget(null, cardId);
+        public static GameTarget Ability(int stackItemId) => new GameTarget(null, null, stackItemId);
 
-        public bool Equals(GameTarget other) => PlayerId == other.PlayerId && CardId == other.CardId;
+        public bool Equals(GameTarget other) => PlayerId == other.PlayerId && CardId == other.CardId && AbilityId == other.AbilityId;
         public override bool Equals(object obj) => obj is GameTarget other && Equals(other);
-        public override int GetHashCode() => (PlayerId ?? -1) * 397 ^ (CardId ?? -1);
+        public override int GetHashCode() => ((PlayerId ?? -1) * 397 ^ (CardId ?? -1)) * 397 ^ (AbilityId ?? -1);
         public static bool operator ==(GameTarget left, GameTarget right) => left.Equals(right);
         public static bool operator !=(GameTarget left, GameTarget right) => !left.Equals(right);
     }
@@ -54,6 +60,9 @@ namespace Commander.Core.State
         /// <summary>The spell itself, or the card the ability came from.</summary>
         public int SourceCardId { get; }
 
+        /// <summary>A copy of a spell or ability was not cast or activated.</summary>
+        public bool IsCopy { get; internal set; }
+
         /// <summary>The name of the source.</summary>
         public string Name { get; }
 
@@ -74,6 +83,9 @@ namespace Commander.Core.State
         public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();
         public int CommanderTaxPaid { get; internal set; }
 
+        /// <summary>The zone a spell was cast from. Null for copies and abilities.</summary>
+        public ZoneType? CastFrom { get; internal set; }
+
         /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>
         public bool CannotBeCountered { get; internal set; }
 
@@ -91,6 +103,15 @@ namespace Commander.Core.State
 
         /// <summary>The target specifications of the chosen modes, in the same order as <see cref="Targets"/>.</summary>
         internal IReadOnlyList<TargetSpec> TargetSpecs { get; set; } = Array.Empty<TargetSpec>();
+
+        /// <summary>For a delayed triggered ability: what the effect that set it up was about. Otherwise null.</summary>
+        internal EffectMemory Memory { get; set; }
+
+        /// <summary>What was sacrificed, discarded, exiled and so on to pay for it, as it was before that.</summary>
+        internal IReadOnlyList<(CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(CostKind, CardSnapshot)>();
+
+        /// <summary>For a mode that was chosen as "if this spell was kicked" and the like: how often an extra cost was paid.</summary>
+        internal int TimesPaid { get; set; }
 
         /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
         public string Describe() => Kind == StackItemKind.Spell || Ability == null
@@ -121,6 +142,13 @@ namespace Commander.Core.State
         /// <summary>For damage: true for all that the source dealt at that moment, false for the part of one player or permanent.</summary>
         internal bool IsAllDamage { get; set; }
 
+        /// <summary>For permanents that leave the battlefield: whether they died.</summary>
+        internal bool IsDeath { get; set; }
+        internal bool IsToPlaneswalker { get; set; }
+
+        /// <summary>For cards put into a graveyard: whether they were permanents, and so died.</summary>
+        internal bool IsFromBattlefield { get; set; }
+
         /// <summary>For combat damage that was dealt to a battle.</summary>
         public bool IsToBattle { get; internal set; }
         public string CounterType { get; internal set; }
@@ -130,6 +158,12 @@ namespace Commander.Core.State
 
         /// <summary>For ChapterReached.</summary>
         public int Chapter { get; internal set; }
+
+        /// <summary>The same for everything that happened at the same moment, for "whenever one or more ...".</summary>
+        internal object Moment { get; set; }
+
+        /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
+        internal bool IsFirstInDrawStep { get; set; }
     }
 
     /// <summary>A triggered ability that has not been put on the stack yet.</summary>
@@ -149,6 +183,9 @@ namespace Commander.Core.State
         public CardSnapshot SourceSnapshot { get; set; }
         public int ControllerId { get; }
         public TriggerEvent Event { get; }
+
+        /// <summary>See <see cref="StackItem.Memory"/>.</summary>
+        public EffectMemory Memory { get; set; }
 
         /// <summary>Set for all abilities that go on the stack in the same round. Later ones go on top of them.</summary>
         public bool IsBeingPutOnStack { get; set; }

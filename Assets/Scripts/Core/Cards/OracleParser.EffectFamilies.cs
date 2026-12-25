@@ -175,7 +175,7 @@ namespace Commander.Core.Cards
             var changes = new List<Action<EffectContext, CardInstance, Modification>>();
             var hasStats = parts.Any(p => Regex.IsMatch(p, @"\b(?:\d+|X)/(?:\d+|X)\b"));
             // The main point has to be something that no other rule knows.
-            if (!parts.Any(p => OneLook.IsMatch(p) || Regex.IsMatch(p, "^(?:loses|has base|have base)", Options))) return null;
+            if (!parts.Any(p => OneLook.IsMatch(p) || Regex.IsMatch(p, "^(?:loses|has base|have base)|^gains? \"", Options))) return null;
             foreach (var part in parts)
             {
                 if (!AddLook(part, who, hasStats, changes)) return null;

@@ -138,6 +138,9 @@ namespace Commander.Core.Cards
             public CopyOnStack Copied;
             public TakeSpell Taken;
 
+            /// <summary>The two permanents of "exchange control of two target creatures", for "if you control neither creature".</summary>
+            public CardSet Exchanged;
+
             /// <summary>Cards from a library were looked at, revealed or exiled, so that "the rest" and "from among them" mean something.</summary>
             public bool HasPile;
 
@@ -317,7 +320,7 @@ namespace Commander.Core.Cards
             // Writers put the comma of a list inside the quotation marks.
             line = Regex.Replace(line, ",\"(?= )", ".\",");
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
-            return Reword(AbilityWord.Replace(line, ""));
+            return RewordCraftAndMeld(Reword(AbilityWord.Replace(line, "")));
         }
 
         /// <summary>"Rosie Cotton" of Rosie Cotton of South Lane: as many words of the name as the text uses.</summary>
@@ -480,7 +483,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Modes
 
-        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|three|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
@@ -490,6 +493,7 @@ namespace Commander.Core.Cards
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
+                if (Try(() => ParseModesLater(text)) is Effect later) return new List<Mode> { new Mode(text, later, _scope.Targets.ToArray()) };
                 if (text.Contains("\n") && !text.Split('\n').Skip(1).All(DieRow.IsMatch)) return null;
                 var effect = ParseEffect(text);
                 return effect == null ? null : new List<Mode> { new Mode(text, effect, _scope.Targets.ToArray()) };
@@ -515,6 +519,7 @@ namespace Commander.Core.Cards
             switch (choose.Groups["count"].Value.ToLowerInvariant())
             {
                 case "two": minimum = maximum = 2; break;
+                case "three": minimum = maximum = 3; break;
                 case "up to one": minimum = 0; break;
                 case "one or both": maximum = 2; break;
                 case "one or more": maximum = modes.Count; break;

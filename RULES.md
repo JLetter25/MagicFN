@@ -44,7 +44,7 @@ These situations can come up with cards that count as Full, and the engine then 
 - **Suspend** (702.62): taking the last time counter off and casting the spell are one ability here, not two. A card whose last
   counter goes in another way stays in exile.
 - **Miracle** (702.94): whether you want to use it is asked when its ability resolves, so everyone sees the card first.
-- **Gifts** (702.174): the opponent who gets the gift is chosen as the spell resolves, not while it is cast.
+- **Gifts** (702.174): the opponent who gets the gift is chosen as the spell or the ability of the permanent resolves, not while it is cast.
 - **Divided damage** (601.2d): the amounts are chosen as the spell or ability resolves, not when its targets are chosen.
 - **Very large boards** end the game as a draw, at 2,000 permanents or 2,000 triggers in one turn. This is the loop guard,
   and not a rule. Token decks with cards such as Krenko, Mob Boss can get there.
@@ -126,6 +126,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 500 | The order of steps and turns | Tested | `TurnAndPriorityTests.StepsFollowEachOtherAndTheTurnPassesToTheNextPlayer` |
 | 500.7 | Extra turns | Tested | `TriggerTests.ExtraTurnsAreTakenLastInFirstOut`, `RulesInteractionTests.AfterAnExtraTurnTheNormalOrderGoesOn` |
 | 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat`, `TailFamilyTests.TheAdditionalBeginningPhaseLeadsToTheEndStep` |
+| 500.9 | Additional steps, such as a second upkeep | Tested | `PlainWordsTests.ObekaAddsUpkeepStepsAfterCombat`, `PlainWordsTests.TheNinthDoctorAddsOneUpkeepStepBeforeTheDraw` |
 | 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep`, `CardInteractionTests.RubiniaKeepsTheCreatureWhileSheStaysTapped` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
@@ -214,6 +215,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.6 | Countering | Tested | `StapleCardTests.CounterspellStopsASpell` |
 | 701.4 | Behold | Tested | `NearWordsTests.ThePassageLooksForAnElf` |
 | 701.8 | Destroying | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible` |
+| 701.12b | Exchanging control | Tested | `PlainWordsTests.ModifyMemoryNeedsTwoPlayersAndDrawsForTheThird`, `PlainWordsTests.RoleReversalNeedsASharedType` |
 | 119.7, 701.12c | Exchanging life totals | Tested | `NearWordsTests.TwoPlayersExchangeTheirLife` |
 | 701.14 | Fighting | Tested | `RulesInteractionTests.FightingDealsDamageBothWaysButIsNoCombatDamage`, `RulesInteractionTests.NobodyFightsWhenOneOfTheTwoIsGone` |
 | 701.15 | Goad | Tested | `RealKeywordTests.DisruptDecorumGoads`, `DelayedTriggerTests.KardurAlsoForcesCreaturesThatComeLater` |
@@ -225,6 +227,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |
 | 701.38 | Voting | Tested. Votes for a player are missing | `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost` |
 | 701.39, 701.56 | Bolster and time travel | Tested | `SmallFamilyTests.OnlyTheWeakestCreatureCanBeBolstered`, `SmallFamilyTests.TimeTravelAddsATimeCounter` |
+| 701.42, 713 | Meld | Tested | `CraftAndMeldTests.TwoCardsBecomeOnePermanentAtTheEndStep`, `CraftAndMeldTests.NothingHappensWithoutTheOtherCardOrWithOneOfAnotherPlayer`, `CraftAndMeldTests.BothCardsGoWhereTheMeldedPermanentGoes`, `CraftAndMeldTests.AMeldedCommanderIsStillTheCommander` |
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
 | 701.53 | Incubate | Tested | `TailFamilyTests.AnIncubatorTransformsIntoAnArtifactCreature` |
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
@@ -270,7 +273,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.141 | Encore | Tested | `RulesMechanicTests.EncoreAttacksEachOpponentOnce` |
 | 702.143, 702.170 | Foretell and plot | Tested | `RulesMechanicTests.AForetoldCardIsHiddenAndCastOnALaterTurn`, `RulesMechanicTests.ForetellIsOnlyPossibleInYourOwnTurn`, `RulesMechanicTests.APlottedCardIsFreeOnALaterTurn` |
 | 702.147, 702.151 | Decayed and reconfigure | Tested | `RulesMechanicTests.ADecayedCreatureCannotBlockAndIsSacrificedAfterAttacking`, `RulesMechanicTests.AReconfiguredEquipmentIsNoCreatureWhileAttached` |
-| 702.174 | Gift, on instants and sorceries | Partly: see "Known differences" | `RulesMechanicTests.APromisedGiftChangesTheSpellAndGoesToAnOpponent`, `RulesMechanicTests.WithoutAPromiseNobodyGetsAGift` |
+| 702.167 | Craft | Tested | `CraftAndMeldTests.CraftNeedsItsMaterialsAndAMainPhase`, `CraftAndMeldTests.TheCaptainNeedsOneOfEach`, `CraftAndMeldTests.WretchedBonemassIsWhatItWasMadeOf` |
+| 702.174 | Gift | Partly: see "Known differences" | `RulesMechanicTests.APromisedGiftChangesTheSpellAndGoesToAnOpponent`, `RulesMechanicTests.WithoutAPromiseNobodyGetsAGift`, `PlainWordsTests.ScrapshooterDestroysOnlyWithTheGift` |
 | 702.176 | Impending | Tested | `RulesMechanicTests.AnImpendingCreatureWaitsForItsCounters` |
 | 702.177 | Exhaust, except on mana abilities | Tested | `PlaytestTests.ExhaustWorksOnceForEachObject` |
 | 702.178, 702.179 | Max speed and start your engines! | Tested | `RulesMechanicTests.SpeedGoesUpOncePerTurnOfYourOwn` |
@@ -309,14 +313,14 @@ These situations can come up with cards that count as Full, and the engine then 
 | 704.5z | Roles | Tested | `RulesMechanicTests.ANewerRoleReplacesTheOlderOne` |
 | 704.5r, 704.5u | Counter limits, sectors | Missing | |
 | 704.5t | A dungeon leaves after its last room | Tested | `DungeonTests.TheLastRoomCompletesTheDungeon` |
-| 705, 706 | Flipping coins and rolling dice | Tested | `MechanicFamilyTests.EachWonFlipCounts`, `MechanicFamilyTests.EachDieGivesATokenOrACounter` |
+| 705, 706 | Flipping coins and rolling dice | Tested | `MechanicFamilyTests.EachWonFlipCounts`, `MechanicFamilyTests.EachDieGivesATokenOrACounter`, `PlainWordsTests.KrarksThumbWinsMoreFlips`, `PlainWordsTests.PlanarChaosAsksTheCoinOfWhoeverCasts` |
 | 707 | Copies of permanents, when they enter or are tokens | Tested | `CopyTests.CloneBecomesTheCreatureWithItsAbilities`, `CopyTests.ACopyOfACopyKeepsTheExceptions`, `CopyTests.ATokenCanBeACopy` |
 | 707.4, 707.10 | Becoming a copy later, and copies of spells and abilities | Tested | `RealEffectTests.ThespiansStageStaysACopyAndMirageMirrorDoesNot`, `SpellCopyTests.ReverberateCopiesWithANewTarget`, `SpellCopyTests.StrionicResonatorCopiesATrigger` |
 | 708 | Face-down spells and permanents | Tested, see "Known differences" | `FaceDownTests.AMorphIsCastFaceDownAsATwoTwoWithoutAnything`, `FaceDownTests.TurningItFaceUpUsesNoStackAndTriggers`, `FaceDownTests.ItCanBeTurnedUpEvenWhenItHasLostAllAbilities`, `FaceDownTests.AFaceDownCreatureThatDiesIsShownAndItsOwnAbilityDoesNothing`, `FaceDownTests.OnlyItsControllerSeesWhichCardItIs`, `FaceDownTests.HoodedHydraGetsItsCountersWhenTurnedUp`, `FaceDownTests.ALandWithMorphIsACreatureOnlyWhileItIsFaceDown` |
 | 709 | Split cards and fuse | Tested | `PermanentTests.SplitCardsWithFuseCanDoBoth` |
 | 709.5 | Rooms | Tested | `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `MechanicFamilyTests.ALockedDoorDoesNothing` |
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
-| 710, 711, 713, 719 | Flip, leveler, meld and Attraction cards | Missing | |
+| 710, 711, 719 | Flip, leveler and Attraction cards | Missing | |
 | 702.169, 720 | Case cards | Tested | `LateFamilyTests.ACaseIsSolvedAtTheEndOfYourTurnAndStaysSolved` |
 | 723 | Preparation cards | Tested | `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce` |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform`, `StapleGapTests.EddieBrockTurnsIntoVenom` |

@@ -21,10 +21,12 @@ namespace Commander.Core.Engine
             State.Combat = new CombatState(attackers, defenders);
             State.Touch();
 
+            _tapping = attackers;
             foreach (var card in attackers.Select(a => State.GetCard(a.CardId)))
             {
                 if (!card.HasKeyword(Keyword.Vigilance)) SetTapped(card, true);
             }
+            _tapping = null;
             // The attackers are tapped before the cost is paid, so they cannot be tapped for it.
             var tax = ActionRules.GetAttackTax(State, action.Attacks);
             if (tax > 0) StartProcess(player, PayToAttack(player, action, tax, attackers));
@@ -76,7 +78,7 @@ namespace Commander.Core.Engine
             }
             foreach (var attacker in action.Blocks.Select(b => b.AttackerId).Distinct().Select(State.GetCard))
             {
-                Trigger(new TriggerEvent(TriggerType.BecomesBlocked) { Card = attacker, PlayerId = player.PlayerId });
+                Trigger(new TriggerEvent(TriggerType.BecomesBlocked) { Card = attacker, PlayerId = player.PlayerId, Moment = action });
             }
         }
 

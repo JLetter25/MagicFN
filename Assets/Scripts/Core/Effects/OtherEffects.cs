@@ -82,7 +82,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Put a card exiled with this into its owner's graveyard."</summary>
-        public static IEnumerable<ChoiceRequest> TakeExiledWith(EffectContext c, CardFilter filter, ZoneType zone, bool isOptional)
+        public static IEnumerable<ChoiceRequest> TakeExiledWith(EffectContext c, CardFilter filter, ZoneType zone, bool isOptional, bool isTapped = false)
         {
             c.Selected.Clear();
             var options = OracleParser.FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && filter.Matches(o, c)).ToList();
@@ -92,7 +92,7 @@ namespace Commander.Core.Effects
             if (ask.CardId == null) yield break;
             var id = ask.CardId.Value;
             if (zone != ZoneType.Battlefield) c.Game.MoveCard(id, zone);
-            else foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, isTapped: false)) yield return request;
+            else foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, isTapped)) yield return request;
             c.Selected.Add(id);
         }
     }

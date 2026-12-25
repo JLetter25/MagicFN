@@ -87,6 +87,9 @@ namespace Commander.Core.Cards
         WinsInsteadOfDrawing,
         IgnoresLegendRule,
 
+        /// <summary>"If you would flip a coin, instead flip two coins and ignore one."</summary>
+        FlipsTwoCoins,
+
         /// <summary>"Combat damage can't be prevented."</summary>
         DamageCannotBePrevented,
 
@@ -231,6 +234,9 @@ namespace Commander.Core.Cards
         /// <summary>For "Target player can't cast spells this turn": the players it is about, or null.</summary>
         internal System.Collections.Generic.IReadOnlyList<int> OnlyPlayerIds { get; set; }
 
+        /// <summary>For "each opponent who attacked with a creature this turn". The number is the id of the player.</summary>
+        internal System.Func<State.GameState, int, bool> OnlyPlayersWho { get; set; }
+
         /// <summary>For PaysLifeForOneSymbol, such as "{G}".</summary>
         internal string ManaSymbol { get; set; }
 
@@ -364,7 +370,9 @@ namespace Commander.Core.Cards
 
         public void Deconstruct(out CardInstance source, out StaticAbility ability) => (source, ability) = (Source, Ability);
 
-        public bool IsAbout(PlayerState player) => Ability.Rule.OnlyPlayerIds != null ? Ability.Rule.OnlyPlayerIds.Contains(player.PlayerId) : Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
+        public bool IsAbout(PlayerState player) => Ability.Rule.OnlyPlayersWho?.Invoke(Source.Game, player.PlayerId) != false && IsAboutAnyway(player);
+
+        private bool IsAboutAnyway(PlayerState player) => Ability.Rule.OnlyPlayerIds != null ? Ability.Rule.OnlyPlayerIds.Contains(player.PlayerId) : Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
 
         public bool Fits(CardFilter cards, CardInstance card) => cards == null || cards.Matches(card, new EffectContext(card.Game, Source, ControllerId));
     }

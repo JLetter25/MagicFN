@@ -22,7 +22,8 @@ namespace Commander.Core.State
             lines.AddRange(card.Face.Behavior.UnimplementedLines.Select(l => $"Does nothing in this game yet: \"{Wording.Shorten(l.Replace("\n", " "), MostText)}\""));
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return lines;
 
-            if (card.MergedCards.Count > 0) lines.Add($"Several cards in one, because of mutate: {DescribeParts(card)}. It has the abilities of all of them.");
+            if (card.MeldedAs != null) lines.Add($"Melded from {string.Join(" and ", new[] { card }.Concat(card.MergedCards).Select(c => c.GetFace(0).Name))}. When it leaves the battlefield, both cards go there.");
+            else if (card.MergedCards.Count > 0) lines.Add($"Several cards in one, because of mutate: {DescribeParts(card)}. It has the abilities of all of them.");
             else if (card.CopiedFace != null && !card.IsToken) lines.Add($"A copy. The card itself is {card.GetFace(card.CurrentFaceIndex).Name}.");
             AddControl(lines, state, card, viewerId);
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);

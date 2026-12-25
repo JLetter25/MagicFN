@@ -22,6 +22,13 @@ Changes are first listed under Unreleased. To make a version:
 
 - **The app updates itself.** It looks for a new version on the project's download page, gets it while you play, and installs it when you quit.
   **Restart Now** in the main menu does it right away. "Update by itself" in the settings turns it off. The version is shown at the bottom of the menu.
+- **107 more cards work fully.** Of the 10,500 most played cards 8,545 are Full now, and of the first 3,500 it is 3,263.
+- **Craft** can be used on all 24 cards that have it (one of them, Unstable Glyphbridge, is still only partly read), and **meld** for all 7 pairs. Two melded cards are one permanent, and two cards again when it leaves.
+- **More kinds of sentences are understood:** "if you don't", "discard a card or sacrifice a land", modes after "when you do" (Caesar, Hylda),
+  "whichever is greater", a card at random from a graveyard, creatures that are exiled instead of dying, "return it transformed", odd and even
+  numbers, exchanges between two other players, coins that others flip, Krark's Thumb, additional upkeep steps (Obeka), and gifts on creatures.
+- **Fixes:** "that spell" is the spell that was cast, also after a sentence about the creature itself. "You may sacrifice it" is about the creature
+  that dealt the damage, and not about the card that says so.
 - The label of a player shows the sizes of the hand and library beside the name, so that poison and the damage of several commanders
   have room of their own.
 - The tags of attackers can be read when one player has many small creatures.

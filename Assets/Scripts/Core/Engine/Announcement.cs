@@ -358,6 +358,7 @@ namespace Commander.Core.Engine
                     if (count > 0 && GetCostOptions(cost, kind).Count() < count) return DescribeMissing(kind);
                 }
                 if (cost.TapPower > 0 && FindCrew().Sum(GetCrewPower) < cost.TapPower) return "Your untapped creatures do not have enough power.";
+                if (cost.Craft != null && !cost.Craft.CanComplete(Array.Empty<CardInstance>(), FindCraftMaterials().ToList(), Context)) return $"You do not have {cost.Craft.Text} to exile.";
                 if (Player.Library.Count < cost.MillCount) return "There are not enough cards in your library.";
                 if (cost.ExilesSource && Card.HasLeftGame) return $"{Card.Name} is gone.";
             }
@@ -395,6 +396,12 @@ namespace Commander.Core.Engine
 
         /// <summary>The cards that can still be exiled to collect evidence.</summary>
         public IEnumerable<CardInstance> FindEvidence() => Player.Graveyard.Where(c => c != Card && c.ManaValue > 0 && CostCards.All(p => p.CardId != c.InstanceId));
+
+        /// <summary>Everything for craft has been picked.</summary>
+        internal bool HasMaterials { get; set; }
+
+        /// <summary>The cards that can still be exiled for craft, whatever they are.</summary>
+        public IEnumerable<CardInstance> FindCraftMaterials() => Player.Battlefield.Concat(Player.Graveyard).Where(c => c != Card && CostCards.All(p => p.CardId != c.InstanceId));
 
         /// <summary>The power that counts for crew and saddle.</summary>
         public int GetCrewPower(CardInstance card) => card.Power + State.FindRules(RuleType.CrewsWithMorePower, Player).Where(r => r.Fits(r.Ability.Rule.Cards, card)).Sum(r => r.Ability.Rule.Number);
@@ -487,6 +494,8 @@ namespace Commander.Core.Engine
         {
             var reserved = Reserved.ToList();
             if (Costs.Any(c => c.TapsSource || c.SacrificesSource)) reserved.Add(Card);
+            // A Treasure cannot be sacrificed for mana and be exiled as well.
+            reserved.AddRange(CostCards.Where(c => c.Kind == CostKind.ExilePermanent).Select(c => State.GetCard(c.CardId)).Where(c => c.Effective.ManaOptions.Any(o => o.SacrificesSource)));
             // Before anything has been picked, it is enough that somehow there are enough of them.
             reserved.AddRange(CostCards.Where(c => c.Kind == CostKind.Tap).Select(c => State.GetCard(c.CardId)));
             foreach (var cost in Costs.Where(c => c.TapCount > 0 && CostCards.Count == 0)) reserved.AddRange(GetCostOptions(cost, CostKind.Tap).OrderBy(c => c.Effective.ManaOptions.Count).Take(cost.TapCount));

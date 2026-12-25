@@ -88,8 +88,8 @@ namespace Commander.Table3D
                 Colors = GetColors(card),
                 IsTapped = card.IsTapped,
                 IsCommander = card.IsCommander,
-                Definition = card.TopPart.Definition,
-                ImageIndex = card.TopPart != card ? 0 : card.CurrentFaceIndex < card.Definition.ImageCount ? card.CurrentFaceIndex : 0
+                Definition = card.MeldedAs ?? card.TopPart.Definition,
+                ImageIndex = card.MeldedAs != null || card.TopPart != card ? 0 : card.CurrentFaceIndex < card.Definition.ImageCount ? card.CurrentFaceIndex : 0
             };
         }
 

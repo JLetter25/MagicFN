@@ -66,7 +66,7 @@ namespace Commander.Core.Cards
 
         private static string RewordNear(string line)
         {
-            foreach (var (from, to) in NearRewords.Concat(NearSentenceRewords)) line = from.Replace(line, to);
+            foreach (var (from, to) in NearRewords.Concat(NearSentenceRewords).Concat(PlainRewords).Concat(PlainFamilyRewords)) line = from.Replace(line, to);
             return line;
         }
 
@@ -161,7 +161,7 @@ namespace Commander.Core.Cards
 
         private bool AddNearQualifier(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
-            if (AddSentenceQualifier(ref text, noun, conditions)) return true;
+            if (AddSentenceQualifier(ref text, noun, conditions) || AddPlainQualifier(ref text, conditions)) return true;
             if (!text.EndsWith("commander you own", StringComparison.OrdinalIgnoreCase)) return false;
             conditions.Add((card, c) => card.OwnerId == c.ControllerId);
             text = text.Substring(0, text.Length - " you own".Length);

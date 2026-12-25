@@ -64,6 +64,7 @@ namespace Commander.Table3D
         private readonly Button _practiceButton;
         private readonly Toggle _includeSideboard;
         private readonly DeckView _deckView;
+        private readonly VisualElement _deckPanel;
         private readonly VisualElement _bracket;
         private readonly Label _bracketNote;
         private readonly List<Button> _brackets = new List<Button>();
@@ -142,7 +143,7 @@ namespace Commander.Table3D
             _addButton = add.Add(new Button(AddDeck) { text = "Add", name = "add-deck" }, "plain-button");
             _status = left.Add(new Label { name = "menu-status" }, "status");
 
-            var right = middle.Add(new VisualElement(), "menu-deck");
+            var right = _deckPanel = middle.Add(new VisualElement(), "menu-deck");
             right.AddToClassList("panel");
             var choose = right.Add(new VisualElement(), "menu-choose");
             _chooseButton = choose.Add(new Button(ChooseDeck) { name = "choose-deck" }, "primary-button");
@@ -575,6 +576,7 @@ namespace Commander.Table3D
 
             ShowBracket();
             _match.style.display = _isForDecks ? DisplayStyle.None : DisplayStyle.Flex;
+            _deckPanel.EnableInClassList("menu-deck--narrow", !_isForDecks);
             _match.Show(_online.IsGuest, _online.Lobby, _canContinue());
             ShowSeats(choosing);
             _bots.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
@@ -637,7 +639,7 @@ namespace Commander.Table3D
 
         /// <summary>The first line of a seat, such as "Anna, bracket 3".</summary>
         private static string Describe(string playerName, string bracket, string problem) =>
-            playerName + (bracket == null ? "" : ", " + bracket) + (problem == null ? "" : ", does not fit this match");
+            problem != null ? playerName + ": does not fit" : bracket == null ? playerName : $"{playerName}, {bracket}";
 
         /// <summary>A seat that cannot be selected.</summary>
         private VisualElement AddOtherSeat(int player, string playerName, string deckName, string bracket, string problem)
@@ -657,7 +659,7 @@ namespace Commander.Table3D
         /// <summary>It takes a second click while the guest is playing.</summary>
         private Button CreateRemoveButton(GameSetup.Guest guest, string buttonName)
         {
-            var button = new Button { text = "Remove", name = buttonName };
+            var button = new Button { text = "\u00D7", name = buttonName, tooltip = "Remove this player" };
             var isSure = false;
             button.clicked += () =>
             {

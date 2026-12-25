@@ -110,21 +110,27 @@ namespace Commander.Table3D
             if (deck == null) return null;
             var cards = GetPick(player)?.Cards;
             var whose = isYours ? "Your deck" : $"The deck of {NameOf(player)}";
+            var problems = new List<string>();
             var banned = Match.FindBannedCards(deck, cards);
             if (banned.Count > 0)
             {
                 var names = string.Join(", ", banned.Take(NamedBannedCards)) + (banned.Count > NamedBannedCards ? $" and {banned.Count - NamedBannedCards} more" : "");
-                return $"{whose} has banned cards: {names}.";
+                problems.Add($"{whose} has banned cards: {names}.");
             }
             var report = BracketReport.Create(deck, cards);
-            if (report.Bracket <= Match.HighestBracket) return null;
+            if (report.Bracket > Match.HighestBracket) problems.Add(ExplainLimit(whose, report, isYours));
+            return problems.Count == 0 ? null : string.Join(" ", problems);
+        }
+
+        private string ExplainLimit(string whose, BracketReport report, bool isYours)
+        {
             var limit = Match.HighestBracket == CommanderBrackets.Lowest ? "only bracket 1" : $"brackets {MatchSettings.DescribeBrackets(Match.HighestBracket)}";
             var why = report.LowestPossible > Match.HighestBracket ? $"It has {report.Reason}." : isYours ? "You gave it that bracket yourself." : "Its owner gave it that bracket.";
             return $"{whose} is {report.Label}, and this match is for {limit}. {why}";
         }
 
-        /// <summary>What to call the bracket of the player's deck, or null while there is no deck.</summary>
-        public string GetBracketLabel(int player) => FindDeck(player) is DeckList deck ? BracketReport.Create(deck, GetPick(player)?.Cards).Label : null;
+        /// <summary>A short name for the bracket of the player's deck, such as "bracket 3+", or null while there is no deck.</summary>
+        public string GetBracketLabel(int player) => FindDeck(player) is DeckList deck ? BracketReport.Create(deck, GetPick(player)?.Cards).Label.Replace(" or higher", "+") : null;
 
         /// <summary>
         /// With a limit, people should know whose deck was only judged by its cards. It is no reason not to play, because a limit

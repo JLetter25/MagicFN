@@ -314,9 +314,40 @@
     min-width: 0;
 }
 
+/* Next to the rules of the match there is less room for the deck. The type of a card is also below its picture. */
+.menu-deck--narrow .row-type {
+    display: none;
+}
+
+.menu-deck--narrow .preview-column {
+    width: 290px;
+}
+
+.menu-deck--narrow .deck-art {
+    width: 140px;
+    height: 103px;
+}
+
+.menu-deck--narrow .art-credit {
+    max-width: 140px;
+}
+
+.menu-deck--narrow .deck-name {
+    font-size: 26px;
+}
+
+.menu-deck--narrow .deck-name--long {
+    font-size: 21px;
+}
+
 /* A deck that may not be played in this match. The line below says why. */
 .menu-seat.menu-seat--problem {
     border-color: rgba(255, 125, 125, 0.70);
+}
+
+.menu-seat > .quiet-button {
+    margin-left: auto;
+    padding: 2px 8px;
 }
 
 .menu-seat--problem .menu-seat-name {

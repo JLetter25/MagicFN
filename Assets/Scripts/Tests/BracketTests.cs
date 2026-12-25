@@ -91,6 +91,15 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void AllProblemsOfADeckAreToldAtOnce()
+        {
+            var setup = CreateSetup(3, null, "Mana Vault", "Sol Ring");
+            setup.Match.BannedCards = new[] { "Sol Ring" };
+            Assert.That(setup.FindProblem(TableGame.You, isYours: true), Does.Contain("banned cards: Sol Ring.").And.Contain("brackets 1 to 3"));
+            Assert.That(setup.GetBracketLabel(TableGame.You), Is.EqualTo("bracket 4+"));
+        }
+
+        [Test]
         public void AMissingBracketIsPointedOutOnlyWithALimit()
         {
             Assert.That(CreateSetup(3, null).Hint, Does.StartWith("Ready.").And.Contain("You have not said which bracket"));

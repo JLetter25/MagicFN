@@ -172,7 +172,7 @@ namespace Commander.Table3D
         private const int MostCreatureRows = 3;
 
         /// <summary>The same for your hand, so that you can see what cards cost. A card you point at gets larger.</summary>
-        private const float SmallestHand = 1.6f;
+        private const float SmallestHand = 1.3f;
 
         /// <summary>Untapped cards are narrower than tapped ones. Counting on this width keeps a row from changing when cards tap.</summary>
         private const float UsualWidth = 0.7f;

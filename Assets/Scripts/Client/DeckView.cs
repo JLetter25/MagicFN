@@ -18,6 +18,9 @@ namespace Commander.Client
         private const string StyleSheetResource = "DeckView";
 
         private readonly List<Row> _rows = new List<Row>();
+        /// <summary>A name with more letters than this is written smaller.</summary>
+        private const int LongName = 36;
+
         private readonly Label _deckName;
         private readonly VisualElement _header;
         private readonly VisualElement _art;
@@ -109,6 +112,7 @@ namespace Commander.Client
             ShowNothing();
             _header.style.visibility = Visibility.Visible;
             _deckName.text = deck.Name;
+            _deckName.EnableInClassList("deck-name--long", deck.Name.Length > LongName);
             _commanders.text = deck.Commanders.Count == 0 ? "No commander" : string.Join(" + ", deck.Commanders.Select(c => c.Name));
             var commanders = deck.Commanders.Select(c => result.Cards.TryGetValue(c.LookupKey, out var card) ? card : null).Where(c => c != null).ToList();
             _pictures.Show(_art, commanders.FirstOrDefault());

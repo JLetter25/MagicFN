@@ -22,7 +22,7 @@ namespace Commander.Table3D
             ("Trample", "Damage beyond what kills the blockers goes on to the player."),
             ("Lifelink", "You gain as much life as the damage it deals."),
             ("Vigilance", "Attacking does not tap it, so it can still block."),
-            ("Haste", "Can attack and use {T} abilities right away."),
+            ("Haste", "Can attack right away, and use abilities for which it taps."),
             ("Defender", "Cannot attack."),
             ("Hexproof", "Opponents cannot target it."),
             ("Shroud", "Nobody can target it."),
@@ -77,7 +77,7 @@ namespace Commander.Table3D
         {
             if (card == null || !card.IsFaceUp) return Array.Empty<string>();
             var lines = new List<string>();
-            if (card.Zone == ZoneType.Battlefield && card.Notes.Contains("summoning sick")) lines.Add("Summoning sick: came this turn, so it cannot attack or use {T} abilities yet. It can block.");
+            if (card.Zone == ZoneType.Battlefield && card.Notes.Contains("summoning sick")) lines.Add("Summoning sick: came this turn, so it cannot attack yet, or use abilities for which it taps. It can block.");
             // A name is not a word to explain, as in Storm-Kiln Artist. Legendary cards also call themselves by the first part.
             var text = Reminder.Replace(card.Text, "").Replace(card.Name, "").Replace(card.Name.Split(',')[0], "");
             lines.AddRange(ExplainWords(text, most));

@@ -99,7 +99,12 @@ namespace Commander.Table3D
 
         private IEnumerable<TableEvent> Translate(GameEvent gameEvent, GameState state)
         {
-            TableCard Show(int cardId) => state.TryGetCard(cardId, out var card) ? TableCard.FaceUp(state, card.OwnerId, new[] { card }, _viewerId) : null;
+            // Also for a card that has left the game since, such as a token that died.
+            TableCard Show(int cardId)
+            {
+                var card = state.GetCard(cardId);
+                return TableCard.FaceUp(state, card.OwnerId, new[] { card }, _viewerId);
+            }
 
             TableEvent Aim(TableEvent item, IReadOnlyList<GameTarget> targets)
             {

@@ -103,6 +103,32 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void LongListsAreCountedAndLosingIsToldInWords()
+        {
+            var test = new TestGame(2);
+            var story = new TableStory(0, id => "Bot " + id);
+            var attackers = new[] { "A", "B", "C", "D", "D", "E" }.Select(n => test.Put(1, MockDecks.Creature(n, "{G}", "Wolf", 1, 1))).ToList();
+            story.Add(attackers.Select(c => new TableEvent(TableEventKind.Attack, 1) { Card = TableCard.FaceUp(test.State, 1, new[] { c }, 0), TargetPlayerId = 0 }).ToList());
+            story.Add(new[] { new TableEvent(TableEventKind.PlayerOut, 0) { Text = "has no life left" }, new TableEvent(TableEventKind.PlayerOut, 1) { Text = "has no life left" } });
+            Assert.That(story.Lines.Select(l => l.Text), Is.EqualTo(new[]
+            {
+                "Bot 1 attacks you with A, B, C and 3 others", "You have no life left and are out of the game", "Bot 1 has no life left and is out of the game"
+            }));
+        }
+
+        [Test]
+        public void ATokenThatDiesHasAName()
+        {
+            var test = new TestGame(2).Main();
+            var token = test.Engine.CreateCard(1, TestGame.Bear, ZoneType.Battlefield, isToken: true);
+            test.Events.Clear();
+            test.Engine.MoveCard(token, ZoneType.Graveyard);
+            test.Pass();
+            Assert.That(token.HasLeftGame, Is.True);
+            Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text), Does.Contain("Bear dies"));
+        }
+
+        [Test]
         public void TheStoryGoesBackToYourLastTurn()
         {
             var story = new TableStory(0, id => id == 0 ? "You" : "Bot " + id);
@@ -161,6 +187,7 @@ namespace Commander.Tests
             motion.Tick(0.24f);
             Assert.That(motion.Flashes.Count(f => f.Part != null), Is.EqualTo(2), "Both creatures are hit.");
             Assert.That(Find(motion, wolf).Now.X, Is.EqualTo(place.X).Within(0.001f), "The wolf has not left yet.");
+            Assert.That(motion.IsBeforeHit, Is.True);
             for (var i = 0; i < 40; i++) motion.Tick(0.05f);
             Assert.That((motion.IsBusy, motion.Flashes.Count), Is.EqualTo((false, 0)));
             CheckArrived(motion, layout);

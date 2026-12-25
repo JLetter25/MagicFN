@@ -128,7 +128,10 @@ namespace Commander.Table3D
                 // The spell or ability has been told already, and wounds of creatures matter only when they die.
                 case TableEventKind.Damage: return one.TargetPlayerId == null ? null : $"{names} {(group.Select(e => IdOf(e.Card)).Distinct().Count() == 1 ? "deals" : "deal")} {total} damage to {aim}";
                 case TableEventKind.LifeChanged: return one.IsRoutine ? null : $"{Who(one.PlayerId, total > 0 ? "gain" : "lose")} {Math.Abs(total)} life";
-                case TableEventKind.PlayerOut: return $"{(one.PlayerId == _viewerId ? "You are" : _nameOf(one.PlayerId) + " is")} out of the game: {one.Text}";
+                case TableEventKind.PlayerOut: 
+                    // "Bot 1 has no life left", but "You have no life left".
+                    return one.PlayerId != _viewerId ? $"{_nameOf(one.PlayerId)} {one.Text} and is out of the game"
+                        : $"You {(one.Text.StartsWith("has ", StringComparison.Ordinal) ? "have " + one.Text.Substring(4) : one.Text)} and are out of the game";
                 case TableEventKind.CardMoved: return one.IsRoutine ? null : TellMove(group, names);
                 default: return null;
             }
@@ -167,8 +170,10 @@ namespace Commander.Table3D
         /// <summary>For example "2 x Bear and Elf".</summary>
         private static string Join(IEnumerable<string> names)
         {
-            var parts = names.Where(n => !string.IsNullOrEmpty(n)).GroupBy(n => n).Select(g => g.Count() == 1 ? g.Key : $"{g.Count()} x {g.Key}").ToList();
-            if (parts.Count > MostNames) parts = parts.Take(MostNames - 1).Append($"{parts.Count - MostNames + 1} others").ToList();
+            var groups = names.Where(n => !string.IsNullOrEmpty(n)).GroupBy(n => n).ToList();
+            var isLong = groups.Count > MostNames;
+            var parts = groups.Take(isLong ? MostNames - 1 : MostNames).Select(g => g.Count() == 1 ? g.Key : $"{g.Count()} x {g.Key}").ToList();
+            if (isLong) parts.Add($"{groups.Skip(MostNames - 1).Sum(g => g.Count())} others");
             return parts.Count < 2 ? string.Concat(parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
         }
 

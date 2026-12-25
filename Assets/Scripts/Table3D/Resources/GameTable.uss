@@ -194,7 +194,7 @@
     color: rgb(30, 8, 4);
 }
 
-.table-card--small > .table-card-text > .table-card-notes--attack {
+.table-card-text > .table-card-notes.table-card-notes--attack {
     white-space: nowrap;
 }
 
@@ -571,14 +571,13 @@
 /* Whose turn begins */
 .turn-banner {
     position: absolute;
-    left: 25%;
-    width: 50%;
-    top: 40%;
+    left: 30%;
+    width: 40%;
     margin: 0;
-    padding: 14px 0;
+    padding: 0;
     border-radius: 18px;
-    background-color: rgba(12, 17, 29, 0.9);
-    font-size: 40px;
+    background-color: rgba(12, 17, 29, 0.95);
+    font-size: 34px;
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
     -unity-text-align: middle-center;
     color: var(--others);

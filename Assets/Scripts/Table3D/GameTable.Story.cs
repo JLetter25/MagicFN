@@ -37,6 +37,9 @@ namespace Commander.Table3D
             _flashLabels.Clear();
             _shownStory = -1;
             _storyList = side.Add(new ScrollView { name = "story", horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "story");
+            // The newest line is at the bottom, and stays in view when the list or its lines change their size.
+            _storyList.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
+            _storyList.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
         }
 
         private void StartStory()
@@ -60,6 +63,7 @@ namespace Commander.Table3D
 
             var turn = events.LastOrDefault(e => e.Kind == TableEventKind.TurnBegins);
             if (turn == null) return;
+            _banner.BringToFront(); // The labels of cards are added later.
             _banner.text = turn.PlayerId == TableGame.You ? "Your turn" : $"{NameOf(turn.PlayerId)}'s turn";
             _banner.EnableInClassList("turn-banner--yours", turn.PlayerId == TableGame.You);
             _bannerUntil = Time.unscaledTime + BannerTime;
@@ -69,7 +73,13 @@ namespace Commander.Table3D
         private void Animate(float seconds)
         {
             _banner.style.opacity = Mathf.Clamp01((_bannerUntil - Time.unscaledTime) * 3);
+            var before = (_motion.IsBusy, _motion.IsBeforeHit);
             if (!_motion.Tick(seconds)) return;
+            if (before != (_motion.IsBusy, _motion.IsBeforeHit))
+            {
+                Refresh(); // Now everybody may see what came of it, or cards have arrived that were only shown on their way.
+                return;
+            }
             _cardObjects.Place(_motion.DrawOrder);
             PlaceLabels();
         }
@@ -97,7 +107,7 @@ namespace Commander.Table3D
         /// <summary>What everybody did since your last turn began. Pointing at a line shows its card.</summary>
         private void ShowStory()
         {
-            if (_story.Version == _shownStory) return;
+            if (_story.Version == _shownStory || _motion.IsBeforeHit) return;
             _shownStory = _story.Version;
             if (_isStoryPointedAt) PointAt(null, null);
             _isStoryPointedAt = false;
@@ -118,8 +128,8 @@ namespace Commander.Table3D
                     PointAt(null, null);
                 });
             }
-            // The newest line is at the bottom. It has a place only after the next layout.
-            _storyList.schedule.Execute(() => _storyList.scrollOffset = new Vector2(0, _storyList.contentContainer.layout.height)).StartingIn(30);
         }
+
+        private void ScrollStory() => _storyList.scrollOffset = new Vector2(0, Mathf.Max(0, _storyList.contentContainer.layout.height - _storyList.contentViewport.layout.height));
     }
 }

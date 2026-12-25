@@ -121,6 +121,7 @@ namespace Commander.Table3D
         private TableLayout _layout;
         private float _time;
         private float _busyTime;
+        private float _hitTime;
 
         /// <summary>How fast everything goes: 1 is normal, and 0 turns it off.</summary>
         public float Speed { get; set; } = 1;
@@ -135,6 +136,9 @@ namespace Commander.Table3D
         /// <summary>True while cards are on their way. The game should wait for that, so that nothing is missed.</summary>
         public bool IsBusy => _time < _busyTime;
 
+        /// <summary>True until the damage of the last events is dealt. Until then nobody should see what comes of it.</summary>
+        public bool IsBeforeHit => _time < _hitTime;
+
         /// <summary>Forgets where the cards were, for a new game.</summary>
         public void Reset()
         {
@@ -142,7 +146,7 @@ namespace Commander.Table3D
             _flashes.Clear();
             DrawOrder = Array.Empty<MovingCard>();
             _layout = null;
-            _time = _busyTime = 0;
+            _time = _busyTime = _hitTime = 0;
         }
 
         /// <param name="layout">Where everything lies now.</param>
@@ -154,13 +158,15 @@ namespace Commander.Table3D
             var leaving = new List<MovingCard>();
             if (Speed > 0 && _layout != null && isSameView)
             {
-                leaving = Connect(next, layout, events, _time + AddFlashes(events));
+                var start = _time + AddFlashes(events);
+                _hitTime = Math.Max(_hitTime, start);
+                leaving = Connect(next, layout, events, start);
                 foreach (var card in next.Concat(leaving)) _busyTime = Math.Max(_busyTime, FindEnd(card));
             }
             else
             {
                 _flashes.Clear();
-                _busyTime = _time;
+                _busyTime = _hitTime = _time;
             }
             _layout = layout;
             _cards = next;
@@ -256,7 +262,8 @@ namespace Commander.Table3D
                 var id = old.Card.CardIds[0];
                 CardPose? to = places.TryGetValue(id, out var place) ? place.To
                     : moves.TryGetValue(id, out var move) ? FindPlace(layout, move.ToZone, move.PlayerId) : null;
-                if (to == null) continue;
+                // Those of a player who is out, for example, just vanish.
+                to = to ?? Shrink(old.Now, 0.3f);
                 // A pile that gets a new top card stays visible until that one has arrived.
                 var isPile = old.Card.Zone == ZoneType.Graveyard || old.Card.Zone == ZoneType.Exile;
                 leaving.Add(new MovingCard(old.Card, to.Value, old.VisibleWidth)
@@ -278,6 +285,7 @@ namespace Commander.Table3D
             foreach (var group in events.Where(e => e.Kind == TableEventKind.Damage).GroupBy(e => (e.IsCombat, e.TargetPlayerId, Target: e.TargetCard?.CardIds[0])))
             {
                 if (!(FindTarget(group.First()) is (float _, float _) target)) continue;
+                var number = group.Key.TargetPlayerId is int player ? FindNumberPlace(player) : target;
                 var delay = group.Key.IsCombat ? HitTime : 0;
                 if (!group.Key.IsCombat)
                 {
@@ -288,10 +296,18 @@ namespace Commander.Table3D
                         delay = ShotTime;
                     }
                 }
-                _flashes.Add(new TableFlash("-" + group.Sum(e => e.Amount), target.X, target.Z, target.X, target.Z, _time + delay, NumberTime));
+                _flashes.Add(new TableFlash("-" + group.Sum(e => e.Amount), number.X, number.Z, number.X, number.Z, _time + delay, NumberTime));
                 start = Math.Max(start, delay + 0.12f);
             }
             return start;
+        }
+
+        /// <summary>Next to the label of the player, because on it the number would mix with the life total.</summary>
+        private (float X, float Z) FindNumberPlace(int player)
+        {
+            var isLarge = _layout.Seats[0].PlayerId == player;
+            var seat = _layout.Seats.First(s => s.PlayerId == player);
+            return isLarge ? (seat.LabelRight + 0.45f, seat.LabelZ - 0.2f) : ((seat.Left + seat.LabelRight) / 2, seat.LabelZ - 0.95f);
         }
 
         private (float X, float Z)? FindTarget(TableEvent damage) => damage.TargetPlayerId is int player ? FindSeat(_layout, player)

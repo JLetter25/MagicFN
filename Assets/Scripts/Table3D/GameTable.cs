@@ -197,7 +197,7 @@ namespace Commander.Table3D
             _layout = new TableLayout(view, _tableWidth, _view.Seat);
             ShowEvents();
             _playMat.Show(_layout.Areas);
-            ShowTurn(view);
+            if (!_motion.IsBeforeHit) ShowTurn(view);
             ShowView();
             ShowLabels(view);
             ShowArrows();

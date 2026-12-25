@@ -191,6 +191,7 @@ namespace Commander.Core.Engine
         private void FinishExileInstead(CardInstance card, (CardInstance Source, int ControllerId, ReplacementEffect Effect, CardSnapshot Before) by)
         {
             if (card.Zone == ZoneType.Exile && !card.IsToken) State.LinkedExiles.Add(new LinkedExile(by.Before, card, false));
+            if (card.Zone == ZoneType.Exile) by.Effect.AfterExile?.Invoke(this, card);
             if (by.Effect.AlsoGainsLife > 0) ((IGameEffects)this).ChangeLife(by.ControllerId, by.Effect.AlsoGainsLife);
             if (by.Effect.WhenDone != null) State.PendingTriggers.Add(new PendingTrigger(by.Effect.WhenDone, by.Source, by.ControllerId, null) { SourceSnapshot = by.Before });
         }
@@ -452,7 +453,7 @@ namespace Commander.Core.Engine
                     yield return ask;
                     if (ask.IsYes)
                     {
-                        ChangeLife(player, -rule.LifeToEnterUntapped);
+                        PayLife(player, rule.LifeToEnterUntapped);
                         isTapped = false;
                     }
                 }
@@ -500,6 +501,7 @@ namespace Commander.Core.Engine
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
+            card.Given = spell?.Given;
             card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
             card.WasCast = spell != null && !card.IsToken;
@@ -507,6 +509,7 @@ namespace Commander.Core.Engine
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
             card.Convokers = spell != null && !card.IsToken ? spell.Convokers : Array.Empty<(CardInstance, int)>();
             card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
+            card.ArtifactMana = spell != null && !card.IsToken ? spell.ArtifactMana : 0;
             card.SpellX = spell?.X ?? 0;
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
             if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);

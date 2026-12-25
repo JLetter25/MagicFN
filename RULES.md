@@ -81,6 +81,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 119.7, 119.8 | "Can't gain life", "can't lose life" | Tested | `RealEffectTests.NobodyGainsLifeWhenTheyCannot`, `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn` |
 | 119.9 | Each source that gives life triggers by itself | Tested | `RulesCombatTests.SeveralSourcesWithLifelinkGainLifeSeparately` |
 | 120.3 | What damage does to players, creatures, planeswalkers and battles | Tested | `CombatTests.DamageToAPlaneswalkerRemovesLoyalty`, `RulesCombatTests.InfectOnlyMattersForPlayersAndCreatures`, `PermanentTests.ABattleCanBeAttackedAndDefeated` |
+| 120.3 | Damage by several sources at the same time is one loss of life | Tested | `MiddleWordsTests.ObNixilisWantsExactlyOneLife` |
 | 120.4 | Damage dealt at once by one source is one event | Tested | `RulesCombatTests.DamageThatOneSourceDealsAtOnceIsOneEvent`, `RulesCombatTests.ADamageTriggerForPlayersCountsEachPlayer` |
 | 121.2 | Cards are drawn one at a time, by each player in turn order | Tested | `RulesSpellTests.EachCardOfADrawIsDrawnByItself`, `RulesInteractionTests.EverybodyDrawsInTurnOrder` |
 | 122.1b | Keyword counters | Tested | `RulesInteractionTests.AKeywordCounterWorksIfItIsNewerThanTheLossOfAbilities` |
@@ -254,6 +255,10 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.16 | Protection of permanents | Tested | `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets`, `PermanentTests.ProtectionMakesAnAuraFallOff` |
 | 702.16 | Protection that does not remove some Auras | Tested, see "Known differences" | `ThirdSharedWordsTests.FlickeringWardStillRemovesOtherWhiteAuras`, `ThirdSharedWordsTests.BenevolentBlessingKeepsOnlyYourAuras`, `ThirdSharedWordsTests.SpectraWardKeepsAurasButNoColoredEquipment` |
 | 702.24 | Cumulative upkeep that is something to do | Tested | `ThirdSharedWordsTests.BraidOfFireGivesOneManaMoreEachTurn`, `ThirdSharedWordsTests.PhyrexianSoulgorgerEatsAsManyCreaturesAsItHasAge` |
+| 702.25, 702.70 | Flanking and poisonous | Tested | `MiddleWordsTests.FlankingWeakensABlockerWithoutIt`, `MiddleWordsTests.PoisonousGivesThatManyCountersHoweverMuchDamageItIs` |
+| 702.76 | Prowl | Tested | `MiddleWordsTests.HuntingVelociraptorGivesDinosaursProwl`, `MiddleWordsTests.NotoriousThrongCountsDamageAndTakesATurnOnlyForItsProwlCost` |
+| 702.112 | Renown | Tested | `MiddleWordsTests.AragornGivesRenownOnlyWhileTheyAttack` |
+| 702 | Keywords with a cost that a card gives to other spells and cards | Tested | `MiddleWordsTests.HatcherySliverCopiesOtherSlivers`, `MiddleWordsTests.AshlingGivesEvokeAndCopiesWhatWasSacrificed`, `MiddleWordsTests.TannukGivesArtifactsAndRedCreaturesWarp`, `MiddleWordsTests.DreamDevourerForetellsForLess`, `MiddleWordsTests.SatoruGivesNinjutsuAndLooksOnce` |
 | 702.77 | Reinforce | Tested | `ThirdSharedWordsTests.ReinforceXPutsXCountersFromTheHand` |
 | 702.19 | Trample | Tested, see "Known differences" | `CombatKeywordTests.TrampleSendsOnlyTheExcessThrough`, `CombatKeywordTests.TrampleGoesOnToTheAttackedPlaneswalker`, `RulesCombatTests.TrampleAndDeathtouchNeedOnlyOneDamagePerBlocker`, `RulesCombatTests.TrampleCountsDamageThatTheBlockerAlreadyHas`, `RulesCombatTests.TrampleIgnoresThatTheBlockerIsProtectedOrIndestructible`, `RulesCombatTests.ATramplerWhoseBlockerIsGoneDealsAllItsDamage` |
 | 702.20 | Vigilance | Tested | `RulesCombatTests.VigilanceLostAfterAttackingDoesNotTap` |
@@ -337,7 +342,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.169, 720 | Case cards | Tested | `LateFamilyTests.ACaseIsSolvedAtTheEndOfYourTurnAndStaysSolved` |
 | 723 | Preparation cards | Tested | `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce` |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform`, `StapleGapTests.EddieBrockTurnsIntoVenom` |
-| 715 | Sagas | Tested | `PermanentTests.ASagaTellsItsChaptersAndEnds`, `RulesObjectTests.ASagaWithoutItsChaptersIsNotSacrificed` |
+| 715 | Sagas, and abilities about their final chapter | Tested | `PermanentTests.ASagaTellsItsChaptersAndEnds`, `RulesObjectTests.ASagaWithoutItsChaptersIsNotSacrificed`, `MiddleWordsTests.NarciCountsTheManaValueOfTheSagaThatEnds`, `MiddleWordsTests.HistoriansBoonMakesAnAngelAtTheEndOfASaga` |
 | 716 | Adventures | Tested | `PermanentTests.AnAdventurerGoesOnAnAdventureFirst` |
 | 721 | Omens | Tested | `RulesInteractionTests.AnOmenIsShuffledIntoTheLibrary` |
 | 722, 702.184 | Station cards | Tested | `RulesMechanicTests.StationMakesASpacecraftACreature`, `RulesMechanicTests.LinesBelowAStationSymbolBelongToIt` |

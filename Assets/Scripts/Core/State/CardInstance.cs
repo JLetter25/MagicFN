@@ -242,6 +242,9 @@ namespace Commander.Core.State
         /// <summary>Whether it has become monstrous, which can happen only once.</summary>
         public bool IsMonstrous { get; internal set; }
 
+        /// <summary>Renown has already put its counters on it. (702.112)</summary>
+        public bool IsRenowned { get; internal set; }
+
         /// <summary>For the Infinity Stones: whether their ability with the ∞ is active.</summary>
         public bool IsHarnessed { get; internal set; }
 
@@ -258,6 +261,9 @@ namespace Commander.Core.State
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
+
+        /// <summary>For "Dinosaur spells you cast have prowl": what it has beside its own abilities, as a spell and as the permanent that it becomes.</summary>
+        internal Cards.CardBehavior Given { get; set; }
 
         /// <summary>For "if it doesn't have suspend, it gains suspend". It keeps it for as long as it stays in exile.</summary>
         internal bool HasGainedSuspend { get => _hasGainedSuspend; set => Change(ref _hasGainedSuspend, value); }
@@ -281,6 +287,9 @@ namespace Commander.Core.State
         /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
         internal IReadOnlyList<ManaType> ManaSpent { get; set; }
         internal int TreasureMana { get; set; }
+
+        /// <summary>How much of the mana spent to cast it came from artifacts.</summary>
+        internal int ArtifactMana { get; set; }
 
         /// <summary>How many creatures were tapped for its convoke.</summary>
         internal int ConvokedBy => Convokers.Count;
@@ -525,6 +534,7 @@ namespace Commander.Core.State
             HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
+            Given = null;
             HasGainedSuspend = false;
             HasSuspendHaste = false;
             TimesPaid = 0;
@@ -532,6 +542,7 @@ namespace Commander.Core.State
             CastFrom = null;
             ManaSpent = null;
             TreasureMana = 0;
+            ArtifactMana = 0;
             Convokers = Array.Empty<(CardInstance, int)>();
             SkipsNextUntap = false;
             IsNewThisTurn = false;
@@ -539,6 +550,7 @@ namespace Commander.Core.State
             IsSaddled = false;
             SaddledBy.Clear();
             IsMonstrous = false;
+            IsRenowned = false;
             IsHarnessed = false;
             IsSuspected = false;
             EnchantsOnly = null;

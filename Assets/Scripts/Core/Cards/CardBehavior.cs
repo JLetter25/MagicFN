@@ -177,6 +177,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For emerge and harmonize: one way for each creature that can help to pay. They take the place of this one.</summary>
         internal Func<EffectContext, IEnumerable<CastingOption>> Variants { get; set; }
+
+        /// <summary>For "Sliver spells you cast have replicate": the abilities that the card has once it is cast this way. Null for its own.</summary>
+        internal CardBehavior Given { get; set; }
     }
 
     /// <summary>

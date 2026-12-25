@@ -497,13 +497,13 @@ namespace Commander.Core.Engine
             if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && card.Zone != ZoneType.Hand) return "Only cards in your hand can be fused.";
 
             var face = card.GetFace(action.FaceIndex);
-            if (!IsCastableByItself(player, card) && !FindPermissions(state, player, card, face).Any(p => p.ForSpells))
+            if (!IsCastableByItself(player, card) && !HasGivenFlashback(state, player, card) && !FindPermissions(state, player, card, face).Any(p => p.ForSpells))
             {
                 return "You can only cast cards from your hand and your commanders from the command zone, and cards with flashback from your graveyard.";
             }
             if (face.IsLand) return "Lands are played, not cast.";
             if (FindCastingBan(state, player, card, action.FaceIndex) is string ban) return ban;
-            if (!IsTimeToCast(state, player, card, action.FaceIndex) && !face.Behavior.CastingOptions.Any(o => o.IsAnyTime))
+            if (!IsTimeToCast(state, player, card, action.FaceIndex) && !face.Behavior.CastingOptions.Any(o => o.IsAnyTime) && !FindGivenOptions(state, player, card, face).Any(o => o.IsAnyTime))
             {
                 return $"{face.Name} can only be cast in your main phase while the stack is empty.";
             }
@@ -527,6 +527,10 @@ namespace Commander.Core.Engine
         private static bool IsCastableByItself(PlayerState player, CardInstance card) => card.OwnerId == player.PlayerId &&
             (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && (card.IsOnAdventure || card.IsCastableFromExile)) ||
              (card.Zone == ZoneType.Graveyard && card.HasFlashback));
+
+        /// <summary>For cards in a graveyard that something else gives a way to be cast from there.</summary>
+        internal static bool HasGivenFlashback(GameState state, PlayerState player, CardInstance card) => card.Zone == ZoneType.Graveyard && card.OwnerId == player.PlayerId &&
+            card.PlayableFaces.Any(i => FindGivenOptions(state, player, card, card.GetFace(i)).Any(o => o.IsFromGraveyard));
 
         private static bool FitsSpell(GameState state, PlayerState player, ActiveStatic rule, CardInstance card, int faceIndex) =>
             rule.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, rule.Source, player.PlayerId)) != false;
@@ -604,7 +608,7 @@ namespace Commander.Core.Engine
             var face = card.GetFace(action.FaceIndex);
             var ways = new List<Announcement>();
             var isTime = IsTimeToCast(state, player, card, action.FaceIndex);
-            if (IsCastableByItself(player, card))
+            if (IsCastableByItself(player, card) || HasGivenFlashback(state, player, card))
             {
                 ways.AddRange(FindOptions(state, player, card, face, card.Zone == ZoneType.Graveyard)
                     .Where(o => isTime || o?.IsAnyTime == true).Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
@@ -664,15 +668,29 @@ namespace Commander.Core.Engine
             };
         }
 
+        /// <summary>"Each Sliver spell you cast has replicate": ways to cast a card that something else gives to it.</summary>
+        internal static IEnumerable<CastingOption> FindGivenOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face)
+        {
+            if (face.IsLand) return Enumerable.Empty<CastingOption>();
+            var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
+            return state.FindRules(RuleType.SpellsHaveAbilities, player).Where(r => (r.Ability.Rule.Zone ?? card.Zone) == card.Zone && FitsSpell(state, player, r, card, index))
+                .Select(r => r.Ability.Rule.Gives(card)).Where(given => given != null).SelectMany(given => given.CastingOptions);
+        }
+
         private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
         {
             var context = new EffectContext(state, card, player.PlayerId);
             // The back of a card can only be cast in its own way.
             var isBack = card.OnlyFace == null && card.Definition.Layout == "transform" && card.GetFace(0).Behavior.BackOption != null && face == card.GetFace(1);
             var options = isBack ? new[] { card.GetFace(0).Behavior.BackOption }
-                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Concat(FindSplices(player, card, face)).Concat(FindGivenCasualty(state, player, card, face));
-            return options.Where(o => (o?.IsFromGraveyard == true) == isFlashback && o?.Condition?.IsMet(context) != false)
-                .SelectMany(o => o?.Variants == null ? new[] { o } : o.Variants(context));
+                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Concat(FindSplices(player, card, face)).Concat(FindGivenCasualty(state, player, card, face)).Concat(FindGivenOptions(state, player, card, face));
+            return options.Where(o => (o?.IsFromGraveyard == true) == isFlashback && o?.Condition?.IsMet(context) != false).SelectMany(o =>
+            {
+                if (o?.Variants == null) return new List<CastingOption> { o };
+                var variants = o.Variants(context).ToList();
+                foreach (var variant in variants) variant.Given = o.Given;
+                return variants;
+            });
         }
 
         /// <summary>Instants and flash work at any time, and everything else when a sorcery could be cast.</summary>

@@ -10,7 +10,7 @@ namespace Commander.Services
     public static class ServiceHttp
     {
         /// <summary>Scryfall requires this to name the application accurately, so keep the version current.</summary>
-        public const string UserAgent = "CommanderClient/0.1";
+        public const string UserAgent = "CommanderClient/0.2.0";
 
         public static HttpClient CreateClient()
         {

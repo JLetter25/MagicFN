@@ -147,6 +147,18 @@ namespace Commander.Core.Engine
             State.LinkedExiles.RemoveAll(IsOver);
         }
 
+        private bool HasCardsToReturn()
+        {
+            // "Exile target creature until an opponent becomes the monarch." Whoever has to be asked first may have changed that.
+            foreach (var link in State.LinkedExiles.Where(l => l.IsOver != null).ToList())
+            {
+                if (!link.IsOver(State)) continue;
+                State.LinkedExiles.Remove(link);
+                State.CardsToReturn.Add(link);
+            }
+            return State.CardsToReturn.Count > 0;
+        }
+
         /// <summary>One owner at a time, because the others still get their cards when that player leaves the game.</summary>
         private void ReturnNextExiledCards()
         {
@@ -195,6 +207,7 @@ namespace Commander.Core.Engine
         {
             if (card.Zone == ZoneType.Exile && !card.IsToken) State.LinkedExiles.Add(new LinkedExile(by.Before, card, false));
             if (card.Zone == ZoneType.Exile) by.Effect.AfterExile?.Invoke(this, card);
+            if (by.Effect.AlsoCreates != null) ((IGameEffects)this).CreateTokens(by.ControllerId, by.Effect.AlsoCreates(new EffectContext(State, by.Source, by.ControllerId, by.Before)), 1, false);
             if (by.Effect.AlsoGainsLife > 0) ((IGameEffects)this).ChangeLife(by.ControllerId, by.Effect.AlsoGainsLife);
             if (by.Effect.WhenDone != null) State.PendingTriggers.Add(new PendingTrigger(by.Effect.WhenDone, by.Source, by.ControllerId, null) { SourceSnapshot = by.Before });
         }
@@ -611,6 +624,12 @@ namespace Commander.Core.Engine
                 }
             }
             ReportMissingRules(card);
+            // "The exiled card" of a permanent is also one that was exiled to cast it (607.2).
+            foreach (var (_, paid) in spell == null || spell.IsCopy ? Enumerable.Empty<(CostKind, CardSnapshot)>() : spell.PaidCards.Where(p => p.Kind == CostKind.Exile || p.Kind == CostKind.ExilePermanent))
+            {
+                if (!State.TryGetCard(paid.CardId, out var used) || used.Zone != ZoneType.Exile || used.ZoneChangeCount != paid.ZoneChangeCount + 1) continue;
+                State.LinkedExiles.Add(new LinkedExile(card.InstanceId, card.ZoneChangeCount, used));
+            }
             // It enters attacking, so it does already when something looks at it as it enters.
             if (_entersAttacking is (int attackerId, GameTarget attacked) && attackerId == card.InstanceId) ((IGameEffects)this).PutIntoAttack(attackerId, attacked);
             if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);

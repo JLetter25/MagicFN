@@ -50,6 +50,9 @@ namespace Commander.Core.Effects
         /// <summary>For "target permanent or suspended card": which suspended cards in exile can be targeted as well. Null for none.</summary>
         internal CardFilter AlsoSuspended { get; set; }
 
+        /// <summary>For "target creatures and/or creature cards from graveyards": which cards in graveyards can be targeted as well. Null for none.</summary>
+        internal CardFilter AlsoInGraveyards { get; set; }
+
         /// <summary>For "any target that was dealt damage this turn": which of the players can be chosen, or null for all.</summary>
         internal Func<PlayerState, EffectContext, bool> PlayersWho { get; set; }
 
@@ -94,6 +97,9 @@ namespace Commander.Core.Effects
         /// <summary>For "that each have a different mana value": none of the other targets may have the same.</summary>
         internal bool HasOwnManaValue { get; set; }
 
+        /// <summary>For "with different names": none of the other targets may have the same.</summary>
+        internal bool HasOwnName { get; set; }
+
         /// <summary>For "controlled by different players": none of the other targets may have the same controller.</summary>
         internal bool HasOwnController { get; set; }
 
@@ -120,6 +126,7 @@ namespace Commander.Core.Effects
 
         private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
+            (!HasOwnName || !(target.CardId is int own) || before.All(b => !(b.CardId is int other) || state.GetCard(other).Name != state.GetCard(own).Name)) &&
             (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId)) &&
             (!SharesCardType || !(target.CardId is int one) || before.All(b => !(b.CardId is int other) || CardTypesOf(state.GetCard(other)).Intersect(CardTypesOf(state.GetCard(one))).Any())) &&
             (!SharesCreatureType || !(target.CardId is int first) || before.All(b => !(b.CardId is int other) || LibraryPiles.Share(state.GetCard(first).Effective, state.GetCard(other).Effective, "creature type"))) &&
@@ -172,6 +179,7 @@ namespace Commander.Core.Effects
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Exile && spec.AlsoSuspended != null) return card.IsSuspended && spec.AlsoSuspended.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
+            if (card.Zone == ZoneType.Graveyard && spec.AlsoInGraveyards != null) return spec.AlsoInGraveyards.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Stack) return context.CanPayWithTarget?.Invoke(target) == false ? $"You cannot pay the mana to target {card.Name}." : null;
             return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context) ?? GetPriceError(card, context) : null;
@@ -221,6 +229,7 @@ namespace Commander.Core.Effects
                 : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
             if (spec.AlsoSpells != null) cards = cards.Concat(spec.AlsoSpells.FindIn(ZoneType.Stack, context).Select(c => GameTarget.Card(c.InstanceId)));
             if (spec.AlsoSuspended != null) cards = cards.Concat(spec.AlsoSuspended.FindIn(ZoneType.Exile, context).Select(c => GameTarget.Card(c.InstanceId)));
+            if (spec.AlsoInGraveyards != null) cards = cards.Concat(spec.AlsoInGraveyards.FindIn(ZoneType.Graveyard, context).Select(c => GameTarget.Card(c.InstanceId)));
             return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
                                                     (chosen == null || spec.GoesWith(t, chosen, context)));
         }

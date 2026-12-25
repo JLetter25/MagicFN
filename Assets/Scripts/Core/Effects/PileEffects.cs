@@ -42,6 +42,7 @@ namespace Commander.Core.Effects
                 chosen.Add(ask.CardId.Value);
             }
             context.Game.ExileFaceDown(chosen, context.ControllerId);
+            context.Game.LinkExiledCards(context.Item, chosen, false);
             var rest = cards.Select(c => c.InstanceId).Except(chosen).ToList();
             if (RestToGraveyard) context.Game.MoveCards(rest, ZoneType.Graveyard);
             else

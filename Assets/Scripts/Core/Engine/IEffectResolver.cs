@@ -131,7 +131,11 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created);
 
         /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
-        void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves);
+        /// <param name="isOver">For "until an opponent becomes the monarch": looked at again and again, and the cards return as soon as it is true.</param>
+        void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver = null);
+
+        /// <summary>For an Aura that moves from one player to another.</summary>
+        void AttachToPlayer(int cardId, int playerId);
 
         /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);

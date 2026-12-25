@@ -104,7 +104,7 @@ namespace Commander.Core.Cards
             {
                 case "~ is in the command zone": return new Condition(text, c => c.Source.Zone == ZoneType.Command);
                 case "~ is in your graveyard": return new Condition(text, c => c.Source.Zone == ZoneType.Graveyard);
-                case "they're not a token": return _scope.It == null ? null : new Condition(text, c => _scope.It.Recall(c).All(o => !o.IsToken));
+                case "they're not a token": return !(_scope.It is CardSet they) ? null : new Condition(text, c => they.Recall(c).All(o => !o.IsToken));
                 case "it's attacking": return OfThatCard(text, o => o.Game.Combat?.Attackers.Any(a => a.CardId == o.InstanceId) == true);
                 case "that creature entered this turn":
                 case "that permanent entered this turn": return OfThatCard(text, o => o.Game.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == o && e.Snapshot.ZoneChangeCount == o.ZoneChangeCount));

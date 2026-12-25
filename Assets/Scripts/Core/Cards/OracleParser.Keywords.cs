@@ -59,7 +59,9 @@ namespace Commander.Core.Cards
             switch (name)
             {
                 case "exalted": return costText == null && Expand("Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.");
-                case "evolve": return costText == null && Expand("Whenever a creature you control enters, if that creature has greater power or toughness than ~, put a +1/+1 counter on ~.");
+                case "evolve":
+                    if (costText != null || !Expand("Whenever a creature you control enters, if that creature has greater power or toughness than ~, put a +1/+1 counter on ~.")) return false;
+                    return _behavior.Triggers[_behavior.Triggers.Count - 1].IsEvolve = true;
                 case "battle cry": return costText == null && Expand("Whenever ~ attacks, each other attacking creature gets +1/+0 until end of turn.");
                 case "living weapon": return Expand("When ~ enters, create a 0/0 black Phyrexian Germ creature token, then attach ~ to it.");
                 case "for mirrodin!": return Expand("When ~ enters, create a 2/2 red Rebel creature token, then attach ~ to it.");

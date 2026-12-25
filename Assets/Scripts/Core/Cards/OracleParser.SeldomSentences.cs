@@ -109,6 +109,7 @@ namespace Commander.Core.Cards
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card", Options)) ?? p.ParseSeveralKinds(m.Groups["what"].Value);
                 var where = m.Groups["where"].Value.ToLowerInvariant();
                 if (filter == null || m.Groups["each"].Success != where.StartsWith("their", StringComparison.Ordinal) || (where.StartsWith("all", StringComparison.Ordinal) && !m.Groups["yours"].Success)) return null;
+                p._scope.Mention(CardSet.Selected);
                 bool? onlyDead = m.Groups["from"].Success ? !m.Groups["from"].Value.Equals("anywhere", StringComparison.OrdinalIgnoreCase) : (bool?)null;
                 return new Script(c => SeldomMoves.ReturnTheDead(c, filter, where.StartsWith("your", StringComparison.Ordinal), onlyDead, m.Groups["hand"].Success, m.Groups["tapped"].Success, m.Groups["yours"].Success));
             }),

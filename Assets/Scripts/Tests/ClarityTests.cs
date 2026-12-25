@@ -222,6 +222,7 @@ namespace Commander.Tests
             var steps = LayerSystem.Explain(state, card);
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne) + card.FindOtherStatCounters().Power;
             var sum = steps.Where(s => !s.SetsStats).Sum(s => s.After.Power - s.Before.Power);
+            sum += state.Battlefield.Where(c => c.IsEquipment && c.AttachedToId == card.InstanceId).Sum(c => c.GetCounters(CounterType.Hone));
             var set = steps.LastOrDefault(s => s.SetsStats);
             var isCounted = card.Face.Behavior.Power != null;
             if (card.IsCreature && !isCounted) Assert.That((set?.After.Power ?? card.Face.Power) + sum + counters, Is.EqualTo(card.Power), text);

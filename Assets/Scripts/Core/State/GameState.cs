@@ -32,7 +32,7 @@ namespace Commander.Core.State
         private int _givenVersion = -1;
         private IReadOnlyList<(CardInstance Source, GivenAbilities Given)> _given;
         private int _typeChangesVersion = -1;
-        private IReadOnlyList<(CardInstance Source, Modification Change)> _typeChanges;
+        private IReadOnlyList<(CardInstance Source, StaticAbility Ability)> _typeChanges;
 
         internal GameState(int seed, IReadOnlyList<PlayerState> players, Engine.MatchRules rules)
         {
@@ -256,11 +256,11 @@ namespace Commander.Core.State
         }
 
         /// <summary>
-        /// What permanents do to the types of their controller's creature cards in other zones, in the order in which
+        /// What permanents do to the types of their controller's cards in other zones, in the order in which
         /// they started. It reads the faces, because a permanent that loses its abilities still changes types: that
         /// happens in an earlier layer.
         /// </summary>
-        internal IReadOnlyList<(CardInstance Source, Modification Change)> TypeChangesInAllZones
+        internal IReadOnlyList<(CardInstance Source, StaticAbility Ability)> TypeChangesInAllZones
         {
             get
             {
@@ -270,7 +270,7 @@ namespace Commander.Core.State
                                        from ability in card.Face.Behavior.Statics
                                        where ability.AppliesInAllZones
                                        orderby card.Timestamp
-                                       select (card, ability.Change)).ToList();
+                                       select (card, ability)).ToList();
             }
         }
 
@@ -367,6 +367,9 @@ namespace Commander.Core.State
         public int CardId { get; }
         public int CardZoneChanges { get; }
         public bool IsUntilSourceLeaves { get; }
+
+        /// <summary>For "until an opponent becomes the monarch", or null.</summary>
+        internal System.Func<GameState, bool> IsOver { get; set; }
 
         /// <summary>The card if it is still in exile, otherwise null.</summary>
         public CardInstance Find(GameState state) =>

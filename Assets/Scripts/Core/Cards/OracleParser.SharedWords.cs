@@ -396,6 +396,13 @@ namespace Commander.Core.Cards
             return new CardFilter(text) { Where = (card, _) => those.TryGetValue(card.InstanceId, out var count) && count == card.ZoneChangeCount };
         }
 
+        /// <summary>The permanent that a spell becomes. It is another object than the spell (400.7).</summary>
+        private static CardFilter Arriving(CardInstance spell)
+        {
+            var (id, count) = (spell.InstanceId, spell.ZoneChangeCount + 1);
+            return new CardFilter(spell.Name) { Where = (card, _) => card.InstanceId == id && card.ZoneChangeCount == count };
+        }
+
         /// <summary>A sentence that a permanent could have too, as an effect until the end of the turn. Null if it is unknown.</summary>
         private Effect ForThisTurn(string line)
         {

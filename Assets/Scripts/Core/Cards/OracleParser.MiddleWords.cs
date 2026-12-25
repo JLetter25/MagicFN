@@ -334,7 +334,13 @@ namespace Commander.Core.Cards
             {
                 var count = ParseWord(match.Groups["n"].Value.ToLowerInvariant());
                 var type = match.Groups["what"].Value == "Auras" ? "Aura" : "Equipment";
-                return count < 1 ? null : new Condition(text, c => c.State.Battlefield.Count(o => o.AttachedToId == c.Source.InstanceId && o.Effective.HasType(type)) >= count);
+                // "Equipped creature has double strike as long as two or more Equipment are attached to it": the creature is meant.
+                var isHost = text.EndsWith(" it", StringComparison.OrdinalIgnoreCase);
+                return count < 1 ? null : new Condition(text, c =>
+                {
+                    var id = isHost && c.Source.AttachedToId is int host ? host : c.Source.InstanceId;
+                    return c.State.Battlefield.Count(o => o.AttachedToId == id && o.Effective.HasType(type)) >= count;
+                });
             }
             match = HasCounterOnIt.Match(text);
             if (match.Success && _scope.It is CardSet counted)

@@ -504,10 +504,16 @@ namespace Commander.Core.Cards
                 new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.CannotAttack, Keyword.CannotBlock } }) { Duration = m.Value.EndsWith("next turn", StringComparison.OrdinalIgnoreCase) ? Duration.UntilYourNextTurn : Duration.EndOfTurn }, allowGroups: true)),
             new Rule("(?<cards>.+?) gains? protection from colorless or from the color of your choice until end of turn", (p, m) => p.On(m, c => new Script(x => ProtectFrom(x, c)))),
             new Rule("sacrifice the (?:creature|artifact|permanent|token|land|enchantment)", (p, m) => p._scope.That == null ? null : new Sacrifice(p._scope.That)),
-            new Rule("counter that (?:spell|ability|spell or ability)", (p, m) => p._scope.It != null && !m.Value.Contains("ability") ? null : new Act(c =>
+            new Rule("counter that (?:spell|ability|spell or ability)", (p, m) =>
             {
-                if (c.Trigger?.Item is StackItem item && c.State.Stack.Any(i => i.Id == item.Id)) c.Game.CounterStackItem(item.Id);
-            })),
+                if (p._scope.It != null && !m.Value.Contains("ability")) return null;
+                // "Unless its controller pays {1}" is about the spell, and not about the permanent that it targets.
+                p._scope.ControllerOnStack = new PlayerSet("its controller", c => c.Trigger?.Item is StackItem item ? new[] { c.State.GetPlayer(item.ControllerId) } : Array.Empty<PlayerState>());
+                return new Act(c =>
+                {
+                    if (c.Trigger?.Item is StackItem item && c.State.Stack.Any(i => i.Id == item.Id)) c.Game.CounterStackItem(item.Id);
+                });
+            }),
             new Rule("copy (?:that|this) ability(?<may>(?:\\.| and) you may choose new targets for the copy)?", (p, m) => p._scope.Copied = new CopyOnStack(c => c.Trigger?.Item, 1) { MayChooseTargets = m.Groups["may"].Success }),
             new Rule("remove all (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters from (?<cards>.+)", (p, m) => p.On(m, c => new Act(x =>
             {
@@ -793,7 +799,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {

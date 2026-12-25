@@ -396,12 +396,11 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification
-            {
-                Power = _power.Evaluate(context),
-                Toughness = _toughness.Evaluate(context),
-                Keywords = _keywords
-            }, Duration.EndOfTurn, context.ControllerId));
+            var cards = _cards.Find(context).ToList();
+            context.Receiver = cards.Count == 1 ? cards[0] : null;
+            var (power, toughness) = (_power.Evaluate(context), _toughness.Evaluate(context));
+            context.Receiver = null;
+            context.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { Power = power, Toughness = toughness, Keywords = _keywords }, Duration.EndOfTurn, context.ControllerId));
         }
     }
 

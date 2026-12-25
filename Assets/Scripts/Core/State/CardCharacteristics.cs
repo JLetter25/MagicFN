@@ -143,6 +143,7 @@ namespace Commander.Core.State
             return string.Join(" ", SuperAndCardTypes.Where(types.Contains)) + (subtypes.Count == 0 ? "" : " — " + string.Join(" ", subtypes));
         }
 
-        private static int ParseNumber(string text) => int.TryParse(text, out var number) ? number : 0;
+        /// <summary>A star counts as zero, so "1+*" is 1.</summary>
+        private static int ParseNumber(string text) => int.TryParse(text?.Replace("+*", ""), out var number) ? number : 0;
     }
 }

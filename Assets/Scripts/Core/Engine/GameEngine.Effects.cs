@@ -54,13 +54,30 @@ namespace Commander.Core.Engine
         private void DestroyCards(IReadOnlyList<CardInstance> cards)
         {
             var destroyed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.Indestructible)).ToList();
+            foreach (var card in destroyed.Where(c => c.GetCounters(CounterType.Shield) > 0).ToList())
+            {
+                destroyed.Remove(card);
+                UseShieldCounter(card);
+            }
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             MoveTogether(destroyed, ZoneType.Graveyard);
+        }
+
+        private void UseShieldCounter(CardInstance card)
+        {
+            WriteLog($"{card.Name} loses a shield counter instead.");
+            ChangeCounters(card, CounterType.Shield, -1);
         }
 
         private void SetTapped(CardInstance card, bool isTapped)
         {
             if (card.IsTapped == isTapped) return;
+            if (!isTapped && card.GetCounters(CounterType.Stun) > 0)
+            {
+                WriteLog($"{card.Name} loses a stun counter instead of untapping.");
+                ChangeCounters(card, CounterType.Stun, -1);
+                return;
+            }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
             if (isTapped) Trigger(new TriggerEvent(TriggerType.BecomesTapped) { Card = card, PlayerId = card.ControllerId });
@@ -99,47 +116,87 @@ namespace Commander.Core.Engine
             if (type == CounterType.Defense && after == 0) Trigger(new TriggerEvent(TriggerType.Defeated) { Card = card });
         }
 
-        private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage)
+        private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage) =>
+            DealDamageTogether(new[] { (source, target, amount) }, isCombatDamage);
+
+        /// <summary>
+        /// Deals damage at the same moment. What one source does to several players and permanents then is one event: its
+        /// controller gains life once with lifelink, and "whenever this creature deals damage" triggers once.
+        /// </summary>
+        /// <param name="hits">What deals the damage, a player or a permanent, and how much.</param>
+        /// <param name="isCombatDamage">Whether it comes from fighting in the combat damage step.</param>
+        /// <param name="lastKnown">The only source as it last was, if it has left the battlefield since. Its keywords still count.</param>
+        private void DealDamageTogether(IEnumerable<(CardInstance Source, GameTarget Target, int Amount)> hits, bool isCombatDamage, CardSnapshot lastKnown = null)
         {
-            if (amount <= 0) return;
+            var all = hits.ToList();
+            // One shield counter stops everything that is dealt at the same time.
+            var shielded = all.Where(h => h.Amount > 0 && h.Target.CardId != null).Select(h => (h.Source, Card: State.GetCard(h.Target.CardId.Value)))
+                .Where(h => h.Card.Zone == ZoneType.Battlefield && h.Card.GetCounters(CounterType.Shield) > 0 && !h.Card.IsProtectedFrom(h.Source))
+                .Select(h => h.Card).Distinct().ToList();
+            all.RemoveAll(h => shielded.Any(c => c.InstanceId == h.Target.CardId));
+            foreach (var card in shielded) UseShieldCounter(card);
+
+            // Looked up first, because the damage itself may change them.
+            var sources = all.GroupBy(h => h.Source)
+                .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
+            foreach (var (card, keywords, dealtBySource) in sources)
+            {
+                bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
+                var dealt = dealtBySource.Where(h => TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage)).ToList();
+                if (dealt.Count == 0) continue;
+
+                // Lifelink is part of the damage itself and does not use the stack.
+                var total = dealt.Sum(h => h.Amount);
+                if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? card.ControllerId), total);
+                foreach (var type in isCombatDamage ? new[] { TriggerType.DealsDamage, TriggerType.DealsCombatDamage } : new[] { TriggerType.DealsDamage })
+                {
+                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true });
+                    foreach (var hit in dealt)
+                    {
+                        var isToBattle = hit.Target.CardId is int id && State.GetCard(id).IsBattle;
+                        Trigger(new TriggerEvent(type) { Card = card, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsToBattle = isToBattle });
+                    }
+                }
+            }
+        }
+
+        /// <returns>False when no damage is dealt.</returns>
+        private bool TryDealDamage(CardInstance source, IReadOnlyList<string> keywords, GameTarget target, int amount, bool isCombatDamage)
+        {
+            bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
+            if (amount <= 0) return false;
             if (target.PlayerId is int playerId)
             {
                 var player = State.GetPlayer(playerId);
-                if (player.HasLost) return;
+                if (player.HasLost) return false;
                 Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {player.Name}.");
                 if (isCombatDamage && source.IsCommander) player.AddCommanderDamage(source.InstanceId, amount);
 
-                var poison = isCombatDamage ? source.Effective.Keywords.Sum(ParseToxic) : 0;
-                if (source.HasKeyword(Keyword.Infect)) poison += amount;
+                var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
+                if (Has(Keyword.Infect)) poison += amount;
                 else ChangeLife(player, -amount);
                 if (poison > 0) AddPoison(player, poison);
-            }
-            else
-            {
-                if (!State.TryGetCard(target.CardId.Value, out var card) || card.Zone != ZoneType.Battlefield) return;
-                if (card.IsProtectedFrom(source))
-                {
-                    WriteLog($"{card.Name} has protection from {source.Name}.");
-                    return;
-                }
-                Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
-                // Looked up first, because removing the last loyalty counter does not change what it was.
-                var (isPlaneswalker, isBattle) = (card.IsPlaneswalker, card.IsBattle);
-                if (card.IsCreature)
-                {
-                    if (source.HasKeyword(Keyword.Infect) || source.HasKeyword(Keyword.Wither)) ChangeCounters(card, CounterType.MinusOneMinusOne, amount);
-                    else card.DamageMarked += amount;
-                    if (source.HasKeyword(Keyword.Deathtouch)) card.HasDeathtouchDamage = true;
-                }
-                if (isPlaneswalker) ChangeCounters(card, CounterType.Loyalty, -amount);
-                if (isBattle) ChangeCounters(card, CounterType.Defense, -amount);
+                return true;
             }
 
-            // Lifelink is part of the damage itself and does not use the stack.
-            if (source.HasKeyword(Keyword.Lifelink)) ChangeLife(State.GetPlayer(source.ControllerId), amount);
-            Trigger(new TriggerEvent(TriggerType.DealsDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount });
-            var isToBattle = target.CardId is int damagedId && State.GetCard(damagedId).IsBattle;
-            if (isCombatDamage) Trigger(new TriggerEvent(TriggerType.DealsCombatDamage) { Card = source, PlayerId = target.PlayerId, Amount = amount, IsToBattle = isToBattle });
+            if (!State.TryGetCard(target.CardId.Value, out var card) || card.Zone != ZoneType.Battlefield) return false;
+            if (card.IsProtectedFrom(source))
+            {
+                WriteLog($"{card.Name} has protection from {source.Name}.");
+                return false;
+            }
+            Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
+            // Looked up first, because removing the last loyalty counter does not change what it was.
+            var (isPlaneswalker, isBattle) = (card.IsPlaneswalker, card.IsBattle);
+            if (card.IsCreature)
+            {
+                if (Has(Keyword.Infect) || Has(Keyword.Wither)) ChangeCounters(card, CounterType.MinusOneMinusOne, amount);
+                else card.DamageMarked += amount;
+                if (Has(Keyword.Deathtouch)) card.HasDeathtouchDamage = true;
+            }
+            if (isPlaneswalker) ChangeCounters(card, CounterType.Loyalty, -amount);
+            if (isBattle) ChangeCounters(card, CounterType.Defense, -amount);
+            return true;
         }
 
         private void AddPoison(PlayerState player, int amount)
@@ -159,9 +216,15 @@ namespace Commander.Core.Engine
         /// </summary>
         private void UpdateControl()
         {
+            var abandoned = new List<CardInstance>();
             foreach (var card in State.Battlefield.ToList())
             {
                 var controllerId = FindController(card);
+                if (State.GetPlayer(controllerId).HasLost)
+                {
+                    abandoned.Add(card);
+                    continue;
+                }
                 if (controllerId == card.ControllerId) continue;
                 State.Combat?.Remove(card.InstanceId);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Remove(card);
@@ -171,6 +234,8 @@ namespace Commander.Core.Engine
                 State.Touch();
                 Raise(new ControlChanged(card.InstanceId, controllerId), $"{State.GetPlayer(controllerId).Name} controls {card.Name}.");
             }
+            // Nobody is left to take these back.
+            if (abandoned.Count > 0) MoveTogether(abandoned, ZoneType.Exile);
         }
 
         private int FindController(CardInstance card)
@@ -186,7 +251,7 @@ namespace Commander.Core.Engine
             }
             foreach (var (source, _) in State.FindStatics(s => s.GrantsControl).Where(s => s.Source.AttachedToId == card.InstanceId))
             {
-                if (source.Timestamp > timestamp) (controllerId, timestamp) = (source.ControllerId, source.Timestamp);
+                if (source.Timestamp > timestamp && !State.GetPlayer(source.ControllerId).HasLost) (controllerId, timestamp) = (source.ControllerId, source.Timestamp);
             }
             return controllerId;
         }
@@ -204,7 +269,26 @@ namespace Commander.Core.Engine
         private List<CardInstance> FindCards(IReadOnlyList<int> ids) => ids.Select(State.GetCard).Where(c => !c.HasLeftGame).ToList();
 
         void IGameEffects.DealDamage(int sourceCardId, GameTarget target, int amount) =>
-            DealDamage(State.GetCard(sourceCardId), target, amount, isCombatDamage: false);
+            ((IGameEffects)this).DealDamage(sourceCardId, new[] { target }, amount);
+
+        void IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount)
+        {
+            var source = State.GetCard(sourceCardId);
+            DealDamageTogether(targets.Select(t => (source, t, amount)), isCombatDamage: false, FindLastKnown(source));
+        }
+
+        /// <summary>
+        /// The source of the ability that resolves, as it was on the battlefield, if it has left. Null when the card is still
+        /// the object that the ability means.
+        /// </summary>
+        private CardSnapshot FindLastKnown(CardInstance source)
+        {
+            var then = _resolving?.SourceSnapshot?.CardId == source.InstanceId ? _resolving.SourceSnapshot
+                : _resolving?.Trigger?.Snapshot?.CardId == source.InstanceId ? _resolving.Trigger.Snapshot : null;
+            if (then == null || then.ZoneChangeCount == source.ZoneChangeCount) return null;
+            // It may have changed between being used and leaving.
+            return source.LastKnown?.ZoneChangeCount == then.ZoneChangeCount ? source.LastKnown : then;
+        }
 
         void IGameEffects.ChangeLife(int playerId, int change) => ChangeLife(State.GetPlayer(playerId), change);
 
@@ -241,6 +325,16 @@ namespace Commander.Core.Engine
             State.TryGetCard(cardId, out var card) && !card.IsToken
                 ? EnterBattlefield(card, controllerId, isTapped, faceIndex)
                 : Enumerable.Empty<ChoiceRequest>();
+
+        IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
+        {
+            var entered = new List<CardInstance>();
+            foreach (var card in FindCards(cardIds).Where(c => !c.IsToken))
+            {
+                foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
+            }
+            foreach (var card in entered) AnnounceEntering(card);
+        }
 
         void IGameEffects.Destroy(IReadOnlyList<int> cardIds) => DestroyCards(FindCards(cardIds));
 
@@ -297,6 +391,9 @@ namespace Commander.Core.Engine
         {
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || card.CopiedFace != null || card.Definition.Layout != "transform") return;
+            // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
+            var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
+            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");

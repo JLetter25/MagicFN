@@ -150,6 +150,8 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 
 ## Good to know when changing things
 
+- `RULES.md` lists which official rules are tested, partly built, missing or left out, and the known differences. Change it
+  together with the engine. Tests for a rule follow the official text, not what the engine does now.
 - Rules text the parser does not understand does nothing and is reported as unsupported. Some tests require certain
   wordings to stay unsupported, such as "Draw two cards at the beginning of the next end step" in `OracleParserTests`.
 - "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a

@@ -22,6 +22,7 @@ namespace Commander.Core.Effects
             CastingOption = card.CastingOption;
             Face = card.Face;
             ChosenType = card.ChosenType;
+            Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
         }
 
@@ -40,6 +41,7 @@ namespace Commander.Core.Effects
         /// <summary>What a copy of it looks like.</summary>
         internal CardCharacteristics Face { get; }
         internal string ChosenType { get; }
+        internal IReadOnlyList<string> Keywords { get; }
         public IReadOnlyDictionary<string, int> Counters { get; }
     }
 

@@ -41,7 +41,8 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var total = 0;
+            // Everybody chooses before anybody discards.
+            var discards = new List<(int PlayerId, List<int> CardIds)>();
             foreach (var player in _who.Find(context))
             {
                 var hand = player.Hand.ToList();
@@ -59,10 +60,10 @@ namespace Commander.Core.Effects
                     yield return ask;
                     chosen.Add(context.State.GetCard(ask.CardId.Value));
                 }
-                context.Game.Discard(player.PlayerId, chosen.Select(c => c.InstanceId).ToList());
-                total += chosen.Count;
+                discards.Add((player.PlayerId, chosen.Select(c => c.InstanceId).ToList()));
             }
-            context.LastAmount = total;
+            context.LastAmount = discards.Sum(d => d.CardIds.Count);
+            foreach (var (playerId, cardIds) in discards) context.Game.Discard(playerId, cardIds);
         }
     }
 
@@ -137,7 +138,7 @@ namespace Commander.Core.Effects
             if (_cards != null) targets.AddRange(_cards.Find(context).Select(c => GameTarget.Card(c.InstanceId)));
             if (_players != null) targets.AddRange(_players.Find(context).Select(p => GameTarget.Player(p.PlayerId)));
             targets.RemoveAll(t => t.IsNone);
-            foreach (var target in targets) context.Game.DealDamage(source.InstanceId, target, amount);
+            context.Game.DealDamage(source.InstanceId, targets, amount);
             context.LastAmount = Math.Max(0, amount) * targets.Count;
         }
     }
@@ -232,16 +233,11 @@ namespace Commander.Core.Effects
                 }
 
                 var toTop = found.Where((_, i) => _destinations[i] == ZoneType.Library).ToList();
+                var toBattlefield = found.Where((_, i) => _destinations[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
+                foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => player.PlayerId, IsTapped)) yield return request;
                 for (var i = 0; i < found.Count; i++)
                 {
-                    if (_destinations[i] == ZoneType.Battlefield)
-                    {
-                        foreach (var request in context.Game.PutOntoBattlefield(found[i].InstanceId, player.PlayerId, IsTapped)) yield return request;
-                    }
-                    else if (_destinations[i] != ZoneType.Library)
-                    {
-                        context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
-                    }
+                    if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
                 context.Game.Shuffle(player.PlayerId);
@@ -390,10 +386,13 @@ namespace Commander.Core.Effects
             foreach (var card in player.Library.TakeWhile(_ => found.Count < count)) (_filter.Matches(card, context) ? found : others).Add(card);
 
             if (found.Count + others.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", player.Library.Take(found.Count + others.Count).Select(c => c.Name))}.");
-            foreach (var card in found)
+            if (Destination == ZoneType.Battlefield)
             {
-                if (Destination != ZoneType.Battlefield) context.Game.MoveCard(card.InstanceId, Destination);
-                else foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false)) yield return request;
+                foreach (var request in context.Game.PutOntoBattlefieldTogether(found.Select(c => c.InstanceId).ToList(), _ => player.PlayerId, false)) yield return request;
+            }
+            else
+            {
+                foreach (var card in found) context.Game.MoveCard(card.InstanceId, Destination);
             }
             if (PutsRestOnBottom)
             {
@@ -457,10 +456,13 @@ namespace Commander.Core.Effects
                 if (ask.CardId == null) break;
                 taken.Add(context.State.GetCard(ask.CardId.Value));
             }
-            foreach (var card in taken)
+            if (Destination == ZoneType.Battlefield)
             {
-                if (Destination != ZoneType.Battlefield) context.Game.MoveCard(card.InstanceId, Destination);
-                else foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, IsTapped)) yield return request;
+                foreach (var request in context.Game.PutOntoBattlefieldTogether(taken.Select(c => c.InstanceId).ToList(), _ => player.PlayerId, IsTapped)) yield return request;
+            }
+            else
+            {
+                foreach (var card in taken) context.Game.MoveCard(card.InstanceId, Destination);
             }
             context.Game.MoveCards(cards.Except(taken).Select(c => c.InstanceId).ToList(), Rest, toLibraryBottom: Rest == ZoneType.Library);
         }

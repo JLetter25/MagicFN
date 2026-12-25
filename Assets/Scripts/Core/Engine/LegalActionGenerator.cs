@@ -252,7 +252,7 @@ namespace Commander.Core.Engine
         private static IEnumerable<GameAction> GetCardPlays(GameState state, PlayerState player, bool tapsForMana)
         {
             var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure || c.IsCastableFromExile))
-                .Concat(player.Graveyard.Where(c => c.HasFlashback)).Concat(FindPermittedCards(state, player)).Distinct()
+                .Concat(player.Graveyard.Where(c => c.HasFlashback || ActionRules.HasGivenFlashback(state, player, c))).Concat(FindPermittedCards(state, player)).Distinct()
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
             return playable.Select(p => (GameAction)new PlayLand(player.PlayerId, p.InstanceId, p.Face))
                 .Concat(playable.Select(p => new CastSpell(player.PlayerId, p.InstanceId, p.Face,

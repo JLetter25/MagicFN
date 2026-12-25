@@ -153,6 +153,12 @@ namespace Commander.Core.Cards
             /// <summary>The ability triggers when a spell is cast, so "that spell" is on the stack.</summary>
             public bool IsAboutCastSpell;
 
+            /// <summary>The event is damage, so "that permanent or player" is whoever got it.</summary>
+            public bool HurtInEvent;
+
+            /// <summary>The event is damage by a source that somebody else controls.</summary>
+            public bool ControllerOfSource;
+
             /// <summary>For "becomes a copy of ..., except it has this ability": gets the ability once it is complete.</summary>
             public CopyChanges KeepsThisAbility;
 
@@ -237,6 +243,7 @@ namespace Commander.Core.Cards
                 };
             }
             KeepRest();
+            AddGraveyardOption();
             WriteNames(_behavior, _name);
             return _behavior;
         }
@@ -273,6 +280,7 @@ namespace Commander.Core.Cards
         {
             var line = Normalize(original);
             if (line.Length == 0) return; // Nothing but reminder text.
+            _clauses = 0;
             if (_typeLine.Contains("Class") && TryLevelLine(line, original)) return;
             if (TryConditionalLine(original) is bool isConditional)
             {
@@ -353,7 +361,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
+            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryMiddleLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);

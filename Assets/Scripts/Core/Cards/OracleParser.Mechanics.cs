@@ -173,7 +173,7 @@ namespace Commander.Core.Cards
 
                 case "foretell":
                     if (!isOnlyMana) return false;
-                    AddSpecialAction(text, Cost.OfMana("{2}"), new Sequence(new ExileFaceDown(CardSet.Source),
+                    AddSpecialAction(text, Cost.OfMana("{2}"), new Sequence(new ExileFaceDown(CardSet.Source), new Act(c => c.Game.Report(new TriggerEvent(TriggerType.Foretells) { PlayerId = c.ControllerId })),
                         new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, IsForLaterTurns = true, InsteadOfMana = cost.Mana, Name = "Foretell" }), false);
                     _behavior.Activated.Last().Condition = Condition.YourTurn;
                     return true;

@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(MiddlePassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -309,9 +309,17 @@ namespace Commander.Core.Cards
         private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
             @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
 
+        /// <summary>
+        /// How many parts of the current line have been tried. A long list of conditions can be taken apart in millions of ways, which
+        /// would keep a deck from loading. No line that is understood needs more than a small part of the maximum.
+        /// </summary>
+        private int _clauses;
+        private const int MaximumClauses = 1000;
+
         /// <summary>A sentence or a part of one. Longer ones are taken apart until every part is known.</summary>
         private Effect ParseClause(string text)
         {
+            if (++_clauses > MaximumClauses) return null;
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
             text = Regex.Replace(text, "^(it|that creature|they|those creatures) also (gets?|gains?|has|have) ", "$1 $2 ", Options);
             text = Regex.Replace(text, "^draw another card\\b", "draw a card", Options);

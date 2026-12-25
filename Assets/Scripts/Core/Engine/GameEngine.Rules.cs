@@ -154,6 +154,7 @@ namespace Commander.Core.Engine
                 Modes = original.Modes,
                 X = original.X,
                 CastingOption = original.CastingOption,
+                Given = original.Given,
                 Targets = original.Targets,
                 TargetSpecs = original.TargetSpecs,
                 TargetZoneChanges = original.TargetZoneChanges,

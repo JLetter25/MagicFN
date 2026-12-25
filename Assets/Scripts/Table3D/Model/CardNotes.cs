@@ -33,6 +33,7 @@ namespace Commander.Table3D
             if (card.IsPrepared) notes.Add("prepared");
             if (card.IsSaddled) notes.Add("saddled");
             if (card.IsMonstrous) notes.Add("monstrous");
+            if (card.IsHarnessed) notes.Add("harnessed");
             if (state.GetPlayer(card.ControllerId).RingBearer == card) notes.Add("carries the Ring");
             if (card.AttachedToPlayerId is int enchanted) notes.Add($"on {state.GetPlayer(enchanted).Name}");
             if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");

@@ -18,12 +18,20 @@ namespace Commander.Core.Engine
         {
             foreach (var player in order)
             {
-                foreach (var card in player.Hand.Where(c => c.Face.Behavior.MayBeginInPlay).ToList())
+                foreach (var card in player.Hand.Where(c => c.Face.Behavior.MayBeginInPlay && (c.Face.Behavior.BeginsLaterWith == null || player.PlayerId != State.StartingPlayerId)).ToList())
                 {
+                    // It may have been exiled for another one.
+                    if (card.Zone != ZoneType.Hand) continue;
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"Begin the game with {card.Name} on the battlefield?", card.InstanceId, "Yes", "Keep it in hand");
                     yield return ask;
                     if (!ask.IsYes) continue;
                     foreach (var request in EnterBattlefield(card, player.PlayerId, false, 0, text: $"{player.Name} begins the game with {card.Name} on the battlefield.")) yield return request;
+                    if (!(card.Face.Behavior.BeginsLaterWith is string counter)) continue;
+                    ChangeCounters(card, counter, 1, player.PlayerId);
+                    if (player.Hand.Count == 0) continue;
+                    var given = ChoiceRequest.ForCards(player.PlayerId, $"{card.Name}: exile a card from your hand.", player.Hand, "Exile {0}");
+                    yield return given;
+                    MoveCard(State.GetCard(given.CardId.Value), ZoneType.Exile, text: $"{player.Name} exiles {State.GetCard(given.CardId.Value).Name} from their hand.");
                 }
             }
         }
@@ -349,6 +357,7 @@ namespace Commander.Core.Engine
                 case TurnStep.EndOfCombat: return TriggerType.EndOfCombat;
                 case TurnStep.PostcombatMain: return TriggerType.PostcombatMain;
                 case TurnStep.EndStep: return TriggerType.EndStep;
+                case TurnStep.Cleanup: return TriggerType.CleanupStep;
                 default: return null;
             }
         }

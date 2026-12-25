@@ -291,7 +291,13 @@ namespace Commander.Core.Cards
                     return !_choosesColor ? null : Colors.Select(c => new ManaOption(c) { Condition = new Condition("the chosen color", x => IsChosen(x, c)), IsColorCondition = true }).ToList();
             }
 
-            var match = Regex.Match(text, @"^add one mana of any (?:color|type) among (?<cards>.+)$", Options);
+            var match = Regex.Match(text, "^add (?<n>two|three|four|five) mana of the chosen color$", Options);
+            if (match.Success)
+            {
+                var number = ParseWord(match.Groups["n"].Value.ToLowerInvariant());
+                return !_choosesColor ? null : Colors.Select(c => new ManaOption(Enumerable.Repeat(c, number).ToArray()) { Condition = new Condition("the chosen color", x => IsChosen(x, c)), IsColorCondition = true }).ToList();
+            }
+            match = Regex.Match(text, @"^add one mana of any (?:color|type) among (?<cards>.+)$", Options);
             if (match.Success)
             {
                 var filter = ParsePermanents(match.Groups["cards"].Value);
@@ -406,6 +412,10 @@ namespace Commander.Core.Cards
                     (isForAbilities && p.IsAbilityOf(type) && (from == null || p.IsAbilityOf(from))));
             }
 
+            if (_choosesColor && text.Equals("to cast monocolored spells of that color", StringComparison.OrdinalIgnoreCase))
+            {
+                return new ManaRestriction("only to cast monocolored spells of " + ManaRestriction.ChosenColor, (p, color) => ManaCost.TryParseColor(color, out var chosen) && p.IsSpellOfOnly(chosen));
+            }
             if (text.Equals("to activate abilities", StringComparison.OrdinalIgnoreCase)) return new ManaRestriction("only to activate abilities", p => p.AbilitySource != null);
             var match = Regex.Match(text, @"^to (?:cast (?<spells>[a-z ,]*?spells?)(?: or (?:to )?activate (?:an )?abilit(?:y|ies)(?: of (?<source>[a-z ]+))?)?|activate (?:an )?abilit(?:y|ies) of (?<source>[a-z ]+?)(?: or cast (?<spells>[a-z ,]*?spells?))?)$", Options);
             if (!match.Success) return ParsePurposes(text);

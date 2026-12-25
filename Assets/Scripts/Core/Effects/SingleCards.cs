@@ -38,16 +38,18 @@ namespace Commander.Core.Effects
         /// <summary>Copies of the same card are interchangeable in a library, so each name is offered once.</summary>
         internal static IEnumerable<ChoiceRequest> Search(EffectContext c, PlayerState library, PlayerState who, string what, Func<CardInstance, bool> fits, int count, List<CardInstance> found, bool hasDifferentNames = false)
         {
-            if (c.State.FindRules(RuleType.CannotSearchLibraries, who).Any()) yield break;
+            if (!Searching.IsPossible(c, who)) yield break;
+            var chooser = c.State.GetPlayer(Searching.FindChooser(c, who, library));
             while (found.Count < count)
             {
                 var options = library.Library.Except(found).Where(o => fits(o) && (!hasDifferentNames || found.All(f => f.Name != o.Name))).GroupBy(o => o.Name).Select(g => g.First()).ToList();
                 if (options.Count == 0) break;
-                var ask = Pick(c, who, $"search for {what}{(count > 1 && count < 100 ? $" ({found.Count} of {count} found)" : "")}.", options, "Find {0}", found.Count == 0 ? "Find nothing" : "Find nothing more");
+                var ask = Pick(c, chooser, $"search for {what}{(count > 1 && count < 100 ? $" ({found.Count} of {count} found)" : "")}.", options, "Find {0}", found.Count == 0 ? "Find nothing" : "Find nothing more");
                 yield return ask;
                 if (ask.CardId == null) break;
                 found.Add(c.State.GetCard(ask.CardId.Value));
             }
+            Searching.GiveAway(c, who, library, found);
             c.Game.ReportSearch(who.PlayerId);
         }
 

@@ -142,6 +142,7 @@ namespace Commander.Core.Engine
             SpendMana(player, payment);
             if (spell.Permission != null) UsePermission(spell.Permission);
             var castFrom = card.Zone;
+            var isSorceryTime = action != null && ActionRules.IsSorceryTime(State, player);
             var isFromCommandZone = castFrom == ZoneType.Command;
             MoveCard(card, ZoneType.Stack, faceIndex: spell.FaceIndex, controllerId: player.PlayerId);
             card.SpellX = spell.X;
@@ -155,6 +156,7 @@ namespace Commander.Core.Engine
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
             item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
+            item.WasSorceryTime = isSorceryTime;
             item.CommanderTaxPaid = spell.Tax;
             item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId))) | UseUpRules(player, card);
             item.CastingOption = spell.Option?.Name ?? spell.Permission?.Name;
@@ -215,7 +217,7 @@ namespace Commander.Core.Engine
             SpendMana(player, payment);
             if (ability.IsSpecialAction)
             {
-                if (ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
+                if (ability.IsOncePerTurn) ActionRules.UseUp(card, ability);
                 PayCosts(announcement);
                 foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
                 // Nobody else may learn which card was foretold.
@@ -224,7 +226,7 @@ namespace Commander.Core.Engine
             }
             var item = PutOnStack(announcement, StackItemKind.Ability);
             item.ManaSpent = payment.Select(u => u.Type).ToList();
-            if (ability.IsLoyalty || ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
+            if (ability.IsLoyalty || ability.IsOncePerTurn) ActionRules.UseUp(card, ability);
             var isPermanent = card.Zone == ZoneType.Battlefield;
             if (ability.IsExhaust) card.Exhaust(ability);
             PayCosts(announcement, item);

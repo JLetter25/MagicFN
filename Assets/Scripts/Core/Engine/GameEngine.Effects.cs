@@ -726,7 +726,7 @@ namespace Commander.Core.Engine
         void IGameEffects.Transform(int cardId)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || card.CopiedFace != null || card.Definition.Layout != "transform") return;
+            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card)) return;
             // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
             if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
@@ -734,9 +734,16 @@ namespace Commander.Core.Engine
             TurnOver(card);
         }
 
+        /// <summary>Both kinds of double-faced cards can transform (rule 712.3), but not into an instant or a sorcery (rule 701.27e).</summary>
+        private static bool CanTurnOver(CardInstance card)
+        {
+            if (card.CopiedFace != null || card.CurrentFaceIndex > 1) return false;
+            return card.Definition.Layout == "transform" || (card.Definition.Layout == "modal_dfc" && card.GetFace(1 - card.CurrentFaceIndex).IsPermanent);
+        }
+
         private void TurnOver(CardInstance card)
         {
-            if (card.CopiedFace != null || card.Definition.Layout != "transform" || card.CurrentFaceIndex > 1) return;
+            if (!CanTurnOver(card)) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             card.Timestamp = State.NextId++;

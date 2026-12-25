@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Effects;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Cards
@@ -9,6 +10,8 @@ namespace Commander.Core.Cards
     /// <summary>How a permanent enters the battlefield.</summary>
     public sealed class EntersRule
     {
+        /// <summary>For "If ~ would enter, sacrifice two untapped lands instead. If you do, put ~ onto the battlefield.", or null.</summary>
+        internal EntersPrice Price { get; set; }
         public bool IsTapped { get; internal set; }
 
         /// <summary>For "unless you control ...". Only matters with <see cref="IsTapped"/>.</summary>
@@ -33,6 +36,15 @@ namespace Commander.Core.Cards
 
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
         internal List<(string Type, Amount Count)> MoreCounters { get; } = new List<(string Type, Amount Count)>();
+    }
+
+    /// <summary>What has to be given up, or the permanent goes to its owner's graveyard instead of entering.</summary>
+    internal sealed class EntersPrice
+    {
+        public CardFilter Cards { get; set; }
+        public int Count { get; set; }
+        public bool IsDiscard { get; set; }
+        public bool IsOptional { get; set; }
     }
 
     /// <summary>What is different about a copy: the part after "except". It belongs to what later copies copy.</summary>
@@ -78,6 +90,9 @@ namespace Commander.Core.Cards
 
         /// <summary>The permanents that can be copied.</summary>
         public CardFilter Cards { get; }
+
+        /// <summary>For "any creature card in a graveyard".</summary>
+        internal ZoneType Zone { get; set; } = ZoneType.Battlefield;
 
         /// <summary>Null for an exact copy.</summary>
         public CopyChanges Changes { get; }
@@ -166,6 +181,18 @@ namespace Commander.Core.Cards
         /// <summary>For "If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
         public bool MayBeginInPlay { get; internal set; }
 
+        /// <summary>
+        /// For "and you're not the starting player": only for the others, with a counter of this kind, and then they exile a card
+        /// from their hand. Null for cards that may always begin in play.
+        /// </summary>
+        internal string BeginsLaterWith { get; set; }
+
+        /// <summary>For splice: what kind of spell it goes onto, and what that costs. Null for other cards.</summary>
+        internal (string Onto, ManaCost Cost)? Splice { get; set; }
+
+        /// <summary>For "If you cast it any time a sorcery couldn't have been cast": it is sacrificed at the next cleanup step.</summary>
+        internal bool IsSacrificedAfterFlash { get; set; }
+
         /// <summary>For reconfigure: this Equipment is a creature while it is not attached to one.</summary>
         internal bool IsReconfigurable { get; set; }
 
@@ -250,6 +277,9 @@ namespace Commander.Core.Cards
                 ExiledInsteadOfGraveyard = ExiledInsteadOfGraveyard,
                 ExiledInsteadOfDying = ExiledInsteadOfDying,
                 MayBeginInPlay = MayBeginInPlay,
+                BeginsLaterWith = BeginsLaterWith,
+                IsSacrificedAfterFlash = IsSacrificedAfterFlash,
+                Splice = Splice,
                 IsReconfigurable = IsReconfigurable,
                 Madness = Madness,
                 BackOption = BackOption,

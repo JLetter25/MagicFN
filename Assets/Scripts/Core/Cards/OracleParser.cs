@@ -216,6 +216,7 @@ namespace Commander.Core.Cards
                     MaximumModes = _spellModes.Count
                 };
             }
+            KeepRest();
             WriteNames(_behavior, _name);
             return _behavior;
         }
@@ -386,6 +387,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex OnlySorcery = new Regex(@" (?:Activate|Equip) only as a sorcery\.", Options);
         private static readonly Regex OnlyOnce = new Regex(@" Activate only once each turn\.", Options);
+        private static readonly Regex OnlyChosenMana = new Regex(@" Spend only mana of the chosen color to activate this ability\.", Options);
         private static readonly Regex OnlyYourTurn = new Regex(@" Activate only during your turn\.", Options);
         private static readonly Regex OnlyIf = new Regex(@" Activate only if (?<condition>[^.]+)\.", Options);
 
@@ -406,6 +408,8 @@ namespace Commander.Core.Cards
             for (Match both; (both = SeveralLimits.Match(text)).Success;) text = SeveralLimits.Replace(text, " Activate only ${first}. Activate only ${second}.", 1);
             var isSorcerySpeed = Take(OnlySorcery, out _);
             var isOnce = Take(OnlyOnce, out _);
+            var isOneColor = Take(OnlyChosenMana, out _);
+            if (isOneColor && !_choosesColor) return false;
             var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;
             if (Take(OnlyThen, out var then) && (condition = ParseTiming(then.Groups["when"].Value)) == null) return false;
             if (Take(OnlyIf, out var only))
@@ -438,6 +442,7 @@ namespace Commander.Core.Cards
                 MaximumModes = maximum,
                 IsSorcerySpeed = isSorcerySpeed,
                 IsOncePerTurn = isOnce,
+                OnlyChosenColor = isOneColor,
                 Condition = condition,
                 CostsLess = less,
                 Zone = FindZoneOfEffect(text) ?? FindZone(cost, costText)

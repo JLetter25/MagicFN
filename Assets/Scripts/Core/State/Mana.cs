@@ -30,6 +30,7 @@ namespace Commander.Core.State
         /// <summary>The spell or the source of the ability, or null when only a face of it is known.</summary>
         internal CardInstance SpellCard => _spellCard;
 
+        internal bool IsSpellOfOnly(ManaType color) => Spell != null && (_spellCard?.Effective.Colors ?? Spell.Colors).Distinct().SequenceEqual(new[] { color });
         internal bool IsSpellOf(string type) => Spell != null && type != null && (_spellCard?.Effective.HasType(type) ?? Spell.HasType(type));
         internal bool IsAbilityOf(string type) => AbilitySource != null && type != null && AbilitySource.Effective.HasType(type);
     }
@@ -39,6 +40,7 @@ namespace Commander.Core.State
     {
         /// <summary>How <see cref="Text"/> refers to a type that is only known once the source has entered.</summary>
         internal const string ChosenType = "the chosen type";
+        internal const string ChosenColor = "the chosen color";
 
         private readonly Func<ManaPurpose, string, bool> _allows;
         private readonly string _chosenType;
@@ -66,8 +68,8 @@ namespace Commander.Core.State
         public bool MakesUncounterable { get; internal set; }
 
         /// <summary>The restriction for mana from one permanent, whose chosen type no longer changes.</summary>
-        internal ManaRestriction For(CardInstance source) => source.ChosenType == null || !Text.Contains(ChosenType) ? this
-            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent, Gift = Gift };
+        internal ManaRestriction For(CardInstance source) => source.ChosenType == null || (!Text.Contains(ChosenType) && !Text.Contains(ChosenColor)) ? this
+            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType).Replace(ChosenColor, "the color " + source.ChosenType.ToLowerInvariant()), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent, Gift = Gift };
 
         /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
         public bool Allows(ManaPurpose purpose) => purpose != null && _allows(purpose, _chosenType);
@@ -90,6 +92,9 @@ namespace Commander.Core.State
 
         /// <summary>The kind of counter that the permanent enters with, or null.</summary>
         public string Counter { get; set; }
+
+        /// <summary>For Opal Palace: as many counters as the commander was cast from the command zone.</summary>
+        public bool IsForEachCast { get; set; }
 
         public bool Fits(CardInstance spell, GameState state, int playerId) => Spells?.Matches(spell, new Effects.EffectContext(state, spell, playerId)) != false;
     }
@@ -193,6 +198,11 @@ namespace Commander.Core.State
         /// <summary>How many Phyrexian symbols are paid with 2 life each instead of mana.</summary>
         public int PhyrexianPaidWithLife { get; set; }
         public ManaPurpose Purpose { get; set; }
+
+        /// <summary>For "Spend only mana of the chosen color": the only color that pays, or null.</summary>
+        internal ManaType? OnlyColor { get; set; }
+
+        internal bool Accepts(ManaUnit unit) => (OnlyColor == null || unit.Type == OnlyColor) && (unit.Restriction == null || unit.Restriction.Allows(Purpose));
     }
 
     /// <summary>A mana cost such as "{X}{2}{G}{W/U}{B/P}{S}".</summary>
@@ -303,7 +313,7 @@ namespace Commander.Core.State
             payment = null;
             if (!IsSupported || terms.PhyrexianPaidWithLife > PhyrexianCount) return false;
             var generic = Math.Max(0, Generic + terms.X * XCount + terms.ExtraGeneric);
-            var usable = pool.Units.Where(u => u.Restriction == null || u.Restriction.Allows(terms.Purpose)).ToList();
+            var usable = pool.Units.Where(terms.Accepts).ToList();
             if (usable.Count < generic + _symbols.Count - terms.PhyrexianPaidWithLife) return false;
 
             var spent = new List<ManaUnit>();

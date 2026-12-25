@@ -134,7 +134,7 @@ namespace Commander.Core.Engine
             {
                 return StateBasedAction.SagaFinished;
             }
-            return card.IsAura && card.Face.Behavior.Enchant != null && !HasLegalHost(card) ? StateBasedAction.IllegalAura : (StateBasedAction?)null;
+            return card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !HasLegalHost(card) ? StateBasedAction.IllegalAura : (StateBasedAction?)null;
         }
 
         private bool HasOpenTrigger(CardInstance card, TriggerType type) =>
@@ -145,14 +145,16 @@ namespace Commander.Core.Engine
         private static bool HasChapters(CardInstance card) =>
             card.Face.Behavior.LastChapter > 0 && card.Effective.Triggers.Any(t => t.When.Type == TriggerType.ChapterReached);
 
-        private bool HasLegalHost(CardInstance aura) => aura.Face.Behavior.Enchant.Cards == null
+        private bool HasLegalHost(CardInstance aura) => aura.EnchantsOnly == null && aura.Face.Behavior.Enchant.Cards == null
             ? !aura.IsCreature && aura.AttachedToPlayerId is int playerId && !State.GetPlayer(playerId).HasLost && !State.GetPlayer(playerId).IsProtectedFrom(aura) &&
                 (aura.Face.Behavior.Enchant.Players != Side.Opponent || playerId != aura.ControllerId)
-            : !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
+            : !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && (host.Zone != ZoneType.Battlefield || !host.IsProtectedFrom(aura)) &&
             CanEnchant(aura, host);
 
-        private bool CanEnchant(CardInstance aura, CardInstance host) =>
-            aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
+        /// <summary>Animate Dead enchants a card in a graveyard, until it has put that card onto the battlefield.</summary>
+        private bool CanEnchant(CardInstance aura, CardInstance host) => aura.EnchantsOnly is (int cardId, int zoneChanges)
+            ? host.InstanceId == cardId && host.ZoneChangeCount == zoneChanges && host.Zone == ZoneType.Battlefield && host.IsCreature
+            : host.Zone == aura.Face.Behavior.Enchant.Zone && aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
 
         /// <summary>
         /// Equipment only stays on creatures and while it is not one itself, and nothing stays on a permanent with protection from it.

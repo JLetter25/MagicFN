@@ -64,7 +64,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 104.4b | An endless loop that nobody can stop is a draw | Tested, by the loop guard | `LoopGuardTests.ATriggerThatSetsItselfOffForeverEndsTheGame` |
 | 106, 106.4 | Mana, and that it is lost when a step ends | Tested | `TurnAndPriorityTests.UnspentManaIsLostWhenTheStepEnds`, `StackAndManaTests.CostsArePaidWithTheRightMana`, `CostTests.RestrictedManaOnlyPaysForWhatItAllows`, `WordingFamilyTests.HorizonStoneKeepsManaAsColorless` |
 | 107.1b | A negative amount counts as zero | Tested | `RulesInteractionTests.LifeOfANegativeAmountIsNotGained`, `RulesCombatTests.PowerOfZeroOrLessDealsNoDamage` |
-| 107.3 | X | Tested | `CostTests.XIsChosenUpToWhatThePoolCanPay`, `CostTests.XAndTheTargetCanComeAlongWithTheAction` |
+| 107.3 | X | Tested | `CostTests.XIsChosenUpToWhatThePoolCanPay`, `CostTests.XAndTheTargetCanComeAlongWithTheAction`, `StapleGapTests.OsgirIsNotOfferedWithoutEnoughManaForAnyArtifact` |
 | 107.4 | Hybrid, Phyrexian and snow mana | Tested | `CostTests.PhyrexianManaCostsAColorOrTwoLife`, `CostTests.PhyrexianManaNeedsEnoughLife`, `CostTests.SnowManaComesFromSnowPermanents` |
 | 107.14 | Energy | Tested | `RulesMechanicTests.EnergyIsKeptAndPaid` |
 | 111 | Tokens | Tested | `PermanentTests.TokensHaveAllCharacteristics`, `PermanentTests.AnExiledTokenDoesNotComeBack`, `RulesInteractionTests.ATokenThatLeavesIsNoticedAndThenCeasesToExist` |
@@ -87,7 +87,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1i, 729 | Rad counters | Tested | `MechanicFamilyTests.RadiationMillsAndCostsLifeForNonlandCards` |
 | 122.1j | Hone counters | Missing | |
 | 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
-| 122.5 | Moving counters | Partly: only on single cards such as Forgotten Ancient | |
+| 122.5 | Moving counters | Tested | `StapleGapTests.TheOzolithKeepsCountersAndGivesThemAway`, `StapleGapTests.ResourcefulDefenseMovesAsManyCountersAsYouWant` |
 | 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith`, `CardInteractionTests.WindingConstrictorAddsOneOfEachKindAlsoForPlayers` |
 | 122 | Counters that can't be put on something | Tested | `CardInteractionTests.SolemnityLetsAPersistentCreatureReturnEveryTime`, `CardInteractionTests.DarkDepthsUnderSolemnityWakesUpAtOnce`, `CardInteractionTests.SolemnityDoesNotTouchPlaneswalkers`, `CardInteractionTests.MeliraStopsPoisonAndCountersThatMakeCreaturesSmaller` |
 
@@ -103,6 +103,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 301.7 | Vehicles and crew | Tested | `RealKeywordTests.ACrewedVehicleIsACreatureUntilTheEndOfTheTurn` |
 | 302.6 | Summoning sickness | Tested | `RulesSpellTests.SummoningSicknessStopsTapAbilitiesButNotOthers`, `CombatTests.OnlySuitableCreaturesCanAttack` |
 | 303.4 | Auras | Tested, on permanents | `PermanentTests.AnAuraEntersAttachedToItsTarget`, `PermanentTests.AnAuraWithoutItsTargetNeverEnters`, `RulesInteractionTests.AnAuraNoticesTheDeathOfItsCreature` |
+| 303.4 | Auras on a card in a graveyard (Animate Dead, Necromancy) | Tested | `StapleGapTests.AnimateDeadTakesTheCreatureAlongWhenItLeaves`, `StapleGapTests.AnimateDeadCannotStayOnACreatureWithProtectionFromBlack` |
 | 303.4 | Auras on players (Curses) | Tested | `MechanicFamilyTests.ACurseGivesTheAttackersOfThatPlayerSomething`, `MechanicFamilyTests.CurseOfExhaustionAllowsOneSpellEachTurn` |
 | 305.2 | One land each turn, and more with effects | Tested | `TurnAndPriorityTests.OneLandPerTurnAndOnlyInYourOwnMainPhase`, `RulesSpellTests.AnExtraLandDropAddsToTheNormalOne` |
 | 305.6 | Basic land types make mana | Tested | `RulesInteractionTests.ALandWithAnotherBasicTypeAlsoMakesThatMana` |
@@ -145,6 +146,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 513.2 | An end step ability that arrives too late waits a turn | Tested | `RulesInteractionTests.AnEndStepAbilityThatArrivesInTheEndStepWaitsForTheNextOne` |
 | 514.1 | Discarding down to seven cards | Tested | `TurnAndPriorityTests.HandIsDiscardedToSevenAndDamageWearsOffInCleanup`, `TriggerTests.TheHandSizeCanBeUnlimited` |
 | 514.2 | Damage and "until end of turn" end together | Tested | `RulesInteractionTests.DamageAndEffectsUntilEndOfTurnEndTogether` |
+| 514.3a | Abilities that trigger at the beginning of the cleanup step | Tested | `StapleGapTests.NecromancyCastInAnotherTurnLastsUntilTheCleanupStep` |
 | 514.3a | When something happens in the cleanup step, there is another one | Tested | `TurnAndPriorityTests.AStateBasedActionDuringCleanupGivesPriorityAndASecondCleanup`, `RulesInteractionTests.ADiscardInTheCleanupStepCanTriggerAndGivesPriority` |
 
 ## 6. Spells, abilities and effects
@@ -262,6 +264,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.35 | Madness | Tested | `MechanicFamilyTests.AMadCardCanBeCastWhenItIsDiscarded`, `MechanicFamilyTests.AMadCardThatIsNotCastGoesToTheGraveyard` |
 | 702.37, 702.168 | Morph, megamorph and disguise | Tested | `FaceDownTests.MegamorphAddsACounter`, `FaceDownTests.ADisguisedCreatureHasWardUntilItIsTurned` |
 | 702.42, 702.56 | Entwine and replicate | Tested | `MechanicFamilyTests.EntwineChoosesBothModes`, `MechanicFamilyTests.ReplicateCopiesTheSpellWithNewTargets` |
+| 702.47 | Splice onto Arcane | Tested | `StapleGapTests.DesperateRitualIsSplicedAndStaysInTheHand` |
 | 702.44 | Sunburst | Tested | `MechanicFamilyTests.SunburstCountsTheColorsOfTheManaSpent` |
 | 702.52 | Dredge | Tested, see "Known differences" | `MechanicFamilyTests.DredgeReplacesADraw`, `MechanicFamilyTests.DredgeNeedsEnoughCardsInTheLibrary` |
 | 702.82, 702.110 | Devour and exploit | Tested | `MechanicFamilyTests.DevourGivesCountersForEachCreatureAsItEnters`, `MechanicFamilyTests.ExploitIsAboutSacrificingAndDoesNothingWithoutIt` |
@@ -297,12 +300,12 @@ These situations can come up with cards that count as Full, and the engine then 
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
 | 710, 711, 713, 719, 720 | Flip, leveler, meld, Attraction and Case cards | Missing | |
 | 723 | Preparation cards | Tested | `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce` |
-| 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform` |
+| 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform`, `StapleGapTests.EddieBrockTurnsIntoVenom` |
 | 715 | Sagas | Tested | `PermanentTests.ASagaTellsItsChaptersAndEnds`, `RulesObjectTests.ASagaWithoutItsChaptersIsNotSacrificed` |
 | 716 | Adventures | Tested | `PermanentTests.AnAdventurerGoesOnAnAdventureFirst` |
 | 721 | Omens | Tested | `RulesInteractionTests.AnOmenIsShuffledIntoTheLibrary` |
 | 722, 702.184 | Station cards | Tested | `RulesMechanicTests.StationMakesASpacecraftACreature`, `RulesMechanicTests.LinesBelowAStationSymbolBelongToIt` |
-| 724 | Controlling another player | Missing | |
+| 724 | Controlling another player | Partly: only while they search (Opposition Agent) | `StapleGapTests.OppositionAgentTakesWhatAnOpponentFinds` |
 | 725 | Ending the turn | Tested | `CardInteractionTests.TimeStopExilesTheStackAndTheTurnIsOver`, `CardInteractionTests.ATurnThatEndsInCombatDealsNoDamage`, `CardInteractionTests.SundialPutsOffWhatHappensAtTheNextEndStep` |
 | 726 | The monarch | Tested | `RulesMechanicTests.TheMonarchDrawsACardInTheirEndStep`, `RulesMechanicTests.CombatDamageToTheMonarchTakesTheCrown`, `RulesMechanicTests.OtherDamageDoesNotTakeTheCrown`, `RulesMechanicTests.TheActivePlayerIsTheMonarchWhenTheMonarchLeaves`, `RulesMechanicTests.TheNextPlayerIsTheMonarchWhenTheActiveMonarchLeaves`, `RulesMechanicTests.QueenMarchesaMakesAssassinsWhenAnOpponentIsTheMonarch`, `RulesMechanicTests.CourtOfGraceMakesAnAngelInsteadForTheMonarch` |
 | 727 | The initiative | Tested | `DungeonTests.TakingTheInitiativeEntersUndercityAtOnce`, `DungeonTests.TakingItAgainGoesOnToTheNextRoom`, `DungeonTests.SeveralCreaturesTakeTheInitiativeOnlyOnce`, `DungeonTests.TheInitiativeMovesOnWhenItsPlayerLeaves` |

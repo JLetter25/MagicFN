@@ -115,7 +115,7 @@ namespace Commander.Core.Cards
             new Rule(@"Move a counter from (?<cards>target .+?) onto (?<to>a second target .+?)\.", (p, m) =>
             {
                 var from = p.ParseCards(m.Groups["cards"].Value);
-                var to = from == null ? null : p.ParseCards(m.Groups["to"].Value.Replace("a second target", "another target"));
+                var to = from == null ? null : p.ParseSecondTarget(m.Groups["to"].Value);
                 return to == null ? null : new MoveCounter(from, to);
             }),
             new Rule(@"Mill (?<n>#) cards(?:\. |, then )(?<may>You may )?put (?<what>an? [^.]+?) from among (?:them|those cards|the milled cards|the cards milled this way) into your hand\.(?<rest>.*)", (p, m) => p.TakeFromMilled(m)),

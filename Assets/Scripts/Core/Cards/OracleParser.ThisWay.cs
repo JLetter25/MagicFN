@@ -149,6 +149,8 @@ namespace Commander.Core.Cards
             ("^(put|distribute) a number of (.+?) counters on (.+?) equal to (.+)$", "put X $2 counters on $3, where X is $4"),
             ("^(create) a number of (.+?tokens?.*?) equal to (.+)$", "create X $2, where X is $3"),
             ("^(each opponent|each player|that player|target player|target opponent) gets a number of rad counters equal to (.+)$", "$1 gets X rad counters, where X is $2"),
+            // The type of the counters was just named, so "those" can be written out.
+            ("^((?:then )?if there are [a-z]+ or more )([a-z]+) counters on (?:it|~), ((?:you may )?remove )those counters(.*)$", "$1$2 counters on ~, $3all $2 counters from ~$4"),
             ("^investigate once for each (.+)$", "investigate X times, where X is the number of $1"),
             ("^put a (\\S+) counter on (each .+?) and a (\\S+) counter on (each .+)$", "put a $1 counter on $2. Put a $3 counter on $4"),
             ("^(.+?) and (each creature .+?|creatures .+?) (gains?|gets?) (.+)$", "$1. $2 $3 $4")

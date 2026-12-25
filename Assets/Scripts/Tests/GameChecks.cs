@@ -79,7 +79,9 @@ namespace Commander.Tests
                 if (card.IsPlaneswalker && card.Loyalty <= 0) return $"{card} has no loyalty.";
                 if (card.GetCounters(CounterType.PlusOnePlusOne) > 0 && card.GetCounters(CounterType.MinusOneMinusOne) > 0) return $"{card} has opposite counters.";
                 if (card.IsAura && card.AttachedToId == null && card.AttachedToPlayerId == null) return $"{card} enchants nothing.";
-                if (card.AttachedToId is int host && state.GetCard(host).Zone != ZoneType.Battlefield) return $"{card} is attached to something that is gone.";
+                // Animate Dead enchants a card in a graveyard until its ability resolves.
+                var hostZone = card.EnchantsOnly == null && card.Face.Behavior.Enchant?.Zone == ZoneType.Graveyard ? ZoneType.Graveyard : ZoneType.Battlefield;
+                if (card.AttachedToId is int host && state.GetCard(host).Zone != hostZone) return $"{card} is attached to something that is gone.";
             }
             return null;
         }

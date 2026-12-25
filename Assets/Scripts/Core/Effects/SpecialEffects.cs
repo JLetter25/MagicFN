@@ -386,7 +386,7 @@ namespace Commander.Core.Effects
         {
             var player = context.Controller;
             context.Selected.Clear();
-            var canSearch = !context.State.FindRules(RuleType.CannotSearchLibraries, player).Any();
+            var canSearch = Searching.IsPossible(context, player);
             var where = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: where do you search?",
                 (canSearch ? new[] { "Library and graveyard", "Only graveyard" } : new[] { "Only graveyard" }).Select((t, i) => new ChoiceOption(t, value: canSearch ? i : 1)), context.Source.InstanceId);
             yield return where;
@@ -396,10 +396,16 @@ namespace Commander.Core.Effects
             CardInstance found = null;
             if (options.Count > 0)
             {
-                var ask = new ChoiceRequest(ChoiceType.Card, player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)}.",
+                var ask = new ChoiceRequest(ChoiceType.Card, isInLibrary ? Searching.FindChooser(context, player, player) : player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)}.",
                     options.Select(c => new ChoiceOption($"Find {c.Name} ({c.Zone.ToString().ToLowerInvariant()})", c.InstanceId)).Concat(new[] { new ChoiceOption("Find nothing") }), context.Source.InstanceId);
                 yield return ask;
                 if (ask.CardId != null) found = context.State.GetCard(ask.CardId.Value);
+            }
+            if (found?.Zone == ZoneType.Library)
+            {
+                var taken = new List<CardInstance> { found };
+                Searching.GiveAway(context, player, player, taken);
+                found = taken.FirstOrDefault();
             }
             if (found != null)
             {

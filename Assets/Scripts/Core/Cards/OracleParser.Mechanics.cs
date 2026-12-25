@@ -15,11 +15,11 @@ namespace Commander.Core.Cards
 
         /// <summary>For Spacecraft: "It's an artifact creature at 8+", which is only in the reminder text of station.</summary>
         private static readonly Regex CreatureAt = new Regex(@"It's an artifact creature at (?<n>\d+)\+", Options);
-        private static readonly Regex OnlyWith = new Regex(@"^(?:(?<max>Max speed) — |(?<n>\d+)\+ \| )(?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        private static readonly Regex OnlyWith = new Regex(@"^(?:(?<max>Max speed) — |(?<on>∞) — |(?<n>\d+)\+ \| )(?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         // ---------------------------------------------------------------- Lines
 
-        /// <summary>"Max speed — ..." and "12+ | ...", which are abilities that are not always there.</summary>
+        /// <summary>"Max speed — ...", "∞ — ..." and "12+ | ...", which are abilities that are not always there.</summary>
         private bool? TryConditionalLine(string original)
         {
             if (CreatureAt.Match(original) is Match becomes && becomes.Success && !_isSpell)
@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
             }
             // The lines below a station symbol belong to it, until the next one.
             if (!match.Success && _chargesNeeded == null) return null;
-            var condition = match.Groups["max"].Success ? new Condition("you have max speed", c => c.Controller.Speed >= Designations.MaximumSpeed) : HasCharges(_chargesNeeded.Value);
+            var condition = match.Groups["on"].Success ? Harnessed : match.Groups["max"].Success ? new Condition("you have max speed", c => c.Controller.Speed >= Designations.MaximumSpeed) : HasCharges(_chargesNeeded.Value);
             var line = Normalize(match.Success ? match.Groups["text"].Value : original);
             if (ParseKeywords(line) is string[] keywords)
             {

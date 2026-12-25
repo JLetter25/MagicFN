@@ -48,7 +48,7 @@ namespace Commander.Core.Cards
             @"with (?<basic>a basic land type)|" +
             @"with (?<stat>power|toughness|mana value) (?<number>\d+|X)(?<limit> or less| or greater|)|" +
             @"with (?<stat>power|toughness|mana value) (?<limit>less|greater) than(?<orequal> or equal to)? (?<than>[^,]+)|" +
-            @"with (?<counter>(?:an? |one or more |(?<nocounter>no ))?(?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters?) on (?:it|them)|with (?<keyword>[a-z ]+)|without (?<without>[a-z ]+)|" +
+            @"with (?<counter>(?:an? |one or more |(?<nocounter>no ))?(?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters?) on (?:it|them)|with (?<keyword>(?!(?:power|toughness|mana value) )[a-z ]+)|without (?<without>[a-z ]+)|" +
             @"that(?:'s| is| are) (?<colors>(?:white|blue|black|red|green|colorless|multicolored)(?:(?:, or |, | or )(?:white|blue|black|red|green|colorless|multicolored))*)|" +
             @"that (?<did>was dealt damage|were dealt damage|entered(?: the battlefield)?(?: under your control)?|attacked) this turn|named (?<name>~|[A-Z][^ ,]*(?: (?!in |from |you |with |that )[^ ,]+)*)|" +
             @"(?:in|from) (?<zone>your graveyard|a graveyard|graveyards|all graveyards|each graveyard|your hand|an opponent's graveyard|a single graveyard|your opponents' graveyards))$", Options);

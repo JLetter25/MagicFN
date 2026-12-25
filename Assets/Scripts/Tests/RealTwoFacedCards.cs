@@ -17,6 +17,11 @@ namespace Commander.Tests
                 Card("Temple of the Dead", "", "Land",
                     "(Transforms from Aclazotz, Deepest Betrayal.)\n{T}: Add {B}.\n{2}{B}, {T}: Transform this land. Activate only if a player has one or fewer " +
                     "cards in hand and only as a sorcery.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Agadeem's Awakening", "{X}{B}{B}{B}", "Sorcery",
+                    "Return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less."),
+                Card("Agadeem, the Undercrypt", "", "Land",
+                    "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.")),
             TestCards.TwoFaced("transform",
                 Card("Ashling, Rekindled", "{1}{R}", "Legendary Creature — Elemental Sorcerer",
                     "Whenever this creature enters or transforms into Ashling, Rekindled, you may discard a card. If you do, draw a card.\nAt the beginning of " +
@@ -32,6 +37,12 @@ namespace Commander.Tests
                 Card("Hollowhenge Huntmaster", "", "Creature — Werewolf",
                     "Hexproof\nOther permanents you control have hexproof.\nAt the beginning of combat on your turn, put two +1/+1 counters on each creature you " +
                     "control.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "6", "6")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Birgi, God of Storytelling", "{2}{R}", "Legendary Creature — God",
+                    "Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana as steps and phases end.\nCreatures you control can boast " +
+                    "twice during each of your turns rather than once.", "3", "3"),
+                Card("Harnfel, Horn of Bounty", "{4}{R}", "Legendary Artifact",
+                    "Discard a card: Exile the top two cards of your library. You may play those cards this turn.")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Blackbloom Rogue", "{2}{B}", "Creature — Human Rogue",
                     "Menace (This creature can't be blocked except by two or more creatures.)\nThis creature gets +3/+0 as long as an opponent has eight or more " +
@@ -113,6 +124,13 @@ namespace Commander.Tests
                     "cast a copy of its spell. Doing so unprepares it.)", "5", "5"),
                 Card("Turn Stones", "{B}{G}", "Sorcery",
                     "For each opponent, you create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Eddie Brock", "{2}{B}", "Legendary Creature — Human Hero Villain",
+                    "When Eddie Brock enters, return target creature card with mana value 1 or less from your graveyard to the battlefield.\n{3}{B}{R}{G}: " +
+                    "Transform Eddie Brock. Activate only as a sorcery.", "3", "3"),
+                Card("Venom, Lethal Protector", "{3}{B}{R}{G}", "Legendary Creature — Symbiote Hero Villain",
+                    "Menace, trample, haste\nWhenever Venom attacks, you may sacrifice another creature. If you do, draw X cards, then you may put a permanent " +
+                    "card with mana value X or less from your hand onto the battlefield, where X is the sacrificed creature's mana value.", "5", "5")),
             TestCards.TwoFaced("prepare",
                 Card("Eiganjo Dynastorian", "{2}{W}", "Creature — Fox Advisor",
                     "Vigilance\nWhenever you attack with two or more creatures, this creature becomes prepared. (While it's prepared, you may cast a copy of its " +
@@ -196,6 +214,14 @@ namespace Commander.Tests
                     "from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\nNightbound (If a player casts at " +
                     "least two spells during their own turn, it becomes day next turn.)", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Huatli, Poet of Unity", "{2}{G}", "Legendary Creature — Human Warrior Bard",
+                    "When Huatli enters, search your library for a basic land card, reveal it, put it into your hand, then shuffle.\n{3}{R/W}{R/W}: Exile Huatli, " +
+                    "then return her to the battlefield transformed under her owner's control. Activate only as a sorcery.", "2", "3"),
+                Card("Roar of the Fifth People", "", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI — Create two 3/3 green Dinosaur creature " +
+                    "tokens.\nII — This Saga gains \"Creatures you control have '{T}: Add {R}, {G}, or {W}.'\"\nIII — Search your library for a Dinosaur card, " +
+                    "reveal it, put it into your hand, then shuffle.\nIV — Dinosaurs you control gain double strike and trample until end of turn.")),
+            TestCards.TwoFaced("transform",
                 Card("Ill-Tempered Loner", "{2}{R}{R}", "Creature — Human Werewolf",
                     "Whenever this creature is dealt damage, it deals that much damage to any target.\n{1}{R}: This creature gets +2/+0 until end of " +
                     "turn.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "3", "3"),
@@ -208,6 +234,14 @@ namespace Commander.Tests
                     "becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Maestro's Gift", "{3}{U}{R}", "Sorcery",
                     "Create a token that's a copy of target creature you control. That token gains haste until end of turn.")),
+            TestCards.TwoFaced("transform",
+                Card("Invasion of Amonkhet", "{1}{U}{B}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
+                    "transformed.)\nWhen this Siege enters, each player mills three cards, then each opponent discards a card and you draw a card. (To mill three " +
+                    "cards, a player puts the top three cards of their library into their graveyard.)"),
+                Card("Lazotep Convert", "", "Creature — Zombie",
+                    "You may have this creature enter as a copy of any creature card in a graveyard, except it's a 4/4 black Zombie in addition to its other " +
+                    "colors and types.", "4", "4")),
             TestCards.TwoFaced("adventure",
                 Card("James, Wandering Dad", "{2}{U}", "Legendary Creature — Human Scientist",
                     "{T}: Add {C}{C}. Spend this mana only to activate abilities.", "2", "4"),
@@ -396,6 +430,12 @@ namespace Commander.Tests
                     "Whenever this creature enters or attacks, create two 2/2 green Wolf creature tokens.\n{2}{G}{G}: Another target Wolf or Werewolf you " +
                     "control fights target creature you don't control.\nNightbound (If a player casts at least two spells during their own turn, it becomes day " +
                     "next turn.)", "7", "7")),
+            TestCards.TwoFaced("transform",
+                Card("Treasure Map", "{2}", "Artifact",
+                    "{1}, {T}: Scry 1. Put a landmark counter on this artifact. Then if there are three or more landmark counters on it, remove those counters, " +
+                    "transform this artifact, and create three Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"),
+                Card("Treasure Cove", "", "Land",
+                    "(Transforms from Treasure Map.)\n{T}: Add {C}.\n{T}, Sacrifice a Treasure: Draw a card.")),
             TestCards.TwoFaced("split",
                 Card("Unholy Annex", "{2}{B}", "Enchantment — Room",
                     "At the beginning of your end step, draw a card. If you control a Demon, each opponent loses 2 life and you gain 2 life. Otherwise, you lose " +

@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -295,6 +295,7 @@ namespace Commander.Core.Cards
             !Regex.IsMatch(what, @"this way|sacrificed|discarded|\b(?:that|those|its|it|them|target)\b", Options);
 
         private static readonly Regex Condition1 = new Regex(@"^(?:then )?if (?<condition>[^,]+), (?<rest>.+)$", Options);
+        private static readonly Regex DependsOnFirst = new Regex(@"^(?:then )?(?:if [^,]+, |(?:you|that player|they|its controller|each [a-z]+|target [a-z]+) may ).+$", Options);
         private static readonly Regex Condition2 = new Regex(@"^(?<rest>.+) if (?<condition>[^,]+)$", Options);
         private static readonly Regex Unless = new Regex(@"^(?<rest>.+) unless (?<who>its controller|that creature's controller|that player|target opponent|they|you) pays? (?<cost>[^,]+)$", Options);
         private static readonly Regex UnlessOther = new Regex(@"^(?<rest>.+) unless you (?<cost>(?:sacrifice|discard|return|exile|tap) [^,]+)$", Options);
@@ -389,7 +390,8 @@ namespace Commander.Core.Cards
             if (Try(() => ParseFamilyClause(text)) is Effect family) return family;
 
             // "Draw two cards, then discard a card" and "you gain 2 life and draw a card".
-            foreach (Match split in Regex.Matches(text, @", then |, and | and |, ", Options))
+            // What follows "if ..., " or "you may ..." all depends on it, so such a text is never cut into a part with and a part without that.
+            foreach (Match split in Regex.Matches(DependsOnFirst.IsMatch(text) ? "" : text, @", then |, and | and |, ", Options))
             {
                 if (text.Take(split.Index).Count(c => c == '"') % 2 != 0) continue; // Inside of a quoted ability.
                 var both = Try(() =>
@@ -401,6 +403,15 @@ namespace Commander.Core.Cards
                 if (both != null) return both;
             }
             return ParseSameMeaning(text);
+        }
+
+        /// <summary>"Each player may discard their hand and draw seven cards": whoever does it does all of it.</summary>
+        private Effect ParseParts(PlayerSet actor, string text)
+        {
+            var parts = Regex.Split(text, ", then |, and | and |, ", Options);
+            if (parts.Length < 2 || text.Contains('"')) return null;
+            var steps = parts.Select(part => ParsePredicate(actor, part)).TakeWhile(step => step != null).ToArray();
+            return steps.Length < parts.Length ? null : new Sequence(steps);
         }
 
         private Effect ParseMay(Match match)
@@ -421,7 +432,7 @@ namespace Commander.Core.Cards
                 var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
                 return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
             }
-            var effect = ParsePredicate(actor, rest) ?? (isYou ? ParseClause(rest) : null);
+            var effect = ParsePredicate(actor, rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
             return effect == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", effect) { Who = who };
         }
 

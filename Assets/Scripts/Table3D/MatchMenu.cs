@@ -669,7 +669,8 @@ namespace Commander.Table3D
                     return;
                 }
                 isSure = true;
-                button.text = "Really?";
+                button.text = "Remove?";
+                button.AddToClassList("menu-seat-sure");
             };
             return button;
         }

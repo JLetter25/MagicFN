@@ -346,8 +346,20 @@
 }
 
 .menu-seat > .quiet-button {
+    width: 38px;
+    min-height: 38px;
     margin-left: auto;
-    padding: 2px 8px;
+    margin-right: -6px;
+    padding: 0;
+    font-size: 24px;
+    -unity-text-align: middle-center;
+}
+
+/* "Really?" after the first click in a running game. */
+.menu-seat > .quiet-button.menu-seat-sure {
+    width: auto;
+    padding: 0 8px;
+    font-size: 15px;
 }
 
 .menu-seat--problem .menu-seat-name {

@@ -49,12 +49,12 @@ namespace Commander.Core.Cards
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
         internal List<(string Type, Amount Count)> MoreCounters { get; private set; } = new List<(string Type, Amount Count)>();
 
-        /// <summary>The same rule with more counters. The original stays as it is, because other cards share it.</summary>
-        internal EntersRule WithCounters(string type, Amount count)
+        /// <summary>The same with some more counters.</summary>
+        internal EntersRule With(string counter, Amount count)
         {
-            var result = (EntersRule)MemberwiseClone();
-            result.MoreCounters = MoreCounters.Append((type, count)).ToList();
-            return result;
+            var copy = (EntersRule)MemberwiseClone();
+            copy.MoreCounters = MoreCounters.Concat(new[] { (counter, count) }).ToList();
+            return copy;
         }
     }
 
@@ -80,6 +80,9 @@ namespace Commander.Core.Cards
         public IReadOnlyList<ManaType> Colors { get; internal set; }
         public bool HasNoManaCost { get; internal set; }
 
+        /// <summary>For "except it has vanishing 3 if that creature doesn't have vanishing". 0 when nothing is said about it.</summary>
+        internal int VanishingIfMissing { get; set; }
+
         /// <summary>For "except it's a 4/4 black Zombie": it loses the creature types that it had.</summary>
         internal bool ReplacesCreatureTypes { get; set; }
 
@@ -101,28 +104,8 @@ namespace Commander.Core.Cards
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();
 
-        /// <summary>For "except it has vanishing 3 if that creature doesn't have vanishing".</summary>
-        internal MissingKeyword IfMissing { get; set; }
-
         /// <summary>Counters it enters with. With a type, only if the copy has that type.</summary>
         public List<(string Counter, string OnlyIfType)> Counters { get; } = new List<(string Counter, string OnlyIfType)>();
-    }
-
-    /// <summary>A keyword that a copy only gets if what it copies does not have it, and the counters that belong to it.</summary>
-    internal sealed class MissingKeyword
-    {
-        public MissingKeyword(string name, CardBehavior abilities, string counter, int count)
-        {
-            Name = name;
-            Abilities = abilities;
-            Counter = counter;
-            Count = count;
-        }
-
-        public string Name { get; }
-        public CardBehavior Abilities { get; }
-        public string Counter { get; }
-        public int Count { get; }
     }
 
     /// <summary>"You may have this creature enter as a copy of any creature on the battlefield."</summary>
@@ -262,6 +245,10 @@ namespace Commander.Core.Cards
         public Cost AdditionalCost { get; internal set; }
         public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
 
+        /// <summary>For cards with suspend and a number. See <see cref="Cards.Suspend"/>.</summary>
+        internal bool HasSuspend { get; set; }
+        internal bool HasVanishing { get; set; }
+
         /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
         internal CastingOption Madness { get; set; }
 
@@ -389,7 +376,9 @@ namespace Commander.Core.Cards
                 KeepsAttached = KeepsAttached,
                 BackOption = BackOption,
                 TurnUp = TurnUp,
-                CountersWhenTurnedUp = CountersWhenTurnedUp
+                CountersWhenTurnedUp = CountersWhenTurnedUp,
+                HasSuspend = HasSuspend,
+                HasVanishing = HasVanishing || more.HasVanishing
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

@@ -45,21 +45,6 @@ namespace Commander.Core.Cards
             return false;
         }
 
-        // ---------------------------------------------------------------- Copies
-
-        private static readonly Regex MissingVanishing = new Regex(@"^it has vanishing (?<n>\d+) if that creature doesn't have vanishing$", Options);
-
-        private static bool ParseLastCopyChange(string part, CopyChanges changes)
-        {
-            var match = MissingVanishing.Match(part);
-            if (!match.Success) return false;
-            var parser = new OracleParser("", "", "Creature");
-            parser.ParseLine("Vanishing " + match.Groups["n"].Value);
-            if (parser._behavior.UnimplementedLines.Count > 0) return false;
-            changes.IfMissing = new MissingKeyword("Vanishing", parser._behavior, CounterType.Time, int.Parse(match.Groups["n"].Value));
-            return true;
-        }
-
         // ---------------------------------------------------------------- Several sentences
 
         private static readonly Rule[] LastWordPassages =

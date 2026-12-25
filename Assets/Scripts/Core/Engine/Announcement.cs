@@ -243,6 +243,9 @@ namespace Commander.Core.Engine
         public int PhyrexianPaidWithLife { get; set; }
         public List<GameTarget> Targets { get; set; } = new List<GameTarget>();
 
+        /// <summary>See <see cref="StackItem.Shares"/>.</summary>
+        public int[] Shares { get; set; } = Array.Empty<int>();
+
         /// <summary>The cards that were picked to pay with.</summary>
         public List<(CostKind Kind, int CardId)> CostCards { get; } = new List<(CostKind, int)>();
 

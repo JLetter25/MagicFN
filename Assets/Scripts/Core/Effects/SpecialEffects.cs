@@ -292,8 +292,14 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            // Somebody who loses a target loses the counters for it as well, so the division is made for those still there.
             var cards = _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList();
+            var announced = context.Targets.Zip(context.Shares, (t, share) => (Card: cards.FirstOrDefault(c => c.InstanceId == t.CardId), Share: share)).Where(t => t.Card != null && t.Share > 0).ToList();
+            if (announced.Count > 0)
+            {
+                foreach (var (card, share) in announced) context.Game.AddCounters(card.InstanceId, _type, share);
+                yield break;
+            }
+            // Only a number that was not known when the targets were chosen is divided now.
             var given = cards.ToDictionary(c => c, _ => 1);
             for (var left = _count.Evaluate(context) - cards.Count; left > 0 && cards.Count > 0; left--)
             {

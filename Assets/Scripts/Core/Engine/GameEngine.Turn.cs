@@ -482,6 +482,14 @@ namespace Commander.Core.Engine
                     }
                     break;
 
+                case ChoiceType.Miracle:
+                    var (drawn, _, miracle) = State.Miracles[0];
+                    State.Miracles.RemoveAt(0);
+                    if (option.Value == 0) break;
+                    WriteLog($"{player.Name} reveals {drawn.Name}.");
+                    AddTrigger(miracle, drawn, new TriggerEvent(TriggerType.DrawsCard) { Card = drawn, PlayerId = player.PlayerId, Amount = 1 });
+                    break;
+
                 case ChoiceType.CommanderRedirect:
                     var move = State.CommanderMoves[0];
                     State.CommanderMoves.RemoveAt(0);

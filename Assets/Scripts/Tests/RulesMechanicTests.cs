@@ -424,7 +424,9 @@ namespace Commander.Tests
             var second = game.PutOnTop(0, Real("Reforge the Soul"));
             var first = game.PutOnTop(0, Real("Reforge the Soul"));
             game.AdvanceTo(TurnStep.Draw, 0);
-            Assert.That((first.Zone, game.State.Stack.Count), Is.EqualTo((ZoneType.Hand, 1)));
+            Assert.That((first.Zone, game.State.Stack.Count), Is.EqualTo((ZoneType.Hand, 0)));
+            game.Choose(ChoiceType.Miracle, "Reveal it", player: 0);
+            Assert.That(game.State.Stack, Has.Count.EqualTo(1));
             game.GiveMana(0, "CR");
             game.ResolveStack("Cast");
             Assert.That(first.Zone, Is.EqualTo(ZoneType.Graveyard));

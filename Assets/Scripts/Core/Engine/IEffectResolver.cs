@@ -37,6 +37,9 @@ namespace Commander.Core.Engine
 
         /// <summary>Deals this much to each of them at the same time.</summary>
         void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
+
+        /// <summary>Deals a different amount to each of them at the same time.</summary>
+        void DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
 
@@ -224,12 +227,18 @@ namespace Commander.Core.Engine
         /// <summary>Lets an attacking creature attack somebody else, which does not count as attacking again.</summary>
         void RedirectAttack(int cardId, GameTarget target);
 
+        /// <summary>For tokens "that are blocking that creature". Nothing happens unless it attacks the token's controller (506.3e).</summary>
+        void PutIntoBlock(int cardId, int attackerId);
+
         /// <summary>The card will be attacking when it enters, before anything triggers. Null for no card any more.</summary>
         void LetEnterAttacking(int? cardId, GameTarget target);
         void LoseGame(int playerId, string reason);
         void WinGame(int playerId, string reason);
         void Shuffle(int playerId);
         void Transform(int cardId);
+
+        /// <summary>For flip cards. It cannot be undone.</summary>
+        void Flip(int cardId);
 
         /// <summary>For "becomes prepared": its controller may cast a copy of its spell. Nothing happens when it has no such spell.</summary>
         void SetPrepared(int cardId, bool isPrepared);

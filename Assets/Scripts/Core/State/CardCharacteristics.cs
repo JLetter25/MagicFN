@@ -79,11 +79,7 @@ namespace Commander.Core.State
             _types = original._types.Where(t => (!changes.ReplacesCardTypes || t == "Legendary" || t == "Snow" || t == "Basic") && (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
-            if (changes.IfMissing is MissingKeyword missing && !original.HasKeyword(missing.Name) && !original.OracleText.Contains(missing.Name))
-            {
-                Behavior = Behavior.With(missing.Abilities);
-                Behavior.Enters = (Behavior.Enters ?? new EntersRule()).WithCounters(missing.Counter, missing.Count);
-            }
+            if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);
             if (changes.Power != null) Behavior.Power = null;
             if (changes.Toughness != null) Behavior.Toughness = null;
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
@@ -198,6 +194,12 @@ namespace Commander.Core.State
                     Array.Empty<string>(), null, null, null, null, CardBehavior.Fuse(left.Behavior, right.Behavior));
             }
             var face = card.CardFaces[faceIndex];
+            // The mana cost and the color of a flip card stay when it is flipped (710.1c).
+            if (faceIndex == 1 && card.Layout == "flip")
+            {
+                var front = card.CardFaces[0];
+                return new CardCharacteristics(face.Name, front.ManaCost, face.TypeLine, face.OracleText, front.Colors, face.Power, face.Toughness, null, null, CardRegistry.GetBehavior(card, 1));
+            }
             return new CardCharacteristics(face.Name, face.ManaCost, face.TypeLine, face.OracleText, face.Colors,
                 face.Power, face.Toughness, face.Loyalty, face.Defense, CardRegistry.GetBehavior(card, faceIndex));
         }

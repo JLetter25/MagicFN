@@ -41,9 +41,9 @@ namespace Commander.Tests
             var small = game.Put(1, Creature(1, 1));
             var large = game.Put(1, Creature(3, 3));
             game.Resolve(0, Real("Fury"), "CCCRR");
-            game.Say(small.Name, large.Name, "No target");
-            // Each gets one damage first, which is enough for the small one.
-            game.ResolveStack(large.Name, large.Name);
+            // One is enough for the small one, and the last target gets what is left.
+            game.Say(small.Name, large.Name, "No target", "1 for " + small.Name);
+            game.ResolveStack();
             Assert.That((small.Zone, large.Zone), Is.EqualTo((ZoneType.Graveyard, ZoneType.Graveyard)));
         }
 

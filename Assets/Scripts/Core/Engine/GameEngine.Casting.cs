@@ -265,6 +265,7 @@ namespace Commander.Core.Engine
                 Modes = announcement.Modes,
                 X = announcement.X,
                 Targets = announcement.Targets,
+                Shares = announcement.Shares,
                 TargetSpecs = announcement.TargetSpecs,
                 TargetZoneChanges = announcement.Targets.Select(t => t.CardId is int id ? State.GetCard(id).ZoneChangeCount : 0).ToList(),
                 LegalTargets = announcement.Targets,
@@ -373,6 +374,32 @@ namespace Commander.Core.Engine
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 a.Targets.Add(ask.Answer.Target);
+            }
+
+            // 601.2d: how it is divided is announced now, and not decided when it happens.
+            foreach (var group in a.TargetSpecs.Select((spec, i) => (spec.Division, Index: i)).Where(s => s.Division != null && s.Index < a.Targets.Count && !a.Targets[s.Index].IsNone).GroupBy(s => s.Division).ToList())
+            {
+                if (a.Shares.Length == 0) a.Shares = new int[a.Targets.Count];
+                var sharing = group.Select(s => s.Index).ToList();
+                var left = group.Key.Total.Evaluate(a.Context);
+                // Some numbers are only known later. Then it is divided when it happens.
+                if (left < sharing.Count) continue;
+                for (var n = 0; n < sharing.Count; n++)
+                {
+                    var most = left - (sharing.Count - 1 - n);
+                    var share = most;
+                    if (n < sharing.Count - 1 && most > 1)
+                    {
+                        var target = a.Targets[sharing[n]];
+                        var ask = new ChoiceRequest(ChoiceType.Division, a.Player.PlayerId, $"{name}: how much of the {left} {group.Key.What} for {State.NameOf(target)}?",
+                            Enumerable.Range(1, most).Select(value => new ChoiceOption($"{value} for {State.NameOf(target)}", value: value)).Concat(canCancel ? new[] { CreateCancel() } : Array.Empty<ChoiceOption>()), target.CardId);
+                        yield return ask;
+                        if (ask.Answer.IsCancel) yield break;
+                        share = ask.Value;
+                    }
+                    a.Shares[sharing[n]] = n < sharing.Count - 1 ? Math.Min(share, most) : left;
+                    left -= a.Shares[sharing[n]];
+                }
             }
 
             if (a.Face != null)

@@ -115,6 +115,9 @@ namespace Commander.Core.State
         internal int NextPriorityPlayerId { get; set; }
         internal bool CleanupNeedsPriority { get; set; }
         internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
+
+        /// <summary>Cards with miracle that have just been drawn. Their owner decides at once whether to reveal them.</summary>
+        internal List<(CardInstance Card, int ZoneChangeCount, Cards.TriggeredAbility Miracle)> Miracles { get; } = new List<(CardInstance, int, Cards.TriggeredAbility)>();
         internal List<StackItem> MutableStack => _stack;
         internal List<ContinuousEffect> MutableContinuousEffects { get; } = new List<ContinuousEffect>();
         /// <summary>Whether the turn that is being played was added by an effect.</summary>

@@ -28,6 +28,9 @@ namespace Commander.Core.State
         /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
         public bool PaysLifeInstead { get; set; }
 
+        /// <summary>For a defeated Siege, which is cast with its other side up.</summary>
+        internal bool IsTransformed { get; set; }
+
         /// <summary>Paid instead of the mana cost, or null. As for warp and plot.</summary>
         public ManaCost InsteadOfMana { get; set; }
         public Cost Extra { get; set; }

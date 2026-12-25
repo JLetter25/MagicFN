@@ -201,8 +201,8 @@ namespace Commander.Core.Cards
             if (typeLine.Contains("Siege"))
             {
                 // Every Siege has this, but it is only written in its reminder text.
-                parser._behavior.Triggers.Add(new TriggeredAbility("When this Siege is defeated, exile it, then cast it transformed.",
-                    new TriggerCondition(TriggerType.Defeated, TriggerSubject.Source), new Mode("", new ExileAndReturnTransformed(CardSet.Source))));
+                parser._behavior.Triggers.Add(new TriggeredAbility("When this Siege is defeated, exile it, then you may cast it transformed without paying its mana cost.",
+                    new TriggerCondition(TriggerType.Defeated, TriggerSubject.Source), new Mode("", new CastDefeatedSiege())));
             }
             // The brackets only matter for cleave.
             var isCleave = oracleText?.StartsWith("Cleave ", StringComparison.Ordinal) == true;
@@ -374,7 +374,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryLastLine(line) || TryLastWordLine(line) || TryLastTextLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
+            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryGapLine(line) || TryLastLine(line) || TryLastWordLine(line) || TryLastTextLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);
@@ -509,7 +509,7 @@ namespace Commander.Core.Cards
                 CostsLess = less,
                 MinimumX = cannotBeZero ? 1 : 0,
                 CannotBeCopied = cannotBeCopied,
-                Zone = FindZoneOfEffect(text) ?? FindZone(cost, costText)
+                Zone = only != null && OnlyInExile.IsMatch(only.Groups["condition"].Value) ? ZoneType.Exile : FindZoneOfEffect(text) ?? FindZone(cost, costText)
             }, minimum, maximum);
             _behavior.Activated.Add(ability);
             _scope.KeepsThisAbility?.Abilities.Activated.Add(ability);

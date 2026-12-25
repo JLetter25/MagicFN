@@ -141,6 +141,16 @@ namespace Commander.Core.Effects
         /// <summary>What deals the damage. Normally the card itself.</summary>
         public CardSet From { get; internal set; }
 
+        /// <summary>For "Excess damage is dealt to that creature's controller instead."</summary>
+        internal bool SpillsOver { get; set; }
+
+        /// <summary>What a creature is dealt and what its controller is, when the excess goes to the controller. Both are dealt at the same time.</summary>
+        internal static IEnumerable<(GameTarget Target, int Amount)> Spill(CardInstance source, CardInstance creature, int amount)
+        {
+            var enough = Math.Min(amount, Engine.ActionRules.GetLethalDamage(source, creature));
+            return new[] { (GameTarget.Card(creature.InstanceId), enough), (GameTarget.Player(creature.ControllerId), amount - enough) }.Where(h => h.Item2 > 0);
+        }
+
         protected override void Apply(EffectContext context)
         {
             var source = From == null ? context.Source : From.Recall(context).FirstOrDefault();
@@ -151,7 +161,8 @@ namespace Commander.Core.Effects
             if (_cards != null) targets.AddRange(_cards.Find(context).Select(c => GameTarget.Card(c.InstanceId)));
             if (_players != null) targets.AddRange(_players.Find(context).Select(p => GameTarget.Player(p.PlayerId)));
             targets.RemoveAll(t => t.IsNone);
-            context.Game.DealDamage(source.InstanceId, targets, amount);
+            if (SpillsOver) context.Game.DealDamage(source.InstanceId, targets.SelectMany(t => t.CardId is int id ? Spill(source, context.State.GetCard(id), amount) : new[] { (t, amount) }).ToList());
+            else context.Game.DealDamage(source.InstanceId, targets, amount);
             context.LastAmount = Math.Max(0, amount) * targets.Count;
         }
     }

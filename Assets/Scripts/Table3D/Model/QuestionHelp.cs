@@ -55,11 +55,11 @@ namespace Commander.Table3D
 
         /// <summary>For questions that come up while a spell or ability is announced, and not while it happens.</summary>
         private static bool IsAnnouncement(ChoiceType type) =>
-            type == ChoiceType.Target || type == ChoiceType.CastingOption || type == ChoiceType.PhyrexianPayment || type == ChoiceType.TriggerOrder;
+            type == ChoiceType.Target || type == ChoiceType.CastingOption || type == ChoiceType.PhyrexianPayment || type == ChoiceType.TriggerOrder || type == ChoiceType.Division;
 
         /// <summary>These questions come from the rules of the game and not from a card.</summary>
         private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize ||
-            type == ChoiceType.LegendRule || type == ChoiceType.CommanderReturn || type == ChoiceType.CommanderRedirect;
+            type == ChoiceType.LegendRule || type == ChoiceType.CommanderReturn || type == ChoiceType.CommanderRedirect || type == ChoiceType.Miracle;
 
         private static string ExplainType(GameState state, PendingChoice choice)
         {
@@ -74,10 +74,12 @@ namespace Commander.Table3D
                 case ChoiceType.LegendRule: return "Of legendary permanents with the same name you may only have one. The others go to your graveyard.";
                 case ChoiceType.CommanderReturn: return "From the command zone you can cast it again, for {2} more each time. Elsewhere it stays until a card brings it back.";
                 case ChoiceType.CommanderRedirect: return "From the command zone you can cast it again, for {2} more each time.";
+                case ChoiceType.Miracle: return "This only works for the first card that you draw in a turn, and only right now. The others see the card if you reveal it.";
                 case ChoiceType.TriggerOrder: return "It hardly ever matters. Press Any Order to leave it to the game.";
                 case ChoiceType.PhyrexianPayment: return "Each of these symbols costs one mana or 2 life.";
                 case ChoiceType.Target:
                     return (IsAboutPiles(state, choice) ? "Click one of the cards." : "Click a glowing card or player.") + (canCancel ? " Nothing is paid before that, so you can still take it back." : "");
+                case ChoiceType.Division: return "Every target gets at least 1. The last one gets what is left.";
                 case ChoiceType.X: return "A higher X costs more mana and does more.";
                 case ChoiceType.Payment when choice.Options.Count > 2: return "If you pay, the game taps your lands for it. You can also tap them yourself first.";
                 default: return null;
@@ -131,6 +133,8 @@ namespace Commander.Table3D
                 case ChoiceType.CastingOption: return $"chooses how to cast {card ?? "a spell"}";
                 case ChoiceType.Target: return $"chooses a target{about}";
                 case ChoiceType.Mode: return $"chooses one of the options{about}";
+                case ChoiceType.Miracle: return "looks at a card that was just drawn";
+                case ChoiceType.Division: return "divides something among several targets";
                 case ChoiceType.X: return $"chooses a number{about}";
                 case ChoiceType.PhyrexianPayment:
                 case ChoiceType.Payment: return $"decides whether to pay{about}";

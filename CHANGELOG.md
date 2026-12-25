@@ -20,6 +20,12 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Rules that were missing or shortened now work as written.** Damage and counters are divided while a spell is cast, so opponents can answer it. A card with
+  miracle can stay hidden. A defeated Siege is cast, so it can be countered, and you may leave it in exile. Any card in exile can gain suspend.
+- Creatures can enter the battlefield blocking (Brimaz), excess damage can go to a creature's controller (Gandalf's Sanction), and flip cards flip.
+- Hone counters make the equipped creature stronger. Cards with them counted as finished, but the counters did nothing.
+- About 25 more cards work, such as Delay, Jhoira of the Ghitu, The Tenth Doctor, Deep Forest Hermit and Gideon's Sacrifice.
+
 ## 0.12.0 - 2026-12-25
 
 - **The lobby shows what counts in the match.** Starting life, time to respond, the bracket limit and whether banned cards are allowed are next to

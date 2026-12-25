@@ -392,6 +392,10 @@ namespace Commander.Core.Effects
         /// <summary>The spell that has just been cast, for "copy that spell". It can still be copied after it has left the stack.</summary>
         public static StackItem OfTrigger(EffectContext context) => context.Trigger?.Item;
 
+        /// <summary>For "copy this spell": the spell itself, also when an ability of it does it that triggered as it was cast.</summary>
+        public static StackItem ThisSpell(EffectContext context) =>
+            context.Item?.Kind == StackItemKind.Ability && context.Trigger?.Item != null ? context.Trigger.Item : context.Item;
+
         public static bool HasSingleTarget(StackItem item) => item.Targets.Count(t => !t.IsNone) == 1;
     }
 }

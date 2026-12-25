@@ -71,10 +71,18 @@ namespace Commander.Core.Cards
             match = UnlessTheyDo.Match(text);
             if (match.Success)
             {
+                // "That much damage" is what it would deal otherwise.
+                var much = Regex.Match(match.Groups["does"].Value, "deals damage equal to (?<x>.+?) to ", Options);
+                var isAboutIt = much.Success && match.Groups["what"].Value.Contains("that much damage");
+                var (before, value) = (_scope.ThatMuch, isAboutIt ? ParseExpression(much.Groups["x"].Value) : null);
+                if (isAboutIt && value == null) return null;
                 var does = ParseSentence(match.Groups["does"].Value);
                 var isAny = match.Groups["who"].Value.StartsWith("any", StringComparison.OrdinalIgnoreCase);
                 var who = does == null ? null : isAny ? PlayerSet.Everyone : ParsePlayers(match.Groups["who"].Value);
-                return who == null ? null : ParseMayLet(who, isAny, match.Groups["what"].Value, null, does);
+                if (isAboutIt) _scope.ThatMuch = value;
+                var unless = who == null ? null : ParseMayLet(who, isAny, match.Groups["what"].Value, null, does);
+                _scope.ThatMuch = before;
+                return unless;
             }
             if (StaysTapped.IsMatch(text))
             {

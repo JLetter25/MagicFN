@@ -55,6 +55,7 @@ namespace Commander.Core.Cards
                 return p.On(m, cards =>
                 {
                     var each = p.ParseCount(m.Groups["each"].Value);
+                    if (m.Groups["each"].Value.StartsWith("other ", StringComparison.OrdinalIgnoreCase)) each = each?.OtherThanReceiver();
                     var (power, toughness) = (int.Parse(m.Groups["p"].Value), int.Parse(m.Groups["t"].Value));
                     return each == null ? null : new ModifyStatsUntilEot(cards, each.Times(power), each.Times(toughness), keywords);
                 }, allowGroups: true);
@@ -253,7 +254,7 @@ namespace Commander.Core.Cards
                 {
                     Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters)
                     {
-                        Cards = Fixed(new[] { card }, card.Name), CounterType = card.Effective.HasType("Creature") ? CounterType.PlusOnePlusOne : "charge", AmountFor = _ => colors
+                        Cards = Arriving(card), CounterType = card.Effective.HasType("Creature") ? CounterType.PlusOnePlusOne : "charge", AmountFor = _ => colors
                     }
                 }, Duration.EndOfTurn);
             })),
@@ -265,7 +266,7 @@ namespace Commander.Core.Cards
                     if (!(c.Trigger?.Card is CardInstance card) || card.Zone != ZoneType.Stack) return;
                     c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value)
                     {
-                        Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = Fixed(new[] { card }, card.Name), CounterType = m.Groups["type"].Value, AmountFor = _ => each.Evaluate(c) }
+                        Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = Arriving(card), CounterType = m.Groups["type"].Value, AmountFor = _ => each.Evaluate(c) }
                     }, Duration.EndOfTurn);
                 });
             }),
@@ -299,11 +300,23 @@ namespace Commander.Core.Cards
                     }, Duration.Permanent, c.ControllerId));
                 });
             }),
+            new Rule("exile up to (?<n>[a-z]+) other target creatures from the battlefield and/or creature cards from graveyards", (p, m) =>
+            {
+                var (first, count) = (p._scope.Targets.Count, WordIn(m, "n"));
+                for (var i = 0; i < count; i++)
+                {
+                    p._scope.Targets.Add(new TargetSpec("creatures and creature cards in graveyards", new CardFilter("creature", "Creature") { ExcludesSource = true })
+                    {
+                        AlsoInGraveyards = new CardFilter("creature card", "Creature"), IsOptional = true, CanStop = true, IsDistinct = true
+                    });
+                }
+                return count < 1 ? null : new ExilePermanent(p._scope.Mention(TargetRange(first, count)));
+            }),
             new Rule("(?<cards>target [^.]+?) becomes a creature in addition to its other types and has base power and toughness each equal to its mana value", (p, m) => p.On(m, cards => new Act(c =>
             {
                 foreach (var card in cards.Find(c).Where(o => o.Zone == ZoneType.Battlefield).ToList())
                 {
-                    var worth = Amount.ManaValueOf(new CardSet("it", _ => new[] { card }));
+                    var worth = new Amount("its mana value", _ => card.ManaValue);
                     c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = new[] { "Creature" }, SetPower = worth, SetToughness = worth }, Duration.Permanent, c.ControllerId));
                 }
             }))),
@@ -485,7 +498,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"For each opponent, you may cast up to one target (?<what>[^.]+? card) from that player's graveyard without paying its mana cost\. If a spell cast this way would be put into a graveyard, exile it instead\.", (p, m) =>
                 p.ParseSentence($"for each opponent, choose up to one target {m.Groups["what"].Value} in that player's graveyard") == null || !(p._scope.Those is CardSet those) ? null
-                    : new CastNow(those) { ExilesAfterwards = true }),
+                    : new CastNow(those) { IsAnyNumber = true, ExilesAfterwards = true }),
             new Rule(@"(?<once>[^.]+)\. (?:Then )?repeat this process (?:(?<n>X|#) more times?|(?<single>once))\.(?<rest>.*)", (p, m) =>
             {
                 var once = p.ParseSentence(m.Groups["once"].Value);
@@ -535,7 +548,7 @@ namespace Commander.Core.Cards
                 if (then == null) return null;
                 var who = m.Groups["who"].Value == "opponent" ? PlayerSet.Opponents : PlayerSet.Everyone;
                 var question = Capitalize(text.Substring(0, 1)) + text.Substring(1) + "?";
-                return p.Then(m, new Script(c => MiddleScripts.FirstWhoPays(c, who, player => cost ?? new Cost { Life = (player.Life + 1) / 2 }, question, then)));
+                return p.Then(m, new Script(c => MiddleScripts.AskWhoPays(c, who, player => cost ?? new Cost { Life = (player.Life + 1) / 2 }, question, then)));
             }),
             new Rule(@"(?<pump>~ gets \+1/\+0 until end of turn)\. When its power becomes (?<n>\d+) this way, (?<then>.+)", (p, m) =>
             {
@@ -652,13 +665,13 @@ namespace Commander.Core.Cards
             new Rule(@"You may have that player gain control of (?<cards>equipped creature|~) until end of turn\. If you do, untap it\.", (p, m) =>
             {
                 var (who, cards) = (p._scope.ThatPlayer, p.ParseCards(m.Groups["cards"].Value));
-                return who == null || cards == null ? null : new OptionalMay("Let that player control it until end of turn?", new Act(c =>
+                return who == null || cards == null ? null : new Conditional(new Condition("there is something to give", c => cards.Find(c).Count > 0), new OptionalMay("Let that player control it until end of turn?", new Act(c =>
                 {
                     var (player, those) = (who.Find(c).FirstOrDefault(), cards.Find(c).ToList());
                     if (player == null || those.Count == 0) return;
                     c.Game.AddContinuousEffect(new ContinuousEffect(those, new Modification(), Duration.EndOfTurn, c.ControllerId) { NewControllerId = player.PlayerId });
                     foreach (var card in those) c.Game.SetTapped(card.InstanceId, false);
-                }));
+                })));
             }),
             new Rule(@"Each opponent chooses an? (?<what>creature) with the greatest (?<stat>mana value|power) among creatures they control\. (?<then>Return|Destroy|Exile) those creatures(?: to their owners' hands)?\.", (p, m) =>
                 new Script(c => MiddleScripts.PickGreatest(c, m.Groups["stat"].Value == "power" ? (Func<CardInstance, int>)(o => o.Power) : o => o.ManaValue, m.Groups["then"].Value.ToLowerInvariant()))),

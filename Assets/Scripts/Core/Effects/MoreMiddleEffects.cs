@@ -136,17 +136,18 @@ namespace Commander.Core.Effects
             c.LastAmount = count;
         }
 
-        /// <summary>"Any player may ... If a player does, ...": each is asked in turn, until one does it.</summary>
-        public static IEnumerable<ChoiceRequest> FirstWhoPays(EffectContext c, PlayerSet who, Func<PlayerState, Cost> findCost, string question, Effect then)
+        /// <summary>"Any player may ... If a player does, ...": everybody is asked in turn, but it happens only once, however many do it.</summary>
+        public static IEnumerable<ChoiceRequest> AskWhoPays(EffectContext c, PlayerSet who, Func<PlayerState, Cost> findCost, string question, Effect then)
         {
             var players = who.Find(c).ToList();
+            var isDone = false;
             foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(players.Contains).ToList())
             {
                 var payment = new Outcome();
                 foreach (var request in c.Game.Pay(player.PlayerId, findCost(player), $"{c.Source.Name}: {question}", c.Source, payment)) yield return request;
-                if (!payment.IsSuccess) continue;
+                if (!payment.IsSuccess || isDone) continue;
+                isDone = true;
                 foreach (var request in then.Run(c)) yield return request;
-                yield break;
             }
         }
 
@@ -435,7 +436,7 @@ namespace Commander.Core.Effects
         /// <summary>For Everything Comes to Dust.</summary>
         public static void TurnToDust(EffectContext c)
         {
-            var helpers = c.Paid.Where(o => o.Kind == CostKind.Tap && o.Card.Looks.HasType("Creature")).Select(o => o.Card.Looks).ToList();
+            var helpers = (c.Item?.Convokers ?? Array.Empty<(CardInstance Card, int ZoneChangeCount)>()).Select(o => o.Card.ZoneChangeCount == o.ZoneChangeCount ? o.Card.Effective : o.Card.LastKnown?.Looks ?? o.Card.Effective).ToList();
             c.Game.MoveCards(c.State.Battlefield.Where(o => o.Effective.HasType("Artifact") || o.Effective.HasType("Enchantment") ||
                 (o.IsCreature && !helpers.Any(h => LibraryPiles.Share(o.Effective, h, "creature type")))).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
         }
@@ -740,9 +741,11 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice one of them?", options, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;
             if (!(ask.CardId is int id)) yield break;
+            var before = new CardSnapshot(c.State.GetCard(id));
             c.Game.Sacrifice(new[] { id });
             if (c.State.GetCard(id).Zone == ZoneType.Battlefield) yield break;
             c.RememberAs("the sacrificed creature", new[] { id });
+            c.Pay(new[] { (CostKind.Sacrifice, before) });
             foreach (var request in then.Run(c)) yield return request;
         }
 

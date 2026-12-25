@@ -404,6 +404,7 @@ namespace Commander.Core.Cards
             if (match.Success && _scope.Factor == null && Try(() =>
             {
                 _scope.Factor = ParseCount(match.Groups["noun"].Value);
+                if (match.Groups["noun"].Value.StartsWith("other ", StringComparison.OrdinalIgnoreCase)) _scope.Factor = _scope.Factor?.OtherThanReceiver();
                 var rest = _scope.Factor == null ? null : ParseSimple(match.Groups["rest"].Value + match.Groups["tail"].Value);
                 var isUsed = _scope.UsesFactor;
                 _scope.Factor = null;

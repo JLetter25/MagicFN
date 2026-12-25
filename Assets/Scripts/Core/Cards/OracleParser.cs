@@ -330,6 +330,10 @@ namespace Commander.Core.Cards
         private readonly HashSet<string> _missedLines = new HashSet<string>();
         private HashSet<string> _seldomLines;
 
+        /// <summary>The line that is read now says somewhere that something is "still a land".</summary>
+        private bool _saysStill;
+        private static readonly Regex StillWhatItWas = new Regex(@"\b(?:it's|they're|that's|that are) still (?:an? )?[a-z]+", Options);
+
         /// <summary>The line that is read now is one of them. See the files OracleParser.Seldom*.cs.</summary>
         private bool _isSeldom;
 
@@ -338,6 +342,7 @@ namespace Commander.Core.Cards
 
         private void ParseLine(string original)
         {
+            _saysStill = StillWhatItWas.IsMatch(original);
             _isSeldom = _seldomLines?.Contains(original) == true;
             var missing = _behavior.UnimplementedLines.Count;
             ReadLine(original);

@@ -726,6 +726,13 @@ namespace Commander.Tests
                 Card("Storm-Charged Slasher", "", "Creature — Werewolf",
                     "At the beginning of combat on your turn, target creature you control gets +2/+0 and gains trample and haste until end of turn.\nNightbound " +
                     "(If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "4")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Reidane, God of the Worthy", "{2}{W}", "Legendary Creature — God",
+                    "Flying, vigilance\nSnow lands your opponents control enter tapped.\nNoncreature spells your opponents cast with mana value 4 or greater cost {2} " +
+                    "more to cast.", "2", "3"),
+                Card("Valkmira, Protector's Shield", "{3}{W}", "Legendary Artifact",
+                    "If a source an opponent controls would deal damage to you or a permanent you control, prevent 1 of that damage.\nWhenever you or another " +
+                    "permanent you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {1}.")),
             TestCards.TwoFaced("split",
                 Card("Restricted Office", "{2}{W}{W}", "Enchantment — Room",
                     "When you unlock this door, destroy all creatures with power 3 or greater.\n(You may cast either half. That door unlocks on the battlefield. " +
@@ -958,6 +965,12 @@ namespace Commander.Tests
                     "Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one."),
                 Card("Valakut Stoneforge", "", "Land",
                     "This land enters tapped.\n{T}: Add {R}.")),
+            TestCards.TwoFaced("adventure",
+                Card("Virtue of Courage", "{3}{R}{R}", "Enchantment",
+                    "Whenever a source you control deals noncombat damage to an opponent, you may exile that many cards from the top of your library. You may play " +
+                    "those cards this turn."),
+                Card("Embereth Blaze", "{1}{R}", "Instant — Adventure",
+                    "Embereth Blaze deals 2 damage to any target. (Then exile this card. You may cast the enchantment later from exile.)")),
             TestCards.TwoFaced("adventure",
                 Card("Virtue of Strength", "{5}{G}{G}", "Enchantment",
                     "If you tap a basic land for mana, it produces three times as much of that mana instead."),

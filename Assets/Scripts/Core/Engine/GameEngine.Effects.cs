@@ -111,7 +111,7 @@ namespace Commander.Core.Engine
                 AddTrigger(new TriggeredAbility("Madness", new TriggerCondition(TriggerType.Discards, TriggerSubject.Source), new Mode("Cast it for its madness cost, or put it into your graveyard.", new CastForMadness())),
                     card, new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId });
             }
-            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded });
+            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded, DoneBy = _resolving?.ControllerId });
         }
 
         private void SacrificeCards(IReadOnlyList<CardInstance> cards)

@@ -253,7 +253,8 @@ namespace Commander.Core.Cards
             new Rule(@"Exile the top X cards of target opponent's library\. You may play lands and cast spells from among cards exiled this way without paying their mana costs\.", (p, m) =>
             {
                 var exile = p.ParseSentence("Exile the top X cards of target opponent's library");
-                return exile == null ? null : new Sequence(exile, new Script(c => SceneScripts.PlayAny(c, p._scope.It ?? CardSet.Selected)));
+                var cards = p._scope.It ?? CardSet.Selected;
+                return exile == null ? null : new Sequence(exile, new Script(c => SceneScripts.PlayAny(c, cards)));
             }),
             new Rule(@"Exile target spell\. It becomes plotted\.", (p, m) =>
             {

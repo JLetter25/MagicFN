@@ -234,6 +234,8 @@ namespace Commander.Core.Cards
             {
                 change.AddTypes = change.AddTypes.Concat(types).ToList();
                 if (hasCreatureType && !keeps) change.RemovesCreatureTypes = true;
+                // "Becomes a green Elk creature": an artifact stops being one, as the rulings for Oko say. Without that word it stays one.
+                if (addsCreature && !keeps) change.ReplacesTypes = true;
                 if (keepsColors) change.SetColors = card.Effective.Colors.Where(o => o != ManaType.C).Concat(colors).Distinct().ToArray();
                 else if (colors.Count > 0 || isColorless) change.SetColors = colors;
             });

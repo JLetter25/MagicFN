@@ -188,7 +188,7 @@ namespace Commander.Core.Engine
         void IGameEffects.ChangeTarget(StackItem item, GameTarget target)
         {
             var index = item.Targets.ToList().FindIndex(t => !t.IsNone);
-            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            var context = CreateTargetContext(item, State.GetCard(item.SourceCardId));
             if (index < 0 || index >= item.TargetSpecs.Count || Targeting.GetError(item.TargetSpecs[index], target, context) != null) return;
             var (targets, changes) = (item.Targets.ToList(), item.TargetZoneChanges.ToList());
             targets[index] = target;
@@ -198,11 +198,19 @@ namespace Commander.Core.Engine
             TriggerTargets(item);
         }
 
+        /// <summary>What decides whether something is a legal target of a spell or ability that is on the stack already.</summary>
+        private EffectContext CreateTargetContext(StackItem item, CardInstance source)
+        {
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            item.Memory?.RestoreAmounts(context);
+            return context;
+        }
+
         /// <summary>Each target can stay as it is, even one that is not legal any more.</summary>
         private IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false)
         {
             var targets = item.Targets.ToList();
-            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            var context = CreateTargetContext(item, State.GetCard(item.SourceCardId));
             for (var i = 0; i < targets.Count && i < item.TargetSpecs.Count; i++)
             {
                 if (targets[i].IsNone) continue;

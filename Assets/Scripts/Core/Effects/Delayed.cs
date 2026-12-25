@@ -35,6 +35,7 @@ namespace Commander.Core.Effects
             ChosenPlayerId = context.ChosenPlayerId;
             Paid = context.Paid.ToList();
             ChosenNumber = context.ChosenNumber;
+            Named = context.Named;
         }
 
         private List<int> Selected { get; }
@@ -49,6 +50,7 @@ namespace Commander.Core.Effects
         private List<(Cards.CostKind Kind, CardSnapshot Card)> Paid { get; }
         internal int X { get; }
         private int ChosenNumber { get; }
+        private IReadOnlyDictionary<string, List<int>> Named { get; }
 
         /// <summary>For triggers on events with a card, such as "when that creature dies", the new event counts and not the old one.</summary>
         internal bool KeepsNewEvent { get; set; }
@@ -59,7 +61,13 @@ namespace Commander.Core.Effects
         private bool IsSame(EffectContext now, int cardId) => now.State.GetCard(cardId).ZoneChangeCount == _zoneChanges[cardId];
 
         /// <summary>What is known already while the targets are chosen: "when you do, ... with mana value X or less, where X is the result".</summary>
-        internal void RestoreAmounts(EffectContext now) => (now.LastAmount, now.DieResults, now.MovedEarlier) = (LastAmount, DieResults, Moved);
+        internal void RestoreAmounts(EffectContext now)
+        {
+            (now.LastAmount, now.DieResults, now.MovedEarlier) = (LastAmount, DieResults, Moved);
+            if (!HasOwnTargets) return;
+            foreach (var named in Named) now.RememberAs(named.Key, named.Value);
+            now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
+        }
 
         internal void Restore(EffectContext now)
         {
@@ -70,6 +78,7 @@ namespace Commander.Core.Effects
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
             now.ChosenNumber = ChosenNumber;
+            foreach (var named in Named) now.RememberAs(named.Key, named.Value);
             if (HasOwnTargets) now.MovedEarlier = Moved;
             else now.ExiledBefore = Exiled;
             now.DieResults = DieResults;

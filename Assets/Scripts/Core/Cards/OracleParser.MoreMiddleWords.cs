@@ -52,7 +52,6 @@ namespace Commander.Core.Cards
         private static readonly (Regex From, string To)[] MoreMiddleRewords = new (string, string)[]
         {
             (@"\bcard to your hand, then choose an opponent\. ", "card to your hand. Choose an opponent. "),
-            (@"\btarget creatures from the battlefield and/or creature cards from graveyards\b", "target creatures and/or creature cards from graveyards"),
             (@"^(As an additional cost to cast (?:this spell|~), )behold an? ([A-Z][a-z]+) and exile it\.", "$1exile an $2 you control or exile an $2 card from your hand."),
             (@"\bif seven or more land cards are in your graveyard\b", "if there are seven or more land cards in your graveyard"),
             (@"^During your turn, (?:as long as|if) ([^,.]+), you may (play|cast) ", "As long as it's your turn and $1, you may $2 "),
@@ -111,7 +110,7 @@ namespace Commander.Core.Cards
             (@"^Whenever (an? [^,.""]*?creature[^,.""]*?) blocks or becomes blocked by ~, ", "Whenever ~ blocks or becomes blocked by $1, "),
             (@"""Whenever (an? [^,.""]*?creature[^,.""]*?) blocks or becomes blocked by (this creature|~), ", "\"Whenever $2 blocks or becomes blocked by $1, "),
             (@"\b(you get (?:\{E\})+), then you may pay\b", "$1. You may pay"),
-            (@"^(Whenever equipped creature attacks, draw a card and reveal it\.) The creature gets ", "$1 Equipped creature gets "),
+            (@"^(Whenever equipped creature attacks, draw a card and reveal it\.) The creature gets ([^.]+) where X is that card's mana value\.", "$1 Equipped creature gets $2 where X is the drawn card's mana value."),
             (@"^([^""]*\b(?:with|has|have) )'([^']+\.)'$", "$1\"$2\""),
             (@"\b(create an? (?:legendary )?)((?:white|blue|black|red|green)(?: [a-z]+)* [A-Z][a-z]+ creature token (?:named [^""]+? )?with ""This token's power and toughness are each equal to )", "${1}0/0 $2"),
             (@"\bif a player controls no creatures, sacrifice ~, then put\b", "if a player controls no creatures, sacrifice ~. Then put"),
@@ -216,7 +215,7 @@ namespace Commander.Core.Cards
         private static readonly StaticRule[] MoreMiddleStaticRules =
         {
             new StaticRule(@"Equip abilities of ~ cost \{(?<n>\d+)\} less to activate|~'s equip abilities cost \{(?<n>\d+)\} less to activate", (p, m) =>
-                Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.Any, OnlyEquip = true, Cards = p.ParseRuleCards("~"), Number = int.Parse(m.Groups["n"].Value) })),
+                Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.Any, OnlyEquip = true, Cards = p.ParseRuleCards("~"), Amount = int.Parse(m.Groups["n"].Value) })),
             new StaticRule(@"Each creature with one or more counters on it can't attack you(?<walkers> or planeswalkers you control)? unless its controller pays \{X\}, where X is the number of counters on that creature", (p, m) =>
                 Only(m, new RuleChange(RuleType.AttackTax) { Player = Side.You, AmountFor = card => card.Counters.Values.Sum(), OnlyToPlayers = !m.Groups["walkers"].Success })),
             new StaticRule(@"(?<type>[A-Z][a-z]+) counters can't be removed from (?<cards>permanents your opponents control)", (p, m) =>
@@ -428,8 +427,8 @@ namespace Commander.Core.Cards
                 return one == null || cards == null ? null : new Condition(m.Value, c => one.IsMet(c) && cards.Recall(c).Any(o => !c.Remember(o).Looks.HasType("Legendary")));
             }),
             new Reading<Condition>("a graveyard has (?<n>twenty|ten) or more cards in it", (p, m) => new Condition(m.Value, c => c.State.Players.Any(o => o.Graveyard.Count >= (m.Groups["n"].Value == "ten" ? 10 : 20)))),
-            new Reading<Condition>("it has the greatest power or is tied for greatest power among creatures on the battlefield", (p, m) => p._scope.It == null && p._scope.That == null ? null : new Condition(m.Value, c =>
-                (p._scope.That ?? p._scope.It) is CardSet cards && cards.Find(c).Where(o => o.Zone == ZoneType.Battlefield).Any(o => o.Power >= c.State.Battlefield.Where(b => b.IsCreature).Max(b => b.Power)))),
+            new Reading<Condition>("it has the greatest power or is tied for greatest power among creatures on the battlefield", (p, m) => !((p._scope.That ?? p._scope.It) is CardSet cards) ? null : new Condition(m.Value, c =>
+                cards.Find(c).Where(o => o.Zone == ZoneType.Battlefield).Any(o => o.Power >= c.State.Battlefield.Where(b => b.IsCreature).Max(b => b.Power)))),
             new Reading<Condition>("(?:~|it) has an (?<how>even|odd) number of counters on it", (p, m) => new Condition(m.Value, c => c.Source.Counters.Values.Sum() % 2 == (m.Groups["how"].Value == "even" ? 0 : 1))),
             new Reading<Condition>("(?:~|it|this creature|this token) isn't a token", (p, m) => new Condition(m.Value, c => !c.Source.IsToken)),
             new Reading<Condition>("you(?:'ve| have)? sacrificed an? (?<what>[^,.]+?) this turn", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is not CardFilter filter ? null
@@ -512,6 +511,8 @@ namespace Commander.Core.Cards
         private static readonly Reading<Amount>[] MoreMiddleAmounts =
         {
             new Reading<Amount>("(?:~'s|its) loyalty", (p, m) => new Amount(m.Value, c => c.Source.GetCounters(CounterType.Loyalty))),
+            // After "draw a card and reveal it". The card is what was selected.
+            new Reading<Amount>("the drawn card's mana value", (p, m) => new Amount(m.Value, c => c.Selected.Select(id => c.State.GetCard(id).ManaValue).DefaultIfEmpty(0).Max())),
             new Reading<Amount>("the greatest mana value among your commanders", (p, m) => new Amount(m.Value, c => c.State.Cards.Where(o => o.IsCommander && o.OwnerId == c.ControllerId).Select(o => o.ManaValue).DefaultIfEmpty(0).Max())),
             new Reading<Amount>("the number of opponents that were dealt combat damage this turn", (p, m) => new Amount(m.Value, c =>
                 c.State.History.Where(e => e.Type == TriggerType.PlayerIsDealtDamage && e.IsCombatDamage && e.PlayerId is int id && id != c.ControllerId).Select(e => e.PlayerId).Distinct().Count())),

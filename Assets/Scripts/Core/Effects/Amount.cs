@@ -63,6 +63,16 @@ namespace Commander.Core.Effects
 
         public Amount Times(int factor) => new Amount($"{factor} x {Text}", c => factor * _evaluate(c));
         public Amount Times(Amount factor) => new Amount($"{Text} x {factor.Text}", c => _evaluate(c) * factor.Evaluate(c));
+
+        /// <summary>For "it gets +1/+1 for each other creature": other than what gets it, and not than the source of the ability.</summary>
+        internal Amount OtherThanReceiver() => new Amount(Text, c =>
+        {
+            var before = c.OtherThan;
+            c.OtherThan = c.Receiver ?? before;
+            var number = _evaluate(c);
+            c.OtherThan = before;
+            return number;
+        });
         public Amount Negate() => new Amount("-" + Text, c => -_evaluate(c));
         internal Amount Half(bool roundsUp) => new Amount("half " + Text, c => (Math.Max(0, _evaluate(c)) + (roundsUp ? 1 : 0)) / 2);
         public Amount Plus(int number) => new Amount($"{Text} + {number}", c => _evaluate(c) + number);

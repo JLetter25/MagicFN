@@ -618,6 +618,12 @@ namespace Commander.Core.Engine
                 }
             }
             ReportMissingRules(card);
+            // "The exiled card" of a permanent is also one that was exiled to cast it (607.2).
+            foreach (var (_, paid) in spell == null || spell.IsCopy ? Enumerable.Empty<(CostKind, CardSnapshot)>() : spell.PaidCards.Where(p => p.Kind == CostKind.Exile || p.Kind == CostKind.ExilePermanent))
+            {
+                if (!State.TryGetCard(paid.CardId, out var used) || used.Zone != ZoneType.Exile || used.ZoneChangeCount != paid.ZoneChangeCount + 1) continue;
+                State.LinkedExiles.Add(new LinkedExile(card.InstanceId, card.ZoneChangeCount, used));
+            }
             // It enters attacking, so it does already when something looks at it as it enters.
             if (_entersAttacking is (int attackerId, GameTarget attacked) && attackerId == card.InstanceId) ((IGameEffects)this).PutIntoAttack(attackerId, attacked);
             if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);

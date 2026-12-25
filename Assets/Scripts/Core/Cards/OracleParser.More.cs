@@ -519,7 +519,8 @@ namespace Commander.Core.Cards
             }),
             new Rule("put your commander into your hand from the command zone", (p, m) => new MoveToZone(new CardSet("your commander", c => c.Controller.GetZone(ZoneType.Command).Where(x => x.IsCommander).Take(1)), ZoneType.Hand)),
             new Rule("copy (?:~|this spell)(?<times> twice)?(?:(?:\\.| and) (?:you )?may choose (?:a )?new targets? for the cop(?:y|ies))?", (p, m) =>
-                !p._isSpell ? null : new CopyOnStack(c => c.Item, m.Groups["times"].Success ? 2 : 1) { MayChooseTargets = m.Value.Contains("choose") })
+                // In "When you cast this spell, ... you may copy it" the spell is what was cast, and not the ability that is resolving.
+                !p._isSpell ? null : new CopyOnStack(StackTargets.ThisSpell, m.Groups["times"].Success ? 2 : 1) { MayChooseTargets = m.Value.Contains("choose") })
         };
 
         /// <summary>"Becomes a 4/4 blue Elemental creature with flying until end of turn. It's still a land."</summary>
@@ -536,10 +537,11 @@ namespace Commander.Core.Cards
             var keywords = m.Groups["keywords"].Success ? ParseKeywords(m.Groups["keywords"].Value) : new string[0];
             var (power, toughness) = (ParseNumber(m.Groups["p"].Value), ParseNumber(m.Groups["t"].Value));
             if (keywords == null || power == null || toughness == null) return null;
-            // Without "it's still a land", or being an artifact creature, it would stop being what it was. No card with this wording means that.
+            // Without "it's still a land", or being an artifact creature, it stops being what it was (205.1a), as planeswalkers do for Sarkhan the Masterless.
+            var isReplaced = !_saysStill && !types.Contains("Artifact");
             return On(m, c => new ChangeUntilEot(c, x => new Modification
             {
-                AddTypes = types, SetColors = colors.Count > 0 ? colors : null, Keywords = keywords, SetPower = power.Evaluate(x), SetToughness = toughness.Evaluate(x)
+                ReplacesTypes = isReplaced, AddTypes = types, SetColors = colors.Count > 0 ? colors : null, Keywords = keywords, SetPower = power.Evaluate(x), SetToughness = toughness.Evaluate(x)
             }), allowGroups: true);
         }
 

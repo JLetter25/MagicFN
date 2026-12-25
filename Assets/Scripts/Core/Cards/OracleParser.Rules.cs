@@ -471,7 +471,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?<may>you may )?copy ~(?<new> and (?:you )?may choose (?:a new target|new targets) for (?:the|that) copy)?", (p, m) =>
             {
                 if (!p._isSpell) return null;
-                p._scope.Copied = new CopyOnStack(c => c.Item) { MayChooseTargets = m.Groups["new"].Success };
+                p._scope.Copied = new CopyOnStack(StackTargets.ThisSpell) { MayChooseTargets = m.Groups["new"].Success };
                 return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
             }),
             new Rule(@"you may choose (?:a )?new targets? for (?:the|that|those|each) cop(?:y|ies)", (p, m) =>

@@ -50,6 +50,9 @@ namespace Commander.Core.Effects
         /// <summary>For "target permanent or suspended card": which suspended cards in exile can be targeted as well. Null for none.</summary>
         internal CardFilter AlsoSuspended { get; set; }
 
+        /// <summary>For "target creatures and/or creature cards from graveyards": which cards in graveyards can be targeted as well. Null for none.</summary>
+        internal CardFilter AlsoInGraveyards { get; set; }
+
         /// <summary>For "any target that was dealt damage this turn": which of the players can be chosen, or null for all.</summary>
         internal Func<PlayerState, EffectContext, bool> PlayersWho { get; set; }
 
@@ -176,6 +179,7 @@ namespace Commander.Core.Effects
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Exile && spec.AlsoSuspended != null) return card.IsSuspended && spec.AlsoSuspended.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
+            if (card.Zone == ZoneType.Graveyard && spec.AlsoInGraveyards != null) return spec.AlsoInGraveyards.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Stack) return context.CanPayWithTarget?.Invoke(target) == false ? $"You cannot pay the mana to target {card.Name}." : null;
             return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context) ?? GetPriceError(card, context) : null;
@@ -225,6 +229,7 @@ namespace Commander.Core.Effects
                 : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
             if (spec.AlsoSpells != null) cards = cards.Concat(spec.AlsoSpells.FindIn(ZoneType.Stack, context).Select(c => GameTarget.Card(c.InstanceId)));
             if (spec.AlsoSuspended != null) cards = cards.Concat(spec.AlsoSuspended.FindIn(ZoneType.Exile, context).Select(c => GameTarget.Card(c.InstanceId)));
+            if (spec.AlsoInGraveyards != null) cards = cards.Concat(spec.AlsoInGraveyards.FindIn(ZoneType.Graveyard, context).Select(c => GameTarget.Card(c.InstanceId)));
             return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
                                                     (chosen == null || spec.GoesWith(t, chosen, context)));
         }

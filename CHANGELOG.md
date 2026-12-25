@@ -30,6 +30,8 @@ Changes are first listed under Unreleased. To make a version:
 - Prossh makes Kobolds for all the mana spent on it, and cards that ask what happens "if you don't" take the right card.
 - Guests of an online game need this version too, because they are shown more than before.
 
+## 0.6.0 - 2026-12-25
+
 - **Abilities that need something special were tried too.** More than 200 abilities of the 3,500 most played cards that no test
   game had set off before were played and compared with their text, and many of the rarest now have tests of their own. An
   Equipment that turns into a land (Dowsing Dagger) comes off, and creatures cast for their warp, dash or blitz cost no longer

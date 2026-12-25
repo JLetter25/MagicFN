@@ -51,8 +51,8 @@ Until then there are bots to test against. They only have to play simply, not we
   or publish a build: Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice.
 - **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
-- **The app sends nothing to Unity.** Its analytics are off. Building sets `m_Enabled` in `UnityConnectSettings.asset` to 1 by
-  itself, so leave that out of commits.
+- **The app must send nothing to Unity.** Its analytics are off in the settings, and `AppBuilder` turns off the diagnostics that
+  Unity 6.7 turns on by itself for a project that is linked to its cloud.
 - **Fonts and the app icon are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
 - **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.

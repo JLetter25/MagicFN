@@ -7,6 +7,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.EngineDiagnostics;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -78,6 +79,9 @@ decks from Archidekt. Neither of them is part of this project.
         /// <returns>The zip files.</returns>
         public static IReadOnlyList<string> Build()
         {
+            // Unity turns this on by itself for a project that is linked to its cloud. The app would then report every session.
+            EngineDiagnosticsSettings.enabled = false;
+
             var files = new List<string>();
             if (IsInstalled(BuildTarget.StandaloneWindows64))
             {
@@ -126,7 +130,10 @@ decks from Archidekt. Neither of them is part of this project.
             }
 
             // Unity puts files for finding crashes next to the app, and names them this way.
-            foreach (var extra in Directory.GetDirectories(folder, "*DoNotShip*")) Directory.Delete(extra, recursive: true);
+            foreach (var name in new[] { "*DoNotShip*", "*DontShip*" })
+            {
+                foreach (var extra in Directory.GetDirectories(folder, name)) Directory.Delete(extra, recursive: true);
+            }
             File.WriteAllText(Path.Combine(folder, NoteName), (note + SharedNote).Replace("\r\n", "\n").Replace("\n", "\r\n"));
 
             var zip = Path.GetFullPath(Path.Combine(OutputFolder, $"{Application.productName}-{Application.version}-{system}.zip"));

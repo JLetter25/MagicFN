@@ -406,6 +406,9 @@ namespace Commander.Core.State
 
         internal bool IsRoom => Definition.Layout == "split" && CopiedFace == null && Face.HasType("Room");
 
+        /// <summary>A face-down card has no name, so nothing has the same one.</summary>
+        internal bool HasNameOf(CardInstance other) => !IsFaceDown && !other.IsFaceDown && Name == other.Name;
+
         /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
         public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
 

@@ -290,7 +290,7 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(match.Groups["what"].Value);
                 if (filter == null) return null;
                 var who = AddPlayerTarget(match.Groups["who"].Value.Equals("player", StringComparison.OrdinalIgnoreCase) ? TargetSpec.Player : TargetSpec.Opponent);
-                return new CardSet(text, c => who.Find(c).SelectMany(o => o.Battlefield.Where(card => filter.Matches(card, c))).ToList());
+                return _scope.Mention(new CardSet(text, c => who.Find(c).SelectMany(o => o.Battlefield.Where(card => filter.Matches(card, c))).ToList()));
             }
             return null;
         }

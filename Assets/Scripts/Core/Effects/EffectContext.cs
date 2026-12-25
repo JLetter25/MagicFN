@@ -21,6 +21,7 @@ namespace Commander.Core.Effects
             Toughness = card.Toughness;
             ManaValue = card.ManaValue;
             ZoneChangeCount = card.ZoneChangeCount;
+            IsFaceDown = card.IsFaceDown;
             CastingOption = card.CastingOption;
             TimesPaid = card.TimesPaid;
             WasCast = card.WasCast;
@@ -45,6 +46,7 @@ namespace Commander.Core.Effects
         /// <summary>Includes the value of X while it was a spell.</summary>
         public int ManaValue { get; }
         public int ZoneChangeCount { get; }
+        internal bool IsFaceDown { get; }
         internal string CastingOption { get; }
         internal int TimesPaid { get; }
         internal bool WasCast { get; }
@@ -184,6 +186,12 @@ namespace Commander.Core.Effects
         /// <summary>Null outside a resolution.</summary>
         public StackItem Item { get; }
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = new GameTarget[0];
+
+        /// <summary>
+        /// For delayed triggers: all targets, also those that have moved since. "That spell's mana value" is still known, but nothing
+        /// more can happen to the card.
+        /// </summary>
+        internal IReadOnlyList<GameTarget> TargetsThen { get; set; }
 
         /// <summary>For divided damage and counters: how much each of the <see cref="Targets"/> gets. Empty when that was not announced.</summary>
         internal IReadOnlyList<int> Shares { get; set; } = Array.Empty<int>();

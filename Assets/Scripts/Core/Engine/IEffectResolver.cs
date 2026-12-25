@@ -47,6 +47,9 @@ namespace Commander.Core.Engine
 
         /// <summary>A negative amount removes counters.</summary>
         void AddCounters(int cardId, string counterType, int amount);
+
+        /// <summary>False while something says that it cannot get counters of this kind.</summary>
+        bool CanGetCounters(int cardId, string counterType);
         void AddPoison(int playerId, int amount);
 
         /// <summary>Energy, experience and the like.</summary>

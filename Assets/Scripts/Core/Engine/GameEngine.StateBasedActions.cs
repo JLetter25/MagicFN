@@ -54,7 +54,8 @@ namespace Commander.Core.Engine
             // Deathtouch only matters for damage since the last check.
             foreach (var card in permanents) card.HasDeathtouchDamage = false;
             var detached = permanents.Where(IsOnIllegalHost).ToList();
-            var cancelling = permanents.Where(c => c.GetCounters(CounterType.PlusOnePlusOne) > 0 && c.GetCounters(CounterType.MinusOneMinusOne) > 0).ToList();
+            // A creature that dies now still has all of its counters when "when it dies" looks at them.
+            var cancelling = permanents.Where(c => c.GetCounters(CounterType.PlusOnePlusOne) > 0 && c.GetCounters(CounterType.MinusOneMinusOne) > 0 && leaving.All(l => l.Card != c)).ToList();
             if (losers.Count + leaving.Count + detached.Count + cancelling.Count + State.StrayTokens.Count == 0) return false;
 
             foreach (var card in cancelling)

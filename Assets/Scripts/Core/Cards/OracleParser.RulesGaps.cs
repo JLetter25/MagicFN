@@ -68,6 +68,8 @@ namespace Commander.Core.Cards
             return _scope.Mention(CardSet.Target(_scope.Targets.Count - 1));
         }
 
+        private static IEnumerable<TriggerEvent> DrawnThisWay(EffectContext c) => c.State.History.Skip(c.EventsBefore).Where(e => e.Type == TriggerType.DrawsCard);
+
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex EntersBlocking = new Regex(@"^(?<create>create .+? creature tokens?(?: with [^""]+?)?) (?:that's|that are) blocking (?<whom>that creature|target creature attacking you)$", Options);

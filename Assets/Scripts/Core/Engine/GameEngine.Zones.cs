@@ -536,11 +536,12 @@ namespace Commander.Core.Engine
             }
             foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
             AddCountersForEntering(card, entered);
-            if (card.HasKeyword(Keyword.Riot))
+            for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
             {
                 var ask = ChoiceRequest.YesOrNo(controllerId, $"{card.Name} has riot. How does it enter?", card.InstanceId, "With a +1/+1 counter", "With haste");
-                yield return ask;
-                if (ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1), controllerId);
+                var canGetCounter = !CannotGetCounters(card, CounterType.PlusOnePlusOne);
+                if (canGetCounter) yield return ask;
+                if (canGetCounter && ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1), controllerId);
                 else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
             }
             if (face.Behavior.IsSacrificedAfterFlash && spell?.WasSorceryTime == false)

@@ -121,6 +121,12 @@ namespace Commander.Tests
                 Card("Tecutlan, the Searing Rift", "", "Legendary Land — Cave",
                     "(Transforms from Brass's Tunnel-Grinder.)\n{T}: Add {R}.\nWhenever you cast a permanent spell using mana produced by Tecutlan, discover X, " +
                     "where X is that spell's mana value.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Bridgeworks Battle", "{2}{G}", "Sorcery",
+                    "Target creature you control gets +2/+2 until end of turn. It fights up to one target creature you don't control. (Each deals damage equal to " +
+                    "its power to the other.)"),
+                Card("Tanglespan Bridgeworks", "", "Land",
+                    "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {G}.")),
             TestCards.TwoFaced("split",
                 Card("Commit", "{3}{U}", "Instant",
                     "Put target spell or nonland permanent into its owner's library second from the top."),
@@ -277,6 +283,13 @@ namespace Commander.Tests
                     "end step, if two or more creatures died this turn, this creature becomes prepared.", "5", "4"),
                 Card("Demonic Tutor", "{1}{B}", "Sorcery",
                     "Search your library for a card, put that card into your hand, then shuffle.")),
+            TestCards.TwoFaced("transform",
+                Card("Etali, Primal Conqueror", "{5}{R}{R}", "Legendary Creature — Elder Dinosaur",
+                    "Trample\nWhen Etali enters, each player exiles cards from the top of their library until they exile a nonland card. You may cast any number of " +
+                    "spells from among the nonland cards exiled this way without paying their mana costs.\n{9}{G/P}: Transform Etali. Activate only as a sorcery.", "7", "7"),
+                Card("Etali, Primal Sickness", "", "Legendary Creature — Phyrexian Elder Dinosaur",
+                    "Trample, indestructible\nWhenever Etali deals combat damage to a player, they get that many poison counters. (A player with ten or more poison " +
+                    "counters loses the game.)", "11", "11")),
             TestCards.TwoFaced("split",
                 Card("Funeral Room", "{2}{B}", "Enchantment — Room",
                     "Whenever a creature you control dies, each opponent loses 1 life and you gain 1 life.\n(You may cast either half. That door unlocks on the " +
@@ -308,6 +321,13 @@ namespace Commander.Tests
                     "prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "3", "3"),
                 Card("Reanimate", "{B}", "Sorcery",
                     "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.")),
+            TestCards.TwoFaced("transform",
+                Card("Growing Rites of Itlimoc", "{2}{G}", "Legendary Enchantment",
+                    "When Growing Rites of Itlimoc enters, look at the top four cards of your library. You may reveal a creature card from among them and put it " +
+                    "into your hand. Put the rest on the bottom of your library in any order.\nAt the beginning of your end step, if you control four or more " +
+                    "creatures, transform Growing Rites of Itlimoc."),
+                Card("Itlimoc, Cradle of the Sun", "", "Legendary Land",
+                    "(Transforms from Growing Rites of Itlimoc.)\n{T}: Add {G}.\n{T}: Add {G} for each creature you control.")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Gwen Stacy", "{1}{R}", "Legendary Creature — Human Performer Hero",
                     "When Gwen Stacy enters, exile the top card of your library. You may play that card for as long as you control this creature.\n{2}{U}{R}{W}: " +
@@ -805,6 +825,11 @@ namespace Commander.Tests
                     "(As this Saga enters and after your draw step, add a lore counter.)\nI — This Saga deals 3 damage to target opponent and each creature they " +
                     "control.\nII — Create three Treasure tokens.\nIII — Until end of turn, you may cast instant and sorcery spells from any graveyard. If a spell " +
                     "cast this way would be put into a graveyard, exile it instead. Exile this Saga, then return it to the battlefield (front face up).")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Valakut Awakening", "{2}{R}", "Instant",
+                    "Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one."),
+                Card("Valakut Stoneforge", "", "Land",
+                    "This land enters tapped.\n{T}: Add {R}.")),
             TestCards.TwoFaced("adventure",
                 Card("Virtue of Strength", "{5}{G}{G}", "Enchantment",
                     "If you tap a basic land for mana, it produces three times as much of that mana instead."),
@@ -827,6 +852,11 @@ namespace Commander.Tests
                     "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere " +
                     "this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a " +
                     "locked door to unlock it.)")),
+            TestCards.TwoFaced("split",
+                Card("Wear", "{1}{R}", "Instant",
+                    "Destroy target artifact.\nFuse (You may cast one or both halves of this card from your hand.)"),
+                Card("Tear", "{W}", "Instant",
+                    "Destroy target enchantment.\nFuse (You may cast one or both halves of this card from your hand.)")),
             TestCards.TwoFaced("transform",
                 Card("Weaver of Blossoms", "{2}{G}", "Creature — Human Werewolf",
                     "{T}: Add one mana of any color.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "2", "3"),

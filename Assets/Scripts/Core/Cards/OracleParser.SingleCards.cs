@@ -683,7 +683,7 @@ namespace Commander.Core.Cards
             // Mirror Box
             ["Each nontoken creature you control gets +1/+1 for each other creature you control with the same name as that creature."] = (p, line) =>
             {
-                var others = new Amount("others with its name", c => c.Affected == null ? 0 : c.Controller.Battlefield.Count(o => o.IsCreature && o != c.Affected && o.Name == c.Affected.Name));
+                var others = new Amount("others with its name", c => c.Affected == null ? 0 : c.Controller.Battlefield.Count(o => o.IsCreature && o != c.Affected && o.HasNameOf(c.Affected)));
                 p.Always(line, new CardFilter("nontoken creatures you control", "Creature") { Side = Side.You, IsToken = false }, new Modification { Power = others, Toughness = others });
             },
             // Toxrill, the Corrosive

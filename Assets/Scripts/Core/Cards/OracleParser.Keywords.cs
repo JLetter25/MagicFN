@@ -39,9 +39,11 @@ namespace Commander.Core.Cards
                     case "modular": return AddModular(text, number);
                     case "bushido": return Expand($"Whenever ~ blocks or becomes blocked, it gets +{number}/+{number} until end of turn.");
                     case "fabricate":
-                        AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new ModalChoice(PlayerSet.You,
-                            ($"Put {Wording.Count(number, "+1/+1 counter")} on it", new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, number)),
-                            ($"Create {Wording.Count(number, "Servo")}", new CreateToken(Tokens.Creature("Servo", 1, 1, new string[0], "", new[] { "Artifact" }), number))));
+                        var servos = new CreateToken(Tokens.Creature("Servo", 1, 1, new string[0], "", new[] { "Artifact" }), number);
+                        AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new Conditional(
+                            new Condition("it can get a counter", c => CardSet.Source.Find(c).Any(card => c.Game.CanGetCounters(card.InstanceId, CounterType.PlusOnePlusOne))),
+                            new ModalChoice(PlayerSet.You, ($"Put {Wording.Count(number, "+1/+1 counter")} on it", new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, number)),
+                                ($"Create {Wording.Count(number, "Servo")}", servos)), servos));
                         return true;
                     case "hideaway":
                         AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new Hideaway(number));

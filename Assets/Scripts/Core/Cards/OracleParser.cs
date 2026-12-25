@@ -100,6 +100,9 @@ namespace Commander.Core.Cards
             /// <summary>A die was rolled, so that "the result" means something.</summary>
             public bool HasRolled;
 
+            /// <summary>Cards were milled, so that "those cards" can be them.</summary>
+            public bool HasMilled;
+
             /// <summary>Players did something, or could not, one by one, so that "each opponent who didn't" means something.</summary>
             public bool EachActed;
 

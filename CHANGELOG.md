@@ -20,6 +20,12 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **A richer look:** the art of the commander on every deck in the menu and as the picture of each player, and a background in
+  the colors of your commander. Buttons, windows and the glow of cards are softer.
+- **The hand is a fan,** and the card you point at comes up so that you can see all of it.
+- **The end of a game** has a screen of its own: who has won, how everybody stands, and Play Again.
+- Players flare up when they lose life, and tokens and other cards without a picture have a proper face.
+
 ## 0.3.0 - 2026-12-25
 
 The first version to play with friends, each on their own computer.

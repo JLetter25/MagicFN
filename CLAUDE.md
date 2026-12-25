@@ -60,6 +60,9 @@ Bots take the free places, and are there to test against. They only have to play
   of the multiplayer package. It must not report how it is used. Its analytics are off in the settings, and `NoReports` in
   `AppBuilder.cs` turns off, in every build, the diagnostics that Unity 6.7 turns on by itself for a project that is linked to
   its cloud. Make apps with the menu item anyway, because only that adds the note and the zip file.
+- **The art of commanders** stands for decks and players until there are pictures of our own. Scryfall allows art without its
+  frame only with the artist's name or the full card nearby, and without other colors, blur or anything drawn over it.
+  `CardArt` shows it. The background therefore takes only the colors of the commander, not the art (`BackdropPainter`).
 - **Fonts and the app icon are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
 - **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
@@ -99,7 +102,7 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 | Camera views with hotkeys: full board, one player, free view | Done |
 | Play mat with marked card areas | Done |
 | Play mat background image | Play Mat Picture on the Game Table object. Choosing one in the game: later |
-| Avatar (profile picture) | A place with a letter or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
+| Avatar (profile picture) | The art of the player's commander, or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
 | Life counter large enough for 100 | Done as a plain number. |
 | Life counter themes: Swamp, a human skull with the counter in its eyes; Forest, a brown squirrel holding an acorn with the numbers on it; Island, an orange or pale crab with its pinchers up, snapping at the life; Mountain, a flaming torch with a brown oak handle; Plains, a rectangular green and black banner hanging from a bright silver handle | Later |
 | 1v1 life counter that turns towards whoever looks at it | Later |
@@ -147,7 +150,7 @@ dredge, multikicker, exert, "choose A or B" as a card enters, and choosing a car
 
 It is a step towards the client, not a manual tabletop: every move goes through the rules engine and only legal actions
 are offered. It already has card images, all zones, spells on the stack, and a preview when pointing at a card. Still
-missing from step 4: a hand fan, and cards for abilities on the stack. Its first look, a
+missing from step 4: cards for abilities on the stack. Its first look, a
 table seen at an angle and shared by all players, was replaced on request by one seen from your own seat.
 
 ## Where things stand (2026-12-25, check before relying on it)

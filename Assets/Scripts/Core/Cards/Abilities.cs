@@ -177,7 +177,10 @@ namespace Commander.Core.Cards
         BecomesMonarch,
 
         /// <summary>The Ring tempts a player. The card is the creature that carries it.</summary>
-        TemptedByRing
+        TemptedByRing,
+
+        /// <summary>"When this land has no ice counters on it": something that is so, and not something that happens. See 603.8.</summary>
+        StateHolds
     }
 
     /// <summary>Which card a trigger watches.</summary>

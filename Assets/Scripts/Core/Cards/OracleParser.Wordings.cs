@@ -25,7 +25,7 @@ namespace Commander.Core.Cards
             // Newer legends are "he" and "she".
             line = Regex.Replace(line, @"\b(?:his|her) owner's\b", "its owner's", Options);
             line = Regex.Replace(line, @"\b(on|from|of|to|with|sacrifice|exile|return|transform|untap|tap|flip) (?:him|her)\b", "$1 it", Options);
-            return line;
+            return line.Replace(" entering the battlefield causes ", " entering causes ");
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -246,6 +246,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
+            if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
             if (unless.Success)
@@ -621,6 +622,7 @@ namespace Commander.Core.Cards
 
         private CardSet ParseMoreCards(string text)
         {
+            if (ParsePopularCards(text) is CardSet popular) return popular;
             if (Regex.IsMatch(text, "^your Ring-bearer$", Options)) return RingBearer;
             if (Regex.IsMatch(text, "^each (?:of )?(?:them|those creatures|those permanents)$", Options)) return _scope.Those ?? _scope.That;
             var lower = text.ToLowerInvariant();
@@ -644,11 +646,12 @@ namespace Commander.Core.Cards
             @"without (?<without>an?) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them)|" +
             @"with mana value (?<equal>equal to) (?<amount>[^,]+)|" +
             @"with (?<lesser>equal or lesser|lesser) mana value|" +
-            @"that (?:isn't|aren't) (?<not>(?:an? )?[A-Za-z]+)|" +
+            @"that(?: isn't| aren't|'s not) (?<not>(?:an? )?[A-Za-z]+)|" +
+            @"with mana value (?<upto>less than or equal to) (?<most>[^,]+)|" +
             @"that(?:'s| is| are) (?<is>enchanted|equipped|modified|legendary|historic|tapped|untapped)|" +
             @"that(?:'s| is| are) (?<colored>one or more colors)|" +
             @"with power or toughness (?<small>\d+) or less|" +
-            @"with (?<any>flying|defender|decayed|a counter|counters))$", Options);
+            @"with (?<any>flying|defender|decayed|toxic|a counter|counters))$", Options);
 
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
@@ -665,6 +668,21 @@ namespace Commander.Core.Cards
                 if (amount == null) return false;
                 noun.HasOpenLimit = true;
                 conditions.Add((card, c) => card.ManaValue == amount.Evaluate(c));
+            }
+            else if (match.Groups["upto"].Success)
+            {
+                var most = match.Groups["most"].Value;
+                noun.HasOpenLimit = true;
+                if (Regex.IsMatch(most, "^the number of cards in its controller's graveyard$", Options))
+                {
+                    conditions.Add((card, c) => card.ManaValue <= c.State.GetPlayer(card.ControllerId).Graveyard.Count);
+                }
+                else
+                {
+                    var amount = most.Equals("X", StringComparison.Ordinal) ? null : ParseExpression(most);
+                    if (amount == null) return false;
+                    conditions.Add((card, c) => card.ManaValue <= amount.Evaluate(c));
+                }
             }
             else if (match.Groups["not"].Success)
             {
@@ -696,6 +714,10 @@ namespace Commander.Core.Cards
             {
                 conditions.Add((card, _) => card.HasKeyword("Decayed"));
             }
+            else if (match.Groups["any"].Value.Equals("toxic", StringComparison.OrdinalIgnoreCase))
+            {
+                conditions.Add((card, _) => card.HasKeyword(Keyword.Toxic));
+            }
             else
             {
                 return false;
@@ -723,6 +745,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
+            if (ParsePopularExpression(text) is Amount popular) return popular;
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
             if (match.Success) return ParseExpression(match.Groups["what"].Value)?.Plus(1);
             match = Regex.Match(text, "^the sacrificed (?:creature|permanent|artifact)'s mana value$", Options);
@@ -738,6 +761,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
+            if (ParsePopularCount(text) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -762,6 +786,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseMoreCondition(string text)
         {
+            if (ParsePopularCondition(text) is Condition popular) return popular;
             if (ParseMechanicCondition(text) is Condition mechanic) return mechanic;
             var match = Regex.Match(text, "^~ is attached to a creature$", Options);
             if (match.Success) return new Condition(text, c => CardSet.Attached.Find(c).Any(o => o.IsCreature));
@@ -806,6 +831,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseMoreEvent(string text)
         {
+            if (ParsePopularEvent(text) is List<TriggerCondition> popular) return popular;
             if (ParseMechanicEvent(text) is List<TriggerCondition> mechanic) return mechanic;
             var match = Regex.Match(text, "^you cycle ~$", Options);
             if (match.Success)
@@ -1122,7 +1148,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line)) return true;
+            if (TryMechanicLines(line) || TryPopularLines(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

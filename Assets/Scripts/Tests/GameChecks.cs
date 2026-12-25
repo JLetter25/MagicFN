@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -65,7 +66,7 @@ namespace Commander.Tests
             {
                 if (player.Life <= 0 || player.PoisonCounters >= MatchRules.OfficialPoison) return $"{player.Name} should have lost.";
                 if (player.CommanderDamageReceivedByCardId.Values.Any(d => d >= MatchRules.OfficialCommanderDamage)) return $"{player.Name} should have lost to a commander.";
-                if (player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).Any(g => g.Count() > 1)) return $"{player.Name} has the same legend twice.";
+                if (!state.FindRules(RuleType.IgnoresLegendRule, player).Any() && player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).Any(g => g.Count() > 1)) return $"{player.Name} has the same legend twice.";
                 if (player.Hand.Concat(player.Graveyard).Concat(player.Exile).Concat(player.Library).Any(c => c.IsToken)) return "A token exists outside the battlefield.";
             }
             if (state.Battlefield.Count(c => c.Effective.HasType("World")) > 1) return "There are two worlds.";

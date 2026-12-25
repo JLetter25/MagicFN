@@ -11,9 +11,23 @@ namespace Commander.Core.Engine
     // The basic changes that card effects are made of.
     public sealed partial class GameEngine
     {
-        private void DrawCards(PlayerState player, int count)
+        /// <param name="player">Who draws.</param>
+        /// <param name="count">How many cards.</param>
+        /// <param name="thieves">What has already changed who draws them. Each does that only once.</param>
+        private void DrawCards(PlayerState player, int count, IReadOnlyCollection<CardInstance> thieves = null)
         {
             if (player.HasLost || count <= 0) return;
+            if (State.Step != TurnStep.Setup && State.FindRules(RuleType.StealsDraws, player).FirstOrDefault(r => thieves?.Contains(r.Source) != true) is ActiveStatic thief && thief.Source != null)
+            {
+                var own = IsFirstDrawInDrawStep(player) ? 1 : 0;
+                if (count > own)
+                {
+                    WriteLog($"{thief.Source.Name} draws for {State.GetPlayer(thief.ControllerId).Name} instead of {player.Name}.");
+                    DrawCards(State.GetPlayer(thief.ControllerId), count - own, (thieves ?? Array.Empty<CardInstance>()).Concat(new[] { thief.Source }).ToList());
+                }
+                count = Math.Min(own, count);
+                if (count == 0) return;
+            }
             if (State.Step != TurnStep.Setup)
             {
                 var isFirst = IsFirstDrawInDrawStep(player);
@@ -190,9 +204,11 @@ namespace Commander.Core.Engine
                 if (rule.HarmedCards != null && (harmedCard == null || !r.Fits(rule.HarmedCards, harmedCard))) return false;
                 return r.Fits(rule.Cards, source);
             }).ToList();
-            if (rules.Any(r => r.Ability.Rule.Prevents))
+            if (rules.FirstOrDefault(r => r.Ability.Rule.Prevents) is ActiveStatic shield && shield.Source != null &&
+                !State.FindRules(RuleType.DamageCannotBePrevented).Any(r => !r.Ability.Rule.OnlyCombat || isCombatDamage))
             {
                 WriteLog($"The damage from {source.Name} is prevented.");
+                shield.Ability.Rule.WhenPrevented?.Invoke(this, new EffectContext(State, shield.Source, shield.ControllerId), source, target, amount);
                 return 0;
             }
             // Whoever is dealt the damage may choose the order, and adding last is best for them.

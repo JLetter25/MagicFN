@@ -106,8 +106,9 @@ namespace Commander.Core.State
         /// <summary>For a card that is exiled face down: the player who may look at it, as with foretell and hideaway, or null.</summary>
         internal int? HiddenFor { get; set; }
 
-        /// <summary>False when it is exiled face down and this player may not look at it.</summary>
-        public bool IsKnownTo(int playerId) => !IsHidden || HiddenFor == playerId;
+        /// <summary>False when it is exiled face down and this player may not look at it. Whoever may play it may also look at it.</summary>
+        public bool IsKnownTo(int playerId) => !IsHidden || HiddenFor == playerId ||
+            _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
 
         /// <summary>For Classes. Every other permanent stays at 1.</summary>
         public int ClassLevel { get; internal set; } = 1;

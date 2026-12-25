@@ -171,6 +171,9 @@ namespace Commander.Core.Effects
         internal int? CurrentPlayerId { get; set; }
         internal Dictionary<int, CardSnapshot> Snapshots => _snapshots;
 
+        /// <summary>While targets and costs of a spell are being chosen, and not later when it resolves.</summary>
+        internal bool IsAnnouncing { get; set; }
+
         /// <summary>
         /// False when the card that triggered the ability has moved on since, for example when it was exiled from
         /// the graveyard before "return it to its owner's hand".

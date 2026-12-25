@@ -311,15 +311,20 @@ namespace Commander.Core.Effects
             var player = context.Controller;
             var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             var away = new List<int>();
+            // All of them are looked at before anything is decided.
+            var all = cards.Count > 1 ? $" You see {string.Join(", ", cards.Select(c => c.Name))}, from top to bottom." : "";
             foreach (var card in cards)
             {
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {card.Name} is on top of your library.", card.InstanceId,
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {card.Name} is {(cards.Count > 1 ? "one of the top cards" : "on top")} of your library.{all}", card.InstanceId,
                     _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top");
                 yield return ask;
                 if (ask.IsYes) away.Add(card.InstanceId);
             }
-            // Those that stay keep their order.
+            var kept = cards.Where(c => !away.Contains(c.InstanceId)).ToList();
+            var order = new List<int>();
+            foreach (var request in ArrangeTop.Arrange(context, player, kept, order)) yield return request;
             context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
+            context.Game.ArrangeLibraryTop(player.PlayerId, order);
         }
     }
 
@@ -332,8 +337,15 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var player = context.Controller;
-            var left = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             var order = new List<int>();
+            foreach (var request in Arrange(context, player, player.Library.Take(Math.Max(0, _count.Evaluate(context))), order)) yield return request;
+            context.Game.ArrangeLibraryTop(player.PlayerId, order);
+        }
+
+        /// <summary>Asks in which order cards go on top of a library.</summary>
+        internal static IEnumerable<ChoiceRequest> Arrange(EffectContext context, PlayerState player, IEnumerable<CardInstance> cards, List<int> order)
+        {
+            var left = cards.ToList();
             while (left.Count > 0)
             {
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose the card that goes {(order.Count == 0 ? "on top" : "next")}.", left, "Put {0} there");
@@ -342,7 +354,6 @@ namespace Commander.Core.Effects
                 order.Add(ask.CardId.Value);
                 left.RemoveAll(c => c.InstanceId == ask.CardId);
             }
-            context.Game.ArrangeLibraryTop(player.PlayerId, order);
         }
     }
 

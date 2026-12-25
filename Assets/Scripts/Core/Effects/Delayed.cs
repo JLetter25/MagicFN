@@ -98,7 +98,7 @@ namespace Commander.Core.Effects
                 if (watched.Count == 0) return;
                 when = new TriggerCondition(_when.Type, TriggerSubject.Matching, new CardFilter(Cards.Text) { Where = (card, _) => watched.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount })
                 {
-                    OnlyToPlayers = _when.OnlyToPlayers, Player = _when.Player, Fits = _when.Fits
+                    OnlyToPlayers = _when.OnlyToPlayers, OrToPlaneswalkers = _when.OrToPlaneswalkers, Player = _when.Player, Fits = _when.Fits
                 };
             }
             context.Game.AddDelayedTrigger(new DelayedTrigger

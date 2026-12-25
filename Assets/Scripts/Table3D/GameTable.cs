@@ -128,6 +128,7 @@ namespace Commander.Table3D
             if (_view.Tick(Time.unscaledDeltaTime)) PlaceCamera();
             ShowTime();
             ShowTurnTime();
+            ShowGiveUp();
             ShowWordHelp();
             PlaySounds();
         }

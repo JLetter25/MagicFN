@@ -76,8 +76,16 @@ namespace Commander.Table3D
                 var attackers = _facts.Values.Where(f => f.IsYoursToBlock).ToList();
                 var damage = attackers.Where(a => a.IsAttackingYou && !Picks.Targets.Values.Contains(a.Target)).Sum(a => a.Damage);
                 var threat = $"{Count(attackers.Count, "creature")} attack{(attackers.Count == 1 ? "s" : "")} you.";
-                return $"{threat} {(damage == 0 ? "" : $"Without {(Picks.Targets.Count == 0 ? "" : "more ")}blocks you take {damage} damage. ")}{how}";
+                return $"{threat} {(damage == 0 ? "" : $"Without {(Picks.Targets.Count == 0 ? "" : "more ")}blocks you take {damage} damage. ")}{DescribeUnblockable(attackers)}{how}";
             }
+        }
+
+        /// <summary>Otherwise it looks as if the game had forgotten an attacker.</summary>
+        private string DescribeUnblockable(IEnumerable<CombatFact> attackers)
+        {
+            if (Picks.Options.Count == 0) return "";
+            var others = attackers.Where(a => !Picks.Options.Contains(a.Target)).ToList();
+            return others.Count == 0 ? "" : $"You have nothing that can block {(others.Count == 1 ? others[0].Name : $"{others.Count} of them")}. ";
         }
 
         /// <summary>The text of the button that confirms it, or null as long as a creature does not know whom to attack or block.</summary>

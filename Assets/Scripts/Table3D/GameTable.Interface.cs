@@ -94,7 +94,11 @@ namespace Commander.Table3D
         private Button _secondButton;
         private Button _mainButton;
         private Button _giveUp;
-        private bool _isSureToGiveUp;
+
+        /// <summary>For how many seconds a second click on Give Up is taken as an answer.</summary>
+        private const float SureToGiveUpTime = 5;
+        private float _askedToGiveUpAt = float.NegativeInfinity;
+        private bool IsSureToGiveUp => Time.unscaledTime - _askedToGiveUpAt < SureToGiveUpTime;
         private VisualElement _logPanel;
         private Button _logButton;
         private Label _logTitle;
@@ -520,8 +524,7 @@ namespace Commander.Table3D
             WatchMainButton();
             ShowButton(_secondButton, _game.SecondButton?.Text);
             _giveUp.style.visibility = _game.IsOver ? Visibility.Hidden : Visibility.Visible;
-            _giveUp.text = "Give Up";
-            _isSureToGiveUp = false;
+            ShowGiveUp();
 
             // A new question comes before whatever was being looked at.
             var question = _game.QuestionId;
@@ -647,14 +650,18 @@ namespace Commander.Table3D
         /// <summary>It takes a second click, because it cannot be taken back.</summary>
         private void GiveUp()
         {
-            if (_isSureToGiveUp)
+            if (IsSureToGiveUp)
             {
+                _askedToGiveUpAt = float.NegativeInfinity;
                 Do(_game.Concede);
                 return;
             }
-            _isSureToGiveUp = true;
-            _giveUp.text = "Really?";
+            _askedToGiveUpAt = Time.unscaledTime;
+            ShowGiveUp();
         }
+
+        /// <summary>What the others do must not take the question away, so only time does.</summary>
+        private void ShowGiveUp() => _giveUp.text = IsSureToGiveUp ? "Really?" : "Give Up";
 
         private void BuildInterface(VisualElement root)
         {
@@ -666,6 +673,7 @@ namespace Commander.Table3D
             _choices.Clear();
             _pointedLabel = null;
             _pointedCard = _lastPreviewed = _selected = null;
+            _askedToGiveUpAt = float.NegativeInfinity;
 
             _columns = root.Add(new VisualElement(), "table-rows");
             _turnBar = _columns.Add(new VisualElement { name = "turn-bar" }, "bar");

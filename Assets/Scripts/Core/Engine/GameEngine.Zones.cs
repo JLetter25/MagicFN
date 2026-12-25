@@ -108,6 +108,7 @@ namespace Commander.Core.Engine
         {
             var from = card.Zone;
             var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? new CardSnapshot(card) : null;
+            RevealFaceDown(card, destination);
             RemoveFromZone(card);
             card.ResetForZoneChange();
             card.ZoneChangeCount++;

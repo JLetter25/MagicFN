@@ -49,6 +49,13 @@ namespace Commander.Core.Cards
             var isOnlyMana = WithoutManaIsEmpty(cost);
             switch (name)
             {
+                case "morph":
+                case "megamorph":
+                case "disguise":
+                    if (_isSpell) return false;
+                    _behavior.TurnUp = new TurnUpRule(Wording.Capitalize(name), cost);
+                    return true;
+
                 case "madness":
                     _behavior.Madness = new CastingOption(Wording.Capitalize(cost.Text)) { InsteadOfMana = cost.Mana ?? ManaCost.Parse("{0}"), Extra = WithoutMana(cost) };
                     return true;

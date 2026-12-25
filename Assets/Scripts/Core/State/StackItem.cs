@@ -121,7 +121,7 @@ namespace Commander.Core.State
 
         /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
         public string Describe() => Kind == StackItemKind.Spell || Ability == null
-            ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null ? "" : $" ({CastingOption})")
+            ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null || CastingOption == Cards.FaceDown.Option ? "" : $" ({CastingOption})")
             : $"{Name}: {(Ability.IsModal ? string.Join(" ", Modes.Select(m => Ability.Modes[m].Text)) : Ability.Text)}";
     }
 

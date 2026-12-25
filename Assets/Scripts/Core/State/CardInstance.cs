@@ -113,8 +113,17 @@ namespace Commander.Core.State
         internal int? HiddenFor { get; set; }
 
         /// <summary>False when it is exiled face down and this player may not look at it. Whoever may play it may also look at it.</summary>
-        public bool IsKnownTo(int playerId) => !IsHidden || HiddenFor == playerId ||
+        public bool IsKnownTo(int playerId) => IsFaceDown ? ControllerId == playerId : !IsHidden || HiddenFor == playerId ||
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
+
+        /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
+        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard;
+
+        /// <summary>For face-down permanents: it was manifested or cloaked, so a creature card can be turned face up for its mana cost.</summary>
+        internal bool IsManifested { get; set; }
+
+        /// <summary>For face-down permanents: the face that is up again when it is turned.</summary>
+        internal int FaceWhenUp { get; set; }
 
         /// <summary>For Classes. Every other permanent stays at 1.</summary>
         public int ClassLevel { get; internal set; } = 1;
@@ -214,7 +223,7 @@ namespace Commander.Core.State
         /// The characteristics of the face that is currently up before any other effects apply: the printed ones,
         /// or those of what it copies.
         /// </summary>
-        public CardCharacteristics Face => CopiedFace ?? GetFace(CurrentFaceIndex);
+        public CardCharacteristics Face => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
 
         /// <summary>What the card looks like now, with all effects applied.</summary>
         public Characteristics Effective
@@ -252,6 +261,7 @@ namespace Commander.Core.State
         {
             get
             {
+                if (IsFaceDown) return 0;
                 if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
                 if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
@@ -267,6 +277,16 @@ namespace Commander.Core.State
         /// halves of a split card with fuse.
         /// </summary>
         public IEnumerable<int> PlayableFaces
+        {
+            get
+            {
+                // With morph or disguise it can be cast face down as well.
+                var turn = OnlyFace == null ? GetFace(0).Behavior.TurnUp : null;
+                return turn == null || IsOnAdventure ? FaceUpFaces : FaceUpFaces.Concat(new[] { turn.IsDisguise ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown });
+            }
+        }
+
+        private IEnumerable<int> FaceUpFaces
         {
             get
             {
@@ -384,6 +404,8 @@ namespace Commander.Core.State
             SaddledBy.Clear();
             IsMonstrous = false;
             MonstrousX = 0;
+            IsManifested = false;
+            FaceWhenUp = 0;
             RegenerationShields = 0;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;

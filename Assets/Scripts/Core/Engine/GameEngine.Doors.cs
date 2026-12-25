@@ -56,6 +56,7 @@ namespace Commander.Core.Engine
         /// <summary>A Room that was not cast enters with both of its doors locked, and a daybound creature turns over at night.</summary>
         private int FindFaceForEntering(CardInstance card, int faceIndex, bool wasCast)
         {
+            if (faceIndex >= SpecialFace.First) return faceIndex;
             if (!wasCast && card.Definition.Layout == "split" && card.Definition.CardFaces.Length == 2 && card.GetFace(0).HasType("Room")) return SpecialFace.RoomWithoutDoors;
             return State.IsNight == true && faceIndex == 0 && card.Definition.Layout == "transform" && card.GetFace(0).HasKeyword(Keyword.Daybound) ? 1 : faceIndex;
         }

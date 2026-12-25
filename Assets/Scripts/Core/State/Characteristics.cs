@@ -196,7 +196,7 @@ namespace Commander.Core.State
             HasLostAbilities = true;
             _keywords.Clear();
             _triggers.Clear();
-            _activated.Clear();
+            _activated.RemoveAll(a => !a.IsByRules);
             _statics.Clear();
             _manaOptions.Clear();
         }

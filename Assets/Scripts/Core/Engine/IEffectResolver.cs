@@ -80,6 +80,13 @@ namespace Commander.Core.Engine
         /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 
+        /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
+        IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked);
+
+        /// <summary>Nothing happens to a permanent that is face up already. Instants and sorceries stay face down.</summary>
+        void TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
+        void TurnFaceDown(int cardId);
+
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
         void Sacrifice(IReadOnlyList<int> cardIds);
         void CounterSpell(int cardId);

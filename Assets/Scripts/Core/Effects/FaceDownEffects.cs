@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>"Manifest the top card of your library", "cloak the top two cards of your library" and "manifest dread".</summary>
+    internal sealed class Manifest : Effect
+    {
+        private readonly PlayerSet _who;
+        private readonly Amount _count;
+
+        public Manifest(PlayerSet who, Amount count)
+        {
+            _who = who;
+            _count = count;
+        }
+
+        /// <summary>Cloaked cards have ward {2} while they are face down.</summary>
+        public bool IsCloak { get; set; }
+
+        /// <summary>Of the top two cards, one is manifested and the other goes to the graveyard.</summary>
+        public bool IsDread { get; set; }
+
+        /// <summary>The player chooses a card from their hand instead.</summary>
+        public bool IsFromHand { get; set; }
+
+        /// <summary>Whose library it is, or null for that of the player who does it.</summary>
+        public PlayerSet From { get; set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var count = _count.Evaluate(context);
+            var made = new List<int>();
+            foreach (var player in _who.Find(context).ToList())
+            {
+                if (IsFromHand)
+                {
+                    if (player.Hand.Count == 0) continue;
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which card from your hand do you put onto the battlefield face down?", player.Hand.ToList(), "Put {0} face down");
+                    yield return ask;
+                    context.Game.Write($"{player.Name} puts a card from their hand onto the battlefield face down.");
+                    foreach (var request in context.Game.PutFaceDown(ask.CardId.Value, player.PlayerId, IsCloak)) yield return request;
+                    made.Add(ask.CardId.Value);
+                    continue;
+                }
+                foreach (var owner in From == null ? new List<PlayerState> { player } : From.Find(context).ToList())
+                {
+                    // One at a time, because each of them may set something off.
+                    for (var i = 0; i < count && owner.Library.Count > 0; i++)
+                    {
+                        var card = owner.Library[0];
+                        var other = IsDread && owner.Library.Count > 1 ? owner.Library[1] : null;
+                        if (other != null)
+                        {
+                            var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which card do you put onto the battlefield face down? The other one goes to your graveyard.",
+                                new[] { card, other }, "Manifest {0}");
+                            yield return ask;
+                            if (ask.CardId == other.InstanceId) (card, other) = (other, card);
+                        }
+                        context.Game.Write($"{player.Name} {(IsCloak ? "cloaks" : "manifests")} a card from the top of {(owner == player ? "their" : owner.Name + "'s")} library.");
+                        foreach (var request in context.Game.PutFaceDown(card.InstanceId, player.PlayerId, IsCloak)) yield return request;
+                        if (card.Zone == ZoneType.Battlefield) made.Add(card.InstanceId);
+                        if (other != null) context.Game.MoveCard(other.InstanceId, ZoneType.Graveyard);
+                    }
+                }
+            }
+            context.Selected.Clear();
+            context.Selected.AddRange(made);
+        }
+    }
+
+    /// <summary>"Turn target face-down creature face up", or face down.</summary>
+    internal sealed class TurnOverCards : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly bool _isFaceUp;
+
+        public TurnOverCards(CardSet cards, bool isFaceUp)
+        {
+            _cards = cards;
+            _isFaceUp = isFaceUp;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context).ToList())
+            {
+                if (_isFaceUp) context.Game.TurnFaceUp(card.InstanceId);
+                else context.Game.TurnFaceDown(card.InstanceId);
+            }
+        }
+    }
+}

@@ -381,6 +381,11 @@ namespace Commander.Tests
                     "Flying, vigilance, haste\nWhenever you play a land from exile or cast a spell from exile, put a +1/+1 counter on Ghost-Spider.\nRemove two " +
                     "counters from Ghost-Spider: Exile the top card of your library. You may play that card this turn.", "4", "4")),
             TestCards.TwoFaced("modal_dfc",
+                Card("Hagra Mauling", "{2}{B}{B}", "Instant",
+                    "This spell costs {1} less to cast if an opponent controls no basic lands.\nDestroy target creature."),
+                Card("Hagra Broodpit", "", "Land",
+                    "This land enters tapped.\n{T}: Add {B}.")),
+            TestCards.TwoFaced("modal_dfc",
                 Card("Halvar, God of Battle", "{2}{W}{W}", "Legendary Creature — God",
                     "Creatures you control that are enchanted or equipped have double strike.\nAt the beginning of each combat, you may attach target Aura or " +
                     "Equipment attached to a creature you control to target creature you control.", "4", "4"),

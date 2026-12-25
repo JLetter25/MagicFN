@@ -226,14 +226,17 @@ namespace Commander.Core.Cards
             // A creature needs a size, and only Vehicles have one of their own.
             if (addsCreature && !isCreature && !isVehicle && !hasStats) return false;
             // Without one of these it stops being what it was, and only for creatures is it clear what that means (205.1).
-            var keeps = match.Groups["keeps"].Success || _scope.StaysWhatItWas || (types.Contains("Artifact") && (addsCreature || hasCreatureType));
+            var saysKeeps = match.Groups["keeps"].Success || _scope.StaysWhatItWas;
+            var keeps = saysKeeps || (types.Contains("Artifact") && (addsCreature || hasCreatureType));
             if (types.Count > 0 && !keeps && (!isCreature || types.Any(t => t != "Creature" && !Subtypes.IsCreatureType(t)))) return false;
             if (hasCreatureType && !addsCreature && !isCreature && !Regex.IsMatch(who, "^(?:it|that token|those tokens|they|that creature)$", Options)) return false;
             var keepsColors = match.Groups["which"].Value.StartsWith("colors", StringComparison.OrdinalIgnoreCase);
             changes.Add((c, card, change) =>
             {
                 change.AddTypes = change.AddTypes.Concat(types).ToList();
-                if (hasCreatureType && !keeps) change.RemovesCreatureTypes = true;
+                // "A green Elk creature" is nothing else any more, and "a Frog artifact creature" keeps all but its creature types (205.1a, 205.1b).
+                if (addsCreature && hasCreatureType && !saysKeeps && !types.Contains("Artifact")) change.ReplacesTypes = true;
+                else if (hasCreatureType && !saysKeeps) change.RemovesCreatureTypes = true;
                 if (keepsColors) change.SetColors = card.Effective.Colors.Where(o => o != ManaType.C).Concat(colors).Distinct().ToArray();
                 else if (colors.Count > 0 || isColorless) change.SetColors = colors;
             });

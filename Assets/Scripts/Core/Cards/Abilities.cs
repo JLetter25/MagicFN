@@ -337,7 +337,10 @@ namespace Commander.Core.Cards
         PaysLife,
 
         /// <summary>A player exiled a card face down to cast it later for its foretell cost.</summary>
-        Foretells
+        Foretells,
+
+        /// <summary>A player has won a clash.</summary>
+        WinsClash
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -458,7 +461,11 @@ namespace Commander.Core.Cards
         EntersUntapped,
         /// <summary>How many times a player proliferates.</summary>
         Proliferate,
-        GetEnergy
+        GetEnergy,
+        /// <summary>How many cards a player looks at for scry.</summary>
+        Scry,
+        /// <summary>How many cards a player draws at once, whatever the number.</summary>
+        DrawSeveral
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>
@@ -662,6 +669,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Spells you cast that target a creature cost {2} less to cast."</summary>
         internal CardFilter IfTarget { get; set; }
+
+        /// <summary>For "for each target".</summary>
+        internal bool IsForEachTarget { get; set; }
+
+        /// <summary>For "for each card with the same name as that spell": how many times it counts for the card that is cast.</summary>
+        internal Func<EffectContext, CardInstance, int> TimesFor { get; set; }
 
         /// <summary>For "during your turn" and "the first spell you cast each turn". It gets the permanent and the one who casts.</summary>
         internal Func<EffectContext, PlayerState, CardInstance, bool> Applies { get; set; }

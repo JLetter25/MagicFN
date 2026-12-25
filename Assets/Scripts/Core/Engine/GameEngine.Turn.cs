@@ -18,6 +18,15 @@ namespace Commander.Core.Engine
         {
             foreach (var player in order)
             {
+                foreach (var card in player.Hand.Where(c => c.Face.Behavior.OpeningReveal != null).ToList())
+                {
+                    var show = ChoiceRequest.YesOrNo(player.PlayerId, $"Reveal {card.Name} from your opening hand?", card.InstanceId, "Reveal it", "No");
+                    yield return show;
+                    if (!show.IsYes) continue;
+                    WriteLog($"{player.Name} reveals {card.Name} from their opening hand.");
+                    var item = new StackItem(State.NextId++, StackItemKind.Ability, player.PlayerId, card) { SourceSnapshot = new CardSnapshot(card) };
+                    foreach (var request in card.Face.Behavior.OpeningReveal.Run(new EffectContext(this, item, Array.Empty<GameTarget>()))) yield return request;
+                }
                 foreach (var card in player.Hand.Where(c => c.Face.Behavior.MayBeginInPlay && (c.Face.Behavior.BeginsLaterWith == null || player.PlayerId != State.StartingPlayerId)).ToList())
                 {
                     // It may have been exiled for another one.

@@ -55,7 +55,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 101.4 | Several players choose in turn order, then act together | Tested, except for searches | `RulesInteractionTests.EverybodyChoosesBeforeAnybodyDiscards`, `RulesSpellTests.SacrificesOfAllPlayersHappenTogether` |
 | 103.4c, 103.5 | 40 life, seven cards | Tested | `RulesPlayerTests.EverybodyStartsWithFortyLifeAndSevenCards` |
 | 103.5, 103.5c | London mulligan. The first one is free with three or more players | Tested | `RulesPlayerTests.TheFirstMulliganIsOnlyFreeWithMoreThanTwoPlayers`, `FullGameTests.TheFirstMulliganIsFreeAndLaterOnesCostACardEach`, `FullGameTests.MulligansEndWhenNoCardsWouldBeLeft` |
-| 103.6 | Actions from the opening hand (Leylines) | Tested | `RealEffectTests.ALeylineStartsOnTheBattlefield` |
+| 103.6 | Actions from the opening hand (Leylines, and cards that you reveal) | Tested | `RealEffectTests.ALeylineStartsOnTheBattlefield`, `SeldomWordsTests.DevourerOfDestinyKeepsOneOfFourCards`, `SeldomWordsTests.ChancellorOfTheAnnexTaxesTheFirstSpellOfAnOpponent` |
 | 103.8 | The first draw is only skipped with two players | Tested | `TurnAndPriorityTests.OnlyTwoPlayerGamesSkipTheFirstDraw` |
 | 104.2a | The last player in the game wins at once | Tested | `TurnAndPriorityTests.TheLastPlayerStandingWins`, `RulesPlayerTests.TheLastPlayerWinsAtOnceEvenWithSpellsOnTheStack` |
 | 104.2b, 104.3e | "You win the game", "You lose the game" | Tested | `RealEffectTests.ThassasOracleNeedsEnoughDevotion`, `RealEffectTests.ApproachOfTheSecondSunWinsTheSecondTime`, `DelayedTriggerTests.PactOfNegationIsPaidInTheNextUpkeepOrTheGameIsLost` |
@@ -112,7 +112,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 305.2 | One land each turn, and more with effects | Tested | `TurnAndPriorityTests.OneLandPerTurnAndOnlyInYourOwnMainPhase`, `RulesSpellTests.AnExtraLandDropAddsToTheNormalOne` |
 | 305.6 | Basic land types make mana | Tested | `RulesInteractionTests.ALandWithAnotherBasicTypeAlsoMakesThatMana` |
 | 305.7 | Lands that become another basic land type (Blood Moon) | Tested | `CardInteractionTests.BloodMoonMakesNonbasicLandsMountainsAndNothingElse`, `CardInteractionTests.SongOfTheDryadsLeavesNothingOfACreature`, `RealEffectTests.ExtraLandTypesAlsoMakeMana` |
-| 306, 606 | Planeswalkers and loyalty abilities | Tested | `TriggerTests.PlaneswalkersActOncePerTurnAtSorcerySpeed` |
+| 306, 606 | Planeswalkers and loyalty abilities | Tested | `TriggerTests.PlaneswalkersActOncePerTurnAtSorcerySpeed`, `LastStaplesTests.TheChainVeilLetsPlaneswalkersActAgain` |
 | 309, 701.49 | Dungeons and venturing into them | Tested. Baldur's Gate Wilderness, which no card enters, is left out | `DungeonTests.YouChooseADungeonAndThenThePath`, `DungeonTests.TheLastRoomCompletesTheDungeon`, `DungeonTests.EveryRoomOfEveryDungeonIsUnderstood` |
 | 310 | Battles | Tested | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
 | 310.12b | A defeated Siege is cast with its other side up | Tested | `RulesGapTests.ADefeatedSiegeIsCastWithItsOtherSideUp`, `RulesGapTests.TheOtherSideOfASiegeCanBeCountered`, `RulesGapTests.ADefeatedSiegeThatIsNotCastStaysInExile`, `RulesGapTests.TheOtherSideOfASiegeCanBeASorcery` |
@@ -136,10 +136,12 @@ These situations can come up with cards that count as Full, and the engine then 
 | 506.4b | Tapping a blocker does not stop it | Tested | `RulesCombatTests.TappingABlockerDoesNotStopItsBlockOrItsDamage` |
 | 506.5, 506.6 | Attacking or blocking alone | Tested | `RealEffectTests.ExaltedOnlyCountsALoneAttacker`, `WiderWordsTests.TheBeastNeedsCompany` |
 | 508.1c, 508.1d | Creatures that cannot attack or have to | Tested | `CombatKeywordTests.SomeCreaturesHaveToAttack` |
-| 508.1h, 509.1d | Costs to attack or block (Propaganda) | Tested | `RealCostTests.PropagandaTaxesEveryAttacker` |
+| 508.1h, 509.1d | Costs to attack or block (Propaganda, Archangel of Tithes) | Tested | `RealCostTests.PropagandaTaxesEveryAttacker`, `LastStaplesTests.ArchangelOfTithesTaxesBlocksWhileAttacking`, `LastStaplesTests.NornsAnnexCanBePaidWithLife` |
 | 508.1m, 508.3a | Attack triggers | Tested | `RulesInteractionTests.AttackingTriggersOnceForEachCreatureAndOnceForThePlayer`, `WordingFamilyTests.HissingMiasmaOnlyHurtsWhoeverAttacksItsController`, `WordingFamilyTests.BattalionNeedsTwoOtherAttackers` |
 | 508.8 | No blocks and no damage without attackers | Tested | `TurnAndPriorityTests.WithoutAttackersThereAreNoBlocksAndNoDamage` |
 | 509.1 | Blocks, declared by each attacked player in turn order | Tested | `CombatTests.EachAttackedPlayerDeclaresTheirOwnBlocksInTurnOrder` |
+| 509.1 | Somebody else chooses which creatures block and how (Odric) | Tested | `LastScenesTests.OdricChoosesTheBlocks` |
+| 508.7 | An attacking creature is turned to another player or permanent | Tested | `LastTextsTests.MisleadingSignpostTurnsAnAttackAround` |
 | 509.1a | A creature that can block more than one attacker | Tested | `BlockSeveralTests.BraveTheSandsLetsEachCreatureBlockTwo`, `BlockSeveralTests.SeveralOfTheseCardsCountTogether`, `BlockSeveralTests.TwoLuredAttackersHaveToBeBlockedByOneThatCan`, `OnlineTests.AGuestCanBlockSeveralAttackersWithOneCreature` |
 | 509.1b | Evasion only matters while blocks are declared | Tested | `RulesCombatTests.EvasionGainedAfterBlocksComesTooLate`, `RulesCombatTests.ACreatureWithMenaceStaysBlockedByOneOfTwoBlockers`, `WordingFamilyTests.TrollOfKhazadDumNeedsThreeBlockers`, `WordingFamilyTests.HungeringHydraTakesOnlyOneBlocker` |
 | 509.1c | "Must be blocked", "blocks if able" | Tested | `CardInteractionTests.EverybodyWhoCanHasToBlockACreatureWithLure`, `CardInteractionTests.LureWithMenaceNeedsTwoBlockers`, `CardInteractionTests.OneBlockerIsEnoughForACreatureThatMustBeBlocked` |
@@ -163,7 +165,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 601 | Casting spells | Tested | `StackAndManaTests.CastingSpendsTheManaAndNeedsEnoughOfIt`, `StackAndManaTests.SorceriesNeedYourMainPhaseAndAnEmptyStack`, `CostTests.CancellingASpellChangesNothing` |
 | 601.2d | Dividing damage or counters among targets, as the spell is cast | Tested | `RealEffectTests.DistributedCountersGoWhereThePlayerWants`, `RealWordingTests.FuryDividesItsDamage`, `RulesGapTests.DamageIsDividedWhileTheSpellIsCast`, `RulesGapTests.ATargetThatIsGoneTakesItsShareWithIt`, `RulesGapTests.ASingleTargetGetsEverythingWithoutAQuestion` |
 | 707.10 | A copy of a spell keeps how it was divided | Tested | `RulesGapTests.ACopyKeepsTheDivision` |
-| 601.2f | Costs that grow with the number of targets (strive) | Tested | `LateFamilyTests.StriveCostsMoreForEveryTargetAfterTheFirst` |
+| 601.2f | Costs that depend on the number of targets (strive, Hinata) | Tested | `SeldomWordsTests.HinataMakesTargetsCheaperForYouAndDearerForOthers`, `LateFamilyTests.StriveCostsMoreForEveryTargetAfterTheFirst` |
 | 602 | Activating abilities | Tested | `TriggerTests.ActivatedAbilitiesPayTheirCosts`, `RulesSpellTests.AnAbilityStaysOnTheStackWhenItsSourceIsDestroyed`, `TriggerTests.AnAbilityResolvesAlthoughItsSourceIsGone` |
 | 602.2 | Abilities that any player may activate, and "activate only once" | Tested | `SharedWordsTests.FeralHydraGrowsForAnyPlayer`, `SharedWordsTests.InTheTrenchesWorksOnlyOnce`, `TableTests.YouCanUseAnAbilityOfAnOpponentsCardThatIsForEverybody` |
 | 603.2 | Abilities trigger once for each event | Tested | `TriggerTests.AbilitiesTriggerExactlyOnce` |
@@ -189,7 +191,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves` |
 | 611.3a | A static ability applies to whatever is there now | Tested | `RulesObjectTests.AStaticAbilityAlsoAffectsWhatComesLater` |
 | 113.6b | Abilities that also work in the command zone (eminence) | Tested | `ConditionFamilyTests.EdgarMarkovMakesVampiresFromTheCommandZone`, `ConditionFamilyTests.OnlyTheOwnerHasEminence`, `ConditionFamilyTests.TheUrDragonMakesDragonsCheaperFromTheCommandZone` |
-| 612 | Changing text | Missing | |
+| 612 | Changing text | Partly: only two text boxes that are exchanged (612.5), but not replaced words such as a color or a land type | `LastTextsTests.DeadpoolTakesTheTextOfAnother` |
 | 611.2 | Effects "until your next turn" | Tested | `OtherWordsTests.DontMoveEndsAtYourNextTurn` |
 | 108.3, 110.2 | The owner and the controller of a permanent are not the same | Tested | `OtherWordsTests.HarmlessOfferingGivesAPermanentAwayForGood`, `OtherWordsTests.ZedruuCountsWhatOthersControlOfYours` |
 | 611.2b | Effects that last "for as long as" something is true | Tested | `CardInteractionTests.SowerGivesTheCreatureBackWhenItLeaves`, `CardInteractionTests.SowerThatIsAlreadyGoneTakesNothing` |
@@ -217,11 +219,13 @@ These situations can come up with cards that count as Full, and the engine then 
 | 700.2 | Modes, also with a cost or more than once | Tested | `TriggerTests.ModesAreChosenWhileCasting`, `TriggerTests.ModesWithoutATargetAreNotOffered`, `RulesMechanicTests.AConfluenceCanUseOneModeThreeTimes`, `LateFamilyTests.ASeasonHasFivePawprints`, `LateFamilyTests.AModeThatWasChosenIsGoneForGood` |
 | 701.3 | Attaching | Tested | `RulesObjectTests.AttachingToTheSameCreatureAgainDoesNothing` |
 | 701.3d | What becomes unattached, also by leaving the battlefield | Tested | `ThirdSharedWordsTests.GraftedWargearSacrificesTheCreatureItComesOff`, `ThirdSharedWordsTests.GraftedExoskeletonAlsoDoesThatWhenItIsDestroyed` |
+| 701.30 | Clash | Tested | `SeldomWordsTests.MarvoDrawsWhenHisCardIsWorthMore`, `SeldomWordsTests.HoardersGreedGoesOnWhileYouWin` |
+| 701.61 | Forage | Tested | `SeldomWordsTests.FeedTheCycleCanBePaidInThreeWays` |
 | 701.35 | Detain | Tested | `ThirdSharedWordsTests.LaviniaDetainsUntilYourNextTurnAlsoWhenSheLeaves` |
 | 701.6 | Countering | Tested | `StapleCardTests.CounterspellStopsASpell` |
 | 701.4 | Behold | Tested | `NearWordsTests.ThePassageLooksForAnElf` |
 | 701.8 | Destroying | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible` |
-| 701.12b | Exchanging control | Tested | `PlainWordsTests.ModifyMemoryNeedsTwoPlayersAndDrawsForTheThird`, `PlainWordsTests.RoleReversalNeedsASharedType` |
+| 701.12b | Exchanging control | Tested | `PlainWordsTests.ModifyMemoryNeedsTwoPlayersAndDrawsForTheThird`, `PlainWordsTests.RoleReversalNeedsASharedType`, `LastTextsTests.GildedDrakeExchangesOrDies`, `LastTextsTests.GildedDrakeIsSacrificedWhenTheTargetIsGone` |
 | 119.7, 701.12c | Exchanging life totals | Tested | `NearWordsTests.TwoPlayersExchangeTheirLife` |
 | 701.14 | Fighting | Tested | `RulesInteractionTests.FightingDealsDamageBothWaysButIsNoCombatDamage`, `RulesInteractionTests.NobodyFightsWhenOneOfTheTwoIsGone` |
 | 701.15 | Goad | Tested | `RealKeywordTests.DisruptDecorumGoads`, `DelayedTriggerTests.KardurAlsoForcesCreaturesThatComeLater` |
@@ -254,6 +258,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.15 | Lifelink | Tested | `CombatKeywordTests.LifelinkSavesAPlayerWhoWouldDieFromTheSameCombat`, `RulesCombatTests.SeveralInstancesOfLifelinkCountOnce` |
 | 702.16 | Protection of permanents | Tested | `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets`, `PermanentTests.ProtectionMakesAnAuraFallOff` |
 | 702.16 | Protection that does not remove some Auras | Tested, see "Known differences" | `ThirdSharedWordsTests.FlickeringWardStillRemovesOtherWhiteAuras`, `ThirdSharedWordsTests.BenevolentBlessingKeepsOnlyYourAuras`, `ThirdSharedWordsTests.SpectraWardKeepsAurasButNoColoredEquipment` |
+| 702.54 | Bloodthirst, also with X | Tested | `SeldomWordsTests.IndoraptorAsksForACreatureOrDealsDamage` |
 | 702.24 | Cumulative upkeep that is something to do | Tested | `ThirdSharedWordsTests.BraidOfFireGivesOneManaMoreEachTurn`, `ThirdSharedWordsTests.PhyrexianSoulgorgerEatsAsManyCreaturesAsItHasAge` |
 | 702.25, 702.70 | Flanking and poisonous | Tested | `MiddleWordsTests.FlankingWeakensABlockerWithoutIt`, `MiddleWordsTests.PoisonousGivesThatManyCountersHoweverMuchDamageItIs` |
 | 702.76 | Prowl | Tested | `MiddleWordsTests.HuntingVelociraptorGivesDinosaursProwl`, `MiddleWordsTests.NotoriousThrongCountsDamageAndTakesATurnOnlyForItsProwlCost` |
@@ -322,7 +327,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
-| 704.5f to 704.5h | Toughness and lethal damage | Tested | `StateBasedActionTests.ZeroToughnessKillsEvenIndestructibleCreatures`, `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesObjectTests.DamageStaysMarkedWhenToughnessShrinksLater` |
+| 704.5f to 704.5h | Toughness and lethal damage | Tested | `StateBasedActionTests.ZeroToughnessKillsEvenIndestructibleCreatures`, `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesObjectTests.DamageStaysMarkedWhenToughnessShrinksLater`, `SeldomWordsTests.ZilorthaMeasuresDamageByPower` |
 | 704.5j | The legend rule | Tested, see "Known differences" | `StateBasedActionTests.LegendRuleLetsTheControllerKeepOne`, `RulesObjectTests.TheLegendRuleLooksAtEachPlayerAlone`, `RulesObjectTests.TheLegendRuleDoesNotDestroy`, `RulesInteractionTests.TheLegendRuleAlsoCountsBorrowedPermanents` |
 | 704.5k | The world rule | Partly: see "Known differences" | `RulesObjectTests.OnlyTheNewestWorldPermanentStays` |
 | 704.5m to 704.5p | Auras and Equipment on something illegal | Tested | `RulesObjectTests.AnAuraWhoseCreatureStopsMatchingFallsOff`, `RulesObjectTests.AnEquipmentThatBecomesACreatureComesOff` |
@@ -347,7 +352,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 721 | Omens | Tested | `RulesInteractionTests.AnOmenIsShuffledIntoTheLibrary` |
 | 722, 702.184 | Station cards | Tested | `RulesMechanicTests.StationMakesASpacecraftACreature`, `RulesMechanicTests.LinesBelowAStationSymbolBelongToIt` |
 | 724 | Controlling another player | Partly: only while they search (Opposition Agent) | `StapleGapTests.OppositionAgentTakesWhatAnOpponentFinds` |
-| 725 | Ending the turn | Tested | `CardInteractionTests.TimeStopExilesTheStackAndTheTurnIsOver`, `CardInteractionTests.ATurnThatEndsInCombatDealsNoDamage`, `CardInteractionTests.SundialPutsOffWhatHappensAtTheNextEndStep` |
+| 725 | Ending the turn or the combat phase | Tested | `SeldomWordsTests.MandateOfPeaceEndsTheCombatPhase`, `CardInteractionTests.TimeStopExilesTheStackAndTheTurnIsOver`, `CardInteractionTests.ATurnThatEndsInCombatDealsNoDamage`, `CardInteractionTests.SundialPutsOffWhatHappensAtTheNextEndStep` |
 | 726 | The monarch | Tested | `RulesMechanicTests.TheMonarchDrawsACardInTheirEndStep`, `RulesMechanicTests.CombatDamageToTheMonarchTakesTheCrown`, `RulesMechanicTests.OtherDamageDoesNotTakeTheCrown`, `RulesMechanicTests.TheActivePlayerIsTheMonarchWhenTheMonarchLeaves`, `RulesMechanicTests.TheNextPlayerIsTheMonarchWhenTheActiveMonarchLeaves`, `RulesMechanicTests.QueenMarchesaMakesAssassinsWhenAnOpponentIsTheMonarch`, `RulesMechanicTests.CourtOfGraceMakesAnAngelInsteadForTheMonarch` |
 | 727 | The initiative | Tested | `DungeonTests.TakingTheInitiativeEntersUndercityAtOnce`, `DungeonTests.TakingItAgainGoesOnToTheNextRoom`, `DungeonTests.SeveralCreaturesTakeTheInitiativeOnlyOnce`, `DungeonTests.TheInitiativeMovesOnWhenItsPlayerLeaves` |
 | 728, 730 | Restarting the game, subgames | Missing | |

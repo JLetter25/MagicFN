@@ -19,7 +19,8 @@ namespace Commander.Core.Cards
         private const string End = @"(?:\.|(?<=\.""))";
 
         /// <summary>The results of a die are lines of their own, but belong to the roll before them.</summary>
-        private static readonly Regex DieRow = new Regex(@"^(?<from>\d+)(?:(?<open>\+)|[—–-](?<to>\d+))? \| (?<text>.+)$", Options);
+        /// <summary>"1—9 | ...", "15+ | ..." and "2 — ...".</summary>
+        private static readonly Regex DieRow = new Regex(@"^(?<from>\d+)(?:[—–-](?<to>\d+)|(?<more>\+))? (?:\||—) (?<text>.+)$", Options);
 
         private static readonly Regex OneMoreCopy = new Regex(@"(?<copy>\bcopy (?:that spell|that ability|that spell or ability|it)\b[^."",]*)\. You may choose (?:a )?new targets? for (?<which>the cop(?:y|ies)|that copy)\.", Options);
 
@@ -35,19 +36,8 @@ namespace Commander.Core.Cards
             new Rule(@"Roll (?<n>an?|#) (?:d(?<sides>\d+)|(?<six>six-sided (?:die|dice)))\.(?<table>\n[\s\S]+)", (p, m) =>
             {
                 var roll = p.ParseRoll(m);
-                var rows = m.Groups["table"].Value.Trim().Split('\n').Select(r => DieRow.Match(r)).ToList();
-                if (roll == null || rows.Any(r => !r.Success)) return null;
-                var results = new List<(int, int, Effect)>();
-                foreach (var row in rows)
-                {
-                    var (it, that) = (p._scope.It, p._scope.That);
-                    var effect = p.ParseEffect(row.Groups["text"].Value);
-                    if (effect == null) return null;
-                    (p._scope.It, p._scope.That) = (it, that);
-                    var from = int.Parse(row.Groups["from"].Value);
-                    results.Add((from, row.Groups["open"].Success ? int.MaxValue : row.Groups["to"].Success ? int.Parse(row.Groups["to"].Value) : from, effect));
-                }
-                return new Sequence(roll, new DieTable(results));
+                var table = roll == null ? null : p.ParseDieTable(m.Groups["table"].Value);
+                return table == null ? null : new Sequence(roll, table);
             }),
             new Rule(@"Roll (?<n>an?|#)(?<x>) (?:d(?<sides>\d+)|(?<six>six-sided (?:die|dice)))(?:, where X is (?<what>[^.]+))?(?:\.| and)(?<rest> .+)", (p, m) => p.Then(m, p.ParseRoll(m))),
             new Rule($@"For each (?<kind>even|odd|different) result, (?<then>{Whole}){End}(?<rest>.*)", (p, m) =>

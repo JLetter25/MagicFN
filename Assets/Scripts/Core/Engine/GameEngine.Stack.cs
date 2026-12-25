@@ -347,7 +347,8 @@ namespace Commander.Core.Engine
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
-            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid, Trigger = item.Trigger };
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            context.SetTrigger(item.Trigger);
             return item.Targets.Select((target, i) =>
             {
                 if (target.AbilityId is int abilityId && State.Stack.All(i2 => i2.Id != abilityId)) return GameTarget.None;

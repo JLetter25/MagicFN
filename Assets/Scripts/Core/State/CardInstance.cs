@@ -262,6 +262,13 @@ namespace Commander.Core.State
         /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
         internal int DrawnOnTurn { get; set; }
 
+        /// <summary>The life that was paid or noted as this permanent entered, or noted later.</summary>
+        internal int NotedNumber { get; set; }
+
+        /// <summary>The creature that was chosen as this permanent entered.</summary>
+        internal (int CardId, int ZoneChanges)? NotedCard { get; set; }
+
+
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
@@ -596,6 +603,8 @@ namespace Commander.Core.State
             _textBox = null;
             ChosenType = null;
             ChosenPlayerId = null;
+            NotedNumber = 0;
+            NotedCard = null;
             _pairedWithId = null;
             _mergedCards.Clear();
             MeldedAs = null;

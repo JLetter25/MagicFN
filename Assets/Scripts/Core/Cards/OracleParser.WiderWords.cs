@@ -403,16 +403,18 @@ namespace Commander.Core.Cards
                     Effect Read(string part)
                     {
                         _scope.ThatPlayer = PlayerSet.Deciding;
-                        var sentence = Regex.Replace(part, "^they ", "that player ", Options);
+                        part = Wording.Capitalize(Regex.Replace(part, "^they ", "that player ", Options));
                         // "They exile the top four cards of their library and ~ deals damage equal to the total mana value of those exiled cards": the one after the other.
-                        var both = Regex.Match(sentence, "^(?<one>.+?) and (?<two>~ deals .+)$", Options);
-                        if (!both.Success) return ParseSentence(Capitalize(sentence));
-                        return ParseEffect($"{Capitalize(both.Groups["one"].Value)}. {both.Groups["two"].Value.Replace("those exiled cards", "those cards")}.");
+                        var both = Regex.Match(part, "^(?<one>.+?) and (?<two>~ deals .+)$", Options);
+                        if (both.Success) return ParseEffect($"{both.Groups["one"].Value}. {both.Groups["two"].Value.Replace("those exiled cards", "those cards")}.");
+                        return ParseSentence(part) ?? ParseEffect(part.TrimEnd('.') + ".") ?? (part.StartsWith("You ") ? ParseSentence(Wording.Capitalize(part.Substring("You ".Length))) : null);
                     }
                     var (left, right) = (what.Substring(0, or.Index), what.Substring(or.Index + or.Length));
                     var one = Read(left);
                     var two = one == null ? null : Read(right);
-                    return two == null ? null : new ForEachPlayer(who, new ModalChoice(PlayerSet.Deciding, (Capitalize(left), one), (Capitalize(right), two)));
+                    if (two == null) return null;
+                    var choice = new ModalChoice(PlayerSet.Deciding, (Wording.Capitalize(left), one), (Wording.Capitalize(right), two));
+                    return new ForEachPlayer(who, new Script(c => SeldomScripts.FaceChoice(c, choice)));
                 });
                 if (both != null) return both;
             }

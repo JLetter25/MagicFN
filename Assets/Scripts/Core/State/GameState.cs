@@ -87,6 +87,9 @@ namespace Commander.Core.State
         /// <summary>Something has ended the turn, so that the cleanup step comes next.</summary>
         internal bool IsTurnEnding { get; set; }
 
+        /// <summary>Whether an effect ended the combat phase, so that the game goes on with the phase after it.</summary>
+        internal bool IsCombatEnding { get; set; }
+
         public bool IsGameOver { get; internal set; }
 
         /// <summary>Null while the game is running, and after a draw.</summary>

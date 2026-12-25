@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Effects
@@ -28,10 +29,12 @@ namespace Commander.Core.Effects
             foreach (var target in context.Targets.Where(t => t.CardId != null)) Spent[target.CardId.Value] = context.CountManaSpent(context.State.GetCard(target.CardId.Value));
             LastAmount = context.LastAmount;
             Exiled = context.CountExiled();
+            Moved = context.MovedCards.ToList();
             DieResults = context.DieResults;
             ChosenType = context.ChosenType;
             ChosenPlayerId = context.ChosenPlayerId;
             Paid = context.Paid.ToList();
+            ChosenNumber = context.ChosenNumber;
         }
 
         private List<int> Selected { get; }
@@ -39,11 +42,13 @@ namespace Commander.Core.Effects
         private Dictionary<int, int> Spent { get; } = new Dictionary<int, int>();
         private int LastAmount { get; }
         private int Exiled { get; }
+        private List<(CardSnapshot Card, ZoneType From, ZoneType To)> Moved { get; }
         private IReadOnlyList<int> DieResults { get; }
         private string ChosenType { get; }
         private int? ChosenPlayerId { get; }
         private List<(Cards.CostKind Kind, CardSnapshot Card)> Paid { get; }
         internal int X { get; }
+        private int ChosenNumber { get; }
 
         /// <summary>For triggers on events with a card, such as "when that creature dies", the new event counts and not the old one.</summary>
         internal bool KeepsNewEvent { get; set; }
@@ -54,7 +59,7 @@ namespace Commander.Core.Effects
         private bool IsSame(EffectContext now, int cardId) => now.State.GetCard(cardId).ZoneChangeCount == _zoneChanges[cardId];
 
         /// <summary>What is known already while the targets are chosen: "when you do, ... with mana value X or less, where X is the result".</summary>
-        internal void RestoreAmounts(EffectContext now) => (now.LastAmount, now.DieResults) = (LastAmount, DieResults);
+        internal void RestoreAmounts(EffectContext now) => (now.LastAmount, now.DieResults, now.MovedEarlier) = (LastAmount, DieResults, Moved);
 
         internal void Restore(EffectContext now)
         {
@@ -63,7 +68,9 @@ namespace Commander.Core.Effects
             foreach (var spent in Spent) now.SpentBefore[spent.Key] = spent.Value;
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
-            now.ExiledBefore = Exiled;
+            now.ChosenNumber = ChosenNumber;
+            if (HasOwnTargets) now.MovedEarlier = Moved;
+            else now.ExiledBefore = Exiled;
             now.DieResults = DieResults;
             now.ChosenType = ChosenType;
             now.ChosenPlayerId = ChosenPlayerId;

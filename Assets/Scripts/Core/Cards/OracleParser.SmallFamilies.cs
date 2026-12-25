@@ -83,13 +83,14 @@ namespace Commander.Core.Cards
         private static Amount XOfTheSpell => new Amount("X of that spell", c => c.Trigger?.Item?.X ?? 0);
 
         /// <summary>What follows "when you do": an ability of its own, which chooses its targets then.</summary>
-        private WhenYouDo ParseWhenYouDo(string text)
+        /// <param name="kept">What "that creature" still means, if the first part has targets.</param>
+        private WhenYouDo ParseWhenYouDo(string text, CardSet kept = null)
         {
             var outer = _scope;
             _scope = outer.Copy();
             _scope.Targets.Clear();
             // Targets of the first part cannot be mentioned by number any more.
-            if (outer.Targets.Count > 0) _scope.Mention(null);
+            if (outer.Targets.Count > 0) _scope.Mention(kept);
             var then = ParseEffect(text);
             var targets = _scope.Targets.ToArray();
             // An X that the second part explains itself is no question for the first one.
@@ -101,6 +102,13 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] SmallPassages =
         {
+            // X is chosen together with the target, so it is what the target is worth.
+            new Rule(@"You may pay \{X\}\. If you do, (?<then>[^.]*\btarget [^.]*?) with mana value X(?<rest>[^.]*)\.", (p, m) =>
+            {
+                var index = p._scope.Targets.Count;
+                var then = p.ParseSentence(m.Groups["then"].Value + m.Groups["rest"].Value);
+                return then == null || p._scope.Targets.Count != index + 1 ? null : new Script(c => SeldomPlays.PayWhatItIsWorth(c, CardSet.Target(index), then));
+            }),
             new Rule(@"You may pay (?<cost>\{X\}(?:\{[WUBRGC\d]\})*)\. (?<how>If|When) you do, (?<then>.+)", (p, m) =>
             {
                 var before = (p._scope.X, p._scope.UsesX);

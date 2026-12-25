@@ -568,10 +568,10 @@ namespace Commander.Core.Cards
                     var count = text.Contains("three") ? 3 : text.Contains("two") ? 2 : 6;
                     var start = p._scope.Targets.Count;
                     for (var i = 0; i < count; i++) p._scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = i > 0 || text.StartsWith("up", StringComparison.OrdinalIgnoreCase), CanStop = true });
-                    return new DivideDamage(number, start, count);
+                    return p.Divide(number, start);
                 }
                 var first = p._scope.Targets.Count;
-                return p.On(m, c => new DivideDamage(number, first, p._scope.Targets.Count - first));
+                return p.On(m, c => p.Divide(number, first));
             }),
             new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?:that creature's|its) (?<stat>power|toughness)", (p, m) => p.On(m, c => new Act(x =>
             {

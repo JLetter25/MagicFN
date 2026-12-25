@@ -746,6 +746,9 @@ namespace Commander.Core.Cards
 
             // Damage. The source is the card itself unless a creature is named.
             new Rule("(?<from>~|it) deals (?<n>#) damage to (?<to>.+)", (p, m) => p.FromSource(m, () => p.With(m, n => p.ParseDamage(n, m.Groups["to"].Value)))),
+            // "Its" is about this creature here, and not about the spell in "whenever an opponent casts a spell".
+            new Rule("~ deals damage equal to its (?<stat>power|toughness) to (?<to>.+)", (p, m) =>
+                p.ParseDamage(m.Groups["stat"].Value == "power" ? Amount.PowerOf(CardSet.Source) : Amount.ToughnessOf(CardSet.Source), m.Groups["to"].Value)),
             new Rule("(?<from>~|it) deals damage equal to (?<what>.+?) to (?<to>.+)", (p, m) => p.FromSource(m, () => p.WithExpression(m, n => p.ParseDamage(n, m.Groups["to"].Value)))),
             new Rule("(?<from>~|it) deals damage to (?<to>.+?) equal to (?<what>.+)", (p, m) => p.FromSource(m, () =>
             {
@@ -872,6 +875,24 @@ namespace Commander.Core.Cards
             var effect = parse();
             if (effect is DealDamage damage && from != null && from.Text != CardSet.Source.Text) damage.From = from;
             return effect;
+        }
+
+        /// <summary>
+        /// Damage divided among the targets from this one on. Each of them gets at least 1, so there cannot be more targets
+        /// than damage.
+        /// </summary>
+        private Effect Divide(Amount amount, int first)
+        {
+            var targets = _scope.Targets;
+            if (int.TryParse(amount.Text, out var number))
+            {
+                if (targets.Count - first > number) targets.RemoveRange(first + number, targets.Count - first - number);
+            }
+            else
+            {
+                for (var i = first; i < targets.Count; i++) targets[i].NeedsX = i - first + 1;
+            }
+            return new DivideDamage(amount, first, targets.Count - first);
         }
 
         /// <summary>"+2", "-X" and so on, multiplied by "for each" if there is one.</summary>

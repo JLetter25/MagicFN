@@ -68,6 +68,7 @@ namespace Commander.Core.Effects
         {
             var state = context.State;
             if (target.IsNone) return spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop || spec.NeedsX > context.X) ? null : $"Choose {spec.Text}.";
+            if (spec.NeedsX > context.X) return $"X is {context.X}, so there are not that many targets.";
             if (target.PlayerId is int playerId)
             {
                 if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";

@@ -181,7 +181,15 @@ namespace Commander.Core.Effects
         internal bool IsTriggerCardStillThere { get; set; }
 
         /// <summary>False when the source has changed zones since the ability was put on the stack.</summary>
-        internal bool IsSourceStillThere => Item?.SourceSnapshot == null || Item.SourceSnapshot.ZoneChangeCount == Source.ZoneChangeCount;
+        internal bool IsSourceStillThere => Item?.SourceSnapshot == null || Item.SourceSnapshot.ZoneChangeCount == Source.ZoneChangeCount || IsAuraThatFellOff;
+
+        /// <summary>
+        /// "When enchanted creature dies, return this card to its owner's hand": the Aura goes to the graveyard because of that
+        /// death, and its ability still finds it there (400.7).
+        /// </summary>
+        private bool IsAuraThatFellOff => Source.Zone == ZoneType.Graveyard && Source.ZoneChangeCount == Item.SourceSnapshot.ZoneChangeCount + 1 &&
+            Item.SourceSnapshot.Looks.HasType("Aura") && Item.Ability is TriggeredAbility ability && ability.When.Subject == TriggerSubject.Attached &&
+            (ability.When.Type == TriggerType.Dies || ability.When.Type == TriggerType.LeavesBattlefield);
 
         /// <summary>The card as it was when it last mattered to this effect, or as it is if it has not moved.</summary>
         public CardSnapshot Remember(CardInstance card) =>

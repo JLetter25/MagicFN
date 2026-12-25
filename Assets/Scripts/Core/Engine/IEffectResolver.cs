@@ -188,6 +188,9 @@ namespace Commander.Core.Engine
         /// </summary>
         IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome);
 
+        /// <summary>Whether <see cref="Pay"/> would ask the player, because the cost looks payable.</summary>
+        bool CouldPay(int playerId, Cost cost, CardInstance source);
+
         /// <summary>Adds a line to the game log.</summary>
         void Write(string text);
     }

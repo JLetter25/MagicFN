@@ -44,6 +44,7 @@ namespace Commander.Core.Engine
                 Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId),
                 TapsForMana = tapsForMana
             };
+            spell.Context.IsAnnouncing = true;
             var mana = permission?.InsteadOfMana ?? option?.InsteadOfMana ?? face.ManaCost;
             if (option?.IsWithoutMana == true || permission?.IsFree == true) mana = ManaCost.Parse("{0}");
             if (permission?.PaysLifeInstead == true && face.ManaCost != null)
@@ -64,6 +65,7 @@ namespace Commander.Core.Engine
                 Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}"),
                 TapsForMana = tapsForMana
             };
+            if (state.FindRules(RuleType.PaysLifeForBlack, player).Any()) used.Mana = used.Mana.WithPhyrexianBlack();
             used.ExtraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
             foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card)))
             {
@@ -90,8 +92,13 @@ namespace Commander.Core.Engine
         /// <param name="card">The card with the ability.</param>
         /// <param name="ability">What triggered.</param>
         /// <param name="snapshot">The card as it was at that moment, because it may have left since.</param>
-        public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability, CardSnapshot snapshot) =>
-            new Announcement(state, player, card, ability, snapshot);
+        /// <param name="happened">What set it off, for targets such as "with lesser mana value".</param>
+        public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability, CardSnapshot snapshot, TriggerEvent happened)
+        {
+            var announcement = new Announcement(state, player, card, ability, snapshot);
+            announcement.Context.Trigger = happened;
+            return announcement;
+        }
 
         public GameState State { get; }
         public PlayerState Player { get; }
@@ -108,7 +115,7 @@ namespace Commander.Core.Engine
         public PlayPermission Permission { get; private set; }
 
         /// <summary>Everything to pay besides <see cref="Mana"/>, which already contains their mana parts.</summary>
-        public IReadOnlyList<Cost> Costs { get; private set; } = Array.Empty<Cost>();
+        public IReadOnlyList<Cost> Costs { get; internal set; } = Array.Empty<Cost>();
 
         /// <summary>Null when there is no way to pay, as for a card without a mana cost.</summary>
         public ManaCost Mana
@@ -387,6 +394,7 @@ namespace Commander.Core.Engine
                 else ExtraGeneric -= change.Less.Generic * times;
             }
             ExtraGeneric -= Face.Behavior.CostsLess?.Evaluate(Context) ?? 0;
+            if (State.FindRules(RuleType.PaysLifeForBlack, Player).Any()) mana = mana.WithPhyrexianBlack();
             Mana = mana;
         }
     }

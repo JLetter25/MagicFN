@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -86,8 +87,15 @@ namespace Commander.Core.Effects
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
-            return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context.Source, context.ControllerId) : null;
+            return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context.Source, context.ControllerId) ?? GetPriceError(card, context) : null;
         }
+
+        /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast."</summary>
+        internal static int GetPrice(CardInstance card, EffectContext context) =>
+            context.State.FindRules(RuleType.TargetingCostsLife).Where(r => r.Source == card && r.ControllerId != context.ControllerId).Sum(r => r.Ability.Rule.Number);
+
+        private static string GetPriceError(CardInstance card, EffectContext context) =>
+            !context.IsAnnouncing || context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? null : $"You cannot pay the life to target {card.Name}.";
 
         /// <summary>Hexproof, shroud and protection.</summary>
         private static string GetProtectionError(CardInstance card, CardInstance source, int controllerId)

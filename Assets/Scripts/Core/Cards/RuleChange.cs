@@ -57,7 +57,19 @@ namespace Commander.Core.Cards
 
         /// <summary>"If you would draw a card while your library has no cards in it, you win the game instead."</summary>
         WinsInsteadOfDrawing,
-        IgnoresLegendRule
+        IgnoresLegendRule,
+
+        /// <summary>"Combat damage can't be prevented."</summary>
+        DamageCannotBePrevented,
+
+        /// <summary>"If an opponent would draw a card ..., instead you draw a card."</summary>
+        StealsDraws,
+
+        /// <summary>"For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
+        PaysLifeForBlack,
+
+        /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast."</summary>
+        TargetingCostsLife
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -123,6 +135,9 @@ namespace Commander.Core.Cards
         public int Times { get; internal set; } = 1;
         public bool Prevents { get; internal set; }
         public bool OnlyCombat { get; internal set; }
+
+        /// <summary>For "for each 1 damage prevented this way": gets what would have dealt it, who would have been dealt it, and how much.</summary>
+        internal System.Action<Engine.IGameEffects, EffectContext, CardInstance, GameTarget, int> WhenPrevented { get; set; }
         public bool OnlyNoncombat { get; internal set; }
 
         /// <summary>For Damage: whom it is dealt to, or who controls the permanent it is dealt to.</summary>

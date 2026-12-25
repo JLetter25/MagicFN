@@ -147,8 +147,8 @@ namespace Commander.Table3D
         private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int viewerId)
         {
             if (cards.Count == 0) return null;
-            // Cards that were exiled face down only count.
-            var known = cards.Where(c => !c.IsHidden).Reverse().ToList();
+            // Cards that were exiled face down only count, except for whoever may play them.
+            var known = cards.Where(c => state.CanLookAtExiled(c, viewerId)).Reverse().ToList();
             return known.Count == 0 ? TableCard.FaceDown(seatId, cards[0].Zone, cards.Count) : TableCard.FaceUp(state, seatId, known, viewerId, cards.Count);
         }
 

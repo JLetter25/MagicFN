@@ -53,6 +53,19 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>Abilities that trigger because something is so, and not because it happens. They wait until the last one is gone.</summary>
+        private void FireStateTriggers()
+        {
+            foreach (var card in State.Battlefield.ToList())
+            {
+                foreach (var ability in card.Effective.Triggers.Where(t => t.When.Type == TriggerType.StateHolds).ToList())
+                {
+                    if (HasOpenTrigger(card, TriggerType.StateHolds) || !ability.When.Fits(null, new EffectContext(State, card, card.ControllerId))) continue;
+                    AddTrigger(ability, card, new TriggerEvent(TriggerType.StateHolds) { Card = card, PlayerId = card.ControllerId });
+                }
+            }
+        }
+
         /// <summary>For "if a creature dying causes a triggered ability ... to trigger".</summary>
         private bool IsCausedBy(ReplacementEffect replacement, TriggerEvent happened, CardInstance source)
         {
@@ -145,7 +158,7 @@ namespace Commander.Core.Engine
             }
             State.PendingTriggers.Remove(trigger);
 
-            var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability, trigger.SourceSnapshot);
+            var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability, trigger.SourceSnapshot, trigger.Event);
             var choices = new Outcome();
             foreach (var request in MakeChoices(announcement, Array.Empty<int>(), null, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
             if (!choices.IsSuccess)
@@ -278,7 +291,7 @@ namespace Commander.Core.Engine
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
-            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, Trigger = item.Trigger };
             return item.Targets.Select((target, i) =>
             {
                 if (target.AbilityId is int abilityId && State.Stack.All(i2 => i2.Id != abilityId)) return GameTarget.None;

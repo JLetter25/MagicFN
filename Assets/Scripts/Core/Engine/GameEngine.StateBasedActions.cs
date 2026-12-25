@@ -27,6 +27,7 @@ namespace Commander.Core.Engine
                 RemoveNoncreaturesFromCombat();
                 UpdateDesignations();
             }
+            FireStateTriggers();
             return !AskStateBasedChoice();
         }
 

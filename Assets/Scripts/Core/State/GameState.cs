@@ -124,6 +124,10 @@ namespace Commander.Core.State
         internal List<TurnStep> ExtraPhases { get; } = new List<TurnStep>();
         internal TurnStep? StepAfterExtraPhases { get; set; }
         internal List<RuleEffect> RuleEffects { get; } = new List<RuleEffect>();
+        /// <summary>Whether a player may know a card in exile. A face-down one is known to whoever may play it.</summary>
+        public bool CanLookAtExiled(CardInstance card, int playerId) => !card.IsHidden ||
+            PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == card.InstanceId && p.ZoneChanges == card.ZoneChangeCount);
+
         internal List<PlayPermission> PlayPermissions { get; } = new List<PlayPermission>();
 
         /// <summary>Tokens outside the battlefield, which are about to cease to exist.</summary>

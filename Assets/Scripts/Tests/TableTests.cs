@@ -71,6 +71,18 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void WhoMayPlayAFaceDownCardSeesItAndNobodyElseDoes()
+        {
+            var test = CreateMain();
+            var card = test.Put(0, MockDecks.Card("Secret", "{1}{U}", "Instant", "Draw a card.\nForetell {U}"), ZoneType.Hand);
+            test.GiveMana(0, "CC");
+            test.Use(0, card, "Foretell");
+            Assert.That(card.IsHidden, Is.True);
+            Assert.That(new TableView(test.State, 0).Seats[0].Exile.Name, Is.EqualTo("Secret"));
+            Assert.That(new TableView(test.State, 1).Seats[0].Exile.IsFaceUp, Is.False);
+        }
+
+        [Test]
         public void AFaceDownCardSaysNothingAboutItself()
         {
             var view = new TableView(new TestGame().State, 0);

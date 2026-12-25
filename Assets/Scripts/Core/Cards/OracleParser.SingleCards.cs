@@ -198,7 +198,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.UsesX = true;
                 p.Aim("up to two target creatures and/or planeswalkers");
-                return new DivideDamage(new Amount("X", c => c.X >= 6 ? 2 * c.X : c.X), 0, 2);
+                return p.Divide(new Amount("X", c => c.X >= 6 ? 2 * c.X : c.X), 0);
             },
             // Delayed Blast Fireball
             ["~ deals 2 damage to each opponent and each creature they control. If ~ was cast from exile, it deals 5 damage to each opponent and each creature they control instead."] = p =>
@@ -638,7 +638,7 @@ namespace Commander.Core.Cards
                 Prevents = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
                 WhenPrevented = (game, c, _, __, amount) =>
                 {
-                    foreach (var player in PlayerSet.Opponents.Find(c)) game.MoveCards(player.Library.Take(game.FindMillCount(player.PlayerId, amount)).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
+                    foreach (var player in PlayerSet.Opponents.Find(c)) game.Mill(player.PlayerId, player.Library.Take(game.FindMillCount(player.PlayerId, amount)).Select(o => o.InstanceId).ToList());
                 }
             }),
             // Selfless Squire is not here, because it would also have to see what other cards prevent.

@@ -150,14 +150,20 @@ namespace Commander.Core.State
         /// <summary>For permanents that leave the battlefield: where they go.</summary>
         internal ZoneType? MovesTo { get; set; }
 
-        /// <summary>For cards put into a graveyard: where they were.</summary>
+        /// <summary>For cards put into a graveyard, lands that were played, and permanents that entered: where they were.</summary>
         internal ZoneType? CameFrom { get; set; }
 
-        /// <summary>For a permanent that is dealt damage: what dealt it.</summary>
+        /// <summary>For a permanent that is dealt damage: what dealt it. Other events say what it is for them.</summary>
         internal CardInstance Source { get; set; }
 
         /// <summary>For counters: who put them there, which need not be the controller of the permanent.</summary>
         internal int? DoneBy { get; set; }
+
+        /// <summary>For PlayerBecomesTarget: which player. The other one is who aims at them.</summary>
+        internal int? DoneTo { get; set; }
+
+        /// <summary>For SpendsMana: how much the player has spent this turn, with this.</summary>
+        internal int Total { get; set; }
 
         /// <summary>For cards put into a graveyard: whether they were permanents, and so died.</summary>
         internal bool IsFromBattlefield { get; set; }

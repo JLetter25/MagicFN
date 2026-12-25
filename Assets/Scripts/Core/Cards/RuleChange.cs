@@ -91,7 +91,16 @@ namespace Commander.Core.Cards
         PaysLifeForBlack,
 
         /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast."</summary>
-        TargetingCostsLife
+        TargetingCostsLife,
+
+        /// <summary>The player's unspent mana stays, as it is or as <see cref="RuleChange.BecomesMana"/>.</summary>
+        KeepsMana,
+
+        /// <summary>Matching players can only cast spells during their own turns.</summary>
+        OnlyOwnTurn,
+
+        /// <summary>No more than <see cref="RuleChange.Number"/> creatures can attack or block, as <see cref="RuleChange.Keyword"/> says.</summary>
+        CombatLimit
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -152,6 +161,19 @@ namespace Commander.Core.Cards
 
         /// <summary>For SeesTopOfLibrary: all players see it.</summary>
         public bool IsRevealed { get; internal set; }
+
+        /// <summary>For SpellsHaveKeyword: from where the spell has to be cast, or null for anywhere.</summary>
+        internal System.Func<ZoneType, bool> IsFrom { get; set; }
+
+        /// <summary>For AbilitiesCostLess: only equip abilities.</summary>
+        internal bool OnlyEquip { get; set; }
+
+        /// <summary>For SpendsManaAsAnyColor: only to activate abilities. <see cref="ForSpells"/> is only to cast spells.</summary>
+        internal bool ForAbilities { get; set; }
+
+        /// <summary>For AttackLimit: the player's planeswalkers can't be attacked either.</summary>
+        internal bool IncludesPlaneswalkers { get; set; }
+        internal ManaType? BecomesMana { get; set; }
 
         // For Damage.
         public int Times { get; internal set; } = 1;

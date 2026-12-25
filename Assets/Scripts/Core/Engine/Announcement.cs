@@ -53,7 +53,8 @@ namespace Commander.Core.Engine
                 mana = ManaCost.Parse("{0}");
             }
             if (mana != null) spell.ApplyCostChanges(mana);
-            if (permission?.SpendsAnyMana == true || state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any()) spell.Mana = spell.Mana?.WithAnyColors();
+            if (permission?.SpendsAnyMana == true || state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any(r => !r.Ability.Rule.ForAbilities &&
+                r.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, r.Source, r.ControllerId)) != false)) spell.Mana = spell.Mana?.WithAnyColors();
             return spell;
         }
 
@@ -66,9 +67,18 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             if (state.FindRules(RuleType.PaysLifeForBlack, player).Any()) used.Mana = used.Mana.WithPhyrexianBlack();
+            if (state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any(r => r.Ability.Rule.ForAbilities && r.Fits(r.Ability.Rule.Cards, card))) used.Mana = used.Mana.WithAnyColors();
             used.ExtraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
-            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card)))
+            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip)))
             {
+                if (rule.Ability.Rule.IsFree)
+                {
+                    // Only the first equip ability of the turn.
+                    if (state.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == player.PlayerId && (e.Item?.Ability as ActivatedAbility)?.IsEquip == true)) continue;
+                    used.Mana = ManaCost.Parse("{0}");
+                    used.ExtraGeneric = 0;
+                    break;
+                }
                 var less = rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId));
                 // X is not chosen yet. Whatever it will be, at least one mana has to be left.
                 if (rule.Ability.Rule.LeavesOneMana) less = Math.Min(less, Math.Max(0, used.Mana.ManaValue + used.ExtraGeneric - 1));
@@ -177,7 +187,7 @@ namespace Commander.Core.Engine
         public bool IsCancelled { get; set; }
 
         private bool HasKeyword(string keyword) => Face != null && (State.FindRules(RuleType.SpellsHaveKeyword, Player).Any(r =>
-            Keyword.Is(r.Ability.Rule.Keyword, keyword) && r.Ability.Rule.Cards?.MatchesSpell(Card, FaceIndex, new EffectContext(State, r.Source, r.ControllerId)) != false) || Face.HasKeyword(keyword) || (FaceIndex == Card.CurrentFaceIndex && Card.HasKeyword(keyword)));
+            Keyword.Is(r.Ability.Rule.Keyword, keyword) && r.Ability.Rule.IsFrom?.Invoke(Card.Zone) != false && r.Ability.Rule.Cards?.MatchesSpell(Card, FaceIndex, new EffectContext(State, r.Source, r.ControllerId)) != false) || Face.HasKeyword(keyword) || (FaceIndex == Card.CurrentFaceIndex && Card.HasKeyword(keyword)));
 
         /// <summary>Cards that can be exiled for delve.</summary>
         public List<CardInstance> FindDelveCards() => HasKeyword(Keyword.Delve)
@@ -269,6 +279,7 @@ namespace Commander.Core.Engine
             {
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
+                if (cost.SacrificesSource && Card.HasKeyword(Keyword.CannotBeSacrificed)) return $"{Card.Name} can't be sacrificed.";
                 if (!Player.CanPayLife(GetLife(cost, 0))) return "You do not have enough life.";
                 if (cost.Energy > Player.GetCounters(CounterType.Energy)) return "You do not have enough energy.";
                 if (cost.Loyalty < 0 && !cost.IsLoyaltyX && Card.Loyalty < -cost.Loyalty) return $"{Card.Name} does not have enough loyalty.";
@@ -297,7 +308,7 @@ namespace Commander.Core.Engine
             bool IsFree(CardInstance card) => CostCards.All(c => c.CardId != card.InstanceId);
             switch (kind)
             {
-                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && !(cost.SacrificesSource && c == Card) && cost.Sacrifice.Matches(c, Context));
+                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) && cost.Sacrifice.Matches(c, Context));
                 case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Discard?.Matches(c, Context) != false);
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));

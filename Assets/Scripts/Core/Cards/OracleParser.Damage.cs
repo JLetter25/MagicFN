@@ -61,12 +61,6 @@ namespace Commander.Core.Cards
                 var rule = new RuleChange(RuleType.DamageCannotBePrevented) { OnlyCombat = m.Groups["combat"].Success };
                 return !m.Groups["by"].Success || p.SetDealer(rule, m.Groups["by"].Value) ? Only(m, rule) : null;
             }),
-            new StaticRule($"If (?<by>an? .+?) would deal {DamageKind}(?: to (?<to>.+?))?, (?:it|that source) deals (?<times>double|triple) that damage(?: to that (?:player or permanent|permanent or player|player|permanent))? instead", (p, m) =>
-            {
-                var rule = p.PreventAll(m);
-                (rule.Prevents, rule.Times) = (false, m.Groups["times"].Value.Equals("double", StringComparison.OrdinalIgnoreCase) ? 2 : 3);
-                return p.SetDealer(rule, m.Groups["by"].Value) && (!m.Groups["to"].Success || p.SetHarmed(rule, m.Groups["to"].Value)) ? Only(m, rule) : null;
-            }),
             new StaticRule("All damage is dealt(?<you> to you)? as though its source had (?<keyword>wither|infect)", (p, m) => Only(m, new RuleChange(RuleType.DamageHasKeyword)
             {
                 Keyword = Capitalize(m.Groups["keyword"].Value.ToLowerInvariant()), OnlyToPlayers = m.Groups["you"].Success, Harmed = m.Groups["you"].Success ? Side.You : Side.Any

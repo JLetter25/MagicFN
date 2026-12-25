@@ -10,8 +10,10 @@ namespace Commander.Client
         private const string SharedStyleSheetResource = "Look";
 
         /// <summary>Empties the document's screen and gives it the shared look plus the given style sheet.</summary>
-        public static VisualElement OpenScreen(this UIDocument document, string styleSheetResource)
+        /// <param name="panelSettings">Changed settings for how it is drawn, or null for the usual ones. See <see cref="CopyPanelSettings"/>.</param>
+        public static VisualElement OpenScreen(this UIDocument document, string styleSheetResource, PanelSettings panelSettings = null)
         {
+            if (panelSettings != null) document.panelSettings = panelSettings;
             if (document.panelSettings == null)
             {
                 document.panelSettings = Resources.Load<PanelSettings>(PanelSettingsResource);
@@ -23,6 +25,9 @@ namespace Commander.Client
             root.AddToClassList("screen");
             return root;
         }
+
+        /// <summary>The usual settings, to change them. The caller destroys the copy. Changes to the original would stay in the project.</summary>
+        public static PanelSettings CopyPanelSettings() => Object.Instantiate(Resources.Load<PanelSettings>(PanelSettingsResource));
 
         /// <summary>Adds a child with a style class and returns the child.</summary>
         public static T Add<T>(this VisualElement parent, T child, string className) where T : VisualElement

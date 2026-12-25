@@ -19,25 +19,29 @@ namespace Commander.Tools
 
         public static int Write(int count, string path)
         {
-            var results = new List<string>();
             var cards = PopularCards.Get(count);
-            for (var i = 0; i < cards.Count; i++)
-            {
-                var report = DeckCoverageReport.Create("", new[] { cards[i] }).Cards[0];
-                foreach (var face in cards[i].CardFaces.Length > 0 ? cards[i].CardFaces : new Core.Models.CardFace[] { null })
-                {
-                    var (name, cost, type) = face == null ? (cards[i].Name, cards[i].ManaCost, cards[i].TypeLine) : (face.Name, face.ManaCost, face.TypeLine);
-                    var text = face == null ? cards[i].OracleText : face.OracleText;
-                    foreach (var line in OracleParser.SplitLines(text).Where(l => report.UnimplementedLines.Any(u => u.EndsWith(l, StringComparison.Ordinal))))
-                    {
-                        results.Add($"{Explain(name, cost ?? "", type ?? "", line)}\t{i + 1}\t{report.UnimplementedLines.Count}\t{name}");
-                    }
-                }
-            }
+            var results = Enumerable.Range(0, cards.Count).AsParallel().SelectMany(i => OfCard(cards[i], i)).ToList();
             results.Sort(StringComparer.OrdinalIgnoreCase);
             if (path == null) results.ForEach(Console.WriteLine);
             else File.WriteAllLines(path, results);
             return 0;
+        }
+
+        private static List<string> OfCard(Core.Models.CardDefinition card, int i)
+        {
+            var results = new List<string>();
+            var report = DeckCoverageReport.Create("", new[] { card }).Cards[0];
+            if (report.UnimplementedLines.Count == 0) return results;
+            foreach (var face in card.CardFaces.Length > 0 ? card.CardFaces : new Core.Models.CardFace[] { null })
+            {
+                var (name, cost, type) = face == null ? (card.Name, card.ManaCost, card.TypeLine) : (face.Name, face.ManaCost, face.TypeLine);
+                var text = face == null ? card.OracleText : face.OracleText;
+                foreach (var line in OracleParser.SplitLines(text).Where(l => report.UnimplementedLines.Any(u => u.EndsWith(l, StringComparison.Ordinal))))
+                {
+                    results.Add($"{Explain(name, cost ?? "", type ?? "", line)}\t{i + 1}\t{report.UnimplementedLines.Count}\t{name}");
+                }
+            }
+            return results;
         }
 
         private static object Call(object parser, string method, params object[] arguments)

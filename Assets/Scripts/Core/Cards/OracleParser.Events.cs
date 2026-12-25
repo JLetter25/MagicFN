@@ -52,7 +52,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^~ (?:enter|attack|die)$", Options)) return ParseEvent(text + "s");
             var simpler = Regex.Replace(Regex.Replace(text, "(?:another )one of your opponents", "another opponent", Options), "one of your opponents", "an opponent", Options);
             if (simpler != text) return ParseEvent(simpler);
-            return ParsePlainEvent(text) ?? ParseBroadEvent(text) ?? ParseRemainingEvent(text) ?? ParseSceneEvent(text) ?? ParseLastTextEvent(text) ?? ParseFaceUpEvent(text) ?? ParseDesignationEvent(text) ?? ParseEventSuffix(text) ?? ParseSpellSuffix(text) ?? ParseAttackEvent(text) ?? ParseCardEvent(text) ?? ParseOtherEvent(text) ?? ParseEitherEvent(text) ?? ParseMoreEvents(text);
+            return ParsePlainEvent(text) ?? ParseBroadEvent(text) ?? ParseRemainingEvent(text) ?? ParseSceneEvent(text) ?? ParseLastTextEvent(text) ?? ParseFaceUpEvent(text) ?? ParseDesignationEvent(text) ?? ParseEventSuffix(text) ?? ParseSpellSuffix(text) ?? ParseAttackEvent(text) ?? ParseCardEvent(text) ?? ParseOtherEvent(text) ?? ParseEitherEvent(text) ?? ParseMoreEvents(text) ?? ParseMiddleEvent(text);
         }
 
         private void ForgetEvent() => _scope = new Scope();

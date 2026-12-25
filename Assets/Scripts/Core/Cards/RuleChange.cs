@@ -80,6 +80,9 @@ namespace Commander.Core.Cards
         /// <summary>Matching spells have <see cref="RuleChange.Keyword"/> while they are cast, such as convoke.</summary>
         SpellsHaveKeyword,
 
+        /// <summary>Matching cards can be cast in the ways that <see cref="RuleChange.Gives"/> has, such as for a prowl cost.</summary>
+        SpellsHaveAbilities,
+
         /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
         ExtraMana,
 
@@ -300,6 +303,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For PlayFromZone: "you may pay ... rather than pay the mana cost".</summary>
         internal ManaCost InsteadOfMana { get; set; }
+
+        /// <summary>For SpellsHaveAbilities: what this card gets, or null for nothing. The cost can depend on the card.</summary>
+        internal System.Func<CardInstance, CardBehavior> Gives { get; set; }
 
         /// <summary>For DrawsOtherwise: what happens instead of the draw.</summary>
         internal Effect Instead { get; set; }

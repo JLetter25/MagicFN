@@ -105,6 +105,10 @@ namespace Commander.Core.Cards
                         e.Type == TriggerType.DealsCombatDamage && !e.IsAllDamage && e.DoneTo != null && e.PlayerId == c.ControllerId && e.Card != null && (e.Card.IsCommander || (e.Snapshot?.Looks ?? e.Card.Effective).HasType("Assassin")))));
                     return true;
 
+                case "prowl":
+                    AddAlternative("Prowl", cost, new Condition("a creature that shares a type with it dealt combat damage to a player this turn", MiddleScripts.HasHitWithTypeOf));
+                    return true;
+
                 case "web-slinging":
                     cost.ReturnCount = 1;
                     cost.Return = new CardFilter("tapped creature you control", "Creature") { Side = Side.You, Where = (card, _) => card.IsTapped };

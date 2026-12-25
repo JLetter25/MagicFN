@@ -23,6 +23,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Lines
 
+        private static readonly Regex LandMayhem = new Regex(@"^Mayhem\.?$", Options);
         private static readonly Regex NoCopies = new Regex(@" This ability can't be copied(?:\.| and(?= X can't be 0\.))", Options);
         private static readonly Regex CopiesWhatHasX = new Regex(@"^Whenever you cast an? (?<spell>[a-z ]+ spell) or activate an ability, if that spell's mana cost or that ability's activation cost contains \{X\}, copy that spell or ability(?:\. You| and you) may choose new targets for the copy\.$", Options);
         private static readonly Regex CannotBeAttackedAndHas = new Regex(@"^(?<if>As long as [^,]+), ~ can't be attacked and has (?<quote>"".+"")\.?$", Options);
@@ -43,6 +44,12 @@ namespace Commander.Core.Cards
 
         private bool TryLastTextLine(string line)
         {
+            // On a land, mayhem has no cost, because lands are played and not cast.
+            if (_typeLine.Contains("Land") && LandMayhem.IsMatch(line))
+            {
+                _behavior.PlaysFromGraveyardIf = DiscardedThisTurn;
+                return true;
+            }
             if (LibraryInsteadOfGraveyard.IsMatch(line))
             {
                 _behavior.Statics.Add(new StaticAbility(line) { Rule = new RuleChange(RuleType.DiscardsOntoLibrary) { Player = Side.You } });

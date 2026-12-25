@@ -183,6 +183,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For emerge and harmonize: one way for each creature that can help to pay. They take the place of this one.</summary>
         internal Func<EffectContext, IEnumerable<CastingOption>> Variants { get; set; }
+
+        /// <summary>For "Sliver spells you cast have replicate": the abilities that the card has once it is cast this way. Null for its own.</summary>
+        internal CardBehavior Given { get; set; }
     }
 
     /// <summary>
@@ -297,6 +300,9 @@ namespace Commander.Core.Cards
         /// <summary>For "the greatest power among creatures you controlled as you cast this spell". Null for nothing to remember.</summary>
         internal Amount NotedAsCast { get; set; }
 
+        /// <summary>For a land with mayhem: when its owner may play it from their graveyard.</summary>
+        internal Condition PlaysFromGraveyardIf { get; set; }
+
         /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
         internal string NewNameOfHost { get; set; }
 
@@ -358,6 +364,7 @@ namespace Commander.Core.Cards
                 CostsLessForStackTarget = CostsLessForStackTarget,
                 NewNameOfHost = NewNameOfHost,
                 NotedAsCast = NotedAsCast,
+                PlaysFromGraveyardIf = PlaysFromGraveyardIf,
                 NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,

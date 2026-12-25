@@ -327,7 +327,17 @@ namespace Commander.Core.Cards
         PutIntoExile,
 
         /// <summary>An ability of a creature triggered because that creature attacked. The item is that ability.</summary>
-        CausesTrigger
+        CausesTrigger,
+
+        /// <summary>The last chapter ability of a Saga went on the stack, or has resolved.</summary>
+        FinalChapterTriggers,
+        FinalChapterResolves,
+
+        /// <summary>A player paid life as a cost.</summary>
+        PaysLife,
+
+        /// <summary>A player exiled a card face down to cast it later for its foretell cost.</summary>
+        Foretells
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -488,6 +498,9 @@ namespace Commander.Core.Cards
         /// <summary>For "exile it instead. When you do, ...".</summary>
         internal TriggeredAbility WhenDone { get; set; }
 
+        /// <summary>For ExileInsteadOfGraveyard: what else happens to the card that is exiled.</summary>
+        internal System.Action<Engine.IGameEffects, CardInstance> AfterExile { get; set; }
+
         // For tokens.
         public string OnlyTokenName { get; internal set; }
         public bool OnlyCreatureTokens { get; internal set; }
@@ -550,6 +563,9 @@ namespace Commander.Core.Cards
         /// <summary>For "in each player's hand". Otherwise only for the player who controls the permanent.</summary>
         public bool IsForEverybody { get; }
         public CardBehavior Abilities { get; }
+
+        /// <summary>For "its miracle cost is equal to its mana cost": abilities that depend on the card. Null when all cards get the same ones.</summary>
+        internal System.Func<CardInstance, CardBehavior> Of { get; set; }
     }
 
     /// <summary>What a static ability or a lasting effect changes about a permanent.</summary>

@@ -271,6 +271,10 @@ namespace Commander.Core.Engine
             if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card, item);
             State.MutableStack.Remove(item);
             State.Touch();
+            if (item.Ability is TriggeredAbility done && done.When.Type == TriggerType.ChapterReached && done.When.Chapter == (item.SourceSnapshot?.Face ?? card.Face).Behavior.LastChapter)
+            {
+                Trigger(new TriggerEvent(TriggerType.FinalChapterResolves) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = item.ControllerId });
+            }
         }
 
         private void FinishSpell(CardInstance card, StackItem item)

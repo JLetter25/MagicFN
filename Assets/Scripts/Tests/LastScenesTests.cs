@@ -176,6 +176,23 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void OscorpIndustriesIsPlayedAfterItWasDiscarded()
+        {
+            var game = Start();
+            var land = game.Put(0, Real("Oscorp Industries"), ZoneType.Graveyard);
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<PlayLand>(), Is.Empty);
+            game.Engine.MoveCard(land, ZoneType.Hand);
+            game.Resolve(0, TestCards.Sorcery("Discard a card."), "G");
+            Settle(game);
+            Assert.That(land.Zone, Is.EqualTo(ZoneType.Graveyard));
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<PlayLand>().Single());
+            Settle(game);
+            Assert.That((land.Zone, land.IsTapped, game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, true, 38)));
+            game.Engine.MoveCard(land, ZoneType.Graveyard);
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<PlayLand>(), Is.Empty);
+        }
+
+        [Test]
         public void PlanetariumCastsAfterScryOnceATurn()
         {
             var game = Start();

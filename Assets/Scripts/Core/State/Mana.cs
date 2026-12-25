@@ -115,6 +115,7 @@ namespace Commander.Core.State
         {
             From = from;
             IsFromCreature = from?.IsCreature == true;
+            IsFromArtifact = from?.Effective.HasType("Artifact") == true;
             IsFromTreasure = isFromTreasure;
             Type = type;
             IsSnow = isSnow;
@@ -144,6 +145,7 @@ namespace Commander.Core.State
 
         /// <summary>Whether that was a creature when it did.</summary>
         internal bool IsFromCreature { get; }
+        internal bool IsFromArtifact { get; }
 
         /// <summary>Not really mana: a creature that was tapped for convoke, or a card that was exiled for delve.</summary>
         internal bool IsHelp { get; }

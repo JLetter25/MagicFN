@@ -576,6 +576,8 @@ namespace Commander.Core.Cards
                 var first = p._scope.Targets.Count;
                 return p.On(m, c => p.Divide(number, first));
             }),
+            new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?<what>the number of .+)", (p, m) =>
+                p.On(m, c => p.WithExpression(m, n => new AddCounters(c, m.Groups["type"].Value, n)), allowGroups: true)),
             new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?:that creature's|its) (?<stat>power|toughness)", (p, m) => p.On(m, c => new Act(x =>
             {
                 foreach (var (card, count) in c.Find(x).Select(o => (o, m.Groups["stat"].Value == "power" ? o.Power : o.Toughness)).ToList()) if (count > 0) x.Game.AddCounters(card.InstanceId, m.Groups["type"].Value, count);
@@ -819,7 +821,7 @@ namespace Commander.Core.Cards
         private Condition ParseMoreCondition(string text)
         {
             if (ParsePopularCondition(text) is Condition popular) return popular;
-            if ((ParseMechanicCondition(text) ?? ParseDungeonCondition(text)) is Condition mechanic) return mechanic;
+            if ((ParseMechanicCondition(text) ?? ParseDungeonCondition(text) ?? ParseVoteCondition(text)) is Condition mechanic) return mechanic;
             var match = Regex.Match(text, "^~ is attached to a creature$", Options);
             if (match.Success) return new Condition(text, c => CardSet.Attached.Find(c).Any(o => o.IsCreature));
             match = Regex.Match(text, "^you have exactly (?<n>[a-z]+) cards? in your hand$", Options);

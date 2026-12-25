@@ -26,6 +26,9 @@ namespace Commander.Core.Effects
         /// <summary>For "from among them": only cards that an effect before this one has found.</summary>
         internal bool IsFromSelected { get; set; }
 
+        /// <summary>For "from their graveyard": everybody chooses among cards of their own.</summary>
+        internal bool IsFromOwn { get; set; }
+
         public ChooseCards(PlayerSet who, CardFilter filter, ZoneType zone, Amount count)
         {
             _who = who;
@@ -42,7 +45,7 @@ namespace Commander.Core.Effects
             {
                 for (var i = _count.Evaluate(context); i > 0; i--)
                 {
-                    var options = _filter.FindIn(_zone, context).Where(c => (_zone != ZoneType.Hand || c.OwnerId == player.PlayerId) && !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
+                    var options = _filter.FindIn(_zone, context).Where(c => ((_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId) && !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {Wording.One(_filter.Text)}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);

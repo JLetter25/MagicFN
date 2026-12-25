@@ -27,7 +27,7 @@ namespace Commander.Core.Cards
 
         // Words in front of an ability that mean nothing by themselves: ability words such as "Landfall", and the names that newer
         // cards give their abilities. Those that do mean something are left in, so that a line is not understood without them.
-        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|Council's dilemma|Will of the council|Secret council|" +
+        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|" +
             @"[IVX]+(?:, [IVX]+)* |[^—]*(?:faces a villainous choice|choose ))[A-Z][^—""•|{}:\n]{1,60}? — ", RegexOptions.CultureInvariant);
 
         // Below such a line, abilities only count once the permanent has reached that level.
@@ -67,6 +67,8 @@ namespace Commander.Core.Cards
             public List<TargetSpec> Targets = new List<TargetSpec>();
 
             /// <summary>Things to do before the current effect, such as choosing a card.</summary>
+            /// <summary>What players have just voted for, such as "time" and "money".</summary>
+            public string[] Votes = new string[0];
             public List<Effect> Before = new List<Effect>();
             public CardSet This = CardSet.Source;
 

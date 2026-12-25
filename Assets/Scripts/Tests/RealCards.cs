@@ -33,6 +33,9 @@ namespace Commander.Tests
                 "(Mana abilities can't be targeted.)", "3", "4"),
             Card("Academy Manufactor", "{3}", "Artifact Creature — Assembly-Worker",
                 "If you would create a Clue, Food, or Treasure token, instead create one of each.", "1", "3"),
+            Card("Acererak the Archlich", "{2}{B}", "Legendary Creature — Zombie Wizard",
+                "When Acererak enters, if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon.\nWhenever " +
+                "Acererak attacks, for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice.", "5", "5"),
             Card("Achilles Davenport", "{2}{U}{B}", "Legendary Creature — Human Assassin",
                 "Freerunning {U}{B} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or " +
                 "commander.)\nMenace (This creature can't be blocked except by two or more creatures.)\nOther Assassins you control get +1/+1.", "3", "3"),
@@ -249,6 +252,10 @@ namespace Commander.Tests
                 "Deathtouch\nWhenever a creature you control with deathtouch deals combat damage to a player, put that many +1/+1 counters on that " +
                 "creature.\nDisguise {B}{G} (You may cast this card face down for {3} as a 2/2 creature with ward {2}. Turn it face up any time for its disguise " +
                 "cost.)", "3", "3"),
+            Card("Azure Beastbinder", "{1}{U}", "Creature — Rat Rogue",
+                "Vigilance\nThis creature can't be blocked by creatures with power 2 or greater.\nWhenever this creature attacks, up to one target artifact, " +
+                "creature, or planeswalker an opponent controls loses all abilities until your next turn. If it's a creature, it also has base power and toughness " +
+                "2/2 until your next turn.", "1", "3"),
             Card("Badgermole Cub", "{1}{G}", "Creature — Badger Mole",
                 "When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on " +
                 "it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever you tap a creature for mana, add an additional {G}.", "2", "2"),
@@ -470,6 +477,9 @@ namespace Commander.Tests
             Card("Canopy Gargantuan", "{5}{G}{G}", "Creature — Dragon",
                 "Flying, ward {2}\nAt the beginning of your upkeep, put a number of +1/+1 counters on each other creature you control equal to that creature's " +
                 "toughness.", "7", "7"),
+            Card("Capital Punishment", "{4}{B}{B}", "Sorcery",
+                "Council's dilemma — Starting with you, each player votes for death or taxes. Each opponent sacrifices a creature of their choice for each death " +
+                "vote and discards a card for each taxes vote."),
             Card("Captain Howler, Sea Scourge", "{2}{U}{R}", "Legendary Creature — Shark Pirate",
                 "Ward—{2}, Pay 2 life.\nWhenever you discard one or more cards, target creature gets +2/+0 until end of turn for each card discarded this way. " +
                 "Whenever that creature deals combat damage to a player this turn, you draw a card.", "5", "4"),
@@ -589,6 +599,9 @@ namespace Commander.Tests
             Card("Codsworth, Handy Helper", "{2}{W}", "Legendary Artifact Creature — Robot",
                 "Commanders you control have ward {2}.\n{T}: Add {W}{W}. Spend this mana only to cast Aura and/or Equipment spells.\n{T}: Attach target Aura or " +
                 "Equipment you control to target creature you control. Activate only as a sorcery.", "2", "3"),
+            Card("Coercive Portal", "{4}", "Artifact",
+                "Will of the council — At the beginning of your upkeep, starting with you, each player votes for carnage or homage. If carnage gets more votes, " +
+                "sacrifice this artifact and destroy all nonland permanents. If homage gets more votes or the vote is tied, draw a card."),
             Card("Coercive Recruiter", "{4}{R}", "Creature — Orc Pirate",
                 "Whenever this creature or another Pirate you control enters, gain control of target creature until end of turn. Untap that creature. Until end of " +
                 "turn, it gains haste and becomes a Pirate in addition to its other types.", "4", "3"),
@@ -631,6 +644,9 @@ namespace Commander.Tests
             Card("Coruscation Mage", "{1}{R}", "Creature — Otter Wizard",
                 "Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of " +
                 "it.)\nWhenever you cast a noncreature spell, this creature deals 1 damage to each opponent.", "2", "2"),
+            Card("Council's Judgment", "{1}{W}{W}", "Sorcery",
+                "Will of the council — Starting with you, each player votes for a nonland permanent you don't control. Exile each permanent with the most votes or " +
+                "tied for most votes."),
             Card("Country Roads", "", "Land",
                 "This land enters tapped unless you control a Mount or Vehicle.\n{T}: Add {W}.\n{1}{W}, {T}, Sacrifice this land: Create a 1/1 colorless Pilot " +
                 "creature token with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\" Activate only as a sorcery."),
@@ -975,6 +991,9 @@ namespace Commander.Tests
                 "Exile this card from your hand: Add {G}.", "2", "2"),
             Card("Emergence Zone", "", "Land",
                 "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: You may cast spells this turn as though they had flash."),
+            Card("Emissary Green", "{4}{G}", "Legendary Creature — Human Advisor",
+                "Whenever Emissary Green attacks, starting with you, each player votes for profit or security. You create a number of Treasure tokens equal to " +
+                "twice the number of profit votes. Put a number of +1/+1 counters on each creature you control equal to the number of security votes.", "3", "3"),
             Card("Emry, Lurker of the Loch", "{2}{U}", "Legendary Creature — Merfolk Wizard",
                 "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target " +
                 "artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)", "1", "2"),
@@ -1062,6 +1081,9 @@ namespace Commander.Tests
             Card("Expressive Iteration", "{U}{R}", "Sorcery",
                 "Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. " +
                 "You may play the exiled card this turn."),
+            Card("Expropriate", "{7}{U}{U}", "Sorcery",
+                "Council's dilemma — Starting with you, each player votes for time or money. For each time vote, take an extra turn after this one. For each money " +
+                "vote, choose a permanent owned by the voter and gain control of it. Exile Expropriate."),
             Card("Exsanguinate", "{X}{B}{B}", "Sorcery",
                 "Each opponent loses X life. You gain life equal to the life lost this way."),
             Card("Ezuri's Predation", "{5}{G}{G}{G}", "Sorcery",
@@ -1511,6 +1533,8 @@ namespace Commander.Tests
                 "token."),
             Card("Ignoble Hierarch", "{G}", "Creature — Goblin Shaman",
                 "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)\n{T}: Add {B}, {R}, or {G}.", "0", "1"),
+            Card("Illusion of Choice", "{U}", "Instant",
+                "You choose how each player votes this turn.\nDraw a card."),
             Card("Illusionist's Bracers", "{2}", "Artifact — Equipment",
                 "Whenever an ability of equipped creature is activated, if it isn't a mana ability, copy that ability. You may choose new targets for the " +
                 "copy.\nEquip {3}"),
@@ -1624,6 +1648,10 @@ namespace Commander.Tests
             Card("Kappa Cannoneer", "{5}{U}", "Artifact Creature — Turtle Warrior",
                 "Improvise (Your artifacts can help cast this spell. Each artifact you tap after you're done activating mana abilities pays for {1}.)\nWard " +
                 "{4}\nWhenever this creature or another artifact you control enters, put a +1/+1 counter on this creature. It can't be blocked this turn.", "4", "4"),
+            Card("Karametra's Blessing", "{W}", "Instant",
+                "Target creature gets +2/+2 until end of turn. If it's an enchanted creature or enchantment creature, it also gains hexproof and indestructible " +
+                "until end of turn. (It can't be the target of spells or abilities your opponents control. Damage and effects that say \"destroy\" don't destroy " +
+                "it.)"),
             Card("Kardur, Doomscourge", "{2}{B}{R}", "Legendary Creature — Demon Berserker",
                 "When Kardur enters, until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if " +
                 "able.\nWhenever an attacking creature dies, each opponent loses 1 life and you gain 1 life.", "4", "3"),
@@ -1702,6 +1730,10 @@ namespace Commander.Tests
             Card("Last March of the Ents", "{6}{G}{G}", "Sorcery",
                 "This spell can't be countered.\nDraw cards equal to the greatest toughness among creatures you control, then put any number of creature cards from " +
                 "your hand onto the battlefield."),
+            Card("Lattice Library", "{X}{G}{G}", "Enchantment",
+                "This enchantment enters with X study counters on it.\nWhen this enchantment enters and whenever you cast your first spell with {X} in its mana " +
+                "cost each turn, create a 0/0 green and blue Fractal creature token. Put a number of +1/+1 counters on it equal to the number of study counters on " +
+                "this enchantment."),
             Card("Lavaclaw Reaches", "", "Land",
                 "This land enters tapped.\n{T}: Add {B} or {R}.\n{1}{B}{R}: Until end of turn, this land becomes a 2/2 black and red Elemental creature with " +
                 "\"{X}: This creature gets +X/+0 until end of turn.\" It's still a land."),
@@ -1796,6 +1828,10 @@ namespace Commander.Tests
             Card("Maelstrom of the Spirit Dragon", "", "Land",
                 "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a Dragon spell or an Omen spell.\n{4}, {T}, Sacrifice this land: " +
                 "Search your library for a Dragon card, reveal it, put it into your hand, then shuffle."),
+            Card("Magister of Worth", "{4}{W}{B}", "Creature — Angel",
+                "Flying\nWill of the council — When this creature enters, starting with you, each player votes for grace or condemnation. If grace gets more " +
+                "votes, each player returns each creature card from their graveyard to the battlefield. If condemnation gets more votes or the vote is tied, " +
+                "destroy all creatures other than this creature.", "4", "4"),
             Card("Magnetic Theft", "{R}", "Instant",
                 "Attach target Equipment to target creature. (Control of the Equipment doesn't change.)"),
             Card("Mana Drain", "{U}{U}", "Instant",
@@ -2295,6 +2331,9 @@ namespace Commander.Tests
             Card("Plaza of Heroes", "", "Land",
                 "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n{T}: Add one mana of any color among legendary " +
                 "permanents you control.\n{3}, {T}, Exile this land: Target legendary creature gains hexproof and indestructible until end of turn."),
+            Card("Plea for Power", "{3}{U}", "Sorcery",
+                "Will of the council — Starting with you, each player votes for time or knowledge. If time gets more votes, take an extra turn after this one. If " +
+                "knowledge gets more votes or the vote is tied, draw three cards."),
             Card("Polliwallop", "{3}{G}", "Instant",
                 "Affinity for Frogs (This spell costs {1} less to cast for each Frog you control.)\nTarget creature you control deals damage equal to twice its " +
                 "power to target creature you don't control."),
@@ -2576,6 +2615,10 @@ namespace Commander.Tests
                 "+1: Scry 1. You may tap an untapped artifact you control. If you do, draw a card.\n−2: Create two 1/1 colorless Thopter artifact creature tokens " +
                 "with flying. They gain haste until end of turn.\n−4: You get an emblem with \"Artifact creatures you control get +1/+1\" and \"Artifact spells " +
                 "you cast cost {1} less to cast.\""),
+            Card("Sail into the West", "{2}{G}{U}", "Instant",
+                "Will of the council — Starting with you, each player votes for return or embark. If return gets more votes, each player returns up to two cards " +
+                "from their graveyard to their hand, then you exile Sail into the West. If embark gets more votes or the vote is tied, each player may discard " +
+                "their hand and draw seven cards."),
             Card("Sakashima the Impostor", "{2}{U}{U}", "Legendary Creature — Human Rogue",
                 "You may have Sakashima the Impostor enter as a copy of any creature on the battlefield, except its name is Sakashima the Impostor, it's legendary " +
                 "in addition to its other types, and it has \"{2}{U}{U}: Return Sakashima the Impostor to its owner's hand at the beginning of the next end step.\"", "3", "1"),
@@ -3245,6 +3288,10 @@ namespace Commander.Tests
             Card("Titanoth Rex", "{7}{G}{G}", "Creature — Dinosaur Beast",
                 "Trample\nCycling {1}{G} ({1}{G}, Discard this card: Draw a card.)\nWhen you cycle this card, put a trample counter on target creature you " +
                 "control.", "11", "11"),
+            Card("Tivit, Seller of Secrets", "{3}{W}{U}{B}", "Legendary Creature — Sphinx Rogue",
+                "Flying, ward {3}\nCouncil's dilemma — Whenever Tivit enters or deals combat damage to a player, starting with you, each player votes for evidence " +
+                "or bribery. For each evidence vote, investigate. For each bribery vote, create a Treasure token.\nWhile voting, you may vote an additional time. " +
+                "(The votes can be for different choices or for the same choice.)", "6", "6"),
             Card("Tocasia's Welcome", "{2}{W}", "Enchantment",
                 "Whenever one or more creatures you control with mana value 3 or less enter, draw a card. This ability triggers only once each turn."),
             Card("Together Forever", "{W}{W}", "Enchantment",
@@ -3563,6 +3610,9 @@ namespace Commander.Tests
             Card("Weaver of Harmony", "{1}{G}", "Enchantment Creature — Snake Druid",
                 "Other enchantment creatures you control get +1/+1.\n{G}, {T}: Copy target activated or triggered ability you control from an enchantment source. " +
                 "You may choose new targets for the copy. (Mana abilities can't be targeted.)", "2", "2"),
+            Card("Wedding Invitation", "{2}", "Artifact",
+                "When this artifact enters, draw a card.\n{T}, Sacrifice this artifact: Target creature can't be blocked this turn. If it's a Vampire, it also " +
+                "gains lifelink until end of turn."),
             Card("Welcoming Vampire", "{2}{W}", "Creature — Vampire",
                 "Flying\nWhenever one or more other creatures you control with power 2 or less enter, draw a card. This ability triggers only once each turn.", "2", "3"),
             Card("Well of Lost Dreams", "{4}", "Artifact",

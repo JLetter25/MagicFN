@@ -17,6 +17,10 @@ namespace Commander.Core.Cards
 
     public enum RuleType
     {
+        /// <summary>The controller may vote one more time whenever they vote.</summary>
+        VotesAgain,
+        /// <summary>The controller chooses how each player votes.</summary>
+        ChoosesVotes,
         /// <summary>Players can't cast matching spells.</summary>
         CannotCast,
         /// <summary>Players can cast no more than <see cref="RuleChange.Number"/> matching spells each turn.</summary>

@@ -629,6 +629,7 @@ namespace Commander.Core.Cards
         private Amount ParseCount(string text)
         {
             if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid;
+            if (ParseVoteCount(text) is Amount votes) return votes;
             text = text.Trim();
             switch (text.ToLowerInvariant())
             {

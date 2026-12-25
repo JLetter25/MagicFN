@@ -98,9 +98,9 @@ namespace Commander.Core.Cards
             var match = RaisesDamage.Match(line);
             if (match.Success)
             {
-                var filter = ParsePermanents(match.Groups["what"].Value + " permanent");
+                // A source can be a spell as well.
+                var filter = ParseDamageSource(match.Groups["what"].Value + " source you control");
                 if (filter == null) return false;
-                filter.Side = Side.You;
                 _behavior.Statics.Add(new StaticAbility(line) { Rule = new RuleChange(RuleType.Damage)
                 {
                     OnlyNoncombat = true, OnlyToPlayers = true, Harmed = Side.Opponent, Player = Side.You, Cards = filter, RaisesTo = Amount.PowerOf(CardSet.Source)
@@ -240,7 +240,11 @@ namespace Commander.Core.Cards
                 var cards = p.ParseCards(m.Groups["cards"].Value);
                 if (cards == null) return null;
                 p._scope.Mention(cards);
-                return p.Then(m, new Nothing());
+                var cases = Regex.Split(m.Groups["rest"].Value.Trim(), @"(?<=\.) (?=If )");
+                if (cases.Length == 1) return p.Then(m, new Nothing());
+                // "If you're the monarch, ... a copy of it. If you're not, ... a copy of it": both are about what was chosen, not about the new token.
+                var effects = cases.Select(text => { p._scope.Mention(cards); return p.ParseEffect(text); }).ToArray();
+                return effects.Contains(null) ? null : new Sequence(effects);
             }),
             // Out of the Tombs
             new Rule(@"(?<return>Return an? (?<what>[^.]+? card) from your graveyard to the battlefield)\. If you can't, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>

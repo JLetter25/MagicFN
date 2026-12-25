@@ -419,6 +419,7 @@ namespace Commander.Core.Cards
             if (ParseMoreCards(text) is CardSet more) return more;
             if (text == "~") return _scope.It = _scope.This;
             if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
+            if (lower == "that spell") return _scope.It = ThatSpell;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;
             if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return _scope.Mention(CardSet.Attached);
@@ -630,7 +631,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var what = match.Groups["what"].Value.ToLowerInvariant();
-                var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what == "~'s" ? _scope.This : what == "its" ? _scope.It : _scope.That;
+                var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what == "~'s" ? _scope.This : what == "its" ? _scope.It : what == "that spell's" ? ThatSpell : _scope.That;
                 if (cards == null) return null;
                 return match.Groups["stat"].Value == "power" ? Amount.PowerOf(cards)
                     : match.Groups["stat"].Value == "toughness" ? Amount.ToughnessOf(cards) : Amount.ManaValueOf(cards);

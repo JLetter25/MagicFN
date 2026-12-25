@@ -260,6 +260,9 @@ namespace Commander.Core.Effects
         /// <summary>How often multikicker is paid, while a spell is announced or new targets are chosen for one. Null otherwise.</summary>
         internal Func<int> AnnouncedTimes { get; set; }
 
+        /// <summary>The way in which a spell is being cast, while it is announced. Null otherwise.</summary>
+        internal Func<string> AnnouncedOption { get; set; }
+
         /// <summary>For costs that depend on the target: whether they can be paid when this card is chosen.</summary>
         internal System.Func<GameTarget, bool> CanPayWithTarget { get; set; }
 
@@ -285,6 +288,12 @@ namespace Commander.Core.Effects
             _snapshots.TryGetValue(card.InstanceId, out var snapshot) && snapshot.ZoneChangeCount != card.ZoneChangeCount
                 ? snapshot
                 : new CardSnapshot(card);
+
+        /// <summary>How much mana was spent on spells that are gone, for an effect that happens later. By the number of the card.</summary>
+        internal Dictionary<int, int> SpentBefore { get; } = new Dictionary<int, int>();
+
+        /// <summary>How much mana was spent to cast a spell, also when it has just been countered.</summary>
+        internal int CountManaSpent(CardInstance card) => SpentBefore.TryGetValue(card.InstanceId, out var spent) ? spent : Remember(card).ManaSpent?.Count ?? 0;
 
         /// <summary>The permanent that a static ability is changing right now, for "each creature gets +1/+1 for each other creature that ...".</summary>
         internal CardInstance Affected { get; set; }

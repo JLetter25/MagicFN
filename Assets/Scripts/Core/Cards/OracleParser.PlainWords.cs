@@ -96,7 +96,7 @@ namespace Commander.Core.Cards
             var match = Regex.Match(text, "^that (?<what>enchantment|artifact|creature|permanent|land|spell) is an? (?<type>[A-Z][a-z]+|artifact|creature|enchantment|land|planeswalker)$", Options);
             if (!match.Success || _scope.That == null) return null;
             var filter = ParsePermanents(match.Groups["type"].Value);
-            var that = _scope.That;
+            var that = match.Groups["what"].Value.Equals("spell", StringComparison.OrdinalIgnoreCase) ? ThatSpell : _scope.That;
             return filter == null ? null : new Condition(text, c => that.Recall(c).Any(o => filter.Matches(o, c)));
         }
 

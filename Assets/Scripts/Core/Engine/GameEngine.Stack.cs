@@ -47,7 +47,7 @@ namespace Commander.Core.Engine
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var isRoom = Dungeons.IsDungeon(source);
             var times = 1 + ((source.Zone != ZoneType.Battlefield && !isRoom && !source.IsEmblem) || ability.IsOncePerTurn ? 0
-                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => (!source.IsEmblem || r.IncludesEmblems) && (r.Cause == TriggerType.EntersRoom) == isRoom && (r.Cause == null || IsCausedBy(r, happened, source))));
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => (!source.IsEmblem || isRoom || r.IncludesEmblems) && (r.Cause == TriggerType.EntersRoom) == isRoom && (r.Cause == null || IsCausedBy(r, happened, source))));
             if (ability.When.IsForEach && !ability.IsOncePerTurn) times *= Math.Max(1, happened.Amount);
             for (var i = 0; i < times; i++)
             {
@@ -343,7 +343,7 @@ namespace Commander.Core.Engine
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
-            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, Trigger = item.Trigger };
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid, Trigger = item.Trigger };
             return item.Targets.Select((target, i) =>
             {
                 if (target.AbilityId is int abilityId && State.Stack.All(i2 => i2.Id != abilityId)) return GameTarget.None;

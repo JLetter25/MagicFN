@@ -93,7 +93,7 @@ namespace Commander.Core.Effects
         /// <summary>The spell was cast with this <see cref="Cards.CastingOption"/>.</summary>
         /// <summary>For the spell itself while it resolves, and for abilities of the permanent it has become.</summary>
         public static Condition CastWith(string option) => new Condition("cast with " + option,
-            c => (c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.Remember(c.Source).CastingOption) == option);
+            c => (c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.AnnouncedOption != null ? c.AnnouncedOption() : c.Remember(c.Source).CastingOption) == option);
 
         public static Condition YourTurn => new Condition("it is your turn", c => c.State.ActivePlayerId == c.ControllerId);
 

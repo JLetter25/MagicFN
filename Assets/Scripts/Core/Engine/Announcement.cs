@@ -45,6 +45,7 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             spell.Context.IsAnnouncing = true;
+            spell.Context.AnnouncedOption = () => spell.Option?.Name;
             spell.Context.AnnouncedTimes = () => spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             var mana = permission?.InsteadOfMana ?? option?.InsteadOfMana ?? face.ManaCost;
             if (option?.IsWithoutMana == true || permission?.IsFree == true) mana = ManaCost.Parse("{0}");

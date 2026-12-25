@@ -189,7 +189,7 @@ namespace Commander.Core.Cards
                 // "Counter target spell": what was spent for it is still known.
                 if (!isSource && text.EndsWith("that spell", StringComparison.OrdinalIgnoreCase) && _scope.Targets.Count > 0 && which?.Text == CardSet.Target(_scope.Targets.Count - 1).Text)
                 {
-                    return new Amount(text, c => which.Recall(c).Sum(o => c.Remember(o).ManaSpent?.Count ?? 0));
+                    return new Amount(text, c => which.Recall(c).Sum(c.CountManaSpent));
                 }
                 if (!isSource && which?.Text != CardSet.TriggerCard.Text) return null;
                 return new Amount(text, c => ((isSource ? c.Source.ManaSpent : c.Trigger?.Item?.ManaSpent ?? c.Trigger?.Card?.ManaSpent) ?? Array.Empty<ManaType>()).Count);

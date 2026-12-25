@@ -443,7 +443,7 @@ namespace Commander.Core.Cards
                 return p.Then(m, new Sequence(fight, new Act(c =>
                 {
                     var hurt = CardSet.Target(before + 1).Recall(c).FirstOrDefault();
-                    var excess = hurt == null ? 0 : c.State.History.Skip(c.EventsBefore).Where(e => e.Card == hurt && e.Type == TriggerType.IsDealtDamage).Sum(e => e.Excess);
+                    var excess = hurt == null ? 0 : c.State.History.Skip(c.EventsBefore).Where(e => e.Card == hurt && e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage).Sum(e => e.Excess);
                     if (excess > 0) c.Game.AddMana(c.ControllerId, Enumerable.Repeat(color, excess).ToArray());
                 })));
             })

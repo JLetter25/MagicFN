@@ -170,7 +170,7 @@ namespace Commander.Core.Cards
                 var (type, least) = did.Groups["cast"].Success ? (TriggerType.CastSpell, ParseWord(did.Groups["cast"].Value.ToLowerInvariant())) : (TriggerType.DrawsCard, ParseWord(did.Groups["drew"].Value.ToLowerInvariant()));
                 return least < 1 ? null : new Condition(text, c => c.State.LivingPlayers.Any(p => p.PlayerId != c.ControllerId && c.State.History.Count(e => e.Type == type && e.PlayerId == p.PlayerId) >= least));
             }
-            if (Regex.IsMatch(text, "^(?:it|that creature|that permanent) was attacking$", Options)) return new Condition(text, c => c.Trigger?.Snapshot?.Attacks != null);
+            if (Regex.IsMatch(text, "^(?:it|that creature|that permanent) was attacking$", Options)) return new Condition(text, c => c.Trigger?.Snapshot?.Attacks.IsNone == false);
             var match = HasManyCounters.Match(text);
             if (match.Success && (_scope.It == null || _scope.It.Text == CardSet.Source.Text))
             {

@@ -237,6 +237,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   71 (283 more cards, nearly all of them between places 7,001 and 10,500: `OracleParser.Seldom*.cs`, `SeldomWordsTests`), 72 (finished cards compared with their official rulings: `RulingTests`
   and five more classes, named at the end of `RULES.md`; and a player can control another player's turn, which nobody has looked at on the screen yet), and 73 (102 more cards, all but one
   that were left of the 3,500 most played: `OracleParser.Last*.cs`, `LastStaplesTests`, `LastTextsTests`, `LastScenesTests`).
+- After 0.13.0, pull request 75 compares the finished cards ranked 2,001 to 3,500 with their official rulings (`RulingTests2001To2500` and three more classes, named at the end of `RULES.md`).
+  It changes nothing on the screen and in the messages. It was not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

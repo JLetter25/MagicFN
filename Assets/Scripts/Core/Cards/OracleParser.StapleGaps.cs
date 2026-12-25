@@ -300,8 +300,9 @@ namespace Commander.Core.Cards
             {
                 var filter = ParseMoved(match.Groups["what"].Value);
                 if (filter == null) return null;
-                var moved = FindMoved("put onto the battlefield", filter, false);
-                return new Condition(text, c => moved(c).Any());
+                var moved = FindMoved("put onto the battlefield", new CardFilter("card"), false);
+                // What it is on the battlefield counts, which may be more than what is printed on it.
+                return new Condition(text, c => moved(c).Any(s => c.State.GetCard(s.CardId) is var card && card.Zone == ZoneType.Battlefield ? filter.Matches(card, c) : filter.MatchesSnapshot(s, c)));
             }
             return HasAnyCounters.IsMatch(text) ? new Condition(text, c => c.Source.Counters.Any(n => n.Value > 0)) : null;
         }

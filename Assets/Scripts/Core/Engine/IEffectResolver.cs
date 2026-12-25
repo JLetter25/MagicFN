@@ -31,6 +31,9 @@ namespace Commander.Core.Engine
     /// </summary>
     public interface IGameEffects
     {
+        /// <summary>Called for every card that an effect puts onto the battlefield, before anything looks at it there. Null most of the time.</summary>
+        Action<CardInstance> AsItEnters { get; set; }
+
         GameState State { get; }
 
         void DealDamage(int sourceCardId, GameTarget target, int amount);

@@ -80,6 +80,7 @@ namespace Commander.Core.State
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
             if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);
+            if (!_types.Contains("Land")) Behavior.ManaOptions.RemoveAll(o => o.IsOfLandType);
             if (changes.Power != null) Behavior.Power = null;
             if (changes.Toughness != null) Behavior.Toughness = null;
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);

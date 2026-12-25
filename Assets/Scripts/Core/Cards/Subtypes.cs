@@ -33,17 +33,18 @@ namespace Commander.Core.Cards
             "Treefolk Tribble Trill Trilobite Triskelavite Troll Turtle Tyranid Unicorn Urzan Utrom Vampire Varmint Vau-N'Akat Vedalken Villain Volver Vorta Vulcan " +
             "Wall Walrus Warlock Warrior Weasel Weird Werewolf Whale Wizard Wolf Wolverine Wombat Worm Wraith Wurm Xindi Yeti Zombie Zubera").Split(' ').Append(TimeLord).OrderBy(t => t, StringComparer.Ordinal).ToArray();
 
-        /// <summary>Of lands, artifacts, enchantments and spells.</summary>
-        private static readonly string[] Others = (
-            "Cave Desert Forest Gate Island Lair Locus Mine Mountain Plains Planet Power-Plant Sphere Swamp Tower Town Urza's Attraction Blood Bobblehead Clue Contraption " +
-            "Equipment Food Fortification Gold Incubator Junk Lander Map Powerstone Spacecraft Stone Treasure Vehicle Aura Background Cartouche Case Class Curse Role Room " +
-            "Plan Rune Saga Shard Shrine Adventure Arcane Lesson Omen Trap").Split(' ');
-
         /// <summary>In the order of the mana they make: white, blue, black, red and green.</summary>
         internal static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
 
         public static readonly IReadOnlyList<string> LandTypes = (
             "Cave Desert Forest Gate Island Lair Locus Mine Mountain Plains Planet Power-Plant Sphere Swamp Tower Town Urza's").Split(' ');
+
+        private static readonly string[] ArtifactTypes = (
+            "Attraction Blood Bobblehead Clue Contraption Equipment Food Fortification Gold Incubator Junk Lander Map Powerstone Spacecraft Stone Treasure Vehicle").Split(' ');
+
+        private static readonly string[] EnchantmentTypes = "Aura Background Cartouche Case Class Curse Role Room Plan Rune Saga Shard Shrine".Split(' ');
+
+        private static readonly string[] SpellTypes = "Adventure Arcane Lesson Omen Trap".Split(' ');
 
         internal static readonly string[] NonbasicLandTypes = LandTypes.Except(BasicLandTypes).ToArray();
 
@@ -53,7 +54,7 @@ namespace Commander.Core.Cards
             "Sorin Tamiyo Teferi Tezzeret Tibalt Tyvar Ugin Vivien Vraska Wrenn").Split(' ');
 
         private static readonly HashSet<string> Creatures = new HashSet<string>(CreatureTypes);
-        private static readonly HashSet<string> All = new HashSet<string>(CreatureTypes.Concat(Others).Concat(PlaneswalkerTypes));
+        private static readonly HashSet<string> All = new HashSet<string>(CreatureTypes.Concat(LandTypes).Concat(ArtifactTypes).Concat(EnchantmentTypes).Concat(SpellTypes).Concat(PlaneswalkerTypes));
 
         private static readonly string[] IrregularPlurals =
         {
@@ -62,6 +63,11 @@ namespace Commander.Core.Cards
         };
 
         public static bool IsCreatureType(string type) => Creatures.Contains(type);
+
+        /// <summary>The card type that has this subtype. Any other word stays as it is.</summary>
+        internal static string FindCardType(string type) =>
+            IsCreatureType(type) ? "Creature" : LandTypes.Contains(type) ? "Land" : ArtifactTypes.Contains(type) ? "Artifact" :
+            EnchantmentTypes.Contains(type) ? "Enchantment" : PlaneswalkerTypes.Contains(type) ? "Planeswalker" : type;
 
         /// <summary>Whether two cards have a creature type in common.</summary>
         internal static bool ShareCreatureType(State.Characteristics one, State.Characteristics other)

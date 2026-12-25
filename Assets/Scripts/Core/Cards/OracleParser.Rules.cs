@@ -398,7 +398,7 @@ namespace Commander.Core.Cards
         {
             var match = OnStack.Match(text.Trim());
             if (!match.Success) return -1;
-            var what = match.Groups["what"].Value.ToLowerInvariant();
+            var what = match.Groups["what"].Value.ToLowerInvariant().Replace("instant spell, sorcery spell,", "instant or sorcery spell,");
             var side = !match.Groups["side"].Success ? Side.Any : match.Groups["side"].Value.Contains("don't") ? Side.Opponent : Side.You;
             var isSingle = match.Groups["single"].Success;
             CardFilter from = null;

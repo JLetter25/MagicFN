@@ -509,7 +509,7 @@ namespace Commander.Core.Cards
                 _scope.HurtInEvent = true;
                 return new List<TriggerCondition>
                 {
-                    new TriggerCondition(TriggerType.IsDealtDamage) { Fits = (e, c) => e.Amount == exactly && e.Source != null && e.Source != c.Source && e.Source.ControllerId == c.ControllerId },
+                    new TriggerCondition(TriggerType.IsDealtDamage) { IsForEachSource = true, Fits = (e, c) => e.Amount == exactly && e.Source != null && e.Source != c.Source && e.Source.ControllerId == c.ControllerId },
                     new TriggerCondition(TriggerType.DealsDamage) { OnlyToPlayers = true, Fits = (e, c) => e.Amount == exactly && e.Card != c.Source && e.Card.ControllerId == c.ControllerId }
                 };
             }
@@ -548,21 +548,21 @@ namespace Commander.Core.Cards
             {
                 var filter = ParsePermanents(Regex.Replace(match.Groups["who"].Value, "^an? ", "", Options));
                 _scope.Mention(CardSet.TriggerCard);
-                return filter == null ? null : One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Matching, new CardFilter("planeswalker") { Where = (card, _) => card.IsPlaneswalker }) { Fits = (e, c) => e.Source != null && filter.Matches(e.Source, c) });
+                return filter == null ? null : One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Matching, new CardFilter("planeswalker") { Where = (card, _) => card.IsPlaneswalker }) { IsForEachSource = true, Fits = (e, c) => e.Source != null && filter.Matches(e.Source, c) });
             }
             if (OpponentHurtsYours.IsMatch(text))
             {
                 _scope.ControllerOfSource = true;
                 return new List<TriggerCondition>
                 {
-                    new TriggerCondition(TriggerType.IsDealtDamage) { Player = Side.You, Fits = (e, c) => e.Source != null && e.Source.ControllerId != c.ControllerId },
+                    new TriggerCondition(TriggerType.IsDealtDamage) { IsForEachSource = true, Player = Side.You, Fits = (e, c) => e.Source != null && e.Source.ControllerId != c.ControllerId },
                     new TriggerCondition(TriggerType.DealsDamage) { Fits = (e, c) => !e.IsAllDamage && e.PlayerId == c.ControllerId && e.Card.ControllerId != c.ControllerId }
                 };
             }
             if (HurtsThis.IsMatch(text))
             {
                 _scope.ControllerOfSource = true;
-                return One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source));
+                return One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source) { IsForEachSource = true });
             }
             if (UsesNinjutsu.IsMatch(text))
             {

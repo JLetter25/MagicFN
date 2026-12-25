@@ -89,7 +89,10 @@ namespace Commander.Core.Cards
             match = AttachTargets.Match(text);
             if (match.Success)
             {
+                // In "attach target Equipment to it", "it" is still what was mentioned before.
+                var before = _scope.It;
                 var what = ParseCards(match.Groups["what"].Value);
+                if (match.Groups["cards"].Value.Equals("it", StringComparison.OrdinalIgnoreCase)) return what == null || before == null ? null : new AttachTo(what, before);
                 return what == null ? null : On(match, c => new AttachTo(what, c));
             }
             return null;

@@ -540,9 +540,9 @@ namespace Commander.Core.Engine
 
         void IGameEffects.Discard(int playerId, IReadOnlyList<int> cardIds) => DiscardCards(State.GetPlayer(playerId), FindCards(cardIds));
 
-        void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept)
+        void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept, ManaRestriction restriction)
         {
-            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, isKept: isKept));
+            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, restriction: restriction, isKept: isKept));
             if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
         }
 

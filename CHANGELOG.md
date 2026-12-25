@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question
+  is shown there too. Before, it was only a line in the side panel, and nobody could see the card.
+- **Artifacts, enchantments and lands that are creatures** because another card says so work now, such as with Bello, Opalescence,
+  March of the Machines and Living Plane. So do abilities that turn a card into a creature for good.
+- **More kinds of sentences are understood:** "for the first time each turn" for gaining and losing life, "if it's not their turn",
+  exhaust, mana that may only be spent on some things, and "the mana value of the sacrificed artifact". With all of this, 56 more
+  cards work fully, most of them rarely played.
+- "Deals 4 damage to them", after a player cast a spell, means that player. It did nothing before.
+- Guests need the same version again: the online version is 4.
 - **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
   now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
   lords with cards that change creature types.

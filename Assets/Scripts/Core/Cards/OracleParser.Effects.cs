@@ -185,7 +185,7 @@ namespace Commander.Core.Cards
         {
             text = text.Trim();
             if (SingleTexts.TryGetValue(text, out var single) && Try(() => single(this)) is Effect whole) return whole;
-            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages))
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(PlaytestPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -420,7 +420,7 @@ namespace Commander.Core.Cards
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(PlaytestCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
@@ -920,7 +920,7 @@ namespace Commander.Core.Cards
                 case "you": return new DealDamage(amount, null, PlayerSet.You);
                 case "each creature and each player": return new DealDamage(amount, CardSet.All(CardFilter.Creature), PlayerSet.Everyone);
             }
-            var players = ParsePlayers(to);
+            var players = ParseThemAsPlayer(to) ?? ParsePlayers(to);
             if (players != null) return new DealDamage(amount, null, players);
             var cards = ParseCards(to);
             return cards == null ? null : new DealDamage(amount, cards);

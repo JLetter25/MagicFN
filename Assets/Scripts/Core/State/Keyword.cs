@@ -79,6 +79,7 @@ namespace Commander.Core.State
 
         /// <summary>For encore, with the number of the player that it has to attack.</summary>
         internal const string MustAttackPlayer = "Attacks player ";
+        public const string MayStayTapped = "You may choose not to untap it during your untap step";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
@@ -98,7 +99,7 @@ namespace Commander.Core.State
 
         private static readonly string[] Restrictions =
         {
-            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap
+            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap, MayStayTapped
         };
 
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>

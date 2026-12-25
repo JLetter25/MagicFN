@@ -85,6 +85,9 @@ namespace Commander.Core.Cards
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
 
+        /// <summary>For exhaust: only once as long as it stays the same object.</summary>
+        public bool IsExhaust { get; internal set; }
+
         /// <summary>Also for landcycling and the like.</summary>
         internal bool IsCycling { get; set; }
 
@@ -336,6 +339,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For counters: "if you would put", and not "if an effect would put". Who gets them does not matter then.</summary>
         internal bool IsAboutWhoPuts { get; set; }
+
+        /// <summary>For "if you would get one or more counters", which is not about permanents.</summary>
+        internal bool OnlyPlayers { get; set; }
 
         /// <summary>For "a permanent or player": also for poison counters.</summary>
         internal bool IncludesPlayers { get; set; }

@@ -745,7 +745,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if (ParsePopularExpression(text) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParsePlaytestExpression(text)) is Amount popular) return popular;
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
             if (match.Success) return ParseExpression(match.Groups["what"].Value)?.Plus(1);
             match = Regex.Match(text, "^the sacrificed (?:creature|permanent|artifact)'s mana value$", Options);
@@ -1118,6 +1118,7 @@ namespace Commander.Core.Cards
 
         private StaticAbility ParseMoreModification(string text, string line)
         {
+            if (ParseIsCreature(text, line) is StaticAbility creature) return creature;
             var match = Regex.Match(text, "^(?<rest>.+?),? and is goaded$|^(?<who>[^,]+?) (?:is|are) goaded$", Options);
             if (match.Success)
             {
@@ -1151,7 +1152,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line) || TryPopularLines(line)) return true;
+            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

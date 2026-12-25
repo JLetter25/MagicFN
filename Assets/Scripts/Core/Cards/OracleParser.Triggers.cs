@@ -103,7 +103,7 @@ namespace Commander.Core.Cards
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
                 return One(new TriggerCondition(TriggerType.Attacks, who1, cards1) { IsAlone = true });
             }
-            var step = ParseStep(text);
+            var step = ParseStep(text) ?? ParsePlaytestEvent(text);
             if (step != null) return One(step);
             var cast = ParsePlayerEvent(text);
             if (cast != null) return One(cast);

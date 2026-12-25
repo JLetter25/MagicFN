@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question
+  is shown there too. Before, it was only a line in the side panel, and nobody could see the card.
+- **Artifacts, enchantments and lands that are creatures** because another card says so work now, such as with Bello, Opalescence,
+  March of the Machines and Living Plane. So do abilities that turn a card into a creature for good.
+- **More kinds of sentences are understood:** "for the first time each turn" for gaining and losing life, "if it's not their turn",
+  exhaust, mana that may only be spent on some things, and "the mana value of the sacrificed artifact". With all of this, 56 more
+  cards work fully, most of them rarely played.
+- "Deals 4 damage to them", after a player cast a spell, means that player. It did nothing before.
+- Guests need the same version again: the online version is 4.
 - **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
   now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
   lords with cards that change creature types.
@@ -36,6 +45,8 @@ Changes are first listed under Unreleased. To make a version:
 - **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
   turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
   combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.
+- Effects that last "for as long as you control" something (Sower of Temptation), permanents that you may leave tapped, and counters
+  that can't be put on something (Solemnity, Melira).
 - "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
 
 ## 0.5.0 - 2026-12-25

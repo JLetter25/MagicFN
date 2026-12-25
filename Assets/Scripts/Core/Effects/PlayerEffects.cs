@@ -174,6 +174,9 @@ namespace Commander.Core.Effects
         /// <summary>For "until end of turn, you don't lose this mana as steps and phases end".</summary>
         public bool IsKept { get; internal set; }
 
+        /// <summary>For "Spend this mana only to ...".</summary>
+        public ManaRestriction Restriction { get; internal set; }
+
         /// <summary>That much mana, each of a color the player chooses.</summary>
         public AddMana(Amount anyColor)
         {
@@ -184,21 +187,21 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             // Mana that is kept is not lost at the end of each step, only at the end of the turn.
-            for (var i = Times?.Evaluate(context) ?? 1; i > 0; i--) context.Game.AddMana(context.ControllerId, _mana, IsKept);
+            for (var i = Times?.Evaluate(context) ?? 1; i > 0; i--) context.Game.AddMana(context.ControllerId, _mana, IsKept, Restriction);
             var count = _anyColor?.Evaluate(context) ?? 0;
             ManaType? same = null;
             for (var i = 0; i < count; i++)
             {
                 if (same != null)
                 {
-                    context.Game.AddMana(context.ControllerId, new[] { same.Value }, IsKept);
+                    context.Game.AddMana(context.ControllerId, new[] { same.Value }, IsKept, Restriction);
                     continue;
                 }
                 var colors = Colors;
                 var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color of mana.",
                     colors.Select(c => new ChoiceOption("{" + c + "}", value: (int)c)), context.Source.InstanceId);
                 yield return ask;
-                context.Game.AddMana(context.ControllerId, new[] { (ManaType)ask.Value }, IsKept);
+                context.Game.AddMana(context.ControllerId, new[] { (ManaType)ask.Value }, IsKept, Restriction);
                 if (IsOneColor) same = (ManaType)ask.Value;
             }
         }
@@ -320,7 +323,7 @@ namespace Commander.Core.Effects
             var all = cards.Count > 1 ? $" You see {string.Join(", ", cards.Select(c => c.Name))}, from top to bottom." : "";
             foreach (var card in cards)
             {
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {card.Name} is {(cards.Count > 1 ? "one of the top cards" : "on top")} of your library.{all}", card.InstanceId,
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}, {(_isSurveil ? "surveil" : "scry")}: {card.Name} is {(cards.Count > 1 ? "one of the top cards" : "on top")} of your library.{all}", card.InstanceId,
                     _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top");
                 yield return ask;
                 if (ask.IsYes) away.Add(card.InstanceId);
@@ -591,6 +594,32 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             foreach (var player in _who.Find(context)) context.Game.SkipNext(player.PlayerId, _step, Count);
+        }
+    }
+
+    /// <summary>"For as long as you control this creature": what the other effect starts ends together with that, and does not even start after it (611.2b).</summary>
+    public sealed class ForAsLongAs : Effect
+    {
+        private readonly Effect _effect;
+        private readonly Func<CardInstance, int, bool> _isTrue;
+
+        /// <param name="effect">What happens.</param>
+        /// <param name="isTrue">Gets the permanent with the ability, as long as it is still the same, and whose ability it is.</param>
+        public ForAsLongAs(Effect effect, Func<CardInstance, int, bool> isTrue)
+        {
+            _effect = effect;
+            _isTrue = isTrue;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var (source, changes, controllerId) = (context.Source, context.Source.ZoneChangeCount, context.ControllerId);
+            bool IsOver() => source.Zone != ZoneType.Battlefield || source.ZoneChangeCount != changes || !_isTrue(source, controllerId);
+            if (!context.IsSourceStillThere || IsOver()) yield break;
+
+            var before = context.State.ContinuousEffects.ToList();
+            foreach (var request in _effect.Run(context)) yield return request;
+            foreach (var effect in context.State.ContinuousEffects.Except(before)) (effect.IsOver, effect.Duration) = (IsOver, Duration.Permanent);
         }
     }
 

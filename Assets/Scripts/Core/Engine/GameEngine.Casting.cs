@@ -212,6 +212,7 @@ namespace Commander.Core.Engine
             item.ManaSpent = payment.Select(u => u.Type).ToList();
             if (ability.IsLoyalty || ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
             var isPermanent = card.Zone == ZoneType.Battlefield;
+            if (ability.IsExhaust) card.Exhaust(ability);
             PayCosts(announcement, item);
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
             Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item, IsFromBattlefield = isPermanent });

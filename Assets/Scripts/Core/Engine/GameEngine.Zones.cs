@@ -40,6 +40,7 @@ namespace Commander.Core.Engine
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
                 var snapshot = card.LastKnown = new CardSnapshot(card) { Attachments = card.FindAttachments().ToList() };
+                if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host)) snapshot.Host = (host, host.ZoneChangeCount);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);

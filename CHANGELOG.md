@@ -20,6 +20,17 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **139 more cards work fully.** Of the 10,500 most played cards 8,684 are Full now, of the first 3,500 it is 3,272, and of the first 2,000 it is 1,957.
+- **Companions.** A card that Archidekt marks as the companion of a deck waits next to the commander, if the deck keeps to what it asks for.
+  You can pay {3} once to put it into your hand. If the deck does not fit, the menu says which cards are the reason, and you play without it.
+- **Level up** and **cipher** work.
+- **More kinds of sentences are understood:** abilities for cards in a hand or a graveyard (cycling, miracle, unearth, dredge), keywords for all
+  spells of a player (ripple, casualty, demonstrate, lifelink), spells that may be cast at any time if they target a commander or if X is small, "you can't play
+  lands", "players can't draw cards", "loses that much life instead", damage that stays or costs no life, and annihilator, ward, mobilize and bushido with a number that changes.
+- **Fixes:** "enchanted permanent" is still known after the Aura has left the battlefield. Players can lose poison counters.
+- Words such as level up, cipher, companion, ripple, annihilator and mobilize are explained beside the card.
+- Online: apps of this version and of 0.8.0 cannot play together, because decks are sent with their companion.
+
 ## 0.8.0 - 2026-12-25
 
 - **The app updates itself.** It looks for a new version on the project's download page, gets it while you play, and installs it when you quit.

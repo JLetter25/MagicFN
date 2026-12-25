@@ -65,6 +65,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For a permanent that left the battlefield: the Auras and Equipment on it then, and who controlled them.</summary>
         internal IReadOnlyList<(string Type, int ControllerId)> Attachments { get; set; } = Array.Empty<(string, int)>();
+
+        /// <summary>For an Aura or Equipment that left the battlefield: the permanent that it was attached to, as it was then.</summary>
+        internal (CardInstance Card, int ZoneChangeCount)? Host { get; set; }
         public IReadOnlyDictionary<string, int> Counters { get; }
     }
 

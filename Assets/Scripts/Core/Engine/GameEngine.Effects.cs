@@ -482,8 +482,8 @@ namespace Commander.Core.Engine
 
         private void AddPoison(PlayerState player, int amount)
         {
-            amount = ChangePlayerCounters(player, amount, "poison");
-            if (amount <= 0) return;
+            amount = amount > 0 ? ChangePlayerCounters(player, amount, "poison") : Math.Max(amount, -player.PoisonCounters);
+            if (amount == 0) return;
             player.PoisonCounters += amount;
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
         }

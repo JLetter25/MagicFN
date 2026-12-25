@@ -158,6 +158,20 @@ namespace Commander.Tests
             AssertSingleError(ValidationRule.UnresolvedCard, "Mystery Card could not be found");
         }
 
+        [TestCase("If you have a cat.", "cannot be a companion")]
+        [TestCase("Companion — Each permanent card in your starting deck has mana value 2 or less.", "Colossus")]
+        public void ACompanionThatDoesNotFitIsAWarning(string text, string expected)
+        {
+            Swap("Colossus", 1, "Artifact Creature — Golem", "").Cmc = 6;
+            var lurrus = new CardEntry { Name = "Lurrus", Quantity = 1, SetCode = "tst", CollectorNumber = "lurrus" };
+            _cards[lurrus.LookupKey] = new CardDefinition { Name = "Lurrus", TypeLine = "Legendary Creature — Cat", OracleText = text, ColorIdentity = new string[0], Legalities = Legality("legal") };
+            _deck.Companion = lurrus;
+            var report = Validate();
+            Assert.That(report.IsValid, Is.True);
+            Assert.That(report.Issues.Single().Rule, Is.EqualTo(ValidationRule.Companion));
+            Assert.That(report.Issues.Single().Message, Does.Contain(expected));
+        }
+
         [Test]
         public void ColorChoosingCommanderAllowsOneExtraColor()
         {

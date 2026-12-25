@@ -109,6 +109,7 @@ namespace Commander.Tests
 
             Assert.That(deck.Commanders, Is.Empty);
             Assert.That(deck.Excluded.Single().Reason, Is.EqualTo("Companion"));
+            Assert.That((deck.Companion.Name, deck.TotalCards, deck.AllEntries.Last().Name), Is.EqualTo(("Umori", 0, "Umori")), "but its card is needed");
         }
 
         [Test]

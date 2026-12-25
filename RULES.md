@@ -301,7 +301,10 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.160, 718 | Prototype | Tested | `AlternateFaceTests.APrototypeIsSmallerColoredAndKeepsItsAbilities`, `AlternateFaceTests.APrototypeIsTheWholeCardAgainElsewhere` |
 | 702.165 | Backup | Tested | `AlternateFaceTests.BackupLendsTheAbilitiesBelowToAnotherCreature`, `AlternateFaceTests.BackupOnItselfOnlyAddsTheCounter` |
 | 702.95 | Soulbond | Tested | `LateFamilyTests.SoulbondPairsTwoCreaturesUntilOneLeaves`, `LateFamilyTests.APairedCreatureCannotBePairedAgain`, `LateFamilyTests.APairEndsWhenAnotherPlayerTakesOneOfThem` |
-| 702 | All other keywords, such as cipher and ripple | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
+| 702.60 | Ripple | Tested | `BroadWordsTests.ThrummingStoneLetsSpellsRipple` |
+| 702.87, 711 | Level up and leveler cards | Tested | `LevelCipherCompanionTests.JoragaTreespeakerGrowsWithItsLevels`, `LevelCipherCompanionTests.LevelsSetTheBasePowerAndToughness`, `LevelCipherCompanionTests.LevelUpIsOnlyPossibleAsASorcery` |
+| 702.99 | Cipher | Tested | `LevelCipherCompanionTests.HiddenStringsIsEncodedAndCastAgainAfterDamage`, `LevelCipherCompanionTests.CipherIsAChoiceAndNeedsACreature`, `LevelCipherCompanionTests.ACreatureThatLeavesLosesTheEncodedSpell`, `LevelCipherCompanionTests.WhoControlsTheEncodedCreatureCastsTheCopy` |
+| 702 | All other keywords, such as champion and forecast | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
@@ -320,7 +323,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 709 | Split cards and fuse | Tested | `PermanentTests.SplitCardsWithFuseCanDoBoth` |
 | 709.5 | Rooms | Tested | `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `MechanicFamilyTests.ALockedDoorDoesNothing` |
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
-| 710, 711, 719 | Flip, leveler and Attraction cards | Missing | |
+| 710, 719 | Flip and Attraction cards | Missing | |
 | 702.169, 720 | Case cards | Tested | `LateFamilyTests.ACaseIsSolvedAtTheEndOfYourTurnAndStaysSolved` |
 | 723 | Preparation cards | Tested | `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce` |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform`, `StapleGapTests.EddieBrockTurnsIntoVenom` |
@@ -365,8 +368,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 903.9a | From a graveyard or exile to the command zone | Tested | `StateBasedActionTests.ACommanderCanReturnToTheCommandZone`, `StateBasedActionTests.ACommanderLeftInTheGraveyardIsNotAskedAboutAgain`, `RulesPlayerTests.ACommanderDiesBeforeItGoesToTheCommandZone` |
 | 903.9b | Instead of a hand or library | Tested | `StateBasedActionTests.ACommanderIsAskedAboutBeforeItReachesAHandOrLibrary`, `StateBasedActionTests.DrawingPastACommanderInTheLibraryStillDrawsTheOtherCards` |
 | 903.10a | 21 combat damage by one commander | Tested | `StateBasedActionTests.TwentyOneCombatDamageFromOneCommanderLoses`, `StateBasedActionTests.DamageFromTwoPartnersIsNotAddedUp`, `StateBasedActionTests.OnlyCombatDamageCountsAsCommanderDamage`, `RulesPlayerTests.CommanderDamageCountsAcrossDeathsAndControllers`, `RulesPlayerTests.YourOwnCommanderCanKillYou`, `RulesPlayerTests.InfectFromACommanderIsStillCommanderDamage` |
-| 903.11 | Cards from outside the game | Missing | |
-| 702.139 | Companions | Missing | |
+| 903.11 | Cards from outside the game | Partly: only a companion. Cards that look for others outside the game find none | |
+| 702.139 | Companions | Tested | `LevelCipherCompanionTests.LurrusWaitsOutsideTheGameAndComesForThree`, `LevelCipherCompanionTests.ACompanionThatDoesNotFitTheDeckStaysOut`, `LevelCipherCompanionTests.EachCompanionAsksForItsOwnDeck`, `LevelCipherCompanionTests.ACompanionNeedsTheColorsOfTheCommander` |
 | 901, 902, 904, 905, 903.12, 903.13 | Planechase, Vanguard, Archenemy, Conspiracy Draft, Brawl, Commander Draft | Left out | |
 
 ## Whole games

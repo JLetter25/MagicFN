@@ -123,6 +123,9 @@ namespace Commander.Core.State
         internal List<TriggerEvent> History { get; } = new List<TriggerEvent>();
         internal int CombatsThisTurn { get; set; }
 
+        /// <summary>All damage beyond what was lethal, in the whole game. Effects look at how much it grows.</summary>
+        internal int ExcessDamage { get; set; }
+
         /// <summary>True at night, false by day, and null as long as nothing has asked for either.</summary>
         public bool? IsNight { get; internal set; }
 

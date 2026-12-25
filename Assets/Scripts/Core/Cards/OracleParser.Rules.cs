@@ -329,7 +329,7 @@ namespace Commander.Core.Cards
         }
 
         private static readonly Regex MayPlay = new Regex(@"^(?:(?:Until|Through) (?<until>end of turn|the end of your next turn|your next turn|your next end step), )?you may (?<verb>play|cast) (?<cards>that card|those cards|it|them|cards exiled this way|(?:any number of )?spells from among (?:those cards|them|those exiled cards)|the exiled cards?)" +
-            @"(?: (?<when>this turn|until (?:the )?end of (?:your next )?turn|for as long as (?:it|they) remains? exiled))?(?<free> without paying (?:its|their) mana costs?)?(?:(?:,)? and (?:you may spend )?mana of any type can be spent to cast (?:it|them|those spells|that spell)|(?<any>,? and you may spend mana as though it were mana of any (?:color|type) to cast (?:it|them|those spells|that spell)))?$", Options);
+            @"(?: (?<when>this turn|until (?:the )?end of (?:your next )?turn|until your next end step|for as long as (?:it|they) remains? exiled))?(?<free> without paying (?:its|their) mana costs?)?(?:(?:,)? and (?:you may spend )?mana of any type can be spent to cast (?:it|them|those spells|that spell)|(?<any>,? and you may spend mana as though it were mana of any (?:color|type) to cast (?:it|them|those spells|that spell)))?$", Options);
 
         /// <summary>"You may play that card this turn", which is something the player can do later and not a question now.</summary>
         private Effect ParsePermission(string text)
@@ -337,12 +337,12 @@ namespace Commander.Core.Cards
             var match = MayPlay.Match(text);
             if (!match.Success) return null;
             var when = (match.Groups["until"].Success ? match.Groups["until"].Value : match.Groups["when"].Value).ToLowerInvariant();
-            if (when.Length == 0 || when == "your next end step" || (match.Groups["until"].Success && match.Groups["when"].Success)) return null;
+            if (when.Length == 0 || (match.Groups["until"].Success && match.Groups["when"].Success)) return null;
             var phrase = match.Groups["cards"].Value.ToLowerInvariant();
             var isAmong = phrase.Contains("spells from among");
             var cards = isAmong || phrase == "cards exiled this way" ? OtherCards() : ParseCards(phrase);
             if (cards == null) return null;
-            var duration = when.Contains("as long as") ? Duration.Permanent : when.Contains("your next turn") ? when.Contains("end of") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn : Duration.EndOfTurn;
+            var duration = when.EndsWith("your next end step", StringComparison.Ordinal) ? Duration.UntilYourNextEndStep : when.Contains("as long as") ? Duration.Permanent : when.Contains("your next turn") ? when.Contains("end of") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn : Duration.EndOfTurn;
             return _scope.Permission = new AllowPlaying(cards, duration)
             {
                 OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, SpendsAnyMana = text.Contains("spend mana") || text.Contains("mana of any type")

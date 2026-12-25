@@ -97,6 +97,9 @@ namespace Commander.Core.Cards
             /// <summary>A die was rolled, so that "the result" means something.</summary>
             public bool HasRolled;
 
+            /// <summary>Players did something, or could not, one by one, so that "each opponent who didn't" means something.</summary>
+            public bool EachActed;
+
             /// <summary>"It's still a land" follows.</summary>
             public bool StaysWhatItWas;
 

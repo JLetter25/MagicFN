@@ -464,8 +464,10 @@ namespace Commander.Core.Effects
             else
             {
                 var count = _count.Evaluate(context);
-                foreach (var player in _who.Find(context))
+                context.AmountByPlayer.Clear();
+                foreach (var player in _who.Find(context).ToList())
                 {
+                    context.AmountByPlayer[player.PlayerId] = 0;
                     for (var i = 0; i < count; i++)
                     {
                         var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)).ToList();
@@ -473,6 +475,7 @@ namespace Commander.Core.Effects
                         var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < int.MaxValue ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
                         yield return ask;
                         chosen.Add(ask.CardId.Value);
+                        context.AmountByPlayer[player.PlayerId]++;
                     }
                 }
             }

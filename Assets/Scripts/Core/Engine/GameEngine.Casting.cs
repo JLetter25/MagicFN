@@ -82,7 +82,7 @@ namespace Commander.Core.Engine
                 yield return ask;
                 player.ManaPool.Add(new ManaUnit((ManaType)ask.Value));
             }
-            if (option.SacrificesSource) SacrificeCards(new[] { card });
+            if (option.SacrificesSource || (option.SacrificedWithout != null && card.Zone == ZoneType.Battlefield && card.GetCounters(option.SacrificedWithout) == 0)) SacrificeCards(new[] { card });
             if (sacrificed != null) SacrificeCards(new[] { sacrificed });
         }
 

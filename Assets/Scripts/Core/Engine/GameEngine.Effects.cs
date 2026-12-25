@@ -401,6 +401,20 @@ namespace Commander.Core.Engine
             FinishPrevention(prevented);
         }
 
+        /// <summary>Damage beyond what is lethal, or beyond the loyalty or defense counters. The greatest of these counts (120.4a).</summary>
+        private static int FindExcess(CardInstance card, int amount, bool isDeathtouch)
+        {
+            var limits = new List<int>();
+            if (card.IsCreature)
+            {
+                var lethal = Math.Max(0, card.Toughness - card.DamageMarked);
+                limits.Add(isDeathtouch ? Math.Min(1, lethal) : lethal);
+            }
+            if (card.IsPlaneswalker) limits.Add(card.Loyalty);
+            if (card.IsBattle) limits.Add(card.GetCounters(CounterType.Defense));
+            return limits.Count == 0 ? 0 : Math.Max(0, amount - limits.Min());
+        }
+
         /// <returns>False when no damage is dealt.</returns>
         private bool TryDealDamage(CardInstance source, IReadOnlyList<string> keywords, GameTarget target, int amount, bool isCombatDamage)
         {
@@ -435,6 +449,7 @@ namespace Commander.Core.Engine
             Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
             // Looked up first, because removing the last loyalty counter does not change what it was.
             var (isPlaneswalker, isBattle) = (card.IsPlaneswalker, card.IsBattle);
+            State.ExcessDamage += FindExcess(card, amount, Has(Keyword.Deathtouch));
             if (card.IsCreature)
             {
                 if (Has(Keyword.Infect) || Has(Keyword.Wither)) ChangeCounters(card, CounterType.MinusOneMinusOne, amount);

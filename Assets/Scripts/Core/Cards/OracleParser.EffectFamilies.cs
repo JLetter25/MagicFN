@@ -32,7 +32,7 @@ namespace Commander.Core.Cards
             new Rule($@"Flip a coin\. If you lose the flip, (?<lose>{Whole}){End}(?: (?:If you win the flip|Otherwise), (?<win>{Whole}){End})?(?<rest>.*)", (p, m) => p.ParseFlip(m, "win", "lose")),
             new Rule($@"Flip (?<how>#) coins\. For each flip you (?<first>win|lose), (?<one>{Whole}){End}(?: For each flip you (?<second>win|lose), (?<two>{Whole}){End})?(?<rest>.*)", (p, m) => p.ParseFlips(m, p.ParseNumber(m.Groups["how"].Value))),
             new Rule($@"Flip a coin until you lose a flip\. For each flip you (?<first>win|won), (?<one>{Whole}){End}(?<rest>.*)", (p, m) => p.ParseFlips(m, null)),
-            new Rule(@"Roll (?<n>an?|#) (?:d(?<sides>\d+)|(?<six>six-sided (?:die|dice)))\.(?<table>\n.+)", (p, m) =>
+            new Rule(@"Roll (?<n>an?|#) (?:d(?<sides>\d+)|(?<six>six-sided (?:die|dice)))\.(?<table>\n[\s\S]+)", (p, m) =>
             {
                 var roll = p.ParseRoll(m);
                 var rows = m.Groups["table"].Value.Trim().Split('\n').Select(r => DieRow.Match(r)).ToList();
@@ -136,7 +136,7 @@ namespace Commander.Core.Cards
             }
             match = MorePhases.Match(text);
             if (match.Success) return match.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat);
-            return ParseBecoming(text);
+            return ParseSecondFamily(text) ?? ParseBecoming(text);
         }
 
         private Condition ParsePhaseCondition(string text)

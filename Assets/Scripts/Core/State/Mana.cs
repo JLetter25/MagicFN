@@ -430,6 +430,9 @@ namespace Commander.Core.State
         /// <summary>For "You gain 2 life." after the mana.</summary>
         internal int LifeGain { get; set; }
 
+        /// <summary>For "If there are no depletion counters on this land, sacrifice it." after the mana: which counters.</summary>
+        internal string SacrificedWithout { get; set; }
+
         /// <summary>For "one mana of each color among permanents you control": what it makes now instead of <see cref="Produces"/>.</summary>
         internal Func<Effects.EffectContext, IReadOnlyList<ManaType>> ProducesNow { get; set; }
 

@@ -93,6 +93,7 @@ namespace Commander.Core.Effects
             : this(game.State, game.State.GetCard(item.SourceCardId), item.ControllerId)
         {
             Game = game;
+            ExcessBefore = State.ExcessDamage;
             Item = item;
             Targets = targets;
             Trigger = item.Trigger;
@@ -183,6 +184,9 @@ namespace Commander.Core.Effects
 
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
+
+        /// <summary>How much excess damage there was in this game before this spell or ability began to resolve.</summary>
+        internal int ExcessBefore { get; }
 
         /// <summary>What the dice of this effect show.</summary>
         internal IReadOnlyList<int> DieResults { get; set; } = Array.Empty<int>();

@@ -201,7 +201,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages))
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -402,6 +402,7 @@ namespace Commander.Core.Cards
             // The player who may do it is also the one who does it. With "each player may", everyone decides separately.
             var actor = isYou ? who : PlayerSet.Deciding;
             _scope.Subject = actor;
+            _scope.EachActed = !isYou;
             // "You may have that player lose 2 life"
             var have = Regex.Match(rest, "^have (?<other>(?:that player|target opponent|target player|each opponent|it|~) (?<verb>[a-z]+) .+)$", Options);
             if (isYou && have.Success)
@@ -437,6 +438,7 @@ namespace Commander.Core.Cards
                 _scope.Subject = players;
                 var does = ToBaseVerb(subject.Groups["rest"].Value) ?? subject.Groups["rest"].Value;
                 // "... and you untap all lands you control"
+                if (players.Text != PlayerSet.You.Text && Regex.IsMatch(does, "^(?:discard|sacrifice) ", Options)) _scope.EachActed = true;
                 return ParsePredicate(players, does) ?? (players.Text == PlayerSet.You.Text ? Apply(CardRules, does) : null);
             }
             var predicate = ToBaseVerb(text);

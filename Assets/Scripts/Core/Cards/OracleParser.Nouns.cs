@@ -635,6 +635,11 @@ namespace Commander.Core.Cards
                 case "card in that player's hand":
                 case "cards in that player's hand":
                 case "cards in their hand": return _scope.ThatPlayer == null ? null : Amount.CardsInHand(_scope.ThatPlayer);
+                case "opponent who can't":
+                case "opponent who doesn't":
+                case "opponent who didn't":
+                case "opponent who does":
+                    return ParsePlayersWho("each " + text) is PlayerSet some ? new Amount(text, c => some.Find(c).Count()) : null;
                 case "opponent":
                 case "opponents you have":
                 case "opponent you have": return new Amount("your opponents", c => c.State.LivingPlayers.Count(p => p.PlayerId != c.ControllerId));

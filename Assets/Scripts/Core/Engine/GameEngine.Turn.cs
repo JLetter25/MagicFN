@@ -162,6 +162,7 @@ namespace Commander.Core.Engine
                 return;
             }
             if (step == TurnStep.BeginningOfCombat) State.CombatsThisTurn++;
+            if (step == TurnStep.EndStep) EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextEndStep && controllerId == State.ActivePlayerId);
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;
             State.NextPriorityPlayerId = State.ActivePlayerId;

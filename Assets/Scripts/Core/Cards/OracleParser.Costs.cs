@@ -179,6 +179,7 @@ namespace Commander.Core.Cards
         private static readonly Regex AddEqual = new Regex(@"^Add an amount of (?<mana>\{[WUBRGC]\}) equal to (?<what>.+)$", Options);
         private static readonly Regex AddXOfOneColor = new Regex(@"^Add X mana of any one color, where X is (?<what>.+)$", Options);
         private static readonly Regex AddXOfAll = new Regex(@"^Add X mana in any combination of (?<colors>.+?), where X is (?<what>.+)$", Options);
+        private static readonly Regex SacrificedWhenEmpty = new Regex(@"^If there are no (?<type>[a-z]+) counters on ~, sacrifice it\.$", Options);
         private static readonly Regex StartsWithMana = new Regex("^(?:Add |For each color among )", Options);
 
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
@@ -193,6 +194,7 @@ namespace Commander.Core.Cards
 
             var (damage, life) = (0, 0);
             ManaRestriction restriction = null;
+            string needsCounter = null;
             foreach (var sentence in sentences.Skip(1))
             {
                 var harm = DamageAfterMana.Match(sentence);
@@ -200,7 +202,9 @@ namespace Commander.Core.Cards
                 var spend = Spend.Match(sentence);
                 var spent = WhenSpent.Match(sentence);
                 var instead = InsteadIf.Match(sentence);
-                if (harm.Success) damage = int.Parse(harm.Groups["n"].Value);
+                var empty = SacrificedWhenEmpty.Match(sentence);
+                if (empty.Success) needsCounter = empty.Groups["type"].Value.ToLowerInvariant();
+                else if (harm.Success) damage = int.Parse(harm.Groups["n"].Value);
                 else if (gain.Success) life = int.Parse(gain.Groups["n"].Value);
                 else if (spend.Success)
                 {
@@ -244,6 +248,7 @@ namespace Commander.Core.Cards
                 option.Extra = extra.Text.Length == 0 || isPlainSacrifice ? null : extra;
                 option.DamageToController = damage;
                 option.LifeGain = life;
+                option.SacrificedWithout = needsCounter;
                 option.Restriction = restriction;
                 option.Condition = And(option.Condition, condition);
                 option.Zone = FindZone(cost, costText);
@@ -395,13 +400,13 @@ namespace Commander.Core.Cards
 
             if (text.Equals("to activate abilities", StringComparison.OrdinalIgnoreCase)) return new ManaRestriction("only to activate abilities", p => p.AbilitySource != null);
             var match = Regex.Match(text, @"^to (?:cast (?<spells>[a-z ,]*?spells?)(?: or (?:to )?activate (?:an )?abilit(?:y|ies)(?: of (?<source>[a-z ]+))?)?|activate (?:an )?abilit(?:y|ies) of (?<source>[a-z ]+?)(?: or cast (?<spells>[a-z ,]*?spells?))?)$", Options);
-            if (!match.Success) return null;
+            if (!match.Success) return ParsePurposes(text);
             var spells = match.Groups["spells"].Success ? ParseSpells(match.Groups["spells"].Value) : null;
-            if (match.Groups["spells"].Success && spells == null) return null;
+            if (match.Groups["spells"].Success && spells == null) return ParsePurposes(text);
             var hasAbilities = text.Contains("activate");
             var isAnySource = !match.Groups["source"].Success;
             var sources = isAnySource ? null : ParsePermanents(Regex.Replace(Regex.Replace(match.Groups["source"].Value, "^an? ", "", Options), @"\bsources?$", "permanents", Options));
-            if (!isAnySource && sources == null) return null;
+            if (!isAnySource && sources == null) return ParsePurposes(text);
             // The filters only look at the card itself, so it does not matter whose point of view it is.
             return new ManaRestriction("only " + text, p =>
                 (spells != null && p.Spell != null && spells.Value.Filter?.MatchesFace(p.Spell, p.SpellCard) != false) ||

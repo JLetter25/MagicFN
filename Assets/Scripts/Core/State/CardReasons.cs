@@ -159,6 +159,7 @@ namespace Commander.Core.State
                 case Duration.EndOfTurn: return ", until end of turn";
                 case Duration.UntilYourNextTurn: return $", until {whose} next turn";
                 case Duration.UntilEndOfYourNextTurn: return $", until the end of {whose} next turn";
+                case Duration.UntilYourNextEndStep: return $", until {whose} next end step";
                 default: return "";
             }
         }

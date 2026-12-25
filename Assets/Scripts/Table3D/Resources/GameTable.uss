@@ -568,6 +568,11 @@
 
 .callout--tall > .seat-text > .callout-text {
     max-height: none;
+    text-overflow: ellipsis;
+}
+
+.callout--long > .seat-text > .callout-text {
+    font-size: 13px;
 }
 
 /* Side panel: the card you point at above, and what to do next below. */

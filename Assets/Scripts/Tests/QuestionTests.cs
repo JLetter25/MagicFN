@@ -97,6 +97,31 @@ namespace Commander.Tests
             Assert.That(test.State.PendingChoice.Prompt, Does.EndWith("scry 2: where does Island go? It is card 1 of 2. From the top they are Island, Bear."));
         }
 
+        [Test]
+        public void AnAttackerThatNobodyCanBlockIsNamed()
+        {
+            var test = new TestGame(2).Main(1);
+            test.Put(0, Bear);
+            var bird = test.Put(1, MockDecks.Card("Bird", "{1}{U}", "Creature \u2014 Bird", "Flying", 3, 3));
+            var giant = test.Put(1, MockDecks.Creature("Giant", "{3}{R}", "Giant", 5, 5));
+            test.AdvanceTo(TurnStep.DeclareAttackers, 1);
+            test.Submit(new DeclareAttackers(1, new AttackDeclaration(bird.InstanceId, GameTarget.Player(0)), new AttackDeclaration(giant.InstanceId, GameTarget.Player(0))));
+            var game = Wait(new TableGame(test.Engine));
+            Assert.That(game.Prompt, Is.EqualTo("2 creatures attack you. Without blocks you take 8 damage. You have nothing that can block Bird. Click each creature that should block Giant."));
+        }
+
+        [Test]
+        public void TheVictimOfPathToExileReadsWhatTheSearchIsAbout()
+        {
+            var test = new TestGame(2).Main(1);
+            var bear = test.Put(0, Bear);
+            test.Cast(1, TestCards.PathToExile, "W", On(bear));
+            var game = Wait(new TableGame(test.Engine));
+            for (var i = 0; i < 400 && game.YourDecision != DecisionType.Choice; i++) game.Tick(0.1f);
+            Assert.That(game.Prompt, Does.Contain("Path to Exile"));
+            Assert.That(game.Explanation, Does.StartWith("You look through your library").And.Not.Contain("Exile:"));
+        }
+
         // ---------------------------------------------------------------- What happened
 
         private static List<string> Tell(TestGame test, int from)

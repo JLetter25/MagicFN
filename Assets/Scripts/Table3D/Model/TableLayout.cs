@@ -183,7 +183,7 @@ namespace Commander.Table3D
         // What is about to happen is shown at the right end of your creatures: the spells, and to their left what they do.
         private const float StackScale = 2;
         private const float StackWidth = 1.7f;
-        private const float CalloutWidth = 2.9f;
+        private const float CalloutWidth = 3.2f;
 
         // The same when one player has the table. The labels of the others and your hand stay where they are.
         private static readonly Row CloseStack = new Row(3.89f, 1.2f);
@@ -221,7 +221,7 @@ namespace Commander.Table3D
             else
             {
                 (CalloutLeft, CalloutRight) = (stackLeft - CalloutWidth, stackLeft - Gap);
-                (CalloutZ, CalloutHeight) = (rows.Creatures.Z, CardDepth * StackScale);
+                (CalloutZ, CalloutHeight) = (rows.Creatures.Z, CardDepth * rows.Creatures.Scale);
                 AddYourSeat(you, -edge, edge, rows.Creatures, hasBox ? CalloutLeft - Gap : edge);
             }
             AddHand(you, -edge, edge, isClose && large != you);

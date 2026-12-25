@@ -22,8 +22,17 @@ namespace Commander.Table3D
             if (cause != null) lines.Add($"The card says: \"{Wording.Shorten(cause, MostText)}\"");
             var meaning = ExplainType(state, choice);
             if (meaning != null) lines.Add(meaning);
-            // Words such as "surveil" are explained where they are asked about.
-            else lines.AddRange(WordHelp.ExplainWords(choice.Prompt + " " + cause, 2));
+            else if (choice.Prompt.IndexOf("search your library", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                lines.Add("You look through your library for such a card, and it is shuffled afterwards. You never have to find one.");
+            }
+            // Words such as "surveil" are explained where they are asked about, but not those in the name of the card.
+            else
+            {
+                var name = FindAsking(state, choice)?.Name;
+                var prompt = name != null && choice.Prompt.StartsWith(name, StringComparison.Ordinal) ? choice.Prompt.Substring(name.Length) : choice.Prompt;
+                lines.AddRange(WordHelp.ExplainWords(prompt + " " + cause, 2));
+            }
             return string.Join(" ", lines);
         }
 

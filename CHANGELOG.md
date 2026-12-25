@@ -42,6 +42,7 @@ Changes are first listed under Unreleased. To make a version:
 - With many cards in your hand they get smaller instead of covering each other's costs. The card you point at is as large as before.
 - Long names of players, decks and commanders fit on the end screen, in the lobby, in the menu and in the labels of the players.
 - Rules text in the menu has colored letters for mana instead of braces, and losing life flashes less.
+- Poison and commander damage come first in the label of a player, so that they are never cut off, and creatures that attack you say so.
 - A window is put in the middle of the screen when its size changes, so that none of its edges are out of reach.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 - **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question
@@ -57,6 +58,8 @@ Changes are first listed under Unreleased. To make a version:
 - **A mistake in one card can no longer freeze a game.** What went wrong is left out, the table says so, and everybody plays on.
 - A game no longer stops with an error when Mystic Remora meets a card that forbids counters (Solemnity).
 - Start Game asks once more when another game is still waiting, because that one ends then.
+- When you block, the game says if you have nothing that can block an attacker. A hand with two lands is no longer called good.
+- Give Up waits five seconds for the second click. Before, every move of a bot took the "Really?" away.
 - Bots no longer put an Aura that helps its creature on a creature of yours.
 - **Artifacts, enchantments and lands that are creatures** because another card says so work now, such as with Bello, Opalescence,
   March of the Machines and Living Plane. So do abilities that turn a card into a creature for good.

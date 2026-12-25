@@ -530,6 +530,7 @@ namespace Commander.Core.Engine
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
             if (state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
             if (card.WasUsedThisTurn(GetLimitKey(ability))) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability needs {ability.Condition.Text}.";
 

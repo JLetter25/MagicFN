@@ -1,0 +1,36 @@
+/* A question for you, in the place of the callout */
+.question {
+    position: absolute;
+    max-width: 620px;
+    flex-direction: row;
+    align-items: center;
+    padding: 14px 18px;
+    border-width: 2px;
+    border-radius: 18px;
+    border-color: var(--respond);
+    background-color: rgba(8, 10, 19, 0.95);
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
+}
+
+.question-picture {
+    width: 200px;
+    height: 279px;
+    flex-shrink: 0;
+    margin-right: 18px;
+}
+
+.question-text {
+    flex-shrink: 1;
+    min-width: 260px;
+}
+
+.question-text > .question-prompt {
+    margin: 4px 0 10px 0;
+    padding: 0;
+    font-size: 17px;
+    white-space: normal;
+}
+
+.question-answers > .plain-button {
+    margin: 0 0 6px 0;
+}

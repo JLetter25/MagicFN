@@ -13,7 +13,7 @@ namespace Commander.Network
         /// Raise this whenever a message changes. Players with different numbers cannot play together, and are told so. Other
         /// differences between two versions do not matter, because only the host's game knows the rules.
         /// </summary>
-        public const int Version = 3;
+        public const int Version = 4;
 
         /// <summary>In bytes. A large table takes a few thousand.</summary>
         internal const int LongestMessage = 2 * 1024 * 1024;

@@ -130,6 +130,9 @@ namespace Commander.Core.Engine
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
 
+        /// <summary>For "you control target player during that player's next turn".</summary>
+        void ControlNextTurn(int playerId, TurnControl control);
+
         /// <summary>For "skip your next turn", or a step or phase when it is not null.</summary>
         void SkipNext(int playerId, TurnStep? step, int count);
 

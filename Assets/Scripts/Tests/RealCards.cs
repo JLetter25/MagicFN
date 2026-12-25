@@ -1443,6 +1443,10 @@ namespace Commander.Tests
                 "random order.\nEquip {1}"),
             Card("Consecrated Sphinx", "{4}{U}{U}", "Creature — Sphinx",
                 "Flying\nWhenever an opponent draws a card, you may draw two cards.", "4", "6"),
+            Card("Construct a Cosmic Cube", "{2}{B}", "Enchantment — Plan",
+                "Whenever you draw your second card each turn, create a 2/1 black Villain creature token with menace and put a plan counter on this " +
+                "enchantment.\nWhen the seventh plan counter is put on this enchantment, sacrifice it. When you do, you control target opponent during their " +
+                "next turn. (You see all cards that player could see and make all decisions for them.)"),
             Card("Consult the Star Charts", "{1}{U}", "Instant",
                 "Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)\nLook at the top X cards of your library, where X is the number of lands " +
                 "you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the " +
@@ -2267,6 +2271,9 @@ namespace Commander.Tests
             Card("Emissary Green", "{4}{G}", "Legendary Creature — Human Advisor",
                 "Whenever Emissary Green attacks, starting with you, each player votes for profit or security. You create a number of Treasure tokens equal to " +
                 "twice the number of profit votes. Put a number of +1/+1 counters on each creature you control equal to the number of security votes.", "3", "3"),
+            Card("Emrakul, the Promised End", "{13}", "Legendary Creature — Eldrazi",
+                "This spell costs {1} less to cast for each card type among cards in your graveyard.\nWhen you cast this spell, you gain control of target " +
+                "opponent during that player's next turn. After that turn, that player takes an extra turn.\nFlying, trample, protection from instants", "13", "13"),
             Card("Emry, Lurker of the Loch", "{2}{U}", "Legendary Creature — Merfolk Wizard",
                 "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target " +
                 "artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)", "1", "2"),
@@ -4559,6 +4566,9 @@ namespace Commander.Tests
                 "Mutate {4}{B} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature " +
                 "on top plus all abilities from under it.)\nFlying\nWhenever this creature mutates, exile the top card of each opponent's library face down. You " +
                 "may look at and play those cards for as long as they remain exiled.", "5", "5"),
+            Card("Mindslaver", "{6}", "Legendary Artifact",
+                "{4}, {T}, Sacrifice Mindslaver: You control target player during that player's next turn. (You see all cards that player could see and make " +
+                "all decisions for them.)"),
             Card("Mindsplice Apparatus", "{3}{U}", "Artifact",
                 "Flash\nAt the beginning of your upkeep, put an oil counter on this artifact.\nInstant and sorcery spells you cast cost {1} less to cast for each " +
                 "oil counter on this artifact."),
@@ -6216,6 +6226,10 @@ namespace Commander.Tests
                 "Choose one —\n• Conceal — Until end of turn, target creature you control becomes a Citizen with base power and toughness 1/1 and gains " +
                 "hexproof.\n• Reveal — Until end of turn, target creature you control becomes a Hero with base power and toughness 3/4 and gains flying and " +
                 "vigilance."),
+            Card("Secret of Bloodbending", "{U}{U}{U}{U}", "Sorcery — Lesson",
+                "As an additional cost to cast this spell, you may waterbend {10}.\nYou control target opponent during their next combat phase. If this spell's " +
+                "additional cost was paid, you control that player during their next turn instead. (You see all cards that player could see and make all " +
+                "decisions for them.)\nExile Secret of Bloodbending."),
             Card("Secret Plans", "{G}{U}", "Enchantment",
                 "Face-down creatures you control get +0/+1.\nWhenever a permanent you control is turned face up, draw a card."),
             Card("Secret Tunnel", "", "Land — Cave",
@@ -6575,6 +6589,9 @@ namespace Commander.Tests
             Card("Songbirds' Blessing", "{3}{W}", "Enchantment — Aura",
                 "Enchant creature\nWhenever enchanted creature attacks, reveal cards from the top of your library until you reveal an Aura card. You may put that " +
                 "card onto the battlefield. If you don't, put it into your hand. Put the rest on the bottom of your library in a random order."),
+            Card("Sorin Markov", "{3}{B}{B}{B}", "Legendary Planeswalker — Sorin",
+                "+2: Sorin Markov deals 2 damage to any target and you gain 2 life.\n−3: Target opponent's life total becomes 10.\n−7: You control target " +
+                "player during that player's next turn.", loyalty: 4),
             Card("Sorin the Mirthless", "{2}{B}{B}", "Legendary Planeswalker — Sorin",
                 "+1: Look at the top card of your library. You may reveal that card and put it into your hand. If you do, you lose life equal to its mana " +
                 "value.\n−2: Create a 2/3 black Vampire creature token with flying and lifelink.\n−7: Sorin deals 13 damage to any target. You gain 13 life.", loyalty: 4),
@@ -8350,6 +8367,9 @@ namespace Commander.Tests
                 "next upkeep, you may cast this card from exile without paying its mana cost.)"),
             Card("Worldly Tutor", "{G}", "Instant",
                 "Search your library for a creature card, reveal it, then shuffle and put the card on top."),
+            Card("Worst Fears", "{7}{B}", "Sorcery",
+                "You control target player during that player's next turn. Exile Worst Fears. (You see all cards that player could see and make all decisions " +
+                "for them.)"),
             Card("Wound Reflection", "{5}{B}", "Enchantment",
                 "At the beginning of each end step, each opponent loses life equal to the life they lost this turn. (Damage causes loss of life.)"),
             Card("Wrath of God", "{2}{W}{W}", "Sorcery",

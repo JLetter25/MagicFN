@@ -762,6 +762,13 @@ namespace Commander.Core.Engine
             WriteLog($"{State.GetPlayer(playerId).Name} takes an extra turn after this one.");
         }
 
+        void IGameEffects.ControlNextTurn(int playerId, TurnControl control)
+        {
+            State.GetPlayer(playerId).TurnControls.Add(control);
+            var when = $"{State.GetPlayer(playerId).Name}'s next {(control.IsOnlyForCombat ? "combat" : "turn")}";
+            WriteLog($"{State.GetPlayer(control.ControllerId).Name} makes the decisions during {when}.");
+        }
+
         void IGameEffects.Shuffle(int playerId) => Shuffle(State.GetPlayer(playerId));
 
         void IGameEffects.Transform(int cardId)

@@ -47,6 +47,31 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"You control target player during that player's next turn" (724).</summary>
+    internal sealed class ControlPlayer : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+
+        public ControlPlayer(PlayerSet who)
+        {
+            _who = who;
+        }
+
+        /// <summary>Only during their next combat phase.</summary>
+        public bool IsOnlyForCombat { get; set; }
+
+        /// <summary>"After that turn, that player takes an extra turn."</summary>
+        public bool GivesExtraTurn { get; set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in _who.Find(context))
+            {
+                context.Game.ControlNextTurn(player.PlayerId, new TurnControl(context.ControllerId) { IsOnlyForCombat = IsOnlyForCombat, GivesExtraTurn = GivesExtraTurn });
+            }
+        }
+    }
+
     internal static class GapScripts
     {
         /// <summary>For the rest of the turn, a permanent is dealt all damage that would be dealt to you and your permanents (614.9).</summary>

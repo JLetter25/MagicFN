@@ -75,6 +75,8 @@ namespace Commander.Core.Cards
         private static readonly Regex EntersBlocking = new Regex(@"^(?<create>create .+? creature tokens?(?: with [^""]+?)?) (?:that's|that are) blocking (?<whom>that creature|target creature attacking you)$", Options);
         private static readonly Regex TakesDamage = new Regex("^all damage that would be dealt this turn to you and permanents you control is dealt to (?<cards>.+?) instead$", Options);
 
+        private static readonly Regex ControlsPlayer = new Regex(@"^(?:you )?(?:gain )?control (?:of )?(?<who>target player|target opponent|that player) during (?:that player's|their) next (?<what>turn|combat phase)(?<extra>\. After that turn, that player takes an extra turn)?$", Options);
+
         private Effect ParseGapClause(string text)
         {
             var match = EntersBlocking.Match(text);
@@ -89,6 +91,13 @@ namespace Commander.Core.Cards
                 }));
             }
             if (text.Equals("flip ~", StringComparison.OrdinalIgnoreCase)) return new Act(c => c.Game.Flip(c.Source.InstanceId));
+            match = ControlsPlayer.Match(text);
+            if (match.Success)
+            {
+                if (!IsYou) return null;
+                var who = ParsePlayers(match.Groups["who"].Value);
+                return who == null ? null : new ControlPlayer(who) { IsOnlyForCombat = match.Groups["what"].Value == "combat phase", GivesExtraTurn = match.Groups["extra"].Success };
+            }
             match = TakesDamage.Match(text);
             return match.Success ? On(match, cards => new Act(c => GapScripts.TakeDamage(c, cards))) : null;
         }
@@ -138,6 +147,8 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Choose a (?<what>creature or planeswalker) you control\. All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead(?: \(if it's still on the battlefield\))?\.", (p, m) =>
                 new Sequence(new ChooseCards(PlayerSet.You, new CardFilter("creature or planeswalker you control", "Creature", "Planeswalker") { Side = Side.You }, ZoneType.Battlefield, 1), new Act(c => GapScripts.TakeDamage(c, CardSet.Selected)))),
+            new Rule(@"(?<control>you gain control of target opponent during that player's next turn\. After that turn, that player takes an extra turn)\.", (p, m) =>
+                p.ParseGapClause(m.Groups["control"].Value)),
             // Exiled as a cost.
             new Rule(@"Put (?<n>[a-z]+) time counters on the exiled card\. If it doesn't have suspend, it gains suspend\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value) is var number && number < 1 ? null : new SuspendInExile(CardSet.ExiledWithSource, _ => number)),

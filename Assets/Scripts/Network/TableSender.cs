@@ -78,6 +78,7 @@ namespace Commander.Network
             });
             var inPiles = view.Seats.SelectMany(s => new[] { s.Graveyard, s.Exile }).Where(p => p != null).SelectMany(_game.GetCards).ToList();
             _writer.WriteList(inPiles, WriteCard);
+            _writer.Write(Renumber(view.NearSeat));
         }
 
         private void WriteSeat(SeatView seat)
@@ -231,7 +232,7 @@ namespace Commander.Network
                 _writer.Write(fact.IsYoursToBlock);
                 _writer.Write(fact.IsAttackingYou);
             });
-            var you = _game.GetView().Seats[_seat];
+            var you = _game.GetView().Seats[_game.NearSeat];
             var idle = you.FrontRow.Concat(you.BackRow).Select(c => (Id: c.CardIds[0], Reason: combat.ExplainWhyNot(c.CardIds[0]))).Where(c => c.Reason != null).ToList();
             _writer.WriteList(idle, WriteReason);
         }

@@ -165,7 +165,10 @@ namespace Commander.Core.State
         internal int? HiddenFor { get; set; }
 
         /// <summary>False when it is exiled face down and this player may not look at it. Whoever may play it may also look at it.</summary>
-        public bool IsKnownTo(int playerId) => IsFaceDown ? ControllerId == playerId : !IsHidden || HiddenFor == playerId ||
+        public bool IsKnownTo(int playerId) => IsOpenTo(playerId) || _state.Players.Any(p => p.PlayerId != playerId && _state.GetDecider(p.PlayerId) == playerId && IsOpenTo(p.PlayerId));
+
+        /// <summary>The same without what a player sees because they control another player (724.4).</summary>
+        private bool IsOpenTo(int playerId) => IsFaceDown ? ControllerId == playerId : !IsHidden || HiddenFor == playerId ||
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
 
         /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>

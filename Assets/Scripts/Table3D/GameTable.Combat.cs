@@ -70,7 +70,7 @@ namespace Commander.Table3D
                 return true;
             }
             var isAttackingYou = _game.Picks?.IsAttack == false && card.IsFaceUp &&
-                                 _arrows.Any(a => a.Kind == TableArrowKind.Attack && a.FromCardId == card.CardIds[0] && a.ToPlayerId == TableGame.You);
+                                 _arrows.Any(a => a.Kind == TableArrowKind.Attack && a.FromCardId == card.CardIds[0] && a.ToPlayerId == _game.NearSeat);
             if (!((isAttackingYou ? $"None of your creatures can block {card.Name}." : _game.ExplainWhyNot(card)) is string reason)) return false;
             SetStatus(reason);
             return true;

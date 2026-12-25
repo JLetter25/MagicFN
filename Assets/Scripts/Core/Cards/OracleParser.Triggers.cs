@@ -52,6 +52,7 @@ namespace Commander.Core.Cards
                 text = intervening.Groups["rest"].Value;
                 if (_scope.It == null && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
+            if (_scope.X == null && conditions.All(c => c.Type == TriggerType.CastSpell) && SpellWithX.IsMatch(line)) _scope.X = XOfTheSpell;
             var modes = ParseModes(text, out var minimum, out var maximum);
             // Only "when this enters" knows the X that was paid.
             var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source);

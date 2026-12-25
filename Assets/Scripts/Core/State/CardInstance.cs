@@ -213,6 +213,14 @@ namespace Commander.Core.State
 
         /// <summary>What it looked like when it last left the battlefield, or null.</summary>
         internal Effects.CardSnapshot LastKnown { get; set; }
+
+        /// <summary>The Auras and Equipment on it, or those that were on it when it left the battlefield.</summary>
+        internal IEnumerable<(string Type, int ControllerId)> FindAttachments()
+        {
+            if (Zone != ZoneType.Battlefield) return LastKnown?.Attachments ?? Enumerable.Empty<(string, int)>();
+            return Game.Battlefield.Where(o => o.AttachedToId == InstanceId).SelectMany(o => new[] { "Aura", "Equipment" }.Where(o.Effective.HasType).Select(type => (type, o.ControllerId)));
+        }
+
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
 
         /// <summary>Counters such as a flying counter, and when the last one of each kind was put on.</summary>

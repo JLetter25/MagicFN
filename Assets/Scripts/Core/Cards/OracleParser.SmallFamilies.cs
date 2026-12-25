@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Commander.Core.Effects;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+// Tables of patterns that never change. See OracleParser.Effects.cs.
+#pragma warning disable UAL0010, UAL0013
+
+namespace Commander.Core.Cards
+{
+    // Wordings that a few cards share: when something may be done, an opponent that is chosen without a target, an
+    // amount of mana that is chosen while an ability resolves, bolster and time travel.
+    internal sealed partial class OracleParser
+    {
+        // ---------------------------------------------------------------- Only then
+
+        private static readonly Regex OnlyThen = new Regex(@" Activate only during (?<when>[^.]+)\.", Options);
+        private static readonly Regex CastOnly = new Regex(@"^Cast ~ only (?:during )?(?<when>[^.]+)\.$", Options);
+
+        private static Condition SorceryTime => new Condition("it is a time to cast a sorcery", c => ActionRules.IsSorceryTime(c.State, c.Controller));
+
+        /// <summary>What follows "only during", with an optional "and only if ...". Null if it is not understood.</summary>
+        private Condition ParseTiming(string text)
+        {
+            var more = Regex.Match(text, "^(?<when>.+?) and only if (?<if>.+)$", Options);
+            if (more.Success)
+            {
+                var time = ParseTiming(more.Groups["when"].Value);
+                var condition = time == null ? null : ParseCondition(more.Groups["if"].Value);
+                return condition == null ? null : And(time, condition);
+            }
+            Condition When(Func<GameState, bool, bool> isThen) => new Condition((text.StartsWith("before", StringComparison.OrdinalIgnoreCase) ? "it is " : "it is during ") + text, c => isThen(c.State, c.State.ActivePlayerId == c.ControllerId));
+            switch (text.ToLowerInvariant())
+            {
+                case "your turn": return When((s, isYours) => isYours);
+                case "an opponent's turn": return When((s, isYours) => !isYours);
+                case "your upkeep": return When((s, isYours) => isYours && s.Step == TurnStep.Upkeep);
+                case "your end step": return When((s, isYours) => isYours && s.Step == TurnStep.EndStep);
+                case "combat": return When((s, isYours) => s.Step.IsCombat());
+                case "combat on your turn": return When((s, isYours) => isYours && s.Step.IsCombat());
+                case "combat on an opponent's turn": return When((s, isYours) => !isYours && s.Step.IsCombat());
+                case "the declare blockers step on an opponent's turn": return When((s, isYours) => !isYours && s.Step == TurnStep.DeclareBlockers);
+                case "the end of combat step": return When((s, isYours) => s.Step == TurnStep.EndOfCombat);
+                case "your turn, before attackers are declared": return When((s, isYours) => isYours && s.Step < TurnStep.DeclareAttackers);
+                case "before attackers are declared": return When((s, isYours) => s.Step < TurnStep.DeclareAttackers);
+                case "before the combat damage step": return When((s, isYours) => s.Step < TurnStep.FirstStrikeDamage);
+                case "before combat or during combat before blockers are declared": return When((s, isYours) => s.Step < TurnStep.DeclareBlockers);
+                default: return null;
+            }
+        }
+
+        private bool TryCastOnly(string line)
+        {
+            var match = CastOnly.Match(line);
+            var when = match.Success ? ParseTiming(match.Groups["when"].Value) : null;
+            if (when == null) return false;
+            _behavior.CastOnlyIf = And(_behavior.CastOnlyIf, when);
+            return true;
+        }
+
+        // ---------------------------------------------------------------- After mana
+
+        private static readonly Regex CounterAfterMana = new Regex(@"^Put an? (?<type>[a-z]+) counter on (?:~|it)\.$", Options);
+        private static readonly Regex OtherAfterMana = new Regex(@"^(?:Draw a card|Each player loses \d+ life)\.$", Options);
+
+        /// <summary>What a mana ability does besides making mana. Only things for which nobody has to be asked.</summary>
+        private Effect ParseAfterMana(string sentence)
+        {
+            if (!CounterAfterMana.IsMatch(sentence) && !OtherAfterMana.IsMatch(sentence)) return null;
+            _scope.It = CardSet.Source;
+            return ParseSentence(sentence);
+        }
+
+        // ---------------------------------------------------------------- X of the spell, and X that is paid
+
+        private static readonly Regex SpellWithX = new Regex(@"^Whenever you cast [^,.]*\bspell with \{X\} in its mana cost\b", Options);
+
+        /// <summary>For "whenever you cast a spell with {X} in its mana cost": the X that was chosen for that spell.</summary>
+        private static Amount XOfTheSpell => new Amount("X of that spell", c => c.Trigger?.Item?.X ?? 0);
+
+        /// <summary>What follows "when you do": an ability of its own, which chooses its targets then.</summary>
+        private WhenYouDo ParseWhenYouDo(string text)
+        {
+            var outer = _scope;
+            _scope = outer.Copy();
+            _scope.Targets.Clear();
+            // Targets of the first part cannot be mentioned by number any more.
+            if (outer.Targets.Count > 0) _scope.Mention(null);
+            var then = ParseEffect(text);
+            var targets = _scope.Targets.ToArray();
+            // An X that the second part explains itself is no question for the first one.
+            var usesX = _scope.UsesX && _scope.X == outer.X;
+            _scope = outer;
+            _scope.UsesX |= usesX;
+            return then == null ? null : new WhenYouDo("When you do, " + text, new Mode(text, then, targets));
+        }
+
+        private static readonly Rule[] SmallPassages =
+        {
+            new Rule(@"You may pay (?<cost>\{X\}(?:\{[WUBRGC\d]\})*)\. (?<how>If|When) you do, (?<then>.+)", (p, m) =>
+            {
+                var before = (p._scope.X, p._scope.UsesX);
+                p._scope.X = Amount.X;
+                var isWhen = m.Groups["how"].Value.Equals("When", StringComparison.OrdinalIgnoreCase);
+                var then = isWhen ? p.ParseWhenYouDo(m.Groups["then"].Value) : p.ParseEffect(m.Groups["then"].Value);
+                var usesX = p._scope.UsesX;
+                (p._scope.X, p._scope.UsesX) = before;
+                return then == null || !usesX ? null : new PayAnyX(m.Groups["cost"].Value, then);
+            }),
+            new Rule(@"Scry X, where X is (?<x>[^.,]+), then (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
+            {
+                var scry = p.ParseSentence($"scry X, where X is {m.Groups["x"].Value}");
+                var then = scry == null ? null : p.ParseSentence(m.Groups["then"].Value);
+                return then == null ? null : p.Then(m, new Sequence(scry, then));
+            }),
+            new Rule(@"Choose an opponent(?<random> at random)?(?: who (?<who>[^.]+))?\. (?<then>.+)", (p, m) =>
+            {
+                var before = p._scope.ThatPlayer;
+                p._scope.ThatPlayer = ChooseOpponent.Chosen;
+                var who = m.Groups["who"].Success ? p.ParsePlayersWho("each opponent who " + m.Groups["who"].Value) : PlayerSet.Opponents;
+                var then = who == null ? null : p.ParseEffect(m.Groups["then"].Value);
+                p._scope.ThatPlayer = before;
+                return then == null ? null : new Sequence(new ChooseOpponent(who, m.Groups["random"].Success), then);
+            }),
+            new Rule(@"If (?:that|the) (?:player|opponent) has more cards in hand than you, draw cards equal to the difference\.", (p, m) =>
+            {
+                var who = p.ParsePlayers("that player");
+                return who == null ? null : new DrawCards(PlayerSet.You, new Amount("the difference", c => Math.Max(0, who.Find(c).Sum(o => o.Hand.Count) - c.Controller.Hand.Count)));
+            }),
+            new Rule(@"Choose one of them\. (?<then>.+)", (p, m) =>
+            {
+                if (p._scope.It?.Text != CardSet.Selected.Text) return null;
+                p._scope.Mention(CardSet.Selected);
+                var then = p.ParseEffect(m.Groups["then"].Value);
+                return then == null ? null : new Sequence(new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Exile, 1) { IsFromSelected = true }, then);
+            })
+        };
+
+        // ---------------------------------------------------------------- Keyword actions
+
+        private static readonly Regex Bolster = new Regex(@"^bolster (?<n>X|\d+)$", Options);
+        private static readonly Regex TimeTravels = new Regex(@"^time travel(?<more>, then time travel| twice| three times)?$", Options);
+
+        private Effect ParseSmallClause(string text)
+        {
+            var match = Bolster.Match(text);
+            if (match.Success)
+            {
+                var count = ParseNumber(match.Groups["n"].Value);
+                _scope.Mention(CardSet.Selected);
+                return count == null ? null : new Sequence(new ChooseWeakest(), new AddCounters(CardSet.Selected, CounterType.PlusOnePlusOne, count));
+            }
+            match = TimeTravels.Match(text);
+            if (match.Success)
+            {
+                var times = !match.Groups["more"].Success ? 1 : match.Groups["more"].Value.Contains("three") ? 3 : 2;
+                return new Sequence(Enumerable.Range(0, times).Select(_ => (Effect)new TimeTravel()).ToArray());
+            }
+            return null;
+        }
+    }
+}

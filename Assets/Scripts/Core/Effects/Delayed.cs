@@ -28,6 +28,8 @@ namespace Commander.Core.Effects
             LastAmount = context.LastAmount;
             DieResults = context.DieResults;
             ChosenType = context.ChosenType;
+            ChosenPlayerId = context.ChosenPlayerId;
+            Paid = context.Paid.ToList();
         }
 
         private List<int> Selected { get; }
@@ -35,6 +37,8 @@ namespace Commander.Core.Effects
         private int LastAmount { get; }
         private IReadOnlyList<int> DieResults { get; }
         private string ChosenType { get; }
+        private int? ChosenPlayerId { get; }
+        private List<(Cards.CostKind Kind, CardSnapshot Card)> Paid { get; }
         internal int X { get; }
 
         /// <summary>For triggers on events with a card, such as "when that creature dies", the new event counts and not the old one.</summary>
@@ -53,6 +57,8 @@ namespace Commander.Core.Effects
             now.LastAmount = LastAmount;
             now.DieResults = DieResults;
             now.ChosenType = ChosenType;
+            now.ChosenPlayerId = ChosenPlayerId;
+            now.Pay(Paid);
             if (KeepsNewEvent) return;
             now.Trigger = _then.Trigger;
             now.IsTriggerCardStillThere = _wasTriggerCardThere && _then.Trigger?.Card != null && IsSame(now, _then.Trigger.Card.InstanceId);

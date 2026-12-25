@@ -192,6 +192,9 @@ namespace Commander.Core.Cards
         /// <summary>For "as an additional cost, ... or ...": every way to cast it is in <see cref="CastingOptions"/>.</summary>
         public bool NeedsOption { get; internal set; }
 
+        /// <summary>For "Cast this spell only during combat". Null means whenever its type allows it.</summary>
+        internal Condition CastOnlyIf { get; set; }
+
         /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
         public Amount CostsLess { get; internal set; }
 

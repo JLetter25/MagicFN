@@ -39,7 +39,7 @@ namespace Commander.Core.Engine
             foreach (var (card, to) in moves)
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
-                var snapshot = card.LastKnown = new CardSnapshot(card);
+                var snapshot = card.LastKnown = new CardSnapshot(card) { Attachments = card.FindAttachments().ToList() };
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);
@@ -122,6 +122,7 @@ namespace Commander.Core.Engine
             if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
             else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
             if (snapshot != null) Trigger(new TriggerEvent(TriggerType.LeavesGraveyard) { Card = card, Snapshot = snapshot, PlayerId = card.OwnerId, Moment = moment });
+            if (destination == ZoneType.Exile && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoExile) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? _resolving, CameFrom = from });
             if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
         }
 

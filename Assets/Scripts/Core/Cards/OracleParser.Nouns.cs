@@ -262,7 +262,7 @@ namespace Commander.Core.Cards
             var notColors = new List<ManaType>();
             var hasNoun = false;
 
-            foreach (var word in text.Replace("Time Lord", "Time-Lord").Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var word in Regex.Replace(text.Replace("Time Lord", "Time-Lord"), "\\b(enchanted|equipped) or (?:enchanted|equipped)\\b", "enchanted-or-equipped", Options).Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 lastWord = word.ToLowerInvariant();
                 switch (lastWord)
@@ -307,6 +307,7 @@ namespace Commander.Core.Cards
                     case "historic":
                         conditions.Add((card, _) => new[] { "Legendary", "Artifact", "Saga" }.Any(card.Effective.HasType));
                         continue;
+                    case "enchanted-or-equipped": conditions.Add((card, _) => card.FindAttachments().Any()); continue;
                     case "modified":
                     case "enchanted":
                     case "equipped":

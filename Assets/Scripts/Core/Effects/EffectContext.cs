@@ -62,6 +62,9 @@ namespace Commander.Core.Effects
         /// <summary>For ninjutsu: whom it was attacking, or None.</summary>
         internal GameTarget Attacks { get; }
         internal IReadOnlyList<string> Keywords { get; }
+
+        /// <summary>For a permanent that left the battlefield: the Auras and Equipment on it then, and who controlled them.</summary>
+        internal IReadOnlyList<(string Type, int ControllerId)> Attachments { get; set; } = Array.Empty<(string, int)>();
         public IReadOnlyDictionary<string, int> Counters { get; }
     }
 
@@ -169,6 +172,9 @@ namespace Commander.Core.Effects
 
         /// <summary>The value chosen for {X}.</summary>
         public int X => Item?.X ?? AnnouncedX;
+
+        /// <summary>For "choose an opponent": who that is.</summary>
+        internal int? ChosenPlayerId { get; set; }
 
         /// <summary>X while the spell or ability is still being cast or used.</summary>
         internal int AnnouncedX { get; set; }

@@ -25,9 +25,10 @@ namespace Commander.Core.Cards
                 var condition = p.ParseCondition(m.Groups["if"].Value);
                 if (condition == null) return null;
                 var (less, more) = (int.Parse(m.Groups["n"].Value), int.Parse(m.Groups["m"].Value));
+                var usesX = p._scope.UsesX;
                 p._scope.X = new Amount($"{less} or {more}", c => condition.IsMet(c) ? more : less);
                 var harm = p.ParseSentence($"{m.Groups["who"].Value} deals X damage to {m.Groups["to"].Value}");
-                p._scope.X = null;
+                (p._scope.X, p._scope.UsesX) = (null, usesX);
                 return harm == null ? null : p.Then(m, harm);
             }),
             new Rule(@"(?<first>Counter target [^.]+)\. If that spell is countered this way, put it (?<to>into its owner's hand|on top of its owner's library) instead of into that player's graveyard\.(?<rest>.*)", (p, m) =>

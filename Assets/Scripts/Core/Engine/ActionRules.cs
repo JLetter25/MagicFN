@@ -427,6 +427,7 @@ namespace Commander.Core.Engine
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
             var context = new EffectContext(state, card, player.PlayerId);
             if (option.Condition?.IsMet(context) == false) return $"{card.Name} can only be tapped for that with {option.Condition.Text}.";
+            if (option.OnceFor != null && card.WasUsedThisTurn(option.OnceFor)) return $"{card.Name} can only be used for that once each turn.";
             if (option.CountOf?.Evaluate(context) <= 0) return $"{card.Name} would not produce any mana.";
             return option.Cost == null || ignoresMana || option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out _)
                 ? null
@@ -494,6 +495,8 @@ namespace Commander.Core.Engine
         public static string FindCastingBan(GameState state, PlayerState player, CardInstance card, int faceIndex)
         {
             if (IsFrozen(state)) return SplitSecondError;
+            var face = card.GetFace(faceIndex);
+            if (face.Behavior.CastOnlyIf?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"{face.Name} can be cast only if {face.Behavior.CastOnlyIf.Text}.";
             foreach (var rule in state.FindRules(RuleType.CannotCast, player))
             {
                 var change = rule.Ability.Rule;

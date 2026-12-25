@@ -20,8 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **879 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 7,496 are Full now (6,617 before), and of the first 3,500 it is 2,992 (2,839 before).
+- **965 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 7,582 are Full now (6,617 before), and of the first 3,500 it is 3,003 (2,839 before).
 - **New mechanics:** Rooms, preparation cards, day and night, Mounts and saddle, monstrosity, exploit, devour, ravenous, madness,
   dredge, multikicker, squad, replicate, casualty, entwine, demonstrate, emerge, disturb, aftermath, mayhem, harmonize, sunburst,
   read ahead, bargain, sneak, radiation, Curses, flipping coins and rolling dice.
@@ -42,6 +42,13 @@ Changes are first listed under Unreleased. To make a version:
 - **Some creatures can block several attackers at once**, as with Brave the Sands, High Ground, Palace Guard or Valor Made Real.
   Click the creature again to give it another attacker, or first the attackers and then the creature. You divide its damage. For
   online games everybody needs this version.
+- **Cards react to more things:** a spell that you counter, a creature that connives, cards that go into exile, and enchanted or equipped
+  creatures.
+- **Sentences that several cards share:** "it deals 4 damage instead" (Burst Lightning), an X that is paid while an ability happens, the X of
+  the spell that you cast (Zaxara), "cast this spell only during combat", mana abilities that also do something else, and choosing an
+  opponent without a target.
+- **Paradigm, bolster and time travel** work.
+- A creature that was sacrificed for "when you do" still counts with its power and toughness.
 - The label of a player shows the numbers of commander damage before the names, so that they are never cut off, also with several
   commanders and poison. Small attackers only say whom they attack.
 

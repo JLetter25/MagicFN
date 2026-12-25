@@ -20,6 +20,14 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Playing with friends, made clearer:** when somebody loses the connection, everybody reads why the game stands still. If you
+  cannot get back to the host for a while, the table says what you can do. The host is told when the code has changed, and when
+  somebody comes too late for a running game. Quitting or removing a friend in a running online game takes a second try.
+- **Back to Menu** is on the main button once a game is over.
+- **More to see:** energy, experience and other counters of players, the monarch, the city's blessing, speed and the Ring are listed
+  with the player, and suspended cards show their time counters.
+- Fixed: you could not see or cast your own foretold cards. Everybody else still only sees a face-down card.
+- An online game keeps real time while the window is hidden or drawn slowly.
 - **Fewer pauses.** The game asks you to respond only when an answer makes sense: when you can counter something, when it is
   about your own cards or about everybody, after the blocks when you are attacked, and at the end of the turn before yours. In
   24 test games that was a third of the pauses. You now get 6 seconds instead of 3.

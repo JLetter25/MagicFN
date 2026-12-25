@@ -253,6 +253,19 @@ namespace Commander.Table3D
         }
         private bool _isAway;
 
+        /// <summary>True while this person has no connection, so that the others read why the game stands still.</summary>
+        internal bool IsLost
+        {
+            get => _isLost;
+            set
+            {
+                if (_isLost == value) return;
+                _isLost = value;
+                foreach (var game in _table) game.TimeChanges++;
+            }
+        }
+        private bool _isLost;
+
         private bool IsYourTurnToDecide => State.Decision != DecisionType.None && State.DecisionPlayerId == _seat;
 
         public override TurnPart? Part
@@ -476,6 +489,7 @@ namespace Commander.Table3D
                 if (IsOver) return "You are out of the game.";
                 if (WaitedFor is string name)
                 {
+                    if (_table.Any(t => t._seat == State.DecisionPlayerId && t._isLost)) return $"{name} has lost the connection. The game waits a minute for them. Then a bot plays on until they are back.";
                     if (State.Step == TurnStep.Setup) return $"{name} looks at an opening hand.";
                     // Whoever is about to be named already is not named twice.
                     var moment = DescribeMoment();
@@ -509,8 +523,8 @@ namespace Commander.Table3D
             return $" It has {(lands == 1 ? "1 land" : lands + " lands")}. {advice}";
         }
 
-        /// <summary>The name of another person that the game waits for, or null. Bots answer at once.</summary>
-        private string WaitedFor => _table.Any(t => t != this && t._seat == State.DecisionPlayerId) ? NameOf(State.DecisionPlayerId) : null;
+        /// <summary>The name of another person that the game waits for, or null. Bots answer at once, also for somebody who is away.</summary>
+        private string WaitedFor => _table.Any(t => t != this && !t._isAway && t._seat == State.DecisionPlayerId) ? NameOf(State.DecisionPlayerId) : null;
 
         private string DescribeMoment()
         {

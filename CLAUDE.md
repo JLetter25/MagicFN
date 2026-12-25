@@ -127,7 +127,7 @@ cards that need something of their own.
 | Changeling, and "choose a creature type" | Done |
 | Vehicles and crew, hideaway, Classes | Done |
 | Regeneration, phasing out, goad, emblems, extra phases, attack costs | Done |
-| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table does not show them in a place of their own yet. |
+| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table lists them in the player's details, without a place of their own. |
 | Suspend, foretell, plot, miracle, impending, ninjutsu, encore, gift, spree, tiered, escalate | Done. Gift only on instants and sorceries. |
 | Station, explore, divided damage, Roles, reconfigure, earthbend, airbend, firebending | Done |
 | Choosing a color as a card enters | Done. Choosing a card name is missing. |
@@ -232,7 +232,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
-  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring have no place of their own.
+  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
 - **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as

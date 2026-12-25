@@ -174,7 +174,7 @@ namespace Commander.Table3D
                 var text = item.Describe();
                 var result = new TableEvent(kind, item.ControllerId) { Text = text.StartsWith(item.Name + ": ", StringComparison.Ordinal) ? text.Substring(item.Name.Length + 2) : "" };
                 // An ability from a hand has been shown to everybody by using it, but from a library it may not have been.
-                result.Card = state.TryGetCard(item.SourceCardId, out var card) && card.Zone != ZoneType.Library ? Show(item.SourceCardId) : null;
+                result.Card = state.TryGetCard(item.SourceCardId, out var card) && card.Zone != ZoneType.Library && card.IsKnownTo(_viewerId) ? Show(item.SourceCardId) : null;
                 return Aim(result, item.Targets);
             }
         }
@@ -188,7 +188,7 @@ namespace Commander.Table3D
             bool IsOpen(ZoneType zone) => zone != ZoneType.Hand && zone != ZoneType.Library && zone != ZoneType.Exile;
             if (IsOpen(moved.From) || IsOpen(moved.To)) return true;
             var card = state.GetCard(moved.CardId);
-            if (moved.To == ZoneType.Exile) return card.Zone == ZoneType.Exile && !card.IsHidden;
+            if (moved.To == ZoneType.Exile) return card.Zone == ZoneType.Exile && card.IsKnownTo(_viewerId);
             return moved.OwnerId == _viewerId && (moved.From == ZoneType.Hand || moved.To == ZoneType.Hand);
         }
     }

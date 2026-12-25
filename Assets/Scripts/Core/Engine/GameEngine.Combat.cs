@@ -112,7 +112,7 @@ namespace Commander.Core.Engine
         /// <returns>False when the player has to decide first.</returns>
         private bool AssignCombatDamage()
         {
-            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && a.BlockerIds.Count > 1))
+            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && (a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a))))
             {
                 var attacker = State.GetCard(attack.CardId);
                 if (ActionRules.GetCombatDamage(State, attacker) <= 0 || !DealsDamageNow(attacker)) continue;

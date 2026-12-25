@@ -153,7 +153,7 @@ namespace Commander.Core.Cards
             ForgetEvent();
             var second = ParseEvent(two);
             if (second == null) return null;
-            KeepSharedMeaning(meaning);
+            KeepSharedMeaning(meaning, AreAboutThemselves(first.Concat(second)));
             return first.Concat(second).ToList();
         }
 

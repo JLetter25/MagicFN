@@ -135,7 +135,7 @@ namespace Commander.Core.Cards
                 ForgetEvent();
                 var second = ParseEvent(right);
                 if (second == null) continue;
-                KeepSharedMeaning(one);
+                KeepSharedMeaning(one, AreAboutThemselves(first.Concat(second)));
                 return first.Concat(second).ToList();
             }
             return null;
@@ -145,10 +145,14 @@ namespace Commander.Core.Cards
         private static readonly CardSet SelfInTrigger = new CardSet("this",
             c => (c.Trigger?.Card == c.Source ? CardSet.TriggerCard : CardSet.Source).Find(c), c => new[] { c.Source });
 
+        /// <summary>Whether what happens happens to the card itself or to what it is attached to.</summary>
+        private static bool AreAboutThemselves(IEnumerable<TriggerCondition> events) => events.All(w => w.Subject == TriggerSubject.Source || w.Subject == TriggerSubject.Attached);
+
         /// <summary>Words such as "it" and "that player" can only be used when they mean the same after both events.</summary>
-        private void KeepSharedMeaning(Scope other)
+        private void KeepSharedMeaning(Scope other, bool areBothAboutCards = false)
         {
-            if (other.It?.Text != _scope.It?.Text) _scope.It = _scope.That = null;
+            // "Whenever ~ or equipped creature attacks, ... its power" is about the one that did it.
+            if (other.It?.Text != _scope.It?.Text) _scope.It = _scope.That = areBothAboutCards ? CardSet.TriggerCard : null;
             if (other.ThatPlayer?.Text != _scope.ThatPlayer?.Text) _scope.ThatPlayer = null;
             if (other.ThatMuch != _scope.ThatMuch) _scope.ThatMuch = null;
             if (other.This.Text != _scope.This.Text) _scope.This = SelfInTrigger;

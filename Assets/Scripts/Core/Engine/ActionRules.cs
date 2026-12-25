@@ -256,6 +256,10 @@ namespace Commander.Core.Engine
         public static int GetCombatDamage(GameState state, CardInstance creature) =>
             creature.HasKeyword(Keyword.DamageByToughness) || state.FindRules(RuleType.DamageByToughness).Any(r => r.Fits(r.Ability.Rule.Cards, creature)) ? creature.Toughness : creature.Power;
 
+        /// <summary>Whether the attacking player may have a blocked creature assign its combat damage as though it weren't blocked. (510.1c)</summary>
+        internal static bool DamagesAsUnblocked(GameState state, AttackingCreature attack) => attack.IsBlocked && CanDamageTarget(state, attack) &&
+            state.FindRules(RuleType.DamageAsUnblocked).Any(r => r.Fits(r.Ability.Rule.Cards, state.GetCard(attack.CardId)));
+
         private static string GetBlockError(GameState state, DeclareBlockers action)
         {
             if (GetBlockProblem(state, action) is string problem) return problem;
@@ -375,6 +379,8 @@ namespace Commander.Core.Engine
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
             var beyond = action.Parts.Where(p => !blockers.Contains(p.Target) && p.Amount > 0).ToList();
             if (beyond.Count == 0) return null;
+            // As though it weren't blocked: then everything goes to what it attacks.
+            if (beyond.All(p => p.Target == attack.Target) && action.Parts.Where(p => blockers.Contains(p.Target)).All(p => p.Amount == 0) && DamagesAsUnblocked(state, attack)) return null;
             if (!attacker.HasKeyword(Keyword.Trample) || beyond.Any(p => p.Target != attack.Target) || !CanDamageTarget(state, attack)) return "Damage can only go to creatures that block this attacker.";
             return blockers.All(b => action.Parts.Where(p => p.Target == b).Sum(p => p.Amount) >= GetLethalDamage(attacker, state.GetCard(b.CardId.Value)))
                 ? null
@@ -707,11 +713,13 @@ namespace Commander.Core.Engine
 
         private static string GetActivateError(GameState state, PlayerState player, ActivateAbility action)
         {
-            if (!state.TryGetCard(action.CardId, out var card) || card.ControllerId != player.PlayerId) return "You do not control that card.";
+            if (!state.TryGetCard(action.CardId, out var card) || (card.ControllerId != player.PlayerId && card.Zone != ZoneType.Battlefield)) return "You do not control that card.";
             var abilities = card.Effective.Activated;
             if (action.AbilityIndex < 0 || action.AbilityIndex >= abilities.Count) return $"{card.Name} has no such ability.";
 
             var ability = abilities[action.AbilityIndex];
+            if (card.ControllerId != player.PlayerId && !ability.IsForOthers) return "You do not control that card.";
+            if (card.ControllerId == player.PlayerId && ability.IsOnlyForOthers) return $"Only opponents can use that ability of {card.Name}.";
             // Special actions are still possible with split second (702.61b).
             if (!ability.IsByRules && IsFrozen(state)) return SplitSecondError;
             if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
@@ -721,7 +729,7 @@ namespace Commander.Core.Engine
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
             if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty || !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
-            if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
+            if (card.IsExhausted(ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
 

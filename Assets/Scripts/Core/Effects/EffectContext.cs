@@ -122,6 +122,8 @@ namespace Commander.Core.Effects
         {
             var context = new EffectContext(state, source, source.ControllerId) { Trigger = happened, IsTriggerCardStillThere = true };
             if (happened.Snapshot != null) context._snapshots[happened.Snapshot.CardId] = happened.Snapshot;
+            // "When ~ enters, if X is 5 or more" means the X that was paid for it.
+            if (happened.Type == TriggerType.EntersBattlefield && happened.Card == source) context.AnnouncedX = source.SpellX;
             return context;
         }
 

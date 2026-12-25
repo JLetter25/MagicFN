@@ -190,6 +190,7 @@ namespace Commander.Table3D
             if (player.HasCitysBlessing) details.Add("City's blessing");
             if (player.HasEnduringStory) details.Add("Enduring story");
             details.AddRange(state.Battlefield.Where(c => c.AttachedToPlayerId == player.PlayerId).Select(c => $"Enchanted by {c.Name}"));
+            if (state.IsNight is bool isNight) details.Add(isNight ? "Night" : "Day");
             if (player.Speed > 0) details.Add($"Speed {player.Speed}");
             if (player.TimesTempted > 0) details.Add($"Tempted by the Ring {player.TimesTempted}");
             return string.Join(", ", details);

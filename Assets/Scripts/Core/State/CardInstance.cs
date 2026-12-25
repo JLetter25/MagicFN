@@ -165,6 +165,9 @@ namespace Commander.Core.State
         /// <summary>For a prepared creature: the copy of its spell, which its controller may cast. Null when it is not prepared.</summary>
         internal int? PreparedCopyId { get; set; }
 
+        /// <summary>Its controller may cast a copy of the spell on it.</summary>
+        public bool IsPrepared => PreparedCopyId != null;
+
         /// <summary>For Mounts: whether it was saddled this turn, and by which creatures.</summary>
         public bool IsSaddled { get; internal set; }
         internal List<int> SaddledBy { get; } = new List<int>();

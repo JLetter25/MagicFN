@@ -423,7 +423,9 @@ namespace Commander.Core.Effects
         {
             var player = context.Controller;
             var card = player.Library.FirstOrDefault();
+            context.Selected.Clear();
             if (card == null) yield break;
+            context.Selected.Add(card.InstanceId);
             var options = new List<ChoiceOption> { new ChoiceOption("Leave it on top") };
             if (_filter.Matches(card, context)) options.Insert(0, new ChoiceOption("Reveal it and put it into your hand", value: 1));
             // The player gets to see the card even if there is nothing to decide.

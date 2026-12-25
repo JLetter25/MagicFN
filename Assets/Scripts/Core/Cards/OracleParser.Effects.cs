@@ -94,7 +94,10 @@ namespace Commander.Core.Cards
             new Rule(@"Look at the top card of your library\. If it's an? (?<what>[^,.]+), you may reveal it and put it into your hand\.(?<rest>.*)", (p, m) =>
             {
                 var noun = p.ParseNoun(m.Groups["what"].Value);
-                return noun == null || !noun.IsCard || noun.HasZone ? null : p.Then(m, new TakeTopCard(noun.Filter));
+                if (noun == null || !noun.IsCard || noun.HasZone) return null;
+                // "If you don't put the card into your hand" is about the card that was looked at.
+                if (Regex.IsMatch(m.Groups["rest"].Value, "^ ?(?:If you don't|Otherwise)", Options)) p._scope.It = CardSet.Selected;
+                return p.Then(m, new TakeTopCard(noun.Filter));
             }),
             new Rule(@"Reveal cards from the top of your library until you reveal (?<count>an?|X) (?<what>[^,.]+)(?:, where X is (?<x>[^.]+))?\. Put (?:that card|those cards) (?<to>into your hand|onto the battlefield)" +
                 @"(?:(?:,| and|, then) shuffle the rest(?: of the revealed cards)? into your library|(?<bottom> and the rest on the bottom of your library in a random order))\.(?<rest>.*)", (p, m) =>

@@ -30,6 +30,9 @@ namespace Commander.Table3D
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
             AddCounters(notes, card);
+            if (card.IsPrepared) notes.Add("prepared");
+            if (card.IsSaddled) notes.Add("saddled");
+            if (card.IsMonstrous) notes.Add("monstrous");
             if (state.GetPlayer(card.ControllerId).RingBearer == card) notes.Add("carries the Ring");
             if (card.AttachedToPlayerId is int enchanted) notes.Add($"on {state.GetPlayer(enchanted).Name}");
             if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");

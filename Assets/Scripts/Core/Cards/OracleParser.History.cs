@@ -58,7 +58,13 @@ namespace Commander.Core.Cards
                 if (isYours) filter.Side = Side.You;
                 var type = match.Groups["what"].Value.StartsWith("entered", StringComparison.OrdinalIgnoreCase) ? TriggerType.EntersBattlefield
                     : match.Groups["what"].Value.StartsWith("left", StringComparison.OrdinalIgnoreCase) ? TriggerType.LeavesBattlefield : TriggerType.Dies;
-                return new Amount(text, c => c.State.History.Count(e => e.Type == type && filter.MatchesSnapshot(e.Snapshot, c)));
+                // "Destroy target creature. If another creature died this turn" does not mean the target.
+                var except = Regex.IsMatch(match.Groups["noun"].Value, "^another ", Options) ? _scope.That ?? _scope.It : null;
+                return new Amount(text, c =>
+                {
+                    var mentioned = except?.Recall(c);
+                    return c.State.History.Count(e => e.Type == type && filter.MatchesSnapshot(e.Snapshot, c) && mentioned?.Contains(e.Card) != true);
+                });
             }
             match = DoneByPlayer.Match(text);
             if (!match.Success) return null;

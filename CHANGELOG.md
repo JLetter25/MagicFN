@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-25
+
 - **139 more cards work fully.** Of the 10,500 most played cards 8,684 are Full now, of the first 3,500 it is 3,272, and of the first 2,000 it is 1,957.
 - **Companions.** A card that Archidekt marks as the companion of a deck waits next to the commander, if the deck keeps to what it asks for.
   You can pay {3} once to put it into your hand. If the deck does not fit, the menu says which cards are the reason, and you play without it.

@@ -52,7 +52,8 @@ Until then there are bots to test against. They only have to play simply, not we
 - **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
 - **The app must send nothing to Unity.** Its analytics are off in the settings, and `AppBuilder` turns off the diagnostics that
-  Unity 6.7 turns on by itself for a project that is linked to its cloud.
+  Unity 6.7 turns on by itself for a project that is linked to its cloud. That setting is kept in `Library` and not in git,
+  so do not make apps with Unity's own Build button.
 - **Fonts and the app icon are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
 - **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.

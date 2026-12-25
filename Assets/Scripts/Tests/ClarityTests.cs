@@ -172,6 +172,10 @@ namespace Commander.Tests
                 Assert.That(text, Does.Not.Contain("(#").And.Not.Contain("(s)").And.Not.Contain("player 0").And.Not.Contain("player 1"), "Players do not know such words.");
             }
             foreach (var action in yours.GetActions()) Assert.That(action.Text, Is.Not.Empty);
+            var question = yours.GetQuestion();
+            Assert.That(question == null, Is.EqualTo(yours.GetActions().Count == 0));
+            var shown = question?.Cards.Concat(question.Others).Select(a => a.Text) ?? new string[0];
+            Assert.That(yours.GetActions().Select(a => a.Text).Except(shown), Is.Empty, "Every answer can be given.");
             Assert.That(yours.GetActions().Count > 0 || yours.MainButton != null || yours.Picks != null, Is.True, $"There is nothing to answer with: {yours.Prompt}");
         }
 

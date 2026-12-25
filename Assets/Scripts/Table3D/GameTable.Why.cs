@@ -35,7 +35,7 @@ namespace Commander.Table3D
 
         private void ShowPromptReason()
         {
-            var text = _game.Explanation;
+            var text = IsAsking ? "" : _game.Explanation;
             _promptReason.text = text;
             _promptReason.style.display = text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }

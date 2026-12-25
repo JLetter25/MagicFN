@@ -527,9 +527,6 @@ namespace Commander.Core.Engine
             if (sacrificed.Count > 0) SacrificeCards(sacrificed);
         }
 
-        /// <summary>"Pay {2}" and "Pay 2 life", but "Sacrifice 1 creature".</summary>
-        private static string DescribePayment(string cost) => cost[0] == '{' || char.IsDigit(cost[0]) ? "Pay " + cost : Wording.Capitalize(cost);
-
         /// <summary>The player can tap permanents one by one, or pay right away and leave the tapping to the game.</summary>
         public IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome)
         {
@@ -543,7 +540,7 @@ namespace Commander.Core.Engine
                 if (!canPay && (payment.FindCostProblem() != null || !CouldPay(player, payment.Mana, manaAbilities))) yield break;
 
                 var options = new List<ChoiceOption>();
-                if (canPay) options.Add(new ChoiceOption(DescribePayment(cost.Text), value: -1));
+                if (canPay) options.Add(new ChoiceOption(Wording.DescribePayment(cost.Text), value: -1));
                 options.AddRange(manaAbilities.Select((m, i) => new ChoiceOption(TapForMana.Describe(m.Card, m.Option), m.Card.InstanceId, i + 1)));
                 options.Add(new ChoiceOption("Don't pay"));
                 var ask = new ChoiceRequest(ChoiceType.Payment, playerId, $"{source.Name}: {question}", options, source.InstanceId);

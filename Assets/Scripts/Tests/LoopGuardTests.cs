@@ -5,6 +5,7 @@ using Commander.Core.Effects;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
+using Commander.Table3D;
 using NUnit.Framework;
 
 namespace Commander.Tests
@@ -48,6 +49,36 @@ namespace Commander.Tests
             Assert.That(game.State.IsGameOver, Is.True);
             Assert.That(game.Events.OfType<GameEnded>().Single().WinnerId, Is.Null, "Nobody wins an endless loop.");
             Assert.That(game.Engine.SubmitAction(new PassPriority(0)).Error, Does.Contain("over"));
+        }
+
+        /// <summary>A program with a mistake in one card.</summary>
+        private sealed class BrokenResolver : IEffectResolver
+        {
+            private readonly CardEffectResolver _others = new CardEffectResolver();
+
+            public IEnumerable<ChoiceRequest> Resolve(StackItem item, IGameEffects game)
+            {
+                if (item.Name == "Broken") throw new InvalidOperationException("This card is broken.");
+                foreach (var request in _others.Resolve(item, game)) yield return request;
+            }
+        }
+
+        [Test]
+        public void AMistakeInOneCardDoesNotEndTheGame()
+        {
+            var broken = MockDecks.Card("Broken", "{G}", "Instant", "You gain 1 life.");
+            var test = new TestGame(2, new BrokenResolver(), options: new GameOptions { SkipsFaults = true }).Main();
+            var table = new TableGame(test.Engine);
+            var card = test.Resolve(0, broken, "G");
+            Assert.That((card.Zone, test.State.Stack.Count, test.State.Decision, test.Player(0).Life), Is.EqualTo((ZoneType.Graveyard, 0, DecisionType.Priority, 40)));
+            Assert.That(test.Events.OfType<FaultSkipped>().Single().Name, Is.EqualTo("Broken"));
+            Assert.That(table.TakeNotice(), Does.StartWith("Broken did not work"));
+            Assert.That(table.TakeNotice(), Is.Null);
+            Assert.That(table.LastFault, Is.TypeOf<InvalidOperationException>());
+
+            test.Resolve(0, Healing, "G");
+            Assert.That(test.Player(0).Life, Is.EqualTo(41), "The next card works again.");
+            Assert.Throws<InvalidOperationException>(() => new TestGame(2, new BrokenResolver()).Main().Resolve(0, broken, "G"), "Tests have to find such mistakes.");
         }
 
         [Test]

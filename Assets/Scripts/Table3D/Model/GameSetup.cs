@@ -186,7 +186,7 @@ namespace Commander.Table3D
             Enumerable.Range(0, PlayerCount).Select(GetPick).Where(p => p != null).SelectMany(p => p.Cards.Values).Concat(practiceCards.Values);
 
         /// <summary>What the engine needs to know about the next game, apart from who plays.</summary>
-        public GameOptions CreateOptions() => new GameOptions { Rules = Match.CreateRules(), TokenPictures = TokenPictures };
+        public GameOptions CreateOptions() => new GameOptions { Rules = Match.CreateRules(), TokenPictures = TokenPictures, SkipsFaults = true };
 
         /// <summary>One seat per player, with you in the first one.</summary>
         /// <param name="practiceCards">

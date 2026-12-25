@@ -294,10 +294,11 @@ namespace Commander.Table3D
         private void ShowCallout()
         {
             var stack = _shownView.StackItems;
-            // A question for you takes its place, and says itself what it is about.
-            var isShown = !IsAsking && ShowWaiting(stack.Count > 0);
+            // A question for you comes first.
+            var isAsked = ShowQuestionInCallout();
+            var isShown = isAsked || (!IsAsking && ShowWaiting(stack.Count > 0));
             _callout.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!isShown || stack.Count == 0) return;
+            if (!isShown || isAsked || stack.Count == 0) return;
             var top = stack[stack.Count - 1];
             ShowPicture(_calloutPicture, top.PlayerId);
             var verb = top.IsSpell ? "cast" : "use";
@@ -507,8 +508,9 @@ namespace Commander.Table3D
 
         private void ShowPanel()
         {
-            // A name such as "Bot 2" stays on one line.
-            _prompt.text = _shownView.Seats.Aggregate(_game.Prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
+            // A question in the middle is not repeated, so that the story keeps its room. A name such as "Bot 2" stays on one line.
+            var prompt = IsAsking ? "Answer the question in the middle of the table." : _game.Prompt;
+            _prompt.text = _shownView.Seats.Aggregate(prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
             ShowPromptReason();
             ShowButton(_mainButton, MainButtonText);
             WatchMainButton();
@@ -539,14 +541,13 @@ namespace Commander.Table3D
         private List<Choice> FindChoices()
         {
             var choices = new List<Choice>();
+            // What is in the box is not said twice.
+            if (IsAsking || (_selected != null && IsPile(_selected))) return choices;
             var actions = _game.GetActions();
             if (_selected != null)
             {
                 actions = _game.GetActions(_selected).Concat(_game.GetManaActions(_selected)).ToList();
-                var isPile = IsPile(_selected);
-                if (isPile) choices.Add(new Choice { Text = $"{_selected.Zone}, top first. Point at a name to see the card." });
-                else choices.Add(new Choice { Text = actions.Count == 0 ? $"{_selected.Name} has nothing to do right now." : _selected.Name });
-                if (isPile) choices.AddRange(_game.GetCards(_selected).Select(c => new Choice { Text = c.Name, Card = c }));
+                choices.Add(new Choice { Text = actions.Count == 0 ? $"{_selected.Name} has nothing to do right now." : _selected.Name });
             }
             // Answers that read the same share a button.
             choices.AddRange(actions.GroupBy(a => a.Text).Select(g => new Choice

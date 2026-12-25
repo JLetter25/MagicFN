@@ -24,6 +24,8 @@ Bots take the free places, and are there to test against. They only have to play
   nothing. Never let a card count as Full when a line of it does not work.
 - **Reusable mechanics** instead of one-off code per card. `CardRegistry` is for cards written down by hand.
 - **Loop guards stay on.** An endless loop once froze the Unity editor. `LoopGuard` ends a runaway game as a draw.
+- **A mistake in one card does not end a game of people.** With `GameOptions.SkipsFaults` the engine leaves out what threw an
+  exception and goes on. Tests leave it off, so that they find such mistakes. The app's log has the exception.
 - **Sideboards are left out by default**, with a warning and an "Include sideboard" checkbox. Tokens are recognised by
   card type or Archidekt's own flag, not by category name, because people file real cards under "Tokens".
 - **Doubtful commanders and pairings are warnings, not errors.**
@@ -49,6 +51,8 @@ Bots take the free places, and are there to test against. They only have to play
   (`TableCard.Reasons`, from `CardReasons`, which asks `LayerSystem` and so cannot differ from the game). What others decide is
   told by its kind only, because the question may name a hidden card. `ClarityTests` checks all of this in whole games. A new
   `ChoiceType` or `StateBasedAction` needs its words there.
+- **Every question is asked in one place.** `Table.GetQuestion` sorts it: answers and pictures of cards in the middle of the table, and
+  what is clicked on the table beside your creatures. Each answer has to be possible there; `ClarityTests` checks that.
 - **Attacks and blocks work both ways around:** creatures first and then whom, or first whom and then creatures. Any permanent
   of an opponent stands for that player. Nothing is sent before you confirm it, and arrows show it. See `CombatPicks`.
 - **Animations explain the game and never decide it.** `TableMotion` compares two layouts and gets what happened between them as
@@ -179,7 +183,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   online table were checked there with scripted input, not by hand.
 - Version 0.5.0 has pull requests 18 (the richer look), 20 (248 more cards) and 21. Pull request 20 compiled in Unity and all 1,668 tests passed
   there. Its `Protocol.Version` is 3, so it cannot join a game of 0.4.0, which has 2.
-- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
+- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, and `Does.Not.Contain` for anything but text do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 
@@ -218,7 +222,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows a question for you in the middle of the table, with the hidden card that it is about. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |

@@ -72,7 +72,7 @@ namespace Commander.Table3D
                 var group = events.Skip(i).TakeWhile(e => e == first || e.Kind != TableEventKind.TurnBegins).Where(e => !told.Contains(e) && IsAlike(first, e)).ToList();
                 told.UnionWith(group);
                 if (first.Kind == TableEventKind.TurnBegins) BeginTurn(first);
-                else if (Tell(group) is string text) AddLine(new StoryLine(first.PlayerId, text, group.Select(e => e.Card).FirstOrDefault(c => c != null)));
+                else if (Tell(group) is string text && text.Length > 0) AddLine(new StoryLine(first.PlayerId, Wording.Capitalize(text), group.Select(e => e.Card).FirstOrDefault(c => c != null)));
             }
         }
 
@@ -119,7 +119,7 @@ namespace Commander.Table3D
             var names = Join(group.Select(e => e.Card?.Name));
             var total = group.Sum(e => e.Amount);
             var aim = one.TargetPlayerId is int player ? Whom(player) : one.TargetCard?.Name;
-            var at = aim == null ? "" : $" on {aim}";
+            var at = aim == null || one.TargetPlayerId == one.PlayerId ? "" : $" on {aim}";
             switch (one.Kind)
             {
                 case TableEventKind.SpellCast: return $"{Who(one.PlayerId, "cast")} {names}{at}";
@@ -131,9 +131,9 @@ namespace Commander.Table3D
                 case TableEventKind.TokenMade: return $"{Who(one.PlayerId, "make")} {(group.Count == 1 ? Wording.AddArticle(one.Card?.Name ?? "") : $"{group.Count} {one.Card?.Name}")} {(group.Count == 1 ? "token" : "tokens")}";
                 case TableEventKind.Attack: return $"{Who(one.PlayerId, "attack")} {aim} with {names}";
                 case TableEventKind.Block: return $"{names} {(group.Count == 1 ? "blocks" : "block")} {aim}";
-                // The spell or ability has been told already, and wounds of creatures matter only when they die.
+                // Wounds of creatures matter only when they die.
                 case TableEventKind.Damage: 
-                    if (one.TargetPlayerId == null) return null;
+                    if (!IsWorthTelling(one)) return null;
                     // A creature with double strike does it twice.
                     var sources = group.GroupBy(e => IdOf(e.Card)).Select(g => g.First().Card?.Name).ToList();
                     return $"{Join(sources)} {(sources.Count == 1 ? "deals" : "deal")} {total} damage to {aim}";
@@ -150,6 +150,8 @@ namespace Commander.Table3D
                 default: return null;
             }
         }
+
+        private static bool IsWorthTelling(TableEvent damage) => damage.TargetPlayerId != null || HasType(damage.TargetCard, "Planeswalker") || HasType(damage.TargetCard, "Battle");
 
         private string TellMove(IReadOnlyList<TableEvent> group, string names)
         {

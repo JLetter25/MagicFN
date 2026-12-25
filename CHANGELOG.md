@@ -37,6 +37,11 @@ Changes are first listed under Unreleased. To make a version:
 - Permanents that would lose their abilities at once, such as a Temple under Blood Moon, enter without them.
 - "If a card would be put into a graveyard" (Leyline of the Void) no longer exiles tokens, and Vorinclex counts who controls the
   permanent that enters, not whose turn it is.
+- **Cards that were called Full but did something else than their text now do what it says:** Auras that come back when their
+  creature dies (Angelic Destiny), Gleeful Arsonist, counters that count a number the counters themselves change (Ouroboroid),
+  tokens whose number or size is a spell's mana value (Shark Typhoon, Endrek Sahr, Spell Swindle), and Harsh Mentor.
+- Damage that you divide no longer takes more targets than there is damage (Fury, Fire Covenant).
+- Questions say the right thing: a search that puts a card into your graveyard no longer says "on top of your library".
 - **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
   turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
   combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.

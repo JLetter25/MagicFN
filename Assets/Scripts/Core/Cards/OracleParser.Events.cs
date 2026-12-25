@@ -41,7 +41,7 @@ namespace Commander.Core.Cards
         private static readonly Regex CreatesTokens = new Regex("^you create (?<n>one or more|an?) (?<what>.*tokens?)$", Options);
         private static readonly Regex Transforms = new Regex("^(?<who>.+?) transforms(?<into> into ~)?$", Options);
         private static readonly Regex BlocksCreature = new Regex("^(?<who>.+?) (?<how>becomes blocked by|blocks) (?<whom>an? .+)$", Options);
-        private static readonly Regex HoldsState = new Regex(@"^(?:~ has|there are) .+ counters on (?:it|~)$|^you control (?:no|[a-z]+ or more) .+$", Options);
+        private static readonly Regex HoldsState = new Regex(@"^(?:~ has|there are) .+ counters on (?:it|~)$|^you control (?:no|[a-z]+ or more) .+$|^you have (?:no cards in hand|[a-z0-9]+ or (?:more|less) life)$", Options);
 #pragma warning restore UAL0010, UAL0013
 
         private List<TriggerCondition> ParseEventFamily(string text)

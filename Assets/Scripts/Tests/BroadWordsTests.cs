@@ -134,6 +134,7 @@ namespace Commander.Tests
             game.GiveMana(0, "CC");
             game.AdvanceTo(TurnStep.Draw, 0);
             Assert.That(bolt.Zone, Is.EqualTo(ZoneType.Hand));
+            game.Say("Reveal it");
             game.GiveMana(0, "CC");
             game.ResolveStack("Cast");
             game.Say("P1");
@@ -199,7 +200,7 @@ namespace Commander.Tests
             game.AdvanceTo(TurnStep.Upkeep, 0);
             var ring = game.PutOnTop(0, Rock);
             game.AdvanceTo(TurnStep.Draw, 0);
-            game.ResolveStack("Cast");
+            game.ResolveStack("Reveal it", "Cast");
             game.ResolveStack();
             Assert.That(ring.Zone, Is.EqualTo(ZoneType.Battlefield), "for {0}");
         }

@@ -189,6 +189,9 @@ namespace Commander.Core.Effects
         public StackItem Item { get; }
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = new GameTarget[0];
 
+        /// <summary>For divided damage and counters: how much each of the <see cref="Targets"/> gets. Empty when that was not announced.</summary>
+        internal IReadOnlyList<int> Shares { get; set; } = Array.Empty<int>();
+
         /// <summary>What set off a triggered ability, otherwise null.</summary>
         public TriggerEvent Trigger { get; internal set; }
 

@@ -373,29 +373,43 @@ namespace Commander.Tests
                 Card("Invasion of Amonkhet", "{1}{U}{B}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, each player mills three cards, then each opponent discards a card and you draw a card. (To mill three " +
-                    "cards, a player puts the top three cards of their library into their graveyard.)"),
+                    "cards, a player puts the top three cards of their library into their graveyard.)", defense: "4"),
                 Card("Lazotep Convert", "", "Creature — Zombie",
                     "You may have this creature enter as a copy of any creature card in a graveyard, except it's a 4/4 black Zombie in addition to its other " +
                     "colors and types.", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Fiora", "{4}{B}{B}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\n" +
+                    "When this Siege enters, choose one or both —\n• Destroy all legendary creatures.\n• Destroy all nonlegendary creatures.", defense: "4"),
+                Card("Marchesa, Resolute Monarch", "", "Legendary Creature — Human Noble",
+                    "Menace, deathtouch\nWhenever Marchesa attacks, remove all counters from up to one target permanent.\nAt the beginning of your upkeep, if you " +
+                    "haven't been dealt combat damage since your last turn, you draw a card and you lose 1 life.", "3", "6")),
+            TestCards.TwoFaced("transform",
                 Card("Invasion of Ikoria", "{X}{G}{G}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put " +
-                    "it onto the battlefield. If you search your library this way, shuffle."),
+                    "it onto the battlefield. If you search your library this way, shuffle.", defense: "6"),
                 Card("Zilortha, Apex of Ikoria", "", "Legendary Creature — Dinosaur",
                     "Reach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.", "8", "8")),
             TestCards.TwoFaced("transform",
                 Card("Invasion of Kaldheim", "{3}{R}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, exile all cards from your hand, then draw that many cards. Until the end of your next turn, you may " +
-                    "play cards exiled this way."),
+                    "play cards exiled this way.", defense: "4"),
                 Card("Pyre of the World Tree", "", "Enchantment",
                     "Discard a land card: This enchantment deals 2 damage to any target.\nWhenever you discard a land card, exile the top card of your library. " +
                     "You may play that card this turn.")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Segovia", "{2}{U}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\n" +
+                    "When this Siege enters, create two 1/1 blue Kraken creature tokens with trample.", defense: "4"),
+                Card("Caetus, Sea Tyrant of Segovia", "", "Legendary Creature — Serpent",
+                    "Noncreature spells you cast have convoke. (Your creatures can help cast those spells. Each creature you tap while casting a noncreature spell " +
+                    "pays for {1} or one mana of that creature's color.)\nAt the beginning of your end step, untap up to four target creatures.", "3", "3")),
+            TestCards.TwoFaced("transform",
                 Card("Invasion of Zendikar", "{3}{G}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
-                    "transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle."),
+                    "transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.", defense: "3"),
                 Card("Awakened Skyclave", "", "Creature — Elemental",
                     "Vigilance, haste\nAs long as this creature is on the battlefield, it's a land in addition to its other types.\n{T}: Add one mana of any color.", "4", "4")),
             TestCards.TwoFaced("transform",
@@ -604,6 +618,11 @@ namespace Commander.Tests
                 Card("Steaming Sauna", "{3}{U}{U}", "Enchantment — Room",
                     "You have no maximum hand size.\nAt the beginning of your end step, draw a card.\n(You may cast either half. That door unlocks on the " +
                     "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("flip",
+                Card("Rune-Tail, Kitsune Ascendant", "{2}{W}", "Legendary Creature — Fox Monk",
+                    "When you have 30 or more life, flip Rune-Tail.", "2", "2"),
+                Card("Rune-Tail's Essence", "", "Legendary Enchantment",
+                    "Prevent all damage that would be dealt to creatures you control.")),
             TestCards.TwoFaced("prepare",
                 Card("Sanar, Unfinished Genius", "{U}{R}", "Legendary Creature — Goblin Sorcerer",
                     "Sanar enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n{T}: Create a Treasure token. " +
@@ -831,6 +850,11 @@ namespace Commander.Tests
         /// <summary>A card by the name of its front face.</summary>
         public static CardDefinition Real(string name) => ByName[name];
 
-        private static CardDefinition Card(string name, string cost, string type, string text, string power = null, string toughness = null, int? loyalty = null) => RealCards.Card(name, cost, type, text, power, toughness, loyalty);
+        private static CardDefinition Card(string name, string cost, string type, string text, string power = null, string toughness = null, int? loyalty = null, string defense = null)
+        {
+            var card = RealCards.Card(name, cost, type, text, power, toughness, loyalty);
+            card.Defense = defense;
+            return card;
+        }
     }
 }

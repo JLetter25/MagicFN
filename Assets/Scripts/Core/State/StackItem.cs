@@ -72,6 +72,12 @@ namespace Commander.Core.State
         /// <summary>One per target in the chosen modes, in order.</summary>
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = Array.Empty<GameTarget>();
 
+        /// <summary>
+        /// For divided damage and counters: how much each of the <see cref="Targets"/> gets. It was announced together with them
+        /// (601.2d), so what an illegal target would have got is lost. Empty when nothing is divided.
+        /// </summary>
+        public IReadOnlyList<int> Shares { get; internal set; } = Array.Empty<int>();
+
         /// <summary>The positions of the chosen modes in <see cref="Cards.Ability.Modes"/>.</summary>
         public IReadOnlyList<int> Modes { get; internal set; } = Array.Empty<int>();
 

@@ -38,6 +38,9 @@ namespace Commander.Core.State
 
         /// <summary>The permanent is exiled instead of being put into a graveyard.</summary>
         public const string Finality = "finality";
+
+        /// <summary>On an Equipment. Each gives +1/+0 to the creature it is attached to (122.1j).</summary>
+        public const string Hone = "hone";
     }
 
     /// <summary>One physical card or token in a game. Two copies of the same card are two instances.</summary>
@@ -263,6 +266,16 @@ namespace Commander.Core.State
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
+        /// <summary>For "if it doesn't have suspend, it gains suspend". It keeps it for as long as it stays in exile.</summary>
+        internal bool HasGainedSuspend { get => _hasGainedSuspend; set => Change(ref _hasGainedSuspend, value); }
+        private bool _hasGainedSuspend;
+
+        /// <summary>In exile, with suspend and with a time counter on it (702.62b).</summary>
+        public bool IsSuspended => Zone == ZoneType.Exile && !IsFaceDown && GetCounters(CounterType.Time) > 0 && (HasGainedSuspend || Face.Behavior.HasSuspend);
+
+        /// <summary>For a creature that was suspended: it has haste until somebody else controls it.</summary>
+        internal bool HasSuspendHaste { get; set; }
+
         /// <summary>For permanents: how often multikicker or squad was paid.</summary>
         internal int TimesPaid { get; set; }
 
@@ -352,7 +365,7 @@ namespace Commander.Core.State
                 if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
                 if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
-                var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
+                var face = CurrentFaceIndex > 0 && (Definition.Layout == "transform" || Definition.Layout == "flip") ? GetFace(0) : Face;
                 return ValueOf(face) + (Zone == ZoneType.Stack ? SpellX * (face.ManaCost?.XCount ?? 0) : 0);
             }
         }
@@ -519,6 +532,8 @@ namespace Commander.Core.State
             HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
+            HasGainedSuspend = false;
+            HasSuspendHaste = false;
             TimesPaid = 0;
             WasCast = false;
             CastFrom = null;

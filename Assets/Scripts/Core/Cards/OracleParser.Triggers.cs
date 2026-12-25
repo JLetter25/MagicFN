@@ -53,7 +53,7 @@ namespace Commander.Core.Cards
                 isInExile = OnlyInExile.IsMatch(intervening.Groups["condition"].Value);
                 text = intervening.Groups["rest"].Value;
                 RememberFromCondition(intervening.Groups["condition"].Value);
-                if (_scope.It == null && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
+                if ((_scope.It == null || isInExile) && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
             if (_scope.X == null && conditions.All(c => c.Type == TriggerType.CastSpell && (_hasX && c.Subject == TriggerSubject.Source || SpellWithX.IsMatch(line)))) _scope.X = XOfTheSpell;
             var modes = ParseModes(text, out var minimum, out var maximum);

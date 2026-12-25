@@ -37,7 +37,11 @@ namespace Commander.Core.State
         /// <summary>Which of several abilities that triggered at the same time goes on the stack first.</summary>
         TriggerOrder,
         /// <summary>One of several opponents, for example the protector of a battle.</summary>
-        Player
+        Player,
+        /// <summary>How much of the damage or how many of the counters one of several targets gets.</summary>
+        Division,
+        /// <summary>Whether to reveal a card with miracle as it is drawn.</summary>
+        Miracle
     }
 
     public sealed class ChoiceOption

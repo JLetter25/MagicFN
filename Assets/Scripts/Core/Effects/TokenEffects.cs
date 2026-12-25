@@ -28,7 +28,7 @@ namespace Commander.Core.Effects
                     continue;
                 }
                 var options = context.State.TurnOrderFrom(card.ControllerId).Where(p => p.PlayerId != card.ControllerId).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })
-                    .Concat(context.State.Battlefield.Where(c => c.IsPlaneswalker && c.ControllerId != card.ControllerId)
+                    .Concat(context.State.Battlefield.Where(c => c.IsPlaneswalker ? c.ControllerId != card.ControllerId : c.IsBattle && c.ProtectorId is int protector && protector != card.ControllerId)
                         .Select(c => new ChoiceOption(c.Name, c.InstanceId) { Target = GameTarget.Card(c.InstanceId) }));
                 var ask = new ChoiceRequest(ChoiceType.Target, card.ControllerId, $"{card.Name}: choose what it attacks.", options, card.InstanceId);
                 yield return ask;

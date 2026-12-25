@@ -182,7 +182,7 @@ namespace Commander.Tests
         public void ProblemsWithTheKindOfCardAreReportedToo()
         {
             var card = MockDecks.Creature("Flipper", "{G}", "Human", 1, 1);
-            var flip = TestCards.TwoFaced("flip", card, MockDecks.Creature("Flipped", "", "Spirit", 3, 3));
+            var flip = TestCards.TwoFaced("unknown", card, MockDecks.Creature("Flipped", "", "Spirit", 3, 3));
             var coverage = DeckCoverageReport.Create("One card", new[] { flip }).Cards.Single();
             Assert.That(coverage.Level, Is.Not.EqualTo(CoverageLevel.Full));
             Assert.That(coverage.UnimplementedLines.Single(), Does.StartWith("[The second face"));

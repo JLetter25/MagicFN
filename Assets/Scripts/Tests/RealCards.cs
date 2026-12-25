@@ -1251,6 +1251,9 @@ namespace Commander.Tests
                 "your next turn.)"),
             Card("Clever Conjurer", "{2}{U}", "Creature — Gnome Wizard",
                 "Mage Hand — {T}: Untap target permanent not named Clever Conjurer. Activate only as a sorcery.", "2", "3"),
+            Card("Clockspinning", "{U}", "Instant",
+                "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nChoose a counter " +
+                "on target permanent or suspended card. Remove that counter from that permanent or card or put another of those counters on it."),
             Card("Clone", "{3}{U}", "Creature — Shapeshifter",
                 "You may have this creature enter as a copy of any creature on the battlefield.", "0", "0"),
             Card("Clone Legion", "{7}{U}{U}", "Sorcery",
@@ -1656,6 +1659,9 @@ namespace Commander.Tests
             Card("Decorum Dissertation", "{3}{B}{B}", "Sorcery — Lesson",
                 "Target player draws two cards and loses 2 life.\nParadigm (Then exile this spell. After you first resolve a spell with this name, you may cast a " +
                 "copy of it from exile without paying its mana cost at the beginning of each of your first main phases.)"),
+            Card("Deep Forest Hermit", "{3}{G}{G}", "Creature — Elf Druid",
+                "Vanishing 3 (This creature enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the " +
+                "last is removed, sacrifice it.)\nWhen this creature enters, create four 1/1 green Squirrel creature tokens.\nSquirrels you control get +1/+1.", "1", "1"),
             Card("Deep Gnome Terramancer", "{1}{W}", "Creature — Gnome Wizard",
                 "Flash\nMold Earth — Whenever one or more lands enter under an opponent's control without being played, you may search your library for a Plains " +
                 "card, put it onto the battlefield tapped, then shuffle. Do this only once each turn.", "2", "2"),
@@ -1665,6 +1671,10 @@ namespace Commander.Tests
                 "sorcery.)\n9+ | Creatures you control get +3/+3."),
             Card("Deeproot Pilgrimage", "{1}{U}", "Enchantment",
                 "Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof."),
+            Card("Deep-Sea Kraken", "{7}{U}{U}{U}", "Creature — Kraken",
+                "This creature can't be blocked.\nSuspend 9—{2}{U} (Rather than cast this card from your hand, you may pay {2}{U} and exile it with nine time " +
+                "counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana " +
+                "cost. It has haste.)\nWhenever an opponent casts a spell, if this card is suspended, remove a time counter from it.", "6", "6"),
             Card("Defend the Rider", "{G}", "Instant",
                 "Choose one —\n• Target permanent you control gains hexproof and indestructible until end of turn.\n• Create a 1/1 colorless Pilot creature token " +
                 "with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\""),
@@ -1692,6 +1702,10 @@ namespace Commander.Tests
                 "deals that much damage to that source's controller."),
             Card("Deflecting Swat", "{2}{R}", "Instant",
                 "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability."),
+            Card("Delay", "{1}{U}", "Instant",
+                "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's " +
+                "graveyard. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is " +
+                "removed, they may play it without paying its mana cost. If it's a creature, it has haste.)"),
             Card("Delete", "{X}{R}{R}", "Sorcery",
                 "Delete deals X damage to each nonartifact creature and each player."),
             Card("Delina, Wild Mage", "{3}{R}", "Legendary Creature — Elf Shaman",
@@ -1779,6 +1793,9 @@ namespace Commander.Tests
                 "turn."),
             Card("Dina's Guidance", "{1}{B}{G}", "Instant",
                 "Search your library for a creature card, reveal it, put it into your hand or graveyard, then shuffle."),
+            Card("Dinosaurs on a Spaceship", "{4}{R}{W}", "Creature — Dinosaur",
+                "Vigilance, trample\nOther Dinosaurs you control get +1/+1 and have vigilance and trample.\nSuspend 4—{3}{R}{W}\nWhenever a time counter is " +
+                "removed from this card while it's exiled, create a 2/2 red and white Dinosaur creature token with flying and haste.", "7", "7"),
             Card("Dire Fleet Ravager", "{3}{B}{B}", "Creature — Orc Pirate Wizard",
                 "Menace, deathtouch\nWhen this creature enters, each player loses a third of their life, rounded up.", "4", "4"),
             Card("Dire Tactics", "{W}{B}", "Instant",
@@ -1854,6 +1871,10 @@ namespace Commander.Tests
                 "Reach\nSoulbond (You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both " +
                 "of them.)\nAs long as Doom Weaver is paired with another creature, each of those creatures has \"When this creature dies, draw cards equal to its " +
                 "power.\"", "1", "8"),
+            Card("Doom's Time Platform", "{4}", "Artifact",
+                "Whenever you attack, exile target nonland card from your graveyard with two time counters on it. If it doesn't have suspend, it gains suspend. " +
+                "(At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost. If it's a " +
+                "creature, it has haste.)"),
             Card("Doomsday", "{B}{B}{B}", "Sorcery",
                 "Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order. You lose half your " +
                 "life, rounded up."),
@@ -2467,6 +2488,10 @@ namespace Commander.Tests
             Card("Fleecemane Lion", "{G}{W}", "Creature — Cat",
                 "{3}{G}{W}: Monstrosity 1. (If this creature isn't monstrous, put a +1/+1 counter on it and it becomes monstrous.)\nAs long as this creature is " +
                 "monstrous, it has hexproof and indestructible.", "3", "3"),
+            Card("Flesh Duplicate", "{U}{U}", "Creature — Shapeshifter Rebel",
+                "You may have this creature enter as a copy of any creature on the battlefield, except it has vanishing 3 if that creature doesn't have " +
+                "vanishing. (A permanent with vanishing 3 enters with three time counters on it. At the beginning of your upkeep, remove a time counter from " +
+                "it. When the last is removed, sacrifice it.)", "0", "0"),
             Card("Flickering Ward", "{W}", "Enchantment — Aura",
                 "Enchant creature\nAs this Aura enters, choose a color.\nEnchanted creature has protection from the chosen color. This effect doesn't remove this " +
                 "Aura.\n{W}: Return this Aura to its owner's hand."),
@@ -2564,6 +2589,9 @@ namespace Commander.Tests
                 "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you " +
                 "have an enduring story, creatures you control get +1/+1.\nWhenever Fíli or another nontoken Dwarf you control enters, create a 2/2 red Dwarf " +
                 "creature token.", "2", "2"),
+            Card("Fury Charm", "{1}{R}", "Instant",
+                "Choose one —\n• Destroy target artifact.\n• Target creature gets +1/+1 and gains trample until end of turn.\n• Remove two time counters from " +
+                "target permanent or suspended card."),
             Card("Gaddock Teeg", "{G}{W}", "Legendary Creature — Kithkin Advisor",
                 "Noncreature spells with mana value 4 or greater can't be cast.\nNoncreature spells with {X} in their mana costs can't be cast.", "2", "2"),
             Card("Galadhrim Brigade", "{2}{G}", "Creature — Elf Soldier",
@@ -2866,6 +2894,8 @@ namespace Commander.Tests
                 "Spree (Choose one or more additional costs.)\n+ {2}{R} — Untap all creatures you control. If it's your combat phase, there is an additional " +
                 "combat phase after this phase.\n+ {2} — Creatures you control get +1/+0 and gain first strike until end of turn.\n+ {R} — Choose target opponent. " +
                 "Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token."),
+            Card("Greater Gargadon", "{9}{R}", "Creature — Beast",
+                "Suspend 10—{R}\nSacrifice an artifact, creature, or land: Remove a time counter from this card. Activate only if this card is suspended.", "9", "7"),
             Card("Greater Good", "{2}{G}{G}", "Enchantment",
                 "Sacrifice a creature: Draw cards equal to the sacrificed creature's power, then discard three cards."),
             Card("Green Sun's Zenith", "{X}{G}", "Sorcery",
@@ -3176,6 +3206,9 @@ namespace Commander.Tests
             Card("Hour of Reckoning", "{4}{W}{W}{W}", "Sorcery",
                 "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's " +
                 "color.)\nDestroy all nontoken creatures."),
+            Card("Hourglass of the Lost", "{2}{W}", "Artifact",
+                "{T}: Add {W}. Put a time counter on this artifact.\n{T}, Remove X time counters from this artifact and exile it: Return each nonland permanent " +
+                "card with mana value X from your graveyard to the battlefield. Activate only as a sorcery."),
             Card("Howlsquad Heavy", "{2}{R}", "Creature — Goblin Mercenary",
                 "Start your engines!\nOther Goblins you control have haste.\nAt the beginning of combat on your turn, create a 1/1 red Goblin creature token. That " +
                 "token attacks this combat if able.\nMax speed — {T}: Add {R} for each Goblin you control.", "2", "3"),
@@ -3458,10 +3491,17 @@ namespace Commander.Tests
                 "Creatures you control get +1/+0 and have vigilance as long as you control three or more creatures.\nCreatures you control also get +1/+0 and have " +
                 "trample as long as you control six or more creatures.\nCreatures you control also get +1/+0 and have double strike as long as you control nine or " +
                 "more creatures.", "5", "4"),
+            Card("Jhoira of the Ghitu", "{1}{U}{R}", "Legendary Creature — Human Wizard",
+                "{2}, Exile a nonland card from your hand: Put four time counters on the exiled card. If it doesn't have suspend, it gains suspend. (At the " +
+                "beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost. If it's a creature, " +
+                "it has haste.)", "2", "2"),
             Card("Jhoira, Weatherlight Corsair", "{4}{B}{B}", "Legendary Creature — Human Pirate",
                 "Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You " +
                 "put that card onto the battlefield under your control and lose life equal to that permanent's mana value. That player puts the rest of the " +
                 "revealed cards on the bottom of their library in a random order. (Artifacts, legendaries, and Sagas are historic.)", "4", "5"),
+            Card("Jhoira's Timebug", "{2}", "Artifact Creature — Insect",
+                "{T}: Choose target permanent you control or suspended card you own. If that permanent or card has a time counter on it, you may remove a time " +
+                "counter from it or put another time counter on it.", "1", "2"),
             Card("Jin Sakai, Ghost of Tsushima", "{1}{W}{U}{B}", "Legendary Creature — Human Samurai",
                 "Whenever Jin Sakai deals combat damage to a player, draw a card.\nWhenever a creature you control attacks a player, if no other creatures are " +
                 "attacking that player, choose one —\n• Standoff — It gains double strike until end of turn.\n• Ghost — It can't be blocked this turn.", "2", "4"),
@@ -6501,6 +6541,9 @@ namespace Commander.Tests
             Card("Surge of Salvation", "{W}", "Instant",
                 "You and permanents you control gain hexproof until end of turn. Prevent all damage that black and/or red sources would deal to creatures you " +
                 "control this turn."),
+            Card("Suspend", "{U}", "Instant",
+                "Exile target creature and put two time counters on it. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, " +
+                "they remove a time counter. When the last is removed, they may play it without paying its mana cost. If it's a creature, it has haste.)"),
             Card("Svella, Ice Shaper", "{1}{R}{G}", "Legendary Snow Creature — Troll Warrior",
                 "{3}, {T}: Create a colorless snow artifact token named Icy Manalith with \"{T}: Add one mana of any color.\"\n{6}{R}{G}, {T}: Look at the top " +
                 "four cards of your library. You may cast a spell from among them without paying its mana cost. Put the rest on the bottom of your library in a " +
@@ -6577,6 +6620,10 @@ namespace Commander.Tests
                 "When this Equipment enters, you get {E}{E} (two energy counters).\nEquipped creature gets +3/+3 and doesn't untap during its controller's untap " +
                 "step.\nAt the beginning of your upkeep, you may pay {E}. If you do, untap equipped creature, then put your choice of a menace, trample, or " +
                 "lifelink counter on it.\nEquip {3}"),
+            Card("Taigam, Master Opportunist", "{1}{U}", "Legendary Creature — Human Monk",
+                "Flurry — Whenever you cast your second spell each turn, copy it, then exile the spell you cast with four time counters on it. If it doesn't " +
+                "have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is removed, they may play " +
+                "it without paying its mana cost. If it's a creature, it has haste.)", "2", "2"),
             Card("Tail Swipe", "{G}", "Instant",
                 "Choose target creature you control and target creature you don't control. If you cast this spell during your main phase, the creature you control " +
                 "gets +1/+1 until end of turn. Then those creatures fight each other. (Each deals damage equal to its power to the other.)"),
@@ -6778,6 +6825,10 @@ namespace Commander.Tests
                 "Read ahead (Choose a chapter and start with that many lore counters. Add one after your draw step. Skipped chapters don't trigger. Sacrifice " +
                 "after III.)\nI — This Saga deals 2 damage to each creature and each opponent.\nII — Discard any number of cards, then draw that many cards.\nIII " +
                 "— Create a 4/4 red Dragon creature token with flying."),
+            Card("The Eleventh Doctor", "{1}{W}{U}", "Legendary Creature — Time Lord Doctor",
+                "I. AM. TALKING! — Whenever The Eleventh Doctor deals combat damage to a player, you may exile a card from your hand with a number of time " +
+                "counters on it equal to its mana value. If it doesn't have suspend, it gains suspend.\n{2}: Target creature with power 3 or less can't be " +
+                "blocked this turn.", "3", "2"),
             Card("The Endstone", "{7}", "Legendary Artifact",
                 "Whenever you play a land or cast a spell, draw a card.\nAt the beginning of your end step, your life total becomes half your starting life total, " +
                 "rounded up."),
@@ -6870,6 +6921,10 @@ namespace Commander.Tests
             Card("The Ozolith", "{1}", "Legendary Artifact",
                 "Whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on The Ozolith.\nAt the beginning of combat " +
                 "on your turn, if The Ozolith has counters on it, you may move all counters from The Ozolith onto target creature."),
+            Card("The Parting of the Ways", "{4}{R}{R}", "Enchantment — Saga",
+                "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Exile the top five cards of your library. For " +
+                "each nonland card exiled this way, put a number of time counters on that card equal to its mana value. If it doesn't have suspend, it gains " +
+                "suspend.\nII — Time travel, then time travel.\nIII — For each opponent, destroy up to one target artifact that player controls."),
             Card("The Queen of Dale", "{1}{W}", "Legendary Creature — Human Noble",
                 "Whenever an opponent casts their first noncreature spell each turn, you recruit. (Draw a card, then discard a card. If you discarded a nonland " +
                 "card, create a 1/1 white Human Soldier creature token.)", "2", "1"),
@@ -6913,6 +6968,10 @@ namespace Commander.Tests
                 "{3}{U}{R} if you discarded it this turn. Timing rules still apply.)", "5", "5"),
             Card("The Ten Rings", "{8}", "Legendary Artifact",
                 "Your maximum hand size is ten.\nAt the beginning of your end step, if you have fewer than ten cards in hand, draw cards equal to the difference."),
+            Card("The Tenth Doctor", "{3}{U}{R}", "Legendary Creature — Time Lord Doctor",
+                "Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it " +
+                "doesn't have suspend, it gains suspend.\nTimey-Wimey — {7}: Time travel three times. Activate only as a sorcery. (For each suspended card you " +
+                "own and each permanent you control with a time counter on it, you may add or remove a time counter. Then do it two more times.)", "3", "5"),
             Card("The Theorist, Jace Beleren", "{2}{U}{U}", "Legendary Planeswalker — Jace",
                 "At the beginning of each opponent's draw step, you draw a card.\n+1: Create a 1/1 blue Illusion creature token.\n−2: For each opponent, return up " +
                 "to one target artifact or creature that player controls to its owner's hand.\n−6: Draw three cards. Then put X +1/+1 counters on each creature " +
@@ -7235,6 +7294,9 @@ namespace Commander.Tests
                 "Defender\n{T}: Exchange target opponent's life total with this creature's toughness.", "0", "13"),
             Card("Tree of Redemption", "{3}{G}", "Creature — Plant",
                 "Defender\n{T}: Exchange your life total with this creature's toughness.", "0", "13"),
+            Card("Trenzalore Clocktower", "", "Legendary Land",
+                "{T}: Add {U}. Put a time counter on Trenzalore Clocktower.\n{1}{U}, {T}, Remove twelve time counters from Trenzalore Clocktower and exile it: " +
+                "Shuffle your graveyard and hand into your library, then draw seven cards. Activate only if you control a Time Lord."),
             Card("Trespasser's Curse", "{1}{B}", "Enchantment — Aura Curse",
                 "Enchant player\nWhenever a creature enchanted player controls enters, that player loses 1 life and you gain 1 life."),
             Card("Tribute to the World Tree", "{G}{G}{G}", "Enchantment",
@@ -7689,6 +7751,10 @@ namespace Commander.Tests
                 "are copies of it.)\nWhen this creature enters, each player sacrifices a creature of their choice.", "4", "3"),
             Card("Watcher in the Web", "{4}{G}", "Creature — Spider",
                 "Reach (This creature can block creatures with flying.)\nThis creature can block an additional seven creatures each combat.", "2", "5"),
+            Card("Watcher of Hours", "{5}{U}", "Creature — Sphinx",
+                "Flying, ward {3}\nWhenever you remove a time counter from this card while it's exiled, surveil 1.\nSuspend 6—{1}{U} (Rather than cast this " +
+                "card from your hand, you may pay {1}{U} and exile it with six time counters on it. At the beginning of your upkeep, remove a time counter. " +
+                "When the last is removed, you may cast it without paying its mana cost. It has haste.)", "6", "6"),
             Card("Watery Grasp", "{U}", "Enchantment — Aura",
                 "Enchant creature\nEnchanted creature doesn't untap during its controller's untap step.\nWaterbend {5}: Enchanted creature's owner shuffles it " +
                 "into their library. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)"),

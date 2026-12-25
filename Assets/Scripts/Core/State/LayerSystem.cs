@@ -95,6 +95,7 @@ namespace Commander.Core.State
             {
                 foreach (var (source, change) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId)) looks.ChangeTypes(change, source.ChosenType);
             }
+            if (card.HasGainedSuspend && !card.Face.Behavior.HasSuspend) looks.AddAbilities(Suspend.WhileExiled, state.Version);
             if ((card.Zone == ZoneType.Hand || card.Zone == ZoneType.Graveyard) && !card.HasLeftGame)
             {
                 foreach (var (source, given) in state.GivenElsewhere.Where(g => g.Given.Zone == card.Zone && (g.Given.IsForEverybody || g.Source.ControllerId == card.OwnerId)))
@@ -357,6 +358,7 @@ namespace Commander.Core.State
         private static void AddGrantedKeywords(CardInstance card)
         {
             foreach (var granted in card.GrantedKeywords) card.Effective.AddKeyword(granted);
+            if (card.HasSuspendHaste) card.Effective.AddKeyword(Keyword.Haste);
         }
 
         private static void DefineStats(CardInstance card, GameState state)

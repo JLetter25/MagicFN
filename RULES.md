@@ -44,9 +44,6 @@ These situations can come up with cards that count as Full, and the engine then 
 - **A defeated Siege** (310.12b) returns with its other side up. It is not cast, so nothing sees a spell.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
 - **Mutate** (731.3a): when a merged creature goes to a graveyard or library, you are not asked for the order of its cards.
-- **Suspend** (702.62): taking the last time counter off and casting the spell are one ability here, not two. A card whose last
-  counter goes in another way stays in exile.
-- **Miracle** (702.94): whether you want to use it is asked when its ability resolves, so everyone sees the card first.
 - **Gifts** (702.174): the opponent who gets the gift is chosen as the spell or the ability of the permanent resolves, not while it is cast.
 - **Very large boards** end the game as a draw, at 2,000 permanents or 2,000 triggers in one turn. This is the loop guard,
   and not a rule. Token decks with cards such as Krenko, Mob Boss can get there.

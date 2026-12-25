@@ -617,7 +617,7 @@ namespace Commander.Core.Cards
 
         private CardSet ParseMoreCards(string text)
         {
-            if (ParsePopularCards(text) is CardSet popular) return popular;
+            if ((ParsePopularCards(text) ?? ParseGapCards(text)) is CardSet popular) return popular;
             if (Regex.IsMatch(text, "^your Ring-bearer$", Options)) return RingBearer;
             if (Regex.IsMatch(text, "^each (?:of )?(?:them|those creatures|those permanents)$", Options)) return _scope.Those ?? _scope.That;
             var lower = text.ToLowerInvariant();

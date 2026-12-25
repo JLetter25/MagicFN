@@ -76,6 +76,7 @@ namespace Commander.Core.State
             _types = original._types.Where(t => (!changes.ReplacesCardTypes || t == "Legendary" || t == "Snow" || t == "Basic") && (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
+            if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);
             if (changes.Power != null) Behavior.Power = null;
             if (changes.Toughness != null) Behavior.Toughness = null;
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);

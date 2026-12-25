@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Commander.Core.Effects;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+// Tables of patterns that never change. See OracleParser.Effects.cs.
+#pragma warning disable UAL0010, UAL0013
+
+namespace Commander.Core.Cards
+{
+    // Wordings for rules that only some cards need: suspend for cards that do not have it, time counters on cards in exile.
+    internal sealed partial class OracleParser
+    {
+        // ---------------------------------------------------------------- The same in other words
+
+        private static readonly (Regex From, string To)[] GapRewords = new[]
+        {
+            (@"\b(Remove (?:X|[a-z]+) time counters from ~) and exile it:", "$1, Exile ~:"),
+            (@"\bexile it with ([a-z]+) time counters on it instead of putting it into its owner's graveyard\.", "exile it instead of putting it into its owner's graveyard. Put $1 time counters on it."),
+            (@"\bIf the spell is countered this way\b", "If that spell is countered this way"),
+            (@"\b(exile target (?:creature|nonland card from your graveyard)) (?:with|and put) ([a-z]+) time counters on it\.", "$1. Put $2 time counters on it."),
+            (@"\bshuffle your graveyard and hand into your library\b", "shuffle your hand and graveyard into your library"),
+            (@"^(Sacrifice an? [a-z]+), ([a-z]+), or ([a-z]+):", "$1 or $2 or $3:")
+        }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
+
+        // ---------------------------------------------------------------- Whole lines
+
+        private static readonly Regex LosesTimeInExile = new Regex(@"^Whenever (?:a time counter is removed|(?<you>you) remove a time counter) from ~ while it's exiled, (?<then>.+)$", Options);
+
+        /// <summary>Without a number, because the card says itself how many time counters it gets (702.63b).</summary>
+        private bool TryVanishing(string line)
+        {
+            if (line != "Vanishing") return false;
+            Suspend.AddVanishing(_behavior, 0, line);
+            return true;
+        }
+
+        private bool TryGapLine(string line)
+        {
+            var match = LosesTimeInExile.Match(line);
+            if (!match.Success) return false;
+            var start = _behavior.Triggers.Count;
+            if (!TryTrigger("Whenever a time counter is removed from ~, " + match.Groups["then"].Value)) return false;
+            foreach (var ability in _behavior.Triggers.Skip(start))
+            {
+                (ability.Text, ability.Zone) = (line, ZoneType.Exile);
+                if (match.Groups["you"].Success) ability.When.Fits = (e, c) => e.DoneBy == c.ControllerId;
+            }
+            return true;
+        }
+
+        // ---------------------------------------------------------------- Conditions and kinds of cards
+
+        private Condition ParseGapCondition(string text) => !text.Equals("~ is suspended", StringComparison.OrdinalIgnoreCase) ? null : new Condition("it is suspended", c => c.Source.IsSuspended);
+
+        private static readonly Regex OrSuspended = new Regex("^target permanent(?<your> you control)? or suspended card(?(your) you own)$", Options);
+
+        private CardSet ParseGapCards(string text)
+        {
+            var match = OrSuspended.Match(text);
+            if (!match.Success) return null;
+            var side = match.Groups["your"].Success ? Side.You : Side.Any;
+            _scope.Targets.Add(new TargetSpec(text, new CardFilter("permanent") { Side = side }) { AlsoSuspended = new CardFilter("suspended card") { Side = side } });
+            return _scope.Mention(CardSet.Target(_scope.Targets.Count - 1));
+        }
+
+        // ---------------------------------------------------------------- Several sentences
+
+        private static readonly Regex TimeCountersOnThem = new Regex(@"^(?<first>.+\.) Put (?<n>[a-z]+) time counters on (?:it|the exiled card)\.$", Options);
+        private static readonly Regex TakesSpellCast = new Regex(@"^copy it, then exile the spell you cast with (?<n>[a-z]+) time counters on it\.$", Options);
+        private static readonly Regex TakesFromHand = new Regex(@"^you may exile a card from your hand with a number of time counters on it equal to its mana value\.$", Options);
+        private static readonly Regex EachNonlandExiled = new Regex(@"^(?<first>Exile the top [a-z]+ cards of your library\.) For each nonland card exiled this way, put a number of time counters on that card equal to its mana value\.$", Options);
+
+        private static readonly Rule[] GapPassages =
+        {
+            new Rule(@"(?<first>.+\.) If it doesn't have suspend, it gains suspend\.", (p, m) =>
+            {
+                var text = m.Groups["first"].Value;
+                if (TakesFromHand.IsMatch(text))
+                {
+                    return new Sequence(new ChooseCards(PlayerSet.You, new CardFilter("card in your hand") { Side = Side.You }, ZoneType.Hand, 1) { IsUpTo = true }, new ExilePermanent(CardSet.Selected) { SelectsCards = true },
+                        new SuspendInExile(CardSet.Selected, card => card.ManaValue));
+                }
+                if (EachNonlandExiled.Match(text) is var each && each.Success)
+                {
+                    var exile = p.ParseEffect(each.Groups["first"].Value);
+                    return exile == null ? null : new Sequence(exile, new SuspendInExile(new CardSet("the nonland cards", c => CardSet.Selected.Find(c).Where(card => !card.Effective.HasType("Land"))), card => card.ManaValue));
+                }
+                if (TakesSpellCast.Match(text) is var taken && taken.Success)
+                {
+                    if (!p._scope.IsAboutCastSpell) return null;
+                    var count = ParseWord(taken.Groups["n"].Value);
+                    return new Sequence(new CopyOnStack(StackTargets.OfTrigger), new Act(c =>
+                    {
+                        if (c.Trigger?.Card is CardInstance spell && spell.Zone == ZoneType.Stack) c.Game.TakeFromStack(spell.InstanceId, ZoneType.Exile);
+                    }), new SuspendInExile(new CardSet("the spell you cast", c => c.Trigger?.Card == null ? new CardInstance[0] : new[] { c.Trigger.Card }), _ => count));
+                }
+                var counters = TimeCountersOnThem.Match(text);
+                if (!counters.Success) return null;
+                var first = p.ParseEffect(counters.Groups["first"].Value);
+                var number = ParseWord(counters.Groups["n"].Value);
+                return first == null || p._scope.It == null || number < 1 ? null : new Sequence(first, new SuspendInExile(p._scope.It, _ => number));
+            }),
+            // Exiled as a cost.
+            new Rule(@"Put (?<n>[a-z]+) time counters on the exiled card\. If it doesn't have suspend, it gains suspend\.", (p, m) =>
+                ParseWord(m.Groups["n"].Value) is var number && number < 1 ? null : new SuspendInExile(CardSet.ExiledWithSource, _ => number)),
+            new Rule(@"Exile cards from the top of your library until you exile a nonland card\.", (p, m) =>
+            {
+                p._scope.Mention(CardSet.Selected);
+                return new Act(c => GapScripts.ExileUntilNonland(c));
+            }),
+            new Rule(@"Choose (?<cards>target permanent you control or suspended card you own)\. If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it\.", (p, m) =>
+                p.On(m, cards => new Script(c => GapScripts.ChangeTime(c, cards)))),
+            new Rule(@"Choose a counter on (?<cards>target permanent or suspended card)\. Remove that counter from that permanent or card or put another of those counters on it\.", (p, m) =>
+                p.On(m, cards => new Script(c => GapScripts.ChangeCounter(c, cards))))
+        };
+    }
+}

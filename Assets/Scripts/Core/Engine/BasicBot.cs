@@ -427,6 +427,8 @@ namespace Commander.Core.Engine
                     var isLife = choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
                     return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);
 
+                case ChoiceType.Miracle: return options[0];
+
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.
                     var harmed = choice.CardId is int shareId && state.TryGetCard(shareId, out var sharing) && !IsMine(sharing) && sharing.IsCreature ? sharing : null;

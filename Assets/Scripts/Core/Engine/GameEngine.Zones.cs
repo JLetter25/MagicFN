@@ -500,6 +500,7 @@ namespace Commander.Core.Engine
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
+            card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;

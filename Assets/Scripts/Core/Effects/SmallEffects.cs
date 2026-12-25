@@ -98,23 +98,23 @@ namespace Commander.Core.Effects
     {
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var cards = context.Controller.Battlefield.Concat(context.Controller.Exile.Where(c => !c.IsFaceDown))
-                .Where(c => c.GetCounters(CounterType.Time) > 0).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
-            foreach (var (card, count) in cards)
+            var cards = context.Controller.Battlefield.Where(c => c.GetCounters(CounterType.Time) > 0).Concat(context.Controller.Exile.Where(c => c.IsSuspended)).ToList();
+            var changes = new List<(int CardId, int Change)>();
+            foreach (var card in cards)
             {
-                if (card.ZoneChangeCount != count) continue;
-                var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: {card.Name} has {card.GetCounters(CounterType.Time)} time counters.", new[]
-                {
-                    new ChoiceOption("Remove one", value: 1), new ChoiceOption("Add one", value: 2), new ChoiceOption("Change nothing", value: 0)
-                }, card.InstanceId);
+                var ask = Ask(context, card);
                 yield return ask;
-                if (ask.Value == 0) continue;
-                context.Game.AddCounters(card.InstanceId, CounterType.Time, ask.Value == 1 ? -1 : 1);
-                // Suspend: "When the last is removed, cast it without paying its mana cost."
-                if (card.Zone != ZoneType.Exile || card.GetCounters(CounterType.Time) > 0) continue;
-                foreach (var request in new CastNow(new CardSet(card.Name, _ => new[] { card })) { Name = "Suspend" }.Run(context)) yield return request;
+                changes.Add((card.InstanceId, ask.Value));
             }
+            foreach (var (cardId, change) in changes.Where(c => c.Change != 0)) context.Game.AddCounters(cardId, CounterType.Time, change);
         }
+
+        /// <summary>The value of the answer is what changes: -1, 1 or 0.</summary>
+        internal static ChoiceRequest Ask(EffectContext context, CardInstance card) => new ChoiceRequest(ChoiceType.Mode, context.ControllerId,
+            $"{context.Source.Name}: {card.Name} has {card.GetCounters(CounterType.Time)} time counters.", new[]
+            {
+                new ChoiceOption("Remove one", value: -1), new ChoiceOption("Add one", value: 1), new ChoiceOption("Change nothing", value: 0)
+            }, card.InstanceId);
     }
 
     /// <summary>Paradigm: at the beginning of each of your first main phases, a copy of the exiled spell can be cast for free (702.192).</summary>

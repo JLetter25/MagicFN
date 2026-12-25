@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
     /// <item>Adventure and fuse need nothing more than the <see cref="CardBehavior.Spell"/> of each part.</item>
     /// <item>Transform is the effect <see cref="Effects.Transform"/> in any ability.</item>
     /// <item>Sagas have one trigger per chapter (TriggerType.ChapterReached) and set LastChapter.</item>
-    /// <item>Battles have a trigger for TriggerType.Defeated, usually with <see cref="ExileAndReturnTransformed"/>.</item>
+    /// <item>Battles have a trigger for TriggerType.Defeated, which is <see cref="CastDefeatedSiege"/> for a Siege.</item>
     /// </list>
     /// </remarks>
     public static class CardRegistry

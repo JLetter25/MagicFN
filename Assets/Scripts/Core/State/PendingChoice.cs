@@ -39,7 +39,9 @@ namespace Commander.Core.State
         /// <summary>One of several opponents, for example the protector of a battle.</summary>
         Player,
         /// <summary>How much of the damage or how many of the counters one of several targets gets.</summary>
-        Division
+        Division,
+        /// <summary>Whether to reveal a card with miracle as it is drawn.</summary>
+        Miracle
     }
 
     public sealed class ChoiceOption

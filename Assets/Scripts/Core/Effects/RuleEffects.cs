@@ -182,6 +182,9 @@ namespace Commander.Core.Effects
         /// <summary>For "you may play it", which can also be a land.</summary>
         internal bool IncludesLands { get; set; }
 
+        /// <summary>For "you may cast it transformed".</summary>
+        internal bool IsTransformed { get; set; }
+
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
@@ -194,7 +197,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, Name = Name, SpendsAnyMana = SpendsAnyMana
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
@@ -209,7 +212,8 @@ namespace Commander.Core.Effects
                     var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count && !(c.Card.ManaValue > maximum)).Select(c => c.Card)
                         .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), _spells)).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: cast a spell{(IsFree ? " without paying its mana cost" : "")}?", options, "Cast {0}", "Cast nothing");
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: cast {(IsTransformed ? options[0].GetFace(1).Name : "a spell")}{(IsFree ? " without paying its mana cost" : "")}?", options,
+                        IsTransformed ? "Cast " + options[0].GetFace(1).Name : "Cast {0}", "Cast nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
                     var card = context.State.GetCard(ask.CardId.Value);

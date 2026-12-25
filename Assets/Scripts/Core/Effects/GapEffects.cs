@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    // For the wordings in OracleParser.RulesGaps.cs.
+
+    /// <summary>"Put three time counters on it. If it doesn't have suspend, it gains suspend." Only for cards in exile.</summary>
+    internal sealed class SuspendInExile : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly Func<CardInstance, int> _count;
+
+        public SuspendInExile(CardSet cards, Func<CardInstance, int> count)
+        {
+            _cards = cards;
+            _count = count;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context).Where(c => c.Zone == ZoneType.Exile))
+            {
+                var count = _count(card);
+                context.Game.AddCounters(card.InstanceId, CounterType.Time, count);
+                card.HasGainedSuspend = true;
+                context.Game.Write($"{card.Name} is suspended with {count} time counters.");
+            }
+        }
+    }
+
+    /// <summary>What every Siege does when it is defeated: "Exile it, then you may cast it transformed without paying its mana cost."</summary>
+    internal sealed class CastDefeatedSiege : Effect
+    {
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            if (!context.IsSourceStillThere) yield break;
+            var siege = context.Source;
+            context.Game.MoveCard(siege.InstanceId, ZoneType.Exile);
+            if (siege.HasLeftGame || siege.Zone != ZoneType.Exile || siege.Definition.CardFaces.Length < 2) yield break;
+            foreach (var request in new CastNow(new CardSet("it", _ => new[] { siege })) { IsTransformed = true }.Run(context)) yield return request;
+        }
+    }
+
+    internal static class GapScripts
+    {
+        /// <summary>The nonland card is what "it" means afterwards.</summary>
+        public static void ExileUntilNonland(EffectContext c)
+        {
+            c.Selected.Clear();
+            while (c.Controller.Library.FirstOrDefault() is CardInstance card)
+            {
+                var isLand = card.Effective.HasType("Land");
+                c.Game.Write($"{card.Name} is exiled.");
+                c.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+                if (isLand) continue;
+                c.Selected.Add(card.InstanceId);
+                return;
+            }
+        }
+
+        public static IEnumerable<ChoiceRequest> ChangeTime(EffectContext c, CardSet cards)
+        {
+            foreach (var card in cards.Find(c).Where(o => o.GetCounters(CounterType.Time) > 0))
+            {
+                var ask = TimeTravel.Ask(c, card);
+                yield return ask;
+                if (ask.Value != 0) c.Game.AddCounters(card.InstanceId, CounterType.Time, ask.Value);
+            }
+        }
+
+        public static IEnumerable<ChoiceRequest> ChangeCounter(EffectContext c, CardSet cards)
+        {
+            foreach (var card in cards.Find(c))
+            {
+                var kinds = card.Counters.Where(o => o.Value > 0).Select(o => o.Key).OrderBy(o => o, StringComparer.Ordinal).ToList();
+                if (kinds.Count == 0) yield break;
+                var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: change a counter on {card.Name}.", kinds.SelectMany((kind, i) => new[]
+                {
+                    new ChoiceOption($"Remove a {kind} counter", value: -i - 1), new ChoiceOption($"Add a {kind} counter", value: i + 1)
+                }).ToList(), card.InstanceId);
+                yield return ask;
+                c.Game.AddCounters(card.InstanceId, kinds[Math.Abs(ask.Value) - 1], Math.Sign(ask.Value));
+            }
+        }
+    }
+}

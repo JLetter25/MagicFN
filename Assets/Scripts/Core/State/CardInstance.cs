@@ -256,6 +256,16 @@ namespace Commander.Core.State
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
+        /// <summary>For "if it doesn't have suspend, it gains suspend". It keeps it for as long as it stays in exile.</summary>
+        internal bool HasGainedSuspend { get => _hasGainedSuspend; set => Change(ref _hasGainedSuspend, value); }
+        private bool _hasGainedSuspend;
+
+        /// <summary>In exile, with suspend and with a time counter on it (702.62b).</summary>
+        public bool IsSuspended => Zone == ZoneType.Exile && !IsFaceDown && GetCounters(CounterType.Time) > 0 && (HasGainedSuspend || Face.Behavior.HasSuspend);
+
+        /// <summary>For a creature that was suspended: it has haste until somebody else controls it.</summary>
+        internal bool HasSuspendHaste { get; set; }
+
         /// <summary>For permanents: how often multikicker or squad was paid.</summary>
         internal int TimesPaid { get; set; }
 
@@ -512,6 +522,8 @@ namespace Commander.Core.State
             HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
+            HasGainedSuspend = false;
+            HasSuspendHaste = false;
             TimesPaid = 0;
             WasCast = false;
             CastFrom = null;

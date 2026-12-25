@@ -69,7 +69,7 @@ namespace Commander.Core.Engine
         // ---------------------------------------------------------------- Casting while something resolves
 
         /// <summary>The ways in which an effect could let a player cast a card right now.</summary>
-        private List<Announcement> FindWaysToCast(PlayerState player, CardInstance card, PlayPermission permission, CardFilter spells) => card.PlayableFaces
+        private List<Announcement> FindWaysToCast(PlayerState player, CardInstance card, PlayPermission permission, CardFilter spells) => (permission.IsTransformed ? new[] { 1 } : card.PlayableFaces)
             .Where(i => i < Math.Max(1, card.Definition.CardFaces.Length) && !card.GetFace(i).IsLand)
             .Where(i => spells?.MatchesSpell(card, i, new EffectContext(State, card, player.PlayerId)) != false && ActionRules.FindCastingBan(State, player, card, i) == null)
             .SelectMany(i => ActionRules.GetWaysToCast(State, player, card, i, permission, tapsForMana: true)).Where(w => w.FindProblem() == null).ToList();

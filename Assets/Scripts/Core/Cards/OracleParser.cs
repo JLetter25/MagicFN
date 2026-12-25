@@ -114,6 +114,7 @@ namespace Commander.Core.Cards
             public CardSet Mention(CardSet cards)
             {
                 Those = null;
+                ControllerOnStack = null;
                 return It = That = cards;
             }
 
@@ -130,6 +131,9 @@ namespace Commander.Core.Cards
 
             /// <summary>What "the chosen cards" are, after "choose two target creature cards".</summary>
             public CardSet Chosen;
+
+            /// <summary>"Its controller" after a target that may be an ability on the stack, which is not a card.</summary>
+            public PlayerSet ControllerOnStack;
 
             /// <summary>A target that an opponent controls, for "that player".</summary>
             public CardSet ControlledTarget;

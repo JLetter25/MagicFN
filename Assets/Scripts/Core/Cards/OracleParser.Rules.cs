@@ -422,6 +422,11 @@ namespace Commander.Core.Cards
             }
             _scope.Targets.Add(spec);
             if (spells != null && spec.Abilities == null) _scope.Mention(CardSet.Target(_scope.Targets.Count - 1));
+            if (spec.Abilities != null)
+            {
+                var target = _scope.Targets.Count - 1;
+                _scope.ControllerOnStack = new PlayerSet("its controller", c => c.TargetControllers.TryGetValue(target, out var id) ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+            }
             return _scope.Targets.Count - 1;
         }
 

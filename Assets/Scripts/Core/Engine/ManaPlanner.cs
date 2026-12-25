@@ -131,7 +131,7 @@ namespace Commander.Core.Engine
             {
                 var uses = group.Select(h => new Use { Card = h.Card, Option = h.Option, Mana = GetMana(state, player, h.Card, h.Option).ToList() }).ToList();
                 var source = sources.Find(s => s.Uses[0].Card == group.Key);
-                if (source == null) sources.Add(source = new Source { Uses = new List<Use>(), Rank = 5 });
+                if (source == null) source = new Source { Uses = new List<Use>(), Rank = 5 };
                 else sources.Remove(source); // It goes to the end with the others, so that lands are tapped first.
                 source.Uses.AddRange(uses);
                 source.Signature = string.Join("|", source.Uses.Select(Describe));

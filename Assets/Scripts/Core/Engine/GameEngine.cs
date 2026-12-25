@@ -273,8 +273,9 @@ namespace Commander.Core.Engine
             Ask(_request.Type, player, _request.Prompt, options, _request.SubjectCardId, _request);
         }
 
+        /// <summary>For an ability on the stack, the card is only its source, and that may be gone.</summary>
         private bool IsStillThere(ChoiceOption option) =>
-            !(option.CardId is int cardId && State.GetCard(cardId).HasLeftGame) &&
+            !(option.CardId is int cardId && option.Target.AbilityId == null && State.GetCard(cardId).HasLeftGame) &&
             !(option.Target.CardId is int targetId && State.GetCard(targetId).HasLeftGame) &&
             !(option.Target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost);
 

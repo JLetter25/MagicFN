@@ -177,6 +177,9 @@ namespace Commander.Core.Effects
                 ? snapshot
                 : new CardSnapshot(card);
 
+        /// <summary>Who controlled the spells and abilities that were targeted on the stack, by the number of the target.</summary>
+        internal Dictionary<int, int> TargetControllers { get; } = new Dictionary<int, int>();
+
         /// <summary>What was sacrificed, discarded and so on for this, for "the sacrificed creature's power".</summary>
         internal List<(CostKind Kind, CardSnapshot Card)> Paid { get; } = new List<(CostKind, CardSnapshot)>();
 

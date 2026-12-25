@@ -466,6 +466,7 @@ namespace Commander.Core.Cards
                 case "the player":
                 case "defending player":
                 case "that opponent": return _scope.ThatPlayer ?? (_scope.ControlledTarget == null ? null : PlayerSet.ControllerOf(_scope.ControlledTarget));
+                case "its controller" when _scope.ControllerOnStack != null: return _scope.ControllerOnStack;
                 case "its controller": return _scope.It == null ? null : PlayerSet.ControllerOf(_scope.It);
                 case "that creature's controller":
                 case "that permanent's controller":

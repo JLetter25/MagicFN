@@ -278,7 +278,9 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            if (StackTargets.Find(context, _target) is StackItem item) context.Game.CounterStackItem(item.Id);
+            if (!(StackTargets.Find(context, _target) is StackItem item)) return;
+            context.TargetControllers[_target] = item.ControllerId;
+            context.Game.CounterStackItem(item.Id);
         }
     }
 

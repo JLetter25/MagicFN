@@ -45,6 +45,8 @@ namespace Commander.Core.Engine
                 EndLinkedExiles(card);
             }
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            // "Shuffle it into its owner's library instead."
+            foreach (var ownerId in moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Library).Select(m => m.Card.OwnerId).Distinct()) Shuffle(State.GetPlayer(ownerId));
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
         }
 

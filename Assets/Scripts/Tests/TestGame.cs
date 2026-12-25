@@ -42,6 +42,16 @@ namespace Commander.Tests
             return instance;
         }
 
+        public CardInstance PutOnTop(int player, CardDefinition card)
+        {
+            var instance = Put(player, card, ZoneType.Exile);
+            Engine.MoveCard(instance, ZoneType.Library);
+            return instance;
+        }
+
+        /// <summary>The creatures and other permanents of a player with this name.</summary>
+        public List<CardInstance> Named(int player, string name) => Player(player).Battlefield.Where(c => c.Name == name).ToList();
+
         public void GiveMana(int player, string mana)
         {
             foreach (var symbol in mana) Player(player).ManaPool.Add((ManaType)"WUBRGC".IndexOf(symbol));
@@ -72,6 +82,36 @@ namespace Commander.Tests
             var index = labels.FindIndex(l => l.Contains(option));
             Assert.That(index, Is.Not.Negative, $"\"{option}\" is not among: {string.Join(" | ", labels)}");
             Choose(index);
+        }
+
+        /// <summary>Answers one question after the other, each with the first option that contains the text.</summary>
+        public void Say(params string[] answers)
+        {
+            foreach (var answer in answers)
+            {
+                Assert.That(State.PendingChoice, Is.Not.Null, $"Nobody is asked about \"{answer}\".");
+                Choose(State.PendingChoice.Type, answer);
+            }
+        }
+
+        /// <summary>Lets everything resolve and answers the questions that come up on the way.</summary>
+        public void ResolveStack(params string[] answers)
+        {
+            ResolveStack();
+            foreach (var answer in answers)
+            {
+                Say(answer);
+                ResolveStack();
+            }
+        }
+
+        /// <summary>Activates an ability by a part of its text.</summary>
+        public void Use(int player, CardInstance card, string text, params GameTarget[] targets)
+        {
+            var abilities = card.Effective.Activated.ToList();
+            var index = abilities.FindIndex(a => a.Text.Contains(text));
+            Assert.That(index, Is.Not.Negative, $"\"{text}\" is not among: {string.Join(" | ", abilities.Select(a => a.Text))}");
+            Submit(new ActivateAbility(player, card.InstanceId, index, targets));
         }
 
         /// <summary>The answers to the open question.</summary>

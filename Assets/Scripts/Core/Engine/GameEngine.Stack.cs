@@ -55,6 +55,8 @@ namespace Commander.Core.Engine
 
             var side = when.Type == TriggerType.OpponentCastsSpell ? Side.Opponent : when.Player;
             if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
+            // Damage to several players and permanents at once is one event, except for abilities that ask who was dealt it.
+            if ((type == TriggerType.DealsDamage || type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle)) return false;
             if (when.OnlyFromSpells && happened.Item?.Kind != StackItemKind.Spell) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
@@ -94,13 +96,19 @@ namespace Commander.Core.Engine
         {
             State.PendingTriggers.RemoveAll(t => State.GetPlayer(t.ControllerId).HasLost);
             if (State.Step == TurnStep.Cleanup) State.CleanupNeedsPriority = true;
-            var player = State.TurnOrderFrom(State.ActivePlayerId).FirstOrDefault(p => State.PendingTriggers.Any(t => t.ControllerId == p.PlayerId));
+            // What triggers while these are put on the stack, such as ward, has to wait until all of them are there.
+            if (!State.PendingTriggers.Any(t => t.IsBeingPutOnStack))
+            {
+                foreach (var trigger in State.PendingTriggers) trigger.IsBeingPutOnStack = true;
+            }
+            var player = State.TurnOrderFrom(State.ActivePlayerId)
+                .FirstOrDefault(p => State.PendingTriggers.Any(t => t.IsBeingPutOnStack && t.ControllerId == p.PlayerId));
             if (player != null) StartProcess(player, PutTriggerOnStack(player));
         }
 
         private IEnumerable<ChoiceRequest> PutTriggerOnStack(PlayerState player)
         {
-            var own = State.PendingTriggers.Where(t => t.ControllerId == player.PlayerId).ToList();
+            var own = State.PendingTriggers.Where(t => t.IsBeingPutOnStack && t.ControllerId == player.PlayerId).ToList();
             var trigger = own[0];
             // The order of several copies of the same ability makes no difference.
             var different = own.GroupBy(t => (t.Ability, t.Source.Name)).Select(g => g.First()).ToList();
@@ -151,6 +159,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> Resolve(StackItem item)
         {
             var card = State.GetCard(item.SourceCardId);
+            _resolving = item;
             item.LegalTargets = FindLegalTargets(item, card);
             if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {

@@ -54,7 +54,7 @@ namespace Commander.Core.Engine
             }
         }
 
-        private int CountCardsOwed(int mulligans) => Math.Max(0, mulligans - (_options.HasFreeFirstMulligan ? 1 : 0));
+        private int CountCardsOwed(int mulligans) => Math.Max(0, mulligans - (_options.HasFreeFirstMulligan ?? State.Players.Count > 2 ? 1 : 0));
 
         // ---------------------------------------------------------------- Turn structure
 
@@ -86,7 +86,14 @@ namespace Commander.Core.Engine
                 BeginTurn(State.GetPlayer(playerId), isExtraTurn: true);
                 return;
             }
-            BeginTurn(State.TurnOrderFrom((State.LastNormalTurnPlayerId + 1) % State.Players.Count).First());
+            var next = State.GetPlayer((State.LastNormalTurnPlayerId + 1) % State.Players.Count);
+            while (next.HasLost)
+            {
+                // Effects that last until this player's next turn end when that turn would have begun.
+                EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == next.PlayerId);
+                next = State.GetPlayer((next.PlayerId + 1) % State.Players.Count);
+            }
+            BeginTurn(next);
         }
 
         private void EnterStep(TurnStep step, string text = null)
@@ -178,7 +185,7 @@ namespace Commander.Core.Engine
                     break;
 
                 case TurnStep.PrecombatMain:
-                    foreach (var saga in active.Battlefield.Where(c => c.Face.Behavior.LastChapter > 0).ToList()) ChangeCounters(saga, CounterType.Lore, 1);
+                    foreach (var saga in active.Battlefield.Where(HasChapters).ToList()) ChangeCounters(saga, CounterType.Lore, 1);
                     break;
 
                 case TurnStep.DeclareAttackers:

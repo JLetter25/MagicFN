@@ -39,6 +39,9 @@ namespace Commander.Core.Engine
         private int _processOwnerId;
         private ChoiceRequest _request;
 
+        // The spell or ability that resolves, or the last one that did.
+        private StackItem _resolving;
+
         /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
         /// <param name="seats">2 to 4 players in turn order.</param>
         /// <param name="options">Leave out for the default rules.</param>

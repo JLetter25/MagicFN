@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -33,6 +34,9 @@ namespace Commander.Core.Engine
         GameState State { get; }
 
         void DealDamage(int sourceCardId, GameTarget target, int amount);
+
+        /// <summary>Deals this much to each of them at the same time.</summary>
+        void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
         void Discard(int playerId, IReadOnlyList<int> cardIds);
@@ -53,6 +57,9 @@ namespace Commander.Core.Engine
 
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
+
+        /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
+        IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 
         void Destroy(IReadOnlyList<int> cardIds);
         void Sacrifice(IReadOnlyList<int> cardIds);

@@ -94,6 +94,9 @@ namespace Commander.Core.Engine
             return card.IsPlaneswalker ? card.ControllerId : (int?)null;
         }
 
+        /// <summary>False when the player, planeswalker or battle that this creature attacks is no longer there to be damaged.</summary>
+        public static bool CanDamageTarget(GameState state, AttackingCreature attack) => !attack.HasLostTarget && GetDefendingPlayer(state, attack.Target) != null;
+
         /// <summary>Checks one blocker by itself. Menace also depends on the other blocks.</summary>
         public static string GetBlockerError(GameState state, int playerId, BlockDeclaration block)
         {
@@ -217,7 +220,7 @@ namespace Commander.Core.Engine
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
             var beyond = action.Parts.Where(p => !blockers.Contains(p.Target) && p.Amount > 0).ToList();
             if (beyond.Count == 0) return null;
-            if (!attacker.HasKeyword(Keyword.Trample) || beyond.Any(p => p.Target != attack.Target)) return "Damage can only go to creatures that block this attacker.";
+            if (!attacker.HasKeyword(Keyword.Trample) || beyond.Any(p => p.Target != attack.Target) || !CanDamageTarget(state, attack)) return "Damage can only go to creatures that block this attacker.";
             return blockers.All(b => action.Parts.Where(p => p.Target == b).Sum(p => p.Amount) >= GetLethalDamage(attacker, state.GetCard(b.CardId.Value)))
                 ? null
                 : "Every blocker needs lethal damage before the rest can trample over.";
@@ -326,6 +329,11 @@ namespace Commander.Core.Engine
                 !state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, action.FaceIndex)))
             {
                 return $"{face.Name} can only be cast in your main phase while the stack is empty.";
+            }
+
+            if (face.IsLegendary && !face.IsPermanent && !player.Battlefield.Any(c => c.Effective.HasType("Legendary") && (c.IsCreature || c.IsPlaneswalker)))
+            {
+                return $"{face.Name} can only be cast while you control a legendary creature or planeswalker.";
             }
 
             string firstProblem = null;

@@ -103,7 +103,7 @@ namespace Commander.Core.Engine
             }
 
             // An attacker with trample whose blockers are all gone deals its damage to what it attacks.
-            var tramples = attacker.HasKeyword(Keyword.Trample) && ActionRules.GetDefendingPlayer(state, attack.Target) != null;
+            var tramples = attacker.HasKeyword(Keyword.Trample) && ActionRules.CanDamageTarget(state, attack);
             if (tramples && left > 0) parts.Add(new DamageAssignment(attack.Target, left));
             else if (parts.Count > 0) parts[parts.Count - 1] = new DamageAssignment(parts[parts.Count - 1].Target, parts[parts.Count - 1].Amount + left);
             return parts;

@@ -52,6 +52,7 @@ namespace Commander.Core.Engine
             if (when.Type != happened.Type) return false;
             if (when.Player != Side.Any && (happened.PlayerId == delayed.ControllerId) != (when.Player == Side.You)) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null) return false;
+            if ((when.Type == TriggerType.DealsDamage || when.Type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
             return when.Cards == null || (happened.Card != null && when.Cards.Matches(happened.Card, new EffectContext(State, delayed.Source, delayed.ControllerId)));
         }
 

@@ -139,6 +139,9 @@ namespace Commander.Core.State
         public int? PlayerId { get; internal set; }
         public int Amount { get; internal set; }
 
+        /// <summary>For damage: true for all that the source dealt at that moment, false for the part of one player or permanent.</summary>
+        internal bool IsAllDamage { get; set; }
+
         /// <summary>For combat damage that was dealt to a battle.</summary>
         public bool IsToBattle { get; internal set; }
         public string CounterType { get; internal set; }
@@ -176,5 +179,8 @@ namespace Commander.Core.State
 
         /// <summary>See <see cref="StackItem.Memory"/>.</summary>
         public EffectMemory Memory { get; set; }
+
+        /// <summary>Set for all abilities that go on the stack in the same round. Later ones go on top of them.</summary>
+        public bool IsBeingPutOnStack { get; set; }
     }
 }

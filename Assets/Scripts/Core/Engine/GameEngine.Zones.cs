@@ -39,7 +39,7 @@ namespace Commander.Core.Engine
             foreach (var (card, to) in moves)
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
-                var snapshot = new CardSnapshot(card);
+                var snapshot = card.LastKnown = new CardSnapshot(card);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);
@@ -95,6 +95,7 @@ namespace Commander.Core.Engine
         {
             if (card.IsExiledFromStack && card.Zone == ZoneType.Stack) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
+            if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
             return FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any() ? ZoneType.Exile : destination;
         }
 
@@ -110,10 +111,14 @@ namespace Commander.Core.Engine
                 return replacement.Cards == null || (card != null && replacement.Cards.Matches(card, new EffectContext(State, s.Source, s.ControllerId)));
             }).Select(s => s.Ability.Replacement);
 
-        /// <summary>For "twice that many" and "that many plus one".</summary>
-        private int ReplaceAmount(ReplacementType type, int playerId, CardInstance card, int amount, string counterType = null)
+        /// <summary>
+        /// For "twice that many" and "that many plus one". The affected player may choose the order. That is not asked,
+        /// because more is what they want almost always, and adding before multiplying gives the most.
+        /// </summary>
+        private int ReplaceAmount(ReplacementType type, int playerId, CardInstance card, int amount, string counterType = null,
+            IReadOnlyCollection<CardInstance> except = null)
         {
-            foreach (var replacement in FindReplacements(type, playerId, card))
+            foreach (var replacement in FindReplacements(type, playerId, card, except).OrderBy(r => r.Times))
             {
                 if (replacement.CounterType == null || replacement.CounterType == counterType) amount = amount * replacement.Times + replacement.Plus;
             }
@@ -135,8 +140,8 @@ namespace Commander.Core.Engine
             {
                 card.SummoningSickness = true;
                 card.Timestamp = State.NextId++;
-                if (card.Face.IsPlaneswalker) card.AddCounters(CounterType.Loyalty, card.Face.Loyalty);
-                if (card.Face.HasType("Battle")) card.AddCounters(CounterType.Defense, card.Face.Defense);
+                if (card.Face.IsPlaneswalker) card.AddCounters(CounterType.Loyalty, CountOnEntering(card, CounterType.Loyalty, card.Face.Loyalty));
+                if (card.Face.HasType("Battle")) card.AddCounters(CounterType.Defense, CountOnEntering(card, CounterType.Defense, card.Face.Defense));
             }
             else if (card.IsToken)
             {
@@ -144,6 +149,10 @@ namespace Commander.Core.Engine
             }
             State.Touch();
         }
+
+        /// <summary>Counters that a permanent enters with are put on it like any others, so effects may change their number.</summary>
+        private int CountOnEntering(CardInstance card, string type, int amount) =>
+            ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, type, new[] { card });
 
         private void RemoveFromZone(CardInstance card)
         {
@@ -234,7 +243,7 @@ namespace Commander.Core.Engine
                 {
                     // Without a spell nothing is targeted, so hexproof does not matter.
                     var context = new EffectContext(State, card, controllerId);
-                    var hosts = face.Behavior.Enchant.Cards?.FindIn(ZoneType.Battlefield, context).Where(c => !c.IsProtectedFrom(card)).ToList();
+                    var hosts = face.Behavior.Enchant.Cards?.FindIn(ZoneType.Battlefield, context).Where(c => !c.IsProtectedFrom(card) && entered?.Contains(c) != true).ToList();
                     if (hosts == null || hosts.Count == 0) yield break;
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it enchants.", hosts, "Enchant {0}");
                     yield return ask;
@@ -296,16 +305,16 @@ namespace Commander.Core.Engine
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
-            if (counters > 0) ChangeCounters(card, rule.CounterType, counters);
+            if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters));
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
             {
-                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, 1);
+                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1));
             }
             AddCountersForEntering(card, entered);
             ReportMissingRules(card);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
-            if (face.Behavior.LastChapter > 0) ChangeCounters(card, CounterType.Lore, 1);
+            if (HasChapters(card)) ChangeCounters(card, CounterType.Lore, 1);
         }
 
         /// <summary>For "Each other creature you control enters with an additional +1/+1 counter on it."</summary>
@@ -379,10 +388,14 @@ namespace Commander.Core.Engine
             foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });
         }
 
-        /// <summary>Attaches an Aura or Equipment, unless the permanent has protection from it.</summary>
+        /// <summary>
+        /// Attaches an Aura or Equipment, unless it is there already or could not stay on that permanent.
+        /// </summary>
         private void Attach(CardInstance card, CardInstance to)
         {
-            if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || to.IsProtectedFrom(card)) return;
+            if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
+            if (to.IsProtectedFrom(card) || card.IsCreature || (card.IsEquipment && !to.IsCreature)) return;
+            if (card.IsAura && card.Face.Behavior.Enchant != null && !CanEnchant(card, to)) return;
             card.AttachedToId = to.InstanceId;
             card.Timestamp = State.NextId++;
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");

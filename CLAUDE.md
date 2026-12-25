@@ -44,6 +44,11 @@ Bots take the free places, and are there to test against. They only have to play
   "Stop at every step" (E) stops wherever you can do anything, without a time. Expect the timing to change.
 - **The screen explains itself** to people who do not know the rules: `HelpPanel`, `WordHelp` for words on cards, and the reason
   why a card cannot be played (`Table.ExplainWhyNotPlay`). New mechanics that players see need a line in `WordHelp`.
+- **Nobody has to guess what is going on,** as host or guest: whom the game waits for and what they decide (`Table.WaitingFor`),
+  why you are asked something (`Table.Explanation`, from `QuestionHelp`), and why a card is not what is printed on it
+  (`TableCard.Reasons`, from `CardReasons`, which asks `LayerSystem` and so cannot differ from the game). What others decide is
+  told by its kind only, because the question may name a hidden card. `ClarityTests` checks all of this in whole games. A new
+  `ChoiceType` or `StateBasedAction` needs its words there.
 - **Attacks and blocks work both ways around:** creatures first and then whom, or first whom and then creatures. Any permanent
   of an opponent stands for that player. Nothing is sent before you confirm it, and arrows show it. See `CombatPicks`.
 - **Animations explain the game and never decide it.** `TableMotion` compares two layouts and gets what happened between them as

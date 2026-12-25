@@ -602,6 +602,7 @@ namespace Commander.Tests
         {
             var network = new TestNetwork();
             var setup = new GameSetup();
+            setup.SetPlayerCount(4);
             using var host = new OnlinePlay(setup, "1.0", (d, _) => Task.FromResult(FindCards(d)));
             using var guest = CreatePlay(1);
             host.Host(network, "Hannah");
@@ -611,6 +612,7 @@ namespace Commander.Tests
             Assert.That(setup.Guests.Count, Is.EqualTo(1));
             host.Stop();
             Assert.That(setup.Guests, Is.Empty);
+            Assert.That(setup.PlayerCount, Is.EqualTo(4), "The bots are back.");
             Assert.That(setup.NameOf(0), Is.EqualTo("Player 1"));
         }
 

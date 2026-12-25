@@ -31,5 +31,13 @@ namespace Commander.Client
             parent.Add(child);
             return child;
         }
+
+        /// <summary>Shows what belongs in the field while it is empty, paler than what somebody enters. Call it after setting the text.</summary>
+        public static void SetHint(this TextField field, string hint)
+        {
+            field.textEdition.placeholder = hint;
+            field.EnableInClassList("text-field--empty", field.value.Length == 0);
+            field.RegisterValueChangedCallback(e => field.EnableInClassList("text-field--empty", e.newValue.Length == 0));
+        }
     }
 }

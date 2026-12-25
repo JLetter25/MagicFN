@@ -23,6 +23,7 @@ namespace Commander.Network
         private Task<IListener> _opening;
         private HostSession _host;
         private GuestSession _guest;
+        private int _usualPlayers;
         private bool _isChanged;
 
         /// <param name="setup">What you play, and who else does while you host.</param>
@@ -93,6 +94,7 @@ namespace Commander.Network
         {
             Stop();
             Problem = null;
+            _usualPlayers = _setup.PlayerCount;
             _setup.YourName = Visitors.CleanName(name, _usualName);
             _closing = new CancellationTokenSource();
             _opening = Start(() => service.HostAsync(_closing.Token));
@@ -176,15 +178,16 @@ namespace Commander.Network
         {
             if (!IsOn) return;
             _closing?.Cancel();
-            _closing = null;
             // One that still opens is not needed any more.
             _opening?.ContinueWith(t => t.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
             _opening = null;
             _host?.Dispose();
-            _host = null;
             _guest?.Dispose();
             _guest = null;
             _setup.RemoveGuests();
+            if (_closing != null) _setup.SetPlayerCount(_usualPlayers); // Guests may have taken the places of bots.
+            _closing = null;
+            _host = null;
             _setup.YourName = _usualName;
             _isChanged = true;
         }

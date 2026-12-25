@@ -110,7 +110,7 @@ namespace Commander.Table3D
             _savedDecks = left.Add(new ScrollView { name = "saved-decks" }, "saved-decks");
             var add = left.Add(new VisualElement(), "menu-add");
             _deckField = add.Add(new TextField { name = "deck-link", tooltip = "A public Archidekt deck link, or just its number." }, "text-field");
-            _deckField.textEdition.placeholder = "Paste an Archidekt link";
+            _deckField.SetHint("Paste an Archidekt link");
             _deckField.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) AddDeck();
@@ -139,14 +139,14 @@ namespace Commander.Table3D
             bottom.AddToClassList("panel");
             var players = _bots = bottom.Add(new VisualElement(), "menu-players");
             players.Add(new Label("Bots"), "heading");
-            for (var count = GameEngine.MinimumPlayers; count <= GameEngine.MaximumPlayers; count++)
+            for (var count = 0; count < GameEngine.MaximumPlayers; count++)
             {
                 var number = count;
                 _playerCounts.Add(players.Add(new Button(() =>
                 {
-                    _setup.SetPlayerCount(number);
+                    _setup.SetPlayerCount(1 + _setup.Guests.Count + number);
                     ShowSetup();
-                }) { text = (number - 1).ToString(), name = "bots-" + (number - 1) }, "choice"));
+                }) { text = number.ToString(), name = "bots-" + number }, "choice"));
             }
             _seats = bottom.Add(new VisualElement(), "menu-seats");
             _startButton = bottom.Add(new Button(StartGame) { text = "Start Game", name = "start-game" }, "primary-button");
@@ -371,7 +371,10 @@ namespace Commander.Table3D
             _includeSideboard.SetEnabled(_openDeck != null);
             for (var i = 0; i < _playerCounts.Count; i++)
             {
-                _playerCounts[i].EnableInClassList("choice--on", GameEngine.MinimumPlayers + i == _setup.PlayerCount);
+                // Guests take places, too. Without any there has to be a bot.
+                var count = 1 + _setup.Guests.Count + i;
+                _playerCounts[i].style.display = count >= GameEngine.MinimumPlayers && count <= GameEngine.MaximumPlayers ? DisplayStyle.Flex : DisplayStyle.None;
+                _playerCounts[i].EnableInClassList("choice--on", count == _setup.PlayerCount);
             }
 
             ShowSeats(choosing);

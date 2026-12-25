@@ -186,6 +186,10 @@
     margin: 10px 0 0 4px;
 }
 
+.menu-play-online {
+    margin-right: 10px;
+}
+
 /* Playing with friends: the code for them, or whose game it is. */
 .menu-online {
     flex-direction: row;

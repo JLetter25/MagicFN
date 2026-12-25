@@ -7,7 +7,7 @@
  *             plus danger for what cannot be taken back
  *   Choices   choice, and choice--on for the chosen one
  *   Boxes     panel
- *   Fields    text-field, option (a checkbox), slider, dropdown
+ *   Fields    text-field (with SetHint), option (a checkbox), slider, dropdown
  *   Colors    var(--text), var(--accent) and the others below
  *
  * Bold text uses the SemiBold font file, not -unity-font-style, which would only smear the letters.
@@ -151,7 +151,13 @@
     color: var(--danger);
 }
 
-.primary-button:disabled,
+/* Its dark text could not be read on a pale orange. */
+.primary-button:disabled {
+    background-color: var(--raised);
+    color: var(--muted);
+    opacity: 1;
+}
+
 .plain-button:disabled,
 .quiet-button:disabled {
     opacity: 0.35;
@@ -203,6 +209,11 @@
     background-color: var(--ink);
     color: var(--text);
     -unity-text-align: middle-left;
+}
+
+/* The hint in an empty field, see SetHint. */
+.text-field.text-field--empty > .unity-base-text-field__input {
+    color: var(--muted);
 }
 
 .text-field:focus > .unity-base-text-field__input {

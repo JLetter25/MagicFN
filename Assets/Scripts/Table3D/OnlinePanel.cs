@@ -51,8 +51,8 @@ namespace Commander.Table3D
 
             window.Add(new Label("Your name"), "heading");
             _name = window.Add(new TextField { name = "online-name", maxLength = LongestName }, "text-field");
-            _name.textEdition.placeholder = "What your friends call you";
             _name.SetValueWithoutNotify(PlayerPrefs.GetString(NameKey));
+            _name.SetHint("What your friends call you");
             _name.RegisterValueChangedCallback(_ => ShowState());
 
             window.Add(new Label("Host a game"), "heading").AddToClassList("online-part");
@@ -67,8 +67,8 @@ namespace Commander.Table3D
             window.Add(new Label("Join a friend"), "heading").AddToClassList("online-part");
             var join = window.Add(new VisualElement(), "online-row");
             _code = join.Add(new TextField { name = "online-code" }, "text-field");
-            _code.textEdition.placeholder = "The code from the host";
             _code.SetValueWithoutNotify(PlayerPrefs.GetString(CodeKey));
+            _code.SetHint("The code from the host");
             _code.RegisterValueChangedCallback(_ => ShowState());
             _code.RegisterCallback<KeyDownEvent>(e =>
             {

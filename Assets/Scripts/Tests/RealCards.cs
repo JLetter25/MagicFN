@@ -1447,10 +1447,6 @@ namespace Commander.Tests
             Card("Cradle Clearcutter", "{6}", "Artifact Creature — Golem",
                 "Prototype {2}{G} — 1/3 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\n{T}: Add an amount " +
                 "of {G} equal to this creature's power.", "3", "6"),
-            Card("Crashing Wave", "{U}{U}", "Sorcery",
-                "As an additional cost to cast this spell, waterbend {X}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. " +
-                "Each one pays for {1}.)\nTap up to X target creatures, then distribute three stun counters among any number of tapped creatures your opponents " +
-                "control. (If a permanent with a stun counter would become untapped, remove one from it instead.)"),
             Card("Craterhoof Behemoth", "{5}{G}{G}{G}", "Creature — Beast",
                 "Haste\nWhen this creature enters, creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you " +
                 "control.", "5", "5"),

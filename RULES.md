@@ -41,7 +41,6 @@ These situations can come up with cards that count as Full, and the engine then 
 - **Trample over a single blocker** (702.19b): the blocker always gets just lethal damage. You cannot give it more.
 - **Scry and surveil** (701.22, 701.25): you choose the order of the cards that stay on top, but not of those that go to the bottom.
 - **Searches by several players** (701.23i) happen one after another.
-- **A defeated Siege** (310.12b) returns with its other side up. It is not cast, so nothing sees a spell.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
 - **Mutate** (731.3a): when a merged creature goes to a graveyard or library, you are not asked for the order of its cards.
 - **Gifts** (702.174): the opponent who gets the gift is chosen as the spell or the ability of the permanent resolves, not while it is cast.
@@ -89,7 +88,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1d | Stun counters | Tested | `RulesInteractionTests.AStunCounterIsRemovedInsteadOfUntapping`, `RulesInteractionTests.AStunCounterStaysOnAnUntappedPermanent` |
 | 122.1h | Finality counters | Tested | `RulesInteractionTests.ACreatureWithAFinalityCounterIsExiledAndDoesNotDie` |
 | 122.1i, 729 | Rad counters | Tested | `MechanicFamilyTests.RadiationMillsAndCostsLifeForNonlandCards` |
-| 122.1j | Hone counters | Missing | |
+| 122.1j | Hone counters | Tested | `RulesGapTests.HoneCountersMakeTheEquippedCreatureStronger` |
 | 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
 | 122.5 | Moving counters | Tested | `StapleGapTests.TheOzolithKeepsCountersAndGivesThemAway`, `StapleGapTests.ResourcefulDefenseMovesAsManyCountersAsYouWant` |
 | 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith`, `CardInteractionTests.WindingConstrictorAddsOneOfEachKindAlsoForPlayers` |
@@ -114,7 +113,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 305.7 | Lands that become another basic land type (Blood Moon) | Tested | `CardInteractionTests.BloodMoonMakesNonbasicLandsMountainsAndNothingElse`, `CardInteractionTests.SongOfTheDryadsLeavesNothingOfACreature`, `RealEffectTests.ExtraLandTypesAlsoMakeMana` |
 | 306, 606 | Planeswalkers and loyalty abilities | Tested | `TriggerTests.PlaneswalkersActOncePerTurnAtSorcerySpeed` |
 | 309, 701.49 | Dungeons and venturing into them | Tested. Baldur's Gate Wilderness, which no card enters, is left out | `DungeonTests.YouChooseADungeonAndThenThePath`, `DungeonTests.TheLastRoomCompletesTheDungeon`, `DungeonTests.EveryRoomOfEveryDungeonIsUnderstood` |
-| 310 | Battles | Partly: see "Known differences" | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
+| 310 | Battles | Tested | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
+| 310.12b | A defeated Siege is cast with its other side up | Tested | `RulesGapTests.ADefeatedSiegeIsCastWithItsOtherSideUp`, `RulesGapTests.TheOtherSideOfASiegeCanBeCountered`, `RulesGapTests.ADefeatedSiegeThatIsNotCastStaysInExile`, `RulesGapTests.TheOtherSideOfASiegeCanBeASorcery` |
 | 400.7 | A card that changes zones is a new object | Tested | `RulesInteractionTests.ATargetThatLeftAndCameBackIsNotTheSameObject`, `TriggerTests.ACreatureThatLeftAndCameBackIsANewTarget`, `RulesCombatTests.APlaneswalkerThatLeftAndCameBackIsNotAttackedAnyMore` |
 | 406.3 | Cards that are exiled face down | Tested | `RulesReplacementTests.OnlyWhoeverMayPlayAFaceDownCardMayLookAtIt`, `RealZoneTests.NecropotenceHidesTheCardAndGivesItBackLater`, `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
 | 407 | Ante | Left out | |
@@ -130,7 +130,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep`, `CardInteractionTests.RubiniaKeepsTheCreatureWhileSheStaysTapped` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
-| 506.3, 508.4 | Creatures that enter attacking or blocking | Partly: attacking works, blocking does not | `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents`, `RealZoneTests.VoiceOfVictorySacrificesItsWarriors` |
+| 506.3, 508.4, 509.4 | Creatures that enter attacking or blocking | Tested | `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents`, `RealZoneTests.VoiceOfVictorySacrificesItsWarriors`, `RulesGapTests.BrimazBringsASecondBlocker`, `RulesGapTests.ACreatureThatEntersBlockingNeverBlocked`, `RulesGapTests.ATokenDoesNotBlockWhatIsGone` |
 | 506.4 | What removes a permanent from combat | Tested | `RulesCombatTests.ACreatureThatStopsBeingOneLeavesCombat`, `RulesCombatTests.AnAttackerThatChangesControllerLeavesCombat`, `RulesCombatTests.APlaneswalkerThatChangesControllerIsNotAttackedAnyMore`, `RulesCombatTests.TheControllerOfALostPlaneswalkerStillBlocks` |
 | 506.4b | Tapping a blocker does not stop it | Tested | `RulesCombatTests.TappingABlockerDoesNotStopItsBlockOrItsDamage` |
 | 506.5, 506.6 | Attacking or blocking alone | Tested | `RealEffectTests.ExaltedOnlyCountsALoneAttacker`, `WiderWordsTests.TheBeastNeedsCompany` |
@@ -200,7 +200,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 613.8 | Dependency | Tested | `CardInteractionTests.UrborgIsOnlyAMountainUnderBloodMoon`, `CardInteractionTests.AshayasCreaturesAreLandsForEveryOtherEffect`, `CardInteractionTests.ALordSeesTypesThatAnotherCardGives`, `RulesInteractionTests.ALordThatLosesItsAbilitiesGivesNothingAnyMore`, `RulesInteractionTests.OfTwoCreaturesThatTakeAwayEachOthersAbilitiesTheOlderOneWins` |
 | 614 | Replacement effects | Partly: cards drawn, life gained, tokens, counters, entering tapped, exile instead of a graveyard, extra triggers, and draws that go to another player | `RulesReplacementTests.TwoPlayersWhoTakeEachOthersDrawsDoNotGoOnForever`, `PermanentTests.ReplacementEffectsChangeWhatHappens`, `RulesObjectTests.ACardThatIsExiledInsteadDoesNotDie`, `WordingFamilyTests.PrimalVigorHelpsEverybody`, `WordingFamilyTests.GloomshriekerIsExiledInsteadOfDying` |
 | 614.5, 614.11 | Something else happens instead of a draw, once for each draw | Tested, see "Known differences" | `OtherWordsTests.UnderrealmLichReplacesEachDrawAlone`, `OtherWordsTests.AbundanceAsksForEachDraw`, `OtherWordsTests.ReplacedDrawsDoNotLoseTheGameWithAnEmptyLibrary` |
-| 614.9 | Damage that is dealt to something else | Partly: all damage at once (Pariah), but not a part of it or the next damage | `CardInteractionTests.PariahTakesTheDamageOfItsOwner`, `CardInteractionTests.PariahOnTheAttackerTurnsItsDamageAround`, `CardInteractionTests.PalisadeGiantAlsoTakesTheDamageOfOtherPermanents`, `CardInteractionTests.TwoGiantsDoNotPassDamageOnForever` |
+| 614.9 | Damage that is dealt to something else | Partly: all damage at once (Pariah) and excess damage, but not the next damage | `CardInteractionTests.PariahTakesTheDamageOfItsOwner`, `CardInteractionTests.PariahOnTheAttackerTurnsItsDamageAround`, `CardInteractionTests.PalisadeGiantAlsoTakesTheDamageOfOtherPermanents`, `CardInteractionTests.TwoGiantsDoNotPassDamageOnForever`, `RulesGapTests.ExcessDamageGoesToTheController`, `RulesGapTests.ExcessDamageIsDealtAtTheSameTime`, `RulesGapTests.SavingGraceTakesAllDamageOfTheTurn`, `RulesGapTests.GideonsSacrificeEndsWhenThePermanentLeaves` |
 | 614.10 | Skipping a turn, phase or step | Tested | `RealEffectTests.ASkippedDrawStepDrawsNothing`, `CardInteractionTests.StasisLeavesEverythingTapped`, `CardInteractionTests.ASkippedTurnDoesNotBegin`, `CardInteractionTests.StrangleholdTakesAwayExtraTurnsOfOpponents`, `CardInteractionTests.StonehornDignitaryTakesAwayOneCombatPhase` |
 | 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes`, `CardInteractionTests.ALandThatLosesItsAbilitiesEntersUntapped`, `CardInteractionTests.ACreatureThatLosesItsAbilitiesEntersWithoutItsCounters`, `WordingFamilyTests.VividCragEntersTappedAndWithCounters`, `WordingFamilyTests.HorizonExplorerLetsLandsEnterUntapped` |
 | 615 | Preventing damage | Partly: all of it, half, all but 1, the next damage, the next time a chosen source deals damage, and what else happens then. Not "when damage is prevented this way", with a target | `DamagePreventionTests.SafePassageProtectsYouAndYourCreaturesOnly`, `DamagePreventionTests.GiselaHalvesDamageToYouAndDoublesDamageToOpponents`, `DamagePreventionTests.TempleAltisaurLeavesOneDamageForOtherDinosaurs`, `RulesReplacementTests.PreventedDamageCanDoSomethingElse`, `RealEffectTests.PreventedCombatDamageNeverHappens`, `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
@@ -274,8 +274,9 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.81, 702.133, 702.138 | Retrace, jump-start and escape | Tested | `RealZoneTests.EveryWayToCastFromTheGraveyardIsOffered` |
 | 702.89 | Umbra armor | Tested | `RealZoneTests.UmbraArmorSavesTheCreatureFromDamageAndDestruction` |
 | 702.49 | Ninjutsu and commander ninjutsu | Tested | `RulesMechanicTests.ANinjaTakesThePlaceOfAnUnblockedAttacker`, `RulesMechanicTests.ABlockedAttackerCannotBeReturnedForNinjutsu`, `ThirdSharedWordsTests.ThousandFacedShadowCopiesAnotherAttackerAfterNinjutsu` |
-| 702.62 | Suspend | Tested, see "Known differences" | `RulesMechanicTests.ASuspendedSpellIsCastWhenTheLastCounterIsGone`, `RulesMechanicTests.ASuspendedCreatureHasHaste` |
-| 702.94 | Miracle | Tested, see "Known differences" | `RulesMechanicTests.MiracleWorksForTheFirstCardOfATurnOnly` |
+| 702.62 | Suspend, also when a card gains it, and what else removes its last counter | Tested | `RulesMechanicTests.ASuspendedSpellIsCastWhenTheLastCounterIsGone`, `RulesMechanicTests.ASuspendedCreatureHasHaste`, `RulesGapTests.TheLastTimeCounterMayBeRemovedByAnything`, `RulesGapTests.ASuspendedCardThatIsNotPlayedStaysInExile`, `RulesGapTests.ACreatureThatGainsSuspendComesBackWithHaste`, `RulesGapTests.DelaySuspendsTheCounteredSpell`, `RulesGapTests.DelayDoesNothingToACommanderThatGoesToTheCommandZone`, `RulesGapTests.TaigamCopiesTheSpellAndSuspendsIt`, `RulesGapTests.JhoiraSuspendsACardFromTheHand`, `RulesGapTests.ThePartingOfTheWaysSuspendsByManaValue`, `RulesGapTests.AbilitiesOfASuspendedCardWorkInExile` |
+| 702.63 | Vanishing | Tested | `RulesGapTests.VanishingEndsWithTheLastCounterHoweverItIsRemoved`, `RulesGapTests.FleshDuplicateOnlyGainsVanishingWhenTheOriginalHasNone` |
+| 702.94 | Miracle, which you may keep hidden | Tested | `RulesMechanicTests.MiracleWorksForTheFirstCardOfATurnOnly`, `RulesGapTests.ACardWithMiracleCanStayHidden`, `RulesGapTests.MiracleIsAskedInTheMiddleOfASpellThatDrawsMore` |
 | 702.120, 702.172, 702.183 | Escalate, spree and tiered | Tested | `RulesMechanicTests.EscalateCostsMoreForEachFurtherMode`, `RulesMechanicTests.EachSpreeModeCostsItsOwnMana`, `RulesMechanicTests.TieredChoosesExactlyOneCost` |
 | 702.131 | Ascend and the city's blessing | Tested | `RulesMechanicTests.TheCitysBlessingComesWithTenPermanentsAndStays`, `RulesMechanicTests.TheCitysBlessingNeedsAPermanentWithAscend` |
 | 702.141 | Encore | Tested | `RulesMechanicTests.EncoreAttacksEachOpponentOnce` |
@@ -331,7 +332,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 709 | Split cards and fuse | Tested | `PermanentTests.SplitCardsWithFuseCanDoBoth` |
 | 709.5 | Rooms | Tested | `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `MechanicFamilyTests.ALockedDoorDoesNothing` |
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
-| 710, 719 | Flip and Attraction cards | Missing | |
+| 710 | Flip cards | Tested | `RulesGapTests.RuneTailIsFlippedForGood` |
+| 719 | Attraction cards | Missing | |
 | 702.169, 720 | Case cards | Tested | `LateFamilyTests.ACaseIsSolvedAtTheEndOfYourTurnAndStaysSolved` |
 | 723 | Preparation cards | Tested | `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce` |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform`, `StapleGapTests.EddieBrockTurnsIntoVenom` |

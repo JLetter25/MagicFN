@@ -78,7 +78,6 @@ namespace Commander.Table3D
                 _art.Show(picture, commanders.TryGetValue(seat.PlayerId, out var commander) ? commander : null);
                 player.Add(new Label(nameOf(seat.PlayerId)), "end-name");
                 player.Add(new Label(seat == winner ? "Winner" : seat.HasLost ? "Out" : "Draw"), "end-result");
-                player.Add(new Label($"{seat.Life} life"), "note");
             }
             style.display = DisplayStyle.Flex;
             // Added after the first layout, so that it fades in.

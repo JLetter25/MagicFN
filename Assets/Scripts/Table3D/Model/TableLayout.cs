@@ -117,9 +117,9 @@ namespace Commander.Table3D
         private const float Lift = 0.012f;
 
         /// <summary>A hand is held like a fan: the outermost cards lean the most, in degrees, and lie the lowest.</summary>
-        private const float MostTilt = 4.5f;
+        private const float MostTilt = 5;
         private const float TiltPerCard = 1.4f;
-        private const float MostDrop = 0.11f;
+        private const float MostDrop = 0.12f;
 
         /// <summary>The middle of a row, and the size of its cards.</summary>
         private readonly struct Row
@@ -142,7 +142,7 @@ namespace Commander.Table3D
         private static readonly Row Stack = new Row(1.71f, 1.2f);
         private static readonly Row Creatures = new Row(0.09f, 2.3f);
         private static readonly Row Lands = new Row(-1.66f, 1.5f);
-        private static readonly Row Hand = new Row(-3.62f, 2.7f);
+        private static readonly Row Hand = new Row(-3.66f, 2.55f);
 
         // The same when one player has the table. The labels of the others and your hand stay where they are.
         private static readonly Row CloseStack = new Row(3.89f, 1.2f);
@@ -202,7 +202,7 @@ namespace Commander.Table3D
             var landsLeft = seat.PlayerId == TableGame.You ? left : AddCommandZone(seat, left, lands);
             var landsRight = AddPiles(seat, right, lands, MatArea.Library, MatArea.Graveyard, MatArea.Exile);
             AddArea(MatArea.Lands, seat, landsLeft, landsRight, lands, seat.BackRow.Count == 0);
-            AddRow(seat.BackRow, landsLeft, landsRight, lands);
+            AddRow(seat.BackRow, landsLeft, landsRight, lands, middle: 0);
         }
 
         /// <summary>Your hand is always there, because you can need it at any time.</summary>
@@ -253,8 +253,11 @@ namespace Commander.Table3D
             return left - Gap;
         }
 
-        /// <summary>Puts cards side by side in the middle of the given space. They overlap if there are too many.</summary>
-        private void AddRow(IReadOnlyList<TableCard> cards, float left, float right, Row row, bool isFan = false)
+        /// <summary>
+        /// Puts cards side by side in the middle of the given space, or as near as possible to another middle. They overlap if
+        /// there are too many.
+        /// </summary>
+        private void AddRow(IReadOnlyList<TableCard> cards, float left, float right, Row row, bool isFan = false, float? middle = null)
         {
             if (cards.Count == 0) return;
             var widths = cards.Select(c => (c.IsTapped ? CardDepth : CardWidth) * row.Scale).ToList();
@@ -264,7 +267,7 @@ namespace Commander.Table3D
             var squeeze = Enumerable.Range(1, cards.Count - 1).Select(i => Math.Max(0, right - left - widths[i]) / starts[i]).Append(1).Min();
             var total = widths.Select((w, i) => starts[i] * squeeze + w).Max();
 
-            var x = (left + right - total) / 2;
+            var x = Math.Max(left, Math.Min(right - total, (middle ?? (left + right) / 2) - total / 2));
             for (var i = 0; i < cards.Count; i++)
             {
                 var step = (widths[i] + Gap) * squeeze;

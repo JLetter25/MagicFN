@@ -39,6 +39,10 @@ namespace Commander.Table3D
         private const float MostLargeSeatHeight = 88;
         private const float MostSmallSeatHeight = 50;
 
+        // The box that tells what is about to happen, as a part of the table's width, and in pixels. The width is also in the style sheet.
+        private const float CalloutWidth = 0.24f;
+        private const float CalloutGap = 16;
+
         /// <summary>The part of a card's height with its name.</summary>
         private const float NameLine = 0.11f;
 
@@ -95,6 +99,7 @@ namespace Commander.Table3D
         {
             public VisualElement Root;
             public VisualElement Face;
+            public Texture2D Picture;
             public VisualElement Glow;
             public VisualElement Text;
             public Label Name;
@@ -140,7 +145,7 @@ namespace Commander.Table3D
             var isYours = active?.PlayerId == TableGame.You;
             _turn.text = _game.Part == null ? "Opening hands" : active == null ? "The game is over" : isYours ? "Your turn" : $"{active.Name}'s turn";
             _turnBar.EnableInClassList("bar--yours", isYours && _game.Part != null);
-            for (var i = 0; i < TurnParts.Length; i++) _turnParts[i].EnableInClassList("turn-part--now", TurnParts[i].Part == _game.Part);
+            for (var i = 0; i < TurnParts.Length; i++) _turnParts[i].EnableInClassList("turn-part--now", TurnParts[i].Part == _game.Part && !_game.IsOver);
         }
 
         /// <summary>What moves between two changes of the game: the time that is left, and the glow.</summary>
@@ -252,6 +257,7 @@ namespace Commander.Table3D
                 var isSmall = area.PlayerId != _layout.Seats[0].PlayerId && area.PlayerId != TableGame.You;
                 _areaLabels[i].text = isSmall && area.Area == MatArea.CommandZone ? "Command" : GetAreaName(area.Area);
                 _areaLabels[i].EnableInClassList("area-name--small", isSmall);
+                _areaLabels[i].EnableInClassList("area-name--row", area.Area == MatArea.Creatures || area.Area == MatArea.Lands);
             }
         }
 
@@ -329,10 +335,10 @@ namespace Commander.Table3D
                 SetBounds(_cardLabels[i].Root, GetBounds(place, moving.Now));
                 // The mouse finds a raised card in its old place, so that it does not lose the cards next to it.
                 var isRaised = moving.Raised > 0;
-                var bounds = isRaised ? GetBounds(place.X, place.Card.IsTapped, moving.Shown) : GetBounds(place, moving.Now);
+                var bounds = isRaised ? GetFullBounds(place.Card.IsTapped, moving.Shown) : GetBounds(place, moving.Now);
                 var (width, height) = (bounds.width, bounds.height);
                 if (float.IsNaN(height)) continue;
-                PlaceFace(_cardLabels[i], bounds, isRaised, isRaised ? moving.Shown : moving.Now, GetBounds(place.X, place.Card.IsTapped, moving.Now).width);
+                PlaceFace(_cardLabels[i], bounds, isRaised, isRaised ? moving.Shown : moving.Now, isRaised ? _images.Get(place.Card) : null, GetFullBounds(place.Card.IsTapped, moving.Now).width);
                 // The lower edge of a tapped card is on the left.
                 var isTapped = place.Card.IsTapped;
                 _cardLabels[i].Text.style.left = isTapped ? height * TableLayout.CardDepth / TableLayout.CardWidth * CreditLines : 0;
@@ -359,6 +365,7 @@ namespace Commander.Table3D
             // This one stays in view, whatever part of the table that shows.
             _callout.style.top = _tableArea.layout.height / 2 - (_layout.StackZ + LargeSeatHeight / 2) * _pixelsPerUnit;
             _callout.style.height = LargeSeatHeight * _pixelsPerUnit;
+            _callout.style.left = FindCalloutLeft();
             _banner.style.top = _callout.style.top;
             _banner.style.height = _callout.style.height;
         }
@@ -372,8 +379,20 @@ namespace Commander.Table3D
             return new Rect(topLeft, ToTableArea(left + place.VisibleWidth * size, pose.Z - place.Depth * size / 2) - topLeft);
         }
 
+        /// <summary>Next to the spells that it is about, or in the middle for an ability, which has no card.</summary>
+        private float FindCalloutLeft()
+        {
+            var width = _tableArea.layout.width * CalloutWidth;
+            var left = (_tableArea.layout.width - width) / 2;
+            for (var i = 0; i < _layout.Cards.Count; i++)
+            {
+                if (_layout.Cards[i].Card.Zone == ZoneType.Stack) left = Mathf.Max(left, GetBounds(_layout.Cards[i], _layout.Cards[i].Pose).xMax + CalloutGap);
+            }
+            return Mathf.Min(left, _tableArea.layout.width - width);
+        }
+
         /// <summary>Where all of the card is, also what lies under the next one.</summary>
-        private Rect GetBounds(float _, bool isTapped, CardPose pose)
+        private Rect GetFullBounds(bool isTapped, CardPose pose)
         {
             var half = new Vector2(isTapped ? TableLayout.CardDepth : TableLayout.CardWidth, isTapped ? TableLayout.CardWidth : TableLayout.CardDepth) * pose.Scale / 2;
             var topLeft = ToTableArea(pose.X - half.x, pose.Z + half.y);
@@ -381,9 +400,15 @@ namespace Commander.Table3D
         }
 
         /// <summary>The glow and the text go with the card when it is raised, and lean with it in the hand.</summary>
-        private static void PlaceFace(CardLabel label, Rect bounds, bool isRaised, CardPose pose, float fullWidth)
+        private static void PlaceFace(CardLabel label, Rect bounds, bool isRaised, CardPose pose, Texture2D picture, float fullWidth)
         {
             label.Root.EnableInClassList("table-card--raised", isRaised);
+            // The frames of the cards next to it are over all pictures on the table, so a raised card has its own here.
+            if (picture != label.Picture)
+            {
+                label.Picture = picture;
+                label.Face.style.backgroundImage = picture == null ? new StyleBackground(StyleKeyword.Null) : new StyleBackground(picture);
+            }
             var root = label.Root;
             label.Face.style.left = bounds.x - root.style.left.value.value;
             label.Face.style.top = bounds.y - root.style.top.value.value;

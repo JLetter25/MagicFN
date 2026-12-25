@@ -122,6 +122,12 @@
     -unity-text-align: middle-center;
 }
 
+/* The two rows of your side say it at their left end, away from the middle. */
+.area-name--row {
+    padding-left: 20px;
+    -unity-text-align: middle-left;
+}
+
 .area-name--small {
     letter-spacing: 0;
     font-size: 9px;
@@ -266,22 +272,22 @@
     border-width: 3px;
     border-radius: 11px;
     border-color: rgb(255, 196, 98);
-    box-shadow: 0 0 18px 3px rgba(255, 170, 60, 0.70);
+    box-shadow: 0 0 12px 1px rgba(255, 170, 60, 0.60);
 }
 
 .glow--respond {
     border-color: var(--respond);
-    box-shadow: 0 0 22px 5px rgba(84, 220, 255, 0.75);
+    box-shadow: 0 0 14px 2px rgba(84, 220, 255, 0.70);
 }
 
 .glow--picked {
     border-color: rgb(255, 104, 84);
-    box-shadow: 0 0 20px 4px rgba(255, 80, 60, 0.75);
+    box-shadow: 0 0 13px 1px rgba(255, 80, 60, 0.65);
 }
 
 .glow--block {
     border-color: rgb(92, 184, 255);
-    box-shadow: 0 0 20px 4px rgba(70, 160, 255, 0.75);
+    box-shadow: 0 0 13px 1px rgba(70, 160, 255, 0.65);
 }
 
 /* The players. The one with the largest part of the table has the larger label. */
@@ -497,7 +503,6 @@
 /* What is about to happen */
 .callout {
     position: absolute;
-    right: 0;
     width: 24%;
     flex-direction: row;
     align-items: center;
@@ -624,7 +629,7 @@
     right: -14px;
     margin: 0;
     padding: 0;
-    background-image: linear-gradient(to right, rgba(6, 8, 16, 0), rgba(6, 8, 16, 0.96) 32%, rgba(6, 8, 16, 0.96) 68%, rgba(6, 8, 16, 0));
+    background-image: linear-gradient(to right, rgba(6, 8, 16, 0) 25%, rgba(6, 8, 16, 0.92) 40%, rgba(6, 8, 16, 0.92) 60%, rgba(6, 8, 16, 0) 75%);
     font-size: 46px;
     -unity-font-definition: resource("Fonts/Titling-Regular");
     -unity-text-align: middle-center;

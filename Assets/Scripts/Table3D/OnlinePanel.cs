@@ -55,6 +55,15 @@ namespace Commander.Table3D
             _name.SetHint("What your friends call you");
             _name.RegisterValueChangedCallback(_ => ShowState());
 
+            var state = window.Add(new VisualElement(), "online-row");
+            _status = state.Add(new Label { name = "online-status" }, "status");
+            _status.AddToClassList("online-status");
+            _cancel = state.Add(new Button(() =>
+            {
+                _online.Stop();
+                ShowState();
+            }) { text = "Cancel", name = "cancel-online" }, "plain-button");
+
             window.Add(new Label("Host a game"), "heading").AddToClassList("online-part");
             window.Add(new Label("Your computer runs the game, so it has to stay on. You get a code for your friends. Up to three can join, and bots can take the free places."), "note");
             foreach (var way in OnlineWays.All)
@@ -76,14 +85,6 @@ namespace Commander.Table3D
             }, TrickleDown.TrickleDown);
             _join = join.Add(new Button(Join) { text = "Join", name = "join-game" }, "primary-button");
 
-            var bottom = window.Add(new VisualElement(), "online-row");
-            _status = bottom.Add(new Label { name = "online-status" }, "status");
-            _status.AddToClassList("online-status");
-            _cancel = bottom.Add(new Button(() =>
-            {
-                _online.Stop();
-                ShowState();
-            }) { text = "Cancel", name = "cancel-online" }, "plain-button");
             style.display = DisplayStyle.None;
         }
 

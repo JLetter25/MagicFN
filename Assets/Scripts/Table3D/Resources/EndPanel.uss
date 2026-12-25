@@ -9,7 +9,7 @@
     align-items: center;
     justify-content: center;
     opacity: 0;
-    background-image: radial-gradient(ellipse farthest-side at center, rgba(5, 7, 14, 0.96), rgba(5, 7, 14, 0.90) 55%, rgba(5, 7, 14, 0.66));
+    background-image: radial-gradient(ellipse farthest-side at center, rgba(5, 7, 14, 0.97), rgba(5, 7, 14, 0.94) 60%, rgba(5, 7, 14, 0.72));
     backdrop-filter: blur(6px);
     transition-property: opacity;
     transition-duration: 0.5s;

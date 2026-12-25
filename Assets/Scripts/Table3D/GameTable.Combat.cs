@@ -113,10 +113,11 @@ namespace Commander.Table3D
         /// <summary>On the edge of the card, so that the arrow does not cover the card itself.</summary>
         private static Vector2 FindArrowStart(Rect from, Vector2 end)
         {
+            if (from.Contains(end)) return from.center;
+            // Near the middle of the edge, so that it is clear which card an arrow belongs to.
             var way = end - from.center;
-            if (way == Vector2.zero || from.Contains(end)) return from.center;
-            var part = Mathf.Min(Mathf.Abs(way.x) < 0.01f ? 1 : from.width / 2 / Mathf.Abs(way.x), Mathf.Abs(way.y) < 0.01f ? 1 : from.height / 2 / Mathf.Abs(way.y));
-            return from.center + way * Mathf.Min(1, part);
+            var x = from.center.x + Mathf.Clamp(way.x, -from.width, from.width) * 0.2f;
+            return new Vector2(x, end.y < from.yMin ? from.yMin : end.y > from.yMax ? from.yMax : from.center.y);
         }
 
         private Vector2? FindArrowEnd(TableArrow arrow, Rect from)

@@ -201,7 +201,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages))
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }

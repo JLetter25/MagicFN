@@ -105,7 +105,8 @@ namespace Commander.Core.Effects
             context.State.FindRules(RuleType.TargetingCostsLife).Where(r => r.Source == card && r.ControllerId != context.ControllerId).Sum(r => r.Ability.Rule.Number);
 
         private static string GetPriceError(CardInstance card, EffectContext context) =>
-            !context.IsAnnouncing || context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? null : $"You cannot pay the life to target {card.Name}.";
+            context.IsAnnouncing && !context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? $"You cannot pay the life to target {card.Name}."
+                : context.CanPayWithTarget?.Invoke(card) == false ? $"You cannot pay the mana to target {card.Name}." : null;
 
         /// <summary>Hexproof, shroud and protection.</summary>
         private static string GetProtectionError(CardInstance card, CardInstance source, int controllerId)

@@ -234,6 +234,14 @@ namespace Commander.Core.Cards
         private bool TryEquipWithMore(string cost, string more, string text)
         {
             Amount less = null;
+            var forTarget = Regex.Match(more, @"^This ability costs \{(?:(?<n>\d+)\} less to activate for each color of|X\} less to activate, where X is the power of) the creature it targets\.?$", Options);
+            if (forTarget.Success)
+            {
+                if (!TryEquip(cost, TargetSpec.YourCreature, text)) return false;
+                var each = forTarget.Groups["n"].Success ? int.Parse(forTarget.Groups["n"].Value) : 0;
+                _behavior.Activated.Last().CostsLessForTarget = (target, _) => each > 0 ? target.Effective.Colors.Count * each : Math.Max(0, target.Power);
+                return true;
+            }
             var isOnce = Regex.IsMatch(more, "^Activate only once each turn\\.?$", Options);
             var match = Regex.Match(more, @"^This ability costs \{(?<n>\d+)\} less to activate (?:for each (?<each>[^.]+)|if (?<if>[^.]+))\.?$", Options);
             if (match.Success && match.Groups["each"].Success) less = ParseCount(match.Groups["each"].Value)?.Times(int.Parse(match.Groups["n"].Value));

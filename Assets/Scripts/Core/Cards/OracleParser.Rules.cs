@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules))
+            foreach (var rule in TargetCostRules.Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -493,14 +493,14 @@ namespace Commander.Core.Cards
                 return new Nothing();
             }),
 
-            new Rule(@"exile the top (?:card|(?<n>#) cards) of (?<whose>your library|each player's library|each opponent's library|that player's library|their library|target player's library|target opponent's library)", (p, m) =>
+            new Rule(@"exile the top (?:card|(?<n>#) cards) of (?<whose>your library|each player's library|each opponent's library|that player's library|their library|target player's library|target opponent's library)(?<hidden> face down)?", (p, m) =>
             {
                 var whose = m.Groups["whose"].Value.ToLowerInvariant().Replace("'s library", "");
                 var who = whose == "your library" ? PlayerSet.You : p.ParsePlayers(whose == "their library" ? "that player" : whose);
                 var count = m.Groups["n"].Success ? p.ParseNumber(m.Groups["n"].Value) : 1;
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
-                return new ExileTop(who, count);
+                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>
                 m.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat)),

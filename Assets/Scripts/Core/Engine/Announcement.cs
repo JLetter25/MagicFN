@@ -12,7 +12,7 @@ namespace Commander.Core.Engine
     /// A spell or ability on its way to the stack, with everything that has been chosen for it so far. The rules
     /// check uses it to find out whether any way through all the choices exists, and the engine to ask for them.
     /// </summary>
-    internal sealed class Announcement
+    internal sealed partial class Announcement
     {
         private Announcement(GameState state, PlayerState player, CardInstance card, Ability ability, CardSnapshot snapshot = null)
         {
@@ -69,21 +69,28 @@ namespace Commander.Core.Engine
             };
             if (state.FindRules(RuleType.PaysLifeForBlack, player).Any()) used.Mana = used.Mana.WithPhyrexianBlack();
             if (state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any(r => r.Ability.Rule.ForAbilities && r.Fits(r.Ability.Rule.Cards, card))) used.Mana = used.Mana.WithAnyColors();
-            used.ExtraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
+            used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
+            if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
             foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip)))
             {
+                if (rule.Ability.Rule.IfTarget is CardFilter target)
+                {
+                    var (ruleContext, amount) = (new EffectContext(state, rule.Source, rule.ControllerId), rule.Ability.Rule.Amount);
+                    used.AddTargetReduction(c => target.Matches(c, ruleContext) ? amount.Evaluate(ruleContext) : 0);
+                    continue;
+                }
                 if (rule.Ability.Rule.IsFree)
                 {
                     // Only the first equip ability of the turn.
                     if (state.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == player.PlayerId && (e.Item?.Ability as ActivatedAbility)?.IsEquip == true)) continue;
                     used.Mana = ManaCost.Parse("{0}");
-                    used.ExtraGeneric = 0;
+                    used._extraGeneric = 0;
                     break;
                 }
                 var less = rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId));
                 // X is not chosen yet. Whatever it will be, at least one mana has to be left.
                 if (rule.Ability.Rule.LeavesOneMana) less = Math.Min(less, Math.Max(0, used.Mana.ManaValue + used.ExtraGeneric - 1));
-                used.ExtraGeneric -= less;
+                used._extraGeneric -= less;
             }
             used.Context.IsXOpen = used.HasX;
             return used;
@@ -188,7 +195,8 @@ namespace Commander.Core.Engine
         private bool TapsForMana { get; set; }
 
         /// <summary>Commander tax plus cost increases minus reductions.</summary>
-        private int ExtraGeneric { get; set; }
+        private int ExtraGeneric => _extraGeneric - TargetReduction;
+        private int _extraGeneric;
 
         // What has been chosen so far.
         public List<int> Modes { get; set; } = new List<int>();
@@ -465,7 +473,7 @@ namespace Commander.Core.Engine
         private void ApplyCostChanges(ManaCost mana)
         {
             foreach (var cost in Costs) mana = mana.Plus(cost.Mana);
-            ExtraGeneric = Tax;
+            _extraGeneric = Tax;
 
             var changes = State.FindStatics(s => s.CostChange != null).Where(s =>
             {
@@ -473,20 +481,31 @@ namespace Commander.Core.Engine
                 if (change.Caster != Side.Any && (s.ControllerId == Player.PlayerId) != (change.Caster == Side.You)) return false;
                 if (change.Applies?.Invoke(new EffectContext(State, s.Source, s.ControllerId), Player, Card) == false) return false;
                 return change.Spells.MatchesSpell(Card, FaceIndex, new EffectContext(State, s.Source, change.Spells.Side == Side.Any ? Player.PlayerId : s.ControllerId));
-            }).Select(s => (Change: s.Ability.CostChange, Times: s.Ability.CostChange.Times?.Evaluate(new EffectContext(State, s.Source, s.ControllerId)) ?? 1)).ToList();
+            }).ToList();
+            foreach (var found in changes.Where(s => s.Ability.CostChange.IfTarget != null))
+            {
+                var (change, context) = (found.Ability.CostChange, new EffectContext(State, found.Source, found.ControllerId));
+                AddTargetReduction(c => change.IfTarget.Matches(c, context) ? (change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0) : 0);
+            }
+            if (Face.Behavior.CostsLessForTarget != null) AddTargetReduction(c => Face.Behavior.CostsLessForTarget(c, Context));
+            var always = changes.Where(s => s.Ability.CostChange.IfTarget == null).Select(s => (Change: s.Ability.CostChange, Times: s.Ability.CostChange.Times?.Evaluate(new EffectContext(State, s.Source, s.ControllerId)) ?? 1)).ToList();
 
-            foreach (var (change, times) in changes.Where(c => c.Change.More != null))
+            foreach (var (change, times) in always.Where(c => c.Change.More != null))
             {
                 for (var i = 0; i < times; i++) mana = mana.Plus(change.More);
             }
-            foreach (var (change, times) in changes.Where(c => c.Change.Less != null && c.Times > 0))
+            foreach (var (change, times) in always.Where(c => c.Change.Less != null && c.Times > 0))
             {
                 // Generic reductions also count against commander tax and X, so they are kept apart.
                 if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
-                else ExtraGeneric -= change.Less.Generic * times;
+                else _extraGeneric -= change.Less.Generic * times;
             }
-            ExtraGeneric -= (Face.Behavior.CostsLess?.Evaluate(Context) ?? 0) + (Option?.CostsLess?.Evaluate(Context) ?? 0);
+            _extraGeneric -= (Face.Behavior.CostsLess?.Evaluate(Context) ?? 0) + (Option?.CostsLess?.Evaluate(Context) ?? 0);
             if (State.FindRules(RuleType.PaysLifeForBlack, Player).Any()) mana = mana.WithPhyrexianBlack();
+            foreach (var rule in State.FindRules(RuleType.PaysLifeForOneSymbol, Player).Where(r => r.Ability.Rule.Cards.MatchesSpell(Card, FaceIndex, new EffectContext(State, r.Source, r.ControllerId))))
+            {
+                mana = mana.WithOnePhyrexian(rule.Ability.Rule.ManaSymbol);
+            }
             Mana = mana;
         }
     }

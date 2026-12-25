@@ -197,6 +197,7 @@ namespace Commander.Core.Cards
                 _behavior.Keywords.Add(Keyword.CannotBeCountered);
                 return true;
             }
+            if (TryUnusualCost(line)) return true;
             if (Regex.IsMatch(line, @"^~ can be your commander\.$", Options)) return true;
 
             var match = Regex.Match(line, @"^As an additional cost to cast ~, (?<cost>[^.]+)\.$", Options);
@@ -216,7 +217,7 @@ namespace Commander.Core.Cards
                 _behavior.CastingOptions.AddRange(either.Select(c => new CastingOption(Capitalize(c.Text.Substring(0, 1)) + c.Text.Substring(1)) { Extra = c }));
                 return true;
             }
-            match = Regex.Match(line, @"^~ costs \{(?<n>\d+|X)\} less to cast(?: for each (?<each>[^.,]+)|, where X is (?<x>[^.]+)| if (?<if>[^.]+))\.$", Options);
+            match = Regex.Match(line, @"^~ costs \{(?<n>\d+|X)\} less to cast(?: for each (?<each>[^.,]+)|, where X is (?<x>[^.]+)| (?:if|as long as) (?<if>[^.]+))\.$", Options);
             if (match.Success)
             {
                 Amount less = null;

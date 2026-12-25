@@ -81,6 +81,9 @@ namespace Commander.Core.Cards
         /// <summary>For "This ability costs {1} less to activate for each ...".</summary>
         public Amount CostsLess { get; internal set; }
 
+        /// <summary>For "This ability costs {1} less to activate for each color of the creature it targets."</summary>
+        internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
+
         /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
@@ -508,6 +511,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "for each ...": how many times it counts. It is counted for whoever controls the permanent.</summary>
         internal Amount Times { get; set; }
+
+        /// <summary>For "Spells you cast that target a creature cost {2} less to cast."</summary>
+        internal CardFilter IfTarget { get; set; }
 
         /// <summary>For "during your turn" and "the first spell you cast each turn". It gets the permanent and the one who casts.</summary>
         internal Func<EffectContext, PlayerState, CardInstance, bool> Applies { get; set; }

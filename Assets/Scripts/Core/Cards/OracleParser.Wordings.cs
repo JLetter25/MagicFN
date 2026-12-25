@@ -25,7 +25,7 @@ namespace Commander.Core.Cards
             // Newer legends are "he" and "she".
             line = Regex.Replace(line, @"\b(?:his|her) owner's\b", "its owner's", Options);
             line = Regex.Replace(line, @"\b(on|from|of|to|with|sacrifice|exile|return|transform|untap|tap|flip) (?:him|her)\b", "$1 it", Options);
-            line = JoinCopySentences(line);
+            line = JoinFaceDown(JoinCopySentences(line));
             return line.Replace(" entering the battlefield causes ", " entering causes ");
         }
 
@@ -371,7 +371,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("lose life equal to the (?:amount of )?life (?:they|that player|you)(?:'ve)? lost this turn", (p, m) =>
                 p.Remembering(new ForEachOwnAmount(p._who, (o, c) => c.State.History.Where(e => e.Type == TriggerType.LoseLife && e.PlayerId == o.PlayerId).Sum(e => e.Amount), (o, n) => new LoseLife(o, n)))),
-            new Rule("exile the top (?<n>#) cards of (?:your|their) library", (p, m) => p.IsYou ? null : p.With(m, n => new ExileTop(p._who, n))),
+            new Rule("exile the top (?<n>#) cards of (?:your|their) library(?<hidden> face down)?", (p, m) => p.IsYou ? null : p.With(m, n => new ExileTop(p._who, n) { IsHidden = m.Groups["hidden"].Success })),
             new Rule("(?:exile|put) all (?:the )?cards from (?:your|their) graveyard on the bottom of (?:your|their) library in a random order", (p, m) =>
             {
                 var who = p._who;

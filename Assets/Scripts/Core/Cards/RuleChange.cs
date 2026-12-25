@@ -90,6 +90,9 @@ namespace Commander.Core.Cards
         /// <summary>"For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
         PaysLifeForBlack,
 
+        /// <summary>For the Defilers: 2 life can be paid in place of one mana symbol of a spell.</summary>
+        PaysLifeForOneSymbol,
+
         /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast."</summary>
         TargetingCostsLife,
 
@@ -167,6 +170,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For SpellsHaveKeyword: from where the spell has to be cast, or null for anywhere.</summary>
         internal System.Func<ZoneType, bool> IsFrom { get; set; }
+
+        /// <summary>For PaysLifeForOneSymbol, such as "{G}".</summary>
+        internal string ManaSymbol { get; set; }
+
+        /// <summary>For AbilitiesCostLess: only abilities that target one of these.</summary>
+        internal CardFilter IfTarget { get; set; }
 
         /// <summary>For AbilitiesCostLess: only equip abilities.</summary>
         internal bool OnlyEquip { get; set; }

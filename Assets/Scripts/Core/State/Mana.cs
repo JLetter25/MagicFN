@@ -236,6 +236,13 @@ namespace Commander.Core.State
         /// <summary>For "For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
         internal ManaCost WithPhyrexianBlack() => new ManaCost(Text.Replace("{B}", "{B/P}"));
 
+        /// <summary>Lets 2 life be paid for one of these symbols.</summary>
+        internal ManaCost WithOnePhyrexian(string symbol)
+        {
+            var at = Text.IndexOf(symbol, StringComparison.Ordinal);
+            return at < 0 ? this : new ManaCost(Text.Substring(0, at) + symbol.Replace("}", "/P}") + Text.Substring(at + symbol.Length));
+        }
+
         public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
 
         /// <summary>

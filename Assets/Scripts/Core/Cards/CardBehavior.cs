@@ -186,6 +186,9 @@ namespace Commander.Core.Cards
         /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
         public Amount CostsLess { get; internal set; }
 
+        /// <summary>For "This spell costs {2} less to cast if it targets a legendary creature."</summary>
+        internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
+
         /// <summary>For a power or toughness of "*". These work in every zone.</summary>
         public Amount Power { get; internal set; }
         public Amount Toughness { get; internal set; }
@@ -225,6 +228,7 @@ namespace Commander.Core.Cards
                 Enchant = Enchant,
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,
+                CostsLessForTarget = CostsLessForTarget,
                 NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,

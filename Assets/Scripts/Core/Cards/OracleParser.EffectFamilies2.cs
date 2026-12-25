@@ -63,9 +63,7 @@ namespace Commander.Core.Cards
         }
 
         private static readonly Regex TimesX = new Regex($"^(?<rest>proliferate|populate|investigate|bolster 1|amass [A-Z][a-z]+ 1) (?<n>twice|{Number} times)$", Options);
-        private static readonly Regex Exchange = new Regex("^exchange control of (?<cards>two target .+?)(?: controlled by different players)?$", Options);
         private static readonly Regex AttachTargets = new Regex("^attach (?<what>(?:up to one )?target (?:Equipment|Aura).*?) to (?<cards>.+)$", Options);
-        private static readonly Regex DamageEachByPower = new Regex("^(?<cards>[^.]+? you control) (?:each )?deals? damage equal to (?:its|their) power to (?<to>.+)$", Options);
 
         private Effect ParseSecondFamily(string text)
         {
@@ -86,6 +84,7 @@ namespace Commander.Core.Cards
                 var one = times == null ? null : ParseClause(match.Groups["rest"].Value);
                 return one == null ? null : new Repeat(times, one);
             }
+            if (ParseExchange(text) is Effect exchange) return exchange;
             match = AttachTargets.Match(text);
             if (match.Success)
             {

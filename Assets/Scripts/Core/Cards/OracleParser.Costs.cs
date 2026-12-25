@@ -67,6 +67,15 @@ namespace Commander.Core.Cards
             match = Regex.Match(part, $@"^mill (?<count>{Number}) cards?$", Options);
             if (match.Success) return (cost.MillCount = ParseWord(match.Groups["count"].Value.ToLowerInvariant())) > 0;
 
+            match = Regex.Match(part, "^sacrifice the attached (?<name>.+)$", Options);
+            if (match.Success)
+            {
+                if (cost.Sacrifice != null) return false;
+                var name = match.Groups["name"].Value;
+                cost.Sacrifice = new CardFilter($"the attached {name}") { Side = Side.You, Where = (card, context) => card.Name == name && card.AttachedToId == context.Source?.InstanceId };
+                return true;
+            }
+
             match = Regex.Match(part, $@"^sacrifice (?<count>another|{Number}) (?<noun>.+)$", Options);
             if (match.Success)
             {
@@ -292,11 +301,18 @@ namespace Commander.Core.Cards
                 case color + " that a land an opponent controls could produce": return Colors.Select(c => new ManaOption(c) { NeedsOpponentLandColor = true }).ToList();
                 case color + " that a land you control could produce": return Colors.Select(c => new ManaOption(c) { NeedsOwnLandColor = true }).ToList();
                 case "add one mana of any type that a land you control could produce": return Colors.Concat(new[] { ManaType.C }).Select(c => new ManaOption(c) { NeedsOwnLandColor = true }).ToList();
-                case "add one mana of any of the exiled card's colors": return OfColors("a color of the exiled card", c => FindExiledWith(c.State, c.Source));
+                case "add one mana of any of the exiled card's colors": return OfColors("a color of the exiled card", c => FindExiledWith(c));
                 case "add one mana of the chosen color":
                     return !_choosesColor ? null : Colors.Select(c => new ManaOption(c) { Condition = new Condition("the chosen color", x => IsChosen(x, c)), IsColorCondition = true }).ToList();
             }
 
+            if (DifferentColors.IsMatch(text)) return FindCombinations(Colors, 2).Where(c => c[0] != c[1]).Select(c => new ManaOption(c)).ToList();
+            var own = Regex.Match(text, "^" + color + " that an? (?<what>[a-z ]+?) you control could produce$", Options);
+            if (own.Success)
+            {
+                var lands = ParsePermanents(own.Groups["what"].Value);
+                return lands == null ? null : Colors.Select(c => new ManaOption(c) { NeedsOwnLandColor = true, OwnLands = lands }).ToList();
+            }
             var match = Regex.Match(text, "^add (?<n>two|three|four|five) mana of the chosen color$", Options);
             if (match.Success)
             {
@@ -364,8 +380,14 @@ namespace Commander.Core.Cards
         private static List<ManaOption> OfColors(string text, Func<EffectContext, IEnumerable<CardInstance>> find) =>
             Colors.Select(color => new ManaOption(color) { Condition = new Condition(text, c => find(c).Any(card => card.Effective.Colors.Contains(color))), IsColorCondition = true }).ToList();
 
-        internal static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => state.LinkedExiles
-            .Where(l => l.SourceId == source.InstanceId && l.SourceZoneChanges == source.ZoneChangeCount).Select(l => l.Find(state)).Where(card => card != null);
+        internal static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => FindExiledWith(state, source.InstanceId, source.ZoneChangeCount);
+
+        /// <summary>An ability on the stack is still about the permanent that it came from, even when that has left.</summary>
+        internal static IEnumerable<CardInstance> FindExiledWith(EffectContext context) => context.Item?.SourceSnapshot is CardSnapshot source
+            ? FindExiledWith(context.State, source.CardId, source.ZoneChangeCount) : FindExiledWith(context.State, context.Source);
+
+        private static IEnumerable<CardInstance> FindExiledWith(GameState state, int sourceId, int zoneChanges) => state.LinkedExiles
+            .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges).Select(l => l.Find(state)).Where(card => card != null);
 
         /// <summary>Every way to pick that many colors, regardless of order.</summary>
         private static IEnumerable<ManaType[]> FindCombinations(IReadOnlyList<ManaType> colors, int count, int start = 0)

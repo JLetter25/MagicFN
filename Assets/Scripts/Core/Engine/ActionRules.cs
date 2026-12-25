@@ -450,7 +450,7 @@ namespace Commander.Core.Engine
             {
                 return "No land of an opponent could produce that color.";
             }
-            if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0])) return "None of your lands could produce that mana.";
+            if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0], land => option.OwnLands?.Matches(land, new EffectContext(state, card, player.PlayerId)) != false)) return "None of your lands could produce that mana.";
             if (option.Extra != null && Announcement.ForPayment(state, player, card, option.Extra).FindCostProblem() is string problem) return problem;
             if (!player.CanPayLife(option.LifeCost)) return "You do not have enough life.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
@@ -473,8 +473,8 @@ namespace Commander.Core.Engine
         /// Two such cards that look at each other produce nothing, so they are left out. Whether the land could be used now
         /// does not matter, but what its ability looks for does.
         /// </summary>
-        private static bool CanLandsProduce(GameState state, IEnumerable<PlayerState> players, ManaType color) =>
-            players.Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land")).Any(land => land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && !o.NeedsOwnLandColor &&
+        private static bool CanLandsProduce(GameState state, IEnumerable<PlayerState> players, ManaType color, Func<CardInstance, bool> isWanted = null) =>
+            players.Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land") && isWanted?.Invoke(c) != false).Any(land => land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && !o.NeedsOwnLandColor &&
                 ((o.ProducesNow?.Invoke(new EffectContext(state, land, p.PlayerId)) ?? o.Produces).Contains(color) || o.AnyCombinationOf?.Contains(color) == true) &&
                 (!o.IsColorCondition || o.Condition.IsMet(new EffectContext(state, land, p.PlayerId))) &&
                 (!o.NeedsCommanderColor || p.CommanderColorIdentity.Contains(color.ToString())))));

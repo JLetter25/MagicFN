@@ -225,7 +225,7 @@ namespace Commander.Core.Effects
         /// <summary>Valakut Exploration: the cards that nobody has played go to the graveyard and burn the opponents.</summary>
         public static void EmptyExploration(EffectContext c)
         {
-            var cards = OracleParser.FindExiledWith(c.State, c.Source).ToList();
+            var cards = OracleParser.FindExiledWith(c).ToList();
             c.Game.MoveCards(Ids(cards), ZoneType.Graveyard);
             foreach (var opponent in PlayerSet.Opponents.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(opponent.PlayerId), cards.Count);
         }

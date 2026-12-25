@@ -42,6 +42,7 @@ namespace Commander.Core.Cards
         {
             Condition condition = null;
             var (isAlsoInCommandZone, isInExile) = (false, false);
+            _scope.EventCard = _scope.That;
             var intervening = Intervening.Match(text);
             if (intervening.Success)
             {

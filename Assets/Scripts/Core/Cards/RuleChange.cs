@@ -142,7 +142,13 @@ namespace Commander.Core.Cards
         SearchesOnlyTop,
 
         /// <summary>"If you would draw a card, instead ...": <see cref="RuleChange.Instead"/>.</summary>
-        DrawsOtherwise
+        DrawsOtherwise,
+
+        /// <summary>"Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof."</summary>
+        IgnoresHexproof,
+
+        /// <summary>"If a nontoken creature would enter and it wasn't cast, exile it instead."</summary>
+        ExilesUncast
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -203,6 +209,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For SpellsCannotBeCountered: abilities can't be countered either.</summary>
         internal bool AlsoAbilities { get; set; }
+
+        /// <summary>For IgnoresHexproof: opponents too, and not only their creatures.</summary>
+        internal bool AlsoPlayers { get; set; }
 
         /// <summary>For PlayFromZone: what several rules share when only one of them can be used each turn.</summary>
         internal object SharedLimit { get; set; }

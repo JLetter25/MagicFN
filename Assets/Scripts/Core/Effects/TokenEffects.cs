@@ -14,11 +14,19 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public JoinAttack(CardSet cards) => _cards = cards;
 
+        /// <summary>For "that's attacking that player". Otherwise their controller chooses.</summary>
+        internal PlayerSet Whom { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
                 if (context.State.Combat == null || card.ControllerId != context.State.ActivePlayerId) yield break;
+                if (Whom != null)
+                {
+                    if (Whom.Find(context).FirstOrDefault(p => p.PlayerId != card.ControllerId) is Core.State.PlayerState player) context.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
+                    continue;
+                }
                 var options = context.State.TurnOrderFrom(card.ControllerId).Where(p => p.PlayerId != card.ControllerId).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })
                     .Concat(context.State.Battlefield.Where(c => c.IsPlaneswalker && c.ControllerId != card.ControllerId)
                         .Select(c => new ChoiceOption(c.Name, c.InstanceId) { Target = GameTarget.Card(c.InstanceId) }));

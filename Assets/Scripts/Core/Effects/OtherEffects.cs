@@ -85,7 +85,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> TakeExiledWith(EffectContext c, CardFilter filter, ZoneType zone, bool isOptional)
         {
             c.Selected.Clear();
-            var options = OracleParser.FindExiledWith(c.State, c.Source).Where(o => o.Zone == ZoneType.Exile && filter.Matches(o, c)).ToList();
+            var options = OracleParser.FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && filter.Matches(o, c)).ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which of the exiled cards?", options, "Choose {0}", isOptional ? "None" : null);
             yield return ask;

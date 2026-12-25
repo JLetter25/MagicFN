@@ -162,6 +162,12 @@ namespace Commander.Core.Cards
             /// <summary>A target that an opponent controls, for "that player".</summary>
             public CardSet ControlledTarget;
 
+            /// <summary>What the event of a trigger was about, while "it" and "that creature" may mean other cards by now.</summary>
+            public CardSet EventCard;
+
+            /// <summary>For "that's tapped and attacking that player".</summary>
+            public PlayerSet AttacksWhom;
+
             public Scope Copy()
             {
                 var copy = (Scope)MemberwiseClone();
@@ -297,11 +303,16 @@ namespace Commander.Core.Cards
             line = Reminder.Replace(line, "").Replace('\u2212', '-').Replace('’', '\'').Replace('“', '"').Replace('”', '"').Trim();
             if (_name.Length > 0)
             {
-                line = line.Replace(_name, "~");
+                // A Rat token is called Rat, but "each other Rat" is not about its name.
+                // What the equipped creature can do is not done by this card, so "Sacrifice Rock" there is not its own sacrifice.
+                if (_typeLine.Contains("Equipment")) line = Regex.Replace(line, $"(?<=^Equipped creature .*\"[^\"]*)Sacrifice {Regex.Escape(_name)}(?=[:,])", "Sacrifice the attached \u0001", RegexOptions.CultureInvariant);
+                line = !_typeLine.Contains("Creature") || !_typeLine.Split(' ').Contains(_name) ? line.Replace(_name, "~")
+                    : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
                 var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 if (shortName != null && shortName.Length > 2 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
+                line = line.Replace("\u0001", _name);
             }
             // Writers put the comma of a list inside the quotation marks.
             line = Regex.Replace(line, ",\"(?= )", ".\",");
@@ -313,12 +324,14 @@ namespace Commander.Core.Cards
         private string FindShortName(string line)
         {
             var words = _name.Split(' ');
+            // "Sliver" is what Sliver Queen is, and not only the beginning of its name.
+            var isType = _typeLine.Contains("Creature") && _typeLine.Split(' ').Contains(words[0]);
             for (var count = words.Length - 1; count > 1; count--)
             {
                 var part = string.Join(" ", words.Take(count));
                 if (words[count - 1].Length > 2 && char.IsUpper(words[count - 1][0]) && line.Contains(part)) return part;
             }
-            return words[0];
+            return isType ? null : words[0];
         }
 
         private bool TryLine(string line)
@@ -371,7 +384,7 @@ namespace Commander.Core.Cards
         {
             // Some chapters have a name.
             var modes = ParseModes(Regex.Replace(match.Groups["text"].Value, @"^(?!Choose)[A-Z][^.\n]{1,40}? — ", ""), out var minimum, out var maximum);
-            if (modes == null || _scope.UsesX) return false;
+            if (modes == null || (_scope.UsesX && _scope.X == null)) return false;
             foreach (var numeral in match.Groups["numbers"].Value.Split(new[] { ", " }, StringSplitOptions.None))
             {
                 var number = Array.IndexOf(new[] { "", "I", "II", "III", "IV", "V", "VI", "VII" }, numeral);

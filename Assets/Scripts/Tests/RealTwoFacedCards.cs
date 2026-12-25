@@ -73,6 +73,12 @@ namespace Commander.Tests
                     "library. Until the end of your next turn, you may play those cards. If you cast a spell this way, mana of any type can be spent to cast it."),
                 Card("Sanguine Morass", "", "Land",
                     "This land enters tapped.\n{T}: Add {B} or {R}.")),
+            TestCards.TwoFaced("adventure",
+                Card("Bloomvine Regent", "{3}{G}{G}", "Creature — Dragon",
+                    "Flying\nWhenever this creature or another Dragon you control enters, you gain 3 life.", "4", "5"),
+                Card("Claim Territory", "{2}{G}", "Sorcery — Omen",
+                    "Search your library for up to two basic Forest cards, reveal them, put one onto the battlefield tapped and the other into your hand, then " +
+                    "shuffle. (Also shuffle this card.)")),
             TestCards.TwoFaced("split",
                 Card("Bottomless Pool", "{U}", "Enchantment — Room",
                     "When you unlock this door, return up to one target creature to its owner's hand.\n(You may cast either half. That door unlocks on the " +
@@ -179,6 +185,15 @@ namespace Commander.Tests
                     "spell. Doing so unprepares it.)", "2", "3"),
                 Card("Replenish", "{3}{W}", "Sorcery",
                     "Return all enchantment cards from your graveyard to the battlefield.")),
+            TestCards.TwoFaced("transform",
+                Card("Eirdu, Carrier of Dawn", "{3}{W}{W}", "Legendary Creature — Elemental God",
+                    "Flying, lifelink\nCreature spells you cast have convoke. (Your creatures can help cast those spells. Each creature you tap while casting a " +
+                    "creature spell pays for {1} or one mana of that creature's color.)\nAt the beginning of your first main phase, you may pay {B}. If you do, " +
+                    "transform Eirdu.", "5", "5"),
+                Card("Isilu, Carrier of Twilight", "", "Legendary Creature — Elemental God",
+                    "Flying, lifelink\nEach other nontoken creature you control has persist. (When it dies, if it had no -1/-1 counters on it, return it to the " +
+                    "battlefield under its owner's control with a -1/-1 counter on it.)\nAt the beginning of your first main phase, you may pay {W}. If you do, " +
+                    "transform Isilu.", "5", "5")),
             TestCards.TwoFaced("adventure",
                 Card("Elusive Otter", "{U}", "Creature — Otter",
                     "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nCreatures with power less than this creature's " +
@@ -260,6 +275,12 @@ namespace Commander.Tests
                     "so unprepares it.)", "1", "1"),
                 Card("Brainstorm", "{U}", "Instant",
                     "Draw three cards, then put two cards from your hand on top of your library in any order.")),
+            TestCards.TwoFaced("transform",
+                Card("Henrika Domnathi", "{2}{B}{B}", "Legendary Creature — Vampire",
+                    "Flying\nAt the beginning of combat on your turn, choose one that hasn't been chosen —\n• Each player sacrifices a creature of their " +
+                    "choice.\n• You draw a card and you lose 1 life.\n• Transform Henrika.", "1", "3"),
+                Card("Henrika, Infernal Seer", "", "Legendary Creature — Vampire",
+                    "Flying, deathtouch, lifelink\n{1}{B}{B}: Each creature you control with flying, deathtouch, and/or lifelink gets +1/+0 until end of turn.", "3", "4")),
             TestCards.TwoFaced("transform",
                 Card("Hound Tamer", "{2}{G}", "Creature — Human Werewolf",
                     "Trample\n{3}{G}: Put a +1/+1 counter on target creature.\nDaybound (If a player casts no spells during their own turn, it becomes night " +
@@ -470,6 +491,11 @@ namespace Commander.Tests
                     "Other permanents you control have hexproof.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the " +
                     "mana cost of a locked door to unlock it.)")),
             TestCards.TwoFaced("split",
+                Card("Revival", "{W/B}{W/B}", "Sorcery",
+                    "Return target creature card with mana value 3 or less from your graveyard to the battlefield."),
+                Card("Revenge", "{4}{W}{B}", "Sorcery",
+                    "Double your life total. Target opponent loses half their life, rounded up.")),
+            TestCards.TwoFaced("split",
                 Card("Roaring Furnace", "{1}{R}", "Enchantment — Room",
                     "When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an opponent controls.\n(You " +
                     "may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
@@ -551,6 +577,13 @@ namespace Commander.Tests
                 Card("The Myriad Pools", "", "Legendary Artifact Land",
                     "(Transforms from The Everflowing Well.)\n{T}: Add {U}.\nWhenever you cast a permanent spell using mana produced by The Myriad Pools, up to " +
                     "one other target permanent you control becomes a copy of that spell until end of turn.")),
+            TestCards.TwoFaced("transform",
+                Card("The Legend of Kyoshi", "{4}{G}{G}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Draw cards equal to the greatest power among creatures you " +
+                    "control.\nII — Earthbend X, where X is the number of cards in your hand. That land becomes an Island in addition to its other types.\nIII — " +
+                    "Exile this Saga, then return it to the battlefield transformed under your control."),
+                Card("Avatar Kyoshi", "", "Legendary Creature — Avatar",
+                    "Lands you control have trample and hexproof.\n{T}: Add X mana of any one color, where X is the greatest power among creatures you control.", "5", "4")),
             TestCards.TwoFaced("transform",
                 Card("Thousand Moons Smithy", "{2}{W}{W}", "Legendary Artifact",
                     "When Thousand Moons Smithy enters, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each " +

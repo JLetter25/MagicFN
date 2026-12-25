@@ -60,6 +60,7 @@ namespace Commander.Table3D
             ("Recruit", "Draw a card, then discard a card. If you discarded a nonland card, create a 1/1 white Human Soldier."),
             ("Mill", "Put that many cards from the top of the library into the graveyard."),
             ("Fight", "Both creatures deal damage equal to their power to each other."),
+            ("Behold", "Choose such a card that you control, or show one from your hand."),
             ("Bolster", "The weakest of your creatures, by toughness, gets that many +1/+1 counters."),
             ("Time travel", "You may add or remove a time counter on each of your cards that has one."),
             ("Paradigm", "The spell is exiled. In each of your first main phases you may cast a copy of it for free."),

@@ -107,7 +107,7 @@ namespace Commander.Core.Cards
                 p._scope.X = Amount.X;
                 var isWhen = m.Groups["how"].Value.Equals("When", StringComparison.OrdinalIgnoreCase);
                 var then = isWhen ? p.ParseWhenYouDo(m.Groups["then"].Value) : p.ParseEffect(m.Groups["then"].Value);
-                var usesX = p._scope.UsesX;
+                var usesX = p._scope.UsesX || (!isWhen && Regex.IsMatch(m.Groups["then"].Value, @"\bX\b"));
                 (p._scope.X, p._scope.UsesX) = before;
                 return then == null || !usesX ? null : new PayAnyX(m.Groups["cost"].Value, then);
             }),

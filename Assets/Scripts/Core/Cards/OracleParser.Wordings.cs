@@ -26,7 +26,7 @@ namespace Commander.Core.Cards
             line = Regex.Replace(line, @"\b(?:his|her) owner's\b", "its owner's", Options);
             line = Regex.Replace(line, @"\b(on|from|of|to|with|sacrifice|exile|return|transform|untap|tap|flip) (?:him|her)\b", "$1 it", Options);
             line = JoinFaceDown(JoinCopySentences(line));
-            return RewordLate(RewordTail(line.Replace(" entering the battlefield causes ", " entering causes ")));
+            return RewordNear(RewordLate(RewordTail(line.Replace(" entering the battlefield causes ", " entering causes "))));
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -247,7 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
-            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text)) is Effect small) return small;
+            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text) ?? ParseNearClause(text)) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
@@ -643,7 +643,7 @@ namespace Commander.Core.Cards
         private static readonly Regex MoreQualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"without (?<without>an?) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them)|" +
             @"with mana value (?<equal>equal to) (?<amount>[^,]+)|" +
-            @"with (?<lesser>equal or lesser|lesser) mana value|" +
+            @"with (?:(?<lesser>equal or lesser) (?<lessof>mana value|power|toughness)|(?<lesser>lesser) (?<lessof>mana value|toughness))|" +
             @"that(?: isn't| aren't|'s not) (?<not>(?:an? )?[A-Za-z]+)|" +
             @"with mana value (?<upto>less than or equal to) (?<most>(?:(?! from (?:your|an?|their) )[^,])+)|" +
             @"that(?:'s| is| are) (?<is>enchanted|equipped|modified|legendary|historic|tapped|untapped)|" +
@@ -658,11 +658,15 @@ namespace Commander.Core.Cards
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var match = MoreQualifier.Match(text);
-            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions) || AddMoreQualifiers(ref text, conditions) || AddOtherQualifier(ref text, conditions) || AddWiderQualifier(ref text, conditions);
+            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions) || AddMoreQualifiers(ref text, conditions) || AddOtherQualifier(ref text, conditions) || AddWiderQualifier(ref text, conditions) || AddNearQualifier(ref text, noun, conditions);
             if (match.Groups["without"].Success)
             {
                 var type = match.Groups["type"].Value;
                 conditions.Add((card, _) => card.GetCounters(type) == 0);
+            }
+            else if (match.Groups["lesser"].Success)
+            {
+                if (!AddLesser(match, noun, conditions)) return false;
             }
             else if (match.Groups["equal"].Success)
             {
@@ -675,7 +679,7 @@ namespace Commander.Core.Cards
             {
                 var most = match.Groups["most"].Value;
                 noun.HasOpenLimit = true;
-                noun.IsLimitKnownEarly = Regex.IsMatch(most, "^(?:~'s |the number of |your )", Options) && !most.Contains("this way") && !most.Contains("its controller");
+                noun.IsLimitKnownEarly = Regex.IsMatch(most, "^(?:~'s |the number of |your )", Options) && !most.Contains("this way") && !most.Contains("its controller") || IsAboutEvent(most);
                 if (Regex.IsMatch(most, "^the number of cards in its controller's graveyard$", Options))
                 {
                     conditions.Add((card, c) => card.ManaValue <= c.State.GetPlayer(card.ControllerId).Graveyard.Count);
@@ -769,7 +773,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text) ?? ParseTailExpression(text) ?? ParseLateAmount(text) ?? ParseOtherAmount(text) ?? ParseWiderAmount(text) ?? ParsePileAmount(text)) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text) ?? ParseTailExpression(text) ?? ParseLateAmount(text) ?? ParseOtherAmount(text) ?? ParseWiderAmount(text) ?? ParseNearAmount(text) ?? ParsePileAmount(text)) is Amount popular) return popular;
             if (Regex.IsMatch(text, "^(?:the amount of )?excess damage dealt (?:to (?:that creature|it) )?this way$", Options)) return Excess;
             if (_scope.HasRolled && Regex.IsMatch(text, "^the (?:total |)result(?:s)?$", Options)) return new Amount(text, c => c.DieResult);
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
@@ -787,7 +791,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -1103,7 +1107,7 @@ namespace Commander.Core.Cards
                 var who = m.Groups["who"].Value.Contains("you cast") ? Side.You : m.Groups["who"].Length > 0 ? Side.Opponent : Side.Any;
                 return new[] { new StaticAbility(m.Value) { CostChange = new CostChange(spells, who, isLess ? cost : null, isLess ? null : cost) { Times = times } } };
             }),
-            new StaticRule("(?:each )?(?<what>.+?) enters? with (?:a number of additional|an additional) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it (?:equal to (?<x>.+)|for each (?<each>.+))", (p, m) =>
+            new StaticRule("(?:each )?(?<what>.+?) enters? with (?:a number of additional|an additional) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them) (?:equal to (?<x>.+)|for each (?<each>.+))", (p, m) =>
             {
                 var filter = m.Groups["what"].Value == "~" ? null : p.ParsePermanents(m.Groups["what"].Value);
                 var each = m.Groups["each"].Value;
@@ -1180,7 +1184,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line) || TryTailLine(line) || TryLateLine(line) || TryLateMechanicLine(line) || TryOtherLine(line) || TryWiderLine(line)) return true;
+            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line) || TryTailLine(line) || TryLateLine(line) || TryLateMechanicLine(line) || TryOtherLine(line) || TryWiderLine(line) || TryNearLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

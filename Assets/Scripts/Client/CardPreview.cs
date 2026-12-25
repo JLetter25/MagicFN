@@ -64,7 +64,7 @@ namespace Commander.Client
             _name.text = name;
             _cost.Show(card?.ManaCost);
             _type.text = type;
-            _text.text = text;
+            _text.text = ManaCostView.ToReadable(text);
             _flipButton.style.display = card != null && card.ImageCount > 1 ? DisplayStyle.Flex : DisplayStyle.None;
             LoadImage();
         }

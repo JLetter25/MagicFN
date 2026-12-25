@@ -537,7 +537,9 @@ namespace Commander.Table3D
             {
                 for (var i = 0; i < lobby.Count; i++)
                 {
-                    AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."));
+                    var place = AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."));
+                    // Of the others, the host only tells the name of the deck.
+                    if (lobby[i].IsYou && lobby[i].DeckName != null) _art.Show(place.Q<Label>(className: "player-picture"), FindCommanders(_setup.FindDeck(TableGame.You)).FirstOrDefault());
                 }
                 return;
             }
@@ -576,7 +578,7 @@ namespace Commander.Table3D
             seat.AddToClassList("menu-seat--guest");
             seat.Add(new Label(playerName == "You" ? "Y" : GameSetup.GetInitials(playerName)), "player-picture").AddToClassList("player-color-" + player);
             var text = seat.Add(new VisualElement(), "seat-text");
-            text.Add(new Label(playerName), "menu-seat-name");
+            text.Add(new Label(playerName) { tooltip = playerName }, "menu-seat-name");
             text.Add(new Label(deckName), "menu-seat-deck");
             return seat;
         }

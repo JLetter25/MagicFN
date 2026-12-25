@@ -45,7 +45,7 @@ namespace Commander.Table3D
         /// <summary>What "attacks Bot 1" needs on a card.</summary>
         private const float AttackNoteWidth = 110;
 
-        /// <summary>A name has only one line on cards that show less than this.</summary>
+        /// <summary>Cards that show less than this have only one line for the name, and shorter notes.</summary>
         private const float NarrowCard = 90;
 
         /// <summary>The part of a card's height with its name.</summary>
@@ -320,7 +320,8 @@ namespace Commander.Table3D
             var isPlaced = place.Card != null;
             var isSmall = isAcross ? place.Scale < LargeText : isOnBattlefield && isPlaced && place.Scale < SmallText;
             var isAttacking = (pick ?? card.Notes.FirstOrDefault())?.StartsWith(AttackNote, StringComparison.Ordinal) == true;
-            var notes = pick ?? string.Join(", ", isAcross || isAttacking ? card.Notes.Except(MinorNotes) : card.Notes);
+            var isNarrow = isPlaced && place.VisibleWidth * _pixelsPerUnit < NarrowCard;
+            var notes = pick ?? string.Join(", ", isAcross || isAttacking ? card.Notes.Except(MinorNotes) : isNarrow ? ShortenNotes(card.Notes) : card.Notes);
             ShowTag(label.Notes, isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth)) ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
@@ -337,8 +338,11 @@ namespace Commander.Table3D
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
             label.Root.EnableInClassList("table-card--small", isSmall);
             // Otherwise a long name would be broken into single letters.
-            label.Root.EnableInClassList("table-card--narrow", isPlaced && place.VisibleWidth * _pixelsPerUnit < NarrowCard);
+            label.Root.EnableInClassList("table-card--narrow", isNarrow);
         }
+
+        /// <summary>For a narrow card of your own. That it cannot attack yet has to be seen there, too.</summary>
+        private static IEnumerable<string> ShortenNotes(IEnumerable<string> notes) => notes.Where(n => n != "token").Select(n => n == "summoning sick" ? "sick" : n);
 
         /// <summary>These have a dark box behind them, which must not be there without a text.</summary>
         private static void ShowTag(Label label, string text)

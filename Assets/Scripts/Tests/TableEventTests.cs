@@ -25,6 +25,16 @@ namespace Commander.Tests
             return recorder.Take();
         }
 
+        [Test]
+        public void DoubleStrikeIsStillOneCreature()
+        {
+            var test = new TestGame(2);
+            var ace = test.Put(0, MockDecks.Card("Fencing Ace", "{1}{W}", "Creature — Human Soldier", "Double strike", 1, 1));
+            test.Attack((ace, GameTarget.Player(1)));
+            test.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text), Has.Member("Fencing Ace deals 2 damage to Bot 1"));
+        }
+
         // ---------------------------------------------------------------- Hidden cards
 
         [Test]

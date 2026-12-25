@@ -15,6 +15,8 @@ namespace Commander.Table3D
         private Button _boardButton;
         private Button _playerButton;
         private Button _freeButton;
+        private PanelSettings _panelSettings;
+        private (int Width, int Height, int Percent) _scaledFor;
 
         /// <summary>The mouse button that moves the table, while it is held down.</summary>
         private int? _dragButton;
@@ -122,6 +124,17 @@ namespace Commander.Table3D
                 if (e.button == _dragButton) _tableArea.ReleasePointer(e.pointerId);
             });
             _tableArea.RegisterCallback<PointerCaptureOutEvent>(_ => _dragButton = null);
+        }
+
+        /// <summary>Text and buttons keep a good size on every screen. Call it in every frame, because a window can change at any time.</summary>
+        private void ApplyScale()
+        {
+            var size = (Screen.width, Screen.height, _local.InterfaceSize);
+            if (size == _scaledFor) return;
+            _scaledFor = size;
+            if (_panelSettings == null) _panelSettings = Commander.Client.VisualElementExtensions.CopyPanelSettings();
+            _panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            _panelSettings.scale = ScreenScale.Find(size.Item1, size.Item2, size.Item3);
         }
 
         /// <summary>

@@ -284,7 +284,10 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, Math.Max(0, _amount.Evaluate(context)));
+            // Counted once, because the counters themselves may change the number: "put X +1/+1 counters on each creature you
+            // control, where X is this creature's power".
+            var amount = Math.Max(0, _amount.Evaluate(context));
+            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, amount);
         }
     }
 
@@ -335,7 +338,8 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, -Math.Max(0, _amount.Evaluate(context)));
+            var amount = Math.Max(0, _amount.Evaluate(context));
+            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, -amount);
         }
     }
 

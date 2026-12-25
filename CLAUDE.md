@@ -58,6 +58,9 @@ Bots take the free places, and are there to test against. They only have to play
 - **The board is seen straight from above.** Your own cards are large enough to read, opponents are small at the top, and
   the card you point at is shown large at the side. B is the full board, 1 to 4 one player, and F a free view with zoom.
   When you suddenly need your own cards, such as for a response, the full board comes back.
+- **Large screens show more, and not only the same in larger.** `ScreenScale` decides how many pixels a unit of the interface
+  takes. The layout is made for 1920 x 1080 and up. Creatures shrink by their number before they overlap, and never because
+  they are tapped. The table has no row for the stack: it appears at the right end of your creatures (`TableLayout`).
 - **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
 - **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit

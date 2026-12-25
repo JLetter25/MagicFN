@@ -7,7 +7,7 @@
  *             plus danger for what cannot be taken back
  *   Choices   choice, and choice--on for the chosen one
  *   Boxes     panel, chip, art, and window on window-back
- *   Fields    text-field (with SetHint), option (a checkbox), slider, dropdown
+ *   Fields    text-field (with SetHint), option (a checkbox), slider
  *   Colors    var(--text), var(--accent) and the others below
  *
  * Bold text uses the SemiBold font file, not -unity-font-style, which would only smear the letters. Titles that name a place
@@ -469,8 +469,7 @@
     -unity-background-image-tint-color: var(--on-accent);
 }
 
-.slider > .unity-label,
-.dropdown > .unity-label {
+.slider > .unity-label {
     color: var(--text);
 }
 
@@ -484,20 +483,6 @@
     border-width: 0;
     border-radius: 8px;
     background-color: var(--accent);
-}
-
-.dropdown > .unity-base-popup-field__input {
-    height: 38px;
-    padding: 0 12px;
-    border-width: 1px;
-    border-radius: 10px;
-    border-color: var(--line);
-    background-color: var(--ink);
-    color: var(--text);
-}
-
-.dropdown .unity-base-popup-field__arrow {
-    -unity-background-image-tint-color: var(--muted);
 }
 
 /* Scroll bars. Unity's own ones are light. */

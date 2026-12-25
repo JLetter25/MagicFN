@@ -72,7 +72,8 @@ namespace Commander.Table3D
         /// <summary>What changes with every picture while something moves.</summary>
         private void Animate(float seconds)
         {
-            _banner.style.opacity = Mathf.Clamp01((_bannerUntil - Time.unscaledTime) * 3);
+            // Spells lie in the same row, and are more important.
+            _banner.style.opacity = _shownView.Stack.Count > 0 ? 0 : Mathf.Clamp01((_bannerUntil - Time.unscaledTime) * 3);
             var before = (_motion.IsBusy, _motion.IsBeforeHit);
             if (!_motion.Tick(seconds)) return;
             if (before != (_motion.IsBusy, _motion.IsBeforeHit))

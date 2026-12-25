@@ -128,6 +128,19 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void NoArrowsAreLeftWhenTheGameIsOver()
+        {
+            var test = new TestGame(2);
+            var bear = test.Put(1, TestGame.Bear);
+            test.Player(0).Life = 2;
+            test.AdvanceTo(TurnStep.DeclareAttackers, 1);
+            test.Submit(new DeclareAttackers(1, new AttackDeclaration(bear.InstanceId, GameTarget.Player(0))));
+            Assert.That(TableArrow.Find(test.State).Count(), Is.EqualTo(1));
+            while (!test.State.IsGameOver) test.Submit(LegalActionGenerator.GetLegalActions(test.State, test.State.DecisionPlayerId)[0]);
+            Assert.That(TableArrow.Find(test.State), Is.Empty);
+        }
+
+        [Test]
         public void TheTableSaysWhyACreatureCannotAttack()
         {
             var test = new TestGame(3);

@@ -308,6 +308,7 @@ namespace Commander.Core.Cards
                     return !_choosesColor ? null : Colors.Select(c => new ManaOption(c) { Condition = new Condition("the chosen color", x => IsChosen(x, c)), IsColorCondition = true }).ToList();
             }
 
+            if (ParseNotedMana(text) is List<ManaOption> noted) return noted;
             if (DifferentColors.IsMatch(text)) return FindCombinations(Colors, 2).Where(c => c[0] != c[1]).Select(c => new ManaOption(c)).ToList();
             var own = Regex.Match(text, "^" + color + " that an? (?<what>[a-z ]+?) you control could produce$", Options);
             if (own.Success)
@@ -403,14 +404,15 @@ namespace Commander.Core.Cards
         {
             var text = match.Groups["spells"].Value;
             var shares = Regex.Match(text, "^(?<rest>.+ spell) that shares a creature type with your commander$", Options);
-            var noun = ParseNoun(shares.Success ? shares.Groups["rest"].Value : text);
+            var isCommander = text.Equals("your commander", StringComparison.OrdinalIgnoreCase);
+            var noun = ParseNoun(shares.Success ? shares.Groups["rest"].Value : isCommander ? "spell" : text);
             if (noun == null || !noun.IsSpell) return null;
             _scope = new Scope { IsAboutCastSpell = true };
             _scope.Mention(CardSet.TriggerCard);
             var effect = ParseEffect(match.Groups["effect"].Value);
-            if (effect == null || _scope.Targets.Count > 0 || _scope.UsesX) return null;
+            if (effect == null || _scope.Targets.Count > 0 || (_scope.UsesX && _scope.X == null)) return null;
             var spells = noun.Filter;
-            var filter = !shares.Success ? spells : new CardFilter(text)
+            var filter = isCommander ? new CardFilter(text) { Where = (card, context) => card.IsCommander && card.OwnerId == context.ControllerId } : !shares.Success ? spells : new CardFilter(text)
             {
                 Where = (card, context) => spells.Matches(card, context) && context.State.Cards.Any(c => c.IsCommander && c.OwnerId == context.ControllerId && card.SharesCreatureType(c))
             };

@@ -304,7 +304,31 @@ namespace Commander.Core.State
         /// The characteristics of the face that is currently up before any other effects apply: the printed ones,
         /// or those of what it copies.
         /// </summary>
-        public CardCharacteristics Face => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
+        public CardCharacteristics Face
+        {
+            get
+            {
+                var face = FaceToCopy;
+                if (_textBox == null || IsFaceDown) return face;
+                if (_faceWithText.Before != face) _faceWithText = (face, face.WithTextOf(_textBox));
+                return _faceWithText.After;
+            }
+        }
+
+        /// <summary>The same without an exchanged text box, which copies don't get (707.2).</summary>
+        internal CardCharacteristics FaceToCopy => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
+
+        private CardCharacteristics _textBox;
+        private (CardCharacteristics Before, CardCharacteristics After) _faceWithText;
+
+        /// <summary>For "exchange his text box and another creature's". The text stays for as long as this is the same permanent.</summary>
+        internal void ExchangeText(CardInstance other)
+        {
+            var (mine, theirs) = (Face, other.Face);
+            (_textBox, other._textBox) = (theirs, mine);
+            (_faceWithText, other._faceWithText) = (default, default);
+            _state.Touch();
+        }
 
         /// <summary>What the card looks like now, with all effects applied.</summary>
         public Characteristics Effective
@@ -542,6 +566,7 @@ namespace Commander.Core.State
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
             CopiedFace = null;
+            _textBox = null;
             ChosenType = null;
             ChosenPlayerId = null;
             _pairedWithId = null;

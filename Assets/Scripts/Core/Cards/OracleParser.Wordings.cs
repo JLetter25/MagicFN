@@ -1108,7 +1108,7 @@ namespace Commander.Core.Cards
                 var who = m.Groups["who"].Value.Contains("you cast") ? Side.You : m.Groups["who"].Length > 0 ? Side.Opponent : Side.Any;
                 return new[] { new StaticAbility(m.Value) { CostChange = new CostChange(spells, who, isLess ? cost : null, isLess ? null : cost) { Times = times } } };
             }),
-            new StaticRule("(?:each )?(?<what>.+?) enters? with (?:a number of additional|an additional) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them) (?:equal to (?<x>.+)|for each (?<each>.+))", (p, m) =>
+            new StaticRule("(?:each )?(?<what>.+?) enters? with (?:a number of additional|an additional) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them) (?:equal to (?<x>.+?)|for each (?<each>.+?))(?: and as an? (?<also>[A-Z][a-z]+) in addition to its other types)?", (p, m) =>
             {
                 var filter = m.Groups["what"].Value == "~" ? null : p.ParsePermanents(m.Groups["what"].Value);
                 var each = m.Groups["each"].Value;
@@ -1117,8 +1117,10 @@ namespace Commander.Core.Cards
                 var amount = filter == null ? null : m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : p.ParseCount(each);
                 // The permanent itself has entered by the time it is counted, so it is left out.
                 if (amount == null) return null;
+                var also = m.Groups["also"].Success ? ParseType(m.Groups["also"].Value) : null;
+                if (m.Groups["also"].Success && also == null) return null;
                 if (m.Groups["each"].Success && m.Value.Contains("already")) amount = amount.Plus(-1);
-                return new[] { new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = filter, CounterType = m.Groups["type"].Value, Amount = amount } } };
+                return new[] { new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = filter, CounterType = m.Groups["type"].Value, Amount = amount, AddsTypes = also == null ? null : new[] { also } } } };
             }),
             new StaticRule("if one or more (?<what>(?:[a-z]+ )?creature|artifact) tokens would be created under your control, (?:that many (?<instead>.+? tokens?(?: with [a-z ]+)?) are created instead|those tokens plus an additional (?<extra>.+? tokens?(?: with [a-z ]+)?) are created instead)", (p, m) =>
             {

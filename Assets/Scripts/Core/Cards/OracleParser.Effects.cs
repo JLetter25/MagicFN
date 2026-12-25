@@ -709,7 +709,7 @@ namespace Commander.Core.Cards
             var simple = Regex.Match(what, "^(?<name>[A-Z][a-z]+) tokens?$", RegexOptions.CultureInvariant);
             if (simple.Success)
             {
-                var artifact = Tokens.FindArtifact(simple.Groups["name"].Value);
+                var artifact = Tokens.FindArtifact(simple.Groups["name"].Value) ?? Tokens.FindNamedCard(simple.Groups["name"].Value);
                 return artifact == null ? null : new Func<EffectContext, CardDefinition>(_ => artifact);
             }
 

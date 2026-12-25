@@ -366,7 +366,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseMechanicCondition(string text)
         {
-            var match = Regex.Match(text, "^(?<who>you're|you are|an opponent is|that player is|you aren't|there is no|no one is|the monarch isn't you)(?: the)?(?: monarch)?$", Options);
+            var match = Regex.Match(text, "^(?<who>you're|you are|an opponent is|that player is|you aren't|you're not|there is no|no one is|the monarch isn't you)(?: the)?(?: monarch)?$", Options);
             if (match.Success && text.Contains("monarch"))
             {
                 switch (match.Groups["who"].Value.ToLowerInvariant())
@@ -374,6 +374,7 @@ namespace Commander.Core.Cards
                     case "you're":
                     case "you are": return new Condition(text, c => c.State.MonarchId == c.ControllerId);
                     case "an opponent is": return new Condition(text, c => c.State.MonarchId != null && c.State.MonarchId != c.ControllerId);
+                    case "you're not":
                     case "you aren't": return new Condition(text, c => c.State.MonarchId != c.ControllerId);
                     case "there is no":
                     case "no one is": return new Condition(text, c => c.State.MonarchId == null);

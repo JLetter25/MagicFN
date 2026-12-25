@@ -89,6 +89,15 @@ namespace Commander.Core.State
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
+        /// <summary>The same card with the text box of another one (612.5). Its name in that text is this card.</summary>
+        private CardCharacteristics(CardCharacteristics original, CardCharacteristics text)
+        {
+            (Name, ManaCost, TypeLine, Colors, _types) = (original.Name, original.ManaCost, original.TypeLine, original.Colors, original._types);
+            (Power, Toughness, Loyalty, Defense) = (original.Power, original.Toughness, original.Loyalty, original.Defense);
+            (OracleText, Behavior, HasVariableToughness) = (text.OracleText, text.Behavior, text.Behavior.Toughness != null);
+            IsEveryCreatureType = HasKeyword(Keyword.Changeling);
+        }
+
         public string Name { get; }
 
         /// <summary>Null for lands and other cards that cannot be cast for a mana cost.</summary>
@@ -195,6 +204,8 @@ namespace Commander.Core.State
 
         /// <param name="changes">Null for no changes.</param>
         internal CardCharacteristics With(CopyChanges changes, string ownName = null) => changes == null ? this : new CardCharacteristics(this, changes, ownName);
+
+        internal CardCharacteristics WithTextOf(CardCharacteristics other) => new CardCharacteristics(this, other);
 
         private static readonly string[] SuperAndCardTypes =
         {

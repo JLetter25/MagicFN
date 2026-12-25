@@ -227,13 +227,20 @@ namespace Commander.Core.Cards
                 ? parser._behavior : null;
         }
 
+        /// <summary>"15+ | ..." is a row of a die roll only below "Roll a d20". On a Spacecraft it is what the card can do from that many charge counters on.</summary>
+        private static bool IsDieRow(string line, List<string> before)
+        {
+            var row = DieRow.Match(line);
+            return row.Success && (!row.Groups["open"].Success || (before.Count > 0 && before[before.Count - 1].Contains("oll a d")));
+        }
+
         /// <summary>One entry per ability: the bullet points of "choose one" belong to the line before them.</summary>
         internal static IEnumerable<string> SplitLines(string oracleText)
         {
             var lines = new List<string>();
             foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
             {
-                if ((line.StartsWith("•", StringComparison.Ordinal) || DieRow.IsMatch(line) || line.StartsWith("+ {", StringComparison.Ordinal) || line.StartsWith("{P}", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                if ((line.StartsWith("•", StringComparison.Ordinal) || IsDieRow(line, lines) || line.StartsWith("+ {", StringComparison.Ordinal) || line.StartsWith("{P}", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
                 else if (line.Length > 0) lines.Add(line);
             }
             return lines;
@@ -468,6 +475,8 @@ namespace Commander.Core.Cards
                 if (condition == null) return false;
             }
 
+            // "This ability can't be copied and X can't be 0."
+            var cannotBeCopied = Take(NoCopies, out _);
             var cannotBeZero = Take(NoZero, out _);
             var cost = ParseCost(costText);
             if (cost == null || (cannotBeZero && !cost.HasX)) return false;
@@ -499,6 +508,7 @@ namespace Commander.Core.Cards
                 Condition = condition,
                 CostsLess = less,
                 MinimumX = cannotBeZero ? 1 : 0,
+                CannotBeCopied = cannotBeCopied,
                 Zone = FindZoneOfEffect(text) ?? FindZone(cost, costText)
             }, minimum, maximum);
             _behavior.Activated.Add(ability);

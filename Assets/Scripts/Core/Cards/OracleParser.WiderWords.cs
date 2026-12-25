@@ -403,7 +403,11 @@ namespace Commander.Core.Cards
                     Effect Read(string part)
                     {
                         _scope.ThatPlayer = PlayerSet.Deciding;
-                        return ParseSentence(Capitalize(Regex.Replace(part, "^they ", "that player ", Options)));
+                        var sentence = Regex.Replace(part, "^they ", "that player ", Options);
+                        // "They exile the top four cards of their library and ~ deals damage equal to the total mana value of those exiled cards": the one after the other.
+                        var both = Regex.Match(sentence, "^(?<one>.+?) and (?<two>~ deals .+)$", Options);
+                        if (!both.Success) return ParseSentence(Capitalize(sentence));
+                        return ParseEffect($"{Capitalize(both.Groups["one"].Value)}. {both.Groups["two"].Value.Replace("those exiled cards", "those cards")}.");
                     }
                     var (left, right) = (what.Substring(0, or.Index), what.Substring(or.Index + or.Length));
                     var one = Read(left);

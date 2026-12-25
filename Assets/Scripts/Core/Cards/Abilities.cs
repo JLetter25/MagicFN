@@ -64,6 +64,9 @@ namespace Commander.Core.Cards
         internal bool OnlyNewModesForGood { get; set; }
         internal bool IsWorthTooMuch(IEnumerable<int> modes) => MaximumWorth is int most && modes.Sum(m => Modes[m].Worth) > most;
 
+        /// <summary>For "This ability can't be copied".</summary>
+        internal bool CannotBeCopied { get; set; }
+
         /// <summary>1 for "X can't be 0."</summary>
         internal int MinimumX { get; set; }
 

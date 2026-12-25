@@ -28,7 +28,7 @@ namespace Commander.Core.Effects
             CastFrom = card.CastFrom;
             ManaSpent = card.ManaSpent;
             Looks = card.Effective;
-            Face = card.Face;
+            Face = card.FaceToCopy;
             ChosenType = card.ChosenType;
             Attacks = card.AttackTarget;
             Keywords = card.Effective.Keywords.ToList();

@@ -351,7 +351,7 @@ namespace Commander.Core.Engine
                         copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
                         var original = State.GetCard(ask.CardId.Value);
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
-                        face = copiedFace = original.Face.With(changes, face.Name);
+                        face = copiedFace = original.FaceToCopy.With(changes, face.Name);
                         isTapped |= copy.IsTapped;
                         hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
                     }
@@ -562,6 +562,17 @@ namespace Commander.Core.Engine
                 var changesNow = card.ZoneChangeCount;
                 var itself = new CardSet(card.Name, _ => card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == changesNow ? new[] { card } : Array.Empty<CardInstance>());
                 foreach (var request in new SetUpTrigger("At the beginning of the next cleanup step, ~'s controller sacrifices it.", new TriggerCondition(TriggerType.CleanupStep), new Sacrifice(itself)).Run(enterContext)) yield return request;
+            }
+            if (rule?.ExchangesText == true)
+            {
+                var others = State.Battlefield.Where(o => o != card && o.IsCreature && !o.IsFaceDown).ToList();
+                var ask = ChoiceRequest.ForCards(controllerId, $"{card.Name}: exchange text boxes with which creature? Each of them then does what is written on the other.", others, "Exchange with {0}", "Exchange nothing");
+                if (others.Count > 0) yield return ask;
+                if (others.Count > 0 && ask.CardId is int otherId)
+                {
+                    card.ExchangeText(State.GetCard(otherId));
+                    WriteLog($"{card.Name} and {State.GetCard(otherId).Name} exchange text boxes.");
+                }
             }
             ReportMissingRules(card);
             // It enters attacking, so it does already when something looks at it as it enters.

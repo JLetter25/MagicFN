@@ -557,6 +557,7 @@ namespace Commander.Core.Cards
                 RemovesAbilities = a.RemovesAbilities || b.RemovesAbilities,
                 AddTypes = a.AddTypes.Concat(b.AddTypes).ToList(),
                 AddsChosenType = a.AddsChosenType || b.AddsChosenType,
+                TypesOf = a.TypesOf ?? b.TypesOf,
                 AddsEveryCreatureType = a.AddsEveryCreatureType || b.AddsEveryCreatureType,
                 RemovesCreatureTypes = a.RemovesCreatureTypes || b.RemovesCreatureTypes,
                 RemoveTypes = a.RemoveTypes.Concat(b.RemoveTypes).ToList(),

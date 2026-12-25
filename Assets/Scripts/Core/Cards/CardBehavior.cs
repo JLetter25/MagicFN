@@ -37,6 +37,9 @@ namespace Commander.Core.Cards
         /// <summary>For "If it's neither day nor night, it becomes day as this enters."</summary>
         internal bool StartsDay { get; set; }
 
+        /// <summary>For "you may exchange his text box and another creature's".</summary>
+        internal bool ExchangesText { get; set; }
+
         /// <summary>For devour: how many +1/+1 counters it gets for each creature that is sacrificed as it enters.</summary>
         internal int Devours { get; set; }
 

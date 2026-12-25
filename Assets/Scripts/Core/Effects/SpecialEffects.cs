@@ -333,7 +333,7 @@ namespace Commander.Core.Effects
         {
             foreach (var original in _original.Find(context).Take(1).ToList())
             {
-                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.Face.With(_changes, card.Face.Name), _isUntilEndOfTurn);
+                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face.Name), _isUntilEndOfTurn);
             }
         }
     }

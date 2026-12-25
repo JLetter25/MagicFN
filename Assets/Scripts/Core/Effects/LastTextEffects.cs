@@ -200,6 +200,48 @@ namespace Commander.Core.Effects
             }
         }
 
+        /// <summary>"You may return it to the battlefield face down under its owner's control. It's a Forest land." It has nothing else.</summary>
+        public static IEnumerable<ChoiceRequest> ReturnAsForest(EffectContext c, CardSet cards)
+        {
+            foreach (var card in cards.Find(c).Where(o => o.Zone == ZoneType.Graveyard && !o.IsToken).ToList())
+            {
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: return {card.Name} to the battlefield as a face-down Forest?", card.InstanceId);
+                yield return ask;
+                if (!ask.IsYes) continue;
+                foreach (var request in c.Game.PutFaceDownAsForest(card.InstanceId, card.OwnerId)) yield return request;
+            }
+        }
+
+        /// <summary>"After this phase, there is an additional combat phase. Only land creatures can attack during that combat phase."</summary>
+        public static void AddCombatOnlyFor(EffectContext c, Effect add, CardFilter filter)
+        {
+            // The new phase comes first, so it has begun once only those are left that were there before.
+            int CountCombats() => c.State.ExtraPhases.Count(p => p == TurnStep.BeginningOfCombat);
+            var before = CountCombats();
+            foreach (var _ in add.Run(c)) { }
+            if (CountCombats() == before) return;
+            int? combat = null;
+            c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"Only {filter.Text} can attack during that combat phase.")
+            {
+                Rule = new RuleChange(RuleType.AttackBan)
+                {
+                    Cards = new CardFilter("others") { Where = (card, x) => !filter.Matches(card, x) },
+                    Forbids = (state, attacker, target, defender) =>
+                    {
+                        if (combat == null && CountCombats() == before) combat = state.CombatsThisTurn;
+                        return combat == state.CombatsThisTurn;
+                    }
+                }
+            }, Duration.EndOfTurn);
+        }
+
+        /// <summary>"Exile it, then return it to the battlefield (front face up)." It comes back under the control of whoever does this.</summary>
+        public static IEnumerable<ChoiceRequest> ReturnItself(EffectContext c)
+        {
+            c.Game.MoveCard(c.Source.InstanceId, ZoneType.Exile);
+            return c.Source.Zone == ZoneType.Exile && !c.Source.IsToken ? c.Game.PutOntoBattlefield(c.Source.InstanceId, c.ControllerId, false) : Array.Empty<ChoiceRequest>();
+        }
+
         /// <summary>Wyll's Reversal: new targets, and with a high result a copy as well.</summary>
         public static IEnumerable<ChoiceRequest> Reversal(EffectContext c, int target)
         {

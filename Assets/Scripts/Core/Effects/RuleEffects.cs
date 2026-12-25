@@ -73,6 +73,11 @@ namespace Commander.Core.Effects
         /// <summary>For "cast": lands stay where they are.</summary>
         public bool OnlySpells { get; set; }
 
+        // For airbend, foretell and plot.
+        internal ManaCost InsteadOfMana { get; set; }
+        internal string Name { get; set; }
+        internal bool IsSorcerySpeed { get; set; }
+
         /// <summary>For warp: not in the turn in which it is given.</summary>
         public bool IsForLaterTurns { get; set; }
 
@@ -93,7 +98,7 @@ namespace Commander.Core.Effects
                     context.Game.AllowPlaying(new PlayPermission
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
-                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree,
+                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
                 }
@@ -122,6 +127,10 @@ namespace Commander.Core.Effects
 
         /// <summary>False for "you may cast it" without a word about its cost.</summary>
         public bool IsFree { get; set; } = true;
+
+        // For miracle and suspend: what it costs instead, and how it counts as cast.
+        internal ManaCost InsteadOfMana { get; set; }
+        internal string Name { get; set; }
         public bool ExilesAfterwards { get; set; }
 
         /// <summary>For "you may play it", which can also be a land.</summary>
@@ -138,7 +147,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, Name = Name
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {

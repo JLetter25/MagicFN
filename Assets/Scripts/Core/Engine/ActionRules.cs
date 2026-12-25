@@ -78,6 +78,11 @@ namespace Commander.Core.Engine
             {
                 return $"{card.Name} is goaded, so it has to attack somebody else.";
             }
+            if (FindWantedTarget(card) is int wanted && attack.Target.PlayerId != wanted && !state.GetPlayer(wanted).HasLost && !state.FindRules(RuleType.AttackLimit, state.GetPlayer(wanted)).Any() &&
+                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(wanted)) }) == 0)
+            {
+                return $"{card.Name} has to attack {state.GetPlayer(wanted).Name}.";
+            }
             if (attack.Target.PlayerId is int attacked && state.GetPlayer(attacked) is PlayerState target && !target.HasLost &&
                 state.FindRules(RuleType.AttackLimit, target).Any(r => r.Ability.Rule.Number == 0 && r.Fits(r.Ability.Rule.Cards, card)))
             {
@@ -91,6 +96,10 @@ namespace Commander.Core.Engine
         /// <summary>The players who goaded a creature. It attacks somebody else if it can.</summary>
         private static List<int> FindGoaders(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal))
             .Select(k => int.Parse(k.Substring(Keyword.GoadedBy.Length))).ToList();
+
+        /// <summary>For "attacks that opponent this turn if able".</summary>
+        private static int? FindWantedTarget(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal))
+            .Select(k => (int?)int.Parse(k.Substring(Keyword.MustAttackPlayer.Length))).FirstOrDefault();
 
         /// <summary>The living player who defends against an attack on this target, or null if it cannot be attacked.</summary>
         public static int? GetDefendingPlayer(GameState state, GameTarget target)
@@ -116,7 +125,7 @@ namespace Commander.Core.Engine
                 return "Only a creature you control can block.";
             }
             if (blocker.IsTapped) return $"{blocker.Name} is tapped.";
-            if (blocker.HasKeyword(Keyword.CannotBlock)) return $"{blocker.Name} can't block.";
+            if (blocker.HasKeyword(Keyword.CannotBlock) || blocker.HasKeyword(Keyword.Decayed)) return $"{blocker.Name} can't block.";
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == block.AttackerId);
             if (attack == null || attack.DefendingPlayerId != playerId) return "That creature is not attacking you.";
@@ -127,6 +136,7 @@ namespace Commander.Core.Engine
         public static string GetEvasionError(GameState state, CardInstance attacker, CardInstance blocker)
         {
             if (attacker.HasKeyword(Keyword.CannotBeBlocked)) return $"{attacker.Name} can't be blocked.";
+            if (blocker.HasKeyword(Keyword.BlocksOnlyFlying) && !attacker.HasKeyword(Keyword.Flying)) return $"{blocker.Name} can block only creatures with flying.";
             if (attacker.IsProtectedFrom(blocker)) return $"{attacker.Name} has protection from {blocker.Name}.";
             if (attacker.HasKeyword(Keyword.Flying) && !blocker.HasKeyword(Keyword.Flying) && !blocker.HasKeyword(Keyword.Reach))
             {
@@ -204,7 +214,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Creatures that attack each combat if able, and are able to. Nobody has to pay for that.</summary>
         public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId) =>
-            state.GetPlayer(playerId).Battlefield.Where(card => (card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0) &&
+            state.GetPlayer(playerId).Battlefield.Where(card => (card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTarget(card) != null) &&
                 state.LivingPlayers.Any(p => GetAttackerError(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId))) == null &&
                     GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == 0 && !state.FindRules(RuleType.AttackLimit, p).Any()));
 
@@ -214,6 +224,12 @@ namespace Commander.Core.Engine
             var error = action.Blocks.Select(b => GetBlockerError(state, action.PlayerId, b)).FirstOrDefault(e => e != null);
             if (error != null) return error;
 
+            foreach (var group in action.Blocks.GroupBy(b => b.AttackerId))
+            {
+                var attacker = state.GetCard(group.Key);
+                if (attacker.HasKeyword(Keyword.NeedsThreeBlockers) && group.Count() < 3) return $"It takes three or more creatures to block {attacker.Name}.";
+                if (attacker.HasKeyword(Keyword.OnlyOneBlocker) && group.Count() > 1) return $"{attacker.Name} can't be blocked by more than one creature.";
+            }
             var menace = action.Blocks.GroupBy(b => b.AttackerId).Where(g => g.Count() == 1)
                 .Select(g => state.GetCard(g.Key)).FirstOrDefault(c => c.HasKeyword(Keyword.Menace));
             return menace == null ? null : $"{menace.Name} has menace, so it takes two or more creatures to block it.";
@@ -386,6 +402,10 @@ namespace Commander.Core.Engine
                 if (change.NotFrom != null && !change.NotFrom.Contains(card.Zone)) continue;
                 if (FitsSpell(state, player, rule, card, faceIndex)) return $"You can't cast that because of {rule.Source.Name}.";
             }
+            if (!IsSorceryTime(state, player))
+            {
+                foreach (var timing in state.FindRules(RuleType.OnlySorceryTiming, player)) return $"You can cast spells only when you could cast a sorcery because of {timing.Source.Name}.";
+            }
             foreach (var rule in state.FindRules(RuleType.SpellLimit, player).Where(r => FitsSpell(state, player, r, card, faceIndex)))
             {
                 var context = new EffectContext(state, rule.Source, player.PlayerId);
@@ -471,9 +491,10 @@ namespace Commander.Core.Engine
 
             if (modes.Count > 0)
             {
-                if (spell.Ability == null || modes.Any(m => m < 0 || m >= spell.Ability.Modes.Count) || HasDuplicates(modes)) return "There is no such mode.";
+                if (spell.Ability == null || modes.Any(m => m < 0 || m >= spell.Ability.Modes.Count) || (HasDuplicates(modes) && !spell.Ability.MayRepeatModes)) return "There is no such mode.";
                 if (modes.Count < spell.Ability.MinimumModes || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
+                if (!spell.CanPayFor(modes)) return "There is not enough mana for these modes.";
             }
             if (x != null && (!spell.HasX || x < 0 || x > spell.GetMaximumX())) return "X cannot have that value.";
             if (phyrexianPaidWithLife != null && !spell.GetPhyrexianChoices(x ?? 0).Contains(phyrexianPaidWithLife.Value)) return "You cannot pay that much life.";
@@ -492,7 +513,7 @@ namespace Commander.Core.Engine
         {
             if (given.Count > 0) return given.OrderBy(m => m).ToList();
             if (ability == null) return new List<int>();
-            return ability.MinimumModes == ability.Modes.Count ? Enumerable.Range(0, ability.Modes.Count).ToList() : null;
+            return ability.MinimumModes == ability.Modes.Count && !ability.MayRepeatModes ? Enumerable.Range(0, ability.Modes.Count).ToList() : null;
         }
 
         private static string GetActivateError(GameState state, PlayerState player, ActivateAbility action)

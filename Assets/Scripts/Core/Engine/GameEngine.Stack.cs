@@ -23,6 +23,7 @@ namespace Commander.Core.Engine
             FireDelayedTriggers(happened);
             var sources = State.Battlefield.Concat(State.Emblems).ToList();
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
+            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Exile)));
             // A spell can trigger when it is cast itself, and a card when it is discarded.
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield) sources.Add(happened.Card);
             foreach (var source in sources)
@@ -31,6 +32,7 @@ namespace Commander.Core.Engine
                 {
                     // Abilities of cards in graveyards only work there, except for those on what has just happened to the card itself.
                     if ((ability.Zone == ZoneType.Graveyard) != (source.Zone == ZoneType.Graveyard) && (source != happened.Card || ability.Zone == ZoneType.Graveyard)) continue;
+                    if (ability.Zone == ZoneType.Hand || (ability.Zone == ZoneType.Exile ? source.Zone != ZoneType.Exile : source.Zone == ZoneType.Exile && source != happened.Card)) continue;
                     if (IsTriggered(ability, source, happened)) AddTrigger(ability, source, happened);
                 }
             }
@@ -43,6 +45,7 @@ namespace Commander.Core.Engine
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
                 : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => r.Cause == null || IsCausedBy(r, happened, source)));
+            if (ability.When.IsForEach && !ability.IsOncePerTurn) times *= Math.Max(1, happened.Amount);
             for (var i = 0; i < times; i++)
             {
                 _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
@@ -78,7 +81,7 @@ namespace Commander.Core.Engine
             if (when.ExceptFromBattlefield && happened.IsFromBattlefield) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
             if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;
-            if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source && !source.IsEmblem && ability.Zone != ZoneType.Graveyard) return false;
+            if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source && !source.IsEmblem && ability.Zone != ZoneType.Graveyard && ability.Zone != ZoneType.Exile) return false;
 
             var context = new EffectContext(State, source, source.ControllerId);
             if (when.Type == TriggerType.Landfall)
@@ -89,6 +92,7 @@ namespace Commander.Core.Engine
             {
                 return false;
             }
+            if (when.Fits?.Invoke(happened, context) == false) return false;
             return FitsHistory(when, source, happened, context) && ability.Condition?.IsMet(EffectContext.ForEvent(State, source, happened)) != false &&
                    (!when.IsOncePerMoment || IsNewMoment(ability, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability));
         }
@@ -158,9 +162,20 @@ namespace Commander.Core.Engine
             item.X = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : item.X);
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
+            ReportCrime(item);
         }
 
         /// <summary>Tells permanents that something targets them, which is what ward waits for.</summary>
+        /// <summary>Only casting, activating and triggering count, and not copies or new targets.</summary>
+        private void ReportCrime(StackItem item)
+        {
+            var isCrime = item.Targets.Any(t => (t.PlayerId is int playerId && playerId != item.ControllerId) ||
+                (t.AbilityId is int abilityId && State.Stack.Any(i => i.Id == abilityId && i.ControllerId != item.ControllerId)) ||
+                (t.CardId is int cardId && State.GetCard(cardId) is CardInstance card &&
+                 (card.Zone == ZoneType.Graveyard ? card.OwnerId : card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Stack ? card.ControllerId : item.ControllerId) != item.ControllerId));
+            if (isCrime) Trigger(new TriggerEvent(TriggerType.CommitsCrime) { PlayerId = item.ControllerId });
+        }
+
         private void TriggerTargets(StackItem item)
         {
             foreach (var id in item.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct())
@@ -193,6 +208,7 @@ namespace Commander.Core.Engine
             }
 
             Raise(new StackResolved(item), $"{item.Describe()} resolves.");
+            if (item.Kind == StackItemKind.Ability) card.CountResolution(item.Ability);
             if (item.Kind == StackItemKind.Spell && card.Face.IsPermanent)
             {
                 foreach (var request in EnterBattlefield(card, item.ControllerId, false, card.CurrentFaceIndex, item, copiedFace: card.CopiedFace)) yield return request;
@@ -200,6 +216,7 @@ namespace Commander.Core.Engine
             else
             {
                 if (item.Kind == StackItemKind.Spell) ReportMissingRules(card);
+                if (item.Kind == StackItemKind.Spell && card.HasKeyword(Keyword.Ascend)) CheckCitysBlessing(State.GetPlayer(item.ControllerId));
                 foreach (var request in _effects.Resolve(item, this)) yield return request;
             }
             // An effect may have moved the card already. A permanent that cannot enter goes to the graveyard, too.

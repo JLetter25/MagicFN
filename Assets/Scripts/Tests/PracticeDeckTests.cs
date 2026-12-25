@@ -74,7 +74,7 @@ namespace Commander.Tests
             {
                 var action = bots[engine.State.DecisionPlayerId].Choose(engine.State);
                 Assert.That(engine.SubmitAction(action).Error, Is.Null, action.Describe(engine.State));
-                Assert.That(RandomGameTests.FindProblem(engine.State), Is.Null);
+                Assert.That(GameChecks.FindProblem(engine.State), Is.Null);
             }
             Assert.That(engine.State.IsGameOver, Is.True, $"Still running on turn {engine.State.TurnNumber}.");
             Assert.That(engine.State.WinnerId, Is.Not.Null, string.Join("\n", engine.Log.Skip(engine.Log.Count - 5)));

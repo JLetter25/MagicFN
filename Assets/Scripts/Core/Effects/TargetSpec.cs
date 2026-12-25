@@ -28,6 +28,9 @@ namespace Commander.Core.Effects
         /// <summary>For "target activated or triggered ability": which abilities on the stack can be targeted. Null for none.</summary>
         internal Func<StackItem, EffectContext, bool> Abilities { get; set; }
 
+        /// <summary>For "target spell or permanent": spells on the stack that can be targeted as well. Null for none.</summary>
+        internal CardFilter AlsoSpells { get; set; }
+
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
 
@@ -81,6 +84,7 @@ namespace Commander.Core.Effects
             }
 
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
+            if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
             return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context.Source, context.ControllerId) : null;
         }
@@ -107,6 +111,7 @@ namespace Commander.Core.Effects
                 : spec.Cards.FindIn(spec.Zone, context).Select(c => GameTarget.Card(c.InstanceId));
             var abilities = spec.Abilities == null ? Enumerable.Empty<GameTarget>()
                 : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
+            if (spec.AlsoSpells != null) cards = cards.Concat(spec.AlsoSpells.FindIn(ZoneType.Stack, context).Select(c => GameTarget.Card(c.InstanceId)));
             return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
                                                     !(spec.IsDistinct && chosen != null && chosen.Contains(t)));
         }

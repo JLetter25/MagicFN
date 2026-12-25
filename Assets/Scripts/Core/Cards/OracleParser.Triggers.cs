@@ -185,7 +185,7 @@ namespace Commander.Core.Cards
             text = text.Trim();
             if (text == "~") return (TriggerSubject.Source, null);
             if (Regex.IsMatch(text, "^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$", Options)) return (TriggerSubject.Attached, null);
-            var filter = ParsePermanents(Regex.Replace(text, "^(?:an?|each|all) ", "", Options));
+            var filter = ParsePermanents(Regex.Replace(text, "^(?:an?|each|all) ", "", Options)) ?? ParseSeveralKinds(text);
             return filter == null ? (TriggerSubject.Anything, null) : (TriggerSubject.Matching, filter);
         }
 
@@ -198,7 +198,9 @@ namespace Commander.Core.Cards
             if (cards == null) return null;
             if (match.Groups["under"].Success) cards.Side = Side.You;
             var type = ParseEventType(Regex.Replace(match.Groups["event"].Value, "^(enter|die|attack|leave|deal)", "$1s", Options));
-            _scope.Mention(null);
+            _scope.Mention(TogetherWithTrigger(type, cards));
+            _scope.Those = _scope.It;
+            _scope.ThatMuch = CountTogether(type, cards);
             if (type == TriggerType.DealsCombatDamage && match.Groups["player"].Success) _scope.ThatPlayer = PlayerSet.TriggerPlayer;
             return One(new TriggerCondition(type, TriggerSubject.Matching, cards)
             {

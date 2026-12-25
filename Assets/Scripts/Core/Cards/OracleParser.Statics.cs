@@ -21,9 +21,9 @@ namespace Commander.Core.Cards
         {
             // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
             // "Enchant creature, land, or planeswalker" is one ability.
-            var parts = Regex.IsMatch(line, "^(?:enchant [a-z ,]+, or |flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            var parts = Regex.IsMatch(line, "^(?:enchant [a-z ,]+, or |flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
-            if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' -]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?—.+$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
+            if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' -]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?(?: \d+)?—.+$|^Start your engines!$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 
             var unknown = parts.Where(part => !TryAddKeyword(part.Trim())).ToList();
             if (unknown.Count == 0) _behavior.ImplementedLines.Add(original);
@@ -50,6 +50,8 @@ namespace Commander.Core.Cards
                 if (Keyword.Is(text, "devoid")) _behavior.Keywords.Add("Devoid");
                 return true;
             }
+
+            if (TryMechanicKeyword(text)) return true;
 
             var match = Regex.Match(text, "^enchant (?<what>.+)$", Options);
             if (match.Success)
@@ -129,7 +131,7 @@ namespace Commander.Core.Cards
                 if (noun == null) return false;
                 effect = new SearchLibrary(noun.Filter, ZoneType.Hand);
             }
-            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, effect)) { Zone = ZoneType.Hand });
+            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, effect)) { Zone = ZoneType.Hand, IsCycling = true });
             return true;
         }
 
@@ -265,7 +267,7 @@ namespace Commander.Core.Cards
         private static CopyChanges ParseCopyChanges(string text)
         {
             var changes = new CopyChanges();
-            foreach (var part in Regex.Split(text.Trim(), @",? and (?=(?:it|the token)\b)|, (?=(?:it|the token)\b)", Options))
+            foreach (var part in Regex.Split(Regex.Replace(text.Trim(), "\\bthey're\\b", "it's", Options), @",? and (?=(?:it|the token)\b)|, (?=(?:it|the token)\b)", Options))
             {
                 if (Regex.IsMatch(part, "^(?:it isn't|it's not|the token isn't|the token's not|they aren't|the tokens aren't) legendary$", Options))
                 {
@@ -280,6 +282,7 @@ namespace Commander.Core.Cards
                     changes.AddTypes.AddRange(types);
                     continue;
                 }
+                if (ParseNewSelf(part, changes)) continue;
                 match = Regex.Match(part, @"^(?:it|the token) enters with an additional (?<counter>[+-]1/[+-]1|[a-z]+) counter on it(?: if it's an? (?<type>[a-z]+))?$", Options);
                 if (match.Success)
                 {
@@ -430,7 +433,7 @@ namespace Commander.Core.Cards
             if (ability == null) return false;
             if (everywhere.Success && (condition != null || !(ability.Change.AddsChosenType || ability.Change.AddsEveryCreatureType))) return false;
             ability.AppliesInAllZones = everywhere.Success;
-            ability.Condition = condition;
+            ability.Condition = And(condition, ability.Condition);
             _behavior.Statics.Add(ability);
             return true;
         }
@@ -479,6 +482,7 @@ namespace Commander.Core.Cards
                 SetPower = a.SetPower ?? b.SetPower,
                 SetToughness = a.SetToughness ?? b.SetToughness,
                 Keywords = a.Keywords.Concat(b.Keywords).ToList(),
+                Goads = a.Goads || b.Goads,
                 RemovesAbilities = a.RemovesAbilities || b.RemovesAbilities,
                 AddTypes = a.AddTypes.Concat(b.AddTypes).ToList(),
                 AddsChosenType = a.AddsChosenType || b.AddsChosenType,
@@ -528,6 +532,8 @@ namespace Commander.Core.Cards
                 (ability.AppliesTo, ability.Cards, ability.Change) = (subject, cards, change);
                 return subject != TriggerSubject.Anything;
             }
+
+            if (ParseMoreModification(text, line) is StaticAbility more) return more;
 
             // "... gets +1/+1 and is every creature type", "... gets +2/+2, has reach, and is every creature type"
             var match = Regex.Match(text, @"^(?<rest>[^.]+?),? and is (?:every creature type|all creature types)$", Options);

@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>"The Ring tempts you": it gets better, and then the player chooses a creature to carry it.</summary>
+    internal sealed class RingTempts : Effect
+    {
+        private readonly PlayerSet _who;
+        public RingTempts(PlayerSet who) => _who = who;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var player in _who.Find(context))
+            {
+                context.Game.ImproveRing(player.PlayerId);
+                var creatures = player.Battlefield.Where(c => c.IsCreature).ToList();
+                int? chosen = null;
+                if (creatures.Count > 0)
+                {
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, "The Ring tempts you. Who carries it?", creatures, "{0}");
+                    yield return ask;
+                    chosen = ask.CardId;
+                }
+                context.Game.ChooseRingBearer(player.PlayerId, chosen);
+            }
+        }
+    }
+
+    /// <summary>"You get {E}{E}" and "you get an experience counter".</summary>
+    internal sealed class AddPlayerCounters : SimpleEffect
+    {
+        private readonly PlayerSet _who;
+        private readonly string _type;
+        private readonly Amount _count;
+
+        public AddPlayerCounters(PlayerSet who, string type, Amount count)
+        {
+            _who = who;
+            _type = type;
+            _count = count;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            var count = _count.Evaluate(context);
+            foreach (var player in _who.Find(context)) if (count > 0) context.Game.AddPlayerCounters(player.PlayerId, _type, count);
+        }
+    }
+
+    /// <summary>Ninjutsu: the card enters tapped and attacks whatever the creature that was returned was attacking.</summary>
+    internal sealed class Ninjutsu : Effect
+    {
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            if (!context.IsSourceStillThere || context.Paid.Count == 0) yield break;
+            var target = context.Paid[0].Card.Attacks;
+            foreach (var request in context.Game.PutOntoBattlefield(context.Source.InstanceId, context.ControllerId, isTapped: true)) yield return request;
+            if (context.Source.Zone == ZoneType.Battlefield && !target.IsNone) context.Game.PutIntoAttack(context.Source.InstanceId, target);
+        }
+    }
+
+    /// <summary>Suspend: the card waits in exile with time counters on it.</summary>
+    internal sealed class ExileWithTimeCounters : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        private readonly int _count;
+
+        public ExileWithTimeCounters(CardSet cards, int count)
+        {
+            _cards = cards;
+            _count = count;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context))
+            {
+                context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+                if (card.Zone != ZoneType.Exile) continue;
+                context.Game.AddCounters(card.InstanceId, CounterType.Time, _count);
+                context.Game.Write($"{card.Name} is suspended with {_count} time counters.");
+            }
+        }
+    }
+
+    /// <summary>For foretell: only its owner knows which card it is.</summary>
+    internal sealed class ExileFaceDown : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public ExileFaceDown(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            var cards = _cards.Find(context).Select(c => c.InstanceId).ToList();
+            context.Selected.Clear();
+            context.Game.ExileFaceDown(cards);
+            context.Selected.AddRange(cards);
+        }
+    }
+
+    /// <summary>"Exile it. While it's exiled, its owner may cast it for {2} rather than its mana cost."</summary>
+    internal sealed class Airbend : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public Airbend(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            var cards = _cards.Find(context).ToList();
+            foreach (var spell in cards.Where(c => c.Zone == ZoneType.Stack)) context.Game.TakeFromStack(spell.InstanceId, ZoneType.Exile);
+            context.Game.MoveCards(cards.Where(c => c.Zone == ZoneType.Battlefield).Select(c => c.InstanceId).ToList(), ZoneType.Exile);
+            foreach (var card in cards.Where(c => c.Zone == ZoneType.Exile && !c.HasLeftGame))
+            {
+                context.Game.AllowPlaying(new PlayPermission
+                {
+                    PlayerId = card.OwnerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, InsteadOfMana = ManaCost.Parse("{2}"), Name = "Airbend", Duration = Duration.Permanent
+                });
+            }
+        }
+    }
+
+    /// <summary>Encore: a copy for each opponent, which has to attack that opponent.</summary>
+    internal sealed class Encore : Effect
+    {
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var original = context.Remember(context.Source);
+            var all = new List<int>();
+            foreach (var opponent in PlayerSet.Opponents.Find(context).ToList())
+            {
+                var created = new List<int>();
+                foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, original, 1, false, null, created)) yield return request;
+                var tokens = created.Select(context.State.GetCard).ToList();
+                context.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, context.ControllerId));
+                context.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.MustAttackPlayer + opponent.PlayerId } }, Duration.EndOfTurn, context.ControllerId));
+                all.AddRange(created);
+            }
+            context.Selected.Clear();
+            context.Selected.AddRange(all);
+            if (all.Count == 0) yield break;
+            foreach (var request in new SetUpTrigger("Sacrifice them.", new TriggerCondition(TriggerType.EndStep), new Sacrifice(CardSet.Selected)).Run(context)) yield return request;
+        }
+    }
+
+    /// <summary>"Create a Monster Role token attached to it."</summary>
+    internal sealed class CreateRole : SimpleEffect
+    {
+        private readonly CardDefinition _role;
+        private readonly CardSet _host;
+
+        public CreateRole(CardDefinition role, CardSet host)
+        {
+            _role = role;
+            _host = host;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var host in _host.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList())
+            {
+                foreach (var id in context.Game.CreateTokens(context.ControllerId, _role, 1, false)) context.Game.Attach(id, host.InstanceId);
+            }
+        }
+    }
+
+    /// <summary>For gifts: an opponent of the player's choice gets something.</summary>
+    internal sealed class GiveGift : Effect
+    {
+        private readonly Effect _gift;
+        public GiveGift(Effect gift) => _gift = gift;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var opponents = PlayerSet.Opponents.Find(context).ToList();
+            if (opponents.Count == 0) yield break;
+            var chosen = opponents[0];
+            if (opponents.Count > 1)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Player, context.ControllerId, $"{context.Source.Name}: who gets the gift?", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), context.Source.InstanceId);
+                yield return ask;
+                chosen = context.State.GetPlayer(ask.Value);
+            }
+            var before = context.DecidingPlayerId;
+            context.DecidingPlayerId = chosen.PlayerId;
+            foreach (var request in _gift.Run(context)) yield return request;
+            context.DecidingPlayerId = before;
+        }
+    }
+}

@@ -20,6 +20,10 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-25
+
+The first version to play with friends, each on their own computer.
+
 - **Playing with friends on other computers:** Play Online in the main menu hosts a game for up to three friends, or joins
   one with a code. It works over the internet through Unity's relay servers, or directly between computers in the same
   network. Everybody chooses their own deck, the host sets the rules of the match, and bots take the places you give them.
@@ -28,10 +32,16 @@ Changes are first listed under Unreleased. To make a version:
 - **Fair online games:** the host's computer checks every move, and nobody else is sent a card that they may not see.
 - **An app for people without Unity.** MagicFN > Build App for Friends in the Unity editor makes a zip file for Mac and one
   for Windows, each with a note about opening it. The app has an icon, a window that can be resized, and a Quit button.
-- **Many more cards.** Of the 1,050 most played Commander cards, 971 are Full now, up from 629.
+- **Many more cards.** Of the 1,050 most played Commander cards, 984 are Full now, up from 629, and of the 3,500 most played
+  2,531, up from 1,427.
 - **New mechanics:** effects at the beginning of a later step, copies of spells and abilities, new targets, permanents that
   become copies, convoke, delve, improvise, storm, cascade, vehicles, hideaway, face-down exile, regeneration, phasing out,
   goad, emblems, extra combat phases, Classes, attack costs, and choosing a color as a card enters.
+- **Things that players have:** the monarch, the city's blessing, energy, experience counters, the Ring, and speed.
+- **More ways to cast:** suspend, foretell, plot, miracle, impending, ninjutsu, encore, gifts, and spells whose modes each cost
+  something or can be chosen more than once (spree, tiered, escalate and the Confluences).
+- **More mechanics:** station, exploring, damage divided among targets, Role tokens, reconfigure, decayed, earthbend, airbend
+  and firebending.
 - **From the graveyard:** escape, retrace, jump-start, unearth, embalm, and abilities that work there.
 - **Extra mana** from lands, such as with Mirari's Wake and Wild Growth, also counts when lands are tapped automatically.
 - **Table:** a card that is exiled face down stays hidden, and a seat shows how many of its permanents are phased out.
@@ -40,7 +50,8 @@ Changes are first listed under Unreleased. To make a version:
 - **Your own settings:** 3, 6 or 10 seconds or no limit to respond, volumes, sounds, frame rate, and in the finished app
   resolution and full screen. They are remembered. Escape or the Settings button opens them, and the game waits meanwhile.
 - **First sounds and music.** They are simple ones that the game works out itself, until there are better ones.
-- **Tests** with the official text of 354 cards.
+- **A tool for measuring** (`DotNet/Commander.Tools`): how many cards are Full, which lines are missing, and random games and
+  bot games that are checked after every action.
 - **A modern look** for all screens: new colors, rounder buttons, the Barlow font, and a tidier main menu.
 - **A new board:** a play mat with marked places for each kind of card, cards with round corners, large life totals that show
   what changed, a place for each player's picture, and a note about the spell or ability that is about to happen.
@@ -59,7 +70,7 @@ Changes are first listed under Unreleased. To make a version:
 - **Five more ready-made decks:** Blue Skies, Restless Dead, Token Parade, Sparks and Spells, and Iron Banner. You can open
   all eight in the main menu, and play them yourself or give them to a bot.
 - **Table:** tapped cards in a very full row no longer hang over the side.
-- **Tests** with the official text of 354 cards, and of all cards in the ready-made decks.
+- **Tests** with the official text of 406 cards, and of all cards in the ready-made decks.
 
 ## 0.2.0 - 2026-12-24
 

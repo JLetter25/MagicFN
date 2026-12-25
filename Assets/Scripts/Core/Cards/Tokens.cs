@@ -35,9 +35,32 @@ namespace Commander.Core.Cards
                 case "Blood": return Create(name, "Token Artifact — Blood", "{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.");
                 case "Gold": return Create(name, "Token Artifact — Gold", "Sacrifice this artifact: Add one mana of any color.");
                 case "Lander": return Create(name, "Token Artifact — Lander", "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.");
+                case "Map": return Create(name, "Token Artifact — Map", "{1}, {T}, Sacrifice this artifact: Target creature you control explores. Activate only as a sorcery.");
                 default: return null;
             }
         }
+
+        /// <summary>Role tokens, which are Auras.</summary>
+        /// <returns>Null for a name that is not known.</returns>
+        internal static CardDefinition FindRole(string name)
+        {
+            string text;
+            switch (name)
+            {
+                case "Cursed": text = "Enchanted creature has base power and toughness 1/1."; break;
+                case "Monster": text = "Enchanted creature gets +1/+1 and has trample."; break;
+                case "Royal": text = "Enchanted creature gets +1/+1 and has ward {1}."; break;
+                case "Sorcerer": text = "Enchanted creature gets +1/+1 and has \"Whenever this creature attacks, scry 1.\""; break;
+                case "Virtuous": text = "Enchanted creature gets +1/+1 for each enchantment you control."; break;
+                case "Wicked": text = "Enchanted creature gets +1/+1.\nWhen this token is put into a graveyard from the battlefield, each opponent loses 1 life."; break;
+                case "Young Hero": text = "Enchanted creature has \"Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it.\""; break;
+                default: return null;
+            }
+            return Create(name, "Token Enchantment — Aura Role", "Enchant creature\n" + text);
+        }
+
+        /// <summary>A token that is no creature.</summary>
+        internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);
 
         private static CardDefinition Create(string name, string typeLine, string text) => new CardDefinition
         {

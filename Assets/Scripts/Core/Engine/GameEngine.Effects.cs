@@ -42,7 +42,15 @@ namespace Commander.Core.Engine
                 }
                 MoveOrAsk(new[] { card }, ZoneType.Hand, toBottom: false);
                 card.DrawnOnTurn = State.TurnNumber;
-                if (State.Step != TurnStep.Setup) Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
+                if (State.Step == TurnStep.Setup) continue;
+                var isFirstThisTurn = !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId);
+                Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
+                // Miracle. Everybody sees which card it is once it can be cast this way.
+                if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;
+                foreach (var miracle in card.Face.Behavior.Triggers.Where(t => t.Zone == ZoneType.Hand))
+                {
+                    AddTrigger(miracle, card, new TriggerEvent(TriggerType.DrawsCard) { Card = card, PlayerId = player.PlayerId, Amount = 1 });
+                }
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
@@ -113,6 +121,9 @@ namespace Commander.Core.Engine
             ChangeCounters(card, CounterType.Shield, -1);
         }
 
+        /// <summary>Whose spell or ability is doing something right now, or whose turn it is when none is.</summary>
+        private int ActingPlayerId => _resolving?.ControllerId ?? State.ActivePlayerId;
+
         private void SetTapped(CardInstance card, bool isTapped)
         {
             if (card.IsTapped == isTapped) return;
@@ -124,7 +135,7 @@ namespace Commander.Core.Engine
             }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
-            if (isTapped) Trigger(new TriggerEvent(TriggerType.BecomesTapped) { Card = card, PlayerId = card.ControllerId });
+            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId });
         }
 
         private void ChangeLife(PlayerState player, int change)
@@ -151,7 +162,7 @@ namespace Commander.Core.Engine
 
             if (after > before)
             {
-                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type });
+                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = ActingPlayerId });
             }
             if (type == CounterType.Lore)
             {
@@ -224,7 +235,7 @@ namespace Commander.Core.Engine
                 if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? card.ControllerId), total);
                 foreach (var type in isCombatDamage ? new[] { TriggerType.DealsDamage, TriggerType.DealsCombatDamage } : new[] { TriggerType.DealsDamage })
                 {
-                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true, Moment = moment });
+                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true, Moment = moment, IsCombatDamage = isCombatDamage });
                     foreach (var hit in dealt)
                     {
                         var isToBattle = hit.Target.CardId is int id && State.GetCard(id).IsBattle;
@@ -234,7 +245,7 @@ namespace Commander.Core.Engine
                 foreach (var hit in dealt.Where(h => h.Target.CardId != null))
                 {
                     var harmed = State.GetCard(hit.Target.CardId.Value);
-                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment });
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment, Source = card, IsCombatDamage = isCombatDamage });
                 }
             }
         }
@@ -285,8 +296,23 @@ namespace Commander.Core.Engine
 
         private void AddPoison(PlayerState player, int amount)
         {
+            amount = ChangePlayerCounters(player, amount);
+            if (amount <= 0) return;
             player.PoisonCounters += amount;
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
+        }
+
+        /// <summary>What other effects make of the number of counters that a player gets.</summary>
+        private int ChangePlayerCounters(PlayerState player, int amount)
+        {
+            // The same as for counters on permanents, but only for abilities that say "or player".
+            foreach (var active in State.FindStatics(s => s.Replacement?.IncludesPlayers == true).OrderBy(s => s.Ability.Replacement.IsHalved ? int.MaxValue : s.Ability.Replacement.Times))
+            {
+                var replacement = active.Ability.Replacement;
+                if ((replacement.Player == Side.You) != (active.ControllerId == ActingPlayerId) || (replacement.Cards != null && active.ControllerId != player.PlayerId)) continue;
+                amount = replacement.IsHalved ? amount / 2 : amount * replacement.Times + replacement.Plus;
+            }
+            return amount;
         }
 
         private static int ParseToxic(string keyword) =>
@@ -389,9 +415,21 @@ namespace Commander.Core.Engine
         void IGameEffects.AddCounters(int cardId, string counterType, int amount)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return;
-            if (amount > 0) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
+            if ((card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) || card.HasLeftGame) return;
+            if (amount > 0 && card.Zone == ZoneType.Battlefield) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
             ChangeCounters(card, counterType, amount);
+        }
+
+        void IGameEffects.TakeFromStack(int cardId, ZoneType destination)
+        {
+            var item = State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId);
+            if (item != null) RemoveFromStack(item, isCountered: false, $"{item.Name} leaves the stack.", destination);
+        }
+
+        void IGameEffects.Unattach(int cardId)
+        {
+            State.GetCard(cardId).AttachedToId = null;
+            State.Touch();
         }
 
         void IGameEffects.AddPoison(int playerId, int amount) => AddPoison(State.GetPlayer(playerId), amount);

@@ -1,0 +1,81 @@
+# Starts the Windows app on a real Windows computer, because it is made on a Mac. Started by hand, never by itself.
+#
+# The zip file made by AppBuilder has to be in a draft release, which only people who may change this repository can see. The
+# pictures and the log go there too. Delete the draft afterwards, and never publish it.
+name: Try the Windows app
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: The number (id) of the draft release with the zip file
+        required: true
+      steps:
+        description: "What to do, separated by semicolons: wait 5; click 800 450; type Sam; shot name"
+        default: wait 30; shot menu
+
+permissions:
+  contents: write # To see a draft release, and to add the pictures to it.
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE: ${{ inputs.release }}
+      STEPS: ${{ inputs.steps }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Get the app
+        run: |
+          if ($env:RELEASE -notmatch '^\d+$') { throw 'The release has to be a number.' }
+          $asset = gh api "repos/$env:REPO/releases/$env:RELEASE" | ConvertFrom-Json | ForEach-Object assets | Where-Object name -Like '*Windows.zip' | Select-Object -First 1
+          if (-not $asset) { throw 'There is no zip file for Windows in that release.' }
+          curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' -o app.zip $asset.url
+          Expand-Archive app.zip app
+          Get-ChildItem app -Depth 1 | Select-Object FullName, Length
+      - name: Use the app
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type 'using System; using System.Runtime.InteropServices; public static class Mouse {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr info); }'
+          function Save-Picture($name) {
+            $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $picture = [Drawing.Bitmap]::new($area.Width, $area.Height)
+            [Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
+            $picture.Save("$PWD\out\$name.png")
+          }
+          $exe = (Get-ChildItem app -Recurse -Filter MagicFN.exe | Select-Object -First 1).FullName
+          $app = Start-Process $exe -PassThru -ArgumentList '-logFile', "$PWD\out\player.log"
+          foreach ($step in $env:STEPS -split ';') {
+            $what, $rest = $step.Trim() -split ' ', 2
+            switch ($what) {
+              'wait' { Start-Sleep ([int]$rest) }
+              'shot' { Save-Picture ($rest -replace '\W', '-') }
+              'type' { [Windows.Forms.SendKeys]::SendWait($rest); Start-Sleep 1 }
+              'click' {
+                $x, $y = $rest -split ' '
+                [Mouse]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 300
+                [Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 100
+                [Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
+              }
+            }
+            if ($app.HasExited) { Write-Host "The app closed at '$step' with code $($app.ExitCode)."; break }
+          }
+          $isRunning = -not $app.HasExited
+          if ($isRunning) { Stop-Process $app }
+          Start-Sleep 2
+          Select-String out\player.log -Pattern 'Exception', 'Error', 'Crash', 'Direct3D', 'Version' | Select-Object -First 40 | ForEach-Object Line
+          if (-not $isRunning) { exit 1 }
+      - name: Keep the pictures and the log
+        if: always()
+        run: |
+          foreach ($file in Get-ChildItem out) {
+            curl.exe -sSf -o NUL -H "Authorization: Bearer $env:GH_TOKEN" -H 'Content-Type: application/octet-stream' --data-binary "@$($file.FullName)" "https://uploads.github.com/repos/$env:REPO/releases/$env:RELEASE/assets?name=$env:GITHUB_RUN_NUMBER-$($file.Name)"
+          }

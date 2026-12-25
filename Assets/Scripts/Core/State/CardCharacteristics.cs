@@ -42,13 +42,13 @@ namespace Commander.Core.State
             Name = original.Name;
             ManaCost = changes.HasNoManaCost ? null : original.ManaCost;
             OracleText = original.OracleText;
-            Colors = changes.Colors ?? original.Colors;
+            Colors = changes.Colors == null ? original.Colors : changes.AddsColors ? original.Colors.Union(changes.Colors).ToArray() : changes.Colors;
             Power = changes.Power ?? original.Power;
             Toughness = changes.Toughness ?? original.Toughness;
             Loyalty = original.Loyalty;
             Defense = original.Defense;
             HasVariableToughness = original.HasVariableToughness && changes.Toughness == null;
-            _types = original._types.Where(t => !changes.IsNotLegendary || t != "Legendary").Union(changes.AddTypes).ToArray();
+            _types = original._types.Where(t => (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
             if (changes.Power != null) Behavior.Power = null;

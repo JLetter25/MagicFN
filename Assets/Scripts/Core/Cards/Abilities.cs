@@ -20,6 +20,9 @@ namespace Commander.Core.Cards
         public string Text { get; internal set; }
         public Effect Effect { get; }
         public IReadOnlyList<TargetSpec> Targets { get; }
+
+        /// <summary>For spree and tiered: what choosing this mode costs in addition.</summary>
+        internal ManaCost Cost { get; set; }
     }
 
     /// <summary>
@@ -41,6 +44,12 @@ namespace Commander.Core.Cards
         public int MaximumModes { get; internal set; } = 1;
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
+
+        /// <summary>For "You may choose the same mode more than once."</summary>
+        internal bool MayRepeatModes { get; set; }
+
+        /// <summary>For escalate: the cost of each mode after the first.</summary>
+        internal ManaCost Escalate { get; set; }
 
         /// <summary>For "you may choose both instead": unless this is true, only one mode can be chosen.</summary>
         public Condition MoreModesIf { get; internal set; }
@@ -75,6 +84,12 @@ namespace Commander.Core.Cards
         /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
+
+        /// <summary>Also for landcycling and the like.</summary>
+        internal bool IsCycling { get; set; }
+
+        /// <summary>For suspend, foretell and plot, which happen at once and do not use the stack.</summary>
+        internal bool IsSpecialAction { get; set; }
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -151,7 +166,18 @@ namespace Commander.Core.Cards
 
         /// <summary>From anywhere, including the battlefield.</summary>
         PutIntoGraveyard,
-        LeavesGraveyard
+        LeavesGraveyard,
+        BecomesUntapped,
+        /// <summary>A card was discarded for its own cycling ability. The amount is the X that was paid.</summary>
+        Cycles,
+        /// <summary>An ability was activated that is not a mana ability. The item is that ability.</summary>
+        ActivatesAbility,
+        /// <summary>A spell or ability was aimed at an opponent, something of theirs, or a card in their graveyard.</summary>
+        CommitsCrime,
+        BecomesMonarch,
+
+        /// <summary>The Ring tempts a player. The card is the creature that carries it.</summary>
+        TemptedByRing
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -226,6 +252,12 @@ namespace Commander.Core.Cards
         /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or planeswalker".</summary>
         public bool OrToPlaneswalkers { get; internal set; }
 
+        /// <summary>For "whenever a counter is put on": it triggers for each of them, even when they are put there together.</summary>
+        internal bool IsForEach { get; set; }
+
+        /// <summary>For anything the other properties cannot say. It gets the event, and the source and its controller.</summary>
+        internal Func<TriggerEvent, EffectContext, bool> Fits { get; set; }
+
         /// <summary>For "attacks alone".</summary>
         public bool IsAlone { get; internal set; }
 
@@ -250,7 +282,9 @@ namespace Commander.Core.Cards
         TriggersAgain,
         /// <summary>Something does not make abilities of matching permanents trigger.</summary>
         DoesNotTrigger,
-        LoseLife
+        LoseLife,
+        /// <summary>The number of cards that a player mills at once.</summary>
+        Mill
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>
@@ -282,11 +316,29 @@ namespace Commander.Core.Cards
         /// <summary>"Those tokens plus an additional Food token are created instead."</summary>
         public CardDefinition ExtraToken { get; internal set; }
 
+        /// <summary>The card type that the other tokens need for it, or null for any.</summary>
+        internal string OnlyWithTokensOf { get; set; }
+
         /// <summary>Whether there is an extra token for each of the others, and not only one.</summary>
         public bool IsExtraForEach { get; internal set; }
 
         /// <summary>"Instead create one of each", if the token is one of them.</summary>
         public IReadOnlyList<string> OneOfEach { get; internal set; }
+
+        /// <summary>For "that many 4/4 Angel tokens are created instead".</summary>
+        internal CardDefinition InsteadToken { get; set; }
+
+        /// <summary>For counters: "if you would put", and not "if an effect would put". Who gets them does not matter then.</summary>
+        internal bool IsAboutWhoPuts { get; set; }
+
+        /// <summary>For "a permanent or player": also for poison counters.</summary>
+        internal bool IncludesPlayers { get; set; }
+
+        /// <summary>For permanents that enter with as many counters as something says, instead of <see cref="Plus"/>.</summary>
+        internal Amount Amount { get; set; }
+
+        /// <summary>For "half that many ..., rounded down".</summary>
+        internal bool IsHalved { get; set; }
 
         // For triggers: what has to cause them, or null for anything.
         public TriggerType? Cause { get; internal set; }
@@ -305,6 +357,9 @@ namespace Commander.Core.Cards
         public IReadOnlyList<string> Keywords { get; internal set; } = Array.Empty<string>();
         public bool RemovesAbilities { get; internal set; }
         public IReadOnlyList<string> AddTypes { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>For "is goaded": by whoever controls the ability.</summary>
+        internal bool Goads { get; set; }
 
         /// <summary>For "is the chosen type": the creature type chosen for the permanent with the ability.</summary>
         public bool AddsChosenType { get; internal set; }
@@ -352,6 +407,12 @@ namespace Commander.Core.Cards
         /// <summary>For "This effect reduces only the amount of colored mana you pay."</summary>
         public bool ReducesOnlyColored { get; internal set; }
 
+        /// <summary>For "for each ...": how many times it counts. It is counted for whoever controls the permanent.</summary>
+        internal Amount Times { get; set; }
+
+        /// <summary>For "during your turn" and "the first spell you cast each turn". It gets the permanent and the one who casts.</summary>
+        internal Func<EffectContext, PlayerState, CardInstance, bool> Applies { get; set; }
+
         public CardFilter Spells { get; }
         public Side Caster { get; }
         public ManaCost Less { get; }
@@ -384,6 +445,9 @@ namespace Commander.Core.Cards
         public CostChange CostChange { get; internal set; }
         public ReplacementEffect Replacement { get; internal set; }
         public bool RemovesMaximumHandSize { get; internal set; }
+        /// <summary>For "your maximum hand size is increased by one" and "each opponent's maximum hand size is reduced by seven".</summary>
+        internal int MaximumHandSize { get; set; }
+        internal Side HandSizeOf { get; set; } = Side.You;
         public int ExtraLandPlays { get; internal set; }
         public RuleChange Rule { get; internal set; }
 

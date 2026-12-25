@@ -403,7 +403,7 @@ namespace Commander.Core.Engine
         public int GetLife(Cost cost, int x) => cost.Life + (cost.IsLifeX ? x : 0) + Math.Max(0, cost.LifeAmount?.Evaluate(Context) ?? 0);
 
         /// <summary>True when X may decide which targets or cards fit, and not only how much there is to pay.</summary>
-        private bool NeedsFittingX => HasX && (TargetSpecs.Any(s => s.DependsOnX) || Costs.Any(cost => CostKinds.Any(kind => cost.GetCount(kind, 0) > 0)));
+        private bool NeedsFittingX => HasX && (MinimumX > 0 || TargetSpecs.Any(s => s.DependsOnX) || Costs.Any(cost => CostKinds.Any(kind => cost.GetCount(kind, 0) > 0)));
 
         private bool HasEnough(Cost cost, CostKind kind, int x)
         {
@@ -411,10 +411,12 @@ namespace Commander.Core.Engine
             return count == 0 || GetCostOptions(cost, kind).Take(count).Count() == count;
         }
 
+        internal int MinimumX => Ability?.MinimumX ?? 0;
+
         /// <summary>The values of X that can be paid and that leave legal targets.</summary>
         public IEnumerable<int> GetPossibleX()
         {
-            var all = Enumerable.Range(0, GetMaximumX() + 1);
+            var all = Enumerable.Range(0, GetMaximumX() + 1).Where(n => n >= MinimumX);
             var specs = TargetSpecs;
             if (!NeedsFittingX) return all;
             return all.Where(n =>

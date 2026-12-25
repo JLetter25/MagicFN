@@ -195,9 +195,9 @@ namespace Commander.Core.Cards
                 rules.Add(new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = cards, Change = new Modification { Keywords = keywords } });
                 return rules;
             }),
-            new StaticRule(@"Untap (?<what>all .+?|~) during each other player's untap step", (p, m) =>
+            new StaticRule(@"Untap (?<what>(?:all|each) .+?|~) during each other player's untap step", (p, m) =>
             {
-                var cards = p.ParseRuleCards(Regex.Replace(m.Groups["what"].Value, "^all ", "", Options));
+                var cards = p.ParseRuleCards(Regex.Replace(m.Groups["what"].Value, "^(?:all|each) ", "", Options));
                 return cards == null ? null : Only(m, new RuleChange(RuleType.UntapsInOtherTurns) { Cards = cards });
             }),
             new StaticRule(@"(?<who>You|Each player) may play (?<n>an|two|three|up to three) additional lands?(?: on each of (?:your|their) turns)?", (p, m) => new[]
@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules))
+            foreach (var rule in TargetCostRules.Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();

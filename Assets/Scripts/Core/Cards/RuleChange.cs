@@ -51,6 +51,10 @@ namespace Commander.Core.Cards
         LifeCannotChange,
         CannotGainLife,
         CannotLoseTheGame,
+        /// <summary>The player loses no life, and so cannot pay any either.</summary>
+        CannotLoseLife,
+        /// <summary>Loyalty abilities of matching planeswalkers can be activated twice each turn.</summary>
+        LoyaltyTwice,
         /// <summary>Damage from matching sources is multiplied, increased or prevented.</summary>
         Damage,
         /// <summary>Abilities with {T} of matching creatures can be used as if they had haste.</summary>
@@ -169,6 +173,15 @@ namespace Commander.Core.Cards
 
         /// <summary>For CannotActivate: "unless they're mana abilities".</summary>
         public bool AllowsMana { get; internal set; }
+
+        /// <summary>For CannotActivate: only loyalty abilities.</summary>
+        internal bool OnlyLoyalty { get; set; }
+
+        /// <summary>For SpellsCannotBeCountered: abilities can't be countered either.</summary>
+        internal bool AlsoAbilities { get; set; }
+
+        /// <summary>For PlayFromZone: what several rules share when only one of them can be used each turn.</summary>
+        internal object SharedLimit { get; set; }
 
         /// <summary>For spells: only the next one that is cast, and then it is used up.</summary>
         public bool IsOnlyNext { get; internal set; }

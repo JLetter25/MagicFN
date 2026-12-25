@@ -412,7 +412,7 @@ namespace Commander.Core.Engine
                 if (card.IsTapped) return $"{card.Name} is already tapped.";
                 if (IsHeldBySummoningSickness(state, card)) return $"{card.Name} has summoning sickness.";
             }
-            if (state.FindRules(RuleType.CannotActivate, player).Any(r => !r.Ability.Rule.AllowsMana && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (state.FindRules(RuleType.CannotActivate, player).Any(r => !r.Ability.Rule.AllowsMana && !r.Ability.Rule.OnlyLoyalty && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (option.NeedsCommanderColor && !player.CommanderColorIdentity.Contains(option.Produces[0].ToString()))
             {
                 return "That color is not in your commander's color identity.";
@@ -536,7 +536,7 @@ namespace Commander.Core.Engine
                 var rule = active.Ability.Rule;
                 if (rule.Zone != card.Zone || (rule.Zone == ZoneType.Library && player.Library[0] != card)) continue;
                 if (face.IsLand ? !rule.ForLands : !rule.ForSpells) continue;
-                if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule)) continue;
+                if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) continue;
                 var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
                 if (rule.Cards != null && !FitsSpell(state, player, active, card, index)) continue;
                 yield return new PlayPermission
@@ -551,7 +551,7 @@ namespace Commander.Core.Engine
                     ExilesAfterwards = rule.ExilesAfterwards,
                     Extra = rule.Extra,
                     OnceFrom = rule.IsOncePerTurn ? active.Source : null,
-                    OnceKey = rule
+                    OnceKey = rule.SharedLimit ?? rule
                 };
             }
         }
@@ -637,7 +637,7 @@ namespace Commander.Core.Engine
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
                 if (!spell.CanPayFor(modes)) return "There is not enough mana for these modes.";
             }
-            if (x != null && (!spell.HasX || x < 0 || x > spell.GetMaximumX())) return "X cannot have that value.";
+            if (x != null && (!spell.HasX || x < spell.MinimumX || x > spell.GetMaximumX())) return "X cannot have that value.";
             if (phyrexianPaidWithLife != null && !spell.GetPhyrexianChoices(x ?? 0).Contains(phyrexianPaidWithLife.Value)) return "You cannot pay that much life.";
             if (targets.Count == 0) return null;
 
@@ -672,7 +672,7 @@ namespace Commander.Core.Engine
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
-            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty || !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
@@ -688,12 +688,15 @@ namespace Commander.Core.Engine
             state.FindRules(RuleType.SpellsHaveKeyword, state.GetPlayer(i.ControllerId)).Any(r => Keyword.Is(r.Ability.Rule.Keyword, Keyword.SplitSecond) && r.Fits(r.Ability.Rule.Cards, state.GetCard(i.SourceCardId)) && (r.Ability.Rule.IsFrom == null || (i.CastFrom is ZoneType zone && r.Ability.Rule.IsFrom(zone))))));
 
         private static bool IsUsedUp(GameState state, CardInstance card, ActivatedAbility ability) => card.WasUsedThisTurn(GetLimitKey(ability)) &&
-            !(ability.IsBoast && !card.WasUsedThisTurn((ability, 2)) && state.FindRules(RuleType.BoastsTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card)));
+            !(ability.IsBoast && !card.WasUsedThisTurn((ability, 2)) && state.FindRules(RuleType.BoastsTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card))) &&
+            !(ability.IsLoyalty && !card.WasUsedThisTurn((CounterType.Loyalty, 2)) && state.FindRules(RuleType.LoyaltyTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card)));
 
         /// <summary>Notes that a "once each turn" ability was used. Boasting twice needs a second note.</summary>
         internal static void UseUp(CardInstance card, ActivatedAbility ability)
         {
-            if (!card.UseOncePerTurn(GetLimitKey(ability)) && ability.IsBoast) card.UseOncePerTurn((ability, 2));
+            if (card.UseOncePerTurn(GetLimitKey(ability))) return;
+            if (ability.IsBoast) card.UseOncePerTurn((ability, 2));
+            if (ability.IsLoyalty) card.UseOncePerTurn((CounterType.Loyalty, 2));
         }
 
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;

@@ -164,6 +164,7 @@ namespace Commander.Core.Engine
         {
             if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
             if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
+            if (change < 0 && State.FindRules(RuleType.CannotLoseLife, player).Any()) return;
             if (change > 0) change = ReplaceAmount(ReplacementType.GainLife, player.PlayerId, null, change);
             if (change < 0) change = -ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, null, -change);
             if (change == 0 || player.HasLost) return;

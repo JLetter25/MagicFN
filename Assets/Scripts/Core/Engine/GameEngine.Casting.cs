@@ -180,7 +180,7 @@ namespace Commander.Core.Engine
             foreach (var (spells, ability) in payment.Where(u => u.Restriction?.WhenSpent != null).Select(u => u.Restriction.WhenSpent.Value))
             {
                 if (spells?.Matches(card, new EffectContext(State, card, player.PlayerId)) == false) continue;
-                State.PendingTriggers.Add(new PendingTrigger(ability, card, player.PlayerId, new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId }));
+                State.PendingTriggers.Add(new PendingTrigger(ability, card, player.PlayerId, new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = State.Stack.LastOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) }));
             }
         }
 

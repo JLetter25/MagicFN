@@ -48,6 +48,9 @@ namespace Commander.Core.Cards
         /// <summary>For "You may choose the same mode more than once."</summary>
         internal bool MayRepeatModes { get; set; }
 
+        /// <summary>1 for "X can't be 0."</summary>
+        internal int MinimumX { get; set; }
+
         /// <summary>For escalate: the cost of each mode after the first.</summary>
         internal ManaCost Escalate { get; set; }
 

@@ -72,6 +72,14 @@ namespace Commander.Tests
                     "Cut deals 4 damage to target creature."),
                 Card("Ribbons", "{X}{B}{B}", "Sorcery",
                     "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach opponent loses X life.")),
+            TestCards.TwoFaced("split",
+                Card("Dazzling Theater", "{3}{W}", "Enchantment — Room",
+                    "Creature spells you cast have convoke. (Your creatures can help cast those spells. Each creature you tap while casting a creature spell pays " +
+                    "for {1} or one mana of that creature's color.)\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay " +
+                    "the mana cost of a locked door to unlock it.)"),
+                Card("Prop Room", "{2}{W}", "Enchantment — Room",
+                    "Untap each creature you control during each other player's untap step.\n(You may cast either half. That door unlocks on the battlefield. As a " +
+                    "sorcery, you may pay the mana cost of a locked door to unlock it.)")),
             TestCards.TwoFaced("adventure",
                 Card("Decadent Dragon", "{2}{R}{R}", "Creature — Dragon",
                     "Flying, trample\nWhenever this creature attacks, create a Treasure token.", "4", "4"),
@@ -112,6 +120,12 @@ namespace Commander.Tests
                     "your hand, this creature becomes prepared.", "1", "4"),
                 Card("Braingeyser", "{X}{U}{U}", "Sorcery",
                     "Target player draws X cards.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Drowner of Truth", "{5}{G/U}{G/U}", "Creature — Eldrazi",
+                    "Devoid (This card has no color.)\nWhen you cast this spell, if {C} was spent to cast it, create two 0/1 colorless Eldrazi Spawn creature " +
+                    "tokens with \"Sacrifice this token: Add {C}.\"", "7", "6"),
+                Card("Drowned Jungle", "", "Land",
+                    "This land enters tapped.\n{T}: Add {G} or {U}.")),
             TestCards.TwoFaced("split",
                 Card("Dusk", "{2}{W}{W}", "Sorcery",
                     "Destroy all creatures with power 3 or greater."),
@@ -339,6 +353,13 @@ namespace Commander.Tests
                     "Target opponent reveals their hand. You choose a card from it with mana value 3 or greater. That player discards that card."),
                 Card("Pelakka Caverns", "", "Land",
                     "This land enters tapped.\n{T}: Add {B}.")),
+            TestCards.TwoFaced("transform",
+                Card("Primal Amulet", "{4}", "Artifact",
+                    "Instant and sorcery spells you cast cost {1} less to cast.\nWhenever you cast an instant or sorcery spell, put a charge counter on this " +
+                    "artifact. Then if there are four or more charge counters on it, you may remove those counters and transform it."),
+                Card("Primal Wellspring", "", "Land",
+                    "(Transforms from Primal Amulet.)\n{T}: Add one mana of any color. When that mana is spent to cast an instant or sorcery spell, copy that " +
+                    "spell and you may choose new targets for the copy.")),
             TestCards.TwoFaced("adventure",
                 Card("Questing Druid", "{1}{G}", "Creature — Human Druid",
                     "Whenever you cast a spell that's white, blue, black, or red, put a +1/+1 counter on this creature.", "1", "1"),
@@ -436,6 +457,11 @@ namespace Commander.Tests
                     "transform this artifact, and create three Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"),
                 Card("Treasure Cove", "", "Land",
                     "(Transforms from Treasure Map.)\n{T}: Add {C}.\n{T}, Sacrifice a Treasure: Draw a card.")),
+            TestCards.TwoFaced("adventure",
+                Card("Two-Handed Axe", "{2}{R}", "Artifact — Equipment",
+                    "Whenever equipped creature attacks, double its power until end of turn.\nEquip {1}{R}"),
+                Card("Sweeping Cleave", "{1}{R}", "Instant — Adventure",
+                    "Target creature you control gains double strike until end of turn. (Then exile this card. You may cast the artifact later from exile.)")),
             TestCards.TwoFaced("split",
                 Card("Unholy Annex", "{2}{B}", "Enchantment — Room",
                     "At the beginning of your end step, draw a card. If you control a Demon, each opponent loses 2 life and you gain 2 life. Otherwise, you lose " +

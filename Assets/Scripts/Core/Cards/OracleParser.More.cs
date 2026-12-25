@@ -440,7 +440,7 @@ namespace Commander.Core.Cards
                 p.On(Regex.Match(Regex.Replace(m.Groups["cards"].Value, "^each ", "all ", Options), "^(?<cards>.+)$"), c => new DoubleStats(c, m.Groups["what"].Value.Contains("power"), m.Groups["what"].Value.Contains("toughness")))),
             new Rule(@"double the number of (?:(?<type>[+-]1/[+-]1|[a-z]+) counters|(?<all>each kind of counter)) on (?<cards>.+)", (p, m) =>
                 p.On(m, c => new DoubleCounters(c, m.Groups["all"].Success ? null : m.Groups["type"].Value))),
-            new Rule(@"distribute (?<n>two|three|four|five) (?<type>[+-]1/[+-]1) counters among (?<cards>one or two target .+|one, two, or three target .+|any number of target .+)", (p, m) =>
+            new Rule(@"distribute (?<n>two|three|four|five) (?<type>[+-]1/[+-]1) counters among (?<cards>one or two target .+|one, two, or three target .+|up to (?:two|three) target .+|any number of target .+)", (p, m) =>
                 p.On(m, c =>
                 {
                     var count = ParseWord(m.Groups["n"].Value.ToLowerInvariant());

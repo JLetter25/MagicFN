@@ -316,29 +316,33 @@ namespace Commander.Core.Effects
             _isSurveil = isSurveil;
         }
 
+        public PlayerSet Who { get; internal set; } = PlayerSet.You;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var player = context.Controller;
-            var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
-            var away = new List<int>();
-            // All of them are looked at before anything is decided.
-            var word = $"{context.Source.Name}, {(_isSurveil ? "surveil" : "scry")}";
-            var all = $"From the top they are {string.Join(", ", cards.Select(c => c.Name))}.";
-            foreach (var card in cards)
+            foreach (var player in Who.Find(context).ToList())
             {
-                var question = cards.Count == 1 ? $"{word}: {card.Name} is on top of your library. Where does it go?"
-                    : $"{word} {cards.Count}: where does {card.Name} go? It is card {cards.IndexOf(card) + 1} of {cards.Count}. {all}";
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, question, card.InstanceId,
-                    _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top");
-                yield return ask;
-                if (ask.IsYes) away.Add(card.InstanceId);
+                var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
+                var away = new List<int>();
+                // All of them are looked at before anything is decided.
+                var word = $"{context.Source.Name}, {(_isSurveil ? "surveil" : "scry")}";
+                var all = $"From the top they are {string.Join(", ", cards.Select(c => c.Name))}.";
+                foreach (var card in cards)
+                {
+                    var question = cards.Count == 1 ? $"{word}: {card.Name} is on top of your library. Where does it go?"
+                        : $"{word} {cards.Count}: where does {card.Name} go? It is card {cards.IndexOf(card) + 1} of {cards.Count}. {all}";
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, question, card.InstanceId,
+                        _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top");
+                    yield return ask;
+                    if (ask.IsYes) away.Add(card.InstanceId);
+                }
+                var kept = cards.Where(c => !away.Contains(c.InstanceId)).ToList();
+                var order = new List<int>();
+                foreach (var request in ArrangeTop.Arrange(context, player, kept, order)) yield return request;
+                context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
+                context.Game.ArrangeLibraryTop(player.PlayerId, order);
+                if (cards.Count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
             }
-            var kept = cards.Where(c => !away.Contains(c.InstanceId)).ToList();
-            var order = new List<int>();
-            foreach (var request in ArrangeTop.Arrange(context, player, kept, order)) yield return request;
-            context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
-            context.Game.ArrangeLibraryTop(player.PlayerId, order);
-            if (cards.Count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
         }
     }
 

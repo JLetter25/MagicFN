@@ -344,12 +344,26 @@ namespace Commander.Core.Effects
             _keyword = keyword;
         }
 
+        /// <summary>For "It can't be blocked by creatures of that color this turn."</summary>
+        public bool AlsoCannotBeBlocked { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var names = new[] { "white", "blue", "black", "red", "green" };
             var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color.", names.Select((n, i) => new ChoiceOption(n, value: i)), context.Source.InstanceId);
             yield return ask;
             context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification { Keywords = new[] { _keyword + names[ask.Value] } }, Duration.EndOfTurn, context.ControllerId));
+            if (!AlsoCannotBeBlocked) yield break;
+            var color = (ManaType)ask.Value;
+            var protectedNow = _cards.Find(context).ToDictionary(c => c.InstanceId, c => c.ZoneChangeCount);
+            context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility($"It can't be blocked by {names[ask.Value]} creatures")
+            {
+                Rule = new RuleChange(RuleType.BlockRestriction)
+                {
+                    Cards = new CardFilter("it") { Where = (card, _) => protectedNow.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount },
+                    OtherCards = new CardFilter("creatures of other colors") { Where = (card, _) => !card.Effective.Colors.Contains(color) }
+                }
+            }, Duration.EndOfTurn);
         }
     }
 

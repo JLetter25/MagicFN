@@ -33,14 +33,14 @@ namespace Commander.Core.Cards
                 cost.Energy = energy.Groups["e"].Success ? energy.Groups["e"].Length / 3 : Math.Max(0, ParseWord(energy.Groups["n"].Value.ToLowerInvariant()));
                 return cost.IsEnergyX || cost.Energy > 0;
             }
-            if (Regex.IsMatch(part, $"^(?:pay )?{Mana}$", Options) && !part.Contains("{T}"))
+            if (Regex.IsMatch(part, $"^(?:pay )?{Mana}$", Options) && !part.Contains("{T}") && !part.Contains("{Q}"))
             {
                 var mana = Regex.Replace(part, "^pay ", "", Options);
                 if (cost.Mana != null || !ManaCost.Parse(mana).IsSupported) return false;
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if (AddRareCost(cost, part) is bool isKnown) return isKnown;
+            if ((AddRareCost(cost, part) ?? AddTailCost(cost, part)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;
@@ -375,7 +375,8 @@ namespace Commander.Core.Cards
             var shares = Regex.Match(text, "^(?<rest>.+ spell) that shares a creature type with your commander$", Options);
             var noun = ParseNoun(shares.Success ? shares.Groups["rest"].Value : text);
             if (noun == null || !noun.IsSpell) return null;
-            _scope = new Scope();
+            _scope = new Scope { IsAboutCastSpell = true };
+            _scope.Mention(CardSet.TriggerCard);
             var effect = ParseEffect(match.Groups["effect"].Value);
             if (effect == null || _scope.Targets.Count > 0 || _scope.UsesX) return null;
             var spells = noun.Filter;

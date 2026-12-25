@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -229,7 +229,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- One sentence
 
-        private static readonly Regex Where = new Regex(@"^(?<rest>.+), where X is (?<what>[^,]+)$", Options);
+        private static readonly Regex Where = new Regex(@"^(?<rest>.+?), where X is (?<what>[^,]+|the number of [^.""]+?,? (?:and|or|and/or) [^,]+)$", Options);
         private static readonly Regex UntilFirst = new Regex(@"^Until (?<when>end of turn|your next turn), (?<rest>.+)$", Options);
 
         private Effect ParseSentence(string sentence)
@@ -491,8 +491,9 @@ namespace Commander.Core.Cards
         /// <summary>"loses 2 life" to "lose 2 life", or null when it does not begin with such a verb.</summary>
         private static string ToBaseVerb(string text)
         {
-            var match = Regex.Match(text, "^(?<verb>draw|lose|gain|discard|mill|sacrifice|create|shuffle|reveal|put|add|get|take|exile|return|manifest|cloak)s (?<rest>.+)$", Options);
+            var match = Regex.Match(text, "^(?<verb>draw|lose|gain|discard|mill|sacrifice|create|shuffle|reveal|put|add|get|take|exile|return|manifest|cloak|surveil)s (?<rest>.+)$", Options);
             if (match.Success) return match.Groups["verb"].Value.ToLowerInvariant() + " " + match.Groups["rest"].Value;
+            if (text.StartsWith("scries ", StringComparison.OrdinalIgnoreCase)) return "scry " + text.Substring(7);
             if (!text.StartsWith("searches ", StringComparison.OrdinalIgnoreCase)) return null;
             return "search " + Regex.Replace(Regex.Replace(text.Substring(9), "(, |then | and )(put|shuffle|reveal)s\\b", "$1$2", Options), "their library", "your library", Options);
         }
@@ -522,8 +523,8 @@ namespace Commander.Core.Cards
             new Rule("discard (?:your|their) hand", (p, m) => p.Remembering(new DiscardCards(p._who, null))),
             new Rule("mill (?<n>#) cards?", (p, m) => p.With(m, n => new Mill(p._who, n))),
             new Rule("put the top (?<n>#) cards of (?:your|their) library into (?:your|their) graveyard", (p, m) => p.With(m, n => new Mill(p._who, n))),
-            new Rule("scry (?<n>#)", (p, m) => p.IsYou ? p.With(m, n => new Scry(n)) : null),
-            new Rule("surveil (?<n>#)", (p, m) => p.IsYou ? p.With(m, n => new Scry(n, isSurveil: true)) : null),
+            new Rule("scry (?<n>#)", (p, m) => p.With(m, n => new Scry(n) { Who = p._who })),
+            new Rule("surveil (?<n>#)", (p, m) => p.With(m, n => new Scry(n, isSurveil: true) { Who = p._who })),
             new Rule("investigate", (p, m) => p.IsYou ? new Sequence(new CreateToken(Tokens.FindArtifact("Clue"), 1), new Act(c => c.Game.Report(new TriggerEvent(TriggerType.Investigates) { PlayerId = c.ControllerId }))) : null),
             new Rule("shuffle|shuffle (?:your|their) library", (p, m) => new ShuffleLibrary(p._who)),
             new Rule("take an extra turn after this one", (p, m) => new AddExtraTurn(p._who)),

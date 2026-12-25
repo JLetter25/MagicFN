@@ -130,11 +130,18 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Costs
 
+        /// <summary>"Instant and sorcery spells" is one kind, and "Angel spells and Human spells" are two.</summary>
+        private List<Noun> ParseSpellNouns(string text, string qualifier)
+        {
+            var parts = Regex.Split(text, " and (?=[A-Za-z ]+ spells$)", Options).Select(t => ParseNoun(t + qualifier)).ToList();
+            return parts.Count > 1 && parts.Any(n => n == null || !n.IsSpell) ? new List<Noun> { ParseNoun(text + qualifier) } : parts;
+        }
+
         private StaticAbility ParseSpellCosts(Match m)
         {
             var text = m.Groups["what"].Value;
             // "Spells with flying you cast" and "spells you cast with flying"
-            var nouns = Regex.Split(text, " and (?=[A-Za-z ]+ spells$)", Options).Select(t => ParseNoun(t + m.Groups["of"].Value)).ToList();
+            var nouns = ParseSpellNouns(text, m.Groups["of"].Value);
             if (text == "~" || nouns.Any(n => n == null || !n.IsSpell)) return null;
             var spells = nouns.Count == 1 ? nouns[0].Filter : new CardFilter(text) { Where = (card, c) => nouns.Any(n => n.Filter.Matches(card, c)) };
             var from = m.Groups["from"].Success ? ParseCastFrom(m.Groups["from"].Value) : null;

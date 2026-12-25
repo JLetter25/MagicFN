@@ -352,6 +352,11 @@ namespace Commander.Core.Engine
                 WriteLog($"{item.Name} can't be countered.");
                 return;
             }
+            if (item.Kind == StackItemKind.Ability && State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => r.Ability.Rule.AlsoAbilities))
+            {
+                WriteLog($"{item.Name} can't be countered.");
+                return;
+            }
             if (item.Kind == StackItemKind.Spell) Trigger(new TriggerEvent(TriggerType.CountersSpell) { Card = State.GetCard(item.SourceCardId), PlayerId = ActingPlayerId });
             RemoveFromStack(item, isCountered: true, $"{item.Name} is countered.", destination);
         }

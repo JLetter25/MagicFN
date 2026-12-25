@@ -39,6 +39,9 @@ namespace Commander.Table3D
 
         /// <summary>For taking something back.</summary>
         public bool IsQuiet { get; }
+
+        /// <summary>The question that it answers, for a game on another computer. See <see cref="Table.QuestionId"/>.</summary>
+        internal int? QuestionId { get; set; }
     }
 
     /// <summary>One of the two buttons that move the game on. What they do depends on the moment.</summary>

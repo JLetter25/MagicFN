@@ -122,12 +122,14 @@ namespace Commander.Table3D
             if (!IsNewContent($"{_game.QuestionId}|{_game.YourDecision}|{main}|{string.Join("|", question.Cards.Concat(question.Others).Select(a => a.Text))}", isAboutPictures)) return;
 
             // Lands are the ones that are there most often and matter least.
-            foreach (var same in question.Cards.GroupBy(a => a.Text).OrderBy(g => IsLand(_game.GetCard(g.First()))))
+            var hasSeveralOwners = question.Cards.Select(a => _game.GetCard(a).SeatId).Distinct().Count() > 1;
+            foreach (var same in question.Cards.GroupBy(a => (a.Text, _game.GetCard(a).SeatId)).OrderBy(g => IsLand(_game.GetCard(g.First()))))
             {
                 var answer = same.First();
                 var tile = AddPicture(_game.GetCard(answer), same.Count());
                 tile.AddToClassList("question-card--usable");
                 tile.Add(new Label(answer.Text), "question-card-text");
+                if (hasSeveralOwners) tile.Add(new Label(same.Key.SeatId == TableGame.You ? "yours" : NameOf(same.Key.SeatId)), "question-card-text");
                 tile.RegisterCallback<ClickEvent>(_ => Submit(answer));
             }
             foreach (var answer in question.Others)

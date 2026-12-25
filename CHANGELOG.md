@@ -43,6 +43,7 @@ Changes are first listed under Unreleased. To make a version:
 - **What happened tells more in games with several players:** who attacks you, that nothing was blocked, and damage to planeswalkers.
   What was paid for a spell is told after the spell.
 - When you are out of an online game and watch the others, the end of their game is told too, with who has won.
+- **Buttons of a guest always work.** A question could have dead buttons after somebody else had lost the connection.
 - **A mistake in one card can no longer freeze a game.** What went wrong is left out, the table says so, and everybody plays on.
 - A game no longer stops with an error when Mystic Remora meets a card that forbids counters (Solemnity).
 - Start Game asks once more when another game is still waiting, because that one ends then.

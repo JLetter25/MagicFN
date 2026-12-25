@@ -24,6 +24,8 @@ Bots take the free places, and are there to test against. They only have to play
   nothing. Never let a card count as Full when a line of it does not work.
 - **Reusable mechanics** instead of one-off code per card. `CardRegistry` is for cards written down by hand.
 - **Loop guards stay on.** An endless loop once froze the Unity editor. `LoopGuard` ends a runaway game as a draw.
+- **A mistake in one card does not end a game of people.** With `GameOptions.SkipsFaults` the engine leaves out what threw an
+  exception and goes on. Tests leave it off, so that they find such mistakes. The app's log has the exception.
 - **Sideboards are left out by default**, with a warning and an "Include sideboard" checkbox. Tokens are recognised by
   card type or Archidekt's own flag, not by category name, because people file real cards under "Tokens".
 - **Doubtful commanders and pairings are warnings, not errors.**

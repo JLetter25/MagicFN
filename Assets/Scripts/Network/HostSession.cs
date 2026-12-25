@@ -89,7 +89,7 @@ namespace Commander.Network
         public bool IsGameRunning => Table != null && !Table.State.IsGameOver;
 
         /// <summary>Something the host should know, such as who has come or gone. Each is only said once.</summary>
-        public string TakeNotice() => _notices.Count == 0 ? null : _notices.Dequeue();
+        public string TakeNotice() => _notices.Count == 0 ? Table?.TakeNotice() : _notices.Dequeue();
 
         /// <summary>Starts a game with everybody who is there.</summary>
         /// <param name="seed">Decides the shuffles. It stays on this computer.</param>
@@ -110,7 +110,7 @@ namespace Commander.Network
                 SetResponse(player);
                 paces[player.Seat] = player.Pace;
             }
-            var games = TableGame.CreateShared(seed, seats, paces, new GameOptions { Rules = _setup.Match.CreateRules() });
+            var games = TableGame.CreateShared(seed, seats, paces, new GameOptions { Rules = _setup.Match.CreateRules(), SkipsFaults = true });
             Table = games[TableGame.You];
             _gameNumber++;
             foreach (var player in _players)
@@ -166,6 +166,7 @@ namespace Commander.Network
             foreach (var player in _players.Where(p => p.Line != null && p.Sender != null))
             {
                 if (player.Sender.Write() is byte[] news) player.Line.Send(news);
+                if (player.Game.TakeNotice() is string text) SendNotice(player, text);
             }
             if (!IsGameRunning) TellAboutLobby(seconds);
 
@@ -475,10 +476,14 @@ namespace Commander.Network
         private void Tell(string text, Player about)
         {
             _notices.Enqueue(text);
+            foreach (var player in _players.Where(p => p != about && p.Line != null)) SendNotice(player, text);
+        }
+
+        private static void SendNotice(Player player, string text)
+        {
             var notice = new MessageWriter(HostMessage.Notice);
             notice.Write(text);
-            var bytes = notice.ToMessage();
-            foreach (var player in _players.Where(p => p != about && p.Line != null)) player.Line.Send(bytes);
+            player.Line.Send(notice.ToMessage());
         }
 
         private void TellAboutLobby(float seconds)

@@ -123,6 +123,7 @@ namespace Commander.Table3D
         private readonly int _seat;
         private IReadOnlyList<GameAction> _plays;
         private string _loopStop;
+        private string _notice;
 
         // What happens next by itself, and when. Without it the game waits for you.
         private GameAction _next;
@@ -175,6 +176,11 @@ namespace Commander.Table3D
             _engine.EventRaised += e =>
             {
                 if (e is LoopGuardTripped stop) _loopStop = stop.Diagnostics;
+                if (e is FaultSkipped skipped)
+                {
+                    _notice = $"{skipped.Name ?? "Something"} did not work because of a mistake in this game. The rest of it is left out, and the game goes on.";
+                    LastFault = skipped.Fault;
+                }
                 _sounds.Listen(e, State);
                 _events.Listen(e, State);
             };
@@ -480,6 +486,16 @@ namespace Commander.Table3D
             if (part != _seenPart) time = Math.Max(time, _pace.Part);
             _seenPart = part;
             return time;
+        }
+
+        /// <summary>The last mistake in the program that the game has gone on after, or null.</summary>
+        public Exception LastFault { get; private set; }
+
+        public override string TakeNotice()
+        {
+            var notice = _notice;
+            _notice = null;
+            return notice;
         }
 
         // ---------------------------------------------------------------- What you can do

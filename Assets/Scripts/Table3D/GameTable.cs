@@ -61,6 +61,7 @@ namespace Commander.Table3D
         /// <summary>How large the table is on the screen when all of it is in view.</summary>
         private float _pixelsPerUnit = 1;
         private bool _isAtTable;
+        private System.Exception _reportedFault;
         private bool _needsRefresh;
 
         private void OnEnable()
@@ -120,6 +121,8 @@ namespace Commander.Table3D
             PressMainButtonWithSpace();
             // Nothing new happens before you have seen the last thing. Online it can happen, but it is shown after that.
             if (!IsOnlineGame && _game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;
+            if (!IsOnlineGame && _game.TakeNotice() is string notice) SetStatus(notice, isError: true);
+            ReportFault();
             if (_needsRefresh && !(IsOnlineGame && _motion.IsBusy)) Refresh();
             Animate(seconds);
             if (_view.Tick(Time.unscaledDeltaTime)) PlaceCamera();
@@ -127,6 +130,14 @@ namespace Commander.Table3D
             ShowTurnTime();
             ShowWordHelp();
             PlaySounds();
+        }
+
+        /// <summary>The players only read that something did not work. The log of the app has what is needed to repair it.</summary>
+        private void ReportFault()
+        {
+            if (!(_game is TableGame game) || game.LastFault == _reportedFault) return;
+            _reportedFault = game.LastFault;
+            if (_reportedFault != null) Debug.LogException(_reportedFault);
         }
 
         // ---------------------------------------------------------------- The menu
@@ -158,7 +169,7 @@ namespace Commander.Table3D
                 return;
             }
             var seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, 1000000);
-            var game = new TableGame(seed, _setup.CreateSeats(practiceCards), CreatePace(), new GameOptions { Rules = _setup.Match.CreateRules() });
+            var game = new TableGame(seed, _setup.CreateSeats(practiceCards), CreatePace(), new GameOptions { Rules = _setup.Match.CreateRules(), SkipsFaults = true });
             ShowGame(game, $"Newest first. You are Player 1. Seed {seed}", note);
         }
 

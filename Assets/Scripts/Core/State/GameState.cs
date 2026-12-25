@@ -256,6 +256,20 @@ namespace Commander.Core.State
             }
         }
 
+        /// <summary>Whether a permanent says that all cards in all zones are colorless.</summary>
+        internal bool IsEverythingColorless
+        {
+            get
+            {
+                if (_colorlessVersion == Version) return _isColorless;
+                (_colorlessVersion, _isColorless) = (Version, false);
+                return _isColorless = FindRules(RuleType.EverythingIsColorless).Any();
+            }
+        }
+
+        private int _colorlessVersion = -1;
+        private bool _isColorless;
+
         /// <summary>The static abilities on the battlefield that currently apply, with their sources.</summary>
         internal IReadOnlyList<ActiveStatic> FindStatics(Func<StaticAbility, bool> isWanted)
         {

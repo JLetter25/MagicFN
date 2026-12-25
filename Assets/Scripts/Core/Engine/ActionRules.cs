@@ -70,16 +70,17 @@ namespace Commander.Core.Engine
             }
             if (card.IsTapped) return $"{card.Name} is tapped.";
             if (card.IsHeldBySummoningSickness && !state.FindRules(RuleType.AttacksWithoutHaste).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"{card.Name} has summoning sickness.";
-            if (card.HasKeyword(Keyword.Defender) && !card.HasKeyword(Keyword.AttacksDespiteDefender)) return $"{card.Name} has defender.";
+            if (card.HasKeyword(Keyword.Defender) && !card.HasKeyword(Keyword.AttacksDespiteDefender) &&
+                !(attack.Target.PlayerId is int whom && state.FindRules(RuleType.AttacksDespiteDefender).Any(r => r.Fits(r.Ability.Rule.Cards, card) && r.Ability.Rule.OnlyPlayersWho(state, whom)))) return $"{card.Name} has defender.";
             if (card.HasKeyword(Keyword.CannotAttack)) return $"{card.Name} can't attack.";
             var goaders = FindGoaders(card);
             if (goaders.Count > 0 && GetDefendingPlayer(state, attack.Target) is int goader && goaders.Contains(goader) && state.LivingPlayers.Any(p => p.PlayerId != playerId && !goaders.Contains(p.PlayerId) &&
-                !state.FindRules(RuleType.AttackLimit, p).Any() && GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == 0))
+                !state.FindRules(RuleType.AttackLimit, p).Any() && GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == null))
             {
                 return $"{card.Name} is goaded, so it has to attack somebody else.";
             }
             if (FindWantedTarget(card) is int wanted && attack.Target.PlayerId != wanted && !state.GetPlayer(wanted).HasLost && !state.FindRules(RuleType.AttackLimit, state.GetPlayer(wanted)).Any() &&
-                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(wanted)) }) == 0)
+                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(wanted)) }) == null)
             {
                 return $"{card.Name} has to attack {state.GetPlayer(wanted).Name}.";
             }
@@ -211,36 +212,50 @@ namespace Commander.Core.Engine
                 if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
             }
             var tax = GetAttackTax(state, action.Attacks);
-            if (tax > 0 && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {{{tax}}} for these attacks.";
+            if (tax != null && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {tax.Text} for these attacks.";
 
             if (action.Attacks.Count == most) return null;
             var missing = GetForcedAttackers(state, action.PlayerId).FirstOrDefault(c => action.Attacks.All(a => a.AttackerId != c.InstanceId));
             return missing == null ? null : $"{missing.Name} has to attack.";
         }
 
-        /// <summary>For "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you."</summary>
-        public static int GetAttackTax(GameState state, IEnumerable<AttackDeclaration> attacks)
+        /// <summary>For "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you." Null when nothing has to be paid.</summary>
+        public static ManaCost GetAttackTax(GameState state, IEnumerable<AttackDeclaration> attacks)
         {
-            var tax = 0;
+            var (generic, symbols) = (0, "");
             var rules = state.FindRules(RuleType.AttackTax).ToList();
             foreach (var attack in rules.Count == 0 ? Array.Empty<AttackDeclaration>() : attacks)
             {
                 if (!(GetDefendingPlayer(state, attack.Target) is int defender)) continue;
-                tax += rules.Where(r => r.IsAbout(state.GetPlayer(defender)) && !(r.Ability.Rule.OnlyToPlayers && attack.Target.PlayerId == null) &&
-                        !(attack.Target.CardId is int id && state.GetCard(id).IsBattle))
-                    .Sum(r => Math.Max(0, r.Ability.Rule.Amount.Evaluate(new EffectContext(state, r.Source, r.ControllerId))));
+                foreach (var rule in rules.Where(r => r.IsAbout(state.GetPlayer(defender)) && !(r.Ability.Rule.OnlyToPlayers && attack.Target.PlayerId == null) &&
+                    !(attack.Target.CardId is int id && state.GetCard(id).IsBattle)))
+                {
+                    if (rule.Ability.Rule.ManaSymbol is string symbol) symbols += symbol;
+                    else generic += Math.Max(0, rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId)));
+                }
             }
-            return tax;
+            return generic == 0 && symbols.Length == 0 ? null : ManaCost.Parse((generic > 0 ? $"{{{generic}}}" : "") + symbols);
         }
 
         /// <summary>Attackers are tapped before the payment, so they cannot help with it.</summary>
-        public static Announcement CreateAttackPayment(GameState state, DeclareAttackers action, int tax)
+        public static Announcement CreateAttackPayment(GameState state, DeclareAttackers action, ManaCost tax)
         {
             var attackers = action.Attacks.Select(a => state.GetCard(a.AttackerId)).ToList();
-            var payment = Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), attackers[0], new Cost { Mana = ManaCost.Parse($"{{{tax}}}") }, tapsForMana: true);
+            var payment = Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), attackers[0], new Cost { Mana = tax }, tapsForMana: true);
             payment.Reserved = attackers.Where(c => !c.HasKeyword(Keyword.Vigilance)).ToList();
             return payment;
         }
+
+        /// <summary>For "Creatures can't block unless their controller pays {1} for each of those creatures." Null when nothing has to be paid.</summary>
+        public static ManaCost GetBlockTax(GameState state, IEnumerable<BlockDeclaration> blocks)
+        {
+            var each = state.FindRules(RuleType.BlockTax).Sum(r => r.Ability.Rule.Number);
+            var count = each == 0 ? 0 : blocks.Select(b => b.BlockerId).Distinct().Count();
+            return count == 0 ? null : ManaCost.Parse($"{{{each * count}}}");
+        }
+
+        public static Announcement CreateBlockPayment(GameState state, DeclareBlockers action, ManaCost tax) =>
+            Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), state.GetCard(action.Blocks[0].BlockerId), new Cost { Mana = tax }, tapsForMana: true);
 
         /// <summary>Whether its {T} abilities have to wait for the next turn.</summary>
         public static bool IsHeldBySummoningSickness(GameState state, CardInstance card) => card.IsHeldBySummoningSickness &&
@@ -250,7 +265,7 @@ namespace Commander.Core.Engine
         public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId) =>
             state.GetPlayer(playerId).Battlefield.Where(card => (card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTarget(card) != null) &&
                 state.LivingPlayers.Any(p => GetAttackerError(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId))) == null &&
-                    GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == 0 && !state.FindRules(RuleType.AttackLimit, p).Any()));
+                    GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == null && !state.FindRules(RuleType.AttackLimit, p).Any()));
 
         /// <summary>How much combat damage a creature deals: its power, or its toughness with cards such as Doran.</summary>
         public static int GetCombatDamage(GameState state, CardInstance creature) =>
@@ -263,6 +278,8 @@ namespace Commander.Core.Engine
         private static string GetBlockError(GameState state, DeclareBlockers action)
         {
             if (GetBlockProblem(state, action) is string problem) return problem;
+            var tax = GetBlockTax(state, action.Blocks);
+            if (tax != null) return CreateBlockPayment(state, action, tax).FindProblem() != null ? $"You cannot pay {tax.Text} for these blocks." : null;
             var better = FindBetterBlocks(state, action.PlayerId, action.Blocks);
             if (better == null) return null;
             var missing = better.First(b => !action.Blocks.Any(o => o.BlockerId == b.BlockerId && o.AttackerId == b.AttackerId));
@@ -288,7 +305,8 @@ namespace Commander.Core.Engine
             var wantAll = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlockedByAll)).Select(c => c.InstanceId).ToList();
             var wantOne = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlocked)).Select(c => c.InstanceId).ToList();
             var eager = state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature && c.HasKeyword(Keyword.MustBlock)).Select(c => c.InstanceId).ToList();
-            if (wantAll.Count + wantOne.Count + eager.Count == 0) return null;
+            // Nobody has to pay for a block that would otherwise be required.
+            if (wantAll.Count + wantOne.Count + eager.Count == 0 || state.FindRules(RuleType.BlockTax).Any()) return null;
 
             int Count(IReadOnlyCollection<BlockDeclaration> tried) => tried.Count(b => wantAll.Contains(b.AttackerId)) + tried.Select(b => b.BlockerId).Distinct().Count(eager.Contains) +
                 wantOne.Count(id => tried.Any(b => b.AttackerId == id));
@@ -749,14 +767,22 @@ namespace Commander.Core.Engine
 
         private static bool IsUsedUp(GameState state, CardInstance card, ActivatedAbility ability) => card.WasUsedThisTurn(GetLimitKey(ability)) &&
             !(ability.IsBoast && !card.WasUsedThisTurn((ability, 2)) && state.FindRules(RuleType.BoastsTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card))) &&
-            !(ability.IsLoyalty && !card.WasUsedThisTurn((CounterType.Loyalty, 2)) && state.FindRules(RuleType.LoyaltyTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card)));
+            !(ability.IsLoyalty && !card.WasUsedThisTurn((CounterType.Loyalty, GetLoyaltyLimit(state, card))));
+
+        /// <summary>How many loyalty abilities of a planeswalker can be activated this turn. "Twice" is only said once, but every "one more time" counts.</summary>
+        private static int GetLoyaltyLimit(GameState state, CardInstance card)
+        {
+            var controller = state.GetPlayer(card.ControllerId);
+            return 1 + (state.FindRules(RuleType.LoyaltyTwice, controller).Any(r => r.Fits(r.Ability.Rule.Cards, card)) ? 1 : 0) + state.FindRules(RuleType.LoyaltyOnceMore, controller).Count(r => r.Fits(r.Ability.Rule.Cards, card));
+        }
 
         /// <summary>Notes that a "once each turn" ability was used. Boasting twice needs a second note.</summary>
         internal static void UseUp(CardInstance card, ActivatedAbility ability)
         {
             if (card.UseOncePerTurn(GetLimitKey(ability))) return;
             if (ability.IsBoast) card.UseOncePerTurn((ability, 2));
-            if (ability.IsLoyalty) card.UseOncePerTurn((CounterType.Loyalty, 2));
+            if (!ability.IsLoyalty) return;
+            for (var time = 2; !card.UseOncePerTurn((CounterType.Loyalty, time)); time++) { }
         }
 
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;

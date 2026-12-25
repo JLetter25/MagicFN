@@ -494,6 +494,7 @@ namespace Commander.Core.Engine
                 case CostKind.ReturnToHand: return "Return";
                 case CostKind.Untap: return "Untap";
                 case CostKind.Blight: return "Blight";
+                case CostKind.Reveal: return "Reveal";
                 default: return "Exile";
             }
         }
@@ -587,6 +588,7 @@ namespace Commander.Core.Engine
                 if (cost.TapsSource) SetTapped(a.Card, true);
                 if (cost.UntapsSource) SetTapped(a.Card, false);
                 if (cost.ExertsSource) a.Card.SkipsNextUntap = true;
+                if (cost.UnattachesSource) ((IGameEffects)this).Unattach(a.Card.InstanceId);
                 if (cost.IsLoyalty) ChangeCounters(a.Card, CounterType.Loyalty, cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value);
                 if (cost.RemovesCounterType != null) ChangeCounters(a.Card, cost.RemovesCounterType, cost.RemovesCounterX ? -a.X : -cost.RemovesCounterCount);
                 if (cost.AddsCounterType != null) ((IGameEffects)this).AddCounters(a.Card.InstanceId, cost.AddsCounterType, cost.AddsCounterCount);
@@ -608,6 +610,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{a.Player.Name} exiles {string.Join(", ", exiled.Select(c => c.Name))}.");
                 MoveTogether(exiled, ZoneType.Exile);
             }
+            foreach (var card in CardsFor(CostKind.Reveal)) WriteLog($"{a.Player.Name} reveals {card.Name}.");
             var returned = CardsFor(CostKind.ReturnToHand);
             if (a.Costs.Any(c => c.ReturnsSource)) returned.Add(a.Card);
             if (returned.Count > 0)

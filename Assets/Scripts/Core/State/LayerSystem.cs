@@ -91,6 +91,12 @@ namespace Commander.Core.State
         {
             var looks = new Characteristics(card.Face);
             card.SetEffective(looks, state.Version);
+            if (card.Face.Behavior.ElsewhereIs is Modification elsewhere && !card.HasLeftGame && card.Zone != ZoneType.Battlefield)
+            {
+                looks.ChangeTypes(elsewhere, null);
+                (looks.Power, looks.Toughness, looks.HasUnknownToughness) = (elsewhere.SetPower.Evaluate(null), elsewhere.SetToughness.Evaluate(null), false);
+            }
+            if (!card.HasLeftGame && state.IsEverythingColorless) looks.SetColors(Array.Empty<ManaType>());
             if (looks.HasType("Creature") && !card.HasLeftGame)
             {
                 foreach (var (source, change) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId)) looks.ChangeTypes(change, source.ChosenType);

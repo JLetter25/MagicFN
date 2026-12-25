@@ -286,6 +286,9 @@ namespace Commander.Core.Cards
         /// <summary>The number of the last chapter of a Saga, otherwise 0.</summary>
         public int LastChapter { get; internal set; }
 
+        /// <summary>For "as long as this isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types".</summary>
+        internal Modification ElsewhereIs { get; set; }
+
         /// <summary>Lines of rules text that the engine carries out.</summary>
         public List<string> ImplementedLines { get; } = new List<string>();
 

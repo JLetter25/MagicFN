@@ -172,6 +172,18 @@ namespace Commander.Core.Cards
         AttacksWithoutHaste,
         /// <summary>The attacking player may have the damage of these creatures go to what they attack, as though they weren't blocked.</summary>
         DamageAsUnblocked,
+        /// <summary>Creatures can only block when their controller pays <see cref="RuleChange.Number"/> for each.</summary>
+        BlockTax,
+
+        /// <summary>One more loyalty ability of matching planeswalkers can be activated each turn, for each time that this applies.</summary>
+        LoyaltyOnceMore,
+
+        /// <summary>Matching creatures can attack some players, <see cref="RuleChange.OnlyPlayersWho"/>, as though they didn't have defender.</summary>
+        AttacksDespiteDefender,
+
+        /// <summary>"All cards that aren't on the battlefield, spells, and permanents are colorless."</summary>
+        EverythingIsColorless,
+
         /// <summary>These permanents can't be the targets of what a player does with the sources in <see cref="RuleChange.OtherCards"/>.</summary>
         CannotBeTargeted
     }
@@ -268,7 +280,7 @@ namespace Commander.Core.Cards
         /// <summary>For "each opponent who attacked with a creature this turn". The number is the id of the player.</summary>
         internal System.Func<State.GameState, int, bool> OnlyPlayersWho { get; set; }
 
-        /// <summary>For PaysLifeForOneSymbol, such as "{G}".</summary>
+        /// <summary>For PaysLifeForOneSymbol, such as "{G}". For AttackTax, what has to be paid for each creature in place of <see cref="Amount"/>.</summary>
         internal string ManaSymbol { get; set; }
 
         /// <summary>For AbilitiesCostLess: only abilities that target one of these.</summary>

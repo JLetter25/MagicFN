@@ -103,6 +103,7 @@ namespace Commander.Core.Engine
             var before = State.ActivePlayerId;
             State.TurnNumber++;
             player.TurnsTaken++;
+            player.AttackedInLastTurn.Clear();
             State.ActivePlayerId = player.PlayerId;
             State.IsExtraTurn = isExtraTurn;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;

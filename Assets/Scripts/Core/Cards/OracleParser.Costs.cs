@@ -17,7 +17,9 @@ namespace Commander.Core.Cards
         private Cost ParseCost(string text)
         {
             var cost = new Cost();
-            foreach (var part in Regex.Split(text.Trim(), @", and |, | and (?=pay |sacrifice |discard |exile |tap |return |mill |remove |\d+ life)", Options).Select(p => p.Trim()))
+            // "From among other artifacts, creatures, and planeswalkers you control" is one part.
+            text = Regex.Replace(text.Trim(), "\\bfrom among (?:other )?[a-z]+(?:, [a-z]+)*,? and [a-z]+ you control", list => list.Value.Replace(", ", "\u0002"), Options);
+            foreach (var part in Regex.Split(text, @", and |, | and (?=pay |sacrifice |discard |exile |tap |return |mill |remove |\d+ life)", Options).Select(p => p.Trim().Replace("\u0002", ", ")))
             {
                 if (!AddCost(cost, part)) return null;
             }
@@ -40,7 +42,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if ((AddRareCost(cost, part) ?? AddTailCost(cost, part)) is bool isKnown) return isKnown;
+            if ((AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;
@@ -194,7 +196,7 @@ namespace Commander.Core.Cards
 
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
         {
-            if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend) return false;
+            if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend || cost.Also != null || cost.Reveal != null || cost.UnattachesSource || cost.HasDifferentNames) return false;
 
             var ofOneColor = AddOneColorEqual.Match(text);
             var sentences = SplitSentences(text).ToList();

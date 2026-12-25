@@ -30,6 +30,8 @@ namespace Commander.Core.Effects
             Looks = card.Effective;
             Face = card.Face;
             ChosenType = card.ChosenType;
+            NotedNumber = card.NotedNumber;
+            NotedCard = card.NotedCard;
             Attacks = card.AttackTarget;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
@@ -47,6 +49,8 @@ namespace Commander.Core.Effects
         public int ZoneChangeCount { get; }
         internal string CastingOption { get; }
         internal int TimesPaid { get; }
+        internal int NotedNumber { get; }
+        internal (int CardId, int ZoneChanges)? NotedCard { get; }
         internal bool WasCast { get; }
         internal int? EnchantedPlayerId { get; }
         internal ZoneType? CastFrom { get; }
@@ -228,6 +232,12 @@ namespace Commander.Core.Effects
 
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
+
+        /// <summary>Whether the controller won the last clash.</summary>
+        internal bool HasWonClash { get; set; }
+
+        /// <summary>A number that the player chose, or how much energy was paid, for "that many" and "the amount of {E} paid this way".</summary>
+        internal int ChosenNumber { get; set; }
 
         /// <summary>How much excess damage there was in this game before this spell or ability began to resolve.</summary>
         internal int ExcessBefore { get; }

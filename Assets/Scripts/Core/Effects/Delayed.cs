@@ -31,6 +31,7 @@ namespace Commander.Core.Effects
             ChosenType = context.ChosenType;
             ChosenPlayerId = context.ChosenPlayerId;
             Paid = context.Paid.ToList();
+            ChosenNumber = context.ChosenNumber;
         }
 
         private List<int> Selected { get; }
@@ -42,6 +43,7 @@ namespace Commander.Core.Effects
         private int? ChosenPlayerId { get; }
         private List<(Cards.CostKind Kind, CardSnapshot Card)> Paid { get; }
         internal int X { get; }
+        private int ChosenNumber { get; }
 
         /// <summary>For triggers on events with a card, such as "when that creature dies", the new event counts and not the old one.</summary>
         internal bool KeepsNewEvent { get; set; }
@@ -60,6 +62,7 @@ namespace Commander.Core.Effects
             if (!HasOwnTargets) now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
+            now.ChosenNumber = ChosenNumber;
             now.ExiledBefore = Exiled;
             now.DieResults = DieResults;
             now.ChosenType = ChosenType;

@@ -8,6 +8,8 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>How a permanent enters the battlefield.</summary>
+    internal enum EnteringNote { LifeTotal, LifePaid, OtherCreature }
+
     public sealed class EntersRule
     {
         /// <summary>For "If ~ would enter, sacrifice two untapped lands instead. If you do, put ~ onto the battlefield.", or null.</summary>
@@ -205,6 +207,9 @@ namespace Commander.Core.Cards
         /// <summary>For "If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
         public bool MayBeginInPlay { get; internal set; }
 
+        /// <summary>What happens later when a player shows the card from their opening hand, or null.</summary>
+        internal Effect OpeningReveal { get; set; }
+
         /// <summary>
         /// For "and you're not the starting player": only for the others, with a counter of this kind, and then they exile a card
         /// from their hand. Null for cards that may always begin in play.
@@ -264,6 +269,9 @@ namespace Commander.Core.Cards
         /// <summary>For "As this enters, choose a player": who can be chosen, or null.</summary>
         internal Side? ChoosesPlayer { get; set; }
 
+        /// <summary>For "As ~ enters, pay any amount of life", "note your life total" and "choose another creature you control".</summary>
+        internal EnteringNote? Notes { get; set; }
+
         /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
         public Amount CostsLess { get; internal set; }
 
@@ -316,6 +324,7 @@ namespace Commander.Core.Cards
                 EntersAsCopy = EntersAsCopy,
                 ChoosesTypeFrom = ChoosesTypeFrom,
                 ChoosesPlayer = ChoosesPlayer,
+                Notes = Notes,
                 Strive = Strive,
                 Enchant = Enchant,
                 IsMutating = IsMutating,
@@ -331,6 +340,7 @@ namespace Commander.Core.Cards
                 ExiledInsteadOfGraveyard = ExiledInsteadOfGraveyard,
                 ExiledInsteadOfDying = ExiledInsteadOfDying,
                 MayBeginInPlay = MayBeginInPlay,
+                OpeningReveal = OpeningReveal,
                 BeginsLaterWith = BeginsLaterWith,
                 IsSacrificedAfterFlash = IsSacrificedAfterFlash,
                 Splice = Splice,

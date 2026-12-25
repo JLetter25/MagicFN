@@ -13,6 +13,8 @@ namespace Commander.Core.Engine
     {
         /// <summary>How much generic mana each of these takes off when a card is targeted. Less than 0 means that it costs more.</summary>
         private readonly List<Func<CardInstance, int>> _targetReductions = new List<Func<CardInstance, int>>();
+        /// <summary>How much generic mana each target takes off, whatever it is.</summary>
+        private int _reductionForEachTarget;
         private CardInstance _candidate;
         private bool _isWorkingOutTargets;
 
@@ -22,7 +24,32 @@ namespace Commander.Core.Engine
             Context.CanPayWithTarget = CanPayWithTarget;
         }
 
+        private void AddReductionForEachTarget(int reduction)
+        {
+            _reductionForEachTarget += reduction;
+            Context.CanPayWithTarget = CanPayWithTarget;
+        }
+
+        /// <summary>Until the targets are chosen, as many count as are best for the player.</summary>
+        private int GetReductionForNumber()
+        {
+            if (_reductionForEachTarget == 0) return 0;
+            var specs = TargetSpecs;
+            var count = Targets.Count(t => !t.IsNone) + (_candidate == null ? 0 : 1);
+            var open = specs.Skip(Targets.Count + (_candidate == null ? 0 : 1));
+            return _reductionForEachTarget * (count + open.Count(s => _reductionForEachTarget > 0 || !s.IsOptional));
+        }
+
         private int TargetReduction
+        {
+            get
+            {
+                if (_reductionForEachTarget != 0 && !_isWorkingOutTargets) return GetReductionForNumber() + ReductionByCards;
+                return ReductionByCards;
+            }
+        }
+
+        private int ReductionByCards
         {
             get
             {

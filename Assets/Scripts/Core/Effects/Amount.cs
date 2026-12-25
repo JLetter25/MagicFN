@@ -95,6 +95,16 @@ namespace Commander.Core.Effects
         public static Condition CastWith(string option) => new Condition("cast with " + option,
             c => (c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.Remember(c.Source).CastingOption) == option);
 
+        /// <summary>Also for a card with two kickers, whichever of them was paid.</summary>
+        internal static Condition WasKicked => new Condition("it was kicked",
+            c => FindOption(c) is string option && (option == Keyword.Kicker || option.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal)));
+
+        /// <summary>"It was kicked with its {G} kicker."</summary>
+        internal static Condition WasKickedWith(string mana) => new Condition($"it was kicked with its {mana} kicker",
+            c => FindOption(c) is string option && option.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal) && option.Contains(mana));
+
+        private static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.Remember(c.Source).CastingOption;
+
         public static Condition YourTurn => new Condition("it is your turn", c => c.State.ActivePlayerId == c.ControllerId);
 
         public Condition Not => new Condition("not: " + Text, c => !_isMet(c));

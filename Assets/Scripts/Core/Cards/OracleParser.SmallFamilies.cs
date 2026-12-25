@@ -83,13 +83,14 @@ namespace Commander.Core.Cards
         private static Amount XOfTheSpell => new Amount("X of that spell", c => c.Trigger?.Item?.X ?? 0);
 
         /// <summary>What follows "when you do": an ability of its own, which chooses its targets then.</summary>
-        private WhenYouDo ParseWhenYouDo(string text)
+        /// <param name="kept">What "that creature" still means, if the first part has targets.</param>
+        private WhenYouDo ParseWhenYouDo(string text, CardSet kept = null)
         {
             var outer = _scope;
             _scope = outer.Copy();
             _scope.Targets.Clear();
             // Targets of the first part cannot be mentioned by number any more.
-            if (outer.Targets.Count > 0) _scope.Mention(null);
+            if (outer.Targets.Count > 0) _scope.Mention(kept);
             var then = ParseEffect(text);
             var targets = _scope.Targets.ToArray();
             // An X that the second part explains itself is no question for the first one.

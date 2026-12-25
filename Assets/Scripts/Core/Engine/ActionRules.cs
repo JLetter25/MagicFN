@@ -69,7 +69,7 @@ namespace Commander.Core.Engine
                 return "Only a creature you control can attack.";
             }
             if (card.IsTapped) return $"{card.Name} is tapped.";
-            if (card.IsHeldBySummoningSickness && !state.FindRules(RuleType.AttacksWithoutHaste).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"{card.Name} has summoning sickness.";
+            if (card.IsHeldBySummoningSickness && !state.FindRules(RuleType.AttacksWithoutHaste).Any(r => r.Fits(r.Ability.Rule.Cards, card) && !(r.Ability.Rule.OnlyAgainstOpponents && GetDefendingPlayer(state, attack.Target) == r.ControllerId))) return $"{card.Name} has summoning sickness.";
             if (card.HasKeyword(Keyword.Defender) && !card.HasKeyword(Keyword.AttacksDespiteDefender)) return $"{card.Name} has defender.";
             if (card.HasKeyword(Keyword.CannotAttack)) return $"{card.Name} can't attack.";
             var goaders = FindGoaders(card);
@@ -398,9 +398,13 @@ namespace Commander.Core.Engine
         /// <summary>How much damage from this source kills a creature, given the damage it already has.</summary>
         public static int GetLethalDamage(CardInstance source, CardInstance creature)
         {
-            var left = Math.Max(0, creature.Toughness - creature.DamageMarked);
+            var left = Math.Max(0, GetDamageToDie(creature) - creature.DamageMarked);
             return source.HasKeyword(Keyword.Deathtouch) ? Math.Min(1, left) : left;
         }
+
+        /// <summary>How much marked damage is lethal: as much as the toughness, unless a card says otherwise.</summary>
+        internal static int GetDamageToDie(CardInstance creature) =>
+            creature.Game.FindRules(RuleType.LethalByPower).Any(r => r.Fits(r.Ability.Rule.Cards, creature)) ? Math.Max(0, creature.Power) : creature.Toughness;
 
         // ---------------------------------------------------------------- Playing cards and using abilities
 
@@ -503,7 +507,7 @@ namespace Commander.Core.Engine
             }
             if (face.IsLand) return "Lands are played, not cast.";
             if (FindCastingBan(state, player, card, action.FaceIndex) is string ban) return ban;
-            if (!IsTimeToCast(state, player, card, action.FaceIndex) && !face.Behavior.CastingOptions.Any(o => o.IsAnyTime))
+            if (!IsTimeToCast(state, player, card, action.FaceIndex) && !face.Behavior.CastingOptions.Any(o => o.IsAnyTime) && !FindPermissions(state, player, card, face).Any(p => p.ForSpells && p.IsAnyTime))
             {
                 return $"{face.Name} can only be cast in your main phase while the stack is empty.";
             }
@@ -576,6 +580,7 @@ namespace Commander.Core.Engine
                 var rule = active.Ability.Rule;
                 if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && player.Library[0] != card)) continue;
                 if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) continue;
+                if (rule.OnlyOwnCards && card.OwnerId != player.PlayerId) continue;
                 if (face.IsLand ? !rule.ForLands : !rule.ForSpells) continue;
                 if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) continue;
                 var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
@@ -589,6 +594,7 @@ namespace Commander.Core.Engine
                     ForSpells = rule.ForSpells,
                     PaysLifeInstead = rule.PaysLifeInstead,
                     IsFree = rule.IsFree,
+                    IsAnyTime = rule.IsAnyTime,
                     InsteadOfMana = rule.InsteadOfMana,
                     ExilesAfterwards = rule.ExilesAfterwards,
                     Extra = rule.Extra,
@@ -610,7 +616,7 @@ namespace Commander.Core.Engine
                     .Where(o => isTime || o?.IsAnyTime == true).Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
                     .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, action.TapsForMana)));
             }
-            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells && isTime))
+            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells && (isTime || p.IsAnyTime)))
             {
                 ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
                     .Where(w => action.Option == null || action.Option == (permission.Name ?? w.Option?.Name ?? CastSpell.Normally)));
@@ -732,7 +738,7 @@ namespace Commander.Core.Engine
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
-            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty || !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";

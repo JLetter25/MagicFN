@@ -242,6 +242,9 @@ namespace Commander.Core.State
 
         /// <summary>How many {X} symbols the cost has.</summary>
         public int XCount { get; private set; }
+        /// <summary>How many symbols can be paid with this mana, as devotion counts them.</summary>
+        internal int CountSymbols(ManaType type) => _symbols.Count(s => s.Types.Contains(type));
+
         public int PhyrexianCount => _symbols.Count(s => s.IsPhyrexian);
         public bool IsSupported { get; private set; } = true;
 

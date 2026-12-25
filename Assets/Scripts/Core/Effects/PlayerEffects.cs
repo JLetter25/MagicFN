@@ -324,7 +324,9 @@ namespace Commander.Core.Effects
         {
             foreach (var player in Who.Find(context).ToList())
             {
-                var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
+                var count = Math.Max(0, _count.Evaluate(context));
+                if (count > 0 && !_isSurveil) count = context.Game.FindScryCount(player.PlayerId, count);
+                var cards = player.Library.Take(count).ToList();
                 var away = new List<int>();
                 // All of them are looked at before anything is decided.
                 var word = $"{context.Source.Name}, {(_isSurveil ? "surveil" : "scry")}";

@@ -100,6 +100,9 @@ namespace Commander.Core.Cards
             /// <summary>A die was rolled, so that "the result" means something.</summary>
             public bool HasRolled;
 
+            /// <summary>The player tapped any number of permanents, so that "tapped this way" means something.</summary>
+            public bool HasTappedSome;
+
             /// <summary>Players did something, or could not, one by one, so that "each opponent who didn't" means something.</summary>
             public bool EachActed;
 
@@ -291,7 +294,7 @@ namespace Commander.Core.Cards
                 return;
             }
             _scope = new Scope();
-            if (Reinforces.IsMatch(line) && TrySharedLine(line))
+            if (Reinforces.IsMatch(line) && TrySharedLine(line) || (SeldomKeyword.IsMatch(line) && TrySeldomLine(line)))
             {
                 _behavior.ImplementedLines.Add(original);
                 return;
@@ -353,7 +356,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
+            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TrySeldomLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);

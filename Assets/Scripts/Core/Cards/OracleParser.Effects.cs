@@ -154,6 +154,8 @@ namespace Commander.Core.Cards
         private Effect Paid(PlayerSet who, Match m)
         {
             var cost = ParseCost(m.Groups["cost"].Value);
+            // An X that is chosen while paying is a question of its own. See PayAnyX.
+            if (cost?.HasX == true) return null;
             // "That creature" is now the one that was sacrificed.
             if (cost?.Sacrifice != null) _scope.Mention(cost.SacrificeCount == 1 ? _scope.Sacrificed = CardSet.Sacrificed : null);
             else if (cost?.Discard != null) _scope.Mention(null);
@@ -207,7 +209,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(SeldomPassages).Concat(SeldomStories))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -653,8 +655,12 @@ namespace Commander.Core.Cards
             if (ParseTokenCopy(text) is Effect copy) return copy;
 
             // "Create Voja, a legendary 2/2 green and white Wolf creature token."
-            var title = Regex.Match(text, "^(?<name>[A-Z][A-Za-z' \\-]*), a (?<rest>legendary [^\"]*?tokens?)(?<more> with .+)?$", RegexOptions.CultureInvariant);
-            if (title.Success) return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value}{title.Groups["more"].Value}");
+            var title = Regex.Match(text, "^(?<name>[A-Z~][A-Za-z', \\-]*), a (?<rest>legendary [^\"]*?tokens?)(?<more> with .+)?$", RegexOptions.CultureInvariant);
+            if (title.Success)
+            {
+                var owner = _name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name;
+                return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value.Replace("~", owner)}{title.Groups["more"].Value}");
+            }
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
             foreach (Match split in Regex.Matches(text, ",? (?<how>or|and) (?=an? |one |two |three |four |X |that many |\\d)", Options))

@@ -19,10 +19,11 @@ namespace Commander.Tools
 
         public static int Write(int count, string path)
         {
-            var results = new List<string>();
             var cards = PopularCards.Get(count);
-            for (var i = 0; i < cards.Count; i++)
+            var perCard = new List<string>[cards.Count];
+            System.Threading.Tasks.Parallel.For(0, cards.Count, i =>
             {
+                var results = perCard[i] = new List<string>();
                 var report = DeckCoverageReport.Create("", new[] { cards[i] }).Cards[0];
                 foreach (var face in cards[i].CardFaces.Length > 0 ? cards[i].CardFaces : new Core.Models.CardFace[] { null })
                 {
@@ -30,10 +31,11 @@ namespace Commander.Tools
                     var text = face == null ? cards[i].OracleText : face.OracleText;
                     foreach (var line in OracleParser.SplitLines(text).Where(l => report.UnimplementedLines.Any(u => u.EndsWith(l, StringComparison.Ordinal))))
                     {
-                        results.Add($"{Explain(name, cost ?? "", type ?? "", line)}\t{i + 1}\t{report.UnimplementedLines.Count}\t{name}");
+                        results.Add($"{Explain(name, cost ?? "", type ?? "", line).Replace("\n", " / ")}\t{i + 1}\t{report.UnimplementedLines.Count}\t{name}");
                     }
                 }
-            }
+            });
+            var results = perCard.SelectMany(r => r).ToList();
             results.Sort(StringComparer.OrdinalIgnoreCase);
             if (path == null) results.ForEach(Console.WriteLine);
             else File.WriteAllLines(path, results);

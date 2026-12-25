@@ -66,7 +66,7 @@ namespace Commander.Core.Cards
 
         private static string RewordNear(string line)
         {
-            foreach (var (from, to) in NearRewords.Concat(NearSentenceRewords).Concat(PlainRewords).Concat(PlainFamilyRewords).Concat(BroadRewords).Concat(RemainingRewords).Concat(SceneRewords).Concat(SharedRewords)) line = from.Replace(line, to);
+            foreach (var (from, to) in NearRewords.Concat(NearSentenceRewords).Concat(PlainRewords).Concat(PlainFamilyRewords).Concat(BroadRewords).Concat(RemainingRewords).Concat(SceneRewords).Concat(SharedRewords).Concat(SeldomRewords).Concat(SeldomPhrases)) line = from.Replace(line, to);
             return line;
         }
 
@@ -161,7 +161,7 @@ namespace Commander.Core.Cards
 
         private bool AddNearQualifier(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
-            if (AddSentenceQualifier(ref text, noun, conditions) || AddPlainQualifier(ref text, conditions) || AddBroadQualifier(ref text, conditions) || AddRemainingQualifier(ref text, conditions) || AddSharedQualifier(ref text, conditions)) return true;
+            if (AddSentenceQualifier(ref text, noun, conditions) || AddPlainQualifier(ref text, conditions) || AddBroadQualifier(ref text, conditions) || AddRemainingQualifier(ref text, conditions) || AddSharedQualifier(ref text, conditions) || AddSeldomQualifier(ref text, conditions)) return true;
             if (!text.EndsWith("commander you own", StringComparison.OrdinalIgnoreCase)) return false;
             conditions.Add((card, c) => card.OwnerId == c.ControllerId);
             text = text.Substring(0, text.Length - " you own".Length);
@@ -208,7 +208,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseNearAmount(string text)
         {
-            if ((ParseSentenceAmount(text) ?? ParseSharedAmount(text)) is Amount amount) return amount;
+            if ((ParseSentenceAmount(text) ?? ParseSharedAmount(text) ?? ParseSeldomAmount(text)) is Amount amount) return amount;
             if (Regex.IsMatch(text, "^the greatest number of creatures you control that have a creature type in common$", Options)) return MostOfOneType;
             return Regex.IsMatch(text, "^the number of times? .+ command zone this game$", Options) ? ParseNearCount(text.Substring("the number of ".Length)) : null;
         }

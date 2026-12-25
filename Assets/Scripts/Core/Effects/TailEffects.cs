@@ -56,12 +56,18 @@ namespace Commander.Core.Effects
         private readonly Amount _count;
         public Incubate(Amount count) => _count = count;
 
+        /// <summary>For "its controller incubates X".</summary>
+        public PlayerSet Who { get; internal set; } = PlayerSet.You;
+
         protected override void Apply(EffectContext context)
         {
             var count = Math.Max(0, _count.Evaluate(context));
-            foreach (var id in context.Game.CreateTokens(context.ControllerId, Tokens.Incubator, 1, false).ToList())
+            foreach (var player in Who.Find(context).ToList())
             {
-                if (count > 0) context.Game.AddCounters(id, CounterType.PlusOnePlusOne, count);
+                foreach (var id in context.Game.CreateTokens(player.PlayerId, Tokens.Incubator, 1, false).ToList())
+                {
+                    if (count > 0) context.Game.AddCounters(id, CounterType.PlusOnePlusOne, count);
+                }
             }
         }
     }

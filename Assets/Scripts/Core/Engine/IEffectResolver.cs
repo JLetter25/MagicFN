@@ -67,6 +67,9 @@ namespace Commander.Core.Engine
         /// <summary>How many cards a player really mills when they would mill this many.</summary>
         int FindMillCount(int playerId, int count);
 
+        /// <summary>How many cards a player really looks at for scry, after what changes the number.</summary>
+        int FindScryCount(int playerId, int count);
+
         /// <summary>Puts cards from the top of a library into the graveyard, as milling.</summary>
         void Mill(int playerId, IReadOnlyList<int> cardIds);
 
@@ -129,6 +132,12 @@ namespace Commander.Core.Engine
 
         /// <summary>Exiles everything on the stack and goes on with the cleanup step.</summary>
         void EndTurn();
+
+        /// <summary>"Lose all unspent mana."</summary>
+        void EmptyMana(int playerId);
+
+        /// <summary>"End the combat phase." The turn goes on with the phase after it.</summary>
+        void EndCombat();
 
         /// <summary>Changes the rules of the game for a while, as in "Your opponents can't cast spells this turn."</summary>
         void AddRule(CardInstance source, int controllerId, StaticAbility ability, Duration duration);

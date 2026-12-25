@@ -758,10 +758,10 @@ namespace Commander.Core.Cards
             {
                 case "it's your turn": return Condition.YourTurn;
                 case "it's not your turn": return Condition.YourTurn.Not;
-                case "~ was kicked": return Condition.CastWith(Keyword.Kicker);
+                case "~ was kicked": return Condition.WasKicked;
                 case "it was kicked":
                 case "he was kicked":
-                case "she was kicked": return _isSpell || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith(Keyword.Kicker) : null;
+                case "she was kicked": return _isSpell || _scope.It?.Text == CardSet.Source.Text ? Condition.WasKicked : null;
                 case "this spell was bargained":
                 case "~ was bargained":
                 case "it was bargained": return _isSpell || text.StartsWith("~") || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith("Bargain") : null;

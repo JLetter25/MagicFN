@@ -166,6 +166,8 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         private readonly (string Text, Effect Effect)[] _modes;
 
+        internal IEnumerable<Effect> Effects => _modes.Select(m => m.Effect);
+
         public ModalChoice(PlayerSet who, params (string Text, Effect Effect)[] modes)
         {
             _who = who;

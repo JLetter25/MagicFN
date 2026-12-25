@@ -185,19 +185,27 @@ namespace Commander.Core.Cards
         {
             text = text.Trim();
             if (SingleTexts.TryGetValue(text, out var single) && Try(() => single(this)) is Effect whole) return whole;
-            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages))
+            if (ParsePassage(text) is Effect passage) return passage;
+            var sentences = SplitSentences(text).ToList();
+            return sentences.Count == 0 ? null : ParseSteps(sentences, 0);
+        }
+
+        /// <summary>One sentence after the other. When that does not work, the rest may be a passage of its own.</summary>
+        private Effect ParseSteps(IReadOnlyList<string> sentences, int start) => Try(() =>
+        {
+            var step = ParseSentence(sentences[start]);
+            if (step == null || start == sentences.Count - 1) return step;
+            var rest = ParseSteps(sentences, start + 1);
+            return rest == null ? null : new Sequence(step, rest);
+        }) ?? (start == 0 ? null : ParsePassage(string.Join(" ", sentences.Skip(start))));
+
+        private Effect ParsePassage(string text)
+        {
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
-
-            var steps = new List<Effect>();
-            foreach (var sentence in SplitSentences(text))
-            {
-                var step = ParseSentence(sentence);
-                if (step == null) return null;
-                steps.Add(step);
-            }
-            return steps.Count == 0 ? null : steps.Count == 1 ? steps[0] : new Sequence(steps.ToArray());
+            return null;
         }
 
         private static IEnumerable<string> SplitSentences(string text) =>
@@ -262,11 +270,13 @@ namespace Commander.Core.Cards
                 var (before, that) = (_scope.It, _scope.That);
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
-                // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
+                var (after, those) = (_scope.It, _scope.That);
                 if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (_scope.It, _scope.That) = (before, that);
+                // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
                 x = ParseExpression(where.Groups["what"].Value);
+                (_scope.It, _scope.That) = (after, those);
                 return x == null ? null : effect;
             });
         }
@@ -365,6 +375,8 @@ namespace Commander.Core.Cards
                 _scope.UsesFactor = false;
                 return isUsed ? rest : null;
             }) is Effect forEach) return forEach;
+
+            if (Try(() => ParseFamilyClause(text)) is Effect family) return family;
 
             // "Draw two cards, then discard a card" and "you gain 2 life and draw a card".
             foreach (Match split in Regex.Matches(text, @", then |, and | and |, ", Options))
@@ -589,21 +601,27 @@ namespace Commander.Core.Cards
                 var number = _scope.ThoseTokens == null ? null : ParseNumber(more.Groups["n"].Value);
                 return number == null ? null : _scope.ThoseTokens(number);
             }
-            var match = Regex.Match(text, $"^(?<n>{Number}) (?<tapped>tapped )?tokens? (?:that's a copy|that are copies) of (?<cards>.+?)(?:, except (?<except>.+))?$", Options);
+            var match = Regex.Match(text, $"^(?<n>{Number}) (?<tapped>tapped )?(?<attacking>(?:tapped )?and attacking )?tokens? (?:that's|that are)(?: (?<attacking>tapped and attacking) and)? (?:a copy|copies) of (?<cards>.+?)(?:, except (?<except>.+))?$", Options);
             if (!match.Success) return null;
             var count = ParseNumber(match.Groups["n"].Value);
             var changes = match.Groups["except"].Success ? ParseCopyChanges(match.Groups["except"].Value) : null;
             var cards = count == null || (match.Groups["except"].Success && changes == null) ? null : ParseCards(match.Groups["cards"].Value);
             if (cards == null) return null;
             var who = _who;
-            _scope.ThoseTokens = n => new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success };
+            var isAttacking = match.Groups["attacking"].Success;
+            if (isAttacking && !IsYou) return null;
+            _scope.ThoseTokens = n => new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success || isAttacking };
             _scope.Mention(CardSet.Selected);
-            return _scope.ThoseTokens(count);
+            return isAttacking ? new Sequence(_scope.ThoseTokens(count), new JoinAttack(CardSet.Selected)) : _scope.ThoseTokens(count);
         }
 
         private Effect ParseToken(string text)
         {
             if (ParseTokenCopy(text) is Effect copy) return copy;
+
+            // "Create Voja, a legendary 2/2 green and white Wolf creature token."
+            var title = Regex.Match(text, "^(?<name>[A-Z][A-Za-z' \\-]*), a (?<rest>legendary [^\"]*?tokens?)(?<more> with .+)?$", RegexOptions.CultureInvariant);
+            if (title.Success) return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value}{title.Groups["more"].Value}");
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
             foreach (Match split in Regex.Matches(text, ",? (?<how>or|and) (?=an? |one |two |three |four |X |that many |\\d)", Options))
@@ -660,7 +678,7 @@ namespace Commander.Core.Cards
             }
 
             if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
-            var quoted = Regex.Match(what, "^(?<rest>[^\"]+?) (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
+            var quoted = Regex.Match(what, "^(?<rest>[^\"]+?),? (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;
             // "Koma's Coil" is not "Koma, Cosmos Serpent's Coil".
             what = Regex.Replace(what, "(?<= named [^\"]*)~'s", (_name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name) + "'s");

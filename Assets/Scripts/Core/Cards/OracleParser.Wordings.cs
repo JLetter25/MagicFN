@@ -25,6 +25,7 @@ namespace Commander.Core.Cards
             // Newer legends are "he" and "she".
             line = Regex.Replace(line, @"\b(?:his|her) owner's\b", "its owner's", Options);
             line = Regex.Replace(line, @"\b(on|from|of|to|with|sacrifice|exile|return|transform|untap|tap|flip) (?:him|her)\b", "$1 it", Options);
+            line = JoinCopySentences(line);
             return line.Replace(" entering the battlefield causes ", " entering causes ");
         }
 
@@ -773,6 +774,7 @@ namespace Commander.Core.Cards
         private Amount ParseMoreExpression(string text)
         {
             if ((ParsePopularExpression(text) ?? ParsePlaytestExpression(text)) is Amount popular) return popular;
+            if (_scope.HasRolled && Regex.IsMatch(text, "^the (?:total |)result(?:s)?$", Options)) return new Amount(text, c => c.DieResult);
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
             if (match.Success) return ParseExpression(match.Groups["what"].Value)?.Plus(1);
             match = Regex.Match(text, "^the sacrificed (?:creature|permanent|artifact)'s mana value$", Options);

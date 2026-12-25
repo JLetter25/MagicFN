@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -182,6 +183,10 @@ namespace Commander.Core.Effects
 
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
+
+        /// <summary>What the dice of this effect show.</summary>
+        internal IReadOnlyList<int> DieResults { get; set; } = Array.Empty<int>();
+        internal int DieResult => DieResults.Sum();
 
         /// <summary>For cards that a later part of the same effect asks about by name, such as "a land card exiled this way".</summary>
         private readonly Dictionary<string, List<int>> _named = new Dictionary<string, List<int>>();

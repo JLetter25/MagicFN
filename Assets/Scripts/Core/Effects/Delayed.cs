@@ -26,12 +26,14 @@ namespace Commander.Core.Effects
             _zoneChanges = ids.Distinct().ToDictionary(id => id, id => context.State.GetCard(id).ZoneChangeCount);
             foreach (var id in _zoneChanges.Keys) Snapshots[id] = new CardSnapshot(context.State.GetCard(id));
             LastAmount = context.LastAmount;
+            DieResults = context.DieResults;
             ChosenType = context.ChosenType;
         }
 
         private List<int> Selected { get; }
         private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
         private int LastAmount { get; }
+        private IReadOnlyList<int> DieResults { get; }
         private string ChosenType { get; }
         internal int X { get; }
 
@@ -49,6 +51,7 @@ namespace Commander.Core.Effects
             if (!HasOwnTargets) now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
+            now.DieResults = DieResults;
             now.ChosenType = ChosenType;
             if (KeepsNewEvent) return;
             now.Trigger = _then.Trigger;

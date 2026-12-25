@@ -36,6 +36,11 @@ namespace Commander.Core.Cards
                 case "Gold": return Create(name, "Token Artifact — Gold", "Sacrifice this artifact: Add one mana of any color.");
                 case "Lander": return Create(name, "Token Artifact — Lander", "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.");
                 case "Map": return Create(name, "Token Artifact — Map", "{1}, {T}, Sacrifice this artifact: Target creature you control explores. Activate only as a sorcery.");
+                case "Junk": return Create(name, "Token Artifact — Junk", "{T}, Sacrifice this artifact: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery.");
+                case "Mutagen": return Create(name, "Token Artifact — Mutagen", "{1}, {T}, Sacrifice this artifact: Put a +1/+1 counter on target creature. Activate only as a sorcery.");
+                case "Powerstone": return Create(name, "Token Artifact — Powerstone", "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.");
+                case "Shard": return Create(name, "Token Enchantment — Shard", "{2}, Sacrifice this enchantment: Scry 1, then draw a card.");
+                case "Vibranium": return Create(name, "Token Artifact — Vibranium", "Indestructible\n{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.");
                 default: return null;
             }
         }

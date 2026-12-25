@@ -94,6 +94,12 @@ namespace Commander.Core.Cards
             /// <summary>Targets depend on this X, so it has to be something that is known when they are chosen.</summary>
             public bool TargetsNeedX;
 
+            /// <summary>A die was rolled, so that "the result" means something.</summary>
+            public bool HasRolled;
+
+            /// <summary>"It's still a land" follows.</summary>
+            public bool StaysWhatItWas;
+
             /// <summary>Makes more of the last token, for "create five of those tokens instead".</summary>
             public Func<Amount, Effect> ThoseTokens;
 
@@ -183,7 +189,7 @@ namespace Commander.Core.Cards
             var lines = new List<string>();
             foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
             {
-                if ((line.StartsWith("•", StringComparison.Ordinal) || line.StartsWith("+ {", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                if ((line.StartsWith("•", StringComparison.Ordinal) || DieRow.IsMatch(line) || line.StartsWith("+ {", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
                 else if (line.Length > 0) lines.Add(line);
             }
             return lines;

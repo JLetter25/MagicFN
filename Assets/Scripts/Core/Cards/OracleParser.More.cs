@@ -489,7 +489,7 @@ namespace Commander.Core.Cards
             new Rule("(?<cards>.+?) (?:loses?) all abilities until end of turn", (p, m) => p.On(m, c => new ChangeUntilEot(c, _ => new Modification { RemovesAbilities = true }), allowGroups: true)),
             new Rule("(?<cards>[a-z ]+ your opponents control) attack this turn if able", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }, Duration.EndOfTurn) : null),
-            new Rule("(?<cards>target .+?|that creature|it) attacks? (?:this turn|this combat) if able", (p, m) =>
+            new Rule("(?<cards>target .+?|that creature|it|that token|those tokens|those creatures|they) attacks? (?:this turn|this combat) if able", (p, m) =>
                 p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }), allowGroups: true)),
             new Rule("(?<cards>.+? your opponents control) attack each combat if able and attack a player other than you if able until your next turn", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, c => new Modification { Keywords = new[] { Keyword.GoadedBy + c.ControllerId } }, Duration.UntilYourNextTurn) : null),

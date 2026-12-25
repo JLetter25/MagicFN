@@ -323,6 +323,7 @@ namespace Commander.Core.Cards
 
         private Condition ParsePopularCondition(string text)
         {
+            if (ParsePhaseCondition(text) is Condition phase) return phase;
             if (Regex.IsMatch(text, "^it escaped$", Options)) return new Condition(text, c => c.Remember(c.Source).CastingOption == "Escape");
             if (Regex.IsMatch(text, "^it had no counters on it$", Options)) return new Condition(text, c => c.Trigger?.Snapshot != null && c.Trigger.Snapshot.Counters.Values.Sum() == 0);
             if (Regex.IsMatch(text, "^its toughness was less than 1$", Options)) return new Condition(text, c => c.Trigger?.Snapshot?.Toughness < 1);

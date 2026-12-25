@@ -231,6 +231,12 @@ namespace Commander.Core.Cards
         /// <summary>Day became night, or night became day.</summary>
         DayChanges,
 
+        /// <summary>A player flipped a coin. The amount is 1 when they won.</summary>
+        FlipsCoin,
+
+        /// <summary>A player rolled one or more dice. The amount is their total.</summary>
+        RollsDice,
+
         /// <summary>A creature with exploit sacrificed another creature with it, or itself.</summary>
         Exploits,
 

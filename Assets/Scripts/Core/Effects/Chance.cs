@@ -1,0 +1,125 @@
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Engine;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    /// <summary>"Flip a coin. If you win the flip, ... If you lose the flip, ..." (705)</summary>
+    /// <remarks>Calling heads or tails makes no difference to the odds, so nobody is asked.</remarks>
+    internal sealed class FlipCoin : Effect
+    {
+        private readonly Effect _win;
+        private readonly Effect _lose;
+
+        public FlipCoin(Effect win, Effect lose)
+        {
+            _win = win;
+            _lose = lose;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var hasWon = Flip(context);
+            return (hasWon ? _win : _lose)?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
+        }
+
+        internal static bool Flip(EffectContext context)
+        {
+            var hasWon = context.State.Random.Next(2) == 0;
+            context.Game.Write($"{context.Controller.Name} flips a coin and {(hasWon ? "wins" : "loses")} the flip.");
+            context.Game.Report(new TriggerEvent(TriggerType.FlipsCoin) { PlayerId = context.ControllerId, Amount = hasWon ? 1 : 0 });
+            return hasWon;
+        }
+    }
+
+    /// <summary>"Flip three coins. For each flip you win, ... For each flip you lose, ..."</summary>
+    internal sealed class FlipCoins : Effect
+    {
+        /// <summary>Enough for any card, and an end for "until you lose a flip".</summary>
+        private const int Maximum = 100;
+        private readonly Amount _count;
+        private readonly Effect _win;
+        private readonly Effect _lose;
+
+        /// <param name="count">How many, or null for "until you lose a flip".</param>
+        /// <param name="win">What each won flip does, or null.</param>
+        /// <param name="lose">What each lost flip does, or null.</param>
+        public FlipCoins(Amount count, Effect win, Effect lose)
+        {
+            _count = count;
+            _win = win;
+            _lose = lose;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var results = new List<bool>();
+            var count = _count?.Evaluate(context) ?? Maximum;
+            while (results.Count < count && results.Count < Maximum && (_count != null || results.Count == 0 || results[results.Count - 1])) results.Add(FlipCoin.Flip(context));
+            foreach (var hasWon in results.OrderByDescending(r => r))
+            {
+                var effect = hasWon ? _win : _lose;
+                if (effect == null) continue;
+                foreach (var request in effect.Run(context)) yield return request;
+            }
+        }
+    }
+
+    /// <summary>"Roll a d20.", and "Roll two d10" with their total. "The result" is <see cref="EffectContext.DieResult"/>. (706)</summary>
+    internal sealed class RollDice : SimpleEffect
+    {
+        private readonly Amount _count;
+        private readonly int _sides;
+
+        public RollDice(Amount count, int sides)
+        {
+            _count = count;
+            _sides = sides;
+        }
+
+        protected override void Apply(EffectContext context)
+        {
+            context.DieResults = Enumerable.Range(0, System.Math.Min(100, System.Math.Max(0, _count.Evaluate(context)))).Select(_ => context.State.Random.Next(_sides) + 1).ToList();
+            if (context.DieResults.Count == 0) return;
+            context.Game.Write($"{context.Controller.Name} rolls {string.Join(", ", context.DieResults)} on a die with {_sides} sides.");
+            context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = context.ControllerId, Amount = context.DieResults.Sum() });
+        }
+    }
+
+    /// <summary>The table of results below "Roll a d20": "1—9 | Draw a card."</summary>
+    internal sealed class DieTable : Effect
+    {
+        private readonly IReadOnlyList<(int From, int To, Effect Effect)> _rows;
+
+        public DieTable(IReadOnlyList<(int From, int To, Effect Effect)> rows) => _rows = rows;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context) =>
+            _rows.FirstOrDefault(r => context.DieResult >= r.From && context.DieResult <= r.To).Effect?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
+    }
+
+    /// <summary>"For each even result, ..." and "for each odd result, ...".</summary>
+    internal sealed class ForEachResult : Effect
+    {
+        private readonly System.Func<int, bool> _fits;
+        private readonly bool _onlyDifferent;
+        private readonly Effect _effect;
+
+        public ForEachResult(System.Func<int, bool> fits, bool onlyDifferent, Effect effect)
+        {
+            _fits = fits;
+            _onlyDifferent = onlyDifferent;
+            _effect = effect;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var results = context.DieResults.Where(_fits);
+            foreach (var _ in (_onlyDifferent ? results.Distinct() : results).ToList())
+            {
+                foreach (var request in _effect.Run(context)) yield return request;
+            }
+        }
+    }
+}

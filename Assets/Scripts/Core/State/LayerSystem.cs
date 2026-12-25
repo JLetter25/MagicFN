@@ -121,8 +121,9 @@ namespace Commander.Core.State
             {
                 (card.Effective.BasePower, card.Effective.BaseToughness) = (card.Effective.Power, card.Effective.Toughness);
                 var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
-                card.Effective.Power += bonus;
-                card.Effective.Toughness += bonus;
+                var (power, toughness) = card.FindOtherStatCounters();
+                card.Effective.Power += bonus + power;
+                card.Effective.Toughness += bonus + toughness;
             }
             Apply(Layer.ChangeStats);
             Apply(Layer.SwitchStats);

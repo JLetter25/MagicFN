@@ -142,7 +142,7 @@ namespace Commander.Core.Cards
                 cost.RemovesCounterCount = cost.RemovesCounterX ? 0 : ParseWord(match.Groups["count"].Value.ToLowerInvariant());
                 return cost.RemovesCounterX || cost.RemovesCounterCount > 0;
             }
-            match = Regex.Match(part, $@"^put (?<count>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? on ~$", Options);
+            match = Regex.Match(part, $@"^put (?<count>{Number}) (?<type>[+-][012]/[+-][012]|[a-z]+) counters? on ~$", Options);
             if (match.Success)
             {
                 cost.AddsCounterType = match.Groups["type"].Value;

@@ -386,6 +386,19 @@ namespace Commander.Core.State
         /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
         public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
 
+        /// <summary>What counters such as -0/-1 and +2/+2 add, which few cards still use.</summary>
+        internal (int Power, int Toughness) FindOtherStatCounters()
+        {
+            var (power, toughness) = (0, 0);
+            foreach (var pair in Counters)
+            {
+                if (pair.Key.Length != 5 || pair.Key[2] != '/' || pair.Key == CounterType.PlusOnePlusOne || pair.Key == CounterType.MinusOneMinusOne) continue;
+                power += pair.Value * (pair.Key[1] - '0') * (pair.Key[0] == '-' ? -1 : 1);
+                toughness += pair.Value * (pair.Key[4] - '0') * (pair.Key[3] == '-' ? -1 : 1);
+            }
+            return (power, toughness);
+        }
+
         public int GetCounters(string type) => _counters.TryGetValue(type, out var count) ? count : 0;
 
         /// <summary>True when the card has the ability itself or was given it.</summary>

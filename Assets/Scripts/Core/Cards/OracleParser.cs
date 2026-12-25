@@ -490,6 +490,7 @@ namespace Commander.Core.Cards
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
+                if (Try(() => ParseModesLater(text)) is Effect later) return new List<Mode> { new Mode(text, later, _scope.Targets.ToArray()) };
                 if (text.Contains("\n") && !text.Split('\n').Skip(1).All(DieRow.IsMatch)) return null;
                 var effect = ParseEffect(text);
                 return effect == null ? null : new List<Mode> { new Mode(text, effect, _scope.Targets.ToArray()) };

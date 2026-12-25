@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -800,7 +800,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("gain control of (?<cards>.+?)(?<eot> until end of turn)?", (p, m) =>
                 p.On(m, c => new GainControl(c, m.Groups["eot"].Success ? Duration.EndOfTurn : Duration.Permanent))),
-            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on (?<cards>.+)", (p, m) =>
+            new Rule(@"put (?<n>#) (?<type>[+-][012]/[+-][012]|first strike|double strike|[a-z]+) counters? on (?<cards>.+)", (p, m) =>
                 p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
             new Rule(@"remove (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? from (?<cards>.+)", (p, m) =>
                 p.On(m, c => p.With(m, n => new RemoveCounters(c, m.Groups["type"].Value, n)))),

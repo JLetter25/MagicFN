@@ -449,6 +449,12 @@ namespace Commander.Core.Cards
         /// <summary>For "if a card would be put into a graveyard": tokens are no cards, so they still die.</summary>
         internal bool OnlyCards { get; set; }
 
+        /// <summary>For "instead exile it and you gain 2 life".</summary>
+        internal int AlsoGainsLife { get; set; }
+
+        /// <summary>For "exile it instead. When you do, ...".</summary>
+        internal TriggeredAbility WhenDone { get; set; }
+
         // For tokens.
         public string OnlyTokenName { get; internal set; }
         public bool OnlyCreatureTokens { get; internal set; }

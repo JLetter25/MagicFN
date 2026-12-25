@@ -160,7 +160,7 @@ namespace Commander.Core.Cards
         /// <summary>For a sentence that nothing else understands: the same thing as other cards say it.</summary>
         private Effect ParseSameMeaning(string text)
         {
-            foreach (var (from, to) in SameMeaning.Concat(TailMeanings).Concat(TailWordingMeanings).Concat(LateMeanings).Concat(LateMechanicMeanings).Concat(OtherMeanings).Concat(WiderMeanings).Concat(NearMeanings).Concat(SentenceMeanings))
+            foreach (var (from, to) in SameMeaning.Concat(TailMeanings).Concat(TailWordingMeanings).Concat(LateMeanings).Concat(LateMechanicMeanings).Concat(OtherMeanings).Concat(WiderMeanings).Concat(NearMeanings).Concat(SentenceMeanings).Concat(PlainMeanings))
             {
                 if (!from.IsMatch(text)) continue;
                 var other = from.Replace(text, to);

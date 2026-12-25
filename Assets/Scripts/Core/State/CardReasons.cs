@@ -41,6 +41,9 @@ namespace Commander.Core.State
             var own = card.GrantedKeywords.Concat(card.HasSuspendHaste ? new[] { Keyword.Haste } : Array.Empty<string>()).Except(card.Face.Behavior.Keywords, StringComparer.OrdinalIgnoreCase).Where(card.HasKeyword).ToList();
             if (own.Count > 0) lines.Add(Join(own.Select(k => NameKeyword(state, k, viewerId)).ToList()) + " because of how it was put onto the battlefield");
             if (card.IsCreature && counters != 0) lines.Add($"{Signed(counters)}/{Signed(counters)} from counters");
+            var (power, toughness) = card.FindOtherStatCounters();
+            // Such as the -0/-1 counters on a Wall of Roots.
+            if (card.IsCreature && (power, toughness) != (0, 0)) lines.Add($"{Signed(power, toughness)}/{Signed(toughness, power)} from counters");
             foreach (var equipment in state.Battlefield.Where(c => card.IsCreature && c.AttachedToId == card.InstanceId && c.IsEquipment && c.GetCounters(CounterType.Hone) > 0))
             {
                 lines.Add($"+{equipment.GetCounters(CounterType.Hone)}/+0 from hone counters on {equipment.Name}");

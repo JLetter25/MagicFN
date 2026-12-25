@@ -257,6 +257,10 @@ namespace Commander.Core.Engine
             if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card, item);
             State.MutableStack.Remove(item);
             State.Touch();
+            if (item.Ability is TriggeredAbility done && done.When.Type == TriggerType.ChapterReached && done.When.Chapter == (item.SourceSnapshot?.Face ?? card.Face).Behavior.LastChapter)
+            {
+                Trigger(new TriggerEvent(TriggerType.FinalChapterResolves) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = item.ControllerId });
+            }
         }
 
         private void FinishSpell(CardInstance card, StackItem item)
@@ -329,7 +333,8 @@ namespace Commander.Core.Engine
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
-            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, Trigger = item.Trigger };
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            context.SetTrigger(item.Trigger);
             return item.Targets.Select((target, i) =>
             {
                 if (target.AbilityId is int abilityId && State.Stack.All(i2 => i2.Id != abilityId)) return GameTarget.None;

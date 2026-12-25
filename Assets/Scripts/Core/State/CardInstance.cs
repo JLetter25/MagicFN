@@ -245,6 +245,9 @@ namespace Commander.Core.State
         /// <summary>Whether it has become monstrous, which can happen only once.</summary>
         public bool IsMonstrous { get; internal set; }
 
+        /// <summary>Renown has already put its counters on it. (702.112)</summary>
+        public bool IsRenowned { get; internal set; }
+
         /// <summary>For the Infinity Stones: whether their ability with the ∞ is active.</summary>
         public bool IsHarnessed { get; internal set; }
 
@@ -259,6 +262,13 @@ namespace Commander.Core.State
         /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
         internal int DrawnOnTurn { get; set; }
 
+        /// <summary>The life that was paid or noted as this permanent entered, or noted later.</summary>
+        internal int NotedNumber { get; set; }
+
+        /// <summary>The creature that was chosen as this permanent entered.</summary>
+        internal (int CardId, int ZoneChanges)? NotedCard { get; set; }
+
+
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
@@ -267,6 +277,9 @@ namespace Commander.Core.State
 
         /// <summary>The opponent who was promised the gift, or null.</summary>
         internal int? GiftedPlayerId { get; set; }
+
+        /// <summary>For "Dinosaur spells you cast have prowl": what it has beside its own abilities, as a spell and as the permanent that it becomes.</summary>
+        internal Cards.CardBehavior Given { get; set; }
 
         /// <summary>For "if it doesn't have suspend, it gains suspend". It keeps it for as long as it stays in exile.</summary>
         internal bool HasGainedSuspend { get => _hasGainedSuspend; set => Change(ref _hasGainedSuspend, value); }
@@ -290,6 +303,9 @@ namespace Commander.Core.State
         /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
         internal IReadOnlyList<ManaType> ManaSpent { get; set; }
         internal int TreasureMana { get; set; }
+
+        /// <summary>How much of the mana spent to cast it came from artifacts.</summary>
+        internal int ArtifactMana { get; set; }
 
         /// <summary>How many creatures were tapped for its convoke.</summary>
         internal int ConvokedBy => Convokers.Count;
@@ -538,6 +554,7 @@ namespace Commander.Core.State
             DrawnOnTurn = 0;
             CastingOption = null;
             GiftedPlayerId = null;
+            Given = null;
             HasGainedSuspend = false;
             HasSuspendHaste = false;
             TimesPaid = 0;
@@ -545,6 +562,7 @@ namespace Commander.Core.State
             CastFrom = null;
             ManaSpent = null;
             TreasureMana = 0;
+            ArtifactMana = 0;
             Convokers = Array.Empty<(CardInstance, int)>();
             SkipsNextUntap = false;
             IsNewThisTurn = false;
@@ -552,6 +570,7 @@ namespace Commander.Core.State
             IsSaddled = false;
             SaddledBy.Clear();
             IsMonstrous = false;
+            IsRenowned = false;
             IsHarnessed = false;
             IsSuspected = false;
             EnchantsOnly = null;
@@ -565,6 +584,8 @@ namespace Commander.Core.State
             CopiedFace = null;
             ChosenType = null;
             ChosenPlayerId = null;
+            NotedNumber = 0;
+            NotedCard = null;
             _pairedWithId = null;
             _mergedCards.Clear();
             MeldedAs = null;

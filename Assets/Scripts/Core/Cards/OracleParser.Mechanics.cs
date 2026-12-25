@@ -55,7 +55,7 @@ namespace Commander.Core.Cards
                 return true;
             }
 
-            var added = new OracleParser(_name, "", _typeLine);
+            var added = new OracleParser(_name, "", _typeLine) { _seldomLines = SeldomLikeThis(line) };
             added.ParseLine(line);
             var behavior = added._behavior;
             if (behavior.UnimplementedLines.Count > 0 || behavior.Enters != null || behavior.EntersAsCopy != null || behavior.Keywords.Count > 0 || behavior.CastingOptions.Count > 0 || behavior.Spell != null) return false;
@@ -174,7 +174,7 @@ namespace Commander.Core.Cards
 
                 case "foretell":
                     if (!isOnlyMana) return false;
-                    AddSpecialAction(text, Cost.OfMana("{2}"), new Sequence(new ExileFaceDown(CardSet.Source),
+                    AddSpecialAction(text, Cost.OfMana("{2}"), new Sequence(new ExileFaceDown(CardSet.Source), new Act(c => c.Game.Report(new TriggerEvent(TriggerType.Foretells) { PlayerId = c.ControllerId })),
                         new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, IsForLaterTurns = true, InsteadOfMana = cost.Mana, Name = "Foretell" }), false);
                     _behavior.Activated.Last().Condition = Condition.YourTurn;
                     return true;

@@ -31,6 +31,7 @@ namespace Commander.Core.Engine
             if (State.Step != TurnStep.Setup)
             {
                 var isFirst = IsFirstDrawInDrawStep(player);
+                if (thieves == null) count = ReplaceAmount(ReplacementType.DrawSeveral, player.PlayerId, null, count);
                 foreach (var replacement in FindReplacements(ReplacementType.Draw, player.PlayerId, null).ToList())
                 {
                     var spared = replacement.ExceptFirstInDrawStep && isFirst ? 1 : 0;
@@ -65,6 +66,10 @@ namespace Commander.Core.Engine
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
 
+        /// <summary>"Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents."</summary>
+        private bool IsProtectedFromOpponents(PlayerState player, string what) => _resolving != null && _resolving.ControllerId != player.PlayerId &&
+            State.FindRules(RuleType.OpponentsCannotMakeYou, player).Any(r => r.Ability.Rule.Keyword == what);
+
         /// <summary>Miracle: the ability only triggers when the card is revealed as it is drawn, so nobody else has to know about it (702.94a).</summary>
         private void AskAboutMiracle()
         {
@@ -84,7 +89,7 @@ namespace Commander.Core.Engine
         private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards)
         {
             var discarded = cards.Where(c => c.Zone == ZoneType.Hand && !c.HasLeftGame).ToList();
-            if (discarded.Count == 0) return;
+            if (discarded.Count == 0 || IsProtectedFromOpponents(player, "discard")) return;
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
             // Madness: into exile first, and from there it can be cast.
             var mad = discarded.Where(c => c.Face.Behavior.Madness != null).ToList();
@@ -100,7 +105,7 @@ namespace Commander.Core.Engine
 
         private void SacrificeCards(IReadOnlyList<CardInstance> cards)
         {
-            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.CannotBeSacrificed) && !IsProtectedFromOpponents(State.GetPlayer(c.ControllerId), "sacrifice")).ToList();
             foreach (var card in sacrificed)
             {
                 WriteLog($"{State.GetPlayer(card.ControllerId).Name} sacrifices {card.Name}.");
@@ -169,10 +174,10 @@ namespace Commander.Core.Engine
             }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
-            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? _resolving });
+            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? _resolving ?? (State.Step == TurnStep.Untap ? (object)State.TurnNumber : null) });
         }
 
-        /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying.</summary>
+        /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying. The untap step is one moment too.</summary>
         private object _tapping;
 
         private void ChangeLife(PlayerState player, int change)
@@ -187,7 +192,24 @@ namespace Commander.Core.Engine
             player.Life += change;
             State.Touch();
             Raise(new LifeChanged(player.PlayerId, change, player.Life), $"{player.Name} is at {player.Life} life.");
-            Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change) });
+            if (change < 0 && _lostTogether != null)
+            {
+                _lostTogether.TryGetValue(player.PlayerId, out var already);
+                _lostTogether[player.PlayerId] = already - change;
+                return;
+            }
+            Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change), Moment = change < 0 ? _resolving : null });
+        }
+
+        /// <summary>What each player loses by damage that is dealt at the same time. For "whenever a player loses life" that is one loss.</summary>
+        private Dictionary<int, int> _lostTogether;
+
+        /// <summary>Losing life as a cost, for "whenever you pay life".</summary>
+        private void PayLife(PlayerState player, int life)
+        {
+            if (life <= 0) return;
+            ChangeLife(player, -life);
+            Trigger(new TriggerEvent(TriggerType.PaysLife) { PlayerId = player.PlayerId, Amount = life });
         }
 
         bool IGameEffects.CanGetCounters(int cardId, string counterType) => !CannotGetCounters(State.GetCard(cardId), counterType);
@@ -218,6 +240,7 @@ namespace Commander.Core.Engine
                 for (var chapter = before + 1; chapter <= after; chapter++)
                 {
                     Trigger(new TriggerEvent(TriggerType.ChapterReached) { Card = card, Chapter = chapter });
+                    if (chapter == card.Face.Behavior.LastChapter) Trigger(new TriggerEvent(TriggerType.FinalChapterTriggers) { Card = card, PlayerId = card.ControllerId });
                 }
             }
             if (type == CounterType.Defense && after == 0) Trigger(new TriggerEvent(TriggerType.Defeated) { Card = card });
@@ -358,6 +381,7 @@ namespace Commander.Core.Engine
                 if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
                 if (rule.Shield?.IsUsed == true || rule.Shield?.Left <= 0) return false;
                 if (rule.HarmedPlayerId != null && rule.HarmedPlayerId != target.PlayerId) return false;
+                if (rule.HarmsEnchantedPlayer && (target.PlayerId == null || r.Source.AttachedToPlayerId != target.PlayerId)) return false;
                 if (rule.HarmedCards != null && (harmedCard == null ? !rule.IncludesPlayer : !r.Fits(rule.HarmedCards, harmedCard))) return false;
                 return r.Fits(rule.Cards, source);
             }).ToList();
@@ -388,6 +412,7 @@ namespace Commander.Core.Engine
 
             // Looked up first, because the damage itself may change them.
             var dealtToPlayers = new Dictionary<int, int>();
+            var lost = _lostTogether = new Dictionary<int, int>();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
             foreach (var (card, keywords, dealtBySource) in sources)
@@ -423,9 +448,11 @@ namespace Commander.Core.Engine
                 foreach (var hit in dealt.Where(h => h.Target.CardId != null))
                 {
                     var harmed = State.GetCard(hit.Target.CardId.Value);
-                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage });
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId });
                 }
             }
+            _lostTogether = null;
+            foreach (var pair in lost) Trigger(new TriggerEvent(TriggerType.LoseLife) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment });
             foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
             FinishPrevention(prevented);
         }
@@ -689,8 +716,11 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
             CreateTokenCopies(State.GetPlayer(playerId), originals, count, isTapped, changes, created);
 
-        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves) =>
+        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves)
+        {
+            if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.
             State.LinkedExiles.AddRange(FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves)));
+        }
 
         void IGameEffects.ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds)
         {
@@ -730,6 +760,24 @@ namespace Commander.Core.Engine
         void IGameEffects.EndTurn()
         {
             WriteLog("The turn ends.");
+            ExileStack();
+            State.Combat = null;
+            State.ExtraPhases.Clear();
+            State.StepAfterExtraPhases = null;
+            (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
+            State.IsTurnEnding = true;
+            State.Touch();
+        }
+
+        void IGameEffects.EmptyMana(int playerId)
+        {
+            State.GetPlayer(playerId).ManaPool.EndStep(true, true, _ => null);
+            State.Touch();
+        }
+
+        /// <summary>Does what ending a turn and ending a combat phase have in common. (725.1a and b)</summary>
+        private void ExileStack()
+        {
             State.PendingTriggers.Clear();
             foreach (var item in State.Stack.ToList())
             {
@@ -741,12 +789,25 @@ namespace Commander.Core.Engine
                 }
                 State.MutableStack.Remove(item);
             }
+        }
+
+        /// <summary>Outside of a combat phase nothing happens. (725.2)</summary>
+        void IGameEffects.EndCombat()
+        {
+            if (State.Step < TurnStep.BeginningOfCombat || State.Step > TurnStep.EndOfCombat) return;
+            WriteLog("The combat phase ends.");
+            ExileStack();
             State.Combat = null;
-            State.ExtraPhases.Clear();
-            State.StepAfterExtraPhases = null;
-            (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
-            State.IsTurnEnding = true;
+            State.IsCombatEnding = true;
             State.Touch();
+        }
+
+        /// <summary>Goes on after the combat phase, without its end of combat step, so nothing triggers there.</summary>
+        private void LeaveCombat()
+        {
+            State.IsCombatEnding = false;
+            LoseMana(isEndOfTurn: false, isEndOfCombat: true);
+            EnterNextPhase(TurnStep.PostcombatMain);
         }
 
         private void GoToCleanup()
@@ -774,7 +835,7 @@ namespace Commander.Core.Engine
         void IGameEffects.Transform(int cardId)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card)) return;
+            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return;
             // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
             if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;

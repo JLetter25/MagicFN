@@ -152,6 +152,10 @@ namespace Commander.Core.Engine
             var produces = option.ProducesNow?.Invoke(new EffectContext(state, card, player.PlayerId)) ?? option.Produces;
             var mana = Enumerable.Repeat(produces, units).SelectMany(m => m).Select(type => new ManaUnit(type, isSnow, restriction, isFromTreasure: card.Effective.HasType("Treasure"), from: card)).ToList();
             if (!option.TapsSource || mana.Count == 0) return mana;
+            if (card.Effective.HasType("Land") && state.FindRules(RuleType.LandsProduceOnly).Select(r => r.Ability.Rule.OnlyFor).FirstOrDefault() is ManaType all)
+            {
+                mana = new List<ManaUnit> { new ManaUnit(all, isSnow, restriction, from: card) };
+            }
 
             // First what the permanent makes is multiplied, and then comes what other cards add to it.
             var rules = state.FindRules(RuleType.ExtraMana, player).Where(r => r.Fits(r.Ability.Rule.Cards, card)).ToList();

@@ -71,14 +71,18 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
+        /// <summary>For "its controller amasses Zombies X". Only one player does it.</summary>
+        public PlayerSet Who { get; internal set; } = PlayerSet.You;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var count = _count.Evaluate(context);
-            List<CardInstance> FindArmies() => context.Controller.Battlefield.Where(c => c.IsCreature && c.Effective.HasType("Army")).ToList();
-            if (FindArmies().Count == 0) context.Game.CreateTokens(context.ControllerId, Tokens.Creature(_type + " Army", 0, 0, new[] { "B" }), 1, false);
+            if (!(Who.Find(context).FirstOrDefault() is PlayerState player)) yield break;
+            List<CardInstance> FindArmies() => player.Battlefield.Where(c => c.IsCreature && c.Effective.HasType("Army")).ToList();
+            if (FindArmies().Count == 0) context.Game.CreateTokens(player.PlayerId, Tokens.Creature(_type + " Army", 0, 0, new[] { "B" }), 1, false);
             var armies = FindArmies();
             if (armies.Count == 0) yield break;
-            var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: choose an Army.", armies, "Choose {0}");
+            var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose an Army.", armies, "Choose {0}");
             yield return ask;
             context.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, count);
             var army = context.State.GetCard(ask.CardId.Value);

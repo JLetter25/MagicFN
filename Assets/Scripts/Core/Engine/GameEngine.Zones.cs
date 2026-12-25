@@ -191,6 +191,7 @@ namespace Commander.Core.Engine
         private void FinishExileInstead(CardInstance card, (CardInstance Source, int ControllerId, ReplacementEffect Effect, CardSnapshot Before) by)
         {
             if (card.Zone == ZoneType.Exile && !card.IsToken) State.LinkedExiles.Add(new LinkedExile(by.Before, card, false));
+            if (card.Zone == ZoneType.Exile) by.Effect.AfterExile?.Invoke(this, card);
             if (by.Effect.AlsoGainsLife > 0) ((IGameEffects)this).ChangeLife(by.ControllerId, by.Effect.AlsoGainsLife);
             if (by.Effect.WhenDone != null) State.PendingTriggers.Add(new PendingTrigger(by.Effect.WhenDone, by.Source, by.ControllerId, null) { SourceSnapshot = by.Before });
         }
@@ -237,6 +238,8 @@ namespace Commander.Core.Engine
             var moment = new object();
             foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = playerId, Moment = moment });
         }
+
+        int IGameEffects.FindScryCount(int playerId, int count) => ReplaceAmount(ReplacementType.Scry, playerId, null, count);
 
         int IGameEffects.FindMillCount(int playerId, int count) => count <= 0 ? 0 : ReplaceAmount(ReplacementType.Mill, playerId, null, count);
 
@@ -399,6 +402,27 @@ namespace Commander.Core.Engine
                 WriteLog($"{player.Name} chooses {State.GetPlayer(chosenPlayerId.Value).Name} for {face.Name}.");
             }
 
+            var notedNumber = 0;
+            (int, int)? notedCard = null;
+            if (hasOwnRules && face.Behavior.Notes is EnteringNote note)
+            {
+                if (note == EnteringNote.LifeTotal) notedNumber = player.Life;
+                else if (note == EnteringNote.LifePaid)
+                {
+                    var amounts = Enumerable.Range(0, Math.Max(0, player.Life) + 1).Where(player.CanPayLife);
+                    var ask = new ChoiceRequest(ChoiceType.X, controllerId, $"{face.Name}: how much life do you pay?", amounts.Select(n => new ChoiceOption($"{n} life", value: n)), card.InstanceId);
+                    yield return ask;
+                    notedNumber = ask.Value;
+                    if (notedNumber > 0) ((IGameEffects)this).ChangeLife(controllerId, -notedNumber);
+                }
+                else if (player.Battlefield.Any(c => c.IsCreature && c != card))
+                {
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose another creature you control.", player.Battlefield.Where(c => c.IsCreature && c != card), "Choose {0}");
+                    yield return ask;
+                    notedCard = (ask.CardId.Value, State.GetCard(ask.CardId.Value).ZoneChangeCount);
+                }
+            }
+
             int? attachTo = null;
             int? enchantedPlayerId = null;
             if (face.HasType("Aura") && face.Behavior.Enchant != null)
@@ -452,7 +476,7 @@ namespace Commander.Core.Engine
                     yield return ask;
                     if (ask.IsYes)
                     {
-                        ChangeLife(player, -rule.LifeToEnterUntapped);
+                        PayLife(player, rule.LifeToEnterUntapped);
                         isTapped = false;
                     }
                 }
@@ -495,12 +519,14 @@ namespace Commander.Core.Engine
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
             card.ChosenType = chosenType;
             card.ChosenPlayerId = chosenPlayerId;
+            (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);
             if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
             // Only now does the card have the controller that other permanents look at.
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
             card.GiftedPlayerId = spell?.GiftedPlayerId;
+            card.Given = spell?.Given;
             card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
             card.WasCast = spell != null && !card.IsToken;
@@ -508,6 +534,7 @@ namespace Commander.Core.Engine
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
             card.Convokers = spell != null && !card.IsToken ? spell.Convokers : Array.Empty<(CardInstance, int)>();
             card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
+            card.ArtifactMana = spell != null && !card.IsToken ? spell.ArtifactMana : 0;
             card.SpellX = spell?.X ?? 0;
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
             if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);
@@ -639,7 +666,7 @@ namespace Commander.Core.Engine
             {
                 kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Token.Name) ? each.OneOfEach.Select(name => (Tokens.FindArtifact(name), k.Count)) : new[] { k }).ToList();
             }
-            foreach (var instead in replacements.Where(r => r.InsteadToken != null)) kinds = kinds.Select(k => k.Token.TypeLine.Contains("Creature") ? (instead.InsteadToken, k.Count) : k).ToList();
+            foreach (var instead in replacements.Where(r => r.InsteadToken != null)) kinds = kinds.Select(k => (instead.OnlyTokenName == null ? k.Token.TypeLine.Contains("Creature") : k.Token.Name == instead.OnlyTokenName) ? (instead.InsteadToken, k.Count) : k).ToList();
             foreach (var more in replacements.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || definition.TypeLine.Contains(r.OnlyWithTokensOf))).ToList()) kinds.Add((more.ExtraToken, more.IsExtraForEach ? count : 1));
             return kinds.GroupBy(k => k.Token.Name).SelectMany(g => CreateSameTokens(player, g.First().Token, g.Sum(k => k.Count), isTapped)).ToList();
         }
@@ -716,13 +743,17 @@ namespace Commander.Core.Engine
         private void Attach(CardInstance card, CardInstance to)
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
-            if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature)) return;
+            if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature) || !MayAttachTo(card, to)) return;
             if (card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;
             card.Timestamp = State.NextId++;
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");
         }
+
+        /// <summary>"~ can be attached only to a creature with power 4 or greater."</summary>
+        private static bool MayAttachTo(CardInstance card, CardInstance to) => card.Effective.Statics.Where(s => s.Rule?.Type == RuleType.AttachesOnlyTo)
+            .All(s => s.Rule.Cards.Matches(to, new EffectContext(card.Game, card, card.ControllerId)));
 
         // ---------------------------------------------------------------- Commanders
 

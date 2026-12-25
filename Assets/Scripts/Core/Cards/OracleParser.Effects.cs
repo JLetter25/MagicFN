@@ -154,6 +154,8 @@ namespace Commander.Core.Cards
         private Effect Paid(PlayerSet who, Match m)
         {
             var cost = ParseCost(m.Groups["cost"].Value);
+            // An X that is chosen while paying is a question of its own. See PayAnyX.
+            if (cost?.HasX == true) return null;
             // "That creature" is now the one that was sacrificed.
             if (cost?.Sacrifice != null) _scope.Mention(cost.SacrificeCount == 1 ? _scope.Sacrificed = CardSet.Sacrificed : null);
             else if (cost?.Discard != null) _scope.Mention(null);
@@ -207,7 +209,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(_isSeldom ? SeldomPassages.Concat(SeldomStories) : Array.Empty<Rule>()))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -302,16 +304,24 @@ namespace Commander.Core.Cards
         private static readonly Regex Condition1 = new Regex(@"^(?:then )?if (?<condition>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex DependsOnFirst = new Regex(@"^(?:then )?(?:if [^,]+, |(?:you|that player|they|its controller|each [a-z]+|target [a-z]+) may ).+$", Options);
         private static readonly Regex Condition2 = new Regex(@"^(?<rest>.+) if (?<condition>[^,]+)$", Options);
-        private static readonly Regex Unless = new Regex(@"^(?<rest>.+) unless (?<who>its controller|that creature's controller|that player|target opponent|they|you) pays? (?<cost>[^,]+)$", Options);
+        private static readonly Regex Unless = new Regex(@"^(?<rest>(?!.*, then ).+) unless (?<who>its controller|that creature's controller|that player|target opponent|they|you) pays? (?<cost>[^,]+)$", Options);
         private static readonly Regex UnlessOther = new Regex(@"^(?<rest>.+) unless you (?<cost>(?:sacrifice|discard|return|exile|tap) [^,]+)$", Options);
         private static readonly Regex ForEach = new Regex(@"^(?:for each (?<noun>[^,]+), (?<rest>.+)|(?<rest>.+) for each (?<noun>[^,]+?)(?<tail> until end of turn)?)$", Options);
         private static readonly Regex May = new Regex(@"^(?<who>.+?) may (?<rest>.+)$", Options);
         private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
             @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
 
+        /// <summary>
+        /// How many parts of the current line have been tried. A long list of conditions can be taken apart in millions of ways, which
+        /// would keep a deck from loading. No line that is understood needs more than a small part of the maximum.
+        /// </summary>
+        private int _clauses;
+        private const int MaximumClauses = 1000;
+
         /// <summary>A sentence or a part of one. Longer ones are taken apart until every part is known.</summary>
         private Effect ParseClause(string text)
         {
+            if (++_clauses > MaximumClauses) return null;
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
             text = Regex.Replace(text, "^(it|that creature|they|those creatures) also (gets?|gains?|has|have) ", "$1 $2 ", Options);
             text = Regex.Replace(text, "^draw another card\\b", "draw a card", Options);
@@ -653,8 +663,12 @@ namespace Commander.Core.Cards
             if (ParseTokenCopy(text) is Effect copy) return copy;
 
             // "Create Voja, a legendary 2/2 green and white Wolf creature token."
-            var title = Regex.Match(text, "^(?<name>[A-Z][A-Za-z' \\-]*), a (?<rest>legendary [^\"]*?tokens?)(?<more> with .+)?$", RegexOptions.CultureInvariant);
-            if (title.Success) return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value}{title.Groups["more"].Value}");
+            var title = Regex.Match(text, "^(?<name>[A-Z~][A-Za-z', \\-]*), a (?<rest>legendary [^\"]*?tokens?)(?<more> with .+)?$", RegexOptions.CultureInvariant);
+            if (title.Success)
+            {
+                var owner = _name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name;
+                return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value.Replace("~", owner)}{title.Groups["more"].Value}");
+            }
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
             foreach (Match split in Regex.Matches(text, ",? (?<how>or|and) (?=an? |one |two |three |four |X |that many |\\d)", Options))

@@ -109,6 +109,7 @@ namespace Commander.Core.State
         {
             From = from;
             IsFromCreature = from?.IsCreature == true;
+            IsFromArtifact = from?.Effective.HasType("Artifact") == true;
             IsFromTreasure = isFromTreasure;
             Type = type;
             IsSnow = isSnow;
@@ -138,6 +139,7 @@ namespace Commander.Core.State
 
         /// <summary>Whether that was a creature when it did.</summary>
         internal bool IsFromCreature { get; }
+        internal bool IsFromArtifact { get; }
 
         /// <summary>Not really mana: a creature that was tapped for convoke, or a card that was exiled for delve.</summary>
         internal bool IsHelp { get; }
@@ -242,6 +244,9 @@ namespace Commander.Core.State
 
         /// <summary>How many {X} symbols the cost has.</summary>
         public int XCount { get; private set; }
+        /// <summary>How many symbols can be paid with this mana, as devotion counts them.</summary>
+        internal int CountSymbols(ManaType type) => _symbols.Count(s => s.Types.Contains(type));
+
         public int PhyrexianCount => _symbols.Count(s => s.IsPhyrexian);
         public bool IsSupported { get; private set; } = true;
 

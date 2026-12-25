@@ -173,6 +173,8 @@ cards that need something of their own.
 | Passages that only mean something as a whole, mana by a choice, additional end steps, switched off hexproof and ward, attacks by one creature | Done, in `RemainingWordsTests` and `WholeSceneTests`. `OracleParser.RemainingWords.cs` and `OracleParser.WholeScenes.cs` read them. |
 | Damage as though it was not blocked, abilities for any player, effects that a player pays to ignore, what an owner may play from exile | Done, in `SharedWordsTests`. `OracleParser.SharedWords.cs` reads them. `RuleType.DamageAsUnblocked` and `ActivatedAbility.IsForOthers` are the new parts. |
 | Cast from somewhere else than the hand, "then those creatures fight each other", detain, reinforce, one die more, protection that keeps Auras, "becomes unattached", mana for X counters, one creature per blocker | Done, in `ThirdSharedWordsTests`, read by `OracleParser.SharedWords.cs`. `CardBehavior.KeepsAttached`, `TriggerType.BecomesUnattached` and `RuleType.RollsOneMore` are the new parts. |
+| Keywords that a card gives to other spells and cards (prowl, evoke, replicate, emerge, warp, ninjutsu, foretell, miracle, mayhem, encore), the final chapter of a Saga, exceptions of copies, renown, flanking | Done, in `MiddleWordsTests`. `OracleParser.MiddleWords.cs` and `OracleParser.MiddleSentences.cs` read them. `RuleType.SpellsHaveAbilities` and `CastingOption.Given` give ways to cast, and `GivenAbilities.Of` abilities to cards elsewhere. |
+| Wordings that only seldom played cards have: clash, forage, learn, teamwork, bloodthirst, cards revealed from an opening hand, the end of a combat phase, costs for each target, and what a card remembers | Done, in `SeldomWordsTests`, read by `OracleParser.Seldom*.cs`. These rules are only used for a line that nothing else explains (`_isSeldom`): the text is read once without them, and then again with them for the lines that were missed. So they cannot change a card that already works. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -183,11 +185,12 @@ cards that need something of their own.
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
 | First 2,000 | 1,678 | 1,985 | 12 | 3 |
-| First 3,500 | 2,531 | 3,402 | 76 | 22 |
-| First 10,500 | not measured | 8,882 | 1,146 | 472 |
+| First 3,500 | 2,531 | 3,405 | 75 | 20 |
+| First 7,000 | not measured | 6,411 | 449 | 140 |
+| First 10,500 | not measured | 9,362 | 858 | 280 |
 
-What each of the last 2,002 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
-in random games. That and the tests found about fifty errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
+What each of the last 2,462 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+in random games. That and the tests found about seventy errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
 cards. What is left are mostly cards with a wording of their own. Champion, for example, would help two of them.
 
 ### How the card table (PR 3) fits step 4
@@ -228,6 +231,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.11.0 has pull request 64 (`Protocol.Version` is still 8): 36 more cards with wordings that less played cards share, among them all of two decks that are really played.
 - Version 0.12.0 has pull requests 66, the lobby with the rules of the match and the brackets, and 67, 53 more cards. `Protocol.Version` is 9. The lobby was looked at in Unity at 1080p and 1440p with scripted clicks.
 - After 0.12.0 comes a pull request for the rules that `RULES.md` listed as missing or shortened (`RulesGapTests`, `OracleParser.RulesGaps.cs`). `Protocol.Version` is 10, because a guest is asked new questions.
+- Also after 0.12.0: 177 more cards, most of them ranked 3,501 to 7,000 (`MiddleWordsTests`). They were not looked at in Unity.
+- Then comes a pull request with 283 more cards, nearly all of them between places 7,001 and 10,500 (`OracleParser.Seldom*.cs`, `SeldomWordsTests`). `Protocol.Version` stays.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
@@ -272,7 +277,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 2,600 cards and `RealTwoFacedCards.cs` that of 121 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 3,150 cards and `RealTwoFacedCards.cs` that of about 140 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

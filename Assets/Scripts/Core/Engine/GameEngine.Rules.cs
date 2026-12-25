@@ -155,6 +155,7 @@ namespace Commander.Core.Engine
                 X = original.X,
                 CastingOption = original.CastingOption,
                 GiftedPlayerId = original.GiftedPlayerId,
+                Given = original.Given,
                 Targets = original.Targets,
                 Shares = original.Shares,
                 TargetSpecs = original.TargetSpecs,

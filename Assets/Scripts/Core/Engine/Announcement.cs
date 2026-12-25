@@ -115,7 +115,7 @@ namespace Commander.Core.Engine
         public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability, CardSnapshot snapshot, TriggerEvent happened)
         {
             var announcement = new Announcement(state, player, card, ability, snapshot);
-            announcement.Context.Trigger = happened;
+            announcement.Context.SetTrigger(happened);
             return announcement;
         }
 
@@ -150,7 +150,7 @@ namespace Commander.Core.Engine
         /// <summary>Whether there is enough mana for all of these targets.</summary>
         internal bool CanPayStrive(IReadOnlyList<GameTarget> targets)
         {
-            if (Face?.Behavior.Strive == null) return true;
+            if (!CostsByNumber) return true;
             var before = Targets;
             Targets = targets.ToList();
             var canPay = GetPhyrexianChoices(X).Any();
@@ -425,7 +425,9 @@ namespace Commander.Core.Engine
         public IEnumerable<CardInstance> FindCraftMaterials() => Player.Battlefield.Concat(Player.Graveyard).Where(c => c != Card && CostCards.All(p => p.CardId != c.InstanceId));
 
         /// <summary>The power that counts for crew and saddle.</summary>
-        public int GetCrewPower(CardInstance card) => card.Power + State.FindRules(RuleType.CrewsWithMorePower, Player).Where(r => r.Fits(r.Ability.Rule.Cards, card)).Sum(r => r.Ability.Rule.Number);
+        public int GetCrewPower(CardInstance card) => (CrewsWithToughness(card) ? card.Toughness : card.Power) + State.FindRules(RuleType.CrewsWithMorePower, Player).Where(r => r.Fits(r.Ability.Rule.Cards, card)).Sum(r => r.Ability.Rule.Number);
+
+        private bool CrewsWithToughness(CardInstance card) => State.FindRules(RuleType.CrewsWithToughness, Player).Any(r => r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.Keyword == null || Card.Effective.HasType("Vehicle")));
 
         /// <summary>The creatures that can still be tapped for crew.</summary>
         public IEnumerable<CardInstance> FindCrew() => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && GetCrewPower(c) > 0 && CostCards.All(p => p.CardId != c.InstanceId));
@@ -561,7 +563,12 @@ namespace Commander.Core.Engine
                 AddTargetReduction(c => change.IfTarget.Matches(c, context) ? (change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0) : 0);
             }
             if (Face.Behavior.CostsLessForTarget != null) AddTargetReduction(c => Face.Behavior.CostsLessForTarget(c, Context));
-            var always = changes.Where(s => s.Ability.CostChange.IfTarget == null).Select(s => (Change: s.Ability.CostChange, Times: s.Ability.CostChange.Times?.Evaluate(new EffectContext(State, s.Source, s.ControllerId)) ?? 1)).ToList();
+            foreach (var change in changes.Select(s => s.Ability.CostChange).Where(c => c.IsForEachTarget)) AddReductionForEachTarget((change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0));
+            var always = changes.Where(s => s.Ability.CostChange.IfTarget == null && !s.Ability.CostChange.IsForEachTarget).Select(s =>
+            {
+                var (change, context) = (s.Ability.CostChange, new EffectContext(State, s.Source, s.ControllerId));
+                return (Change: change, Times: change.TimesFor?.Invoke(context, Card) ?? change.Times?.Evaluate(context) ?? 1);
+            }).ToList();
 
             foreach (var (change, times) in always.Where(c => c.Change.More != null))
             {

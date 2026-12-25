@@ -69,7 +69,7 @@ namespace Commander.Core.Engine
             }
             var isRich = option.TapsSource ? State.FindRules(RuleType.ExtraMana, player).Count(r => r.Ability.Rule.AddsAnyColor && r.Fits(r.Ability.Rule.Cards, card)) : 0;
             if (option.TapsSource) SetTapped(card, true);
-            ChangeLife(player, -option.LifeCost);
+            PayLife(player, option.LifeCost);
             if (extra != null) PayCosts(extra);
             if (option.AnyCombinationOf != null)
             {
@@ -183,6 +183,7 @@ namespace Commander.Core.Engine
             card.ManaSpent = item.ManaSpent;
             card.Convokers = item.Convokers = _convoked.ToList();
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
+            card.ArtifactMana = item.ArtifactMana = payment.Count(u => u.IsFromArtifact);
             item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
             item.WasSorceryTime = isSorceryTime;
@@ -190,6 +191,8 @@ namespace Commander.Core.Engine
             item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId))) | UseUpRules(player, card);
             item.CastingOption = spell.Option?.Name ?? spell.Permission?.Name;
             item.GiftedPlayerId = gifted?.PlayerId;
+            // A card with the same keyword of its own does it once, not twice.
+            card.Given = item.Given = card.Face.Behavior.CastingOptions.Any(o => o.Name == spell.Option?.Name) ? null : spell.Option?.Given;
             item.TimesPaid = spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             item.PhyrexianPaidWithLife = spell.PhyrexianPaidWithLife;
             PayCosts(spell, item);
@@ -374,7 +377,7 @@ namespace Commander.Core.Engine
                 }
                 var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Where(t => Targeting.CanChooseRest(a.TargetSpecs, a.Targets.Append(t).ToList(), a.Context)).Select(CreateTargetOption).ToList();
                 // Strive: nobody is asked for a target that could not be paid for.
-                if (a.Face?.Behavior.Strive != null && options.Count > 0 && a.Targets.Any(t => !t.IsNone))
+                if (a.CostsByNumber && options.Count > 0 && (a.Face?.Behavior.Strive == null || a.Targets.Any(t => !t.IsNone)))
                 {
                     a.Targets.Add(options[0].Target);
                     if (!a.GetPhyrexianChoices(a.X).Any()) options.Clear();
@@ -386,7 +389,7 @@ namespace Commander.Core.Engine
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
-                if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop)) options.Add(new ChoiceOption("No target"));
+                if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop) && a.CanStopAddingTargets()) options.Add(new ChoiceOption("No target"));
                 var ask = Request(ChoiceType.Target, $"choose {spec.Text}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
@@ -657,7 +660,7 @@ namespace Commander.Core.Engine
             foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.Blight));
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);
             foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
-            ChangeLife(a.Player, -life);
+            PayLife(a.Player, life);
             DiscardCards(a.Player, CardsFor(CostKind.Discard));
             var exiled = CardsFor(CostKind.Exile).Concat(CardsFor(CostKind.ExileFromGraveyard)).Concat(CardsFor(CostKind.ExilePermanent)).ToList();
             if (a.Costs.Any(c => c.ExilesSource)) exiled.Add(a.Card);

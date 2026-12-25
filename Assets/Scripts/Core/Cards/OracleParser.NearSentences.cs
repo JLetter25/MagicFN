@@ -199,26 +199,26 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Tokens
 
-        private static readonly Regex VehicleToken = new Regex(@"^(?<p>\d+)/(?<t>\d+) colorless Vehicle artifact tokens? with (?<text>[a-z0-9 ,]+)$", Options);
+        private static readonly Regex VehicleToken = new Regex(@"^(?<p>\d+)/(?<t>\d+) colorless Vehicle artifact tokens?(?: named (?<name>[A-Za-z' ]+?))? with (?<text>[a-z0-9 ,]+)$", Options);
 
         private static CardDefinition ParseVehicleToken(string what)
         {
             var match = VehicleToken.Match(what);
             if (!match.Success) return null;
             var text = string.Join("\n", Regex.Split(match.Groups["text"].Value, ", and |, | and ").Select(t => t.Substring(0, 1).ToUpperInvariant() + t.Substring(1)));
-            var token = Tokens.Thing("Vehicle", "Token Artifact — Vehicle", text);
+            var token = Tokens.Thing(match.Groups["name"].Success ? match.Groups["name"].Value : "Vehicle", "Token Artifact — Vehicle", text);
             (token.Power, token.Toughness) = (match.Groups["p"].Value, match.Groups["t"].Value);
             return CardCharacteristics.Of(token, 0).Behavior.UnimplementedLines.Count == 0 ? token : null;
         }
 
-        private static readonly Regex EquipmentToken = new Regex(@"^colorless Equipment artifact tokens? named (?<name>[A-Z][A-Za-z' ]*?) with ""(?<quote>[^""]+)"" and equip (?<cost>(?:\{[^}]+\})+)$");
+        private static readonly Regex EquipmentToken = new Regex(@"^(?<legendary>legendary )?colorless Equipment artifact tokens? named (?<name>[A-Z][A-Za-z' ]*?) with (?:(?<keyword>[a-z]+), )?""(?<quote>[^""]+)"",? and equip (?<cost>(?:\{[^}]+\})+)$");
 
         private static CardDefinition ParseEquipmentToken(string what)
         {
             var match = EquipmentToken.Match(what);
             if (!match.Success) return null;
             var quote = match.Groups["quote"].Value.Replace('\'', '"').TrimEnd('.', ',');
-            var token = Tokens.Thing(match.Groups["name"].Value, "Token Artifact — Equipment", $"{quote}{(quote.EndsWith("\"", StringComparison.Ordinal) ? "" : ".")}\nEquip {match.Groups["cost"].Value}");
+            var token = Tokens.Thing(match.Groups["name"].Value, match.Groups["legendary"].Success ? "Token Legendary Artifact — Equipment" : "Token Artifact — Equipment", $"{(match.Groups["keyword"].Success ? UpperFirst(match.Groups["keyword"].Value) + "\n" : "")}{quote}{(quote.EndsWith("\"", StringComparison.Ordinal) ? "" : ".")}\nEquip {match.Groups["cost"].Value}");
             return CardCharacteristics.Of(token, 0).Behavior.UnimplementedLines.Count == 0 ? token : null;
         }
 
@@ -258,7 +258,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearSentence(string text)
         {
-            if ((ParseMeldClause(text) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text))) is Effect early) return early;
+            if ((ParseMeldClause(text) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? (_isSeldom ? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
             var other = TradesLife.Match(text);
             if (other.Success)
             {

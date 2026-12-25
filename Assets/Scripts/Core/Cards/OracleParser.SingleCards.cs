@@ -198,7 +198,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.UsesX = true;
                 p.Aim("up to two target creatures and/or planeswalkers");
-                return new DivideDamage(new Amount("X", c => c.X >= 6 ? 2 * c.X : c.X), 0, 2);
+                return p.Divide(new Amount("X", c => c.X >= 6 ? 2 * c.X : c.X), 0);
             },
             // Delayed Blast Fireball
             ["~ deals 2 damage to each opponent and each creature they control. If ~ was cast from exile, it deals 5 damage to each opponent and each creature they control instead."] = p =>

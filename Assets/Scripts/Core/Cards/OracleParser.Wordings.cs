@@ -568,10 +568,10 @@ namespace Commander.Core.Cards
                     var count = text.Contains("three") ? 3 : text.Contains("two") ? 2 : 6;
                     var start = p._scope.Targets.Count;
                     for (var i = 0; i < count; i++) p._scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = i > 0 || text.StartsWith("up", StringComparison.OrdinalIgnoreCase), CanStop = true });
-                    return new DivideDamage(number, start, count);
+                    return p.Divide(number, start);
                 }
                 var first = p._scope.Targets.Count;
-                return p.On(m, c => new DivideDamage(number, first, p._scope.Targets.Count - first));
+                return p.On(m, c => p.Divide(number, first));
             }),
             new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?:that creature's|its) (?<stat>power|toughness)", (p, m) => p.On(m, c => new Act(x =>
             {
@@ -880,7 +880,12 @@ namespace Commander.Core.Cards
                 if (match.Groups["what"].Success && filter == null) return null;
                 _scope.Mention(CardSet.TriggerCard);
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                return One(new TriggerCondition(TriggerType.ActivatesAbility, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter) { Player = ParseSide(match.Groups["who"].Value) });
+                return One(new TriggerCondition(TriggerType.ActivatesAbility, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter)
+                {
+                    Player = ParseSide(match.Groups["who"].Value),
+                    // "A creature" is one on the battlefield, so cycling a creature card does not count.
+                    Fits = filter == null ? (Func<TriggerEvent, EffectContext, bool>)null : (e, c) => e.IsFromBattlefield
+                });
             }
             if (Regex.IsMatch(text, "^you commit a crime$", Options)) return One(new TriggerCondition(TriggerType.CommitsCrime) { Player = Side.You });
             match = Regex.Match(text, @"^you put one or more (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters on (?<who>.+)$", Options);

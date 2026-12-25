@@ -156,7 +156,7 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
             if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
-            if (FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any()) return ZoneType.Exile;
+            if (FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any(r => !card.IsToken || !r.OnlyCards)) return ZoneType.Exile;
             return (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior.ShufflesInsteadOfGraveyard ? ZoneType.Library : destination;
         }
 
@@ -177,11 +177,11 @@ namespace Commander.Core.Engine
         /// because more is what they want almost always, and adding before multiplying gives the most.
         /// </summary>
         private int ReplaceAmount(ReplacementType type, int playerId, CardInstance card, int amount, string counterType = null,
-            IReadOnlyCollection<CardInstance> except = null, CardDefinition token = null)
+            IReadOnlyCollection<CardInstance> except = null, CardDefinition token = null, int? doneBy = null)
         {
             // Who puts counters on something can be another player than the one who controls it.
             var all = type != ReplacementType.PlaceCounters ? FindReplacements(type, playerId, card, except)
-                : FindReplacements(type, playerId, card, except).Where(r => !r.IsAboutWhoPuts).Concat(FindReplacements(type, ActingPlayerId, card, except).Where(r => r.IsAboutWhoPuts));
+                : FindReplacements(type, playerId, card, except).Where(r => !r.IsAboutWhoPuts).Concat(FindReplacements(type, doneBy ?? ActingPlayerId, card, except).Where(r => r.IsAboutWhoPuts));
             foreach (var replacement in all.OrderBy(r => r.IsHalved ? int.MaxValue : r.Times))
             {
                 if (replacement.IsHalved)
@@ -208,10 +208,11 @@ namespace Commander.Core.Engine
             var cards = State.GetPlayer(controllerId).MutableZone(zone);
             if (zone == ZoneType.Library && !toBottom) cards.Insert(0, card);
             else cards.Add(card);
+            // Static abilities also work from the graveyard, and those of emblems from the command zone.
+            if (zone == ZoneType.Battlefield || zone == ZoneType.Graveyard || zone == ZoneType.Command) card.Timestamp = State.NextId++;
             if (zone == ZoneType.Battlefield)
             {
                 card.SummoningSickness = true;
-                card.Timestamp = State.NextId++;
                 if (card.Face.IsPlaneswalker) card.AddCounters(CounterType.Loyalty, CountOnEntering(card, CounterType.Loyalty, card.Face.Loyalty));
                 if (card.Face.HasType("Battle")) card.AddCounters(CounterType.Defense, CountOnEntering(card, CounterType.Defense, card.Face.Defense));
             }
@@ -222,9 +223,12 @@ namespace Commander.Core.Engine
             State.Touch();
         }
 
-        /// <summary>Counters that a permanent enters with are put on it like any others, so effects may change their number.</summary>
+        /// <summary>
+        /// Counters that a permanent enters with are put on it like any others, so effects may change their number. Its
+        /// controller puts them there (122.6a), whoever's spell or turn it is.
+        /// </summary>
         private int CountOnEntering(CardInstance card, string type, int amount) =>
-            ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, type, new[] { card });
+            ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, type, new[] { card }, doneBy: card.ControllerId);
 
         private void RemoveFromZone(CardInstance card)
         {
@@ -274,10 +278,13 @@ namespace Commander.Core.Engine
                 yield break;
             }
 
+            // An ability that the permanent would lose at once does not change how it enters (614.12), as with Blood Moon and Humility.
+            var hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
+
             // What it copies comes first, because everything after that is about what it has become.
             CopyChanges changes = null;
             var copiesOnlyThisTurn = false;
-            if (face.Behavior.EntersAsCopy is CopyRule copy)
+            if (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
             {
                 var originals = copy.Cards.FindIn(ZoneType.Battlefield, new EffectContext(State, card, controllerId)).ToList();
                 if (originals.Count > 0)
@@ -292,12 +299,13 @@ namespace Commander.Core.Engine
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
                         face = copiedFace = original.Face.With(changes);
                         isTapped |= copy.IsTapped;
+                        hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
                     }
                 }
             }
 
             string chosenType = null;
-            if (face.Behavior.ChoosesTypeFrom != null)
+            if (hasOwnRules && face.Behavior.ChoosesTypeFrom != null)
             {
                 var ask = ChooseCreatureType.CreateRequest(State, controllerId, card, face.Name, face.Behavior.ChoosesTypeFrom);
                 yield return ask;
@@ -334,7 +342,7 @@ namespace Commander.Core.Engine
                 protectorId = ask.Value;
             }
 
-            var rule = face.Behavior.Enters;
+            var rule = hasOwnRules ? face.Behavior.Enters : null;
             var enterContext = spell == null ? new EffectContext(State, card, controllerId) : new EffectContext(this, spell, spell.LegalTargets);
             enterContext.ChosenType = chosenType;
             var isTappedAnyway = isTapped;
@@ -382,24 +390,40 @@ namespace Commander.Core.Engine
             card.CastFrom = spell?.CastFrom;
             card.SpellX = spell?.X ?? 0;
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
-            if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters));
+            if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters), controllerId);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
             {
-                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1));
+                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1), controllerId);
             }
-            foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count));
+            foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
             AddCountersForEntering(card, entered);
             if (card.HasKeyword(Keyword.Riot))
             {
                 var ask = ChoiceRequest.YesOrNo(controllerId, $"{card.Name} has riot. How does it enter?", card.InstanceId, "With a +1/+1 counter", "With haste");
                 yield return ask;
-                if (ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1));
+                if (ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1), controllerId);
                 else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
             }
             ReportMissingRules(card);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
             if (HasChapters(card)) ChangeCounters(card, CounterType.Lore, 1);
+        }
+
+        /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>
+        private bool LosesAbilitiesOnEntering(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace)
+        {
+            if (State.FindStatics(s => s.Change != null && (s.Change.RemovesAbilities || s.Change.SetsLandTypes)).Count == 0) return false;
+            var before = (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp);
+            var battlefield = State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield);
+            battlefield.Add(card);
+            (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp) = (ZoneType.Battlefield, controllerId, faceIndex, copiedFace, State.NextId);
+            State.Touch();
+            var loses = card.Effective.HasLostAbilities;
+            battlefield.Remove(card);
+            (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp) = before;
+            State.Touch();
+            return loses;
         }
 
         /// <summary>For "Each other creature you control enters with an additional +1/+1 counter on it."</summary>
@@ -413,11 +437,11 @@ namespace Commander.Core.Engine
                 var context = new EffectContext(State, active.Source, active.ControllerId);
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
                 var count = active.Ability.Replacement.Amount.Evaluate(context);
-                if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, count, active.Ability.Replacement.CounterType));
+                if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, count, active.Ability.Replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
             }
             foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null).ToList())
             {
-                ChangeCounters(card, replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, replacement.Plus, replacement.CounterType));
+                ChangeCounters(card, replacement.CounterType, ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, replacement.Plus, replacement.CounterType, doneBy: card.ControllerId), card.ControllerId);
             }
         }
 

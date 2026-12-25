@@ -312,6 +312,9 @@ namespace Commander.Core.Cards
         /// <summary>For draws "except the first one you draw in each of your draw steps".</summary>
         public bool ExceptFirstInDrawStep { get; internal set; }
 
+        /// <summary>For "if a card would be put into a graveyard": tokens are no cards, so they still die.</summary>
+        internal bool OnlyCards { get; set; }
+
         // For tokens.
         public string OnlyTokenName { get; internal set; }
         public bool OnlyCreatureTokens { get; internal set; }
@@ -379,6 +382,12 @@ namespace Commander.Core.Cards
         /// <summary>For "loses all other card types and creature types": only supertypes and <see cref="AddTypes"/> are left.</summary>
         public bool ReplacesTypes { get; internal set; }
 
+        /// <summary>
+        /// For "nonbasic lands are Mountains": the land types in <see cref="AddTypes"/> take the place of the old ones, and the
+        /// land loses the abilities that are written on it.
+        /// </summary>
+        public bool SetsLandTypes { get; internal set; }
+
         /// <summary>For "loses flying".</summary>
         public IReadOnlyList<string> RemoveKeywords { get; internal set; } = Array.Empty<string>();
 
@@ -387,7 +396,7 @@ namespace Commander.Core.Cards
 
         /// <summary>Changeling that is given to something also changes its types.</summary>
         internal bool MakesEveryCreatureType => AddsEveryCreatureType || Keywords.Contains(Keyword.Changeling);
-        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes;
+        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes || SetsLandTypes;
 
         /// <summary>Replaces all colors when it is not null.</summary>
         public IReadOnlyList<ManaType> SetColors { get; internal set; }

@@ -165,9 +165,13 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change) });
         }
 
+        private bool CannotGetCounters(CardInstance card, string type) => State.FindRules(RuleType.CannotGetCounters).Any(r =>
+            r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
+
         /// <summary>Adds or, with a negative amount, removes counters, exactly as many as given.</summary>
         private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
         {
+            if (amount > 0 && CannotGetCounters(card, type)) return;
             var before = card.GetCounters(type);
             card.AddCounters(type, amount);
             var after = card.GetCounters(type);
@@ -336,20 +340,22 @@ namespace Commander.Core.Engine
 
         private void AddPoison(PlayerState player, int amount)
         {
-            amount = ChangePlayerCounters(player, amount);
+            amount = ChangePlayerCounters(player, amount, "poison");
             if (amount <= 0) return;
             player.PoisonCounters += amount;
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
         }
 
         /// <summary>What other effects make of the number of counters that a player gets.</summary>
-        private int ChangePlayerCounters(PlayerState player, int amount)
+        private int ChangePlayerCounters(PlayerState player, int amount, string type)
         {
+            if (State.FindRules(RuleType.CannotGetCounters, player).Any(r => r.Ability.Rule.Cards == null && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type))) return 0;
             // The same as for counters on permanents, but only for abilities that say "or player".
             foreach (var active in State.FindStatics(s => s.Replacement?.IncludesPlayers == true).OrderBy(s => s.Ability.Replacement.IsHalved ? int.MaxValue : s.Ability.Replacement.Times))
             {
                 var replacement = active.Ability.Replacement;
-                if ((replacement.Player == Side.You) != (active.ControllerId == ActingPlayerId) || (replacement.Cards != null && active.ControllerId != player.PlayerId)) continue;
+                var playerId = replacement.IsAboutWhoPuts ? ActingPlayerId : player.PlayerId;
+                if ((replacement.Player == Side.You) != (active.ControllerId == playerId) || (replacement.Cards != null && active.ControllerId != player.PlayerId)) continue;
                 amount = replacement.IsHalved ? amount / 2 : amount * replacement.Times + replacement.Plus;
             }
             return amount;
@@ -366,6 +372,7 @@ namespace Commander.Core.Engine
         /// </summary>
         private void UpdateControl()
         {
+            if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
             var abandoned = new List<CardInstance>();
             foreach (var card in State.Battlefield.ToList())
             {

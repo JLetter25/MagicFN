@@ -49,6 +49,8 @@ namespace Commander.Core.Cards
         /// <summary>Players have no step or phase that begins with <see cref="RuleChange.Step"/>.</summary>
         SkipsStep,
         SkipsExtraTurns,
+        /// <summary>Matching permanents or, without <see cref="RuleChange.Cards"/>, players can't get counters, or none of <see cref="RuleChange.CounterType"/>.</summary>
+        CannotGetCounters,
         /// <summary>Matching creatures deal combat damage equal to their toughness.</summary>
         DamageByToughness,
         /// <summary>Matching cards can't enter the battlefield from graveyards and libraries.</summary>
@@ -149,6 +151,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For SkipsStep. The beginning of combat stands for the whole combat phase.</summary>
         public TurnStep Step { get; internal set; }
+
+        /// <summary>For CannotGetCounters. Null for all kinds.</summary>
+        public string CounterType { get; internal set; }
 
         /// <summary>For Damage: whom it is dealt to, or who controls the permanent it is dealt to.</summary>
         public Side Harmed { get; internal set; }

@@ -111,7 +111,7 @@ namespace Commander.Core.Engine
         void IGameEffects.AddPlayerCounters(int playerId, string type, int amount)
         {
             var player = State.GetPlayer(playerId);
-            if (amount > 0) amount = ChangePlayerCounters(player, amount);
+            if (amount > 0) amount = ChangePlayerCounters(player, amount, type);
             if (amount == 0 || player.HasLost) return;
             player.ChangeCounters(type, amount);
             State.Touch();

@@ -357,7 +357,7 @@ namespace Commander.Table3D
         {
             var isLarge = _layout.Seats[0].PlayerId == player;
             var seat = _layout.Seats.First(s => s.PlayerId == player);
-            return isLarge ? (seat.LabelRight + 0.45f, seat.LabelZ - 0.2f) : ((seat.Left + seat.LabelRight) / 2, seat.LabelZ - 0.95f);
+            return isLarge ? (seat.LabelRight + 0.45f, seat.LabelZ) : ((seat.Left + seat.LabelRight) / 2, seat.LabelZ - 0.95f);
         }
 
         private (float X, float Z)? FindTarget(TableEvent damage) => damage.TargetPlayerId is int player ? FindSeat(_layout, player)

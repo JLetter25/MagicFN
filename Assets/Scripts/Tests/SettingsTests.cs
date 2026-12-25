@@ -63,7 +63,7 @@ namespace Commander.Tests
         [Test]
         public void LocalSettingsAreRemembered()
         {
-            var local = new LocalSettings { ResponseSeconds = 0, IsFullscreen = false, FrameRate = 144, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
+            var local = new LocalSettings { ResponseSeconds = 0, IsFullscreen = false, FrameRate = 144, InterfaceSize = 120, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
             local.SetResolution(1920, 1080);
             local.Turn(SoundType.BoardWipe, false);
             var copy = LocalSettings.FromText(local.ToText());
@@ -87,6 +87,40 @@ namespace Commander.Tests
                 Is.EqualTo((1, MatchSettings.MostCommanderDamage, MatchSettings.ShortestTurn, 0)));
             var local = LocalSettings.FromText("volume=500\nframe-rate=1\nwidth=800");
             Assert.That((local.Volume, local.FrameRate, local.Width), Is.EqualTo((100, LocalSettings.SlowestFrameRate, 0)));
+        }
+
+        [TestCase(1600, 900, 1f)]
+        [TestCase(1920, 1080, 1.2f)]
+        [TestCase(2560, 1440, 1.489f)]
+        [TestCase(3440, 1440, 1.489f)]
+        [TestCase(3840, 2160, 2.018f)]
+        public void LargerScreensHaveLargerTextAndMoreRoom(int width, int height, float expected)
+        {
+            var scale = ScreenScale.Find(width, height, 100);
+            Assert.That(scale, Is.EqualTo(expected).Within(0.001f));
+            Assert.That(width / scale, Is.GreaterThan(1599.9f));
+            Assert.That(height / scale, Is.GreaterThan(899.9f));
+        }
+
+        [TestCase(0, 0, true, 2560, 1440)]
+        [TestCase(1920, 1080, true, 1920, 1080)]
+        [TestCase(3840, 2160, true, 2560, 1440)]
+        [TestCase(0, 0, false, 2176, 1224)]
+        [TestCase(1600, 900, false, 1600, 900)]
+        [TestCase(2560, 1440, false, 2176, 1224)]
+        public void AWindowFitsOnTheScreen(int chosenWidth, int chosenHeight, bool isFullscreen, int width, int height)
+        {
+            var local = new LocalSettings { IsFullscreen = isFullscreen };
+            local.SetResolution(chosenWidth, chosenHeight);
+            Assert.That(local.FindSize(2560, 1440), Is.EqualTo((width, height)));
+        }
+
+        [Test]
+        public void TheInterfaceNeverGetsTooLargeForTheScreen()
+        {
+            Assert.That(ScreenScale.Find(1920, 1080, 120), Is.EqualTo(1.2f).Within(0.001f));
+            Assert.That(ScreenScale.Find(3840, 2160, 140), Is.EqualTo(2.4f).Within(0.001f));
+            Assert.That(ScreenScale.Find(1920, 1080, 85), Is.EqualTo(1.02f).Within(0.001f));
         }
 
         [Test]

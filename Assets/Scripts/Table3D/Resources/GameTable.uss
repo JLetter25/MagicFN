@@ -130,7 +130,7 @@
 
 .area-name--small {
     letter-spacing: 0;
-    font-size: 9px;
+    font-size: 11px;
 }
 
 /* Text on the cards */
@@ -175,7 +175,7 @@
 
 .table-card--small > .table-card-face > .table-card-text {
     padding: 2px 3px 0 3px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .table-card-text > .unity-label {
@@ -213,7 +213,7 @@
 
 .table-card--small > .table-card-face > .table-card-text > .table-card-notes {
     padding: 0 3px;
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .table-card-text > .table-card-notes.table-card-notes--attack {
@@ -249,7 +249,7 @@
 .table-card--small > .table-card-face > .table-card-text > .table-card-stats {
     padding: 0 5px;
     border-radius: 5px;
-    font-size: 14px;
+    font-size: 16px;
 }
 
 .table-card--pile > .table-card-face > .table-card-text > .table-card-count {
@@ -259,7 +259,7 @@
 
 .table-card--small.table-card--pile > .table-card-face > .table-card-text > .table-card-count {
     padding: 0 2px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 /* Around a card that you can use now, and never on it. */
@@ -308,9 +308,12 @@
     background-color: rgba(60, 72, 110, 0.75);
 }
 
+/* Its details have a line of their own below the name and the life total. */
 .seat--large {
-    padding: 0 18px 0 6px;
-    border-radius: 44px;
+    flex-wrap: wrap;
+    align-content: center;
+    padding: 0 12px 0 8px;
+    border-radius: 18px;
 }
 
 .seat--active {
@@ -386,12 +389,12 @@
 }
 
 .seat--large > .player-picture {
-    width: 62px;
-    height: 62px;
+    width: 52px;
+    height: 52px;
     margin-right: 6px;
     border-width: 3px;
-    border-radius: 31px;
-    font-size: 28px;
+    border-radius: 26px;
+    font-size: 24px;
 }
 
 /* The letter only stands in for the art. */
@@ -432,9 +435,9 @@
 }
 
 .seat--large > .seat-life {
-    min-width: 90px;
-    margin-right: 8px;
-    font-size: 54px;
+    min-width: 78px;
+    margin: -8px 8px -8px 0;
+    font-size: 48px;
 }
 
 /* On the edge of the player's picture, where it covers no text. */
@@ -485,8 +488,10 @@
     font-size: 20px;
 }
 
-.seat-text > .seat-details {
+.seat-details {
     flex-shrink: 1;
+    margin: 0;
+    padding: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -494,8 +499,10 @@
     color: var(--muted);
 }
 
-.seat--large .seat-text > .seat-details {
-    max-height: 50px;
+.seat--large > .seat-details {
+    width: 100%;
+    max-height: 48px;
+    padding: 2px 0 0 4px;
     font-size: 13px;
     white-space: normal;
 }
@@ -503,12 +510,11 @@
 /* What is about to happen */
 .callout {
     position: absolute;
-    width: 24%;
     flex-direction: row;
     align-items: center;
     padding: 0 14px 0 10px;
     border-width: 2px;
-    border-radius: 44px;
+    border-radius: 18px;
     border-color: var(--respond);
     background-color: rgba(8, 10, 19, 0.92);
     box-shadow: 0 0 22px rgba(84, 220, 255, 0.35);
@@ -528,10 +534,40 @@
     font-size: 15px;
 }
 
+/* On the full board it is as high as the spells next to it. */
+.callout--tall {
+    align-items: stretch;
+    padding: 10px 12px;
+}
+
+.callout--tall > .player-picture {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+}
+
+.callout--tall > .seat-text {
+    justify-content: flex-start;
+}
+
+.callout--tall > .seat-text > .callout-title {
+    min-height: 38px;
+    margin: 0 0 6px 0;
+    padding-left: 42px;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+.callout--tall > .seat-text > .callout-text {
+    max-height: none;
+}
+
 /* Side panel: the card you point at above, and what to do next below. */
 .table-side {
     flex-shrink: 0;
-    width: 316px;
+    width: 19.75%;
+    min-width: 316px;
+    max-width: 420px;
     padding: 12px 14px 14px 14px;
     border-left-width: 1px;
     border-color: rgba(140, 160, 220, 0.12);

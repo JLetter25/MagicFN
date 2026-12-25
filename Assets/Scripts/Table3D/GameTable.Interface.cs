@@ -33,15 +33,11 @@ namespace Commander.Table3D
         /// <summary>How long a change of a life total is shown, in seconds.</summary>
         private const float LifeChangeTime = 2.5f;
 
-        // Labels of players, in parts of the table's depth of 10, and at most in pixels.
-        private const float LargeSeatHeight = 0.94f;
-        private const float SmallSeatHeight = 0.52f;
-        private const float MostLargeSeatHeight = 88;
-        private const float MostSmallSeatHeight = 50;
+        /// <summary>How high the line is that tells whose turn begins, in parts of the table's depth of 10.</summary>
+        private const float BannerHeight = 0.94f;
 
-        // The box that tells what is about to happen, as a part of the table's width, and in pixels. The width is also in the style sheet.
-        private const float CalloutWidth = 0.24f;
-        private const float CalloutGap = 16;
+        /// <summary>Cards of opponents have the larger text from this size on.</summary>
+        private const float LargeText = 1.8f;
 
         /// <summary>The part of a card's height with its name.</summary>
         private const float NameLine = 0.11f;
@@ -118,6 +114,9 @@ namespace Commander.Table3D
             public Label Life;
             public Label LifeChange;
             public Label Details;
+
+            /// <summary>Right of the life total.</summary>
+            public VisualElement Text;
             public int PlayerId;
         }
 
@@ -205,6 +204,9 @@ namespace Commander.Table3D
                 ShowPicture(label.Picture, seat.PlayerId);
                 ShowLife(label, seat);
                 label.Details.text = seat.Details;
+                // The large label has a line of its own for these, over its whole width.
+                var place = i == 0 ? label.Root : label.Text;
+                if (label.Details.parent != place) place.Add(label.Details);
                 label.Root.tooltip = seat.Details;
                 label.Root.EnableInClassList("seat--large", i == 0);
                 label.Root.EnableInClassList("seat--yours", seat.PlayerId == TableGame.You);
@@ -297,7 +299,8 @@ namespace Commander.Table3D
             var pick = _game.DescribePick(card);
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
             label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
-            var isSmall = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
+            var isSmall = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack
+                && _layout.Cards.Where(c => c.Card == card).Select(c => c.Scale).FirstOrDefault() < LargeText;
             var notes = pick ?? string.Join(", ", isSmall ? card.Notes.Except(MinorNotes) : card.Notes);
             var isAttacking = notes.StartsWith(AttackNote, StringComparison.Ordinal);
             ShowTag(label.Notes, isSmall && isAttacking ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
@@ -351,7 +354,7 @@ namespace Commander.Table3D
             }
             for (var i = 0; i < _layout.Seats.Count && i < _seatLabels.Count; i++)
             {
-                SetBounds(_seatLabels[i].Root, GetBounds(_layout.Seats[i], isLarge: i == 0));
+                SetBounds(_seatLabels[i].Root, GetBounds(_layout.Seats[i]));
             }
             for (var i = 0; i < _layout.Areas.Count && i < _areaLabels.Count; i++)
             {
@@ -362,12 +365,13 @@ namespace Commander.Table3D
             }
             PlaceArrows();
             PlaceFlashes();
-            // This one stays in view, whatever part of the table that shows.
-            _callout.style.top = _tableArea.layout.height / 2 - (_layout.StackZ + LargeSeatHeight / 2) * _pixelsPerUnit;
-            _callout.style.height = LargeSeatHeight * _pixelsPerUnit;
-            _callout.style.left = FindCalloutLeft();
-            _banner.style.top = _callout.style.top;
-            _banner.style.height = _callout.style.height;
+            // These stay in view, whatever part of the table that shows.
+            var middle = _tableArea.layout.size / 2;
+            SetBounds(_callout, new Rect(middle.x + _layout.CalloutLeft * _pixelsPerUnit, middle.y - (_layout.CalloutZ + _layout.CalloutHeight / 2) * _pixelsPerUnit,
+                (_layout.CalloutRight - _layout.CalloutLeft) * _pixelsPerUnit, _layout.CalloutHeight * _pixelsPerUnit));
+            _callout.EnableInClassList("callout--tall", _view.Seat == null);
+            _banner.style.top = middle.y - (_layout.CalloutZ + BannerHeight / 2) * _pixelsPerUnit;
+            _banner.style.height = BannerHeight * _pixelsPerUnit;
         }
 
         /// <summary>Where the part of the card that can be seen is on the screen, also while the card is on its way.</summary>
@@ -377,18 +381,6 @@ namespace Commander.Table3D
             var left = pose.X - place.Width * size / 2;
             var topLeft = ToTableArea(left, pose.Z + place.Depth * size / 2);
             return new Rect(topLeft, ToTableArea(left + place.VisibleWidth * size, pose.Z - place.Depth * size / 2) - topLeft);
-        }
-
-        /// <summary>Next to the spells that it is about, or in the middle for an ability, which has no card.</summary>
-        private float FindCalloutLeft()
-        {
-            var width = _tableArea.layout.width * CalloutWidth;
-            var left = (_tableArea.layout.width - width) / 2;
-            for (var i = 0; i < _layout.Cards.Count; i++)
-            {
-                if (_layout.Cards[i].Card.Zone == ZoneType.Stack) left = Mathf.Max(left, GetBounds(_layout.Cards[i], _layout.Cards[i].Pose).xMax + CalloutGap);
-            }
-            return Mathf.Min(left, _tableArea.layout.width - width);
         }
 
         /// <summary>Where all of the card is, also what lies under the next one.</summary>
@@ -421,11 +413,11 @@ namespace Commander.Table3D
         }
 
         /// <summary>Where the player's label is.</summary>
-        private Rect GetBounds(SeatPlacement seat, bool isLarge)
+        private Rect GetBounds(SeatPlacement seat)
         {
-            var scale = _pixelsPerUnit * _view.Zoom;
             var left = ToTableArea(seat.Left, seat.LabelZ);
-            var height = isLarge ? Mathf.Min(LargeSeatHeight * scale, MostLargeSeatHeight) : Mathf.Min(SmallSeatHeight * scale, MostSmallSeatHeight);
+            // Text does not grow when you zoom in, so the label only gets wider.
+            var height = seat.LabelHeight * _pixelsPerUnit;
             return new Rect(left.x, left.y - height / 2, ToTableArea(seat.LabelRight, seat.LabelZ).x - left.x, height);
         }
 
@@ -479,7 +471,7 @@ namespace Commander.Table3D
                 Life = root.Add(new Label(), "seat-life")
             };
             label.LifeChange = label.Life.Add(new Label(), "seat-life-change");
-            var text = root.Add(new VisualElement(), "seat-text");
+            var text = label.Text = root.Add(new VisualElement(), "seat-text");
             label.Name = text.Add(new Label(), "seat-name");
             label.Details = text.Add(new Label(), "seat-details");
             foreach (var child in root.Query<VisualElement>().ToList().Where(c => c != root)) child.pickingMode = PickingMode.Ignore;
@@ -672,6 +664,11 @@ namespace Commander.Table3D
 
             var side = columns.Add(new VisualElement(), "table-side");
             var preview = side.Add(new VisualElement(), "table-preview");
+            // As high as a card is at the width of the side panel, which depends on the screen.
+            preview.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                if (e.newRect.width != e.oldRect.width) preview.style.height = e.newRect.width * TableLayout.CardDepth / TableLayout.CardWidth;
+            });
             _previewImage = preview.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "table-preview-image");
             _previewText = preview.Add(new Label(), "table-preview-text");
             _previewNotes = side.Add(new Label(), "table-preview-notes");

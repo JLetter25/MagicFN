@@ -9,10 +9,16 @@ namespace Commander.Table3D
     {
         public const int SlowestFrameRate = 30;
         public const int FastestFrameRate = 240;
+        public const int SmallestInterface = 80;
+        public const int LargestInterface = 140;
+
+        /// <summary>In parts of the screen. The rest is for the title bar and the task bar.</summary>
+        private const float LargestWindow = 0.85f;
 
         private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
         private int _responseSeconds = 6;
         private int _frameRate = 60;
+        private int _interfaceSize = 100;
         private int _animationSpeed = 1;
         private int _volume = 80;
         private int _musicVolume = 30;
@@ -30,10 +36,13 @@ namespace Commander.Table3D
         /// <summary>1 is normal, 2 is twice as fast, and 0 shows cards at their new places at once.</summary>
         public int AnimationSpeed { get => _animationSpeed; set => _animationSpeed = Math.Max(0, Math.Min(2, value)); }
 
-        /// <summary>In pixels. 0 leaves the size of the window as it is.</summary>
+        /// <summary>In pixels. 0 when none was chosen, see <see cref="FindSize"/>.</summary>
         public int Width { get; private set; }
         public int Height { get; private set; }
         public bool IsFullscreen { get; set; } = true;
+
+        /// <summary>How large text and buttons are, in percent of the usual size on this screen.</summary>
+        public int InterfaceSize { get => _interfaceSize; set => _interfaceSize = Math.Max(SmallestInterface, Math.Min(LargestInterface, value)); }
 
         /// <summary>The most pictures per second.</summary>
         public int FrameRate { get => _frameRate; set => _frameRate = Math.Max(SlowestFrameRate, Math.Min(FastestFrameRate, value)); }
@@ -64,6 +73,20 @@ namespace Commander.Table3D
             Height = isSize ? height : 0;
         }
 
+        /// <summary>
+        /// The size to draw in. The whole screen is filled in its own resolution unless another was chosen, and a window is
+        /// small enough that its edges stay on the screen.
+        /// </summary>
+        /// <param name="screenWidth">Of the monitor, in pixels.</param>
+        /// <param name="screenHeight">Of the monitor, in pixels.</param>
+        public (int Width, int Height) FindSize(int screenWidth, int screenHeight)
+        {
+            var (width, height) = Width > 0 ? (Width, Height) : (screenWidth, screenHeight);
+            var part = IsFullscreen ? 1 : LargestWindow;
+            var fit = Math.Min(1, Math.Min(screenWidth * part / width, screenHeight * part / height));
+            return ((int)Math.Round(width * fit), (int)Math.Round(height * fit));
+        }
+
         public string ToText()
         {
             var text = new SettingsText();
@@ -75,6 +98,7 @@ namespace Commander.Table3D
             text.Set("height", Height);
             text.Set("fullscreen", IsFullscreen);
             text.Set("frame-rate", FrameRate);
+            text.Set("interface-size", InterfaceSize);
             text.Set("volume", Volume);
             text.Set("music", MusicVolume);
             text.Set("effects", EffectsVolume);
@@ -93,6 +117,7 @@ namespace Commander.Table3D
             settings.SetResolution(text.Get("width", 0), text.Get("height", 0));
             settings.IsFullscreen = text.Get("fullscreen", settings.IsFullscreen);
             settings.FrameRate = text.Get("frame-rate", settings.FrameRate);
+            settings.InterfaceSize = text.Get("interface-size", settings.InterfaceSize);
             settings.Volume = text.Get("volume", settings.Volume);
             settings.MusicVolume = text.Get("music", settings.MusicVolume);
             settings.EffectsVolume = text.Get("effects", settings.EffectsVolume);

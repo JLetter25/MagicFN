@@ -675,6 +675,37 @@ namespace Commander.Tests
             Assert.That((1 - camera.Z) * camera.Zoom, Is.EqualTo(1).Within(0.001f));
         }
 
+        [Test]
+        public void NoCreatureLiesUnderWhatIsAboutToHappen([Range(2, 4)] int players, [Values(1, 8, 25)] int creatures)
+        {
+            var test = new TestGame(players);
+            test.Main(0);
+            for (var i = 0; i < creatures; i++) test.Put(0, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1, 1));
+            var free = new TableLayout(new TableView(test.State, TableGame.You), 16);
+            var giant = test.Put(0, MockDecks.Creature("Giant", "{4}", "Giant", 5, 5), ZoneType.Hand);
+            test.GiveMana(0, "CCCC");
+            Assert.That(test.Engine.SubmitAction(new CastSpell(TableGame.You, giant.InstanceId)).Error, Is.Null);
+
+            var view = new TableView(test.State, TableGame.You);
+            var layout = new TableLayout(view, 16);
+            var spell = layout.Cards.Single(c => view.Stack.Contains(c.Card));
+            Assert.That(spell.X - spell.Width / 2, Is.GreaterThanOrEqualTo(layout.CalloutRight));
+            var row = layout.Cards.Where(c => c.Card.SeatId == 0 && c.Card.Zone == ZoneType.Battlefield).ToList();
+            Assert.That(row, Has.Count.EqualTo(creatures));
+            Assert.That(row.Max(c => c.X + c.Width / 2), Is.LessThan(layout.CalloutLeft + 0.001f));
+            Assert.That(free.Cards.Where(c => c.Card.Zone == ZoneType.Battlefield).Min(c => c.Scale), Is.GreaterThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void CommanderDamageIsNamedFirstAndShort()
+        {
+            var test = CreateMain();
+            var commander = test.Put(0, MockDecks.Creature("Krenko, Mob Boss", "{4}", "Goblin", 5, 5), isCommander: true);
+            test.Attack((commander, GameTarget.Player(1)));
+            test.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.Match(@"^Hand \d+, Library \d+, 5 damage from Krenko(,|$)"));
+        }
+
         /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>
         [Test]
         public void AWholeGameCanBePlayedAtTheTable([Range(2, 4)] int players)

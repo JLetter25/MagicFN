@@ -20,6 +20,14 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
+  Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,
+  with commander damage first.
+- **Sharper on large screens:** at 1440p, 4K and on wide screens there is more room for cards, and text grows with the screen
+  without taking all of it. The large card at the side gets larger too.
+- **The settings are sorted** into Match Rules, Your Game, Sound and Display. The interface can be smaller or larger.
+- Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
+
 ## 0.5.0 - 2026-12-25
 
 - **A richer look:** the art of the commander on every deck in the menu and as the picture of each player, and a background in

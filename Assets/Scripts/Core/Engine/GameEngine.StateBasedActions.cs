@@ -137,9 +137,12 @@ namespace Commander.Core.Engine
         private bool CanEnchant(CardInstance aura, CardInstance host) =>
             aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
 
-        /// <summary>Equipment only stays on creatures and while it is not one itself, and nothing stays on a permanent with protection from it.</summary>
+        /// <summary>
+        /// Equipment only stays on creatures and while it is not one itself, and nothing stays on a permanent with protection from it.
+        /// What is neither an Aura nor Equipment any more comes off, such as Dowsing Dagger as a land (rule 704.5p).
+        /// </summary>
         private bool IsOnIllegalHost(CardInstance card) =>
-            card.IsEquipment && card.AttachedToId is int id && State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || host.IsProtectedFrom(card));
+            card.AttachedToId is int id && (card.IsEquipment ? State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || host.IsProtectedFrom(card)) : !card.Effective.HasType("Aura"));
 
         private void RemoveStrayTokens()
         {

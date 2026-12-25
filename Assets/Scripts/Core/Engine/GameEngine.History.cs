@@ -14,6 +14,7 @@ namespace Commander.Core.Engine
         {
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
             State.History.Add(happened);
+            State.Touch(); // Some static abilities count what happened, as in "gets +1/+0 for each time it has attacked this turn".
         }
 
         private const int RememberedTurns = 8;
@@ -25,6 +26,7 @@ namespace Commander.Core.Engine
             if (State.PastTurns.Count > RememberedTurns) State.PastTurns.RemoveAt(0);
             State.SpellsLastTurn = State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId != null).GroupBy(e => e.PlayerId.Value).ToDictionary(g => g.Key, g => g.Count());
             State.History.Clear();
+            State.Touch();
             State.Moves.Clear();
             State.CombatsThisTurn = 0;
         }
@@ -88,7 +90,9 @@ namespace Commander.Core.Engine
             if (when.Player != Side.Any && (happened.PlayerId == delayed.ControllerId) != (when.Player == Side.You)) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null) return false;
             if ((when.Type == TriggerType.DealsDamage || when.Type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
-            return when.Cards == null || (happened.Card != null && when.Cards.Matches(happened.Card, new EffectContext(State, delayed.Source, delayed.ControllerId)));
+            var context = new EffectContext(State, delayed.Source, delayed.ControllerId);
+            if (when.Fits != null && !when.Fits(happened, context)) return false;
+            return when.Cards == null || (happened.Card != null && when.Cards.Matches(happened.Card, context));
         }
 
         void IGameEffects.AddDelayedTrigger(DelayedTrigger trigger) => State.DelayedTriggers.Add(trigger);

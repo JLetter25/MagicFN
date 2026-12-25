@@ -20,8 +20,12 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **965 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 7,582 are Full now (6,617 before), and of the first 3,500 it is 3,003 (2,839 before).
+- **1,028 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 7,645 are Full now (6,617 before), and of the first 3,500 it is 3,037 (2,839 before).
+- **All of the 1,050 most played cards work fully,** among them Mox Diamond, Urza's Saga, Animate Dead, The Ozolith, Isochron Scepter,
+  Opposition Agent and Moraug. The words "harness" and "splice" are explained when you point at them.
+- **Fixes:** double-faced cards that can be cast from either side can also transform, "the exiled card" is the one that was exiled as a cost,
+  X can only be what fits the cards that a cost needs, and what cards count during a turn is always up to date.
 - **New mechanics:** Rooms, preparation cards, day and night, Mounts and saddle, monstrosity, exploit, devour, ravenous, madness,
   dredge, multikicker, squad, replicate, casualty, entwine, demonstrate, emerge, disturb, aftermath, mayhem, harmonize, sunburst,
   read ahead, bargain, sneak, radiation, Curses, flipping coins and rolling dice.

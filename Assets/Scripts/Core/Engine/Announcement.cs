@@ -301,7 +301,9 @@ namespace Commander.Core.Engine
                 return $"There is no legal target for {name}.";
             }
             if (Face != null && Mana == null) return $"{name} has no mana cost, so it cannot be cast this way.";
-            return FindCostProblem() ?? (GetPhyrexianChoices(0).Any() ? null : DescribeMissingMana(name));
+            if (FindCostProblem() is string problem) return problem;
+            if (!GetPhyrexianChoices(0).Any()) return DescribeMissingMana(name);
+            return Context.IsXOpen && NeedsFittingX && !GetPossibleX().Any() ? $"No X that you can pay fits for {name}." : null;
         }
 
         private string DescribeMissingMana(string name)
@@ -400,17 +402,27 @@ namespace Commander.Core.Engine
         /// <summary>All the life that a cost comes to.</summary>
         public int GetLife(Cost cost, int x) => cost.Life + (cost.IsLifeX ? x : 0) + Math.Max(0, cost.LifeAmount?.Evaluate(Context) ?? 0);
 
+        /// <summary>True when X may decide which targets or cards fit, and not only how much there is to pay.</summary>
+        private bool NeedsFittingX => HasX && (TargetSpecs.Any(s => s.DependsOnX) || Costs.Any(cost => CostKinds.Any(kind => cost.GetCount(kind, 0) > 0)));
+
+        private bool HasEnough(Cost cost, CostKind kind, int x)
+        {
+            var count = cost.GetCount(kind, x);
+            return count == 0 || GetCostOptions(cost, kind).Take(count).Count() == count;
+        }
+
         /// <summary>The values of X that can be paid and that leave legal targets.</summary>
         public IEnumerable<int> GetPossibleX()
         {
             var all = Enumerable.Range(0, GetMaximumX() + 1);
             var specs = TargetSpecs;
-            if (!specs.Any(s => s.DependsOnX)) return all;
+            if (!NeedsFittingX) return all;
             return all.Where(n =>
             {
                 Context.AnnouncedX = n;
                 Context.IsXOpen = false;
-                var fits = Targeting.CanChooseAll(specs, Context);
+                // "Exile an artifact card with mana value X from your graveyard"
+                var fits = Targeting.CanChooseAll(specs, Context) && Costs.All(cost => CostKinds.All(kind => HasEnough(cost, kind, n)));
                 Context.AnnouncedX = 0;
                 Context.IsXOpen = true;
                 return fits;
@@ -469,6 +481,7 @@ namespace Commander.Core.Engine
             X = x,
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
             ExtraGeneric = ExtraGeneric,
+            OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (ManaType?)null,
             Purpose = IsOnlyPayment ? null : Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)
         };
 

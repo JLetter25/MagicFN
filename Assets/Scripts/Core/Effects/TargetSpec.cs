@@ -53,6 +53,13 @@ namespace Commander.Core.Effects
         /// <summary>False when it may be the same target as another one, because the text says "target" again.</summary>
         public bool IsDistinct { get; internal set; }
 
+        /// <summary>For "that each have a different mana value": none of the other targets may have the same.</summary>
+        internal bool HasOwnManaValue { get; set; }
+
+        /// <summary>Whether this target goes together with the ones that were chosen before it.</summary>
+        internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
+            (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue));
+
         public static TargetSpec AnyTarget =>
             new TargetSpec("any target", new CardFilter("any target", "Creature", "Planeswalker", "Battle")) { Players = Side.Any };
 
@@ -132,7 +139,7 @@ namespace Commander.Core.Effects
                 : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
             if (spec.AlsoSpells != null) cards = cards.Concat(spec.AlsoSpells.FindIn(ZoneType.Stack, context).Select(c => GameTarget.Card(c.InstanceId)));
             return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
-                                                    !(spec.IsDistinct && chosen != null && chosen.Contains(t)));
+                                                    (chosen == null || spec.GoesWith(t, chosen, context.State)));
         }
 
         /// <summary>True when every target that is not optional can be chosen.</summary>
@@ -164,7 +171,7 @@ namespace Commander.Core.Effects
             {
                 var error = GetError(specs[i], targets[i], context);
                 if (error != null) return error;
-                if (specs[i].IsDistinct && !targets[i].IsNone && targets.Take(i).Contains(targets[i])) return "Choose different targets.";
+                if (!targets[i].IsNone && !specs[i].GoesWith(targets[i], targets.Take(i), context.State)) return specs[i].HasOwnManaValue ? "Choose targets with different mana values." : "Choose different targets.";
             }
             return null;
         }

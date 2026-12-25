@@ -74,6 +74,8 @@ namespace Commander.Table3D
             ("Prepared", "You may cast a copy of the spell on it. After that it is no longer prepared."),
             ("Unlock", "Pay the cost of the other door in your main phase, and that half of the Room works as well."),
             ("Saddle", "Tap other creatures with that much power together, and it is saddled this turn."),
+            ("Harness", "From then on its ability after the sign ∞ works. It stays harnessed until it leaves the battlefield."),
+            ("Splice", "While you cast a spell of that kind, you can show this card from your hand and pay its splice cost. The spell then does what this card says too, and this card stays in your hand."),
             ("Monstrosity", "Works only once. It gets that many +1/+1 counters and is monstrous from then on."),
             ("Exploit", "As it enters, you may sacrifice a creature."),
             ("Devour", "As it enters, you may sacrifice creatures. It gets that many +1/+1 counters for each."),

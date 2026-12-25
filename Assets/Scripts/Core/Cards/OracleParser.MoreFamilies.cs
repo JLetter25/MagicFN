@@ -123,9 +123,18 @@ namespace Commander.Core.Cards
 
         private static readonly Regex ManaGives = new Regex(@"^(?:If (?:that|this) mana is (?:spent on|spent to cast)|When you spend this mana to cast|If any of that mana is spent on) (?:an? )?(?<spells>.+?), (?:(?<haste>it gains haste(?<eot> until end of turn)?)|(?<sure>that spell can't be countered|it can't be countered)|(?:that creature|it) enters with an additional (?<counter>[+-]1/[+-]1|[a-z]+) counter on it)\.?$", Options);
 
+        private static readonly Regex GivesForEachCast = new Regex(@"^If you spend this mana to cast your commander, it enters with a number of additional \+1/\+1 counters on it equal to the number of times it's been cast from the command zone this game\.?$", Options);
+
         /// <summary>"If that mana is spent on a Dragon creature spell, it gains haste until end of turn."</summary>
         private ManaRestriction ParseManaGift(string sentence)
         {
+            if (GivesForEachCast.IsMatch(sentence))
+            {
+                return new ManaRestriction("and it gives counters to your commander", _ => true)
+                {
+                    Gift = new ManaGift { Spells = Such("your commander", (card, c) => card.IsCommander && card.OwnerId == c.ControllerId), Counter = CounterType.PlusOnePlusOne, IsForEachCast = true }
+                };
+            }
             var match = ManaGives.Match(sentence);
             if (!match.Success) return null;
             var noun = ParseNoun(match.Groups["spells"].Value);

@@ -269,7 +269,7 @@ namespace Commander.Core.Effects
             foreach (var player in Who.Find(context))
             {
                 var searcher = IsByYou ? context.Controller : player;
-                if (context.State.FindRules(RuleType.CannotSearchLibraries, searcher).Any())
+                if (!Searching.IsPossible(context, searcher))
                 {
                     context.Game.Shuffle(player.PlayerId);
                     continue;
@@ -282,12 +282,13 @@ namespace Commander.Core.Effects
                         (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
                     var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
-                    var ask = ChoiceRequest.ForCards(searcher.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", "Find nothing");
+                    var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, searcher, player), $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", "Find nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
                     found.Add(context.State.GetCard(ask.CardId.Value));
                 }
 
+                Searching.GiveAway(context, searcher, player, found);
                 var toTop = found.Where((_, i) => _destinations[i] == ZoneType.Library).ToList();
                 var toBattlefield = found.Where((_, i) => _destinations[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
                 foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => searcher.PlayerId, IsTapped)) yield return request;

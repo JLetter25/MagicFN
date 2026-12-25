@@ -79,7 +79,7 @@ namespace Commander.Core.Cards
                 var before = _behavior.Activated.Count;
                 if (!TryLine(match.Groups["rest"].Value) || _behavior.Activated.Count != before + 1) return false;
                 var boast = _behavior.Activated[before];
-                boast.IsOncePerTurn = true;
+                boast.IsOncePerTurn = boast.IsBoast = true;
                 boast.Condition = And(new Condition("it attacked this turn", c => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == c.Source)), boast.Condition);
                 return true;
             }

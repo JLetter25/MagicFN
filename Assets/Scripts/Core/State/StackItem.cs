@@ -92,6 +92,9 @@ namespace Commander.Core.State
         /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>
         public bool CannotBeCountered { get; internal set; }
 
+        /// <summary>Whether a sorcery could have been cast at that moment.</summary>
+        internal bool WasSorceryTime { get; set; }
+
         /// <summary>What the mana that paid for it gives the permanent, such as haste.</summary>
         internal IReadOnlyList<ManaGift> ManaGifts { get; set; } = System.Array.Empty<ManaGift>();
 

@@ -247,7 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
-            if (ParseSmallClause(text) is Effect small) return small;
+            if ((ParseSmallClause(text) ?? ParseStapleClause(text)) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
@@ -1189,7 +1189,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line)) return true;
+            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

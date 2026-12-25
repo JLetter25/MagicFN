@@ -139,16 +139,25 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var you = context.Controller;
+            context.Selected.Clear();
+            if (!Searching.IsPossible(context, you))
+            {
+                context.Game.Shuffle(you.PlayerId);
+                yield break;
+            }
             context.Game.ReportSearch(you.PlayerId);
             var found = new List<int>();
             foreach (var filter in _filters)
             {
                 var options = you.Library.Where(c => !found.Contains(c.InstanceId) && filter.Matches(c, context)).ToList();
                 if (options.Count == 0) continue;
-                var ask = ChoiceRequest.ForCards(you.PlayerId, $"{context.Source.Name}: find {filter.Text}.", options, "Take {0}", "Find nothing");
+                var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, you, you), $"{context.Source.Name}: find {filter.Text}.", options, "Take {0}", "Find nothing");
                 yield return ask;
                 if (ask.CardId is int id) found.Add(id);
             }
+            var cards = found.Select(context.State.GetCard).ToList();
+            Searching.GiveAway(context, you, you, cards);
+            if (cards.Count == 0) found.Clear();
             if (_to == ZoneType.Battlefield)
             {
                 foreach (var request in context.Game.PutOntoBattlefieldTogether(found, _ => you.PlayerId, _isTapped)) yield return request;
@@ -158,7 +167,6 @@ namespace Commander.Core.Effects
                 context.Game.MoveCards(found, _to);
             }
             context.Game.Shuffle(you.PlayerId);
-            context.Selected.Clear();
             context.Selected.AddRange(found);
         }
     }

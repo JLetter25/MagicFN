@@ -42,6 +42,10 @@ namespace Commander.Core.Cards
         AttackTax,
         /// <summary>No more than <see cref="RuleChange.Number"/> creatures can attack the player each combat. With 0, matching creatures can't attack them at all.</summary>
         AttackLimit,
+        /// <summary>Matching creatures can boast twice each turn.</summary>
+        BoastsTwice,
+        /// <summary>The controller of the ability searches in place of the player, exiles what they find, and may play it.</summary>
+        TakesSearches,
         /// <summary>Matching permanents also untap during the untap steps of other players.</summary>
         UntapsInOtherTurns,
         LifeCannotChange,

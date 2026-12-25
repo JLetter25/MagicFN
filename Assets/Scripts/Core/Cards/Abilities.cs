@@ -88,6 +88,12 @@ namespace Commander.Core.Cards
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
 
+        /// <summary>For boast: some cards let it be used twice each turn.</summary>
+        internal bool IsBoast { get; set; }
+
+        /// <summary>For "Spend only mana of the chosen color to activate this ability."</summary>
+        internal bool OnlyChosenColor { get; set; }
+
         /// <summary>For exhaust: only once as long as it stays the same object.</summary>
         public bool IsExhaust { get; internal set; }
 
@@ -163,6 +169,7 @@ namespace Commander.Core.Cards
         MainPhase,
         EndOfCombat,
         EndStep,
+        CleanupStep,
         GainLife,
         LoseLife,
         DrawsCard,

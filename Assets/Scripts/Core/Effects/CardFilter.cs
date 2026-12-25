@@ -210,13 +210,17 @@ namespace Commander.Core.Effects
         internal static CardSet Sacrificed => new CardSet("the sacrificed permanent", _ => Array.Empty<CardInstance>(),
             c => c.Paid.Where(p => p.Kind == Cards.CostKind.Sacrifice).Select(p => c.State.GetCard(p.Card.CardId)).Distinct());
 
+        /// <summary>The cards that were exiled as a cost, as long as they have not moved again.</summary>
+        private static IEnumerable<CardInstance> FindPaidExiles(EffectContext c) => c.Paid.Where(p => p.Kind == Cards.CostKind.Exile || p.Kind == Cards.CostKind.ExileFromGraveyard)
+            .Where(p => c.State.TryGetCard(p.Card.CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == p.Card.ZoneChangeCount + 1).Select(p => c.State.GetCard(p.Card.CardId));
+
         /// <summary>What an earlier effect found, chose or created.</summary>
         public static CardSet Selected => new CardSet("those cards", c => c.Selected.Select(c.State.GetCard));
 
-        /// <summary>For "the exiled card": what other abilities of the same permanent have exiled.</summary>
+        /// <summary>For "the exiled card": what was exiled to pay for this ability, or else what other abilities of the same permanent have exiled.</summary>
         internal static CardSet ExiledWithSource => new CardSet("the exiled card", c => c.Item?.SourceSnapshot == null
             ? Enumerable.Empty<CardInstance>()
-            : c.State.LinkedExiles.Where(l => l.SourceId == c.Item.SourceSnapshot.CardId && l.SourceZoneChanges == c.Item.SourceSnapshot.ZoneChangeCount)
+            : c.Paid.Any(p => p.Kind == Cards.CostKind.Exile || p.Kind == Cards.CostKind.ExileFromGraveyard) ? FindPaidExiles(c) : c.State.LinkedExiles.Where(l => l.SourceId == c.Item.SourceSnapshot.CardId && l.SourceZoneChanges == c.Item.SourceSnapshot.ZoneChangeCount)
                 .Select(l => l.Find(c.State)).Where(card => card != null));
 
         public static CardSet All(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>

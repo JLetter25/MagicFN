@@ -57,14 +57,16 @@ namespace Commander.Core.Cards
                 return true;
             }
 
-            if (TryMechanicKeyword(text)) return true;
+            if (TrySplice(text) || TryMechanicKeyword(text)) return true;
 
             if (TryEnchantPlayer(text)) return true;
             var match = Regex.Match(text, "^enchant (?<what>.+)$", Options);
             if (match.Success)
             {
-                var filter = ParsePermanents(match.Groups["what"].Value);
-                if (filter != null) _behavior.Enchant = new TargetSpec("something to enchant", filter);
+                // Animate Dead enchants a card that is not on the battlefield yet.
+                var card = Regex.IsMatch(match.Groups["what"].Value, " card in a graveyard$", Options) ? ParseNoun(match.Groups["what"].Value) : null;
+                var filter = card?.IsCard == true ? card.Filter : ParsePermanents(match.Groups["what"].Value);
+                if (filter != null) _behavior.Enchant = new TargetSpec("something to enchant", filter, card == null ? ZoneType.Battlefield : ZoneType.Graveyard);
                 return filter != null;
             }
             match = Regex.Match(text, $"^equip(?: (?<cost>{Mana})|—(?<cost>.+?)\\.?)$", Options);
@@ -272,10 +274,12 @@ namespace Commander.Core.Cards
         {
             var match = Regex.Match(line, @"^You may have ~ enter(?<tapped> tapped)? as a copy of (?:any|an?) (?<cards>[^,.]+?)(?:, except (?<except>.+?))?(?:\.|(?<=""))$", Options);
             if (!match.Success || _behavior.EntersAsCopy != null) return false;
-            var filter = ParsePermanents(match.Groups["cards"].Value);
+            // "Any creature card in a graveyard" is no permanent.
+            var card = Regex.IsMatch(match.Groups["cards"].Value, @"\bcard in a graveyard\b", Options) ? ParseNoun(match.Groups["cards"].Value) : null;
+            var filter = card?.IsCard == true && card.Zone == ZoneType.Graveyard ? card.Filter : ParsePermanents(match.Groups["cards"].Value);
             var changes = match.Groups["except"].Success ? ParseCopyChanges(match.Groups["except"].Value) : null;
             if (filter == null || (match.Groups["except"].Success && changes == null)) return false;
-            _behavior.EntersAsCopy = new CopyRule(filter, changes) { IsTapped = match.Groups["tapped"].Success };
+            _behavior.EntersAsCopy = new CopyRule(filter, changes) { Zone = card == null ? ZoneType.Battlefield : ZoneType.Graveyard, IsTapped = match.Groups["tapped"].Success };
             return true;
         }
 

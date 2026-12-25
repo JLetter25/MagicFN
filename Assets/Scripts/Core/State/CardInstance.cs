@@ -187,6 +187,12 @@ namespace Commander.Core.State
 
         /// <summary>Whether it has become monstrous, which can happen only once.</summary>
         public bool IsMonstrous { get; internal set; }
+
+        /// <summary>For the Infinity Stones: whether their ability with the ∞ is active.</summary>
+        public bool IsHarnessed { get; internal set; }
+
+        /// <summary>For Animate Dead: the only creature that this Aura can enchant any more, as it is now. Null for other Auras.</summary>
+        internal (int CardId, int ZoneChanges)? EnchantsOnly { get; set; }
         internal int MonstrousX { get; set; }
 
         /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
@@ -418,6 +424,8 @@ namespace Commander.Core.State
             IsSaddled = false;
             SaddledBy.Clear();
             IsMonstrous = false;
+            IsHarnessed = false;
+            EnchantsOnly = null;
             MonstrousX = 0;
             IsManifested = false;
             FaceWhenUp = 0;

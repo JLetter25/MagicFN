@@ -44,7 +44,10 @@ namespace Commander.Core.Engine
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);
             }
+            // "Instead exile it with a void counter on it": found while whatever says so is still there.
+            var marks = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, Type: FindExileInstead(m.Card).Select(r => r.CounterType).FirstOrDefault(t => t != null))).Where(m => m.Type != null).ToList();
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            foreach (var (card, type) in marks.Where(m => m.Card.Zone == ZoneType.Exile && !m.Card.IsToken)) card.AddCounters(type, 1);
             // "Shuffle it into its owner's library instead."
             foreach (var ownerId in moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Library).Select(m => m.Card.OwnerId).Distinct()) Shuffle(State.GetPlayer(ownerId));
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
@@ -161,11 +164,14 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
             if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
-            if (FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any(r => (!card.IsToken || !r.OnlyCards) && (!r.OnlyFromBattlefield || card.Zone == ZoneType.Battlefield))) return ZoneType.Exile;
+            if (FindExileInstead(card).Any()) return ZoneType.Exile;
             var behavior = (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior;
             if (behavior.ExiledInsteadOfGraveyard || (behavior.ExiledInsteadOfDying && card.Zone == ZoneType.Battlefield && card.IsCreature)) return ZoneType.Exile;
             return behavior.ShufflesInsteadOfGraveyard ? ZoneType.Library : destination;
         }
+
+        private IEnumerable<ReplacementEffect> FindExileInstead(CardInstance card) =>
+            FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Where(r => (!card.IsToken || !r.OnlyCards) && (!r.OnlyFromBattlefield || card.Zone == ZoneType.Battlefield));
 
         /// <param name="type">What is about to happen.</param>
         /// <param name="playerId">Who it happens to.</param>
@@ -302,7 +308,7 @@ namespace Commander.Core.Engine
             var copiesOnlyThisTurn = false;
             if (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
             {
-                var originals = copy.Cards.FindIn(ZoneType.Battlefield, new EffectContext(State, card, controllerId)).ToList();
+                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card).ToList();
                 if (originals.Count > 0)
                 {
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it copies.", originals, "Copy {0}", "Copy nothing");
@@ -317,6 +323,31 @@ namespace Commander.Core.Engine
                         isTapped |= copy.IsTapped;
                         hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
                     }
+                }
+            }
+
+            if (hasOwnRules && face.Behavior.Enters?.Price is EntersPrice price)
+            {
+                var given = new List<CardInstance>();
+                var context = new EffectContext(State, card, controllerId);
+                while (given.Count < price.Count)
+                {
+                    var possible = (price.IsDiscard ? player.Hand : player.Battlefield).Where(c => c != card && !given.Contains(c) && entered?.Contains(c) != true && price.Cards.Matches(c, context) &&
+                        (price.IsDiscard || !c.HasKeyword(Keyword.CannotBeSacrificed))).ToList();
+                    if (possible.Count == 0) break;
+                    var word = price.IsDiscard ? "discard" : "sacrifice";
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: {word} {price.Cards.Text} for it to enter, or it goes to the graveyard.", possible, (price.IsDiscard ? "Discard" : "Sacrifice") + " {0}", price.IsOptional ? $"Put {face.Name} into the graveyard" : null);
+                    yield return ask;
+                    if (ask.CardId == null) break;
+                    given.Add(State.GetCard(ask.CardId.Value));
+                }
+                if (given.Count > 0 && price.IsDiscard) ((IGameEffects)this).Discard(controllerId, given.Select(c => c.InstanceId).ToList());
+                else if (given.Count > 0) SacrificeCards(given);
+                if (given.Count < price.Count)
+                {
+                    WriteLog($"{face.Name} doesn't enter the battlefield.");
+                    if (!card.IsToken) MoveCard(card, ZoneType.Graveyard);
+                    yield break;
                 }
             }
 
@@ -351,7 +382,7 @@ namespace Commander.Core.Engine
                 {
                     // Without a spell nothing is targeted, so hexproof does not matter.
                     var context = new EffectContext(State, card, controllerId);
-                    var hosts = face.Behavior.Enchant.Cards?.FindIn(ZoneType.Battlefield, context).Where(c => !c.IsProtectedFrom(card) && entered?.Contains(c) != true).ToList();
+                    var hosts = face.Behavior.Enchant.Cards?.FindIn(face.Behavior.Enchant.Zone, context).Where(c => !c.IsProtectedFrom(card) && entered?.Contains(c) != true).ToList();
                     if (hosts == null || hosts.Count == 0) yield break;
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it enchants.", hosts, "Enchant {0}");
                     yield return ask;
@@ -442,14 +473,20 @@ namespace Commander.Core.Engine
                 card.AttachedToPlayerId = enchantedId;
                 WriteLog($"{card.Name} is attached to {State.GetPlayer(enchantedId).Name}.");
             }
-            if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
+            // Animate Dead is attached to a card in a graveyard at first.
+            if (attachTo != null && face.Behavior.Enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
+            else if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters), controllerId);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
             {
                 if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1), controllerId);
             }
             if (changes?.CountersOfX != null && spell?.X > 0) ChangeCounters(card, changes.CountersOfX, CountOnEntering(card, changes.CountersOfX, spell.X), controllerId);
-            foreach (var gift in (spell?.ManaGifts ?? Array.Empty<ManaGift>()).Where(g => g.Counter != null)) ChangeCounters(card, gift.Counter, CountOnEntering(card, gift.Counter, 1), controllerId);
+            foreach (var gift in (spell?.ManaGifts ?? Array.Empty<ManaGift>()).Where(g => g.Counter != null))
+            {
+                var number = !gift.IsForEachCast ? 1 : player.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? tax / CommanderTaxStep : 0;
+                if (number > 0) ChangeCounters(card, gift.Counter, CountOnEntering(card, gift.Counter, number), controllerId);
+            }
             if (spell?.ManaGifts.Any(g => g.GivesHaste) == true)
             {
                 var ends = spell.ManaGifts.Any(g => g.GivesHaste && !g.IsOnlyThisTurn) ? Duration.Permanent : Duration.EndOfTurn;
@@ -463,6 +500,12 @@ namespace Commander.Core.Engine
                 yield return ask;
                 if (ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1), controllerId);
                 else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
+            }
+            if (face.Behavior.IsSacrificedAfterFlash && spell?.WasSorceryTime == false)
+            {
+                var changesNow = card.ZoneChangeCount;
+                var itself = new CardSet(card.Name, _ => card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == changesNow ? new[] { card } : Array.Empty<CardInstance>());
+                foreach (var request in new SetUpTrigger("At the beginning of the next cleanup step, ~'s controller sacrifices it.", new TriggerCondition(TriggerType.CleanupStep), new Sacrifice(itself)).Run(enterContext)) yield return request;
             }
             ReportMissingRules(card);
             if (entered == null) AnnounceEntering(card);
@@ -606,7 +649,7 @@ namespace Commander.Core.Engine
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
             if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature)) return;
-            if (card.IsAura && card.Face.Behavior.Enchant != null && !CanEnchant(card, to)) return;
+            if (card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             card.AttachedToId = to.InstanceId;
             card.Timestamp = State.NextId++;
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");

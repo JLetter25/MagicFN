@@ -181,7 +181,7 @@ namespace Commander.Core.Engine
         private static string Describe(Use use) => use.Option.Help + string.Concat(use.Mana.Select(m => m.Type)) + (use.Mana[0].IsSnow ? "s" : "") +
             $"{use.Mana[0].Restriction?.Text}/{use.Option.Cost?.Text}/{use.Life}/{use.Option.SacrificesSource}/{use.Card.IsCreature}";
 
-        private static bool IsUsable(ManaUnit unit, PaymentTerms terms) => unit.Restriction == null || (terms != null && unit.Restriction.Allows(terms.Purpose));
+        private static bool IsUsable(ManaUnit unit, PaymentTerms terms) => terms?.Accepts(unit) ?? unit.Restriction == null;
 
         private bool IsUsable(ManaUnit unit) => IsUsable(unit, _terms);
 

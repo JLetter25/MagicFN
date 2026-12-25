@@ -587,13 +587,35 @@ namespace Commander.Core.Engine
                 .Select(o => Announcement.ForSpell(state, player, card, faceIndex, o, tapsForMana, permission));
         }
 
+        /// <summary>
+        /// Splice: cards from the hand add their text to a spell, for a price, and stay in the hand. No more than three are
+        /// offered, because each set of them is a way of its own to cast the spell.
+        /// </summary>
+        private static IEnumerable<CastingOption> FindSplices(PlayerState player, CardInstance card, CardCharacteristics face)
+        {
+            // The parts happen one after the other, so all modes of both have to be the kind that is not chosen.
+            bool IsPlain(SpellAbility spell) => spell != null && spell.MinimumModes == spell.Modes.Count;
+            if (!IsPlain(face.Behavior.Spell)) return Enumerable.Empty<CastingOption>();
+            var usable = player.Hand.Where(c => c != card && c.Face.Behavior.Splice is (string onto, ManaCost _) && face.HasType(onto) && IsPlain(c.Face.Behavior.Spell)).Take(3).ToList();
+            return Enumerable.Range(1, (1 << usable.Count) - 1).Select(set => usable.Where((_, i) => (set & (1 << i)) != 0).ToList()).Select(added =>
+            {
+                var spells = new[] { face.Behavior.Spell }.Concat(added.Select(c => c.Face.Behavior.Spell)).ToList();
+                var modes = spells.SelectMany(s => s.Modes).ToArray();
+                return new CastingOption("Splice " + string.Join(" and ", added.Select(c => c.Name)))
+                {
+                    Extra = new Cost { Mana = added.Select(c => c.Face.Behavior.Splice.Value.Cost).Aggregate((sum, one) => sum.Plus(one)) },
+                    Ability = new SpellAbility(string.Join("\n", spells.Select(s => s.Text)), modes) { MinimumModes = modes.Length, MaximumModes = modes.Length }
+                };
+            });
+        }
+
         private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
         {
             var context = new EffectContext(state, card, player.PlayerId);
             // The back of a card can only be cast in its own way.
             var isBack = card.OnlyFace == null && card.Definition.Layout == "transform" && card.GetFace(0).Behavior.BackOption != null && face == card.GetFace(1);
             var options = isBack ? new[] { card.GetFace(0).Behavior.BackOption }
-                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions);
+                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Concat(FindSplices(player, card, face));
             return options.Where(o => (o?.IsFromGraveyard == true) == isFlashback && o?.Condition?.IsMet(context) != false)
                 .SelectMany(o => o?.Variants == null ? new[] { o } : o.Variants(context));
         }
@@ -652,7 +674,7 @@ namespace Commander.Core.Engine
             }
             if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
-            if (card.WasUsedThisTurn(GetLimitKey(ability))) return $"That can only be used once each turn.";
+            if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
 
             var announcement = Announcement.ForActivated(state, player, card, ability, action.TapsForMana);
@@ -664,6 +686,15 @@ namespace Commander.Core.Engine
 
         private static bool IsFrozen(GameState state) => state.Stack.Any(i => i.Kind == StackItemKind.Spell && (state.GetCard(i.SourceCardId).HasKeyword(Keyword.SplitSecond) ||
             state.FindRules(RuleType.SpellsHaveKeyword, state.GetPlayer(i.ControllerId)).Any(r => Keyword.Is(r.Ability.Rule.Keyword, Keyword.SplitSecond) && r.Fits(r.Ability.Rule.Cards, state.GetCard(i.SourceCardId)) && (r.Ability.Rule.IsFrom == null || (i.CastFrom is ZoneType zone && r.Ability.Rule.IsFrom(zone))))));
+
+        private static bool IsUsedUp(GameState state, CardInstance card, ActivatedAbility ability) => card.WasUsedThisTurn(GetLimitKey(ability)) &&
+            !(ability.IsBoast && !card.WasUsedThisTurn((ability, 2)) && state.FindRules(RuleType.BoastsTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card)));
+
+        /// <summary>Notes that a "once each turn" ability was used. Boasting twice needs a second note.</summary>
+        internal static void UseUp(CardInstance card, ActivatedAbility ability)
+        {
+            if (!card.UseOncePerTurn(GetLimitKey(ability)) && ability.IsBoast) card.UseOncePerTurn((ability, 2));
+        }
 
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;
 

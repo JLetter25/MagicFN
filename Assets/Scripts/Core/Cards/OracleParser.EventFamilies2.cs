@@ -16,7 +16,7 @@ namespace Commander.Core.Cards
     {
         private static readonly (Regex From, string To)[] SameEvent = new[]
         {
-            ("^the beginning of the upkeep of enchanted (creature|permanent)'s controller$", "the beginning of enchanted $1's controller's upkeep"),
+            ("^(?:the )?beginning of the upkeep of enchanted (creature|permanent)'s controller$", "the beginning of enchanted $1's controller's upkeep"),
             ("^you attack with ~$", "~ attacks"),
             ("^(.+?) and/or one or more other (.+?) you control enter$", "one or more $2 you control enter"),
             ("^your commander (.+)$", "a commander you own $1"),
@@ -141,7 +141,7 @@ namespace Commander.Core.Cards
                 }
                 return both;
             }
-            return null;
+            return ParseThreeEvents(text);
         }
 
         private List<TriggerCondition> ParseBoth(string one, string two)
@@ -165,7 +165,7 @@ namespace Commander.Core.Cards
         private static bool AddMoreQualifiers(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var match = ThirdQualifier.Match(text);
-            if (!match.Success) return false;
+            if (!match.Success) return AddCostQualifier(ref text, conditions);
             if (match.Groups["dressed"].Success) conditions.Add((card, _) => card.FindAttachments().Any());
             else if (match.Groups["aura"].Success) conditions.Add((card, c) => card.FindAttachments().Any(a => a.Type == "Aura" && a.ControllerId == c.ControllerId));
             else if (match.Groups["equal"].Success) conditions.Add((card, _) => card.Power == card.Toughness);
@@ -204,7 +204,7 @@ namespace Commander.Core.Cards
             {
                 return new Condition(text, c => !c.State.Battlefield.Any(card => card.ControllerId != c.ControllerId && filter.Matches(card, c)));
             }
-            return null;
+            return ParseStapleCondition(text);
         }
     }
 }

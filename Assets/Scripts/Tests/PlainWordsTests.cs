@@ -472,7 +472,7 @@ namespace Commander.Tests
                 var rock = game.Cast(0, Rock, "CC");
                 game.ResolveStack();
                 var flip = game.State.History.Where(e => e.Type == TriggerType.FlipsCoin).Skip(flips).Single();
-                Assert.That((flip.PlayerId, rock.Zone), Is.EqualTo((0, flip.Amount == 1 ? ZoneType.Battlefield : ZoneType.Graveyard)));
+                Assert.That((flip.PlayerId.Value, rock.Zone), Is.EqualTo((0, flip.Amount == 1 ? ZoneType.Battlefield : ZoneType.Graveyard)));
             }
         }
 

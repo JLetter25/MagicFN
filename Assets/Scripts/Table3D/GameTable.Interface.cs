@@ -291,6 +291,7 @@ namespace Commander.Table3D
             label.Glow.style.display = label.IsGlowing || pick != null ? DisplayStyle.Flex : DisplayStyle.None;
             label.Glow.EnableInClassList("glow--respond", _game.IsResponding);
             label.Glow.EnableInClassList("glow--picked", pick != null || isCombatTarget);
+            label.Glow.EnableInClassList("glow--block", pick != null && _game.Picks?.IsAttack == false);
             label.Root.EnableInClassList("table-card--commander", card.IsCommander);
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
             label.Root.EnableInClassList("table-card--small", isSmall);
@@ -311,7 +312,7 @@ namespace Commander.Table3D
             for (var i = 0; i < _layout.Cards.Count && i < _cardLabels.Count; i++)
             {
                 var place = _layout.Cards[i];
-                var bounds = GetBounds(place);
+                var bounds = GetBounds(place, _motion.Cards[i].Now);
                 var (width, height) = (bounds.width, bounds.height);
                 SetBounds(_cardLabels[i].Root, bounds);
                 if (float.IsNaN(height)) continue;
@@ -337,17 +338,19 @@ namespace Commander.Table3D
                 SetBounds(_areaLabels[i], new Rect(topLeft, bottomRight - topLeft));
             }
             PlaceArrows();
+            PlaceFlashes();
             // This one stays in view, whatever part of the table that shows.
             _callout.style.top = _tableArea.layout.height / 2 - (_layout.StackZ + LargeSeatHeight / 2) * _pixelsPerUnit;
             _callout.style.height = LargeSeatHeight * _pixelsPerUnit;
         }
 
-        /// <summary>Where the part of the card that can be seen is on the screen.</summary>
-        private Rect GetBounds(CardPlacement place)
+        /// <summary>Where the part of the card that can be seen is on the screen, also while the card is on its way.</summary>
+        private Rect GetBounds(CardPlacement place, CardPose pose)
         {
-            var left = place.X - place.Width / 2;
-            var topLeft = ToTableArea(left, place.Z + place.Depth / 2);
-            return new Rect(topLeft, ToTableArea(left + place.VisibleWidth, place.Z - place.Depth / 2) - topLeft);
+            var size = pose.Scale / place.Scale;
+            var left = pose.X - place.Width * size / 2;
+            var topLeft = ToTableArea(left, pose.Z + place.Depth * size / 2);
+            return new Rect(topLeft, ToTableArea(left + place.VisibleWidth * size, pose.Z - place.Depth * size / 2) - topLeft);
         }
 
         /// <summary>Where the player's label is.</summary>
@@ -420,7 +423,8 @@ namespace Commander.Table3D
 
         private void ShowPanel()
         {
-            _prompt.text = _game.Prompt;
+            // A name such as "Bot 2" stays on one line.
+            _prompt.text = _shownView.Seats.Aggregate(_game.Prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
             ShowButton(_mainButton, _game.MainButton);
             ShowButton(_secondButton, _game.SecondButton);
             _giveUp.style.visibility = _game.IsOver ? Visibility.Hidden : Visibility.Visible;
@@ -435,6 +439,7 @@ namespace Commander.Table3D
 
             // The names of the steps, in square brackets, are in the bar at the top.
             _log.text = string.Join("\n", _game.Log.Reverse().Where(line => !line.StartsWith("[", StringComparison.Ordinal)).Take(VisibleLogLines));
+            ShowStory();
             ShowPreview();
         }
 
@@ -502,6 +507,11 @@ namespace Commander.Table3D
         {
             _pointedLabel = label;
             _pointedCard = card;
+            // A name in the side panel shows which card on the table it means.
+            foreach (var other in _cardLabels)
+            {
+                other.Root.EnableInClassList("table-card--pointed", card?.IsFaceUp == true && other.Card?.IsFaceUp == true && other.Card.CardIds.Contains(card.CardIds[0]));
+            }
             ShowPreview();
         }
 
@@ -535,6 +545,7 @@ namespace Commander.Table3D
         {
             var isOpen = _logPanel.style.display == DisplayStyle.None;
             _logPanel.style.display = isOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            _storyList.style.display = isOpen ? DisplayStyle.None : DisplayStyle.Flex;
             _logButton.EnableInClassList("view--on", isOpen);
         }
 
@@ -579,6 +590,7 @@ namespace Commander.Table3D
             _tableArea = columns.Add(new VisualElement { name = "table-area" }, "table-area");
             _areaNames = _tableArea.Add(new VisualElement { pickingMode = PickingMode.Ignore }, "area-names");
             BuildCombat();
+            BuildBanner();
             _callout = _tableArea.Add(new VisualElement { name = "callout" }, "callout");
             _calloutPicture = _callout.Add(new Label(), "player-picture");
             var calloutText = _callout.Add(new VisualElement(), "seat-text");
@@ -597,7 +609,7 @@ namespace Commander.Table3D
             _logTitle = _logPanel.Add(new Label { name = "log-title" }, "note");
             _log = _logPanel.Add(new ScrollView(), "table-log-lines").Add(new Label { name = "log" }, "note");
             _logPanel.style.display = DisplayStyle.None;
-            side.Add(new VisualElement(), "side-space");
+            BuildStory(side);
             _status = side.Add(new Label { name = "status" }, "status");
             _prompt = side.Add(new Label { name = "prompt" }, "side-prompt");
             _choiceList = side.Add(new ScrollView { name = "choices" }, "table-choices");

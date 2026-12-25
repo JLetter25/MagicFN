@@ -146,6 +146,8 @@ namespace Commander.Table3D
         {
             AddChoices("Time to respond", ResponseTimes, () => _local.ResponseSeconds, value => ChangeLocal(() => _local.ResponseSeconds = value),
                 "How long your cards glow when you can answer a bot.");
+            AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),
+                "How cards move. The game waits until they have arrived.");
             AddSlider("Volume", 0, 100, _local.Volume, value => ChangeLocal(() => _local.Volume = value));
             AddSlider("Music", 0, 100, _local.MusicVolume, value => ChangeLocal(() => _local.MusicVolume = value));
             AddSlider("Sound effects", 0, 100, _local.EffectsVolume, value => ChangeLocal(() => _local.EffectsVolume = value));

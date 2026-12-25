@@ -41,6 +41,10 @@ Changes are first listed under Unreleased. To make a version:
   click the player first, and then every creature that should go there. The side panel lists whom you can attack, with their
   life. Blocking works the same way, and says how much damage you take without more blocks.
 - **Arrows** show who attacks and blocks whom, and what a spell aims at. A creature that cannot attack or block says why.
+- **What happened:** the side panel lists in short sentences what everybody did since your last turn. Point at a line to see its
+  card. The name of the next player is shown when a turn begins. L still shows the full log.
+- **Animations:** cards fly between hand, stack, battlefield and piles, attackers strike, damage shows as a number where it is
+  dealt, and spells shoot at what they damage. The game waits for them. The settings can make them faster or turn them off.
 - **Better bots:** they keep instants for other players' turns, counter spells, help their creatures in fights, and use
   abilities, equipment, vehicles and planeswalkers. They also attack planeswalkers.
 - **Games between bots end.** Bots used to stay at home behind full boards. Now they risk more the longer a game lasts.

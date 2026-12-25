@@ -129,7 +129,8 @@
     border-color: rgba(0, 0, 0, 0);
 }
 
-.table-card:hover {
+.table-card:hover,
+.table-card.table-card--pointed {
     border-color: rgb(255, 255, 255);
 }
 
@@ -267,6 +268,14 @@
 
 .glow--picked > .glow-inside {
     border-color: rgb(255, 96, 76);
+}
+
+.glow--block {
+    border-color: rgba(92, 184, 255, 0.45);
+}
+
+.glow--block > .glow-inside {
+    border-color: rgb(92, 184, 255);
 }
 
 /* The players. The one with the largest part of the table has the larger label. */
@@ -526,8 +535,81 @@
     margin-top: 4px;
 }
 
-.side-space {
-    flex-grow: 1;
+/* What everybody did since your last turn */
+.story {
+    flex-grow: 1000;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-bottom: 8px;
+}
+
+.story-turn,
+.story-line {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 2px 6px 2px 9px;
+    border-width: 0;
+    white-space: normal;
+    font-size: 14px;
+}
+
+.story-turn {
+    margin-top: 6px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.story-line {
+    border-left-width: 2px;
+    color: var(--text);
+}
+
+.story-line:hover {
+    background-color: var(--raised);
+}
+
+/* Whose turn begins */
+.turn-banner {
+    position: absolute;
+    left: 25%;
+    width: 50%;
+    top: 40%;
+    margin: 0;
+    padding: 14px 0;
+    border-radius: 18px;
+    background-color: rgba(12, 17, 29, 0.9);
+    font-size: 40px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    -unity-text-align: middle-center;
+    color: var(--others);
+    opacity: 0;
+}
+
+.turn-banner--yours {
+    color: var(--accent);
+}
+
+/* Damage as it is dealt, and a shot that brings it. Its middle is at its place. */
+.flash {
+    position: absolute;
+    margin: 0;
+    padding: 0 12px;
+    border-radius: 14px;
+    background-color: rgba(122, 20, 14, 0.95);
+    color: rgb(255, 255, 255);
+    font-size: 32px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    translate: -50% -50%;
+}
+
+.flash--shot {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-width: 5px;
+    border-radius: 11px;
+    border-color: rgba(255, 143, 77, 0.6);
+    background-color: rgb(255, 232, 170);
 }
 
 .table-side > .status {
@@ -548,7 +630,7 @@
 .table-choices {
     flex-grow: 0;
     flex-shrink: 0;
-    max-height: 260px;
+    max-height: 360px;
     margin-bottom: 4px;
 }
 

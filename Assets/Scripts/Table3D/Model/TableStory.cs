@@ -96,6 +96,7 @@ namespace Commander.Table3D
             {
                 case TableEventKind.CardMoved: return a.FromZone == b.FromZone && a.ToZone == b.ToZone && IsLand(a.Card) == IsLand(b.Card) && IsCreature(a.Card) == IsCreature(b.Card);
                 case TableEventKind.TokenMade: return a.Card?.Name == b.Card?.Name;
+                case TableEventKind.AbilityTriggered: return isSameTarget && a.Card?.Name == b.Card?.Name && a.Text == b.Text;
                 case TableEventKind.Attack:
                 case TableEventKind.Block:
                 case TableEventKind.Damage: return isSameTarget;
@@ -116,7 +117,10 @@ namespace Commander.Table3D
             {
                 case TableEventKind.SpellCast: return $"{Who(one.PlayerId, "cast")} {names}{at}";
                 case TableEventKind.AbilityUsed: return $"{Who(one.PlayerId, "use")} {names}{at}{Explain(one.Text)}";
-                case TableEventKind.AbilityTriggered: return $"{names}{at}{Explain(one.Text)}";
+                case TableEventKind.AbilityTriggered: 
+                    // Its text is long, and on the card that the line shows.
+                    if (one.Card == null) return null;
+                    return $"{one.Card.Name} triggers{at}{(group.Count == 1 ? "" : $" ({group.Count} times)")}";
                 case TableEventKind.Stopped: return $"{names} {one.Text}";
                 case TableEventKind.TokenMade: return $"{Who(one.PlayerId, "make")} {(group.Count == 1 ? "a" : group.Count.ToString())} {one.Card?.Name} {(group.Count == 1 ? "token" : "tokens")}";
                 case TableEventKind.Attack: return $"{Who(one.PlayerId, "attack")} {aim} with {names}";

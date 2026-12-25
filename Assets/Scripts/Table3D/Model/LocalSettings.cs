@@ -13,12 +13,16 @@ namespace Commander.Table3D
         private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
         private int _responseSeconds = 3;
         private int _frameRate = 60;
+        private int _animationSpeed = 1;
         private int _volume = 80;
         private int _musicVolume = 30;
         private int _effectsVolume = 80;
 
         /// <summary>How long you have to respond to a bot, or 0 for as long as you like.</summary>
         public int ResponseSeconds { get => _responseSeconds; set => _responseSeconds = Math.Max(0, Math.Min(60, value)); }
+
+        /// <summary>1 is normal, 2 is twice as fast, and 0 shows cards at their new places at once.</summary>
+        public int AnimationSpeed { get => _animationSpeed; set => _animationSpeed = Math.Max(0, Math.Min(2, value)); }
 
         /// <summary>In pixels. 0 leaves the size of the window as it is.</summary>
         public int Width { get; private set; }
@@ -58,6 +62,7 @@ namespace Commander.Table3D
         {
             var text = new SettingsText();
             text.Set("response-seconds", ResponseSeconds);
+            text.Set("animation-speed", AnimationSpeed);
             text.Set("width", Width);
             text.Set("height", Height);
             text.Set("fullscreen", IsFullscreen);
@@ -74,6 +79,7 @@ namespace Commander.Table3D
             var text = new SettingsText(saved);
             var settings = new LocalSettings();
             settings.ResponseSeconds = text.Get("response-seconds", settings.ResponseSeconds);
+            settings.AnimationSpeed = text.Get("animation-speed", settings.AnimationSpeed);
             settings.SetResolution(text.Get("width", 0), text.Get("height", 0));
             settings.IsFullscreen = text.Get("fullscreen", settings.IsFullscreen);
             settings.FrameRate = text.Get("frame-rate", settings.FrameRate);

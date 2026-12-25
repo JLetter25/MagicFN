@@ -64,7 +64,7 @@ namespace Commander.Table3D
         /// <summary>For combat damage.</summary>
         public bool IsCombat { get; set; }
 
-        /// <summary>True for what always happens or follows from the event before it: the card of each turn, and life lost to damage.</summary>
+        /// <summary>True for what always happens or follows from the event before it: the opening hands, the card of each turn, and life lost to damage.</summary>
         public bool IsRoutine { get; set; }
     }
 
@@ -99,7 +99,7 @@ namespace Commander.Table3D
 
         private IEnumerable<TableEvent> Translate(GameEvent gameEvent, GameState state)
         {
-            TableCard Show(int cardId) => state.TryGetCard(cardId, out var card) ? TableCard.FaceUp(state, card.OwnerId, new[] { card }) : null;
+            TableCard Show(int cardId) => state.TryGetCard(cardId, out var card) ? TableCard.FaceUp(state, card.OwnerId, new[] { card }, _viewerId) : null;
 
             TableEvent Aim(TableEvent item, IReadOnlyList<GameTarget> targets)
             {
@@ -121,7 +121,7 @@ namespace Commander.Table3D
                     yield return new TableEvent(TableEventKind.CardMoved, moved.OwnerId)
                     {
                         Card = IsKnown(moved, state) ? Show(moved.CardId) : null, FromZone = moved.From, ToZone = moved.To,
-                        IsRoutine = _isDrawStep && moved.From == ZoneType.Library && moved.To == ZoneType.Hand
+                        IsRoutine = (_isDrawStep || _turn == 0) && moved.From == ZoneType.Library && moved.To == ZoneType.Hand
                     };
                     break;
                 case TokenCreated token:

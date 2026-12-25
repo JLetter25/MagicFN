@@ -462,5 +462,129 @@ namespace Commander.Tests
             game.ResolveStack();
             Assert.That(game.Player(0).Life, Is.EqualTo(39));
         }
+
+        [Test]
+        public void ASkippedDrawStepDrawsNothing()
+        {
+            var game = new TestGame().Main(3);
+            game.Put(0, MockDecks.Card("Fast", "{B}", "Enchantment", "Skip your draw step."));
+            var hand = game.Player(0).Hand.Count;
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            Assert.That(game.Player(0).Hand.Count, Is.EqualTo(hand));
+        }
+
+        [Test]
+        public void ExtraLandTypesAlsoMakeMana()
+        {
+            var game = new TestGame().Main();
+            var forest = game.Put(0, TestGame.Forest);
+            game.Put(0, MockDecks.Card("Tomb", "{B}", "Enchantment", "Each land is a Swamp in addition to its other land types."));
+            Assert.That(game.CountActions<TapForMana>(0), Is.EqualTo(2));
+            Assert.That(forest.Effective.HasType("Swamp") && forest.Effective.HasType("Forest"));
+        }
+
+        [Test]
+        public void AnEmblemKeepsWorking()
+        {
+            var game = new TestGame().Main();
+            var walker = game.Put(0, MockDecks.Card("Leader", "{4}", "Legendary Planeswalker — Leader", "−1: You get an emblem with \"Creatures you control get +2/+2.\""));
+            walker.AddCounters(CounterType.Loyalty, 1);
+            var bear = game.Put(0, Bear);
+            var theirs = game.Put(1, Bear);
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Single());
+            game.ResolveStack();
+            Assert.That((walker.Zone, bear.Power, theirs.Power), Is.EqualTo((ZoneType.Graveyard, 4, 2)));
+        }
+
+        [Test]
+        public void DistributedCountersGoWhereThePlayerWants()
+        {
+            var game = new TestGame().Main();
+            var bears = new[] { game.Put(0, Bear), game.Put(0, Bear) };
+            game.Cast(0, MockDecks.Card("Spread", "{G}", "Sorcery", "Distribute three +1/+1 counters among one, two, or three target creatures."), "G", On(bears[0]), On(bears[1]));
+            game.ResolveStack();
+            for (var i = 0; i < 5 && game.State.PendingChoice != null; i++) game.Choose(0);
+            Assert.That(bears.Sum(b => b.GetCounters(CounterType.PlusOnePlusOne)), Is.EqualTo(3));
+            Assert.That(bears.All(b => b.GetCounters(CounterType.PlusOnePlusOne) > 0), "Every target gets at least one.");
+        }
+
+        [Test]
+        public void WhenYouDoOnlyTriggersAfterPaying()
+        {
+            foreach (var pays in new[] { true, false })
+            {
+                var game = new TestGame().Main();
+                var bear = game.Put(1, Bear);
+                game.Put(0, TestGame.Forest);
+                game.Cast(0, MockDecks.Creature("Envoy", "{G}", "Elf", 1, 1, "When this creature enters, you may pay {G}. When you do, destroy target creature an opponent controls."), "GG");
+                game.ResolveStack();
+                game.Say(game.Options.First(o => (o.StartsWith("Don't") || o == "No") != pays));
+                game.ResolveStack();
+                Assert.That(bear.Zone, Is.EqualTo(pays ? ZoneType.Graveyard : ZoneType.Battlefield));
+            }
+        }
+
+        [Test]
+        public void OneOrMoreTriggersOnceForEachPlayer()
+        {
+            var game = new TestGame().Main();
+            var bears = new[] { game.Put(0, Bear), game.Put(0, Bear), game.Put(0, Bear) };
+            game.Put(0, MockDecks.Card("Toll", "{G}", "Enchantment", "Whenever one or more creatures you control deal combat damage to a player, you gain 1 life."));
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            game.Attack((bears[0], GameTarget.Player(1)), (bears[1], GameTarget.Player(1)), (bears[2], GameTarget.Player(2)));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Assert.That(game.Player(0).Life, Is.EqualTo(42));
+        }
+
+        [Test]
+        public void ExaltedOnlyCountsALoneAttacker()
+        {
+            foreach (var count in new[] { 1, 2 })
+            {
+                var game = new TestGame().Main();
+                var bears = new[] { game.Put(0, Bear), game.Put(0, Bear) };
+                game.Put(0, MockDecks.Card("Banner", "{G}", "Artifact", "Exalted"));
+                game.AdvanceTo(TurnStep.DeclareAttackers);
+                game.Attack(bears.Take(count).Select(b => (b, GameTarget.Player(1))).ToArray());
+                game.AdvanceTo(TurnStep.PostcombatMain);
+                Assert.That(game.Player(1).Life, Is.EqualTo(count == 1 ? 37 : 36));
+            }
+        }
+
+        [Test]
+        public void NobodyGainsLifeWhenTheyCannot()
+        {
+            var game = new TestGame().Main();
+            game.Put(1, MockDecks.Card("Curse", "{B}", "Enchantment", "Your opponents can't gain life."));
+            game.Resolve(0, MockDecks.Card("Salve", "{W}", "Sorcery", "You gain 3 life."), "W");
+            Assert.That(game.Player(0).Life, Is.EqualTo(40));
+        }
+
+        [Test]
+        public void PreventedCombatDamageNeverHappens()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            game.Attack((bear, GameTarget.Player(1)));
+            game.Resolve(0, MockDecks.Card("Fog", "{G}", "Instant", "Prevent all combat damage that would be dealt this turn."), "G");
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Assert.That(game.Player(1).Life, Is.EqualTo(40));
+        }
+
+        [Test]
+        public void ALeylineStartsOnTheBattlefield()
+        {
+            var leyline = MockDecks.Card("Leyline", "{2}{G}{G}", "Enchantment", "If this card is in your opening hand, you may begin the game with it on the battlefield.");
+            var seats = Enumerable.Range(0, 2).Select(i => new PlayerSeat($"Player {i}", new CardDefinition[0], Enumerable.Repeat(i == 0 ? leyline : TestGame.Forest, 60).ToList())).ToList();
+            var engine = new GameEngine(5, seats, new GameOptions { StartingPlayerId = 0 });
+            engine.Start();
+            void Choose(int option) => Assert.That(engine.SubmitAction(new ResolveChoice(engine.State.DecisionPlayerId, engine.State.PendingChoice.Id, option)).IsAccepted);
+            // Both keep their hands. Then the first card begins on the battlefield, and the other six do not.
+            for (var i = 0; i < 3; i++) Choose(0);
+            for (var i = 0; i < 6; i++) Choose(1);
+            var player = engine.State.GetPlayer(0);
+            Assert.That((player.Battlefield.Count, player.Hand.Count, engine.State.TurnNumber), Is.EqualTo((1, 6, 1)));
+        }
     }
 }

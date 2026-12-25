@@ -29,6 +29,7 @@ These situations can come up with cards that count as Full, and the engine then 
 - **Scry and surveil** (701.22, 701.25): cards keep their order. You cannot rearrange them.
 - **Searches by several players** (701.23i) happen one after another.
 - **A defeated Siege** (310.12b) returns with its other side up. It is not cast, so nothing sees a spell.
+- **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
 - **Very large boards** end the game as a draw, at 2,000 permanents or 2,000 triggers in one turn. This is the loop guard,
   and not a rule. Token decks with cards such as Krenko, Mob Boss can get there.
 
@@ -40,10 +41,10 @@ These situations can come up with cards that count as Full, and the engine then 
 | 101.4 | Several players choose in turn order, then act together | Tested, except for searches | `RulesInteractionTests.EverybodyChoosesBeforeAnybodyDiscards`, `RulesSpellTests.SacrificesOfAllPlayersHappenTogether` |
 | 103.4c, 103.5 | 40 life, seven cards | Tested | `RulesPlayerTests.EverybodyStartsWithFortyLifeAndSevenCards` |
 | 103.5, 103.5c | London mulligan. The first one is free with three or more players | Tested | `RulesPlayerTests.TheFirstMulliganIsOnlyFreeWithMoreThanTwoPlayers`, `FullGameTests.TheFirstMulliganIsFreeAndLaterOnesCostACardEach`, `FullGameTests.MulligansEndWhenNoCardsWouldBeLeft` |
-| 103.6 | Actions from the opening hand (Leylines) | Missing | |
+| 103.6 | Actions from the opening hand (Leylines) | Tested | `RealEffectTests.ALeylineStartsOnTheBattlefield` |
 | 103.8 | The first draw is only skipped with two players | Tested | `TurnAndPriorityTests.OnlyTwoPlayerGamesSkipTheFirstDraw` |
 | 104.2a | The last player in the game wins at once | Tested | `TurnAndPriorityTests.TheLastPlayerStandingWins`, `RulesPlayerTests.TheLastPlayerWinsAtOnceEvenWithSpellsOnTheStack` |
-| 104.2b, 104.3e | "You win the game", "You lose the game" | Missing | |
+| 104.2b, 104.3e | "You win the game", "You lose the game" | Tested | `RealEffectTests.ThassasOracleNeedsEnoughDevotion`, `RealEffectTests.ApproachOfTheSecondSunWinsTheSecondTime`, `DelayedTriggerTests.PactOfNegationIsPaidInTheNextUpkeepOrTheGameIsLost` |
 | 104.3a | Conceding at any time | Tested | `TurnAndPriorityTests.ConcedingSkipsThePlayerInPriorityAndTurnOrder`, `TurnAndPriorityTests.WhenTheLastPlayerToPassConcedesTheStepStillEnds` |
 | 104.4a | Players who lose together draw | Tested | `StateBasedActionTests.PlayersWhoLoseTogetherDrawTheGame` |
 | 104.4b | An endless loop that nobody can stop is a draw | Tested, by the loop guard | `LoopGuardTests.ATriggerThatSetsItselfOffForeverEndsTheGame` |
@@ -53,14 +54,14 @@ These situations can come up with cards that count as Full, and the engine then 
 | 107.4 | Hybrid, Phyrexian and snow mana | Tested | `CostTests.PhyrexianManaCostsAColorOrTwoLife`, `CostTests.PhyrexianManaNeedsEnoughLife`, `CostTests.SnowManaComesFromSnowPermanents` |
 | 107.14 | Energy | Missing | |
 | 111 | Tokens | Tested | `PermanentTests.TokensHaveAllCharacteristics`, `PermanentTests.AnExiledTokenDoesNotComeBack`, `RulesInteractionTests.ATokenThatLeavesIsNoticedAndThenCeasesToExist` |
-| 114 | Emblems | Missing | |
+| 114 | Emblems | Tested | `RealEffectTests.AnEmblemKeepsWorking` |
 | 115 | Targets | Tested | `TriggerTests.OnlyWhatTheTextAllowsCanBeTargeted`, `RulesSpellTests.TwoTargetsHaveToBeDifferent` |
-| 115.7 | Changing targets | Missing | |
+| 115.7 | Changing targets | Tested | `SpellCopyTests.DeflectingSwatChangesTheTarget`, `RealEffectTests.SpellskiteTakesTheSpell` |
 | 116 | Special actions | Partly: playing a land works. Turning cards face up, suspending and foretelling do not exist | `RulesSpellTests.PlayingALandDoesNotUseTheStack` |
 | 117 | Priority | Tested | `TurnAndPriorityTests.PriorityGoesAroundFromTheActivePlayerAndThenTheStepEnds`, `TurnAndPriorityTests.ActingMeansThatEveryoneHasToPassAgain`, `TurnAndPriorityTests.OnlyTheHolderOfPriorityCanAct`, `RulesSpellTests.TheActivePlayerGetsPriorityAfterEachResolution` |
 | 118 | Costs | Tested | `RulesSpellTests.CostsArePaidBeforeAnyoneCanRespond`, `RulesInteractionTests.OnePermanentCannotPayTwoCosts`, `CostTests.ReductionsOnlyLowerTheGenericPart` |
 | 119.4 | Paying life | Tested | `RulesSpellTests.LifeCanBePaidDownToZeroAndThenYouLose`, `RulesSpellTests.YouCannotPayMoreLifeThanYouHave` |
-| 119.7, 119.8 | "Can't gain life", "can't lose life" | Missing | |
+| 119.7, 119.8 | "Can't gain life", "can't lose life" | Tested | `RealEffectTests.NobodyGainsLifeWhenTheyCannot`, `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn` |
 | 119.9 | Each source that gives life triggers by itself | Tested | `RulesCombatTests.SeveralSourcesWithLifelinkGainLifeSeparately` |
 | 120.3 | What damage does to players, creatures, planeswalkers and battles | Tested | `CombatTests.DamageToAPlaneswalkerRemovesLoyalty`, `RulesCombatTests.InfectOnlyMattersForPlayersAndCreatures`, `PermanentTests.ABattleCanBeAttackedAndDefeated` |
 | 120.4 | Damage dealt at once by one source is one event | Tested | `RulesCombatTests.DamageThatOneSourceDealsAtOnceIsOneEvent`, `RulesCombatTests.ADamageTriggerForPlayersCountsEachPlayer` |
@@ -81,18 +82,18 @@ These situations can come up with cards that count as Full, and the engine then 
 | 202.3 | Mana value, also of split and double-faced cards | Tested | `RulesInteractionTests.ManaValueLooksAtBothHalvesAndAtTheFront` |
 | 205.4e | Legendary instants and sorceries need a legendary creature or planeswalker | Tested | `RulesSpellTests.ALegendarySorceryNeedsALegendaryCreatureOrPlaneswalker` |
 | 301.5, 702.6 | Equipment | Tested | `PermanentTests.EquipmentStaysWhenItsCreatureLeaves`, `RulesSpellTests.EquipOnlyWorksOnYourOwnCreaturesAtSorcerySpeed`, `RulesObjectTests.AnEquipmentThatBecomesACreatureComesOff` |
-| 301.7 | Vehicles and crew | Missing | |
+| 301.7 | Vehicles and crew | Tested | `RealKeywordTests.ACrewedVehicleIsACreatureUntilTheEndOfTheTurn` |
 | 302.6 | Summoning sickness | Tested | `RulesSpellTests.SummoningSicknessStopsTapAbilitiesButNotOthers`, `CombatTests.OnlySuitableCreaturesCanAttack` |
 | 303.4 | Auras | Tested, on permanents | `PermanentTests.AnAuraEntersAttachedToItsTarget`, `PermanentTests.AnAuraWithoutItsTargetNeverEnters`, `RulesInteractionTests.AnAuraNoticesTheDeathOfItsCreature` |
 | 303.4 | Auras on players (Curses) | Missing | |
 | 305.2 | One land each turn, and more with effects | Tested | `TurnAndPriorityTests.OneLandPerTurnAndOnlyInYourOwnMainPhase`, `RulesSpellTests.AnExtraLandDropAddsToTheNormalOne` |
 | 305.6 | Basic land types make mana | Tested | `RulesInteractionTests.ALandWithAnotherBasicTypeAlsoMakesThatMana` |
-| 305.7 | Lands that become another basic land type (Blood Moon) | Missing | |
+| 305.7 | Lands that become another basic land type (Blood Moon) | Partly: lands can gain a basic land type, but not lose their own types and abilities for it | `RealEffectTests.ExtraLandTypesAlsoMakeMana` |
 | 306, 606 | Planeswalkers and loyalty abilities | Tested | `TriggerTests.PlaneswalkersActOncePerTurnAtSorcerySpeed` |
 | 309 | Dungeons | Missing | |
 | 310 | Battles | Partly: see "Known differences" | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
 | 400.7 | A card that changes zones is a new object | Tested | `RulesInteractionTests.ATargetThatLeftAndCameBackIsNotTheSameObject`, `TriggerTests.ACreatureThatLeftAndCameBackIsANewTarget`, `RulesCombatTests.APlaneswalkerThatLeftAndCameBackIsNotAttackedAnyMore` |
-| 406.3 | Cards that are exiled face down | Missing | |
+| 406.3 | Cards that are exiled face down | Tested | `RealZoneTests.NecropotenceHidesTheCardAndGivesItBackLater`, `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
 | 407 | Ante | Left out | |
 
 ## 5. Turns and combat
@@ -101,16 +102,16 @@ These situations can come up with cards that count as Full, and the engine then 
 | --- | --- | --- | --- |
 | 500 | The order of steps and turns | Tested | `TurnAndPriorityTests.StepsFollowEachOtherAndTheTurnPassesToTheNextPlayer` |
 | 500.7 | Extra turns | Tested | `TriggerTests.ExtraTurnsAreTakenLastInFirstOut`, `RulesInteractionTests.AfterAnExtraTurnTheNormalOrderGoesOn` |
-| 500.8 | Extra phases, such as a second combat | Missing | |
+| 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat` |
 | 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
-| 506.3, 508.4 | Creatures that enter attacking or blocking | Missing | |
+| 506.3, 508.4 | Creatures that enter attacking or blocking | Partly: attacking works, blocking does not | `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents`, `RealZoneTests.VoiceOfVictorySacrificesItsWarriors` |
 | 506.4 | What removes a permanent from combat | Tested | `RulesCombatTests.ACreatureThatStopsBeingOneLeavesCombat`, `RulesCombatTests.AnAttackerThatChangesControllerLeavesCombat`, `RulesCombatTests.APlaneswalkerThatChangesControllerIsNotAttackedAnyMore`, `RulesCombatTests.TheControllerOfALostPlaneswalkerStillBlocks` |
 | 506.4b | Tapping a blocker does not stop it | Tested | `RulesCombatTests.TappingABlockerDoesNotStopItsBlockOrItsDamage` |
-| 506.5, 506.6 | Attacking or blocking alone | Missing | |
+| 506.5, 506.6 | Attacking or blocking alone | Partly: attacking alone works, blocking alone does not | `RealEffectTests.ExaltedOnlyCountsALoneAttacker` |
 | 508.1c, 508.1d | Creatures that cannot attack or have to | Tested | `CombatKeywordTests.SomeCreaturesHaveToAttack` |
-| 508.1h, 509.1d | Costs to attack or block (Propaganda) | Missing | |
+| 508.1h, 509.1d | Costs to attack or block (Propaganda) | Tested | `RealCostTests.PropagandaTaxesEveryAttacker` |
 | 508.1m, 508.3a | Attack triggers | Tested | `RulesInteractionTests.AttackingTriggersOnceForEachCreatureAndOnceForThePlayer` |
 | 508.8 | No blocks and no damage without attackers | Tested | `TurnAndPriorityTests.WithoutAttackersThereAreNoBlocksAndNoDamage` |
 | 509.1 | Blocks, declared by each attacked player in turn order | Tested | `CombatTests.EachAttackedPlayerDeclaresTheirOwnBlocksInTurnOrder` |
@@ -132,21 +133,21 @@ These situations can come up with cards that count as Full, and the engine then 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
 | 601 | Casting spells | Tested | `StackAndManaTests.CastingSpendsTheManaAndNeedsEnoughOfIt`, `StackAndManaTests.SorceriesNeedYourMainPhaseAndAnEmptyStack`, `CostTests.CancellingASpellChangesNothing` |
-| 601.2d | Dividing damage or counters among targets | Missing | |
+| 601.2d | Dividing damage or counters among targets | Partly: counters can be divided, damage cannot | `RealEffectTests.DistributedCountersGoWhereThePlayerWants` |
 | 602 | Activating abilities | Tested | `TriggerTests.ActivatedAbilitiesPayTheirCosts`, `RulesSpellTests.AnAbilityStaysOnTheStackWhenItsSourceIsDestroyed`, `TriggerTests.AnAbilityResolvesAlthoughItsSourceIsGone` |
 | 603.2 | Abilities trigger once for each event | Tested | `TriggerTests.AbilitiesTriggerExactlyOnce` |
-| 603.2c | "One or more" | Missing | |
+| 603.2c | "One or more" | Tested | `RealEffectTests.OneOrMoreTriggersOnceForEachPlayer` |
 | 603.3a | Who controls a triggered ability | Tested | `RulesSpellTests.ATriggeredAbilityBelongsToWhoeverControlledItsSource` |
 | 603.3b | Triggers go on the stack in turn order, and each player orders their own | Tested | `TriggerTests.SimultaneousTriggersGoOnTheStackInTurnOrder`, `TriggerTests.PlayersOrderTheirOwnTriggers`, `RulesInteractionTests.AbilitiesThatTriggerWhileOthersGoOnTheStackGoOnTop` |
 | 603.3d | A trigger without a legal target is removed | Tested | `RulesSpellTests.ATriggerWithoutALegalTargetIsRemoved` |
 | 603.4 | "If" right after the trigger is checked twice | Tested | `TriggerTests.AConditionIsCheckedTwice` |
 | 603.6a | Permanents that enter together see each other | Tested | `RulesSpellTests.PermanentsThatEnterTogetherAllSeeEachOther`, `RulesSpellTests.APermanentSeesItselfAndOthersEnter` |
-| 603.7 | Delayed triggers ("at the beginning of the next end step") | Missing | |
+| 603.7 | Delayed triggers ("at the beginning of the next end step") | Tested | `DelayedTriggerTests.FlickerwispReturnsTheCardAtTheNextEndStep`, `DelayedTriggerTests.PactOfNegationIsPaidInTheNextUpkeepOrTheGameIsLost`, `DelayedTriggerTests.ArcaneDenialDrawsInTheNextUpkeepOfAnyone` |
 | 603.8 | State triggers | Missing | |
 | 603.10a | Creatures that die together see each other die | Tested | `TriggerTests.CreaturesThatDieTogetherSeeEachOther` |
-| 603.12 | "When you do" | Missing | |
+| 603.12 | "When you do" | Tested | `RealEffectTests.WhenYouDoOnlyTriggersAfterPaying` |
 | 605 | Mana abilities do not use the stack | Tested | `RulesSpellTests.ManaAbilitiesDoNotUseTheStack` |
-| 605.4 | Triggered mana abilities ("whenever you tap a land for mana") | Missing | |
+| 605.4 | Triggered mana abilities ("whenever you tap a land for mana") | Tested | `RealEffectTests.MirarisWakeAddsManaOfTheSameType`, `RealEffectTests.WildGrowthCountsWhenPayingAutomatically`, `RealZoneTests.CagedSunOnlyAddsManaOfItsColor` |
 | 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse` |
 | 608.2b | Illegal targets | Tested | `RulesSpellTests.NoPartOfASpellWithoutLegalTargetsHappens`, `TriggerTests.ASpellStillAffectsItsOtherLegalTargets`, `RulesSpellTests.ATargetThatGainsHexproofIsIllegalWhenTheSpellResolves` |
 | 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController` |
@@ -162,9 +163,9 @@ These situations can come up with cards that count as Full, and the engine then 
 | 613.8 | Dependency | Partly: see "Known differences" | `RulesInteractionTests.ALordThatLosesItsAbilitiesGivesNothingAnyMore`, `RulesInteractionTests.OfTwoCreaturesThatTakeAwayEachOthersAbilitiesTheOlderOneWins` |
 | 614 | Replacement effects | Partly: cards drawn, life gained, tokens, counters, entering tapped, exile instead of a graveyard, and extra triggers | `PermanentTests.ReplacementEffectsChangeWhatHappens`, `RulesObjectTests.ACardThatIsExiledInsteadDoesNotDie` |
 | 614.9 | Damage that is changed or dealt to something else | Missing | |
-| 614.10 | Skipping a turn, phase or step | Missing | |
+| 614.10 | Skipping a turn, phase or step | Partly: only draw steps | `RealEffectTests.ASkippedDrawStepDrawsNothing` |
 | 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes` |
-| 615 | Preventing damage | Partly: only protection and shield counters do it | `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
+| 615 | Preventing damage | Partly: protection, shield counters, and "prevent all combat damage" | `RealEffectTests.PreventedCombatDamageNeverHappens`, `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
 | 616.1 | Several replacement effects | Partly: see "Known differences" | `RulesObjectTests.TheAffectedPlayerGetsTheBetterOrderOfReplacements`, `RulesObjectTests.TwoDoublingsMultiply` |
 
 ## 7. Keywords, state-based actions and special cards
@@ -176,19 +177,19 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.6 | Countering | Tested | `StapleCardTests.CounterspellStopsASpell` |
 | 701.8 | Destroying | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible` |
 | 701.14 | Fighting | Tested | `RulesInteractionTests.FightingDealsDamageBothWaysButIsNoCombatDamage`, `RulesInteractionTests.NobodyFightsWhenOneOfTheTwoIsGone` |
-| 701.15 | Goad | Missing | |
-| 701.19 | Regenerating | Missing | |
+| 701.15 | Goad | Tested | `RealKeywordTests.DisruptDecorumGoads`, `DelayedTriggerTests.KardurAlsoForcesCreaturesThatComeLater` |
+| 701.19 | Regenerating | Tested | `RealKeywordTests.RegenerationSavesACreatureOnce` |
 | 701.21 | Sacrificing | Tested | `RulesObjectTests.SacrificingIgnoresIndestructible` |
 | 701.22, 701.25 | Scry and surveil | Partly: see "Known differences" | `StapleCardTests.TemplesEnterTappedAndScry` |
 | 701.23, 701.24 | Searching and shuffling | Tested, for one player | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing` |
 | 701.27 | Transforming | Tested | `PermanentTests.DoubleFacedCardsTransform`, `RulesInteractionTests.AnAbilityDoesNotTurnItsPermanentBackOver` |
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |
-| 701 | All other keyword actions, except investigate and mill, which work | Missing | |
+| 701 | All other keyword actions, such as exploring, manifesting, monstrosity, venturing and the Ring | Partly: investigate, mill, amass, adapt and connive work | |
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
 | 702.9, 702.13, 702.14, 702.17, 702.28, 702.31, 702.36, 702.118 | Flying, intimidate, landwalk, reach, shadow, horsemanship, fear, skulk | Tested | `RulesCombatTests.EvasionDecidesWhoCanBlock` |
 | 702.11, 702.18 | Hexproof and shroud on permanents | Tested | `CombatKeywordTests.HexproofAndShroudLimitWhoCanTarget` |
-| 702.11, 702.16, 702.18 | Hexproof, protection and shroud on players | Missing | |
+| 702.11, 702.16, 702.18 | Hexproof, protection and shroud on players | Tested | `RealEffectTests.TheMeritOfTheOneRingIsProtection` |
 | 702.12 | Indestructible | Tested | `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesCombatTests.DamageStaysWhenIndestructibleEnds` |
 | 702.15 | Lifelink | Tested | `CombatKeywordTests.LifelinkSavesAPlayerWhoWouldDieFromTheSameCombat`, `RulesCombatTests.SeveralInstancesOfLifelinkCountOnce` |
 | 702.16 | Protection of permanents | Tested | `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets`, `PermanentTests.ProtectionMakesAnAuraFallOff` |
@@ -201,7 +202,15 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.80, 702.90, 702.164 | Wither, infect, toxic | Tested | `CombatKeywordTests.InfectGivesPoisonToPlayersAndCountersToCreatures`, `RulesCombatTests.ToxicAddsPoisonToTheNormalDamage` |
 | 702.111 | Menace | Tested | `CombatTests.FlyingAndMenaceRestrictBlocks` |
 | 702.41, 702.86, 702.101, 702.108, 702.135 | Affinity for artifacts, annihilator, extort, prowess, afterlife | Tested | `RulesInteractionTests.AffinityCountsYourArtifacts`, `RulesInteractionTests.AnnihilatorMakesTheAttackedPlayerSacrifice`, `RulesInteractionTests.ExtortTakesOneLifeFromEachOpponent`, `RulesInteractionTests.ProwessTriggersForNoncreatureSpellsOnly`, `RulesInteractionTests.AfterlifeLeavesFlyingSpirits` |
-| 702 | All other keywords, such as phasing, cascade, convoke, delve and morph | Missing | |
+| 702.51, 702.66, 702.126 | Convoke, delve and improvise | Tested | `RealCostTests.ConvokeTapsCreaturesForTheirColorOrGenericMana`, `RealCostTests.DelvePaysGenericManaWithTheGraveyard`, `RealKeywordTests.ImproviseTapsArtifacts` |
+| 702.40, 702.85 | Storm and cascade | Tested | `SpellCopyTests.StormCountsTheSpellsBeforeIt`, `SpellCopyTests.CascadeCastsACheaperCardAndBottomsTheRest` |
+| 702.26 | Phasing out | Tested | `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn`, `RealEffectTests.PhasingOutDoesNotTriggerAnything` |
+| 702.24, 702.30, 702.88 | Cumulative upkeep, echo and rebound | Tested | `RealKeywordTests.CumulativeUpkeepGrows`, `RealKeywordTests.EchoIsPaidOnce`, `RealKeywordTests.ReboundCastsTheSpellAgainInTheNextUpkeep` |
+| 702.53, 702.83, 702.116 | Transmute, exalted and myriad | Tested | `RealKeywordTests.TransmuteFindsTheSameManaValue`, `RealEffectTests.ExaltedOnlyCountsALoneAttacker`, `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents` |
+| 702.75 | Hideaway | Tested | `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
+| 702.81, 702.133, 702.138 | Retrace, jump-start and escape | Tested | `RealZoneTests.EveryWayToCastFromTheGraveyardIsOffered` |
+| 702.89 | Umbra armor | Tested | `RealZoneTests.UmbraArmorSavesTheCreatureFromDamageAndDestruction` |
+| 702 | All other keywords, such as morph, multikicker, bestow, ninjutsu, madness, suspend and foretell | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying and persist | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
@@ -212,11 +221,12 @@ These situations can come up with cards that count as Full, and the engine then 
 | 704.5q | +1/+1 and -1/-1 counters cancel | Tested | `PermanentTests.OppositeCountersCancelInPairs` |
 | 704.5r, 704.5t, 704.5u, 704.5z | Counter limits, dungeons, sectors, Roles | Missing | |
 | 705, 706 | Flipping coins and rolling dice | Missing | |
-| 707 | Copies of permanents | Tested, when they enter or are tokens | `CopyTests.CloneBecomesTheCreatureWithItsAbilities`, `CopyTests.ACopyOfACopyKeepsTheExceptions`, `CopyTests.ATokenCanBeACopy` |
-| 707.4, 707.10 | Becoming a copy later, and copies of spells and abilities | Missing | |
+| 707 | Copies of permanents, when they enter or are tokens | Tested | `CopyTests.CloneBecomesTheCreatureWithItsAbilities`, `CopyTests.ACopyOfACopyKeepsTheExceptions`, `CopyTests.ATokenCanBeACopy` |
+| 707.4, 707.10 | Becoming a copy later, and copies of spells and abilities | Tested | `RealEffectTests.ThespiansStageStaysACopyAndMirageMirrorDoesNot`, `SpellCopyTests.ReverberateCopiesWithANewTarget`, `SpellCopyTests.StrionicResonatorCopiesATrigger` |
 | 708 | Face-down spells and permanents | Missing | |
 | 709 | Split cards and fuse | Tested | `PermanentTests.SplitCardsWithFuseCanDoBoth` |
-| 710, 711, 713, 717 to 720, 722, 723 | Flip, leveler, meld, Class, Attraction, prototype, Case, Station and preparation cards | Missing | |
+| 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
+| 710, 711, 713, 718 to 720, 722, 723 | Flip, leveler, meld, Attraction, prototype, Case, Station and preparation cards | Missing | |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform` |
 | 715 | Sagas | Tested | `PermanentTests.ASagaTellsItsChaptersAndEnds`, `RulesObjectTests.ASagaWithoutItsChaptersIsNotSacrificed` |
 | 716 | Adventures | Tested | `PermanentTests.AnAdventurerGoesOnAnAdventureFirst` |

@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Many more cards.** Of the 1,050 most played Commander cards, 971 are Full now, up from 629.
+- **New mechanics:** effects at the beginning of a later step, copies of spells and abilities, new targets, permanents that
+  become copies, convoke, delve, improvise, storm, cascade, vehicles, hideaway, face-down exile, regeneration, phasing out,
+  goad, emblems, extra combat phases, Classes, attack costs, and choosing a color as a card enters.
+- **From the graveyard:** escape, retrace, jump-start, unearth, embalm, and abilities that work there.
+- **Extra mana** from lands, such as with Mirari's Wake and Wild Growth, also counts when lands are tapped automatically.
+- **Table:** a card that is exiled face down stays hidden, and a seat shows how many of its permanents are phased out.
+- **Tests** with the official text of 354 cards.
+
 ## 0.2.0 - 2026-12-24
 
 The first version with a game against bots.

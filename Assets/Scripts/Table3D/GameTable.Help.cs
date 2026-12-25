@@ -1,5 +1,6 @@
 using System.Linq;
 using Commander.Client;
+using Commander.Core.State;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -16,6 +17,9 @@ namespace Commander.Table3D
         private const float WordHelpDelay = 0.4f;
         private const int MostWords = 4;
         private const float WordHelpMargin = 10;
+
+        /// <summary>The same as in HelpPanel.uss.</summary>
+        private const float WordHelpWidth = 300;
 
         /// <summary>A button that has just become another one ignores clicks for so long, so that a double click does not do two things.</summary>
         private const float ButtonGuard = 0.35f;
@@ -100,6 +104,13 @@ namespace Commander.Table3D
             if (_game.IsResponding) Do(_game.Hold);
         }
 
+        /// <summary>A button that is clicked takes the keys with it when it disappears, and so does a window that closes.</summary>
+        private void KeepKeysWorking()
+        {
+            if (Mouse.current?.leftButton.isPressed == true || _columns.focusController?.focusedElement == _columns) return;
+            _columns.Focus();
+        }
+
         private void PressMainButtonWithSpace()
         {
             if (Keyboard.current?.spaceKey.wasPressedThisFrame == true) PressMainButton();
@@ -129,6 +140,19 @@ namespace Commander.Table3D
             _wordHelp.style.display = text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             if (text.Length == 0) return;
             _wordHelp.BringToFront();
+            if (_pointedLabel != null && (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.SeatId == TableGame.You)))
+            {
+                // Right above your own cards, where you are looking.
+                var table = _tableArea.worldBound;
+                var place = _pointedLabel.Root.worldBound;
+                _wordHelp.style.left = Mathf.Clamp(place.center.x - table.x - WordHelpWidth / 2, WordHelpMargin, Mathf.Max(WordHelpMargin, table.width - WordHelpWidth - WordHelpMargin));
+                _wordHelp.style.right = StyleKeyword.Auto;
+                _wordHelp.style.top = StyleKeyword.Auto;
+                _wordHelp.style.bottom = table.yMax - place.y + WordHelpMargin;
+                return;
+            }
+            _wordHelp.style.top = WordHelpMargin;
+            _wordHelp.style.bottom = StyleKeyword.Auto;
             // Next to the large card, or on the other side when that would cover the card itself.
             var isRight = _pointedLabel == null || _pointedLabel.Root.worldBound.center.x < _tableArea.worldBound.center.x;
             _wordHelp.style.right = isRight ? WordHelpMargin : StyleKeyword.Auto;

@@ -103,6 +103,7 @@ namespace Commander.Table3D
             var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
             TickOnline(seconds);
             if (_game == null || !_isAtTable || IsWindowOpen) return;
+            KeepKeysWorking();
             PressMainButtonWithSpace();
             // Nothing new happens before you have seen the last thing. Online it can happen, but it is shown after that.
             if (!IsOnlineGame && _game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;

@@ -382,6 +382,9 @@ namespace Commander.Core.Cards
         /// <summary>For counters: "if you would put", and not "if an effect would put". Who gets them does not matter then.</summary>
         internal bool IsAboutWhoPuts { get; set; }
 
+        /// <summary>For "if you would get one or more counters", which is not about permanents.</summary>
+        internal bool OnlyPlayers { get; set; }
+
         /// <summary>For "a permanent or player": also for poison counters.</summary>
         internal bool IncludesPlayers { get; set; }
 
@@ -405,6 +408,9 @@ namespace Commander.Core.Cards
         /// <summary>For "has base power and toughness X/Y".</summary>
         public Amount SetPower { get; internal set; }
         public Amount SetToughness { get; internal set; }
+
+        /// <summary>For "switch its power and toughness". That comes after everything else that changes them (613.4d).</summary>
+        public bool SwitchesStats { get; internal set; }
         public IReadOnlyList<string> Keywords { get; internal set; } = Array.Empty<string>();
         public bool RemovesAbilities { get; internal set; }
         public IReadOnlyList<string> AddTypes { get; internal set; } = Array.Empty<string>();

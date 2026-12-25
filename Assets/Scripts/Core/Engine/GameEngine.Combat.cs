@@ -111,7 +111,7 @@ namespace Commander.Core.Engine
             foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && a.BlockerIds.Count > 1))
             {
                 var attacker = State.GetCard(attack.CardId);
-                if (ActionRules.GetCombatDamage(attacker) <= 0 || !DealsDamageNow(attacker)) continue;
+                if (ActionRules.GetCombatDamage(State, attacker) <= 0 || !DealsDamageNow(attacker)) continue;
                 if (_options.AutoAssignDamage)
                 {
                     attack.Assignment = LegalActionGenerator.GetDefaultAssignment(State, attack);
@@ -141,11 +141,11 @@ namespace Commander.Core.Engine
                     else if (ActionRules.CanDamageTarget(State, attack))
                     {
                         // Otherwise the attacked permanent or player is gone by now.
-                        hits.Add((attacker, attack.Target, ActionRules.GetCombatDamage(attacker)));
+                        hits.Add((attacker, attack.Target, ActionRules.GetCombatDamage(State, attacker)));
                     }
                 }
                 attack.Assignment = null;
-                hits.AddRange(attack.BlockerIds.Select(State.GetCard).Where(DealsDamageNow).Select(b => (b, GameTarget.Card(attacker.InstanceId), ActionRules.GetCombatDamage(b))));
+                hits.AddRange(attack.BlockerIds.Select(State.GetCard).Where(DealsDamageNow).Select(b => (b, GameTarget.Card(attacker.InstanceId), ActionRules.GetCombatDamage(State, b))));
             }
 
             if (State.Step == TurnStep.FirstStrikeDamage)

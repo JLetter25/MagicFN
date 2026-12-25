@@ -171,6 +171,7 @@ namespace Commander.Core.Engine
             State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true).Where(s =>
             {
                 var replacement = s.Ability.Replacement;
+                if (replacement.OnlyPlayers) return false;
                 if (replacement.Player != Side.Any && (playerId == s.ControllerId) != (replacement.Player == Side.You)) return false;
                 return replacement.Cards == null || (card != null && replacement.Cards.Matches(card, new EffectContext(State, s.Source, s.ControllerId)));
             }).Select(s => s.Ability.Replacement);

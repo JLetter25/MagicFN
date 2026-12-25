@@ -110,26 +110,54 @@ namespace Commander.Core.Engine
         /// </summary>
         private void BeginNextTurn()
         {
-            if (State.MutableExtraTurns.Count > 0)
+            while (State.MutableExtraTurns.Count > 0)
             {
-                var playerId = State.MutableExtraTurns[State.MutableExtraTurns.Count - 1];
+                var player = State.GetPlayer(State.MutableExtraTurns[State.MutableExtraTurns.Count - 1]);
                 State.MutableExtraTurns.RemoveAt(State.MutableExtraTurns.Count - 1);
-                BeginTurn(State.GetPlayer(playerId), isExtraTurn: true);
+                if (IsTurnSkipped(player, isExtraTurn: true)) continue;
+                BeginTurn(player, isExtraTurn: true);
                 return;
             }
             var next = State.GetPlayer((State.LastNormalTurnPlayerId + 1) % State.Players.Count);
-            while (next.HasLost)
+            while (next.HasLost || IsTurnSkipped(next, isExtraTurn: false))
             {
                 // Effects that last until this player's next turn end when that turn would have begun.
-                EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == next.PlayerId);
+                if (next.HasLost) EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == next.PlayerId);
                 next = State.GetPlayer((next.PlayerId + 1) % State.Players.Count);
             }
             BeginTurn(next);
         }
 
+        /// <summary>A turn that is skipped does not begin at all, so whatever lasts until this player's next turn goes on (614.10).</summary>
+        private bool IsTurnSkipped(PlayerState player, bool isExtraTurn)
+        {
+            var isNever = isExtraTurn && State.FindRules(RuleType.SkipsExtraTurns, player).Any();
+            if (!isNever && player.TurnsToSkip == 0) return false;
+            if (!isNever) player.TurnsToSkip--;
+            WriteLog($"{player.Name} skips a turn.");
+            return true;
+        }
+
+        private bool IsStepSkipped(TurnStep step)
+        {
+            var active = State.GetPlayer(State.ActivePlayerId);
+            if (active.HasLost || (!active.StepsToSkip.Contains(step) && !State.FindRules(RuleType.SkipsStep, active).Any(r => r.Ability.Rule.Step == step))) return false;
+            // What always skips it goes first, so that "skip your next ..." waits for one that would really happen.
+            if (!State.FindRules(RuleType.SkipsStep, active).Any(r => r.Ability.Rule.Step == step)) active.StepsToSkip.Remove(step);
+            return true;
+        }
+
         private void EnterStep(TurnStep step, string text = null)
         {
             State.Step = step;
+            if (IsStepSkipped(step))
+            {
+                WriteLog(text ?? $"[{step}]");
+                WriteLog($"{State.GetPlayer(State.ActivePlayerId).Name} skips it.");
+                if (step == TurnStep.BeginningOfCombat) State.Step = TurnStep.EndOfCombat;
+                AdvanceStep();
+                return;
+            }
             if (step == TurnStep.BeginningOfCombat) State.CombatsThisTurn++;
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;
@@ -139,14 +167,20 @@ namespace Commander.Core.Engine
             Raise(new PhaseChanged(State.TurnNumber, State.ActivePlayerId, step), text ?? $"[{step}]");
         }
 
-        private void AdvanceStep()
+        /// <summary>Unspent mana is lost as a step ends, except for what cards let a player keep.</summary>
+        private void LoseMana(bool isEndOfTurn, bool isEndOfCombat)
         {
             foreach (var player in State.Players.Where(p => p.ManaPool.Total > 0))
             {
                 var kept = State.FindRules(RuleType.KeepsMana, player).Select(r => r.Ability.Rule).ToList();
-                player.ManaPool.EndStep(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat, type =>
+                player.ManaPool.EndStep(isEndOfTurn, isEndOfCombat, type =>
                     kept.Any(k => k.BecomesMana == null && (k.OnlyFor == null || k.OnlyFor == type)) ? type : kept.FirstOrDefault(k => k.BecomesMana != null)?.BecomesMana);
             }
+        }
+
+        private void AdvanceStep()
+        {
+            LoseMana(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat);
 
             switch (State.Step)
             {
@@ -203,11 +237,13 @@ namespace Commander.Core.Engine
             {
                 case TurnStep.Untap:
                     PhaseIn(active);
+                    var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap).ToList();
+                    if (choosable.Count > 0) StartProcess(active, AskWhetherToUntap(active, choosable));
                     foreach (var card in active.Battlefield.ToList())
                     {
                         card.IsNewThisTurn = card.SummoningSickness;
                         card.SummoningSickness = false;
-                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap) SetTapped(card, false);
+                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap && !choosable.Contains(card)) SetTapped(card, false);
                         card.SkipsNextUntap = false;
                     }
                     foreach (var rule in State.FindRules(RuleType.UntapsInOtherTurns).Where(r => r.ControllerId != active.PlayerId))
@@ -219,7 +255,7 @@ namespace Commander.Core.Engine
                 case TurnStep.Draw:
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
-                    if (!active.HasLost && !isSkipped && !State.FindRules(RuleType.SkipsDrawStep, active).Any()) DrawCards(active, 1);
+                    if (!active.HasLost && !isSkipped) DrawCards(active, 1);
                     break;
 
                 case TurnStep.PrecombatMain:
@@ -281,6 +317,16 @@ namespace Commander.Core.Engine
             State.HasTakenTurnBasedActions = true;
             if (FindStepTrigger(State.Step) is TriggerType trigger) Trigger(new TriggerEvent(trigger) { PlayerId = State.ActivePlayerId });
             if (State.Step.IsMainPhase()) Trigger(new TriggerEvent(TriggerType.MainPhase) { PlayerId = State.ActivePlayerId });
+        }
+
+        private IEnumerable<ChoiceRequest> AskWhetherToUntap(PlayerState player, List<CardInstance> cards)
+        {
+            foreach (var card in cards)
+            {
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"Untap {card.Name}?", card.InstanceId, "Untap it", "Leave it tapped");
+                yield return ask;
+                if (ask.IsYes) SetTapped(card, false);
+            }
         }
 
         private static TriggerType? FindStepTrigger(TurnStep step)

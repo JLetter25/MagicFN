@@ -141,10 +141,10 @@ cards that need something of their own.
 
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 984 | 1,016 | 23 | 11 |
-| First 2,000 | 1,678 | 1,849 | 110 | 41 |
-| First 3,500 | 2,531 | 2,829 | 483 | 188 |
-| First 10,500 | not measured | 6,554 | 2,623 | 1,323 |
+| First 1,050 | 984 | 1,016 | 24 | 10 |
+| First 2,000 | 1,678 | 1,849 | 111 | 40 |
+| First 3,500 | 2,531 | 2,834 | 480 | 186 |
+| First 10,500 | not measured | 6,589 | 2,603 | 1,308 |
 
 The new Full cards were also played in random games. They found one error, which is fixed, but not every card was cast. What is
 left are mostly cards with a wording of their own. The mechanics that would still help several cards are manifest, morph,
@@ -214,7 +214,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 570 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 610 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

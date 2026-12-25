@@ -493,5 +493,410 @@ namespace Commander.Tests
 
             Assert.That(bears.ControllerId, Is.EqualTo(1));
         }
+
+        // ---------------------------------------------------------------- Counting what is there
+
+        [TestCase(4, 40)]
+        [TestCase(5, 37)]
+        public void ValakutDoesNotCountTheMountainThatEnters(int others, int life)
+        {
+            var game = Game();
+            game.Put(0, Real("Valakut, the Molten Pinnacle"));
+            for (var i = 0; i < others; i++) game.Put(0, Real("Mountain"));
+            game.Submit(new PlayLand(0, game.Put(0, Real("Mountain"), ZoneType.Hand).InstanceId));
+            Settle(game);
+
+            Assert.That(game.Player(1).Life, Is.EqualTo(life));
+        }
+
+        [Test]
+        public void CardsThatTakeDrawsAlsoGetWhatOtherCardsMakeOfThem()
+        {
+            // Every card that Notion Thief takes is a draw of its controller: twice as many with the Archive, and 2 life each.
+            var game = Game();
+            game.Put(0, Real("Notion Thief"));
+            game.Put(0, Real("Alhammarret's Archive"));
+            game.Resolve(0, Real("Wheel of Fortune"), "RRR");
+            Settle(game);
+
+            Assert.That((game.Player(0).Hand.Count, game.Player(1).Hand.Count), Is.EqualTo((28, 0)));
+        }
+
+        [Test]
+        public void PersistAndUndyingReturnACreatureOnlyOnce()
+        {
+            var game = Game();
+            game.Put(0, Real("Mikaeus, the Unhallowed"));
+            var finks = game.Put(0, Real("Kitchen Finks"));
+            game.Resolve(0, Real("Doom Blade"), "BB", TestGame.On(finks));
+            Settle(game);
+
+            Assert.That((finks.Zone, finks.GetCounters(CounterType.PlusOnePlusOne) + finks.GetCounters(CounterType.MinusOneMinusOne)), Is.EqualTo((ZoneType.Battlefield, 1)));
+        }
+
+        [Test]
+        public void ProtectionTakesAwayTheAuraThatControlsTheCreature()
+        {
+            var game = Game();
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            var aura = game.Resolve(0, Real("Control Magic"), "UUUU", TestGame.On(bears));
+            var sword = game.Put(0, Real("Sword of Fire and Ice"));
+            game.GiveMana(0, "CC");
+            game.Use(0, sword, "Equip", TestGame.On(bears));
+            Settle(game);
+
+            Assert.That((aura.Zone, bears.ControllerId, sword.AttachedToId), Is.EqualTo((ZoneType.Graveyard, 1, (int?)bears.InstanceId)));
+        }
+
+        // ---------------------------------------------------------------- Blocks that have to be made
+
+        [Test]
+        public void EverybodyWhoCanHasToBlockACreatureWithLure()
+        {
+            var game = Game();
+            var lured = game.Put(0, Real("Grizzly Bears"));
+            var other = game.Put(0, Real("Llanowar Elves"));
+            game.Resolve(0, Real("Lure"), "GGG", TestGame.On(lured));
+            var (one, two, tapped) = (game.Put(1, Real("Grizzly Bears")), game.Put(1, Real("Llanowar Elves")), game.Put(1, Real("Grizzly Bears")));
+            tapped.IsTapped = true;
+            game.Attack((lured, GameTarget.Player(1)), (other, GameTarget.Player(1)));
+            game.PassAround();
+
+            BlockDeclaration Block(CardInstance blocker, CardInstance attacker) => new BlockDeclaration(blocker.InstanceId, attacker.InstanceId);
+            game.AssertRejected(new DeclareBlockers(1), "has to block Grizzly Bears");
+            game.AssertRejected(new DeclareBlockers(1, Block(one, lured), Block(two, other)), "has to block Grizzly Bears");
+            var smallest = LegalActionGenerator.GetSmallestBlock(game.State, 1);
+            Assert.That(smallest.Blocks.Select(b => (b.BlockerId, b.AttackerId)), Is.EquivalentTo(new[] { (one.InstanceId, lured.InstanceId), (two.InstanceId, lured.InstanceId) }));
+            game.Submit(smallest);
+        }
+
+        [Test]
+        public void LureWithMenaceNeedsTwoBlockers([Values(1, 2)] int blockers)
+        {
+            var game = Game();
+            var lured = game.Put(0, Creature(2, 2, "Menace"));
+            game.Resolve(0, Real("Lure"), "GGG", TestGame.On(lured));
+            for (var i = 0; i < blockers; i++) game.Put(1, Real("Grizzly Bears"));
+            game.Attack((lured, GameTarget.Player(1)));
+            game.PassAround();
+
+            // One creature alone cannot block it, so nothing has to be done.
+            Assert.That(LegalActionGenerator.GetSmallestBlock(game.State, 1).Blocks.Count, Is.EqualTo(blockers == 1 ? 0 : 2));
+        }
+
+        [Test]
+        public void OneBlockerIsEnoughForACreatureThatMustBeBlocked()
+        {
+            var game = Game();
+            var bears = game.Put(0, Real("Grizzly Bears"));
+            game.Resolve(0, Real("Joraga Invocation"), "GGGGGG");
+            game.Put(1, Real("Llanowar Elves"));
+            game.Put(1, Real("Grizzly Bears"));
+            game.Attack((bears, GameTarget.Player(1)));
+            game.PassAround();
+
+            game.AssertRejected(new DeclareBlockers(1), "has to block");
+            var smallest = LegalActionGenerator.GetSmallestBlock(game.State, 1);
+            Assert.That(smallest.Blocks.Count, Is.EqualTo(1));
+            game.Submit(smallest);
+        }
+
+        // ---------------------------------------------------------------- Damage
+
+        [Test]
+        public void PariahTakesTheDamageOfItsOwner()
+        {
+            var game = Game();
+            var wall = game.Put(0, Creature(0, 7));
+            game.Resolve(0, Real("Pariah"), "WWW", TestGame.On(wall));
+            game.Resolve(0, Real("Lightning Bolt"), "R", GameTarget.Player(0));
+
+            Assert.That((game.Player(0).Life, wall.DamageMarked), Is.EqualTo((40, 3)));
+        }
+
+        [Test]
+        public void PariahOnTheAttackerTurnsItsDamageAround()
+        {
+            var game = Game();
+            var bears = game.Put(0, Real("Grizzly Bears"));
+            game.Put(1, Real("Pariah")).AttachedToId = bears.InstanceId;
+            game.State.Touch();
+            game.Fight(bears, GameTarget.Player(1));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+
+            Assert.That((game.Player(1).Life, bears.Zone), Is.EqualTo((40, ZoneType.Graveyard)));
+        }
+
+        [Test]
+        public void PalisadeGiantAlsoTakesTheDamageOfOtherPermanents()
+        {
+            var game = Game();
+            var giant = game.Put(0, Real("Palisade Giant"));
+            game.Put(0, Real("Grizzly Bears"));
+            game.Put(0, Real("Llanowar Elves"));
+            // Once for each creature on the battlefield: the giant, the bears and the elves.
+            game.Resolve(0, Sorcery("~ deals 1 damage to each creature."), "G");
+
+            Assert.That((giant.DamageMarked, game.Player(0).Battlefield.Count(c => c.IsCreature)), Is.EqualTo((3, 3)));
+        }
+
+        [Test]
+        public void TwoGiantsDoNotPassDamageOnForever()
+        {
+            var game = Game();
+            var giants = new[] { game.Put(0, Real("Palisade Giant")), game.Put(0, Real("Palisade Giant")) };
+            game.Resolve(0, Real("Lightning Bolt"), "R", GameTarget.Player(0));
+
+            Assert.That((game.Player(0).Life, giants.Sum(g => g.DamageMarked)), Is.EqualTo((40, 3)));
+        }
+
+        [Test]
+        public void DoranMakesToughnessCount()
+        {
+            var game = Game();
+            game.Put(1, Real("Doran, the Siege Tower"));
+            var wall = game.Put(0, Creature(1, 4));
+            game.Fight(wall, GameTarget.Player(1));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+
+            Assert.That((game.Player(1).Life, wall.Power), Is.EqualTo((36, 1)));
+        }
+
+        // ---------------------------------------------------------------- Power that changes places with toughness
+
+        [Test]
+        public void SwitchingComesAfterEverythingElse()
+        {
+            var game = Game();
+            var wall = game.Put(0, Creature(1, 4));
+            game.Resolve(0, Real("Inside Out"), "UU", TestGame.On(wall));
+            Assert.That(Size(wall), Is.EqualTo("4/1"));
+
+            // +0/+1 from a later effect still raises what was the toughness, and that is the power now (613.4d).
+            game.Resolve(0, Instant("Target creature gets +0/+1 until end of turn."), "G", TestGame.On(wall));
+            Assert.That(Size(wall), Is.EqualTo("5/1"));
+            game.Resolve(0, Real("Inside Out"), "UU", TestGame.On(wall));
+            Assert.That(Size(wall), Is.EqualTo("1/5"));
+        }
+
+        // ---------------------------------------------------------------- Turns that end early or never begin
+
+        [Test]
+        public void TimeStopExilesTheStackAndTheTurnIsOver()
+        {
+            var game = Game();
+            var bears = game.Put(0, Real("Grizzly Bears"));
+            game.Resolve(0, Real("Giant Growth"), "G", TestGame.On(bears));
+            var bolt = game.Cast(0, Real("Lightning Bolt"), "R", GameTarget.Player(1));
+            game.Pass();
+            var stop = game.Put(1, Real("Time Stop"), ZoneType.Hand);
+            game.GiveMana(1, "UUUUUU");
+            game.Submit(new CastSpell(1, stop.InstanceId));
+            game.PassAround();
+            for (var i = 0; i < 20 && game.State.Decision == DecisionType.Choice; i++) game.Choose(0);
+
+            Assert.That((bolt.Zone, stop.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Exile, ZoneType.Exile, 40)));
+            Assert.That((game.State.ActivePlayerId, game.State.Step, Size(bears)), Is.EqualTo((1, TurnStep.Upkeep, "2/2")));
+        }
+
+        [Test]
+        public void ATurnThatEndsInCombatDealsNoDamage()
+        {
+            var game = Game();
+            var bears = game.Put(0, Real("Grizzly Bears"));
+            var sundial = game.Put(0, Real("Sundial of the Infinite"));
+            game.Attack((bears, GameTarget.Player(1)));
+            game.GiveMana(0, "C");
+            game.Use(0, sundial, "End the turn");
+            game.PassAround();
+            for (var i = 0; i < 20 && game.State.Decision == DecisionType.Choice; i++) game.Choose(0);
+
+            Assert.That((game.State.ActivePlayerId, game.Player(1).Life, game.State.Combat), Is.EqualTo((1, 40, (CombatState)null)));
+        }
+
+        [Test]
+        public void SundialPutsOffWhatHappensAtTheNextEndStep()
+        {
+            // "At the beginning of the next end step" waits, because this turn has no end step any more. It happens in the next one.
+            var game = Game();
+            var bears = game.Put(0, Real("Grizzly Bears"));
+            game.Resolve(0, Sorcery("Target creature gains haste until end of turn. Sacrifice it at the beginning of the next end step."), "G", TestGame.On(bears));
+            var sundial = game.Put(0, Real("Sundial of the Infinite"));
+            game.GiveMana(0, "C");
+            game.Use(0, sundial, "End the turn");
+            game.PassAround();
+            for (var i = 0; i < 20 && game.State.Decision == DecisionType.Choice; i++) game.Choose(0);
+            Assert.That((game.State.ActivePlayerId, bears.Zone), Is.EqualTo((1, ZoneType.Battlefield)));
+
+            game.AdvanceTo(TurnStep.EndStep);
+            Settle(game);
+            Assert.That(bears.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        [Test]
+        public void StasisLeavesEverythingTapped()
+        {
+            var game = Game();
+            game.Put(0, Real("Stasis"));
+            var forest = game.Put(1, Real("Forest"));
+            forest.IsTapped = true;
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+
+            Assert.That(forest.IsTapped, Is.True);
+        }
+
+        [Test]
+        public void ASkippedTurnDoesNotBegin()
+        {
+            var game = Game();
+            game.Resolve(0, Real("Meditate"), "UUU");
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            var turns = game.Player(0).TurnsTaken;
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            game.AdvanceTo(TurnStep.Upkeep);
+
+            // Player 1 has two turns in a row, and then it is player 0's turn again.
+            Assert.That((game.State.ActivePlayerId, game.Player(0).TurnsTaken), Is.EqualTo((1, turns)));
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            game.AdvanceTo(TurnStep.Upkeep);
+            Assert.That(game.State.ActivePlayerId, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void StrangleholdTakesAwayExtraTurnsOfOpponents()
+        {
+            var game = Game();
+            game.Put(1, Real("Stranglehold"));
+            game.Resolve(0, Real("Time Walk"), "UU");
+            game.AdvanceTo(TurnStep.EndStep, 0);
+            game.AdvanceTo(TurnStep.Upkeep);
+
+            Assert.That(game.State.ActivePlayerId, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void StonehornDignitaryTakesAwayOneCombatPhase()
+        {
+            var game = Game();
+            game.Put(1, Real("Grizzly Bears"));
+            game.Resolve(0, Real("Stonehorn Dignitary"), "WWWW");
+            Settle(game);
+            game.AdvanceTo(TurnStep.PostcombatMain, 1);
+            Assert.That(game.Engine.Log, Has.Some.Contains("P1 skips it"));
+
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            game.AdvanceTo(TurnStep.BeginningOfCombat, 1);
+            Assert.That(game.State.Step, Is.EqualTo(TurnStep.BeginningOfCombat));
+        }
+
+        // ---------------------------------------------------------------- Effects that last as long as something else
+
+        [Test]
+        public void SowerGivesTheCreatureBackWhenItLeaves()
+        {
+            var game = Game();
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            var sower = game.Resolve(0, Real("Sower of Temptation"), "UUUU");
+            game.Choose(ChoiceType.Target, "Grizzly Bears");
+            game.ResolveStack();
+            Assert.That(bears.ControllerId, Is.EqualTo(0));
+
+            game.Resolve(0, Real("Doom Blade"), "BB", TestGame.On(sower));
+            Assert.That(bears.ControllerId, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SowerThatIsAlreadyGoneTakesNothing()
+        {
+            var game = Game();
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            var sower = game.Resolve(0, Real("Sower of Temptation"), "UUUU");
+            game.Choose(ChoiceType.Target, "Grizzly Bears");
+            game.Resolve(0, Real("Doom Blade"), "BB", TestGame.On(sower));
+            game.ResolveStack();
+
+            Assert.That((sower.Zone, bears.ControllerId), Is.EqualTo((ZoneType.Graveyard, 1)));
+        }
+
+        [TestCase("Leave it tapped", 0)]
+        [TestCase("Untap it", 1)]
+        public void RubiniaKeepsTheCreatureWhileSheStaysTapped(string answer, int controller)
+        {
+            var game = Game();
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            var rubinia = game.Put(0, Real("Rubinia Soulsinger"));
+            game.Use(0, rubinia, "Gain control", TestGame.On(bears));
+            game.PassAround();
+            Assert.That(bears.ControllerId, Is.EqualTo(0));
+
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            for (var i = 0; i < 20 && game.State.PendingChoice?.Prompt.StartsWith("Untap") != true; i++)
+            {
+                if (game.State.Decision == DecisionType.Choice) game.Choose(0);
+                else game.Pass();
+            }
+            game.Say(answer);
+            Assert.That((game.State.ActivePlayerId, bears.ControllerId, rubinia.IsTapped), Is.EqualTo((0, controller, controller == 0)));
+        }
+
+        // ---------------------------------------------------------------- Counters
+
+        [Test]
+        public void SolemnityLetsAPersistentCreatureReturnEveryTime()
+        {
+            var game = Game();
+            game.Put(0, Real("Solemnity"));
+            var finks = game.Put(0, Real("Kitchen Finks"));
+            for (var i = 1; i <= 3; i++)
+            {
+                game.Resolve(0, Real("Doom Blade"), "BB", TestGame.On(finks));
+                Settle(game);
+                Assert.That((finks.Zone, Size(finks), game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, "3/2", 40 + 2 * i)));
+            }
+        }
+
+        [Test]
+        public void DarkDepthsUnderSolemnityWakesUpAtOnce()
+        {
+            var game = Game();
+            game.Put(0, Real("Solemnity"));
+            game.Submit(new PlayLand(0, game.Put(0, Real("Dark Depths"), ZoneType.Hand).InstanceId));
+            Settle(game);
+
+            Assert.That(Tokens(game, 0), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SolemnityDoesNotTouchPlaneswalkers()
+        {
+            var game = Game();
+            game.Put(0, Real("Solemnity"));
+            Assert.That(game.Put(0, Real("Ugin, the Ineffable")).Loyalty, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void MeliraStopsPoisonAndCountersThatMakeCreaturesSmaller()
+        {
+            var game = Game();
+            game.Put(1, Real("Melira, Sylvok Outcast"));
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            Effects(game).AddPoison(1, 3);
+            Effects(game).AddCounters(bears.InstanceId, CounterType.MinusOneMinusOne, 1);
+            Effects(game).AddCounters(bears.InstanceId, CounterType.PlusOnePlusOne, 1);
+
+            Assert.That((game.Player(1).PoisonCounters, Size(bears)), Is.EqualTo((0, "3/3")));
+        }
+
+        [Test]
+        public void WindingConstrictorAddsOneOfEachKindAlsoForPlayers()
+        {
+            var game = Game();
+            var snake = game.Put(0, Real("Winding Constrictor"));
+            Effects(game).AddCounters(snake.InstanceId, CounterType.PlusOnePlusOne, 1);
+            Effects(game).AddPlayerCounters(0, "energy", 2);
+            Effects(game).AddPlayerCounters(1, "energy", 2);
+
+            Assert.That((snake.GetCounters(CounterType.PlusOnePlusOne), game.Player(0).Counters["energy"], game.Player(1).Counters["energy"]), Is.EqualTo((2, 3, 2)));
+        }
     }
 }

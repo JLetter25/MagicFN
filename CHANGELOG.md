@@ -24,7 +24,7 @@ Changes are first listed under Unreleased. To make a version:
   from where, how often and in whose turn) and what is always true (costs by zone or by number of spells, how creatures fight and
   block, what happens instead) from parts, instead of knowing each sentence. That made 316 of the 10,500 most played cards Full,
   such as Doran, Edric, Norin the Wary, Torpor Orb, Primal Vigor, Maelstrom Nexus, Questing Beast and the Vivid lands. Of the
-  first 3,500, 2,829 are Full now (2,769 before).
+  first 3,500, 2,834 are Full now (2,769 before).
 - **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
   now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
   lords with cards that change creature types.
@@ -33,6 +33,12 @@ Changes are first listed under Unreleased. To make a version:
 - Permanents that would lose their abilities at once, such as a Temple under Blood Moon, enter without them.
 - "If a card would be put into a graveyard" (Leyline of the Void) no longer exiles tokens, and Vorinclex counts who controls the
   permanent that enters, not whose turn it is.
+- **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
+  turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
+  combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.
+- Effects that last "for as long as you control" something (Sower of Temptation), permanents that you may leave tapped, and counters
+  that can't be put on something (Solemnity, Melira).
+- "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
 
 ## 0.5.0 - 2026-12-25
 

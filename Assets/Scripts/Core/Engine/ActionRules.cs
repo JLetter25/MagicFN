@@ -226,7 +226,65 @@ namespace Commander.Core.Engine
                 state.LivingPlayers.Any(p => GetAttackerError(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId))) == null &&
                     GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == 0 && !state.FindRules(RuleType.AttackLimit, p).Any()));
 
+        /// <summary>How much combat damage a creature deals: its power, or its toughness with cards such as Doran.</summary>
+        public static int GetCombatDamage(GameState state, CardInstance creature) =>
+            creature.HasKeyword(Keyword.DamageByToughness) || state.FindRules(RuleType.DamageByToughness).Any(r => r.Fits(r.Ability.Rule.Cards, creature)) ? creature.Toughness : creature.Power;
+
         private static string GetBlockError(GameState state, DeclareBlockers action)
+        {
+            if (GetBlockProblem(state, action) is string problem) return problem;
+            var better = FindBetterBlocks(state, action.PlayerId, action.Blocks);
+            if (better == null) return null;
+            var missing = better.First(b => !action.Blocks.Any(o => o.BlockerId == b.BlockerId && o.AttackerId == b.AttackerId));
+            return $"{state.GetCard(missing.BlockerId).Name} has to block {state.GetCard(missing.AttackerId).Name}.";
+        }
+
+        /// <summary>Adds the blocks that have to be made, such as those of a creature with Lure, and changes others for them.</summary>
+        public static BlockDeclaration[] CompleteBlocks(GameState state, int playerId, IReadOnlyList<BlockDeclaration> blocks)
+        {
+            // Every round follows more of the requirements than the one before, so this comes to an end.
+            while (FindBetterBlocks(state, playerId, blocks) is IReadOnlyList<BlockDeclaration> better) blocks = better;
+            return blocks.ToArray();
+        }
+
+        /// <summary>
+        /// Blocks that follow more requirements than these, or null when there are none. As many requirements as possible have to be
+        /// followed, but no more than the restrictions allow (509.1c). It tries every creature with another attacker, and all of them
+        /// together with one, which menace needs.
+        /// </summary>
+        private static IReadOnlyList<BlockDeclaration> FindBetterBlocks(GameState state, int playerId, IReadOnlyList<BlockDeclaration> blocks)
+        {
+            var attackers = state.Combat.Attackers.Where(a => a.DefendingPlayerId == playerId).Select(a => state.GetCard(a.CardId)).ToList();
+            var wantAll = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlockedByAll)).Select(c => c.InstanceId).ToList();
+            var wantOne = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlocked)).Select(c => c.InstanceId).ToList();
+            var eager = state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature && c.HasKeyword(Keyword.MustBlock)).Select(c => c.InstanceId).ToList();
+            if (wantAll.Count + wantOne.Count + eager.Count == 0) return null;
+
+            int Count(IReadOnlyCollection<BlockDeclaration> tried) => tried.Count(b => wantAll.Contains(b.AttackerId)) + tried.Count(b => eager.Contains(b.BlockerId)) +
+                wantOne.Count(id => tried.Any(b => b.AttackerId == id));
+            var possible = LegalActionGenerator.GetPossibleBlocks(state, playerId);
+            var now = Count(blocks);
+            bool IsBetter(List<BlockDeclaration> tried) => Count(tried) > now && GetBlockProblem(state, new DeclareBlockers(playerId, tried.ToArray())) == null;
+
+            foreach (var block in possible)
+            {
+                var tried = blocks.Where(b => b.BlockerId != block.BlockerId).Append(block).ToList();
+                if (IsBetter(tried)) return tried;
+            }
+            foreach (var group in possible.GroupBy(b => b.AttackerId))
+            {
+                for (var count = 2; count <= group.Count(); count++)
+                {
+                    // Those that do nothing yet go first.
+                    var chosen = group.OrderBy(b => blocks.Any(o => o.BlockerId == b.BlockerId) ? 1 : 0).Take(count).ToList();
+                    var tried = blocks.Where(b => chosen.All(c => c.BlockerId != b.BlockerId)).Concat(chosen).ToList();
+                    if (IsBetter(tried)) return tried;
+                }
+            }
+            return null;
+        }
+
+        private static string GetBlockProblem(GameState state, DeclareBlockers action)
         {
             if (HasDuplicates(action.Blocks.Select(b => b.BlockerId))) return "A creature can only block one attacker.";
             var error = action.Blocks.Select(b => GetBlockerError(state, action.PlayerId, b)).FirstOrDefault(e => e != null);
@@ -254,7 +312,7 @@ namespace Commander.Core.Engine
             if (action.AttackerId != state.AssigningCardId) return "That creature's damage is not being assigned.";
             var attacker = state.GetCard(action.AttackerId);
             var attack = state.Combat.Attackers.First(a => a.CardId == action.AttackerId);
-            if (action.Parts.Any(p => p.Amount < 0) || action.Parts.Sum(p => p.Amount) != GetCombatDamage(attacker)) return $"Assign exactly {GetCombatDamage(attacker)} damage.";
+            if (action.Parts.Any(p => p.Amount < 0) || action.Parts.Sum(p => p.Amount) != GetCombatDamage(state, attacker)) return $"Assign exactly {GetCombatDamage(state, attacker)} damage.";
             if (action.Parts.GroupBy(p => p.Target).Any(g => g.Count() > 1)) return "Name each creature once.";
 
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
@@ -265,9 +323,6 @@ namespace Commander.Core.Engine
                 ? null
                 : "Every blocker needs lethal damage before the rest can trample over.";
         }
-
-        /// <summary>How much combat damage a creature deals, which is its power unless something says otherwise.</summary>
-        public static int GetCombatDamage(CardInstance card) => card.HasKeyword(Keyword.DamageByToughness) ? card.Toughness : card.Power;
 
         /// <summary>For "no more than one creature can attack each combat".</summary>
         public static int GetCombatLimit(GameState state, string what) =>

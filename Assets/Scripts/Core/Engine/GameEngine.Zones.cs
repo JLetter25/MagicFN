@@ -280,6 +280,7 @@ namespace Commander.Core.Engine
             StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null)
         {
             var player = State.GetPlayer(controllerId);
+            if (copiedFace == null) faceIndex = FindFaceForEntering(card, faceIndex, wasCast: spell != null);
             var face = copiedFace ?? card.GetFace(faceIndex);
             if (!face.IsPermanent || player.HasLost) yield break;
             if ((card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Library) &&
@@ -389,6 +390,23 @@ namespace Commander.Core.Engine
             var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
             var moreCounters = (rule?.MoreCounters ?? new List<(string, Amount)>()).Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList();
 
+            var devoured = new List<CardInstance>();
+            while (rule?.Devours > 0)
+            {
+                // Creatures that enter at the same time cannot be devoured, because they are not there yet.
+                var prey = player.Battlefield.Where(c => c.IsCreature && !devoured.Contains(c) && entered?.Contains(c) != true && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+                if (prey.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: sacrifice a creature to devour it? It gets {rule.Devours} +1/+1 counter(s) for each.", prey, "Devour {0}", "Devour nothing more");
+                yield return ask;
+                if (ask.CardId == null) break;
+                devoured.Add(State.GetCard(ask.CardId.Value));
+            }
+            if (devoured.Count > 0)
+            {
+                SacrificeCards(devoured);
+                moreCounters.Add((CounterType.PlusOnePlusOne, devoured.Count * rule.Devours));
+            }
+
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
             card.ChosenType = chosenType;
@@ -420,6 +438,10 @@ namespace Commander.Core.Engine
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
             if (HasChapters(card)) ChangeCounters(card, CounterType.Lore, 1);
+            if (spell != null && faceIndex < 2 && copiedFace == null && card.IsRoom) AnnounceDoor(card, faceIndex, isFull: false);
+            if (rule?.IsPrepared == true) ((IGameEffects)this).SetPrepared(card.InstanceId, true);
+            if (rule?.StartsDay == true && State.IsNight == null) ((IGameEffects)this).SetNight(false);
+            StartDayOrNight(card);
         }
 
         /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>

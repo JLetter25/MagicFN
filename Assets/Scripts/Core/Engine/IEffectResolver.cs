@@ -194,6 +194,19 @@ namespace Commander.Core.Engine
         void Shuffle(int playerId);
         void Transform(int cardId);
 
+        /// <summary>For "becomes prepared": its controller may cast a copy of its spell. Nothing happens when it has no such spell.</summary>
+        void SetPrepared(int cardId, bool isPrepared);
+
+        /// <summary>Unlocks one half of a Room. Nothing happens when it is unlocked already.</summary>
+        void UnlockDoor(int cardId, int half);
+
+        /// <summary>Puts the counters on it and makes it monstrous, unless it is already.</summary>
+        void BecomeMonstrous(int cardId, int counters);
+        void Saddle(int cardId, IReadOnlyList<int> by);
+
+        /// <summary>Makes it day or night. Permanents with daybound and nightbound turn over.</summary>
+        void SetNight(bool isNight);
+
         /// <summary>
         /// Lets a player decide whether to pay a cost, and tap permanents for mana to do so. It does not ask when
         /// the player cannot pay anyway.

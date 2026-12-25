@@ -11,7 +11,7 @@ namespace Commander.Core.Cards
     // Keywords that stand for a whole sentence. Most are simply replaced by that sentence.
     internal sealed partial class OracleParser
     {
-        private static readonly Regex LongKeyword = new Regex($@"^(?<name>[a-z][a-z' -]*?)(?: (?<n>\d+)| (?<cost>{Mana})|—(?<cost>.+?)\.?)?$", Options);
+        private static readonly Regex LongKeyword = new Regex($@"^(?<name>[a-z][a-z' !-]*?)(?: (?<n>\d+)| (?<cost>{Mana})|—(?<cost>.+?)\.?)?$", Options);
 
         /// <summary>Keywords that other cards can grant, because everything they need is on the permanent itself.</summary>
         private static readonly Regex Grantable = new Regex(@"^(?:prowess|extort|afterlife \d+|annihilator \d+|exalted|evolve|mobilize \d+|myriad|battle cry|training|mentor|dethrone|melee|afflict \d+|firebending \d+|cascade|storm)$", Options);
@@ -20,6 +20,7 @@ namespace Commander.Core.Cards
         {
             var match = LongKeyword.Match(text);
             if (!match.Success) return false;
+            if (TryNewKeyword(match, text)) return true;
             var name = match.Groups["name"].Value.ToLowerInvariant();
             var number = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 0;
             var costText = match.Groups["cost"].Success ? match.Groups["cost"].Value : null;

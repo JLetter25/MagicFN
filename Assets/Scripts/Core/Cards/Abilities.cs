@@ -94,6 +94,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For suspend, foretell and plot, which happen at once and do not use the stack.</summary>
         internal bool IsSpecialAction { get; set; }
+
+        /// <summary>For the door of a Room: which half it unlocks.</summary>
+        internal bool IsUnlock { get; set; }
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -211,7 +214,22 @@ namespace Commander.Core.Cards
         LosesGame,
 
         /// <summary>Mana was spent. See <see cref="TriggerEvent.Total"/>.</summary>
-        SpendsMana
+        SpendsMana,
+
+        /// <summary>A door of a Room was unlocked, also as it entered. The event has the name of that half.</summary>
+        UnlocksDoor,
+
+        /// <summary>A permanent became monstrous.</summary>
+        BecomesMonstrous,
+
+        /// <summary>Day became night, or night became day.</summary>
+        DayChanges,
+
+        /// <summary>A creature with exploit sacrificed another creature with it, or itself.</summary>
+        Exploits,
+
+        /// <summary>A Mount was saddled.</summary>
+        BecomesSaddled
     }
 
     /// <summary>Which card a trigger watches.</summary>

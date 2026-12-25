@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
         /// <summary>A condition that is put together from parts, such as who it is about, what is counted, and how much is enough.</summary>
         private Condition ParseFamilyCondition(string text)
         {
-            if ((ParseConditionOfTurn(text) ?? ParseConditionOfCasting(text) ?? ParseConditionOfPlayers(text) ?? ParseConditionOfCards(text)) is Condition found) return found;
+            if ((ParseConditionOfTurn(text) ?? ParseConditionOfCasting(text) ?? ParseConditionOfPlayers(text) ?? ParseConditionOfCards(text) ?? ParseDesignationCondition(text)) is Condition found) return found;
             // "It's your turn or you control a commander"
             foreach (Match split in Regex.Matches(text, ",? or (?=(?:you|~|it|that|an opponent|there|a) )", Options))
             {

@@ -64,6 +64,11 @@ namespace Commander.Core.Cards
             {
                 behavior = OracleParser.Parse(name, manaCost, typeLine, text);
             }
+            if (typeLine.Contains("Room") && card.CardFaces.Length == 2)
+            {
+                var other = card.CardFaces[1 - faceIndex];
+                behavior.Activated.Add(Doors.CreateKey(other.Name, other.ManaCost, 1 - faceIndex));
+            }
             behavior.UnimplementedLines.AddRange(FindStructuralProblems(card, faceIndex, manaCost, typeLine));
             return behavior;
         }
@@ -72,8 +77,7 @@ namespace Commander.Core.Cards
         private static IEnumerable<string> FindStructuralProblems(CardDefinition card, int faceIndex, string manaCost, string typeLine)
         {
             if (ManaCost.Parse(manaCost)?.IsSupported == false) yield return $"[The mana cost {manaCost} cannot be paid]";
-            if (typeLine.Contains("Room")) yield return "[Unlocking the other half of a Room]";
-            if (faceIndex > 0 && !new[] { "transform", "modal_dfc", "adventure", "split", "reversible_card" }.Contains(card.Layout))
+            if (faceIndex > 0 && !new[] { "transform", "modal_dfc", "adventure", "split", "reversible_card", "prepare" }.Contains(card.Layout))
             {
                 yield return $"[The second face of a \"{card.Layout}\" card cannot be reached]";
             }

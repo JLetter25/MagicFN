@@ -123,6 +123,12 @@ namespace Commander.Core.State
         internal List<TriggerEvent> History { get; } = new List<TriggerEvent>();
         internal int CombatsThisTurn { get; set; }
 
+        /// <summary>True at night, false by day, and null as long as nothing has asked for either.</summary>
+        public bool? IsNight { get; internal set; }
+
+        /// <summary>Whose turn it was before this one.</summary>
+        internal int LastActivePlayerId { get; set; } = -1;
+
         /// <summary>How many spells each player cast during the turn before this one. Players who cast none are not in it.</summary>
         internal IReadOnlyDictionary<int, int> SpellsLastTurn { get; set; } = new Dictionary<int, int>();
 

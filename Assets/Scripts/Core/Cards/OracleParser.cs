@@ -23,7 +23,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
-            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|artifact creature|enchantment creature)\b", Options);
+            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|room|mount|artifact creature|enchantment creature)\b", Options);
 
         // Words in front of an ability that mean nothing by themselves: ability words such as "Landfall", and the names that newer
         // cards give their abilities. Those that do mean something are left in, so that a line is not understood without them.

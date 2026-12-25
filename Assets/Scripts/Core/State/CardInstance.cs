@@ -154,6 +154,20 @@ namespace Commander.Core.State
         /// <summary>The X that was chosen for it as a spell. It counts for the mana value while on the stack.</summary>
         internal int SpellX { get; set; }
 
+        /// <summary>For a copy of a card that waits in exile to be cast, as with prepared creatures: the only face that it has. Null for everything else.</summary>
+        internal int? OnlyFace { get; set; }
+
+        /// <summary>For a prepared creature: the copy of its spell, which its controller may cast. Null when it is not prepared.</summary>
+        internal int? PreparedCopyId { get; set; }
+
+        /// <summary>For Mounts: whether it was saddled this turn, and by which creatures.</summary>
+        public bool IsSaddled { get; internal set; }
+        internal List<int> SaddledBy { get; } = new List<int>();
+
+        /// <summary>Whether it has become monstrous, which can happen only once.</summary>
+        public bool IsMonstrous { get; internal set; }
+        internal int MonstrousX { get; set; }
+
         /// <summary>The turn in which it was drawn, while it is still in that hand.</summary>
         internal int DrawnOnTurn { get; set; }
 
@@ -229,7 +243,7 @@ namespace Commander.Core.State
             {
                 if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
-                if (Definition.Layout == "split" && Zone != ZoneType.Stack) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
+                if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
                 var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
                 return ValueOf(face) + (Zone == ZoneType.Stack ? SpellX * (face.ManaCost?.XCount ?? 0) : 0);
             }
@@ -246,6 +260,7 @@ namespace Commander.Core.State
             get
             {
                 if (IsOnAdventure) return new[] { 0 };
+                if (OnlyFace is int only) return new[] { only };
                 switch (Definition.Layout)
                 {
                     case "modal_dfc":
@@ -262,6 +277,8 @@ namespace Commander.Core.State
 
         /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
         internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard));
+
+        internal bool IsRoom => Definition.Layout == "split" && CopiedFace == null && Face.HasType("Room");
 
         /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
         public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
@@ -349,6 +366,11 @@ namespace Commander.Core.State
             ManaSpent = null;
             SkipsNextUntap = false;
             IsNewThisTurn = false;
+            PreparedCopyId = null;
+            IsSaddled = false;
+            SaddledBy.Clear();
+            IsMonstrous = false;
+            MonstrousX = 0;
             RegenerationShields = 0;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;

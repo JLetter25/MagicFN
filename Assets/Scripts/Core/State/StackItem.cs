@@ -165,6 +165,12 @@ namespace Commander.Core.State
         /// <summary>For SpendsMana: how much the player has spent this turn, with this.</summary>
         internal int Total { get; set; }
 
+        /// <summary>For the door of a Room: the name of the half that was unlocked.</summary>
+        internal string Door { get; set; }
+
+        /// <summary>For UnlocksDoor: whether both halves are unlocked now.</summary>
+        internal bool IsFullyUnlocked { get; set; }
+
         /// <summary>For cards put into a graveyard: whether they were permanents, and so died.</summary>
         internal bool IsFromBattlefield { get; set; }
 

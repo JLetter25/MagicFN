@@ -34,6 +34,7 @@ namespace Commander.Core.Engine
         /// <summary>Applies every check that needs no decision, all at the same time.</summary>
         private bool ApplyStateBasedActions()
         {
+            CheckPreparedCopies();
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();

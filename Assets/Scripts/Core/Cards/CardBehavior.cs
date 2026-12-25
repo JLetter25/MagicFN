@@ -21,6 +21,15 @@ namespace Commander.Core.Cards
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
 
+        /// <summary>For "enters prepared".</summary>
+        internal bool IsPrepared { get; set; }
+
+        /// <summary>For "If it's neither day nor night, it becomes day as this enters."</summary>
+        internal bool StartsDay { get; set; }
+
+        /// <summary>For devour: how many +1/+1 counters it gets for each creature that is sacrificed as it enters.</summary>
+        internal int Devours { get; set; }
+
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
         internal List<(string Type, Amount Count)> MoreCounters { get; } = new List<(string Type, Amount Count)>();
     }

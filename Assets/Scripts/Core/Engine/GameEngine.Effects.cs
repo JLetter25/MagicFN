@@ -615,6 +615,13 @@ namespace Commander.Core.Engine
             // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
             if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
+            if (card.HasKeyword(Keyword.Daybound) || card.HasKeyword(Keyword.Nightbound)) return; // Only day and night turn these over.
+            TurnOver(card);
+        }
+
+        private void TurnOver(CardInstance card)
+        {
+            if (card.CopiedFace != null || card.Definition.Layout != "transform" || card.CurrentFaceIndex > 1) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             card.Timestamp = State.NextId++;

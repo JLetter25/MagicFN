@@ -211,6 +211,7 @@ namespace Commander.Core.Engine
             var item = PutOnStack(announcement, StackItemKind.Ability);
             item.ManaSpent = payment.Select(u => u.Type).ToList();
             if (ability.IsLoyalty || ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
+            if (ability.IsExhaust) card.Exhaust(ability);
             PayCosts(announcement, item);
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
             Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item });

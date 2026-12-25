@@ -49,6 +49,7 @@ namespace Commander.Table3D
             ("Cascade", "Casting it also casts a cheaper card from your library for free."),
             ("Storm", "Copies itself for each spell cast before it this turn."),
             ("Scry", "Look at that many cards from the top of your library. Each may go to the bottom."),
+            ("Exhaust", "This ability can be used only once, as long as the card stays on the battlefield."),
             ("Surveil", "Look at that many cards from the top of your library. Each may go to your graveyard."),
             ("Mill", "Put that many cards from the top of the library into the graveyard."),
             ("Fight", "Both creatures deal damage equal to their power to each other."),

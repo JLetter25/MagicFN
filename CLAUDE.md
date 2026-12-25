@@ -214,11 +214,11 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows a question for you in the middle of the table, with the hidden card that it is about. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 511 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 536 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -230,7 +230,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - Rules text the parser does not understand does nothing and is reported as unsupported. Some tests require certain
   wordings to stay unsupported. `OracleParserTests` has examples.
 - Cards with a text of their own are in `OracleParser.SingleCards.cs`, found by that exact text, and their longer effects in
-  `Effects/SingleCards.cs`. Try a shared wording in `OracleParser.Popular.cs` first. Each new one needs a test in
+  `Effects/SingleCards.cs`. Try a shared wording in `OracleParser.Popular.cs` first. When a card does nothing, look for the kind
+  of sentence behind it, as in `OracleParser.Playtest.cs`, so that all cards with that wording work. Each new one needs a test in
   `PopularCardTests`.
 - `LayerSystem` applies what cards do to other cards, in the order of rules 613.1 to 613.8. It finds out by trying whether one effect depends
   on another. `LayerSystem.Explain` lists for one permanent what was applied to it, and by which card.

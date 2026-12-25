@@ -88,6 +88,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
 | 202.3 | Mana value, also of split and double-faced cards | Tested | `RulesInteractionTests.ManaValueLooksAtBothHalvesAndAtTheFront` |
+| 205.1b | "In addition to its other types", "still a land" and "artifact creature" keep what the permanent was | Tested | `PlaytestTests.BelloMakesCreaturesDuringYourTurnOnly`, `PlaytestTests.LandsCanBeCreaturesAndStayLands` |
 | 205.4e | Legendary instants and sorceries need a legendary creature or planeswalker | Tested | `RulesSpellTests.ALegendarySorceryNeedsALegendaryCreatureOrPlaneswalker` |
 | 301.5, 702.6 | Equipment | Tested | `PermanentTests.EquipmentStaysWhenItsCreatureLeaves`, `RulesSpellTests.EquipOnlyWorksOnYourOwnCreaturesAtSorcerySpeed`, `RulesObjectTests.AnEquipmentThatBecomesACreatureComesOff` |
 | 301.7 | Vehicles and crew | Tested | `RealKeywordTests.ACrewedVehicleIsACreatureUntilTheEndOfTheTurn` |
@@ -231,6 +232,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.147, 702.151 | Decayed and reconfigure | Tested | `RulesMechanicTests.ADecayedCreatureCannotBlockAndIsSacrificedAfterAttacking`, `RulesMechanicTests.AReconfiguredEquipmentIsNoCreatureWhileAttached` |
 | 702.174 | Gift, on instants and sorceries | Partly: see "Known differences" | `RulesMechanicTests.APromisedGiftChangesTheSpellAndGoesToAnOpponent`, `RulesMechanicTests.WithoutAPromiseNobodyGetsAGift` |
 | 702.176 | Impending | Tested | `RulesMechanicTests.AnImpendingCreatureWaitsForItsCounters` |
+| 702.177 | Exhaust, except on mana abilities | Tested | `PlaytestTests.ExhaustWorksOnceForEachObject` |
 | 702.178, 702.179 | Max speed and start your engines! | Tested | `RulesMechanicTests.SpeedGoesUpOncePerTurnOfYourOwn` |
 | 702.189 | Firebending | Tested | `RulesMechanicTests.FirebendingManaLastsUntilEndOfCombat` |
 | 702 | All other keywords, such as morph, multikicker, bestow, madness and dredge | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying and persist | |

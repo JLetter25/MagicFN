@@ -213,7 +213,7 @@ namespace Commander.Table3D
         public override TableCard GetTopOfStack()
         {
             // A question is easier to answer with the card that asks it in view.
-            if (YourDecision == DecisionType.Choice && State.PendingChoice.CardId is int asking && State.TryGetCard(asking, out var subject) && subject.Zone != ZoneType.Library)
+            if (YourDecision == DecisionType.Choice && State.PendingChoice.CardId is int asking && State.TryGetCard(asking, out var subject) && IsKnownFromQuestion(subject))
             {
                 return TableCard.FaceUp(State, subject.OwnerId, new[] { subject }, _seat);
             }
@@ -222,6 +222,10 @@ namespace Commander.Table3D
                 ? TableCard.FaceUp(State, top.ControllerId, new[] { card }, _seat)
                 : null;
         }
+
+        /// <summary>Scry and surveil ask about a card in the library. It is shown only if the question already names it.</summary>
+        private bool IsKnownFromQuestion(CardInstance card) => card.Zone != ZoneType.Library ||
+            State.PendingChoice.Prompt.Contains(card.Name) || State.PendingChoice.Options.Any(o => o.Label.Contains(card.Name));
 
         public override IReadOnlyList<TableCard> GetCards(TableCard pile) =>
             pile.CardIds.Select(id => TableCard.FaceUp(State, pile.SeatId, new[] { State.GetCard(id) }, _seat)).ToList();

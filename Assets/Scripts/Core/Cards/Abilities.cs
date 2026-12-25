@@ -90,6 +90,7 @@ namespace Commander.Core.Cards
 
         /// <summary>Also for landcycling and the like.</summary>
         internal bool IsCycling { get; set; }
+        internal bool IsEquip { get; set; }
 
         /// <summary>For suspend, foretell and plot, which happen at once and do not use the stack.</summary>
         internal bool IsSpecialAction { get; set; }
@@ -183,7 +184,34 @@ namespace Commander.Core.Cards
         TemptedByRing,
 
         /// <summary>"When this land has no ice counters on it": something that is so, and not something that happens. See 603.8.</summary>
-        StateHolds
+        StateHolds,
+
+        /// <summary>A card was milled. The player is whose library it was.</summary>
+        Mills,
+        Scries,
+        Surveils,
+        Proliferates,
+        Investigates,
+
+        /// <summary>The source is the card that was revealed, if there was one.</summary>
+        Explores,
+        Fights,
+        Transforms,
+
+        /// <summary>All blocks were declared, and none of them for this attacker.</summary>
+        IsUnblocked,
+
+        /// <summary>Once for each pair: the card is the attacker, and the source the blocker.</summary>
+        IsBlockedBy,
+
+        /// <summary>All damage that a player was dealt at one moment.</summary>
+        PlayerIsDealtDamage,
+        PlayerBecomesTarget,
+        CounterRemoved,
+        LosesGame,
+
+        /// <summary>Mana was spent. See <see cref="TriggerEvent.Total"/>.</summary>
+        SpendsMana
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -240,6 +268,15 @@ namespace Commander.Core.Cards
         /// <summary>For "whenever one or more ...": once for everything that happens at the same time (to the same player).</summary>
         public bool IsOncePerMoment { get; internal set; }
 
+        /// <summary>Together with <see cref="IsOncePerMoment"/>: once for each player. Damage always does that, unless it is for all of them.</summary>
+        internal bool IsOncePerPlayer { get; set; }
+
+        /// <summary>For "to one or more players".</summary>
+        internal bool IsOnceForAllPlayers { get; set; }
+
+        /// <summary>For "for the first time each turn", about everything that this ability is about.</summary>
+        internal bool IsFirstOfItsKind { get; set; }
+
         /// <summary>For "their second spell each turn". 0 for any.</summary>
         public int NumberThisTurn { get; internal set; }
 
@@ -290,7 +327,12 @@ namespace Commander.Core.Cards
         DoesNotTrigger,
         LoseLife,
         /// <summary>The number of cards that a player mills at once.</summary>
-        Mill
+        Mill,
+        /// <summary>Matching permanents enter untapped, whatever else says that they enter tapped.</summary>
+        EntersUntapped,
+        /// <summary>How many times a player proliferates.</summary>
+        Proliferate,
+        GetEnergy
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>
@@ -308,6 +350,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Which cards it is about, or null for all.</summary>
         public CardFilter Cards { get; internal set; }
+
+        /// <summary>For "would die", and not "would be put into a graveyard from anywhere".</summary>
+        internal bool OnlyFromBattlefield { get; set; }
         public string CounterType { get; internal set; }
         public int Times { get; internal set; } = 1;
         public int Plus { get; internal set; }
@@ -469,6 +514,9 @@ namespace Commander.Core.Cards
         /// <summary>For "your maximum hand size is increased by one" and "each opponent's maximum hand size is reduced by seven".</summary>
         internal int MaximumHandSize { get; set; }
         internal Side HandSizeOf { get; set; } = Side.You;
+
+        /// <summary>For "your maximum hand size is five".</summary>
+        internal int? SetsHandSize { get; set; }
         public int ExtraLandPlays { get; internal set; }
         public RuleChange Rule { get; internal set; }
 

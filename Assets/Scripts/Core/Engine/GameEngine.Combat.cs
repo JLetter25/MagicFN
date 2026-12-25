@@ -35,7 +35,7 @@ namespace Commander.Core.Engine
         {
             var payment = ActionRules.CreateAttackPayment(State, action, tax);
             foreach (var request in TapForCost(player, payment)) yield return request;
-            player.ManaPool.Spend(payment.FindPayment());
+            SpendMana(player, payment.FindPayment());
             WriteLog($"{player.Name} pays {{{tax}}} to attack.");
             AnnounceAttack(player, action, attackers);
         }
@@ -68,6 +68,10 @@ namespace Commander.Core.Engine
             foreach (var blocker in action.Blocks.Select(b => State.GetCard(b.BlockerId)))
             {
                 Trigger(new TriggerEvent(TriggerType.Blocks) { Card = blocker, PlayerId = player.PlayerId });
+            }
+            foreach (var block in action.Blocks)
+            {
+                Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = State.GetCard(block.AttackerId), Source = State.GetCard(block.BlockerId), PlayerId = player.PlayerId });
             }
             foreach (var attacker in action.Blocks.Select(b => b.AttackerId).Distinct().Select(State.GetCard))
             {

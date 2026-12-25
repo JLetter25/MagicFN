@@ -480,7 +480,7 @@ namespace Commander.Core.Cards
             new Rule("put the top (?<n>#) cards of (?:your|their) library into (?:your|their) graveyard", (p, m) => p.With(m, n => new Mill(p._who, n))),
             new Rule("scry (?<n>#)", (p, m) => p.IsYou ? p.With(m, n => new Scry(n)) : null),
             new Rule("surveil (?<n>#)", (p, m) => p.IsYou ? p.With(m, n => new Scry(n, isSurveil: true)) : null),
-            new Rule("investigate", (p, m) => p.IsYou ? new CreateToken(Tokens.FindArtifact("Clue"), 1) : null),
+            new Rule("investigate", (p, m) => p.IsYou ? new Sequence(new CreateToken(Tokens.FindArtifact("Clue"), 1), new Act(c => c.Game.Report(new TriggerEvent(TriggerType.Investigates) { PlayerId = c.ControllerId }))) : null),
             new Rule("shuffle|shuffle (?:your|their) library", (p, m) => new ShuffleLibrary(p._who)),
             new Rule("take an extra turn after this one", (p, m) => new AddExtraTurn(p._who)),
             new Rule("sacrifice (?<n>#|another) (?<what>.+?)(?: of (?:their|your) choice)?", (p, m) =>

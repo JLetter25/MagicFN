@@ -129,8 +129,8 @@ namespace Commander.Core.Cards
             }))),
             new Rule(@"You may discard up to (?<n>#) cards\. If you do, draw that many cards\.", (p, m) => new Sequence(
                 new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, ParseWord(m.Groups["n"].Value.ToLowerInvariant())) { IsUpTo = true }, new DiscardSelectedAndDraw(0))),
-            new Rule(@"Discard any number of cards, then draw that many cards(?<more> plus one)?\.", (p, m) => new Sequence(
-                new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, int.MaxValue) { IsUpTo = true }, new DiscardSelectedAndDraw(m.Groups["more"].Success ? 1 : 0))),
+            new Rule(@"Discard (?:any number of|up to (?<n>#)) cards, then draw that many cards(?<more> plus one)?\.", (p, m) => new Sequence(
+                new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, m.Groups["n"].Success ? ParseWord(m.Groups["n"].Value.ToLowerInvariant()) : int.MaxValue) { IsUpTo = true }, new DiscardSelectedAndDraw(m.Groups["more"].Success ? 1 : 0))),
             new Rule(@"(?<who>Target opponent|Target player|That player) may have you (?<do>[^.]+)\. If (?:that player|the player|they) (?:doesn't|don't), (?<else>.+)", (p, m) =>
             {
                 var who = p.ParsePlayers(m.Groups["who"].Value);
@@ -638,6 +638,8 @@ namespace Commander.Core.Cards
                 case "that card's owner":
                 case "that creature's owner":
                 case "that permanent's owner": return _scope.That == null ? null : PlayerSet.OwnerOf(_scope.That);
+                case "the attacking player":
+                case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
                 default: return null;
             }
         }
@@ -651,12 +653,16 @@ namespace Commander.Core.Cards
             @"that(?:'s| is| are) (?<is>enchanted|equipped|modified|legendary|historic|tapped|untapped)|" +
             @"that(?:'s| is| are) (?<colored>one or more colors)|" +
             @"with power or toughness (?<small>\d+) or less|" +
+            @"with (?<high>toughness greater than its power|power greater than its toughness)|" +
+            @"(?<xcost>with \{X\} in (?:its|their) mana costs?|with a mana cost that contains \{X\})|" +
+            @"(?<notowned>(?:you control )?but don't own|you control but don't own|(?:you|they) don't own)|" +
+            @"with (?<either>[a-z ]+ or (?!less|greater|lesser)[a-z ]+)|" +
             @"with (?<any>flying|defender|decayed|toxic|a counter|counters))$", Options);
 
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var match = MoreQualifier.Match(text);
-            if (!match.Success) return false;
+            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions);
             if (match.Groups["without"].Success)
             {
                 var type = match.Groups["type"].Value;
@@ -706,6 +712,26 @@ namespace Commander.Core.Cards
                 var limit = int.Parse(match.Groups["small"].Value);
                 conditions.Add((card, _) => card.Power <= limit || card.Toughness <= limit);
             }
+            else if (match.Groups["high"].Success)
+            {
+                var isTough = match.Groups["high"].Value.StartsWith("t", StringComparison.OrdinalIgnoreCase);
+                conditions.Add((card, _) => isTough ? card.Toughness > card.Power : card.Power > card.Toughness);
+            }
+            else if (match.Groups["xcost"].Success)
+            {
+                conditions.Add((card, _) => card.Face.ManaCost?.XCount > 0);
+            }
+            else if (match.Groups["notowned"].Success)
+            {
+                if (match.Groups["notowned"].Value.Contains("you control")) noun.Filter.Side = Side.You;
+                conditions.Add((card, _) => card.OwnerId != card.ControllerId);
+            }
+            else if (match.Groups["either"].Success)
+            {
+                var either = Regex.Split(match.Groups["either"].Value, " or ", Options).Select(ParseKeywords).ToList();
+                if (either.Any(k => k == null || k.Length != 1)) return false;
+                conditions.Add((card, _) => either.Any(k => card.HasKeyword(k[0])));
+            }
             else if (match.Groups["any"].Value.Contains("counter"))
             {
                 conditions.Add((card, _) => card.Counters.Values.Any(n => n > 0));
@@ -737,6 +763,7 @@ namespace Commander.Core.Cards
                 case "modified": return card => card.Counters.Values.Any(n => n > 0) || Has(card, "Equipment") || card.Game.Battlefield.Any(o => o.AttachedToId == card.InstanceId && o.Effective.HasType("Aura") && o.ControllerId == card.ControllerId);
                 case "historic": return card => new[] { "Legendary", "Artifact", "Saga" }.Any(card.Effective.HasType);
                 case "legendary": return card => card.Effective.HasType("Legendary");
+                case "goaded": return card => card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal));
                 case "tapped": return card => card.IsTapped;
                 case "untapped": return card => !card.IsTapped;
                 default: return null;
@@ -1141,6 +1168,7 @@ namespace Commander.Core.Cards
                 ability.Condition = condition.Not;
                 return ability;
             }
+            if (ParseFamilyModification(text, line) is StaticAbility family) return family;
             match = Regex.Match(text, "^(?<who>[^,.]+?) loses? (?<keywords>[a-z ]+?) and can't have or gain (?<same>[a-z ]+)$", Options);
             if (match.Success && match.Groups["keywords"].Value == match.Groups["same"].Value && ParseKeywords(match.Groups["keywords"].Value) is string[] lost)
             {
@@ -1152,7 +1180,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line)) return true;
+            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryFamilyLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

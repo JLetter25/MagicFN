@@ -119,7 +119,7 @@ namespace Commander.Core.State
             Apply(Layer.SetStats);
             foreach (var card in permanents)
             {
-                card.Effective.BasePower = card.Effective.Power;
+                (card.Effective.BasePower, card.Effective.BaseToughness) = (card.Effective.Power, card.Effective.Toughness);
                 var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
                 card.Effective.Power += bonus;
                 card.Effective.Toughness += bonus;

@@ -20,6 +20,10 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Stable or Beta:** the settings (Your Game) have a choice of versions. Beta gets new things first, and Stable only what has been tried. Going
+  back to Stable brings the stable version back, also when it is older. The menu says when you are playing a beta.
+- When a friend's version does not fit yours, the message says what each of you can do.
+
 ## 0.8.0 - 2026-12-25
 
 - **The app updates itself.** It looks for a new version on the project's download page, gets it while you play, and installs it when you quit.

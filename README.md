@@ -112,6 +112,10 @@ Tools/publish.sh
 
 It checks that everything fits together, and shows what it publishes before it asks. Everybody's app then updates itself.
 
+For something that should be tried first, `Tools/publish.sh --beta` publishes the version only for people who chose **Beta** in the settings.
+When it is good, `Tools/publish.sh --stable 0.9.1` gives the same files to everybody. A beta has an ordinary number, such as 0.9.1, and a fixed one gets the
+next number.
+
 Think before you share it widely. The [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy) of Wizards of
 the Coast does not allow their cards and pictures in other games, not even in free ones.
 

@@ -19,6 +19,8 @@ namespace Commander.Services
         private volatile UpdateState _state;
         private volatile Version _version;
         private volatile float _progress;
+        private volatile bool _isBeta;
+        private bool? _wantedBetas;
 
         /// <param name="log">Gets what went wrong. Players are not bothered with it, because they can go on playing.</param>
         public Updater(ReleasePage page, AppPlace place, Version current, Action<string> log)
@@ -37,18 +39,36 @@ namespace Commander.Services
         /// <summary>Of the download, from 0 to 1.</summary>
         public float Progress => _progress;
 
-        /// <summary>Does nothing while another look is not over, or when the newest version is already here.</summary>
-        public async Task LookAsync(CancellationToken token)
+        /// <summary>The running version is a beta, as far as is known.</summary>
+        public bool IsBeta => _isBeta;
+
+        /// <summary>The other version is older than this one, because the person has left the betas.</summary>
+        public bool GoesBack => _version is Version version && version < _current;
+
+        public bool IsLooking => _isLooking == 1;
+
+        /// <summary>Does nothing while another look is not over.</summary>
+        /// <param name="wantsBetas">See <see cref="ReleasePage.FindAsync"/>.</param>
+        public async Task LookAsync(bool? wantsBetas, CancellationToken token)
         {
             if (Interlocked.Exchange(ref _isLooking, 1) == 1) return;
+            // What is ready belongs to the choice before, and must not be installed even when the page does not answer now.
+            if (wantsBetas != _wantedBetas) Show(UpdateState.None, null);
+            _wantedBetas = wantsBetas;
             try
             {
-                var update = await _page.FindAsync(_version ?? _current, _place.SystemName, token).ConfigureAwait(false);
+                var news = await _page.FindAsync(_current, _place.SystemName, wantsBetas, token).ConfigureAwait(false);
+                _isBeta = news.CurrentIsBeta;
+                var update = news.Update;
                 if (update == null)
                 {
-                    if (_state == UpdateState.None) _place.Clear(); // The last update is in place.
+                    // The last update is in place, or the one that is ready is no longer wanted.
+                    Show(UpdateState.None, null);
+                    _place.Clear();
                     return;
                 }
+                if (_state == UpdateState.Ready && _version == update.Version) return;
+                Show(UpdateState.None, null); // Another one that was ready is about to be removed.
                 if (!_place.CanBeReplaced || _place.FindFailed() == update.Version.ToString() || !Prepare())
                 {
                     Show(UpdateState.ByHand, update.Version);

@@ -209,7 +209,8 @@ namespace Commander.Network
             if (protocol != Protocol.Version)
             {
                 Refuse(line, $"The host has version {_version} of the game and you have {Visitors.CleanName(version, "another one")}. They do not fit together. " +
-                             (protocol < Protocol.Version ? "Get the newer version to join." : "The host needs the newer version."));
+                             (protocol < Protocol.Version ? "Get the newer version to join. If that is a beta, choose Beta in the settings first."
+                                 : "The host needs the newer version. If yours is a beta, the host can choose Beta in the settings, or you Stable."));
                 return true;
             }
             var name = message.ReadString();

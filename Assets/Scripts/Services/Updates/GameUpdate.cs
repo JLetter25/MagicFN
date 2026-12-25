@@ -25,6 +25,22 @@ namespace Commander.Services
         public string Sha256 { get; }
     }
 
+    /// <summary>What the page with the versions says to this app.</summary>
+    public sealed class ReleaseNews
+    {
+        public ReleaseNews(GameUpdate update, bool currentIsBeta)
+        {
+            Update = update;
+            CurrentIsBeta = currentIsBeta;
+        }
+
+        /// <summary>What this app should become, or null when it is right as it is.</summary>
+        public GameUpdate Update { get; }
+
+        /// <summary>The running version is still being tried. That ends when it is declared stable.</summary>
+        public bool CurrentIsBeta { get; }
+    }
+
     public enum UpdateState
     {
         /// <summary>This is the newest version, or nobody has looked yet.</summary>

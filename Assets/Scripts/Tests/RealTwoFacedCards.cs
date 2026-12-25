@@ -18,6 +18,12 @@ namespace Commander.Tests
                     "Flying\nLand creatures you control have vigilance.\nAt the beginning of combat on your turn, earthbend 2. (Target land you control becomes a " +
                     "0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Aang, Swift Savior", "{1}{W}{U}", "Legendary Creature — Human Avatar Ally",
+                    "Flash\nFlying\nWhen Aang enters, airbend up to one other target creature or spell. (Exile it. While it's exiled, its owner may cast it for {2} " +
+                    "rather than its mana cost.)\nWaterbend {8}: Transform Aang.", "2", "3"),
+                Card("Aang and La, Ocean's Fury", "", "Legendary Creature — Avatar Spirit Ally",
+                    "Reach, trample\nWhenever Aang and La attack, put a +1/+1 counter on each tapped creature you control.", "5", "5")),
+            TestCards.TwoFaced("transform",
                 Card("Aclazotz, Deepest Betrayal", "{3}{B}{B}", "Legendary Creature — Bat God",
                     "Flying, lifelink\nWhenever Aclazotz attacks, each opponent discards a card. For each opponent who can't, you draw a card.\nWhenever an " +
                     "opponent discards a land card, create a 1/1 black Bat creature token with flying.\nWhen Aclazotz dies, return it to the battlefield tapped " +

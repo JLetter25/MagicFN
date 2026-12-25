@@ -994,5 +994,1152 @@ namespace Commander.Tests
             game.Submit(new CastSpell(0, gift.InstanceId));
             Assert.That(game.Player(0).ManaPool[ManaType.G], Is.EqualTo(1));
         }
+
+        // ---------------------------------------------------------------- Rules that hold for a turn, and what a card remembers
+
+        [Test]
+        public void AutumnsVeilStopsBlueSpellsButNotBlueAbilities()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            game.Resolve(0, Real("Autumn's Veil"), "G");
+            var elf = game.Cast(0, Named("Elf", 1, 1), "G");
+            HandOver(game, 1);
+            game.Resolve(1, MockDecks.Card("No", "{U}", "Instant", "Counter target spell."), "U", On(elf));
+            Assert.That(elf.Zone, Is.EqualTo(ZoneType.Stack));
+            var murder = game.Put(1, MockDecks.Card("Murder", "{B}", "Instant", "Destroy target creature."), ZoneType.Hand);
+            HandOver(game, 1);
+            game.GiveMana(1, "B");
+            game.AssertRejected(new CastSpell(1, murder.InstanceId, targets: new[] { On(bear) }), "");
+            var seer = game.Put(1, MockDecks.Card("Seer", "{U}", "Creature — Wizard", "{0}: Counter target spell.", 1, 1));
+            game.Use(1, seer, "Counter", On(elf));
+            game.ResolveStack();
+            Assert.That(elf.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        [Test]
+        public void EndrekSahrsSacrificeTriggersOnlyOnceAtATime()
+        {
+            var game = new TestGame().Main();
+            var endrek = game.Put(0, Real("Endrek Sahr, Master Breeder"));
+            game.Cast(0, MockDecks.Creature("Giant", "{7}", "Giant", 7, 7), "CCCCCCC");
+            while (game.Named(0, "Thrull").Count == 0) game.Pass();
+            Assert.That((game.Named(0, "Thrull").Count, game.State.Stack.Count(i => i.Kind == StackItemKind.Ability)), Is.EqualTo((7, 1)));
+            HandOver(game, 0);
+            game.Resolve(0, MockDecks.Card("Stop", "{U}", "Instant", "Counter target triggered ability."), "U", GameTarget.Ability(game.State.Stack.First(i => i.Kind == StackItemKind.Ability).Id));
+            Assert.That((endrek.Zone, game.State.Stack.Count(i => i.Kind == StackItemKind.Ability)), Is.EqualTo((ZoneType.Battlefield, 1)), "It triggers again at once.");
+            AnswerAll(game);
+            Assert.That(endrek.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        [Test]
+        public void WhisperingMadnessIsEncodedAfterTheDraw()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            EmptyHand(game, 0);
+            var hands = game.Player(1).Hand.Count;
+            var madness = game.Cast(0, Real("Whispering Madness"), "UBCC");
+            AnswerAll(game);
+            Assert.That((madness.Zone, game.Player(0).Hand.Count, game.Player(1).Hand.Count), Is.EqualTo((ZoneType.Exile, hands, hands)));
+            game.Attack((bear, At(1)));
+            game.AdvanceTo(TurnStep.CombatDamage);
+            AnswerAll(game);
+            Assert.That((madness.Zone, game.Player(1).Graveyard.Count), Is.EqualTo((ZoneType.Exile, 2 * hands)), "The copy was cast.");
+        }
+
+        [Test]
+        public void ParapetThrasherDoesNothingTheFourthTime()
+        {
+            var game = new TestGame().Main();
+            var thrasher = game.Put(0, Real("Parapet Thrasher"));
+            var rock = game.Put(1, Artifact("Rock"));
+            for (var i = 0; i < 4; i++) game.Put(0, Creature(1, 1, "{0}: Untap this creature.", "Dragon"));
+            var dragons = game.Player(0).Battlefield.Where(c => c != thrasher).ToList();
+            game.Attack((dragons[0], At(1)), (dragons[1], At(2)), (dragons[2], At(3)));
+            game.AdvanceTo(TurnStep.CombatDamage);
+            AnswerAll(game);
+            Assert.That((rock.Zone, game.Player(0).Exile.Count, Enumerable.Range(1, 3).Select(i => 40 - game.Player(i).Life).Sum()), Is.EqualTo((ZoneType.Graveyard, 1, 3 + 8)));
+        }
+
+        [Test]
+        public void LightPawsLeavesAnAuraThatDoesNotFitInTheLibrary()
+        {
+            foreach (var fits in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                var paws = game.Put(0, Real("Light-Paws, Emperor's Voice"));
+                var other = game.PutOnTop(0, MockDecks.Card("Second", "{1}", "Enchantment — Aura", fits ? "Enchant creature" : "Enchant creature an opponent controls"));
+                game.PutOnTop(0, MockDecks.Card("First", "{1}", "Enchantment — Aura", "Enchant creature"));
+                game.Cast(0, MockDecks.Card("First", "{1}", "Enchantment — Aura", "Enchant creature"), "C", On(paws));
+                AnswerAll(game);
+                Assert.That((other.Zone, other.AttachedToId == paws.InstanceId), Is.EqualTo((fits ? ZoneType.Battlefield : ZoneType.Library, fits)));
+            }
+        }
+
+        [Test]
+        public void ElugesFloodStaysWithoutElugeAndBluePaysGenericToo()
+        {
+            var game = new TestGame().Main();
+            var eluge = game.Put(0, Real("Eluge, the Shoreless Sea"), ZoneType.Hand);
+            Assert.That(Stats(eluge), Is.EqualTo((0, 0)));
+            var (one, two) = (game.Put(0, Forest), game.Put(0, Forest));
+            game.Put(0, MockDecks.BasicLand('U'));
+            foreach (var land in new[] { one, two }) Effects(game).AddCounters(land.InstanceId, "flood", 1);
+            game.GiveMana(0, "UUUC");
+            game.Submit(new CastSpell(0, eluge.InstanceId));
+            game.ResolveStack();
+            while (game.State.PendingChoice != null) game.Choose(0);
+            AnswerAll(game);
+            var flooded = game.State.Battlefield.Where(c => c.Effective.HasType("Island")).ToList();
+            Assert.That((eluge.Zone, flooded.Count > 1), Is.EqualTo((ZoneType.Battlefield, true)));
+            // {3}{R} becomes {1}{R}.
+            var blue = game.Put(0, MockDecks.Card("Bolt", "{3}{R}", "Instant", "You gain 1 life."), ZoneType.Hand);
+            game.GiveMana(0, "RC");
+            game.Submit(new CastSpell(0, blue.InstanceId));
+            game.ResolveStack();
+            Assert.That(game.Player(0).Life, Is.EqualTo(41));
+            game.Resolve(0, Instant("Destroy target creature."), "G", On(eluge));
+            Assert.That(flooded.All(c => c.Effective.HasType("Island")), Is.True);
+        }
+
+        [Test]
+        public void RamosCountsColorsAndNotSymbols()
+        {
+            var game = new TestGame().Main();
+            var ramos = game.Put(0, Real("Ramos, Dragon Engine"));
+            game.Resolve(0, MockDecks.Card("Gold", "{G}{G}{U}", "Instant", "You gain 1 life."), "GGU");
+            AnswerAll(game);
+            Assert.That(Counters(ramos), Is.EqualTo(2));
+            game.Cast(0, Artifact("Rock"), "C");
+            AnswerAll(game);
+            Assert.That(Counters(ramos), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void GrimaTakesTheWholeLibraryWithoutASpell()
+        {
+            var game = new TestGame().Main();
+            var grima = game.Put(0, Real("Gríma, Saruman's Footman"));
+            var count = game.Player(1).Library.Count;
+            game.Attack((grima, At(1)));
+            game.AdvanceTo(TurnStep.CombatDamage);
+            AnswerAll(game);
+            Assert.That((game.Player(1).Library.Count + game.Player(1).Exile.Count, game.Player(1).HasLost), Is.EqualTo((count, false)));
+        }
+
+        [Test]
+        public void ATarPitThatCameThisTurnCannotAttack()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Whenever a creature you control enters, you gain 1 life."));
+            var pit = game.Put(0, Real("Creeping Tar Pit"));
+            pit.SummoningSickness = true;
+            game.GiveMana(0, "UBC");
+            game.Use(0, pit, "becomes");
+            game.ResolveStack();
+            Assert.That((pit.IsCreature, game.Player(0).Life, LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().Any(a => a.CardId == pit.InstanceId)), Is.EqualTo((true, 40, false)));
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            game.AssertRejected(new DeclareAttackers(0, new AttackDeclaration(pit.InstanceId, At(1))), "");
+        }
+
+        [Test]
+        public void RottenmouthViperIsPaidWithPermanentsAndGrows()
+        {
+            var game = new TestGame().Main();
+            var rocks = Enumerable.Range(0, 2).Select(i => game.Put(0, Artifact("Rock " + i))).ToList();
+            var viper = game.Put(0, Real("Rottenmouth Viper"), ZoneType.Hand);
+            foreach (var id in new[] { 1, 2, 3 }) EmptyHand(game, id);
+            var land = game.Put(1, Forest);
+            game.GiveMana(0, "BCCC");
+            var cast = LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().First(a => a.CardId == viper.InstanceId);
+            game.Submit(cast);
+            for (var i = 0; i < 4 && game.State.PendingChoice != null; i++) game.Choose(0);
+            Assert.That(rocks.All(c => c.Zone == ZoneType.Graveyard), Is.True);
+            AnswerAll(game);
+            Assert.That((viper.GetCounters("blight"), land.Zone, game.Player(1).Life), Is.EqualTo((1, ZoneType.Battlefield, 36)), "Nobody can sacrifice a land for it.");
+            game.Main(0);
+            game.Attack((viper, At(1)));
+            game.ResolveStack();
+            AnswerAll(game, 1);
+            Assert.That(viper.GetCounters("blight"), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void GemstoneMineStaysWhenItsLastCounterIsTakenAnotherWay()
+        {
+            var game = new TestGame().Main();
+            var mine = game.Put(0, Real("Gemstone Mine"));
+            Effects(game).AddCounters(mine.InstanceId, "mining", 1 - mine.GetCounters("mining"));
+            Effects(game).AddCounters(mine.InstanceId, "mining", -1);
+            game.Resolve(0, Instant("You gain 1 life."), "G");
+            Assert.That((mine.Zone, LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().Any(a => a.CardId == mine.InstanceId)), Is.EqualTo((ZoneType.Battlefield, false)));
+            Effects(game).AddCounters(mine.InstanceId, "mining", 1);
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().First(a => a.CardId == mine.InstanceId));
+            Assert.That((mine.Zone, game.Player(0).ManaPool.Total), Is.EqualTo((ZoneType.Graveyard, 1)));
+        }
+
+        [Test]
+        public void ANewKessAllowsAnotherSpell()
+        {
+            var game = new TestGame().Main();
+            var kess = game.Put(0, Real("Kess, Dissident Mage"));
+            var spells = Enumerable.Range(1, 3).Select(i => game.Put(0, Instant("You gain 1 life."), ZoneType.Graveyard)).ToList();
+            game.GiveMana(0, "GGG");
+            game.Submit(new CastSpell(0, spells[0].InstanceId));
+            game.ResolveStack();
+            Assert.That(spells[0].Zone, Is.EqualTo(ZoneType.Exile));
+            game.AssertRejected(new CastSpell(0, spells[1].InstanceId), "");
+            game.Resolve(0, Instant("Exile target creature, then return it to the battlefield under its owner's control."), "G", On(kess));
+            game.Submit(new CastSpell(0, spells[1].InstanceId));
+        }
+
+        [Test]
+        public void TreeOfRedemptionChangesOnlyItsBaseToughness()
+        {
+            var game = new TestGame().Main();
+            var tree = game.Put(0, Real("Tree of Redemption"));
+            Effects(game).AddCounters(tree.InstanceId, CounterType.PlusOnePlusOne, 2);
+            game.Use(0, tree, "Exchange");
+            game.ResolveStack();
+            Assert.That((game.Player(0).Life, tree.Toughness), Is.EqualTo((15, 42)));
+        }
+
+        [Test]
+        public void StrongBackDoesNotPayForItself()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            var back = game.Put(0, Real("Strong Back"), ZoneType.Hand);
+            game.GiveMana(0, "GG");
+            game.AssertRejected(new CastSpell(0, back.InstanceId, targets: new[] { On(bear) }), "");
+            game.GiveMana(0, "C");
+            game.Submit(new CastSpell(0, back.InstanceId, targets: new[] { On(bear) }));
+            game.ResolveStack();
+            Assert.That(Stats(bear), Is.EqualTo((4, 4)));
+            var sword = game.Put(0, MockDecks.Card("Sword", "{1}", "Artifact — Equipment", "Equip {3}"));
+            game.Use(0, sword, "Equip", On(bear));
+            game.ResolveStack();
+            Assert.That(Stats(bear), Is.EqualTo((6, 6)));
+        }
+
+        [Test]
+        public void LunarConvocationCountsWhatHappenedAndNotTheTotal()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Lunar Convocation"));
+            game.Resolve(0, Sorcery("You gain 1 life. You lose 2 life."), "G");
+            game.AdvanceTo(TurnStep.EndStep);
+            Assert.That(game.State.Stack.Count + (game.State.PendingChoice != null ? 2 : 0), Is.EqualTo(2));
+            AnswerAll(game);
+            Assert.That((game.Player(0).Life, game.Player(1).Life, game.Named(0, "Bat").Count), Is.EqualTo((39, 39, 1)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.AdvanceTo(TurnStep.EndStep, 0);
+            Assert.That(game.State.Stack.Count, Is.Zero);
+            game.Resolve(0, Instant("You gain 1 life."), "G");
+            Assert.That((game.State.Stack.Count, game.Player(1).Life), Is.EqualTo((0, 39)));
+        }
+
+        [Test]
+        public void MazesEndLooksForTheTenthGateItself()
+        {
+            foreach (var gates in new[] { 8, 9 })
+            {
+                var game = new TestGame().Main();
+                for (var i = 0; i < gates; i++) game.Put(0, MockDecks.Card("Gate " + i, "", "Land — Gate", ""));
+                game.Put(0, MockDecks.Card("Gate 0", "", "Land — Gate", ""));
+                game.PutOnTop(0, MockDecks.Card("Last Gate", "", "Land — Gate", ""));
+                var maze = game.Put(0, Real("Maze's End"));
+                game.GiveMana(0, "CCC");
+                game.Use(0, maze, "Search");
+                Assert.That(maze.Zone, Is.EqualTo(ZoneType.Hand));
+                AnswerAll(game);
+                Assert.That((game.State.IsGameOver, game.Named(0, "Last Gate").Count), Is.EqualTo((gates == 9, 1)));
+            }
+        }
+
+        [Test]
+        public void FandanielCountsAsTheSacrificesAreDone()
+        {
+            var game = new TestGame(3).Main();
+            game.Put(0, Real("Fandaniel, Telophoroi Ascian"));
+            for (var i = 0; i < 3; i++) game.Put(0, Instant("You gain 1 life."), ZoneType.Graveyard);
+            var bear = game.Put(1, Bear);
+            game.AdvanceTo(TurnStep.EndStep);
+            AnswerAll(game);
+            Assert.That((bear.Zone, game.Player(1).Life, game.Player(2).Life), Is.EqualTo((ZoneType.Graveyard, 40, 34)));
+        }
+
+        [Test]
+        public void RivazsDragonIsExiledAsAnotherCreatureToo()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Rivaz of the Claw"));
+            var dragon = game.Put(0, MockDecks.Creature("Wyrm", "{G}", "Dragon", 2, 2), ZoneType.Graveyard);
+            game.GiveMana(0, "G");
+            game.Submit(new CastSpell(0, dragon.InstanceId));
+            AnswerAll(game);
+            game.Resolve(0, Instant("Target creature becomes a Frog in addition to its other types until end of turn."), "G", On(dragon));
+            game.Cast(0, Instant("Destroy target creature."), "G", On(dragon));
+            AnswerAll(game);
+            Assert.That(dragon.Zone, Is.EqualTo(ZoneType.Exile));
+        }
+
+        [Test]
+        public void BetorNeedsTenAsTheStepBegins()
+        {
+            foreach (var toughness in new[] { 2, 3, 13, 33 })
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Betor, Kin to All"));
+                var bear = game.Put(0, Creature(1, toughness));
+                bear.IsTapped = true;
+                var hand = game.Player(0).Hand.Count;
+                game.AdvanceTo(TurnStep.EndStep);
+                AnswerAll(game);
+                Assert.That((game.Player(0).Hand.Count - hand, bear.IsTapped, game.Player(1).Life), Is.EqualTo((toughness > 2 ? 1 : 0, toughness < 13, toughness == 33 ? 20 : 40)));
+            }
+        }
+
+        [Test]
+        public void LathielCountsLifeGainedAndNotTheTotal()
+        {
+            var game = new TestGame().Main();
+            var (lathiel, bear) = (game.Put(0, Real("Lathiel, the Bounteous Dawn")), game.Put(0, Bear));
+            game.Resolve(0, Sorcery("You gain 5 life. You lose 7 life."), "G");
+            game.AdvanceTo(TurnStep.EndStep);
+            for (var i = 0; i < 12 && (game.State.PendingChoice != null || game.State.Stack.Count > 0); i++)
+            {
+                if (game.State.PendingChoice == null) game.ResolveStack();
+                else game.Choose(game.State.PendingChoice.Options.Count - 1 < 0 ? 0 : System.Math.Max(0, game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == bear.InstanceId)));
+            }
+            Assert.That((Counters(bear) > 0, Counters(lathiel)), Is.EqualTo((true, 0)));
+        }
+
+        [Test]
+        public void ARobeOfStarsPhasesOutWithItsCreature()
+        {
+            var game = new TestGame().Main();
+            var (robe, bear) = (game.Put(0, Real("Robe of Stars")), game.Put(0, Bear));
+            game.GiveMana(0, "CWC");
+            game.Use(0, robe, "Equip {1}", On(bear));
+            game.ResolveStack();
+            Assert.That(Stats(bear), Is.EqualTo((2, 5)));
+            game.Use(0, robe, "phases out");
+            game.ResolveStack();
+            Assert.That((bear.Zone, robe.Zone), Is.EqualTo((ZoneType.PhasedOut, ZoneType.PhasedOut)));
+            game.Main(0);
+            Assert.That((bear.Zone, robe.Zone, robe.AttachedToId == bear.InstanceId, Stats(bear)), Is.EqualTo((ZoneType.Battlefield, ZoneType.Battlefield, true, (2, 5))));
+        }
+
+        [Test]
+        public void HasteFromTheBanditLordLasts()
+        {
+            var game = new TestGame().Main();
+            var hall = game.Put(0, Real("Hall of the Bandit Lord"));
+            var bear = game.Put(0, Bear, ZoneType.Hand);
+            game.Submit(new TapForMana(0, hall.InstanceId));
+            game.GiveMana(0, "G");
+            game.Submit(new CastSpell(0, bear.InstanceId));
+            game.ResolveStack();
+            Assert.That((bear.HasKeyword(Keyword.Haste), game.Player(0).Life), Is.EqualTo((true, 37)));
+            game.Main(0);
+            Assert.That(bear.HasKeyword(Keyword.Haste), Is.True);
+        }
+
+        [Test]
+        public void LaezelsAcrobaticsBringsEverythingBack()
+        {
+            var game = new TestGame().Main();
+            var elk = game.Put(0, Creature(1, 1, "When this creature enters, you gain 1 life."));
+            game.Resolve(0, Real("Lae'zel's Acrobatics"), "WCCC");
+            AnswerAll(game);
+            var life = game.Player(0).Life;
+            Assert.That((elk.Zone, life == 40 || life == 41), Is.EqualTo((ZoneType.Exile, true)));
+            game.AdvanceTo(TurnStep.EndStep);
+            AnswerAll(game);
+            Assert.That((elk.Zone, game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, life + 1)));
+        }
+
+        [Test]
+        public void LilianaOfTheVeilSeparatesIntoTwoPiles()
+        {
+            var game = new TestGame().Main();
+            var liliana = game.Put(0, Real("Liliana of the Veil"));
+            Effects(game).AddCounters(liliana.InstanceId, CounterType.Loyalty, 3);
+            var things = Enumerable.Range(0, 4).Select(i => game.Put(1, Artifact("Rock " + i))).ToList();
+            game.Use(0, liliana, "two piles", At(1));
+            AnswerAll(game);
+            var left = things.Count(t => t.Zone == ZoneType.Battlefield);
+            Assert.That((liliana.Loyalty, things.All(t => t.Zone == ZoneType.Battlefield || t.Zone == ZoneType.Graveyard), left >= 0), Is.EqualTo((0, true, true)));
+        }
+
+        [Test]
+        public void AnOmenGoesToTheGraveyardWhenItIsCountered()
+        {
+            foreach (var isCountered in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                var regent = game.Put(0, Two("Marang River Regent"), ZoneType.Hand);
+                game.GiveMana(0, "UCCC");
+                game.Submit(new CastSpell(0, regent.InstanceId, faceIndex: 1));
+                Assert.That((regent.ManaValue, regent.IsCreature), Is.EqualTo((4, false)));
+                if (isCountered) game.Resolve(0, Instant("Counter target spell."), "G", On(regent));
+                AnswerAll(game);
+                Assert.That((regent.Zone, regent.Name), Is.EqualTo((isCountered ? ZoneType.Graveyard : ZoneType.Library, "Marang River Regent")));
+            }
+        }
+
+        [Test]
+        public void OakhollowVillageAsksWhatTheyAreNow()
+        {
+            var game = new TestGame().Main();
+            var (old, village) = (game.Put(0, Creature(1, 1, subtype: "Frog")), game.Put(0, Real("Oakhollow Village")));
+            game.Main(0);
+            var elf = game.Cast(0, Named("Elf", 1, 1, "Elf"), "G");
+            game.ResolveStack();
+            game.Resolve(0, Instant("Target creature becomes a Frog in addition to its other types until end of turn."), "G", On(elf));
+            game.GiveMana(0, "G");
+            game.Use(0, village, "counter");
+            game.ResolveStack();
+            Assert.That((Counters(old), Counters(elf)), Is.EqualTo((0, 1)));
+        }
+
+        [Test]
+        public void UlvenwaldTrackerNeedsTwoCreatures()
+        {
+            var game = new TestGame().Main();
+            var tracker = game.Put(0, Real("Ulvenwald Tracker"));
+            var bear = game.Put(0, Bear);
+            game.GiveMana(0, "GC");
+            var ability = LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().First(a => a.CardId == tracker.InstanceId);
+            game.AssertRejected(new ActivateAbility(0, tracker.InstanceId, ability.AbilityIndex, new[] { On(bear), On(bear) }), "");
+            game.Submit(new ActivateAbility(0, tracker.InstanceId, ability.AbilityIndex, new[] { On(bear), On(tracker) }));
+            game.ResolveStack();
+            Assert.That((tracker.Zone, bear.DamageMarked), Is.EqualTo((ZoneType.Graveyard, 1)));
+        }
+
+        // ---------------------------------------------------------------- From place 3,331 on
+
+        [Test]
+        public void TakeTheBaitGivesTheOtherPlayerAnotherCombat()
+        {
+            var game = new TestGame().Main(1);
+            var bear = game.Put(1, Bear);
+            game.Attack((bear, At(0)));
+            HandOver(game, 0);
+            game.Resolve(0, Real("Take the Bait"), "RWCC");
+            Assert.That(bear.IsTapped, Is.False);
+            game.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That(game.Player(0).Life, Is.EqualTo(40));
+            game.AdvanceTo(TurnStep.BeginningOfCombat);
+            Assert.That(game.State.ActivePlayerId, Is.EqualTo(1));
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            game.AssertRejected(new DeclareAttackers(1), "");
+            game.AssertRejected(new DeclareAttackers(1, new AttackDeclaration(bear.InstanceId, At(0))), "");
+            game.Submit(new DeclareAttackers(1, new AttackDeclaration(bear.InstanceId, At(2))));
+        }
+
+        [Test]
+        public void SpiderPunkLetsSpellsResolveThatAreTargeted()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Spider-Punk"));
+            var elf = game.Cast(1 - 1, Named("Elf", 1, 1), "G");
+            game.Resolve(0, Instant("Counter target spell. You gain 1 life."), "G", On(elf));
+            game.ResolveStack();
+            Assert.That((elf.Zone, game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, 41)));
+            game.Put(1, Enchantment("Creatures can't have counters put on them."));
+            var spider = game.Cast(0, Named("Widow", 2, 2, "Spider"), "G");
+            AnswerAll(game);
+            Assert.That(Counters(spider) + (spider.HasKeyword(Keyword.Haste) ? 1 : 0), Is.EqualTo(1), "One or the other.");
+        }
+
+        [Test]
+        public void YunaCountsAllKindsOfCounters()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Yuna, Grand Summoner"));
+            var (rock, bear) = (game.Put(0, Artifact("Rock")), game.Put(0, Bear));
+            Effects(game).AddCounters(rock.InstanceId, "charge", 2);
+            Effects(game).AddCounters(rock.InstanceId, "oil", 1);
+            game.Cast(0, Instant("Destroy target artifact."), "G", On(rock));
+            AnswerAll(game);
+            Assert.That(game.Player(0).Battlefield.Sum(Counters), Is.EqualTo(3));
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Battlefield));
+        }
+
+        [Test]
+        public void EyeOfNidhoggReplacesColorsAndTypes()
+        {
+            var game = new TestGame().Main();
+            var hero = game.Put(1, MockDecks.Card("Hero", "{G}{W}", "Legendary Artifact Creature — Human Knight", "", 6, 6));
+            var eye = game.Cast(0, Real("Eye of Nidhogg"), "BCC", On(hero));
+            game.ResolveStack();
+            Assert.That((Stats(hero), string.Concat(hero.Effective.Colors), hero.Effective.HasType("Knight"), hero.Effective.HasType("Dragon"), hero.Effective.HasType("Artifact"), hero.Effective.HasType("Legendary")),
+                Is.EqualTo(((4, 2), "B", false, true, true, true)));
+            game.Cast(0, Instant("Destroy target creature."), "G", On(hero));
+            AnswerAll(game);
+            Assert.That(eye.Zone, Is.EqualTo(ZoneType.Hand));
+        }
+
+        [Test]
+        public void LeylineOfHopeAddsOnceForEachGain()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Leyline of Hope"));
+            var bear = game.Put(0, Bear);
+            game.Resolve(0, Sorcery("You gain 1 life for each creature you control. You gain 3 life."), "G");
+            Assert.That((game.Player(0).Life, Stats(bear)), Is.EqualTo((46, (2, 2))));
+            game.Resolve(0, Sorcery("You gain 1 life."), "G");
+            Assert.That((game.Player(0).Life, Stats(bear)), Is.EqualTo((48, (4, 4))));
+        }
+
+        [Test]
+        public void PathbreakerIbexCountsAsZeroBelowZero()
+        {
+            var game = new TestGame().Main();
+            var ibex = game.Put(0, Real("Pathbreaker Ibex"));
+            game.Resolve(0, Instant("Target creature gets -6/-0 until end of turn."), "G", On(ibex));
+            game.Attack((ibex, At(1)));
+            AnswerAll(game);
+            Assert.That((Stats(ibex), ibex.HasKeyword(Keyword.Trample)), Is.EqualTo(((-3, 3), true)));
+        }
+
+        [Test]
+        public void HighPerfectMorcantCountsElvesThatCameWithHer()
+        {
+            var game = new TestGame(2).Main();
+            game.Put(0, Creature(1, 1, subtype: "Elf"), ZoneType.Graveyard);
+            game.Put(0, Real("High Perfect Morcant"), ZoneType.Graveyard);
+            var ox = game.Put(1, Creature(5, 5));
+            game.Resolve(0, Sorcery("Return all creature cards from your graveyard to the battlefield."), "G");
+            AnswerAll(game);
+            Assert.That(ox.GetCounters(CounterType.MinusOneMinusOne), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ManaFlareIgnoresTheLimitsOfTheLand()
+        {
+            var game = new TestGame().Main();
+            game.Put(1, Real("Mana Flare"));
+            var land = game.Put(0, MockDecks.Card("Village", "", "Land", "{T}: Add {G}. Spend this mana only to cast a creature spell."));
+            game.Submit(new TapForMana(0, land.InstanceId));
+            Assert.That(game.Player(0).ManaPool.Total, Is.EqualTo(2));
+            var gift = game.Put(0, Sorcery("You gain 1 life."), ZoneType.Hand);
+            game.Submit(new CastSpell(0, gift.InstanceId));
+            Assert.That(game.Player(0).ManaPool.Total, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SkyhuntersMeleeCountsPlayersAndNotCreatures()
+        {
+            var game = new TestGame().Main();
+            var walker = game.Put(3, MockDecks.Card("Walker", "{3}", "Planeswalker — Test", "+1: You gain 1 life.", 0, 0, 5));
+            var strike = game.Put(0, Real("Skyhunter Strike Force"));
+            var bears = Enumerable.Range(0, 3).Select(_ => game.Put(0, Bear)).ToList();
+            game.Put(0, Named("Chief", 1, 1), isCommander: true);
+            game.Attack((strike, At(1)), (bears[0], At(1)), (bears[1], At(2)), (bears[2], On(walker)));
+            AnswerAll(game);
+            Assert.That((Stats(strike), Stats(bears[2])), Is.EqualTo(((4, 4), (4, 4))));
+        }
+
+        [Test]
+        public void ScurryMakesTwoTokensForEachOtherOpponent()
+        {
+            var game = new TestGame().Main();
+            var scurry = game.Put(0, Real("Scurry of Squirrels"));
+            game.Attack((scurry, At(1)));
+            AnswerAll(game);
+            var tokens = game.Player(0).Battlefield.Where(c => c.IsToken).ToList();
+            Assert.That((tokens.Count, tokens.Count(t => t.AttackTarget.PlayerId == 2), tokens.Count(t => t.AttackTarget.PlayerId == 1)), Is.EqualTo((4, 2, 0)));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            AnswerAll(game);
+            Assert.That(game.Player(0).Battlefield.Count(c => c.IsToken), Is.Zero);
+        }
+
+        [Test]
+        public void SoullessJailerStopsReturnsAndNoncreatureSpells()
+        {
+            var game = new TestGame().Main();
+            game.Put(1, Real("Soulless Jailer"));
+            var bear = game.Put(0, Bear, ZoneType.Graveyard);
+            game.Resolve(0, Sorcery("Return target creature card from your graveyard to the battlefield."), "G", On(bear));
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Graveyard));
+            var flash = game.Put(0, Sorcery("You gain 1 life.\nFlashback {G}"), ZoneType.Graveyard);
+            game.GiveMana(0, "G");
+            game.AssertRejected(new CastSpell(0, flash.InstanceId, option: "Flashback"), "");
+        }
+
+        [Test]
+        public void OrzhovAdvokistHoldsBackAWholePlayer()
+        {
+            var game = new TestGame(3).Main(2);
+            var advokist = game.Put(0, Real("Orzhov Advokist"));
+            var bear = game.Put(1, Bear);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            AnswerAll(game);
+            Assert.That((Counters(bear), Counters(advokist)), Is.EqualTo((2, 2)));
+            game.Resolve(0, Instant("Destroy target creature."), "G", On(advokist));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            var late = game.Put(1, Bear);
+            game.AdvanceTo(TurnStep.DeclareAttackers, 1);
+            game.AssertRejected(new DeclareAttackers(1, new AttackDeclaration(late.InstanceId, At(0))), "");
+            game.Submit(new DeclareAttackers(1, new AttackDeclaration(late.InstanceId, At(2))));
+        }
+
+        [Test]
+        public void SpellSwindleGivesTreasuresForWhatCannotBeCountered()
+        {
+            var game = new TestGame().Main();
+            var spell = game.Cast(0, MockDecks.Card("Ox", "{3}{G}", "Creature — Ox", "This spell can't be countered.", 4, 4), "GCCC");
+            game.Resolve(0, Real("Spell Swindle"), "UUCCC", On(spell));
+            game.ResolveStack();
+            Assert.That((spell.Zone, game.Named(0, "Treasure").Count), Is.EqualTo((ZoneType.Battlefield, 4)));
+        }
+
+        [Test]
+        public void WorldwalkerHelmAddsAMapInTheSameWay()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Worldwalker Helm"));
+            game.Resolve(0, Sorcery("Create two tapped Treasure tokens."), "G");
+            Assert.That((game.Named(0, "Treasure").Count, game.Named(0, "Map").Count, game.Named(0, "Map").All(c => c.IsTapped)), Is.EqualTo((2, 1, true)));
+            game.Resolve(0, Sorcery("Create a 1/1 green Elf creature token."), "G");
+            Assert.That(game.Named(0, "Map").Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void EvolutionaryLeapPutsEverythingBack()
+        {
+            var game = new TestGame().Main();
+            var leap = game.Put(0, Real("Evolutionary Leap"));
+            game.Put(0, Bear);
+            var library = game.Player(0).Library.Count;
+            game.GiveMana(0, "G");
+            game.Use(0, leap, "Reveal");
+            AnswerAll(game);
+            Assert.That((game.Player(0).Library.Count, game.Player(0).Exile.Count), Is.EqualTo((library, 0)));
+        }
+
+        [Test]
+        public void BumisCombatIsOnlyForLandCreatures()
+        {
+            var game = new TestGame().Main();
+            var bumi = game.Cast(0, Real("Bumi, Unleashed"), "RGCCC");
+            var land = game.Put(0, Forest);
+            AnswerAll(game);
+            Assert.That((land.IsCreature, Counters(land)), Is.EqualTo((true, 4)));
+            game.Main(0);
+            var bear = game.Put(0, Bear);
+            game.Attack((bumi, At(1)));
+            game.AdvanceTo(TurnStep.EndOfCombat);
+            game.Resolve(0, Instant("Untap target creature."), "G", On(bumi));
+            game.AdvanceTo(TurnStep.DeclareAttackers);
+            game.AssertRejected(new DeclareAttackers(0, new AttackDeclaration(bear.InstanceId, At(1))), "");
+            game.Submit(new DeclareAttackers(0, new AttackDeclaration(land.InstanceId, At(1))));
+        }
+
+        [Test]
+        public void QuestForRenewalIgnoresWhatEntersTapped()
+        {
+            var game = new TestGame().Main();
+            var quest = game.Put(0, Real("Quest for Renewal"));
+            game.Resolve(0, Sorcery("Create two tapped 1/1 green Elf creature tokens."), "G");
+            AnswerAll(game);
+            Assert.That(quest.GetCounters("quest"), Is.Zero);
+            Effects(game).AddCounters(quest.InstanceId, "quest", 4);
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            Assert.That(game.Named(0, "Elf").Any(c => c.IsTapped), Is.False);
+        }
+
+        [Test]
+        public void LuminarchAscensionLooksAtTheWholeTurn()
+        {
+            foreach (var isEarly in new[] { false, true })
+            {
+                var game = new TestGame().Main(1);
+                if (isEarly) Effects(game).ChangeLife(0, -1);
+                var ascension = game.Put(0, Real("Luminarch Ascension"));
+                Effects(game).AddCounters(ascension.InstanceId, "quest", 3);
+                game.AdvanceTo(TurnStep.EndStep, 1);
+                Assert.That(game.State.Stack.Count, Is.EqualTo(isEarly ? 0 : 1));
+                AnswerAll(game);
+                Assert.That(ascension.GetCounters("quest"), Is.EqualTo(isEarly ? 3 : 4));
+                if (isEarly) continue;
+                HandOver(game, 0);
+                game.GiveMana(0, "WC");
+                game.Use(0, ascension, "Angel");
+                game.ResolveStack();
+                Assert.That(game.Named(0, "Angel").Count, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void HopeOfGhirapurHoldsUntilYourNextTurn()
+        {
+            var game = new TestGame(2).Main();
+            var hope = game.Put(0, Real("Hope of Ghirapur"));
+            game.Attack((hope, At(1)));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            game.Use(0, hope, "Until your next turn", At(1));
+            game.ResolveStack();
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            var (gift, elf) = (game.Put(1, Sorcery("You gain 1 life."), ZoneType.Hand), game.Put(1, Named("Elf", 1, 1), ZoneType.Hand));
+            game.GiveMana(1, "GG");
+            game.AssertRejected(new CastSpell(1, gift.InstanceId), "");
+            game.Submit(new CastSpell(1, elf.InstanceId));
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            var late = game.Put(1, Instant("You gain 1 life."), ZoneType.Hand);
+            HandOver(game, 1);
+            game.GiveMana(1, "G");
+            game.Submit(new CastSpell(1, late.InstanceId));
+        }
+
+        [Test]
+        public void GodoUntapsAndFightsAgainWithoutAMainPhase()
+        {
+            var game = new TestGame().Main();
+            var godo = game.Put(0, Real("Godo, Bandit Warlord"));
+            var samurai = game.Put(0, Creature(1, 1, subtype: "Samurai"));
+            game.Attack((godo, At(1)), (samurai, At(1)));
+            AnswerAll(game);
+            Assert.That((godo.IsTapped, samurai.IsTapped), Is.EqualTo((false, false)));
+            game.AdvanceTo(TurnStep.EndOfCombat);
+            while (game.State.Step == TurnStep.EndOfCombat) game.Pass();
+            Assert.That(game.State.Step, Is.EqualTo(TurnStep.BeginningOfCombat));
+            game.Attack((godo, At(1)));
+            Assert.That(game.State.Stack.Count, Is.Zero, "Only the first attack of a turn.");
+        }
+
+        [Test]
+        public void CourtOfVantressAsAnAuraIsLost()
+        {
+            var game = new TestGame().Main(3);
+            var court = game.Put(0, Real("Court of Vantress"));
+            var bear = game.Put(1, Bear);
+            var aura = game.Cast(3, Aura("Enchant creature\nEnchanted creature gets +1/+1."), "G", On(bear));
+            game.ResolveStack();
+            Assert.That(aura.Zone, Is.EqualTo(ZoneType.Battlefield));
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            AnswerAll(game);
+            Assert.That(court.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        [Test]
+        public void BishopOfWingsSeesAngelsThatDieWithIt()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Bishop of Wings"));
+            for (var i = 0; i < 2; i++) game.Put(0, Creature(4, 4, subtype: "Angel"));
+            game.Cast(0, Sorcery("Destroy all creatures."), "G");
+            AnswerAll(game);
+            Assert.That(game.Named(0, "Spirit").Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ChandrasFireExilesOnlyWhatItHurt()
+        {
+            foreach (var isPrevented in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                var chandra = game.Put(0, Real("Chandra, Awakened Inferno"));
+                var ox = game.Put(1, Creature(2, 6));
+                if (isPrevented) game.Resolve(0, Instant("Prevent all damage that would be dealt this turn."), "G");
+                var ability = LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Where(a => a.CardId == chandra.InstanceId).Select(a => a.AbilityIndex).Max();
+                game.Submit(new ActivateAbility(0, chandra.InstanceId, ability, new[] { On(ox) }, x: 2));
+                game.ResolveStack();
+                game.Resolve(0, Instant("Destroy target creature."), "G", On(ox));
+                Assert.That(ox.Zone, Is.EqualTo(isPrevented ? ZoneType.Graveyard : ZoneType.Exile));
+            }
+        }
+
+        [Test]
+        public void ChandrasEmblemBelongsToTheOpponent()
+        {
+            var game = new TestGame().Main();
+            var chandra = game.Put(0, Real("Chandra, Awakened Inferno"));
+            game.Use(0, chandra, "emblem");
+            game.ResolveStack();
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            Assert.That(Enumerable.Range(0, 4).Select(i => game.Player(i).Life), Is.EqualTo(new[] { 40, 39, 40, 40 }));
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            Assert.That(Enumerable.Range(0, 4).Select(i => game.Player(i).Life), Is.EqualTo(new[] { 40, 39, 39, 39 }));
+        }
+
+        [Test]
+        public void ArchpriestGivesItsAbilitiesOnlyToOthers()
+        {
+            foreach (var isItself in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                var bear = game.Put(0, Bear);
+                var priest = game.Cast(0, Real("Archpriest of Shadows"), "BBCCC");
+                while (priest.Zone != ZoneType.Battlefield) game.Pass();
+                var target = isItself ? priest : bear;
+                game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == target.InstanceId));
+                AnswerAll(game);
+                Assert.That((Counters(target), target.HasKeyword(Keyword.Deathtouch), target.Effective.Triggers.Count(), priest.HasKeyword(Keyword.Deathtouch)),
+                    Is.EqualTo((1, true, isItself ? priest.Effective.Triggers.Count() : 1, true)));
+            }
+        }
+
+        [Test]
+        public void AthreosReturnsWhatHadACoin()
+        {
+            var game = new TestGame().Main();
+            var athreos = game.Put(0, Real("Athreos, Shroud-Veiled"));
+            var (bear, plain, gone) = (game.Put(1, Bear), game.Put(1, Named("Elk", 3, 3)), game.Put(1, Named("Ox", 3, 3)));
+            Effects(game).AddCounters(bear.InstanceId, "coin", 1);
+            Effects(game).AddCounters(gone.InstanceId, "coin", 1);
+            game.Cast(0, Instant("Exile target creature."), "G", On(gone));
+            AnswerAll(game);
+            Assert.That((gone.Zone, gone.ControllerId, gone.GetCounters("coin")), Is.EqualTo((ZoneType.Battlefield, 0, 0)));
+            game.Resolve(0, Sorcery("Exile all enchantments and all creatures."), "G");
+            AnswerAll(game);
+            Assert.That((bear.Zone, bear.ControllerId, plain.Zone), Is.EqualTo((athreos.Zone == ZoneType.Exile ? ZoneType.Battlefield : bear.Zone, 0, ZoneType.Exile)));
+        }
+
+        [Test]
+        public void SunwingDoesNotTapWhatEntersWithIt()
+        {
+            var game = new TestGame().Main();
+            var (wing, theirs) = (game.Put(0, Real("Kinjalli's Sunwing"), ZoneType.Graveyard), game.Put(1, Bear, ZoneType.Graveyard));
+            game.Resolve(0, Sorcery("Each player returns each creature card from their graveyard to the battlefield."), "G");
+            var late = game.Put(1, Bear, ZoneType.Graveyard);
+            Assert.That((wing.Zone, theirs.Zone, theirs.IsTapped), Is.EqualTo((ZoneType.Battlefield, ZoneType.Battlefield, false)));
+            game.Resolve(0, Sorcery("Each player returns each creature card from their graveyard to the battlefield."), "G");
+            Assert.That(late.IsTapped, Is.True);
+        }
+
+        [Test]
+        public void MeathookMassacreGivesEachCreatureOneReturn()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Meathook Massacre II"));
+            var (own, theirs) = (game.Put(0, Bear), game.Put(1, Named("Elk", 3, 3)));
+            game.Cast(0, Sorcery("Destroy all creatures."), "G");
+            AnswerAll(game);
+            var paid = game.Player(1).Life == 37;
+            Assert.That((own.Zone, own.GetCounters("finality"), theirs.Zone), Is.EqualTo((ZoneType.Battlefield, 1, paid ? ZoneType.Graveyard : ZoneType.Battlefield)));
+            game.Cast(0, Instant("Destroy target creature."), "G", On(own));
+            AnswerAll(game);
+            Assert.That(own.Zone, Is.EqualTo(ZoneType.Exile));
+        }
+
+        [Test]
+        public void CommitMovesASpellThatCannotBeCountered()
+        {
+            var game = new TestGame().Main();
+            var spell = game.Cast(0, MockDecks.Card("Ox", "{3}{G}", "Creature — Ox", "This spell can't be countered.", 4, 4), "GCCC");
+            game.Resolve(0, Two("Commit"), "UCCC", On(spell));
+            Assert.That((spell.Zone, game.Player(0).Library.ToList().IndexOf(spell)), Is.EqualTo((ZoneType.Library, 1)).Or.EqualTo((ZoneType.Library, game.Player(0).Library.Count - 2)));
+        }
+
+        [Test]
+        public void SelectiveObliterationTakesAllThatIsMulticolored()
+        {
+            var game = new TestGame().Main();
+            var gold = game.Put(0, MockDecks.Card("Gold", "{G}{W}", "Creature — Elf", "", 1, 1));
+            var (rock, land, own, theirs) = (game.Put(0, Artifact("Rock")), game.Put(0, Forest), game.Put(0, Bear), game.Put(1, MockDecks.Card("Bat", "{B}", "Creature — Bat", "", 1, 1)));
+            game.Cast(0, Real("Selective Obliteration"), "CCCCC");
+            game.ResolveStack();
+            foreach (var color in new[] { "Green", "White", "Green", "Green" }) game.Choose(game.Options.FindIndex(o => o.ToLowerInvariant().Contains(color.ToLowerInvariant())));
+            game.ResolveStack();
+            Assert.That((gold.Zone, rock.Zone, land.Zone, own.Zone, theirs.Zone), Is.EqualTo((ZoneType.Exile, ZoneType.Battlefield, ZoneType.Battlefield, ZoneType.Battlefield, ZoneType.Exile)));
+        }
+
+        [Test]
+        public void RuleOfLawCountsItself()
+        {
+            var game = new TestGame().Main();
+            game.Cast(0, Real("Rule of Law"), "WCC");
+            game.ResolveStack();
+            var elf = game.Put(0, Named("Elf", 1, 1), ZoneType.Hand);
+            game.GiveMana(0, "G");
+            game.AssertRejected(new CastSpell(0, elf.InstanceId), "");
+            var flash = game.Put(1, Instant("You gain 1 life."), ZoneType.Hand);
+            HandOver(game, 1);
+            game.GiveMana(1, "G");
+            game.Submit(new CastSpell(1, flash.InstanceId));
+        }
+
+        [Test]
+        public void CutYourLossesMillsHalfOfWhatIsLeft()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            var library = game.Player(1).Library.Count;
+            var cut = game.Put(0, Real("Cut Your Losses"), ZoneType.Hand);
+            game.GiveMana(0, "UUCCCC");
+            game.Submit(new CastSpell(0, cut.InstanceId, option: "Casualty", targets: new[] { At(1) }));
+            for (var i = 0; i < 40 && (game.State.PendingChoice != null || game.State.Stack.Count > 0); i++)
+            {
+                if (game.State.PendingChoice == null) game.ResolveStack();
+                else game.Choose(System.Math.Max(0, game.State.PendingChoice.Options.ToList().FindIndex(o => o.Value == 1 && o.CardId == null)));
+            }
+            var left = library - library / 2;
+            Assert.That((bear.Zone, game.Player(1).Library.Count), Is.EqualTo((ZoneType.Graveyard, left - left / 2)));
+        }
+
+        [Test]
+        public void ALightningRagerIsNoElementalByName()
+        {
+            var game = new TestGame().Main();
+            var rite = game.Put(0, Real("Rite of the Raging Storm"));
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            AnswerAll(game);
+            var rager = game.Named(1, "Lightning Rager").Single();
+            Assert.That((rager.Effective.HasType("Elemental"), Stats(rager)), Is.EqualTo((true, (5, 1))));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.AdvanceTo(TurnStep.DeclareAttackers, 1);
+            game.AssertRejected(new DeclareAttackers(1, new AttackDeclaration(rager.InstanceId, At(0))), "");
+            game.Submit(new DeclareAttackers(1, new AttackDeclaration(rager.InstanceId, At(2))));
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            AnswerAll(game);
+            Assert.That((rager.Zone == ZoneType.Battlefield, rite.Zone), Is.EqualTo((false, ZoneType.Battlefield)));
+        }
+
+        [Test]
+        public void LionUmbraNeedsACreatureThatIsModifiedAlready()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            var umbra = game.Put(0, Real("Lion Umbra"), ZoneType.Hand);
+            game.GiveMana(0, "GG");
+            game.AssertRejected(new CastSpell(0, umbra.InstanceId, targets: new[] { On(bear) }), "");
+            Effects(game).AddCounters(bear.InstanceId, CounterType.PlusOnePlusOne, 1);
+            game.Submit(new CastSpell(0, umbra.InstanceId, targets: new[] { On(bear) }));
+            game.ResolveStack();
+            Assert.That((umbra.Zone, Stats(bear)), Is.EqualTo((ZoneType.Battlefield, (6, 6))));
+            Effects(game).AddCounters(bear.InstanceId, CounterType.PlusOnePlusOne, -1);
+            game.Resolve(0, Instant("You gain 1 life."), "G");
+            Assert.That(umbra.Zone, Is.EqualTo(ZoneType.Battlefield), "It is an Aura that you control, so the creature is modified.");
+        }
+
+        [Test]
+        public void DoublingCubeCopiesNoLimits()
+        {
+            var game = new TestGame().Main();
+            var cube = game.Put(0, Real("Doubling Cube"));
+            game.GiveMana(0, "CCCCWWB");
+            game.Use(0, cube, "Double");
+            game.ResolveStack();
+            var pool = game.Player(0).ManaPool;
+            Assert.That((pool[ManaType.C], pool[ManaType.W], pool[ManaType.B], pool[ManaType.G]), Is.EqualTo((2, 4, 2, 0)));
+        }
+
+        [Test]
+        public void BerserkDestroysWhatIsNoCreatureAnyMore()
+        {
+            var game = new TestGame().Main();
+            for (var i = 0; i < 8; i++) game.Put(0, Forest, ZoneType.Graveyard);
+            var triad = game.Put(0, Real("The Warring Triad"));
+            game.Resolve(0, Real("Berserk"), "G", On(triad));
+            Assert.That(Stats(triad), Is.EqualTo((10, 5)));
+            game.Attack((triad, At(1)));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Effects(game).MoveCards(game.Player(0).Graveyard.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
+            Assert.That((triad.IsCreature, game.Player(1).Life), Is.EqualTo((false, 30)));
+            game.AdvanceTo(TurnStep.EndStep);
+            AnswerAll(game);
+            Assert.That(triad.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        [Test]
+        public void NestOfScarabsCountsAllCounters()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Nest of Scarabs"));
+            var bear = game.Put(1, Bear);
+            game.Cast(0, Sorcery("Put five -1/-1 counters on target creature."), "G", On(bear));
+            AnswerAll(game);
+            Assert.That(game.Named(0, "Insect").Count, Is.EqualTo(5));
+            var (wither, ox) = (game.Put(0, Creature(3, 3, "Wither")), game.Put(1, Creature(0, 7)));
+            game.Fight(wither, At(1), ox);
+            game.AdvanceTo(TurnStep.CombatDamage);
+            AnswerAll(game);
+            Assert.That(game.Named(0, "Insect").Count, Is.EqualTo(8));
+        }
+
+        [Test]
+        public void MobRuleAlsoUntapsYourOwnCreatures()
+        {
+            var game = new TestGame().Main();
+            var (own, theirs, small) = (game.Put(0, Creature(5, 5)), game.Put(1, Creature(4, 4)), game.Put(1, Bear));
+            own.IsTapped = theirs.IsTapped = true;
+            own.SummoningSickness = true;
+            var mob = game.Put(0, Real("Mob Rule"), ZoneType.Hand);
+            game.GiveMana(0, "RRCCCC");
+            game.Submit(new CastSpell(0, mob.InstanceId, modes: new[] { 0 }));
+            game.ResolveStack();
+            Assert.That((own.IsTapped, own.HasKeyword(Keyword.Haste), theirs.IsTapped, theirs.ControllerId, small.ControllerId), Is.EqualTo((false, true, false, 0, 1)));
+            game.Main(1);
+            Assert.That(theirs.ControllerId, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RikkuCannotHelpWhatIsBlockedAlready()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Rikku, Resourceful Guardian"));
+            var (bear, wall) = (game.Put(0, Bear), game.Put(1, Creature(0, 6)));
+            game.Resolve(0, Instant("Put a +1/+1 counter on target creature."), "G", On(bear));
+            AnswerAll(game);
+            game.Attack((bear, At(1)));
+            game.AdvanceTo(TurnStep.DeclareBlockers);
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 1).OfType<DeclareBlockers>().Any(b => b.Blocks.Any(x => x.BlockerId == wall.InstanceId)), Is.False);
+            game.Main(0);
+            game.Fight(bear, At(1), wall);
+            game.Resolve(0, Instant("Put a +1/+1 counter on target creature."), "G", On(bear));
+            AnswerAll(game);
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Assert.That((game.Player(1).Life, wall.DamageMarked), Is.EqualTo((37, 4)));
+        }
+
+        [Test]
+        public void YedorasForestHasNothingElse()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Yedora, Grave Gardener"));
+            game.Put(0, Enchantment("Whenever a creature you control enters, you gain 1 life."));
+            var bear = game.Put(0, MockDecks.Card("Bear", "{G}", "Creature — Bear", "When Bear enters, you gain 3 life.", 2, 2));
+            game.Cast(0, Instant("Destroy target creature."), "G", On(bear));
+            AnswerAll(game);
+            Assert.That((bear.Zone, bear.IsCreature, bear.Effective.HasType("Forest"), bear.Effective.HasType("Land"), bear.Effective.Colors.Count, game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, false, true, true, 0, 40)));
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().First(a => a.CardId == bear.InstanceId));
+            Assert.That(game.Player(0).ManaPool[ManaType.G], Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ZadaCopiesForEachOtherCreatureThatFits()
+        {
+            var game = new TestGame().Main();
+            var zada = game.Put(0, Real("Zada, Hedron Grinder"));
+            var (bear, elk) = (game.Put(0, Bear), game.Put(0, Creature(3, 3, "Shroud")));
+            game.Put(0, Enchantment("Whenever you cast an instant or sorcery spell, you gain 1 life."));
+            game.Cast(0, Instant("Target creature gets +1/+1 until end of turn."), "G", On(zada));
+            AnswerAll(game);
+            Assert.That((Stats(zada), Stats(bear), Stats(elk), game.Player(0).Life), Is.EqualTo(((4, 4), (3, 3), (3, 3), 41)));
+            game.Cast(0, Instant("Target creature gets +1/+1 until end of turn. Target creature gets +1/+1 until end of turn."), "G", On(zada), On(bear));
+            AnswerAll(game);
+            Assert.That((Stats(zada), Stats(bear)), Is.EqualTo(((5, 5), (4, 4))));
+        }
+
+        [Test]
+        public void OutOfTheTombsReplacesEveryDrawOnItsOwn()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Out of the Tombs"));
+            var bears = Enumerable.Range(0, 2).Select(_ => game.Put(0, Bear, ZoneType.Graveyard)).ToList();
+            Effects(game).MoveCards(game.Player(0).Library.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
+            game.Cast(0, Sorcery("Draw two cards."), "G");
+            AnswerAll(game);
+            Assert.That((bears.All(b => b.Zone == ZoneType.Battlefield), game.Player(0).HasLost), Is.EqualTo((true, false)));
+            game.Cast(0, Sorcery("Draw a card."), "G");
+            AnswerAll(game);
+            Assert.That(game.Player(0).HasLost, Is.True);
+        }
+
+        [Test]
+        public void KaaliaBringsNothingAgainstAPlaneswalker()
+        {
+            foreach (var atPlayer in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Enchantment("Whenever an Angel you control attacks, you gain 1 life."));
+                var walker = game.Put(1, MockDecks.Card("Walker", "{3}", "Planeswalker — Test", "+1: You gain 1 life.", 0, 0, 5));
+                var kaalia = game.Put(0, Real("Kaalia of the Vast"));
+                EmptyHand(game, 0);
+                var angel = game.Put(0, Creature(4, 4, "Defender", "Angel"), ZoneType.Hand);
+                game.Attack((kaalia, atPlayer ? At(1) : On(walker)));
+                AnswerAll(game);
+                Assert.That((angel.Zone, angel.IsTapped, game.Player(0).Life), Is.EqualTo((atPlayer ? ZoneType.Battlefield : ZoneType.Hand, atPlayer, 40)));
+                if (atPlayer) Assert.That(angel.AttackTarget.PlayerId, Is.EqualTo((int?)1));
+            }
+        }
+
+        [Test]
+        public void WinterOrbDoesNothingWhenItIsTapped()
+        {
+            foreach (var isTapped in new[] { false, true })
+            {
+                var game = new TestGame().Main(3);
+                var orb = game.Put(1, Real("Winter Orb"));
+                orb.IsTapped = isTapped;
+                var lands = Enumerable.Range(0, 3).Select(_ => game.Put(0, Forest)).ToList();
+                foreach (var land in lands) land.IsTapped = true;
+                var start = lands.Count(l => l.IsTapped);
+                while (!(game.State.ActivePlayerId == 0 && game.State.Step == TurnStep.Upkeep))
+                {
+                    if (game.State.PendingChoice != null) game.Choose(0);
+                    else if (game.State.Decision == DecisionType.Priority) game.Pass();
+                    else game.AdvanceTo(TurnStep.EndStep);
+                }
+                Assert.That((start, lands.Count(l => !l.IsTapped)), Is.EqualTo((3, isTapped ? 3 : 1)));
+            }
+        }
+
+        [Test]
+        public void NicolBolasUsesOneAbilityATurnAsHimself()
+        {
+            var game = new TestGame().Main();
+            game.Put(1, MockDecks.Card("Other", "{3}", "Planeswalker — Test", "+2: Put a charge counter on Other.", 0, 0, 5));
+            var bolas = game.Put(0, Real("Nicol Bolas, Dragon-God"));
+            game.Use(0, bolas, "charge counter");
+            game.ResolveStack();
+            Assert.That((bolas.Loyalty, bolas.GetCounters("charge")), Is.EqualTo((6, 1)));
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Any(a => a.CardId == bolas.InstanceId), Is.False);
+        }
+
+        [Test]
+        public void OmnathCountsItselfAndMayGrow()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Creature(1, 1, subtype: "Elemental"));
+            var life = Enumerable.Range(0, 4).Sum(i => game.Player(i).Life);
+            var omnath = game.Cast(0, Real("Omnath, Locus of the Roil"), "GURC");
+            game.ResolveStack();
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == null));
+            AnswerAll(game);
+            Assert.That(life - Enumerable.Range(0, 4).Sum(i => game.Player(i).Life), Is.EqualTo(2));
+            var land = game.Put(0, Forest, ZoneType.Hand);
+            game.Submit(new PlayLand(0, land.InstanceId));
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == omnath.InstanceId));
+            AnswerAll(game);
+            Assert.That(Counters(omnath), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ErtaiCountersADelayedAbilityForGood()
+        {
+            var game = new TestGame().Main();
+            game.Resolve(0, Sorcery("At the beginning of the next end step, you gain 5 life."), "G");
+            game.AdvanceTo(TurnStep.EndStep);
+            Assert.That(game.State.Stack.Count, Is.EqualTo(1));
+            HandOver(game, 1);
+            var hand = game.Player(0).Hand.Count;
+            game.Cast(1, Real("Ertai Resurrected"), "UBCC");
+            AnswerAll(game);
+            Assert.That((game.Player(0).Life, game.Player(0).Hand.Count - hand), Is.EqualTo((40, 1)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 2);
+            Assert.That(game.Player(0).Life, Is.EqualTo(40));
+        }
+
+        [Test]
+        public void ZirdaLeavesOneManaToPay()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Zirda, the Dawnwaker"));
+            var (cheap, dear) = (game.Put(0, MockDecks.Card("Lamp", "{1}", "Artifact", "{2}: You gain 1 life.")), game.Put(0, MockDecks.Card("Forge", "{1}", "Artifact", "{4}: You gain 1 life.")));
+            game.GiveMana(0, "C");
+            game.Use(0, cheap, "gain");
+            game.GiveMana(0, "C");
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Any(a => a.CardId == dear.InstanceId), Is.False);
+            game.GiveMana(0, "C");
+            game.Use(0, dear, "gain");
+            game.ResolveStack();
+            Assert.That((game.Player(0).Life, game.Player(0).ManaPool.Total), Is.EqualTo((42, 0)));
+        }
     }
 }

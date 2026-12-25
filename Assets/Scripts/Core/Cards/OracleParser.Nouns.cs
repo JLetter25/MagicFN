@@ -492,7 +492,8 @@ namespace Commander.Core.Cards
             if (noun.HasOpenLimit && !noun.LimitIsX) _scope.TargetsNeedX = true;
             // Targets are chosen before the spell or ability asks for a type.
             if (_scope.ChoosesType && noun.Filter.IsOfChosenType != null) return null;
-            if (target.Groups["other"].Success) noun.Filter.ExcludesSource = true;
+            // "Target creature you control fights another target creature": other than the first target, so it may be this card itself.
+            if (target.Groups["other"].Success) noun.Filter.ExcludesSource = _scope.Targets.Count == 0 || _scope.Targets.Any(t => t.Cards?.ExcludesSource == true);
 
             var number = target.Groups["count"].Value;
             var isX = number == "X";

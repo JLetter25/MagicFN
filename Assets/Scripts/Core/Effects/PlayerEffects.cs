@@ -310,7 +310,7 @@ namespace Commander.Core.Effects
                     if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
-                context.Game.ReportSearch(searcher.PlayerId);
+                context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
                 context.Game.Shuffle(player.PlayerId);
                 foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
             }

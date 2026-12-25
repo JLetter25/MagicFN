@@ -373,6 +373,9 @@ namespace Commander.Core.Cards
         public TriggerSubject Subject { get; }
         public CardFilter Cards { get; }
 
+        /// <summary>Whether it is the beginning of a step or phase, and not something that happens.</summary>
+        internal bool IsAboutTime => (Type >= TriggerType.BeginningOfUpkeep && Type <= TriggerType.CleanupStep) || Type == TriggerType.StateHolds;
+
         /// <summary>
         /// Who it has to happen to or be done by: whose step begins, who casts, who draws, or who is dealt
         /// combat damage.

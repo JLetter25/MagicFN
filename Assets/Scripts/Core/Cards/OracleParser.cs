@@ -193,6 +193,9 @@ namespace Commander.Core.Cards
             /// <summary>What the event of a trigger was about, while "it" and "that creature" may mean other cards by now.</summary>
             public CardSet EventCard;
 
+            /// <summary>What it always is, such as a land.</summary>
+            public IReadOnlyList<string> EventTypes = Array.Empty<string>();
+
             /// <summary>For "that's tapped and attacking that player".</summary>
             public PlayerSet AttacksWhom;
 

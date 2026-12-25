@@ -235,7 +235,7 @@ namespace Commander.Core.Engine
         void CounterInto(int cardId, ZoneType zone);
 
         /// <summary>For "whenever an opponent searches their library".</summary>
-        void ReportSearch(int playerId);
+        void ReportSearch(int playerId, int? libraryOwnerId = null);
 
         /// <summary>For things that only abilities take notice of, such as scrying.</summary>
         void Report(TriggerEvent happened);

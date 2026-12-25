@@ -303,8 +303,15 @@ namespace Commander.Core.State
         /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
         internal ZoneType? CastFrom { get; set; }
 
-        /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
-        internal IReadOnlyList<ManaType> ManaSpent { get; set; }
+        private IReadOnlyList<ManaType> _manaSpent;
+
+        /// <summary>For permanents that were cast: the mana that paid for it. Nothing for others, such as copies of spells.</summary>
+        internal IReadOnlyList<ManaType> ManaSpent
+        {
+            get => _manaSpent ?? Array.Empty<ManaType>();
+            set => _manaSpent = value;
+        }
+
         internal int TreasureMana { get; set; }
 
         /// <summary>How much of the mana spent to cast it came from artifacts.</summary>

@@ -20,6 +20,17 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Finished cards ranked 3,501 to 4,750 were compared with their official rulings,** and what did not match is fixed:
+  - Ghostway and Legion's Initiative bring the creatures back, Birthing Ritual finds its creature, Soldevi Adnate and Illuminor Szeras give their mana, and Vizkopa
+    Guildmage makes opponents lose life. Before, these abilities did nothing.
+  - "Destroy all other creatures" after making or choosing a creature leaves that creature alone (Martial Coup, White Sun's Twilight, Avatar's Wrath, Nibelheim Aflame).
+  - "A red or artifact source" and "a black or artifact creature" need only one of both (Mechanized Warfare, Purphoros, Bronze-Blooded).
+  - A copy cannot copy what enters together with it.
+  - Searching an opponent's library does not count as searching your own (Ob Nixilis, Unshackled).
+  - Cosmic Intervention also saves what you control but do not own. Ajani's Chosen attaches the right Aura. Raid Bombardment works when the attacker is gone.
+  - Changes of the hand size count in the order in which they began (Necrodominance and Spellbook). What Archetype of Courage takes away does not come back later.
+  - A copy of a spell with adamant no longer stops the game.
+  - A spell that costs more because of its target, and that you cannot pay, says so at once.
 - **Finished cards ranked 2,001 to 3,500 were compared with their official rulings,** and what did not match is fixed:
   - Cloud, Ex-SOLDIER and Amy Rose attach their Equipment, and Sanctuary Warden draws its card. Before, these abilities did nothing.
   - Oko makes an artifact a creature that is no artifact any more.

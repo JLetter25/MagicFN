@@ -263,6 +263,9 @@ namespace Commander.Core.Cards
             return _scope.ChoosesType = true;
         }
 
+        /// <summary>"A black or artifact creature", "a red or artifact source": one of both is enough.</summary>
+        private static readonly Regex ColorOrType = new Regex(@"\b(?<color>white|blue|black|red|green) or (?<type>artifact|enchantment|legendary|snow)(?= )", Options);
+
         private static bool AddWords(string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var filter = noun.Filter;
@@ -276,6 +279,13 @@ namespace Commander.Core.Cards
 
             // Here "legendary" is one of two kinds, and in "legendary creature" something that has to be true as well.
             text = Regex.Replace(text, "\\blegendary and/or\\b", "either-legendary and/or", Options);
+            var colorOrType = ColorOrType.Match(text);
+            if (colorOrType.Success)
+            {
+                var (oneColor, orType) = (ParseColor(colorOrType.Groups["color"].Value).Value, Capitalize(colorOrType.Groups["type"].Value));
+                conditions.Add((card, _) => card.Effective.Colors.Contains(oneColor) || card.Effective.HasType(orType));
+                text = text.Remove(colorOrType.Index, colorOrType.Length);
+            }
             foreach (var word in Regex.Replace(text.Replace("Time Lord", "Time-Lord"), "\\b(enchanted|equipped) or (?:enchanted|equipped)\\b", "enchanted-or-equipped", Options).Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 lastWord = word.ToLowerInvariant();
@@ -417,6 +427,13 @@ namespace Commander.Core.Cards
         private static readonly Regex TargetText = new Regex(@"^(?<upto>up to )?(?:(?<count>one or two|one, two, or three|one|two|three|four|five|six|X|any number of) )?(?<other>another |other )?target (?<noun>.+)$", Options);
 
         /// <summary>
+        /// "Whenever an enchantment you control enters, create a Cat token. If that enchantment ..." is not about the token. Null when it could
+        /// also mean a target.
+        /// </summary>
+        private CardSet FindEventCard(string type) =>
+            _scope.EventTypes.Contains(Capitalize(type)) && !_scope.Targets.Any(t => t.Text.IndexOf(type, StringComparison.OrdinalIgnoreCase) >= 0) ? _scope.EventCard : null;
+
+        /// <summary>
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
         /// before the effect.
         /// </summary>
@@ -429,6 +446,7 @@ namespace Commander.Core.Cards
             if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
             if (lower == "that spell") return _scope.It = ThatSpell;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
+            if ((lower == "that land" || lower == "that enchantment") && FindEventCard(lower.Substring(5)) is CardSet ofEvent) return _scope.It = ofEvent;
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;
             if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return _scope.Mention(CardSet.Attached);
 
@@ -443,11 +461,14 @@ namespace Commander.Core.Cards
             {
                 var noun = ParseNoun(all.Groups["noun"].Value);
                 if (noun == null || noun.IsSpell || (noun.IsCard && !noun.HasZone)) return null;
-                if (noun.Filter.ExcludesSource && noun.Filter.IsToken == true && _scope.ThoseTokens != null)
+                // "Create a token ... Then exile all other tokens": other than the new one. A spell is not on the battlefield, so there it is
+                // always other than what the text has just told about.
+                var except = !noun.Filter.ExcludesSource || (!_isSpell && noun.Filter.IsToken != true) ? null
+                    : _scope.ThoseTokens != null ? CardSet.Selected : _isSpell && noun.Zone == ZoneType.Battlefield ? _scope.That ?? _scope.It : null;
+                if (except != null)
                 {
-                    // "Create a token ... Then exile all other tokens": other than the new one.
                     noun.Filter.ExcludesSource = false;
-                    return _scope.Mention(new CardSet("all " + noun.Filter.Text, c => noun.Filter.FindIn(noun.Zone, c).Where(o => !c.Selected.Contains(o.InstanceId))));
+                    return _scope.Mention(new CardSet($"all {noun.Filter.Text} than {except.Text}", c => noun.Filter.FindIn(noun.Zone, c).Except(except.Recall(c))));
                 }
                 return _scope.Mention(CardSet.All(noun.Filter, noun.Zone));
             }

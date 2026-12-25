@@ -44,6 +44,7 @@ namespace Commander.Core.Cards
             _manaSaved = null;
             var (isAlsoInCommandZone, isInExile) = (false, false);
             _scope.EventCard = _scope.That;
+            _scope.EventTypes = conditions.Count == 1 && conditions[0].Cards != null ? conditions[0].Cards.AllOf : Array.Empty<string>();
             var intervening = Intervening.Match(text);
             if (intervening.Success)
             {

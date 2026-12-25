@@ -399,7 +399,7 @@ namespace Commander.Core.Effects
             var (source, you) = (c.Source, c.ControllerId);
             c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("Permanents you control are exiled instead of put into a graveyard this turn.")
             {
-                Replacement = new ReplacementEffect(ReplacementType.ExileInsteadOfGraveyard) { Player = Side.You, Cards = new CardFilter("permanents you control") { Side = Side.You }, OnlyFromBattlefield = true, AfterExile = (game, card) =>
+                Replacement = new ReplacementEffect(ReplacementType.ExileInsteadOfGraveyard) { Cards = new CardFilter("permanents you control") { Side = Side.You }, OnlyFromBattlefield = true, AfterExile = (game, card) =>
                 {
                     var zoneChanges = card.ZoneChangeCount;
                     if (card.IsToken) return;

@@ -785,6 +785,13 @@ namespace Commander.Tests
                 Card("Sign in Blood", "{B}{B}", "Sorcery",
                     "Target player draws two cards and loses 2 life.")),
             TestCards.TwoFaced("transform",
+                Card("Search for Azcanta", "{1}{U}", "Legendary Enchantment",
+                    "At the beginning of your upkeep, surveil 1. Then if you have seven or more cards in your graveyard, you may transform Search for Azcanta. " +
+                    "(Look at the top card of your library. You may put that card into your graveyard.)"),
+                Card("Azcanta, the Sunken Ruin", "", "Legendary Land",
+                    "(Transforms from Search for Azcanta.)\n{T}: Add {U}.\n{2}{U}, {T}: Look at the top four cards of your library. You may reveal a noncreature, " +
+                    "nonland card from among them and put it into your hand. Put the rest on the bottom of your library in any order.")),
+            TestCards.TwoFaced("transform",
                 Card("Sephiroth, Fabled SOLDIER", "{2}{B}", "Legendary Creature — Human Avatar Soldier",
                     "Whenever Sephiroth enters or attacks, you may sacrifice another creature. If you do, draw a card.\nWhenever another creature dies, target " +
                     "opponent loses 1 life and you gain 1 life. If this is the fourth time this ability has resolved this turn, transform Sephiroth.", "3", "3"),

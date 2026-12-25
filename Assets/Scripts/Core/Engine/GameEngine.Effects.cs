@@ -776,6 +776,10 @@ namespace Commander.Core.Engine
             effect.Timestamp = State.NextId++;
             effect.Turn = State.TurnNumber;
             effect.SourceCardId = effect.SourceCardId ?? _resolving?.SourceCardId;
+            foreach (var card in State.Battlefield.Where(effect.Affects))
+            {
+                foreach (var keyword in effect.Change.Keywords.Where(card.Effective.CannotHave)) effect.LeaveOut(card, keyword);
+            }
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();

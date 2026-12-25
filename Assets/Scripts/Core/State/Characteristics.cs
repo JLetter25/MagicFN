@@ -152,7 +152,7 @@ namespace Commander.Core.State
 
         internal void AddKeyword(string keyword)
         {
-            if (_cannotHave?.Any(k => Keyword.Is(k, keyword)) != true) _keywords.Add(keyword);
+            if (!CannotHave(keyword)) _keywords.Add(keyword);
         }
 
         /// <param name="keyword">For hexproof, "hexproof from ..." goes as well.</param>
@@ -164,6 +164,9 @@ namespace Commander.Core.State
         }
 
         private List<string> _cannotHave;
+
+        /// <summary>For "and can't have or gain flying".</summary>
+        internal bool CannotHave(string keyword) => _cannotHave?.Any(k => Keyword.Is(k, keyword)) == true;
 
         /// <summary>Every land with a basic land type can be tapped for that mana, whatever is written on it (305.6).</summary>
         internal void AddLandMana()

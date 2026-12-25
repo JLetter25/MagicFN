@@ -147,7 +147,7 @@ namespace Commander.Core.Effects
                 Source = context.Source,
                 SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
                 ControllerId = context.ControllerId,
-                Memory = new EffectMemory(context) { KeepsNewEvent = Cards != null || _when.Subject != TriggerSubject.Anything },
+                Memory = new EffectMemory(context) { KeepsNewEvent = Cards != null || _when.Subject != TriggerSubject.Anything || !_when.IsAboutTime },
                 IsRepeated = IsRepeated,
                 IsOnlyThisTurn = IsOnlyThisTurn,
                 IsUntilYourNextTurn = IsUntilYourNextTurn

@@ -828,7 +828,13 @@ namespace Commander.Core.Cards
             }),
             new Rule("exile (?<cards>.+) until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, c => new ExilePermanent(c) { UntilSourceLeaves = true })),
             new Rule("exile that card from your graveyard", (p, m) => p._scope.That == null ? null : new ExilePermanent(p._scope.That)),
-            new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c => new ExilePermanent(c))),
+            new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c =>
+            {
+                if (!c.Text.StartsWith("all ", StringComparison.Ordinal)) return new ExilePermanent(c);
+                // "Exile all creatures you control. Return those cards ...": what was exiled, and not what is there by then.
+                p._scope.Mention(CardSet.Selected);
+                return new ExilePermanent(c) { SelectsCards = true };
+            })),
             new Rule("return (?<cards>.+) to (?:its owner's hand|their owner's hand|their owners' hands|your hand|its owner's hands)", (p, m) => p.On(m, c => new ReturnToHand(c))),
             new Rule("return (?<cards>.+) to the battlefield(?<tapped> tapped)?(?: under (?:(?<your>your)|its owner's|their owner's|their owners') control)?(?<tapped2> tapped)?", (p, m) => p.OntoBattlefield(m)),
             new Rule("put (?<cards>.+) onto the battlefield(?<tapped> tapped)?(?: under (?<your>your) control)?", (p, m) => p.OntoBattlefield(m)),

@@ -228,6 +228,9 @@ namespace Commander.Core.Cards
         /// <summary>For SpellsCannotBeCountered: abilities can't be countered either.</summary>
         internal bool AlsoAbilities { get; set; }
 
+        /// <summary>For IgnoresHexproof: "Ward abilities of those creatures don't trigger."</summary>
+        internal bool IgnoresWard { get; set; }
+
         /// <summary>For IgnoresHexproof: opponents too, and not only their creatures.</summary>
         internal bool AlsoPlayers { get; set; }
 

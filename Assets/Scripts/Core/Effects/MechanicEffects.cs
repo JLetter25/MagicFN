@@ -135,7 +135,7 @@ namespace Commander.Core.Effects
             foreach (var opponent in PlayerSet.Opponents.Find(context).ToList())
             {
                 var created = new List<int>();
-                foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, original, 1, false, null, created)) yield return request;
+                foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, new[] { original }, 1, false, null, created)) yield return request;
                 var tokens = created.Select(context.State.GetCard).ToList();
                 context.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, context.ControllerId));
                 context.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.MustAttackPlayer + opponent.PlayerId } }, Duration.EndOfTurn, context.ControllerId));

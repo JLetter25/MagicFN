@@ -270,7 +270,8 @@ namespace Commander.Core.State
         internal int TreasureMana { get; set; }
 
         /// <summary>How many creatures were tapped for its convoke.</summary>
-        internal int ConvokedBy { get; set; }
+        internal int ConvokedBy => Convokers.Count;
+        internal IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Convokers { get; set; } = Array.Empty<(CardInstance, int)>();
 
         /// <summary>The zone it was in before this one. Null for a new token.</summary>
         internal ZoneType? CameFrom { get; set; }
@@ -516,7 +517,7 @@ namespace Commander.Core.State
             CastFrom = null;
             ManaSpent = null;
             TreasureMana = 0;
-            ConvokedBy = 0;
+            Convokers = Array.Empty<(CardInstance, int)>();
             SkipsNextUntap = false;
             IsNewThisTurn = false;
             PreparedCopyId = null;

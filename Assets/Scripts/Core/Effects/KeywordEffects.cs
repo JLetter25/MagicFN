@@ -180,7 +180,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (!ask.IsYes) continue;
                 var tokens = new List<int>();
-                foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, original, 1, true, null, tokens)) yield return request;
+                foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, new[] { original }, 1, true, null, tokens)) yield return request;
                 foreach (var id in tokens) context.Game.PutIntoAttack(id, GameTarget.Player(opponent.PlayerId));
                 created.AddRange(tokens);
             }

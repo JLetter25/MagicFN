@@ -519,7 +519,7 @@ namespace Commander.Core.Effects
             foreach (var original in _cards.Recall(context).Select(context.Remember).ToList())
             {
                 var changes = new CopyChanges { Power = Half(original.Power), Toughness = Half(original.Toughness) };
-                foreach (var request in context.Game.CreateTokenCopies(original.ControllerId, original, 2, false, changes, new List<int>())) yield return request;
+                foreach (var request in context.Game.CreateTokenCopies(original.ControllerId, new[] { original }, 2, false, changes, new List<int>())) yield return request;
             }
         }
 

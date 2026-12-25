@@ -87,7 +87,7 @@ namespace Commander.Core.State
 
         /// <summary>How much of <see cref="ManaSpent"/> came from Treasures.</summary>
         internal int TreasureMana { get; set; }
-        internal int ConvokedBy { get; set; }
+        internal IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Convokers { get; set; } = Array.Empty<(CardInstance, int)>();
         public int CommanderTaxPaid { get; internal set; }
 
         /// <summary>The zone a spell was cast from. Null for copies and abilities.</summary>

@@ -210,7 +210,7 @@ namespace Commander.Core.Engine
                 if (card.Zone != ZoneType.Battlefield) continue;
                 var happened = new TriggerEvent(TriggerType.BecomesTarget) { Card = card, PlayerId = item.ControllerId, Item = item };
                 Trigger(happened);
-                if (card.ControllerId == item.ControllerId) continue;
+                if (card.ControllerId == item.ControllerId || State.FindRules(RuleType.IgnoresHexproof).Any(r => r.Ability.Rule.IgnoresWard && r.Fits(r.Ability.Rule.Cards, card))) continue;
                 foreach (var ward in card.Effective.Keywords.Select(Ward.Parse).Where(w => w != null)) AddTrigger(ward, card, happened);
             }
         }

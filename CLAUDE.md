@@ -165,6 +165,7 @@ cards that need something of their own.
 | "If you don't", one of two costs, modes after "when you do", odd and even, coins of others, additional upkeep steps | Done, in `PlainWordsTests`. `OracleParser.PlainWords.cs` and `OracleParser.PlainFamilies.cs` read them. |
 | Level up, cipher and companion | Done, in `LevelCipherCompanionTests`. `Companions` checks a deck. The companion lies in the command zone with `IsCompanion`. |
 | Abilities for cards in a hand or a graveyard, keywords for all spells, no lands or draws, "as though it had flash if" | Done, in `BroadWordsTests`. `OracleParser.BroadWords.cs` reads them, and `GivenAbilities` gives them to cards that are not on the battlefield. |
+| Passages that only mean something as a whole, mana by a choice, additional end steps, switched off hexproof and ward, attacks by one creature | Done, in `RemainingWordsTests` and `WholeSceneTests`. `OracleParser.RemainingWords.cs` and `OracleParser.WholeScenes.cs` read them. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -174,12 +175,12 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,957 | 36 | 7 |
-| First 3,500 | 2,531 | 3,272 | 162 | 66 |
-| First 10,500 | not measured | 8,684 | 1,268 | 548 |
+| First 2,000 | 1,678 | 1,981 | 15 | 4 |
+| First 3,500 | 2,531 | 3,381 | 93 | 26 |
+| First 10,500 | not measured | 8,797 | 1,199 | 504 |
 
-What each of the last 1,889 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
-in random games. That and the tests found about forty errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
+What each of the last 2,002 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+in random games. That and the tests found about fifty errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
 cards. What is left are mostly cards with a wording of their own. Champion, for example, would help two of them.
 
 ### How the card table (PR 3) fits step 4
@@ -216,6 +217,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   cards share, 107 more cards) and 55 (the app updates itself). It is the first version on the Releases page.
 - Version 0.9.0 has pull requests 57 (Stable or Beta in the settings) and 58, 139 more cards with level up, cipher, companion and wider sentences. `Protocol.Version` is 8.
 - Version 0.9.1 lets the Mac app update itself where it was downloaded. macOS runs such an app from a hidden read-only place, and `MacPlace` finds the real one. `Protocol.Version` is still 8.
+- After 0.9.1: pull request 62, 113 more cards, with passages that are read as a whole.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
@@ -260,7 +262,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 2,000 cards and `RealTwoFacedCards.cs` that of 87 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 2,600 cards and `RealTwoFacedCards.cs` that of 121 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

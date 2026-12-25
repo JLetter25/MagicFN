@@ -24,6 +24,14 @@ Changes are first listed under Unreleased. To make a version:
   Choosing a deck, bots and the start of a match come after that, on a screen of their own, and Escape goes back from there.
 - **The version is in the main menu,** with whether it is up to date, Check for Updates, and What's New, which opens the page with all versions.
   Check for Updates also works when automatic updates are turned off.
+- **113 more cards work fully.** Of the 10,500 most played cards 8,797 are Full now, of the first 3,500 it is 3,381, and of the first 2,000 it is 1,981.
+- **Passages are read as a whole.** Many cards say something in two or three sentences that mean little alone: "Exile target spell. It becomes
+  plotted", piles that a player chooses between, choices for each player, cards that stay exiled until somebody else's end step.
+- **More kinds of sentences are understood:** mana that depends on a chosen color or an exiled land, additional end steps, attacks by only one creature,
+  hexproof and ward that are switched off, players with protection, limits on X, and tokens with an ability of their own.
+- **Fixed:** a token with devour did not ask what it devours (Dragon Broodmother). Copies of several tokens now enter together, so "whenever one or
+  more tokens enter" counts them once.
+- A step of a card that was not understood can no longer hide in a passage that was.
 
 ## 0.9.1 - 2026-12-25
 

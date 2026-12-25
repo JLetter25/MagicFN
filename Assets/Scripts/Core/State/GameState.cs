@@ -155,6 +155,9 @@ namespace Commander.Core.State
 
         /// <summary>For an upkeep step that was added after another phase. No draw step follows it.</summary>
         internal bool IsLoneUpkeep { get; set; }
+
+        /// <summary>For "there is an additional end step after this step".</summary>
+        internal int MoreEndSteps { get; set; }
         internal List<RuleEffect> RuleEffects { get; } = new List<RuleEffect>();
         internal List<PlayPermission> PlayPermissions { get; } = new List<PlayPermission>();
 

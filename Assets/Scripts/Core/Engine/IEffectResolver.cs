@@ -101,14 +101,14 @@ namespace Commander.Core.Engine
         void CounterStackItem(int stackItemId);
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
 
-        /// <summary>Creates tokens that are copies of a permanent. They enter together, but may have to ask something.</summary>
+        /// <summary>Creates tokens that are copies of permanents. They enter together, but may have to ask something.</summary>
         /// <param name="playerId">Who gets them.</param>
-        /// <param name="original">What to copy.</param>
-        /// <param name="count">How many.</param>
+        /// <param name="originals">What to copy.</param>
+        /// <param name="count">How many of each.</param>
         /// <param name="isTapped">Whether they enter tapped.</param>
         /// <param name="changes">What is different about the copies, or null.</param>
         /// <param name="created">Gets the new tokens.</param>
-        IEnumerable<ChoiceRequest> CreateTokenCopies(int playerId, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created);
+        IEnumerable<ChoiceRequest> CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created);
 
         /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
         void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves);
@@ -138,6 +138,9 @@ namespace Commander.Core.Engine
 
         /// <summary>Puts phases after the current one.</summary>
         void AddExtraPhases(params TurnStep[] phases);
+
+        /// <summary>For "there is an additional end step after this step".</summary>
+        void AddEndStep();
 
         /// <summary>Upkeep steps after the current step, or else after the current phase.</summary>
         void AddUpkeepSteps(int count, bool isAfterThisStep);

@@ -200,7 +200,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    public sealed class CreateToken : SimpleEffect
+    public sealed class CreateToken : Effect
     {
         private readonly Func<EffectContext, CardDefinition> _token;
         private readonly Amount _count;
@@ -226,15 +226,39 @@ namespace Commander.Core.Effects
 
         public bool IsTapped { get; internal set; }
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            if (!IsInAddition) context.Selected.Clear();
             var token = _token(context);
+            var before = IsInAddition ? context.Selected.Count : 0;
+            if (!IsInAddition) context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
                 context.CurrentPlayerId = player.PlayerId;
                 context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, token, Math.Max(0, _count.Evaluate(context)), IsTapped));
             }
+            var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
+            foreach (var card in created.Where(o => o.Face.Behavior.Enters?.Devours > 0))
+            {
+                foreach (var request in Devour(context, card, created)) yield return request;
+            }
+        }
+
+        /// <summary>Devour of a token. Tokens that are created together cannot devour each other.</summary>
+        private static IEnumerable<ChoiceRequest> Devour(EffectContext context, CardInstance token, IReadOnlyList<CardInstance> created)
+        {
+            var (rule, devoured) = (token.Face.Behavior.Enters, new List<int>());
+            while (true)
+            {
+                var prey = context.State.GetPlayer(token.ControllerId).Battlefield.Where(o => (rule.DevoursOnly == null ? o.IsCreature : rule.DevoursOnly.Matches(o, context)) && !devoured.Contains(o.InstanceId) && !created.Contains(o) && !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+                if (prey.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(token.ControllerId, $"{token.Name}: sacrifice {(rule.DevoursOnly == null ? "a creature" : Wording.One(rule.DevoursOnly.Text))} to devour it? It gets {Wording.Count(rule.Devours, "+1/+1 counter")} for each.", prey, "Devour {0}", "Devour nothing more");
+                yield return ask;
+                if (ask.CardId == null) break;
+                devoured.Add(ask.CardId.Value);
+            }
+            if (devoured.Count == 0) yield break;
+            context.Game.Sacrifice(devoured);
+            context.Game.AddCounters(token.InstanceId, CounterType.PlusOnePlusOne, devoured.Count * rule.Devours);
         }
     }
 

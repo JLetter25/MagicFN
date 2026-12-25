@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
         private static readonly (Regex From, string To)[] SceneRewords = new[]
         {
             (@"\bput that card onto the battlefield with an additional \+1/\+1 counter on it, then shuffle\.", "put that card onto the battlefield, then shuffle. Put a +1/+1 counter on that creature."),
-            (@"\bShuffle (this card|~) into your library from your graveyard(?:, then draw|\. Draw) a card\.", "Shuffle $1 into your library. Draw a card."),
+            (@"\bShuffle (this card|~) into your library from your graveyard(?:, then draw|\. Draw) a card\.", "Shuffle $1 from your graveyard into your library. Draw a card."),
             (@"\b(look at|reveal) that many cards from the top of your library\b", "$1 the top that many cards of your library"),
             (@"\bFor as long as that creature has (an? [a-z]+ counter) on it, it's (an? [A-Z][a-z]+ in addition to its other types)\.", "It's $2 for as long as it has $1 on it."),
             (@"\bWhenever a counter is put on ([^,.]+), ([^.]+)\. This ability triggers only once each turn\.", "Whenever one or more counters are put on $1, $2. This ability triggers only once each turn."),
@@ -68,8 +68,20 @@ namespace Commander.Core.Cards
         private static readonly Regex PutsEachBelow = new Regex("^put those permanents into its owner's library third from the top$", Options);
         private static readonly Regex TwiceRadiation = new Regex("^that player gets twice that many rad counters$", Options);
 
+        private static readonly Regex ShufflesItself = new Regex("^shuffle ~ from your graveyard into your library$", Options);
+
         private Effect ParseSceneSentence(string text)
         {
+            if (ShufflesItself.IsMatch(text))
+            {
+                return new Act(c =>
+                {
+                    // It was discarded as a cost, so it is where that has put it.
+                    if (c.Source.Zone != ZoneType.Graveyard || c.Source.ZoneChangeCount > c.Item.SourceSnapshot.ZoneChangeCount + 1) return;
+                    c.Game.MoveCard(c.Source.InstanceId, ZoneType.Library);
+                    c.Game.Shuffle(c.Source.OwnerId);
+                });
+            }
             if (TwiceRadiation.IsMatch(text) && _scope.ThatMuch != null) return new AddPlayerCounters(PlayerSet.TriggerPlayer, CounterType.Rad, _scope.ThatMuch.Times(2));
             if (PutsEachBelow.IsMatch(text) && _scope.Those is CardSet those)
             {
@@ -230,7 +242,7 @@ namespace Commander.Core.Cards
             {
                 var n = int.Parse(m.Groups["n"].Value);
                 var missing = new Amount("the difference", c => c.Selected.Count == 0 ? 0 : Math.Max(0, n - c.State.GetCard(c.Selected[0]).ManaValue));
-                return new Sequence(new DigForSpell(n, isDiscover: true), new CreateToken(Tokens.FindArtifact("Treasure"), missing) { IsTapped = true });
+                return new Sequence(new DigForSpell(n, isDiscover: true), new CreateToken(Tokens.FindArtifact("Treasure"), missing) { IsTapped = true, IsInAddition = true });
             }),
             new Rule(@"For each player, choose a creature that player controls\. Each player sacrifices all creatures they control not chosen this way\.", (p, m) =>
                 new Script(c => SceneScripts.KeepOneOfEach(c, new[] { "Creature" }, o => o.IsCreature))),

@@ -50,7 +50,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId, Moment = attackers });
             foreach (var attack in attackers)
             {
-                Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = attackers });
+                Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, DoneTo = attack.Target.PlayerId, Moment = attackers });
             }
         }
 

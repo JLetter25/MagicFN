@@ -100,7 +100,7 @@ namespace Commander.Tests
             foreach (var card in Deck.Concat(new[] { CavernOfSouls, SecludedCourtyard, ThreeTreeCity, Morophon })) Assert.That(Missing(card), Is.Empty, card.Name);
         }
 
-        [TestCase("Creature", "As this creature enters, choose a basic land type.\nLands you control are the chosen type in addition to their other types.")]
+        [TestCase("Creature", "As this creature enters, choose a land type.\nLands you control are the chosen type in addition to their other types.")]
         [TestCase("Artifact", "As this artifact enters, choose a color and a creature type.\nCreatures of the chosen type get +1/+1.")]
         [TestCase("Creature", "As this creature enters, an opponent chooses a creature type.\nCreatures of the chosen type get +1/+1.")]
         [TestCase("Enchantment", "As this enchantment enters, choose Island or Swamp.\nWhenever a land of the chosen type enters, you gain 1 life.")]

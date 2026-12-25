@@ -55,7 +55,7 @@ namespace Commander.Core.State
 
         public int Id { get; }
         public StackItemKind Kind { get; }
-        public int ControllerId { get; }
+        public int ControllerId { get; internal set; }
 
         /// <summary>The spell itself, or the card the ability came from.</summary>
         public int SourceCardId { get; }

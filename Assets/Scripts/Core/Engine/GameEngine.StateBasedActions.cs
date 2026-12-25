@@ -35,6 +35,7 @@ namespace Commander.Core.Engine
         private bool ApplyStateBasedActions()
         {
             CheckPreparedCopies();
+            EndPairs();
             if (EndBestow() || CompleteDungeons()) return true;
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
             var permanents = State.Battlefield.ToList();
@@ -81,6 +82,12 @@ namespace Commander.Core.Engine
             foreach (var (player, loss) in losers) ReportStateBasedAction(loss.Value.Action, player, null, null);
             if (losers.Count > 0) LosePlayers(losers.Select(l => (l.Player, l.Loss.Value.Text)).ToList());
             return true;
+        }
+
+        /// <summary>Soulbond lasts only as long as both are creatures of the same player (702.95e).</summary>
+        private void EndPairs()
+        {
+            foreach (var card in State.Battlefield.Where(c => c.IsInPair && (c.FindPartner() is not CardInstance other || !c.IsCreature || !other.IsCreature)).ToList()) card.EndPair();
         }
 
         /// <summary>A bestowed Aura that is on nothing any more becomes a creature instead of going to the graveyard (702.103f).</summary>

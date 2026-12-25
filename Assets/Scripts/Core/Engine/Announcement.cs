@@ -139,13 +139,32 @@ namespace Commander.Core.Engine
         /// <summary>Null when there is no way to pay, as for a card without a mana cost.</summary>
         public ManaCost Mana
         {
-            get => AddRepeats(AddModeCosts(_mana, Modes), TimesPaid);
+            get => AddStrive(AddRepeats(AddModeCosts(_mana, Modes), TimesPaid));
             private set => _mana = value;
         }
         private ManaCost _mana;
 
         /// <summary>How often the extra cost is paid, for multikicker and the like. Once is part of the mana already.</summary>
         public int TimesPaid { get; set; } = 1;
+
+        /// <summary>Whether there is enough mana for all of these targets.</summary>
+        internal bool CanPayStrive(IReadOnlyList<GameTarget> targets)
+        {
+            if (Face?.Behavior.Strive == null) return true;
+            var before = Targets;
+            Targets = targets.ToList();
+            var canPay = GetPhyrexianChoices(X).Any();
+            Targets = before;
+            return canPay;
+        }
+
+        /// <summary>Strive: more mana for each target beyond the first.</summary>
+        private ManaCost AddStrive(ManaCost mana)
+        {
+            if (Face?.Behavior.Strive == null || mana == null || Targets == null) return mana;
+            for (var i = Targets.Count(t => !t.IsNone); i > 1; i--) mana = mana.Plus(Face.Behavior.Strive);
+            return mana;
+        }
 
         private ManaCost AddRepeats(ManaCost mana, int times)
         {
@@ -281,7 +300,7 @@ namespace Commander.Core.Engine
         /// <summary>Modes that could be chosen now, because there are targets for them.</summary>
         public IEnumerable<int> GetPossibleModes() => Ability == null
             ? Enumerable.Empty<int>()
-            : Enumerable.Range(0, Ability.Modes.Count).Where(m => Targeting.CanChooseAll(Ability.Modes[m].Targets, Context) && !(Ability.OnlyNewModes && Card.WasUsedThisTurn((Ability, m))) && CanPayFor(Modes.Append(m).ToList()));
+            : Enumerable.Range(0, Ability.Modes.Count).Where(m => Targeting.CanChooseAll(Ability.Modes[m].Targets, Context) && !(Ability.OnlyNewModes && (Ability.OnlyNewModesForGood ? Card.IsExhausted((Ability, m)) : Card.WasUsedThisTurn((Ability, m)))) && !Ability.IsWorthTooMuch(Modes.Append(m)) && CanPayFor(Modes.Append(m).ToList()));
 
         /// <summary>Everything can be chosen and paid in at least one way.</summary>
         /// <returns>Why not, or null.</returns>

@@ -222,6 +222,12 @@ namespace Commander.Core.Cards
         /// <summary>For "Cast this spell only during combat". Null means whenever its type allows it.</summary>
         internal Condition CastOnlyIf { get; set; }
 
+        /// <summary>Strive: what each target beyond the first costs, or null.</summary>
+        internal ManaCost Strive { get; set; }
+
+        /// <summary>For "As this enters, choose a player": who can be chosen, or null.</summary>
+        internal Side? ChoosesPlayer { get; set; }
+
         /// <summary>For "This spell costs {1} less to cast for each ...".</summary>
         public Amount CostsLess { get; internal set; }
 
@@ -264,6 +270,8 @@ namespace Commander.Core.Cards
                 Enters = Enters,
                 EntersAsCopy = EntersAsCopy,
                 ChoosesTypeFrom = ChoosesTypeFrom,
+                ChoosesPlayer = ChoosesPlayer,
+                Strive = Strive,
                 Enchant = Enchant,
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,

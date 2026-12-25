@@ -50,7 +50,7 @@ namespace Commander.Core.Cards
         private static readonly StaticRule[] StaticRules =
         {
             // What players can't do.
-            new StaticRule(Players + @" can't cast (?<what>spells|[a-z, ]+ spells)(?<from> from anywhere other than their hands?| from graveyards or libraries| from graveyards)?(?<and> (?:or|and) activate abilities of (?<abilities>[a-z, ]+?)(?<mana> unless they're mana abilities)?)?", (p, m) =>
+            new StaticRule(Players + @" can't cast (?<what>spells|[a-z, ]+ spells|(?:[a-z, ]+ )?spells with [^.,]*?mana values?[^.,]*?)(?<from> from anywhere other than their hands?| from graveyards or libraries| from graveyards)?(?<and> (?:or|and) activate abilities of (?<abilities>[a-z, ]+?)(?<mana> unless they're mana abilities)?)?", (p, m) =>
             {
                 var spells = p.ParseSpells(m.Groups["what"].Value);
                 if (spells == null) return null;
@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules))
+            foreach (var rule in TargetCostRules.Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -296,7 +296,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- For a while
 
-        private static readonly Regex ForNow = new Regex(@"(?:^(?<when>until end of turn|until your next turn|this turn|during your next turn), | (?<when>this turn|until end of turn|until your next turn)(?= |$))", Options);
+        private static readonly Regex ForNow = new Regex(@"(?:^(?<when>until end of turn|until your next turn|this turn|during your next turn|until the end of your next turn), | (?<when>this turn|until end of turn|until your next turn|until the end of your next turn)(?= |$))", Options);
 
         /// <summary>"Your opponents can't cast spells this turn."</summary>
         private Effect ParseTemporaryRule(string text)
@@ -322,7 +322,7 @@ namespace Commander.Core.Cards
             if (rules == null) return null;
             var looks = rules.Where(r => r.Change != null).ToList();
             if (looks.Any(l => l.AppliesTo != TriggerSubject.Matching)) return null;
-            var duration = times[0] == "until your next turn" ? Duration.UntilYourNextTurn : Duration.EndOfTurn;
+            var duration = times[0] == "until your next turn" ? Duration.UntilYourNextTurn : times[0] == "until the end of your next turn" ? Duration.UntilEndOfYourNextTurn : Duration.EndOfTurn;
             var steps = new List<Effect> { new ChangeRules(rules.Except(looks).ToList(), duration) };
             steps.AddRange(looks.Select(l => new ChangeUntilEot(CardSet.All(l.Cards), _ => l.Change) { Duration = duration }));
             return steps.Count == 1 ? steps[0] : new Sequence(steps.ToArray());
@@ -509,13 +509,9 @@ namespace Commander.Core.Cards
             new Rule(@"you have no maximum hand size for the rest of the game", (p, m) => new RemoveMaximumHandSize()),
             new Rule(@"you get an emblem with ""(?<text>[^""]+)""(?: and ""(?<more>[^""]+)"")?", (p, m) =>
             {
-                var emblem = new CardDefinition
-                {
-                    Id = "emblem:" + m.Groups["text"].Value, OracleId = "emblem:" + m.Groups["text"].Value, Name = "Emblem", Layout = "emblem", TypeLine = "Emblem", OracleText = m.Groups["text"].Value + (m.Groups["more"].Success ? "\n" + m.Groups["more"].Value : "")
-                };
-                return CardCharacteristics.Of(emblem, 0).Behavior.UnimplementedLines.Count == 0 ? new CreateEmblem(emblem) : null;
+                return CreateEmblemOf(m.Groups["text"].Value + (m.Groups["more"].Success ? "\n" + m.Groups["more"].Value : "")) is CardDefinition emblem ? new CreateEmblem(emblem) : null;
             }),
-            new Rule(@"(?<cards>it|that creature|target creature|those creatures|that permanent|target .+?) (?:doesn't|don't) untap during (?:its controller's|their controllers'|its owner's|your) next untap steps?", (p, m) => p.On(m, c => new SkipUntap(c))),
+            new Rule(@"(?<cards>it|that creature|target creature|those creatures|those permanents|that permanent|target .+?) (?:doesn't|don't) untap during (?:its controller's|their controllers'|its owner's|your) next untap steps?", (p, m) => p.On(m, c => new SkipUntap(c))),
             new Rule(@"prevent all (?<combat>combat )?damage that would be dealt (?:(?<both>to and dealt by)|(?<to>to)|(?<by>by)) (?<cards>that creature|target .+?|it|~) this turn", (p, m) => p.On(m, c => new PreventDamage(c)
             {
                 OnlyCombat = m.Groups["combat"].Success, DealtBy = !m.Groups["to"].Success, DealtTo = !m.Groups["by"].Success

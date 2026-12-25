@@ -138,6 +138,9 @@ namespace Commander.Core.State
         /// <summary>How many times it can regenerate this turn.</summary>
         internal int RegenerationShields { get; set; }
 
+        /// <summary>"If that creature would die this turn, exile it instead."</summary>
+        internal bool IsExiledIfDying { get; set; }
+
         /// <summary>For unearth and similar: "if it would leave the battlefield, exile it instead".</summary>
         internal bool IsExiledWhenLeaving { get; set; }
 
@@ -393,6 +396,30 @@ namespace Commander.Core.State
             _effectiveVersion = version;
         }
 
+        /// <summary>For "as this enters, choose a player".</summary>
+        public int? ChosenPlayerId { get => _chosenPlayerId; internal set => Change(ref _chosenPlayerId, value); }
+        private int? _chosenPlayerId;
+
+        // Soulbond. Both creatures know each other, so a pair ends when one of them leaves or finds another.
+        private int? _pairedWithId;
+        internal bool IsInPair => _pairedWithId != null;
+
+        /// <summary>The creature that this one is paired with, or null. It does not ask for card types, because effects that change them look here.</summary>
+        public CardInstance FindPartner() => _pairedWithId is int id && Zone == ZoneType.Battlefield && _state.GetCard(id) is CardInstance other && other.Zone == ZoneType.Battlefield &&
+            other._pairedWithId == InstanceId && other.ControllerId == ControllerId ? other : null;
+
+        /// <summary>For a Case, whose last ability works from then on.</summary>
+        public bool IsSolved => IsExhausted(Solved);
+        internal const string Solved = "Solved";
+
+        internal void PairWith(CardInstance other)
+        {
+            (_pairedWithId, other._pairedWithId) = (other.InstanceId, InstanceId);
+            _state.Touch();
+        }
+
+        internal void EndPair() => Change(ref _pairedWithId, null);
+
         /// <summary>Forgets everything that does not follow a card into another zone.</summary>
         internal void ResetForZoneChange()
         {
@@ -430,10 +457,13 @@ namespace Commander.Core.State
             IsManifested = false;
             FaceWhenUp = 0;
             RegenerationShields = 0;
+            IsExiledIfDying = false;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
             CopiedFace = null;
             ChosenType = null;
+            ChosenPlayerId = null;
+            _pairedWithId = null;
             _counters.Clear();
             _keywordCounterTimestamps.Clear();
             _grantedKeywords.Clear();

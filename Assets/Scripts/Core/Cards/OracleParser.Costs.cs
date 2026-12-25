@@ -358,7 +358,7 @@ namespace Commander.Core.Cards
         private static List<ManaOption> OfColors(string text, Func<EffectContext, IEnumerable<CardInstance>> find) =>
             Colors.Select(color => new ManaOption(color) { Condition = new Condition(text, c => find(c).Any(card => card.Effective.Colors.Contains(color))), IsColorCondition = true }).ToList();
 
-        private static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => state.LinkedExiles
+        internal static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => state.LinkedExiles
             .Where(l => l.SourceId == source.InstanceId && l.SourceZoneChanges == source.ZoneChangeCount).Select(l => l.Find(state)).Where(card => card != null);
 
         /// <summary>Every way to pick that many colors, regardless of order.</summary>

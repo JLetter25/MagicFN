@@ -23,6 +23,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For spree and tiered: what choosing this mode costs in addition.</summary>
         internal ManaCost Cost { get; set; }
+
+        /// <summary>How many {P} it is worth, for the Seasons.</summary>
+        internal int Worth { get; set; }
     }
 
     /// <summary>
@@ -47,6 +50,13 @@ namespace Commander.Core.Cards
 
         /// <summary>For "You may choose the same mode more than once."</summary>
         internal bool MayRepeatModes { get; set; }
+
+        /// <summary>For "choose up to five {P} worth of modes", or null.</summary>
+        internal int? MaximumWorth { get; set; }
+
+        /// <summary>For "choose one that hasn't been chosen": as long as the permanent stays, and not only this turn.</summary>
+        internal bool OnlyNewModesForGood { get; set; }
+        internal bool IsWorthTooMuch(IEnumerable<int> modes) => MaximumWorth is int most && modes.Sum(m => Modes[m].Worth) > most;
 
         /// <summary>1 for "X can't be 0."</summary>
         internal int MinimumX { get; set; }

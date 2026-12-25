@@ -23,14 +23,17 @@ namespace Commander.Core.Effects
             _then = then;
         }
 
-        private Cost For(int x) => Cost.OfMana(_cost.Replace("{X}", "{" + x + "}"));
+        /// <summary>For "any amount of {R}", or null.</summary>
+        public string Symbol { get; set; }
+
+        private Cost For(int x) => Cost.OfMana(Symbol == null ? _cost.Replace("{X}", "{" + x + "}") : string.Concat(Enumerable.Repeat(Symbol, x)));
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             // Paying nothing for X would be allowed, but does nothing on any of these cards.
             var possible = Enumerable.Range(1, Most).TakeWhile(x => context.Game.CouldPay(context.ControllerId, For(x), context.Source)).ToList();
             if (possible.Count == 0) yield break;
-            var ask = new ChoiceRequest(ChoiceType.X, context.ControllerId, $"{context.Source.Name}: pay {_cost}? Choose X.",
+            var ask = new ChoiceRequest(ChoiceType.X, context.ControllerId, $"{context.Source.Name}: pay {(Symbol == null ? _cost : "any amount of " + Symbol)}? Choose X.",
                 new[] { new ChoiceOption("Pay nothing", value: 0) }.Concat(possible.Select(x => new ChoiceOption($"X = {x}", value: x))), context.Source.InstanceId);
             yield return ask;
             if (ask.Value == 0) yield break;

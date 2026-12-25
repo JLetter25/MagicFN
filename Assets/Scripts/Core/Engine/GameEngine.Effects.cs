@@ -436,7 +436,7 @@ namespace Commander.Core.Engine
 
                 var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
                 if (Has(Keyword.Infect)) poison += amount;
-                else ChangeLife(player, -amount);
+                else ChangeLife(player, -(player.Life - amount < 1 && player.Life > 0 && State.FindRules(RuleType.DamageLeavesOneLife, player).Any() ? player.Life - 1 : amount));
                 if (poison > 0) AddPoison(player, poison);
                 return true;
             }

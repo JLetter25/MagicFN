@@ -28,6 +28,9 @@ namespace Commander.Table3D
             var blocked = state.Combat?.FindBlockedBy(card.InstanceId).Select(a => state.GetCard(a.CardId).Name).ToList();
             if (blocked?.Count > 0) notes.Add($"blocks {string.Join(" and ", blocked)}");
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
+            if (card.ChosenPlayerId is int chosen) notes.Add($"chose {state.GetPlayer(chosen).Name}");
+            if (card.FindPartner() is CardInstance partner) notes.Add($"paired with {partner.Name}");
+            if (card.IsSolved) notes.Add("solved");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
             AddCounters(notes, card);
             if (card.IsPrepared) notes.Add("prepared");

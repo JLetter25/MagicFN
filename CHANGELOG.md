@@ -20,8 +20,14 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **1,174 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 7,791 are Full now (6,617 before), and of the first 3,500 it is 3,116 (2,839 before).
+- **1,344 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 7,961 are Full now (6,617 before), and of the first 3,500 it is 3,198 (2,839 before).
+- **Soulbond, strive, Cases, Seasons and empower** work, and so do tables of die rolls, emblems for opponents, and "choose one that hasn't
+  been chosen". The table shows which creatures are paired, whether a Case is solved, and which player a card has chosen.
+- **More rules of the kind "for everybody":** attacks that are not allowed, a limit on what untaps (Winter Orb, Smoke), loyalty abilities in the
+  turns of others (Teferi), spells with even mana values (Void Winnower), and taking over a spell (Commandeer).
+- **Fixes:** "unless its controller pays {X}" on a spell with X asks for the mana (Condescend), it was free before. Cards that were exiled from
+  the top of a library count as "exiled with" the permanent that did it. The controller of a permanent can sacrifice it for somebody else's card.
 - **All of the 1,050 most played cards work fully,** among them Mox Diamond, Urza's Saga, Animate Dead, The Ozolith, Isochron Scepter,
   Opposition Agent and Moraug. The words "harness" and "splice" are explained when you point at them.
 - **Fixes:** double-faced cards that can be cast from either side can also transform, "the exiled card" is the one that was exiled as a cost,

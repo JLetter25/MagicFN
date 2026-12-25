@@ -278,7 +278,7 @@ namespace Commander.Core.Effects
                 for (var i = 0; i < _destinations.Length; i++)
                 {
                     // Copies of the same card are interchangeable here, so each name is offered once.
-                    var options = player.Library.Except(found).Where(c => _filter.Matches(c, context) &&
+                    var options = Searching.FindCards(context, searcher, player).Except(found).Where(c => _filter.Matches(c, context) &&
                         (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
                     var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
@@ -487,6 +487,9 @@ namespace Commander.Core.Effects
         /// <summary>The other cards go to the bottom in a random order. Otherwise the library is shuffled.</summary>
         public bool PutsRestOnBottom { get; internal set; }
 
+        /// <summary>For the battlefield.</summary>
+        internal bool IsTapped { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var player = context.Controller;
@@ -498,7 +501,7 @@ namespace Commander.Core.Effects
             if (found.Count + others.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", player.Library.Take(found.Count + others.Count).Select(c => c.Name))}.");
             if (Destination == ZoneType.Battlefield)
             {
-                foreach (var request in context.Game.PutOntoBattlefieldTogether(found.Select(c => c.InstanceId).ToList(), _ => player.PlayerId, false)) yield return request;
+                foreach (var request in context.Game.PutOntoBattlefieldTogether(found.Select(c => c.InstanceId).ToList(), _ => player.PlayerId, IsTapped)) yield return request;
             }
             else
             {

@@ -228,6 +228,8 @@ namespace Commander.Core.Effects
             context.Game.Write($"{names} {(cards.Count == 1 ? "is" : "are")} exiled.");
             if (IsHidden) context.Game.ExileFaceDown(cards);
             else context.Game.MoveCards(cards, ZoneType.Exile);
+            // For "cards exiled with this enchantment".
+            if (context.Item?.SourceSnapshot != null) context.Game.LinkExiledCards(context.Item, cards, false);
             context.Selected.AddRange(cards);
         }
     }
@@ -264,8 +266,12 @@ namespace Commander.Core.Effects
     {
         private readonly CardDefinition _emblem;
         public CreateEmblem(CardDefinition emblem) => _emblem = emblem;
+        public PlayerSet Who { get; set; } = PlayerSet.You;
 
-        protected override void Apply(EffectContext context) => context.Game.CreateEmblem(context.ControllerId, _emblem);
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var player in Who.Find(context).ToList()) context.Game.CreateEmblem(player.PlayerId, _emblem);
+        }
     }
 
     /// <summary>"Copy target instant or sorcery spell. You may choose new targets for the copy."</summary>
@@ -289,9 +295,11 @@ namespace Commander.Core.Effects
             var original = _find(context);
             if (original == null) yield break;
             var count = _count.Evaluate(context);
+            var usual = count;
+            if (count > 0 && original.Kind == StackItemKind.Spell) count += context.State.FindRules(RuleType.CopiesSpellsMore, context.Controller).Count();
             for (var i = 0; i < count; i++)
             {
-                foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets, Changes)) yield return request;
+                foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets || i >= usual, Changes)) yield return request;
             }
         }
     }

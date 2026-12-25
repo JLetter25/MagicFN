@@ -149,7 +149,7 @@ namespace Commander.Core.Effects
             var found = new List<int>();
             foreach (var filter in _filters)
             {
-                var options = you.Library.Where(c => !found.Contains(c.InstanceId) && filter.Matches(c, context)).ToList();
+                var options = Searching.FindCards(context, you, you).Where(c => !found.Contains(c.InstanceId) && filter.Matches(c, context)).ToList();
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, you, you), $"{context.Source.Name}: find {filter.Text}.", options, "Take {0}", "Find nothing");
                 yield return ask;
@@ -316,6 +316,9 @@ namespace Commander.Core.Effects
         private readonly Effect _yes;
         private readonly Effect _no;
 
+        /// <summary>The cards whose names take the place of {0} in the question.</summary>
+        internal CardSet About { get; set; }
+
         public AskPlayer(PlayerSet who, string question, Effect yes, Effect no)
         {
             _who = who;
@@ -328,7 +331,8 @@ namespace Commander.Core.Effects
         {
             foreach (var player in _who.Find(context))
             {
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {_question}", context.Source.InstanceId);
+                var question = About == null ? _question : _question.Replace("{0}", string.Join(" and ", About.Find(context).Select(c => c.Name)));
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
                 yield return ask;
                 foreach (var request in (ask.IsYes ? _yes : _no).Run(context)) yield return request;
             }

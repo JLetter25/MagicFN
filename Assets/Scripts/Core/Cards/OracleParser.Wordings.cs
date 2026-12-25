@@ -26,7 +26,7 @@ namespace Commander.Core.Cards
             line = Regex.Replace(line, @"\b(?:his|her) owner's\b", "its owner's", Options);
             line = Regex.Replace(line, @"\b(on|from|of|to|with|sacrifice|exile|return|transform|untap|tap|flip) (?:him|her)\b", "$1 it", Options);
             line = JoinFaceDown(JoinCopySentences(line));
-            return RewordTail(line.Replace(" entering the battlefield causes ", " entering causes "));
+            return RewordLate(RewordTail(line.Replace(" entering the battlefield causes ", " entering causes ")));
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -143,7 +143,7 @@ namespace Commander.Core.Cards
             {
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 var cost = who == null ? null : p.ParseCost(m.Groups["cost"].Value);
-                var then = cost == null ? null : p.ParseEffect(m.Groups["else"].Value);
+                var then = cost == null || cost.HasX ? null : p.ParseEffect(m.Groups["else"].Value);
                 return then == null ? null : new UnlessPays(who, cost, then);
             }),
             new Rule(@"(?<who>Each opponent|Each player|Each other player) may (?<cost>(?:sacrifice|discard|pay) [^.]+?)(?: of their choice)?\. (?:Each (?:opponent|player) who (?:doesn't|didn't|does not)|For each (?:opponent|player) who (?:doesn't|didn't), that player) (?<else>[^.]+)\.", (p, m) =>
@@ -247,7 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
-            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text)) is Effect small) return small;
+            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text)) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
@@ -635,6 +635,7 @@ namespace Commander.Core.Cards
                 case "that permanent's owner": return _scope.That == null ? null : PlayerSet.OwnerOf(_scope.That);
                 case "the attacking player":
                 case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
+                case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => p.PlayerId == c.Source.ChosenPlayerId)) : null;
                 default: return ParsePlayersWho(text);
             }
         }
@@ -644,7 +645,7 @@ namespace Commander.Core.Cards
             @"with mana value (?<equal>equal to) (?<amount>[^,]+)|" +
             @"with (?<lesser>equal or lesser|lesser) mana value|" +
             @"that(?: isn't| aren't|'s not) (?<not>(?:an? )?[A-Za-z]+)|" +
-            @"with mana value (?<upto>less than or equal to) (?<most>[^,]+)|" +
+            @"with mana value (?<upto>less than or equal to) (?<most>(?:(?! from (?:your|an?|their) )[^,])+)|" +
             @"that(?:'s| is| are) (?<is>enchanted|equipped|modified|legendary|historic|tapped|untapped)|" +
             @"that(?:'s| is| are) (?<colored>one or more colors)|" +
             @"with power or toughness (?<small>\d+) or less|" +
@@ -768,7 +769,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text) ?? ParseTailExpression(text)) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text) ?? ParseTailExpression(text) ?? ParseLateAmount(text)) is Amount popular) return popular;
             if (Regex.IsMatch(text, "^(?:the amount of )?excess damage dealt (?:to (?:that creature|it) )?this way$", Options)) return Excess;
             if (_scope.HasRolled && Regex.IsMatch(text, "^the (?:total |)result(?:s)?$", Options)) return new Amount(text, c => c.DieResult);
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
@@ -786,7 +787,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ParseLateAmount("the number of " + text)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -1179,7 +1180,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line) || TryTailLine(line)) return true;
+            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line) || TryTailLine(line) || TryLateLine(line) || TryLateMechanicLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

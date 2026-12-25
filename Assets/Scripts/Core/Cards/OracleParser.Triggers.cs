@@ -65,6 +65,7 @@ namespace Commander.Core.Cards
                     MaximumModes = maximum,
                     IsOncePerTurn = isOnce,
                     OnlyNewModes = _onlyNewModes,
+                    OnlyNewModesForGood = _onlyNewModesForGood,
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
                     Zone = isInExile ? ZoneType.Exile : FindZoneOfEffect(text) == ZoneType.Graveyard && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield

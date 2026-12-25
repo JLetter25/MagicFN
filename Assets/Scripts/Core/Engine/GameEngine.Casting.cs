@@ -298,7 +298,8 @@ namespace Commander.Core.Engine
                 if (ask.Answer.IsCancel) yield break;
                 if (ask.Value < 0) break;
                 a.Modes.Add(ask.Value);
-                if (a.Ability.OnlyNewModes) a.Card.UseOncePerTurn((a.Ability, ask.Value));
+                if (a.Ability.OnlyNewModesForGood) a.Card.Exhaust((a.Ability, ask.Value));
+                else if (a.Ability.OnlyNewModes) a.Card.UseOncePerTurn((a.Ability, ask.Value));
             }
             if (a.Ability != null && a.Modes.Count < a.Ability.MinimumModes) yield break;
             a.Modes.Sort(); // They happen in the order in which they are printed.
@@ -339,6 +340,13 @@ namespace Commander.Core.Engine
                     continue;
                 }
                 var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Select(CreateTargetOption).ToList();
+                // Strive: nobody is asked for a target that could not be paid for.
+                if (a.Face?.Behavior.Strive != null && options.Count > 0 && a.Targets.Any(t => !t.IsNone))
+                {
+                    a.Targets.Add(options[0].Target);
+                    if (!a.GetPhyrexianChoices(a.X).Any()) options.Clear();
+                    a.Targets.RemoveAt(a.Targets.Count - 1);
+                }
                 if (options.Count == 0 && (!spec.IsOptional || (spec.NeedsX > 0 && !spec.CanStop))) yield break;
                 if (options.Count == 0)
                 {

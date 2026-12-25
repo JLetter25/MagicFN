@@ -84,6 +84,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseThisWayCondition(string text)
         {
+            if (ParseAfterThatCondition(text) is Condition after) return after;
             var match = IfMoved.Match(text);
             var isYou = !match.Success;
             if (isYou) match = IfYouDid.Match(text);
@@ -159,7 +160,7 @@ namespace Commander.Core.Cards
         /// <summary>For a sentence that nothing else understands: the same thing as other cards say it.</summary>
         private Effect ParseSameMeaning(string text)
         {
-            foreach (var (from, to) in SameMeaning.Concat(TailMeanings).Concat(TailWordingMeanings))
+            foreach (var (from, to) in SameMeaning.Concat(TailMeanings).Concat(TailWordingMeanings).Concat(LateMeanings).Concat(LateMechanicMeanings))
             {
                 if (!from.IsMatch(text)) continue;
                 var other = from.Replace(text, to);

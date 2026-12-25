@@ -163,7 +163,7 @@ namespace Commander.Core.Engine
             if (card.IsExiledFromStack && card.Zone == ZoneType.Stack) return ZoneType.Exile;
             if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
-            if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
+            if (card.Zone == ZoneType.Battlefield && (card.IsExiledIfDying || card.GetCounters(CounterType.Finality) > 0)) return ZoneType.Exile;
             if (FindExileInstead(card).Any()) return ZoneType.Exile;
             var behavior = (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior;
             if (behavior.ExiledInsteadOfGraveyard || (behavior.ExiledInsteadOfDying && card.Zone == ZoneType.Battlefield && card.IsCreature)) return ZoneType.Exile;
@@ -360,6 +360,16 @@ namespace Commander.Core.Engine
                 WriteLog($"{player.Name} chooses {chosenType} for {face.Name}.");
             }
 
+            int? chosenPlayerId = null;
+            if (hasOwnRules && face.Behavior.ChoosesPlayer is Side among)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Target, controllerId, $"{face.Name}: choose {(among == Side.Opponent ? "an opponent" : "a player")}.",
+                    State.LivingPlayers.Where(p => among != Side.Opponent || p.PlayerId != controllerId).OrderBy(p => p.PlayerId == controllerId ? 1 : 0).Select(p => CreateTargetOption(GameTarget.Player(p.PlayerId))), card.InstanceId);
+                yield return ask;
+                chosenPlayerId = ask.Answer.Target.PlayerId;
+                WriteLog($"{player.Name} chooses {State.GetPlayer(chosenPlayerId.Value).Name} for {face.Name}.");
+            }
+
             int? attachTo = null;
             int? enchantedPlayerId = null;
             if (face.HasType("Aura") && face.Behavior.Enchant != null)
@@ -455,6 +465,7 @@ namespace Commander.Core.Engine
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
             card.ChosenType = chosenType;
+            card.ChosenPlayerId = chosenPlayerId;
             if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
             // Only now does the card have the controller that other permanents look at.
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();

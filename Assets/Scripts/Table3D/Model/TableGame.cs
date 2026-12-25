@@ -50,7 +50,7 @@ namespace Commander.Table3D
     /// <summary>How long things take that happen by themselves, in seconds.</summary>
     public sealed class TablePace
     {
-        /// <summary>How long you have to respond.</summary>
+        /// <summary>How long you have to respond, or 0 for as long as you like. It may change during a game.</summary>
         public float Response { get; set; } = 3;
 
         /// <summary>Before a bot does something that can be seen.</summary>
@@ -190,7 +190,7 @@ namespace Commander.Table3D
         public bool IsWaitingForYou => !IsOver && (_next == null || _isHeld);
 
         /// <summary>From 1 down to 0 while you can respond, and null when no time is running.</summary>
-        public float? ResponseLeft => _isResponse && !_isHeld ? Math.Max(0, _wait / _pace.Response) : (float?)null;
+        public float? ResponseLeft => _isResponse && !_isHeld ? Math.Max(0, Math.Min(1, _wait / Math.Max(_pace.Response, 0.01f))) : (float?)null;
 
         /// <summary>True while your cards can answer something, whether the time is running or stopped.</summary>
         public bool IsResponding => _isResponse;
@@ -274,6 +274,7 @@ namespace Commander.Table3D
                 if (IsVisible(_next)) delay = _pace.BotAction;
             }
             _wait = _isResponse ? delay : Math.Max(delay, look);
+            if (_isResponse && _pace.Response <= 0) _isHeld = true;
 
             if (_next != null || State.Decision != DecisionType.DeclareAttackers) return;
             // Creatures that have to attack are picked from the start.

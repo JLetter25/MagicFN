@@ -4,17 +4,21 @@ using System.Linq;
 
 namespace Commander.Table3D
 {
-    /// <summary>What only concerns this computer: the picture and the sound. Volumes go from 0 to 100.</summary>
+    /// <summary>What only concerns you: your time to respond, the picture and the sound. Volumes go from 0 to 100.</summary>
     public sealed class LocalSettings
     {
         public const int SlowestFrameRate = 30;
         public const int FastestFrameRate = 240;
 
         private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
+        private int _responseSeconds = 3;
         private int _frameRate = 60;
         private int _volume = 80;
         private int _musicVolume = 30;
         private int _effectsVolume = 80;
+
+        /// <summary>How long you have to respond to a bot, or 0 for as long as you like.</summary>
+        public int ResponseSeconds { get => _responseSeconds; set => _responseSeconds = Math.Max(0, Math.Min(60, value)); }
 
         /// <summary>In pixels. 0 leaves the size of the window as it is.</summary>
         public int Width { get; private set; }
@@ -53,6 +57,7 @@ namespace Commander.Table3D
         public string ToText()
         {
             var text = new SettingsText();
+            text.Set("response-seconds", ResponseSeconds);
             text.Set("width", Width);
             text.Set("height", Height);
             text.Set("fullscreen", IsFullscreen);
@@ -68,6 +73,7 @@ namespace Commander.Table3D
         {
             var text = new SettingsText(saved);
             var settings = new LocalSettings();
+            settings.ResponseSeconds = text.Get("response-seconds", settings.ResponseSeconds);
             settings.SetResolution(text.Get("width", 0), text.Get("height", 0));
             settings.IsFullscreen = text.Get("fullscreen", settings.IsFullscreen);
             settings.FrameRate = text.Get("frame-rate", settings.FrameRate);

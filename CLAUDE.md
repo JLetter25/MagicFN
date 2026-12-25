@@ -204,7 +204,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   48 (soulbond, strive, Cases, Seasons, tables of die rolls),
   49 (cards from the top of a library, drawing something else, borrowed abilities),
   50 (mutate, and sentences about several players or things at once), and 51 (wordings close to ones that worked before).
-- After 0.7.0: craft, meld, and sentences that many old cards share (107 more cards). `Protocol.Version` stays 6.
+- After 0.7.0: pull request 53 (small faults on the screen, `Protocol.Version` 7) and 54 (craft, meld, and sentences that many old cards share, 107 more cards).
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

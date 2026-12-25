@@ -186,6 +186,7 @@ namespace Commander.Table3D
             StartStory();
             _view.ShowBoard();
             SetStatus(note);
+            _menu.Tell(""); // What was said about the others belongs to the game before.
             ShowTable();
             Refresh();
             ShowHelpOnce();

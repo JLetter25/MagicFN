@@ -188,6 +188,9 @@ namespace Commander.Table3D
         // The same when one player has the table. The labels of the others and your hand stay where they are.
         private static readonly Row CloseStack = new Row(3.89f, 1.2f);
         private const float CloseLabelHeight = 1.04f;
+
+        /// <summary>The box is less high there, so it is wider.</summary>
+        private const float CloseCalloutWidth = 4.8f;
         private static readonly Row CloseCreatures = new Row(1.84f, 3.3f);
         private static readonly Row CloseLands = new Row(-0.96f, 2.8f);
 
@@ -215,7 +218,7 @@ namespace Commander.Table3D
                 AddCloseSeat(large, -edge, edge, hasBox ? -edge / 2 - Gap : -Gap);
                 AddRow(view.Stack, -edge / 2, edge / 2, CloseStack);
                 (CalloutLeft, CalloutRight) = (_cards.Where(c => view.Stack.Contains(c.Card)).Select(c => c.X + c.Width / 2 + Gap).Append(-CalloutWidth / 2).Max(), edge);
-                CalloutRight = Math.Min(CalloutRight, CalloutLeft + CalloutWidth);
+                CalloutRight = Math.Min(CalloutRight, CalloutLeft + CloseCalloutWidth);
                 (CalloutZ, CalloutHeight) = (CloseStack.Z, CloseLabelHeight);
             }
             else

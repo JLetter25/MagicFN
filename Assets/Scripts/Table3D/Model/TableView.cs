@@ -160,7 +160,10 @@ namespace Commander.Table3D
         public bool IsActive { get; internal set; }
         public bool IsDeciding { get; internal set; }
 
-        /// <summary>Poison, commander damage, the number of cards in the hand and library, commander tax, any mana, other counters, and what the player is or has.</summary>
+        /// <summary>How many cards the player has in the hand and library.</summary>
+        public string Sizes => $"Hand {Hand.Count}, Library {Library?.Count ?? 0}";
+
+        /// <summary>Poison, commander damage, commander tax, any mana, other counters, and what the player is or has.</summary>
         public string Details { get; internal set; }
 
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
@@ -192,6 +195,9 @@ namespace Commander.Table3D
             return hosts.SelectMany(host => new[] { host }.Concat(row.Where(c => c.AttachedToId == host.InstanceId)));
         }
 
+        /// <summary>The most letters of a commander's name while there are several.</summary>
+        private const int MostName = 13;
+
         private static string GetDetails(GameState state, PlayerState player)
         {
             var details = new List<string>();
@@ -199,9 +205,7 @@ namespace Commander.Table3D
             if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
             var damage = player.CommanderDamageReceivedByCardId.Where(d => d.Value > 0).OrderByDescending(d => d.Value).ToList();
             if (damage.Count == 1) details.Add($"{damage[0].Value} damage from {GetShortName(state, damage[0].Key)}");
-            else if (damage.Count > 1) details.Add($"Commander damage {string.Join(" / ", damage.Select(d => d.Value))} ({string.Join(" / ", damage.Select(d => GetShortName(state, d.Key)))})");
-            details.Add($"Hand {player.Hand.Count}");
-            details.Add($"Library {player.Library.Count}");
+            else if (damage.Count > 1) details.Add($"{string.Join(" / ", damage.Select(d => d.Value))} damage from {string.Join(" / ", damage.Select(d => Wording.Shorten(GetShortName(state, d.Key), MostName)))}");
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
                 .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {GetShortName(state, t.Key)}"));
             var phasedOut = state.Cards.Count(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId);

@@ -27,6 +27,14 @@ Changes are first listed under Unreleased. To make a version:
   numbers, exchanges between two other players, coins that others flip, Krark's Thumb, additional upkeep steps (Obeka), and gifts on creatures.
 - **Fixes:** "that spell" is the spell that was cast, also after a sentence about the creature itself. "You may sacrifice it" is about the creature
   that dealt the damage, and not about the card that says so.
+- The label of a player shows the sizes of the hand and library beside the name, so that poison and the damage of several commanders
+  have room of their own.
+- The tags of attackers can be read when one player has many small creatures.
+- The line under the large picture shows everything about a card that is face down only for others.
+- A creature that several cards became with mutate names all of them.
+- "Is back" and other news from an online game are gone from the menu when the next game starts.
+- The explanation of a question shows long card texts to the end.
+- Online: apps of this version and of 0.7.0 cannot play together, because the labels of the players are sent differently.
 
 ## 0.7.0 - 2026-12-25
 

@@ -123,6 +123,7 @@ namespace Commander.Core.Engine
             player.ChangeCounters(type, amount);
             State.Touch();
             WriteLog($"{player.Name} has {player.GetCounters(type)} {type}.");
+            if (amount > 0) Trigger(new TriggerEvent(TriggerType.GetsCounters) { PlayerId = playerId, Amount = amount, CounterType = type, DoneBy = ActingPlayerId });
         }
 
         void IGameEffects.AddCombatMana(int playerId, ManaType type, int count)

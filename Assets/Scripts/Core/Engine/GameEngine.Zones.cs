@@ -309,7 +309,7 @@ namespace Commander.Core.Engine
                         copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
                         var original = State.GetCard(ask.CardId.Value);
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
-                        face = copiedFace = original.Face.With(changes);
+                        face = copiedFace = original.Face.With(changes, face.Name);
                         isTapped |= copy.IsTapped;
                         hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
                     }
@@ -443,6 +443,7 @@ namespace Commander.Core.Engine
             {
                 if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1), controllerId);
             }
+            if (changes?.CountersOfX != null && spell?.X > 0) ChangeCounters(card, changes.CountersOfX, CountOnEntering(card, changes.CountersOfX, spell.X), controllerId);
             foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count), controllerId);
             AddCountersForEntering(card, entered);
             if (card.HasKeyword(Keyword.Riot))

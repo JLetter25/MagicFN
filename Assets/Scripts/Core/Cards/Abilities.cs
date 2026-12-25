@@ -231,6 +231,9 @@ namespace Commander.Core.Cards
         /// <summary>Day became night, or night became day.</summary>
         DayChanges,
 
+        /// <summary>A player got counters, such as energy. The event has their type and number.</summary>
+        GetsCounters,
+
         /// <summary>A player flipped a coin. The amount is 1 when they won.</summary>
         FlipsCoin,
 

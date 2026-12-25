@@ -862,6 +862,7 @@ namespace Commander.Core.Cards
         private List<TriggerCondition> ParseMoreEvent(string text)
         {
             if (ParsePopularEvent(text) is List<TriggerCondition> popular) return popular;
+            if (ParseThirdEvent(text) is List<TriggerCondition> third) return third;
             if (ParseMechanicEvent(text) is List<TriggerCondition> mechanic) return mechanic;
             var match = Regex.Match(text, "^you cycle ~$", Options);
             if (match.Success)

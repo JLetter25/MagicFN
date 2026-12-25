@@ -184,7 +184,7 @@ namespace Commander.Core.Cards
             // Genesis Wave
             ["Reveal the top X cards of your library. You may put any number of permanent cards with mana value X or less from among them onto the battlefield. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard."] = p => { p._scope.UsesX = true; return p.Run(SingleCards.GenesisWave); },
             // Thousand-Year Storm
-            ["copy it for each other instant and sorcery spell you've cast before it this turn. You may choose new targets for the copies."] = p => new CopyOnStack(StackTargets.OfTrigger, new Amount("the spells before it", c =>
+            ["copy it for each other instant and sorcery spell you've cast before it this turn and you may choose new targets for the copies."] = p => new CopyOnStack(StackTargets.OfTrigger, new Amount("the spells before it", c =>
                 c.State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && (e.Card.Face.HasType("Instant") || e.Card.Face.HasType("Sorcery"))).TakeWhile(e => e.Item != c.Trigger?.Item).Count())) { MayChooseTargets = true },
             // Adagia, Windswept Bastion
             ["Create a token that's a copy of target artifact or enchantment you control, except it's legendary."] = p =>

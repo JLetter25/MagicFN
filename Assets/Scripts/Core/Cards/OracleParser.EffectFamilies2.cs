@@ -120,6 +120,8 @@ namespace Commander.Core.Cards
 
         private Func<ManaPurpose, bool> ParseSpellPurpose(string text)
         {
+            // Whose spell it is, is not known here.
+            if (text.Contains("don't own")) return null;
             ZoneType? from = null;
             var where = Regex.Match(text, "^(?<rest>.+?spells?) from (?<zone>exile|your graveyard|(?<other>anywhere other than your hand))$", Options);
             if (where.Success)

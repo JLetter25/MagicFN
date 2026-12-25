@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private static CopyChanges ParseCopyChanges(string text)
         {
             var changes = new CopyChanges();
-            foreach (var part in Regex.Split(Regex.Replace(text.Trim(), "\\bthey're\\b", "it's", Options), @",? and (?=(?:it|the token)\b)|, (?=(?:it|the token)\b)", Options))
+            foreach (var part in Regex.Split(Regex.Replace(text.Trim(), "\\bthey're\\b", "it's", Options), @",? and (?=(?:it|its|his|her|the token)\b)|, (?=(?:it|its|his|her|the token)\b)", Options))
             {
                 if (Regex.IsMatch(part, "^(?:it isn't|it's not|the token isn't|the token's not|they aren't|the tokens aren't) legendary$", Options))
                 {
@@ -297,7 +297,7 @@ namespace Commander.Core.Cards
                     changes.AddTypes.AddRange(types);
                     continue;
                 }
-                if (ParseNewSelf(part, changes)) continue;
+                if (ParseNewSelf(part, changes) || ParseMoreCopyChange(part, changes)) continue;
                 match = Regex.Match(part, @"^(?:it|the token) enters with an additional (?<counter>[+-]1/[+-]1|[a-z]+) counter on it(?: if it's an? (?<type>[a-z]+))?$", Options);
                 if (match.Success)
                 {

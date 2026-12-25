@@ -54,6 +54,12 @@ namespace Commander.Core.Cards
         /// <summary>For "in addition to its other colors".</summary>
         internal bool AddsColors { get; set; }
 
+        /// <summary>For "except his name is ~": the card that enters as the copy keeps its own name.</summary>
+        internal bool KeepsName { get; set; }
+
+        /// <summary>The kind of counter for "except it enters with X additional +1/+1 counters on it".</summary>
+        internal string CountersOfX { get; set; }
+
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();
 

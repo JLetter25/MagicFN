@@ -53,9 +53,9 @@ namespace Commander.Core.State
         }
 
         /// <summary>A copy of another face with exceptions.</summary>
-        private CardCharacteristics(CardCharacteristics original, CopyChanges changes)
+        private CardCharacteristics(CardCharacteristics original, CopyChanges changes, string ownName)
         {
-            Name = original.Name;
+            Name = changes.KeepsName ? ownName ?? original.Name : original.Name;
             ManaCost = changes.HasNoManaCost ? null : original.ManaCost;
             OracleText = original.OracleText;
             Colors = changes.Colors == null ? original.Colors : changes.AddsColors ? original.Colors.Union(changes.Colors).ToArray() : changes.Colors;
@@ -167,7 +167,7 @@ namespace Commander.Core.State
         }
 
         /// <param name="changes">Null for no changes.</param>
-        internal CardCharacteristics With(CopyChanges changes) => changes == null ? this : new CardCharacteristics(this, changes);
+        internal CardCharacteristics With(CopyChanges changes, string ownName = null) => changes == null ? this : new CardCharacteristics(this, changes, ownName);
 
         private static readonly string[] SuperAndCardTypes =
         {

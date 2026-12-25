@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
 
         /// <summary>The trigger also works while its card is in the command zone, for eminence.</summary>
         private static readonly Regex AlsoInCommandZone = new Regex("^~ is in the command zone or on the battlefield$", Options);
-        private static readonly Regex OnlyInExile = new Regex("^~ is exiled$", Options);
+        private static readonly Regex OnlyInExile = new Regex("^~ is (?:exiled|suspended)$", Options);
 
         private Condition ParseFourthCondition(string text)
         {

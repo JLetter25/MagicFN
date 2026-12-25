@@ -447,8 +447,8 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>
-    /// "Deals 4 damage divided as you choose among any number of targets." The division is made when it resolves, and not
-    /// when the targets are chosen.
+    /// "Deals 4 damage divided as you choose among any number of targets." The division was announced with the targets. Only a
+    /// number that was not known then is divided when it happens.
     /// </summary>
     internal sealed class DivideDamage : Effect
     {
@@ -465,6 +465,12 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            var announced = context.Targets.Zip(context.Shares, (t, share) => (Target: t, Share: share)).Skip(_first).Take(_count).Where(t => !t.Target.IsNone && t.Share > 0).ToList();
+            if (announced.Count > 0)
+            {
+                context.Game.DealDamage(context.Source.InstanceId, announced);
+                yield break;
+            }
             var targets = context.Targets.Skip(_first).Take(_count).Where(t => !t.IsNone).ToList();
             var amount = _amount.Evaluate(context);
             // Everything that is targeted gets at least 1.
@@ -485,7 +491,7 @@ namespace Commander.Core.Effects
                     given[ask.Value]++;
                 }
             }
-            for (var i = 0; i < given.Count; i++) context.Game.DealDamage(context.Source.InstanceId, targets[i], given[i]);
+            context.Game.DealDamage(context.Source.InstanceId, given.Select((n, i) => (targets[i], n)).ToList());
         }
     }
 

@@ -168,7 +168,8 @@ namespace Commander.Core.Cards
                 case "suspend":
                     if (number < 1) return false;
                     AddSpecialAction(text, cost, new ExileWithTimeCounters(CardSet.Source, number), !isFast);
-                    AddSuspended(text);
+                    _behavior.HasSuspend = true;
+                    _behavior.Triggers.AddRange(Suspend.CreateTriggers(text));
                     return true;
 
                 case "foretell":
@@ -228,19 +229,6 @@ namespace Commander.Core.Cards
         /// <summary>Suspend, foretell and plot: from the hand, and without the stack.</summary>
         private void AddSpecialAction(string text, Cost cost, Effect effect, bool isSorcerySpeed) =>
             _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, effect)) { Zone = ZoneType.Hand, IsSpecialAction = true, IsSorcerySpeed = isSorcerySpeed });
-
-        /// <summary>What a suspended card does in exile: a time counter goes each upkeep, and with the last one it is cast.</summary>
-        private void AddSuspended(string text)
-        {
-            const string name = "Suspend";
-            var isOver = new Condition("it has no time counters left", c => c.Source.GetCounters(CounterType.Time) == 0);
-            _behavior.Triggers.Add(new TriggeredAbility(text, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You }, new Mode(text, new Sequence(
-                new Act(c => c.Game.AddCounters(c.Source.InstanceId, CounterType.Time, -1)), new Conditional(isOver, new CastNow(CardSet.Source) { Name = name }))))
-            {
-                Zone = ZoneType.Exile, Condition = new Condition("it has time counters", c => c.Source.GetCounters(CounterType.Time) > 0)
-            });
-            if (!_isSpell) AddHasteWhenCastWith(name, text);
-        }
 
         // ---------------------------------------------------------------- Gifts
 

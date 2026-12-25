@@ -311,6 +311,7 @@ namespace Commander.Tests
             game.ResolveStack("graveyard", "graveyard");
             game.AdvanceTo(TurnStep.Draw, 0);
             game.GiveMana(0, "WW");
+            game.Say("Reveal");
             game.ResolveStack("Cast");
             Assert.That(game.Player(0).ManaPool.Total, Is.Zero);
             Assert.That(glow.Zone, Is.EqualTo(ZoneType.Battlefield));
@@ -562,6 +563,29 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void FlankingWeakensABlockerWithoutIt()
+        {
+            var game = Start();
+            var knight = game.Put(0, MockDecks.Card("Rider", "{1}{R}", "Creature — Human Knight", "Flanking", 2, 2));
+            var first = game.Put(1, Creature("First", "{G}", 3, 3));
+            var second = game.Put(1, MockDecks.Card("Other Rider", "{1}{R}", "Creature — Human Knight", "Flanking", 2, 5));
+            game.Fight(knight, At(1), first, second);
+            game.ResolveStack();
+            Assert.That((first.Power, first.Toughness, second.Power, second.Toughness), Is.EqualTo((2, 2, 2, 5)));
+        }
+
+        [Test]
+        public void PoisonousGivesThatManyCountersHoweverMuchDamageItIs()
+        {
+            var game = Start();
+            var snake = game.Put(0, MockDecks.Card("Snake", "{1}{G}", "Creature — Snake", "Poisonous 2", 1, 1));
+            game.Fight(snake, At(1));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            game.ResolveStack();
+            Assert.That((game.Player(1).PoisonCounters, game.Player(1).Life), Is.EqualTo((2, 39)));
+        }
+
+        [Test]
         public void MarcusEitherDrawsOrPutsACounter()
         {
             var game = Start();
@@ -689,9 +713,9 @@ namespace Commander.Tests
             Add(game, tower, "time", 12);
             for (var i = 0; i < 3; i++) game.Put(0, Bolt, ZoneType.Graveyard);
             game.GiveMana(0, "CU");
-            Assert.That(CanUse(game, 0, tower, "Shuffle"), Is.False);
+            Assert.That(CanUse(game, 0, tower, "draw seven"), Is.False);
             game.Put(0, Creature("Doctor", "{U}", 1, 1, "Time Lord Doctor"));
-            game.Use(0, tower, "Shuffle");
+            game.Use(0, tower, "draw seven");
             game.ResolveStack();
             Assert.That((tower.Zone, game.Player(0).Hand.Count(), game.Player(0).Graveyard.Count()), Is.EqualTo((ZoneType.Exile, 7, 0)));
         }
@@ -1149,7 +1173,7 @@ namespace Commander.Tests
             game.Cast(0, Real("Retether"), "CCCW");
             game.ResolveStack();
             for (var i = 0; i < 5 && game.State.PendingChoice != null; i++) game.Say("Bear");
-            Assert.That((aura.AttachedToId, bear.Power), Is.EqualTo(((int?)bear.InstanceId, 4)));
+            Assert.That((aura.AttachedToId.Value, bear.Power), Is.EqualTo((bear.InstanceId, 4)));
             Assert.That(other.Zone, Is.EqualTo(ZoneType.Graveyard));
         }
 
@@ -1265,7 +1289,7 @@ namespace Commander.Tests
             game.ResolveStack();
             for (var i = 0; i < 3 && game.State.PendingChoice != null; i++) game.Say("Second");
             Assert.That(first.Zone, Is.EqualTo(ZoneType.Graveyard));
-            Assert.That((breath.AttachedToId, second.IsTapped), Is.EqualTo(((int?)second.InstanceId, false)));
+            Assert.That((breath.AttachedToId.Value, second.IsTapped), Is.EqualTo((second.InstanceId, false)));
             game.AdvanceTo(TurnStep.DeclareAttackers);
             Assert.That(game.State.ActivePlayerId, Is.EqualTo(0));
             Assert.That(game.State.TurnNumber, Is.EqualTo(1));

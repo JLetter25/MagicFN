@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
     /// <item>Adventure and fuse need nothing more than the <see cref="CardBehavior.Spell"/> of each part.</item>
     /// <item>Transform is the effect <see cref="Effects.Transform"/> in any ability.</item>
     /// <item>Sagas have one trigger per chapter (TriggerType.ChapterReached) and set LastChapter.</item>
-    /// <item>Battles have a trigger for TriggerType.Defeated, usually with <see cref="ExileAndReturnTransformed"/>.</item>
+    /// <item>Battles have a trigger for TriggerType.Defeated, which is <see cref="CastDefeatedSiege"/> for a Siege.</item>
     /// </list>
     /// </remarks>
     public static class CardRegistry
@@ -77,13 +77,9 @@ namespace Commander.Core.Cards
         private static IEnumerable<string> FindStructuralProblems(CardDefinition card, int faceIndex, string manaCost, string typeLine)
         {
             if (ManaCost.Parse(manaCost)?.IsSupported == false) yield return $"[The mana cost {manaCost} cannot be paid]";
-            if (faceIndex > 0 && !new[] { "transform", "modal_dfc", "adventure", "split", "reversible_card", "prepare" }.Contains(card.Layout))
+            if (faceIndex > 0 && !new[] { "transform", "modal_dfc", "adventure", "split", "reversible_card", "prepare", "flip" }.Contains(card.Layout))
             {
                 yield return $"[The second face of a \"{card.Layout}\" card cannot be reached]";
-            }
-            if (typeLine.Contains("Siege") && card.CardFaces.Length > 1 && !CardCharacteristics.IsPermanentType(card.CardFaces[1].TypeLine))
-            {
-                yield return "[Casting the back of a defeated Siege when it is not a permanent]";
             }
         }
 

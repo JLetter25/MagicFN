@@ -132,6 +132,8 @@ namespace Commander.Core.Cards
             var match = Regex.Match(part, "^(?:its|his|her) name is ~$", Options);
             if (match.Success) return changes.KeepsName = true;
             if (ParseWiderCopyChange(part, changes) || ParseMiddleCopyChange(part, changes)) return true;
+            match = Regex.Match(part, @"^it has vanishing (?<n>\d+) if that creature doesn't have vanishing$", Options);
+            if (match.Success) return (changes.VanishingIfMissing = int.Parse(match.Groups["n"].Value)) > 0;
             match = Regex.Match(part, "^it's (?<legend>legendary(?: and snow)?) in addition to its other types$", Options);
             if (match.Success)
             {

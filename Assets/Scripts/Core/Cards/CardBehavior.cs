@@ -41,7 +41,15 @@ namespace Commander.Core.Cards
         internal Effects.CardFilter DevoursOnly { get; set; }
 
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
-        internal List<(string Type, Amount Count)> MoreCounters { get; } = new List<(string Type, Amount Count)>();
+        internal List<(string Type, Amount Count)> MoreCounters { get; private set; } = new List<(string Type, Amount Count)>();
+
+        /// <summary>The same with some more counters.</summary>
+        internal EntersRule With(string counter, Amount count)
+        {
+            var copy = (EntersRule)MemberwiseClone();
+            copy.MoreCounters = MoreCounters.Concat(new[] { (counter, count) }).ToList();
+            return copy;
+        }
     }
 
     /// <summary>What has to be given up, or the permanent goes to its owner's graveyard instead of entering.</summary>
@@ -65,6 +73,9 @@ namespace Commander.Core.Cards
         public int? Toughness { get; internal set; }
         public IReadOnlyList<ManaType> Colors { get; internal set; }
         public bool HasNoManaCost { get; internal set; }
+
+        /// <summary>For "except it has vanishing 3 if that creature doesn't have vanishing". 0 when nothing is said about it.</summary>
+        internal int VanishingIfMissing { get; set; }
 
         /// <summary>For "except it's a 4/4 black Zombie": it loses the creature types that it had.</summary>
         internal bool ReplacesCreatureTypes { get; set; }
@@ -231,6 +242,10 @@ namespace Commander.Core.Cards
         public Cost AdditionalCost { get; internal set; }
         public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
 
+        /// <summary>For cards with suspend and a number. See <see cref="Cards.Suspend"/>.</summary>
+        internal bool HasSuspend { get; set; }
+        internal bool HasVanishing { get; set; }
+
         /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
         internal CastingOption Madness { get; set; }
 
@@ -343,7 +358,9 @@ namespace Commander.Core.Cards
                 KeepsAttached = KeepsAttached,
                 BackOption = BackOption,
                 TurnUp = TurnUp,
-                CountersWhenTurnedUp = CountersWhenTurnedUp
+                CountersWhenTurnedUp = CountersWhenTurnedUp,
+                HasSuspend = HasSuspend,
+                HasVanishing = HasVanishing || more.HasVanishing
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

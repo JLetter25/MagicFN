@@ -303,8 +303,8 @@ namespace Commander.Tests
             game.Fight(game.Put(0, Creature(3, 3)), TestGame.On(battle));
             game.AdvanceTo(TurnStep.CombatDamage);
             game.ResolveStack();
-            if (game.State.PendingChoice != null) game.Choose(0);
-            game.ResolveStack();
+            Assert.That(battle.Zone, Is.EqualTo(ZoneType.Exile));
+            game.ResolveStack("Cast Tested Hero");
             Assert.That(battle.Zone, Is.EqualTo(ZoneType.Battlefield));
             Assert.That(battle.Name, Is.EqualTo("Tested Hero"));
             Assert.That(Stats(battle), Is.EqualTo((4, 4)));

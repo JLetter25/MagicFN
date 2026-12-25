@@ -7,6 +7,21 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
+    /// <summary>Damage or counters that a player divides among targets while choosing them (601.2d).</summary>
+    internal sealed class Division
+    {
+        public Division(Amount total, string what)
+        {
+            Total = total;
+            What = what;
+        }
+
+        public Amount Total { get; }
+
+        /// <summary>"damage" or "+1/+1 counters".</summary>
+        public string What { get; }
+    }
+
     /// <summary>One "target ..." in rules text. "Two target creatures" are two of these.</summary>
     public sealed class TargetSpec
     {
@@ -32,6 +47,9 @@ namespace Commander.Core.Effects
         /// <summary>For "target spell or permanent": spells on the stack that can be targeted as well. Null for none.</summary>
         internal CardFilter AlsoSpells { get; set; }
 
+        /// <summary>For "target permanent or suspended card": which suspended cards in exile can be targeted as well. Null for none.</summary>
+        internal CardFilter AlsoSuspended { get; set; }
+
         /// <summary>For "any target that was dealt damage this turn": which of the players can be chosen, or null for all.</summary>
         internal Func<PlayerState, EffectContext, bool> PlayersWho { get; set; }
 
@@ -54,6 +72,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For "up to X target creatures, where X is ...". Null for the X that was chosen for the cost.</summary>
         internal Amount Number { get; set; }
+
+        /// <summary>For "divided as you choose among": the same for all of these targets. Null when nothing is divided.</summary>
+        internal Division Division { get; set; }
 
         /// <summary>For "target creature with mana value X".</summary>
         internal bool DependsOnX { get; set; }
@@ -140,6 +161,7 @@ namespace Commander.Core.Effects
 
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
+            if (card.Zone == ZoneType.Exile && spec.AlsoSuspended != null) return card.IsSuspended && spec.AlsoSuspended.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
             return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context) ?? GetPriceError(card, context) : null;
         }
@@ -183,6 +205,7 @@ namespace Commander.Core.Effects
             var abilities = spec.Abilities == null ? Enumerable.Empty<GameTarget>()
                 : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
             if (spec.AlsoSpells != null) cards = cards.Concat(spec.AlsoSpells.FindIn(ZoneType.Stack, context).Select(c => GameTarget.Card(c.InstanceId)));
+            if (spec.AlsoSuspended != null) cards = cards.Concat(spec.AlsoSuspended.FindIn(ZoneType.Exile, context).Select(c => GameTarget.Card(c.InstanceId)));
             return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
                                                     (chosen == null || spec.GoesWith(t, chosen, context)));
         }

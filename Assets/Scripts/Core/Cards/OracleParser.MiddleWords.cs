@@ -133,27 +133,10 @@ namespace Commander.Core.Cards
             _behavior.Statics.Add(ability);
             return true;
         }
-        private bool TryMiddleLine(string line)
+        /// <summary>Renown, poisonous and flanking, as printed or as another card gives them.</summary>
+        private bool TryMiddleKeyword(string line)
         {
-            var match = EitherCost.Match(line);
-            if (match.Success) return TryBoth($"{match.Groups["one"].Value}: {match.Groups["text"].Value}", $"{match.Groups["two"].Value}: {match.Groups["text"].Value}");
-            match = ManaOfTwoForX.Match(line);
-            if (match.Success)
-            {
-                string For(string mana) => $"{{T}}: Add an amount of {match.Groups[mana].Value} equal to {match.Groups["x"].Value}.";
-                return TryBoth(For("one"), For("two"));
-            }
-            match = ManaForEachCounter.Match(line);
-            if (match.Success)
-            {
-                // As in ManaForCounters: no option of the automatic payment, but still without the stack. (605.3b)
-                var cost = ParseCost($"{match.Groups["cost"].Value}X {match.Groups["type"].Value} {match.Groups["from"].Value}");
-                if (cost == null || !cost.HasX || match.Groups["only"].Success) return false;
-                var mana = ParseColor(match.Groups["mana"].Value.Trim('{', '}')) ?? ManaType.C;
-                _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(line, new Act(c => c.Game.AddMana(c.ControllerId, Enumerable.Repeat(mana, c.X).ToArray())))) { IsSpecialAction = true });
-                return true;
-            }
-            match = Renowns.Match(line);
+            var match = Renowns.Match(line);
             if (match.Success)
             {
                 var count = int.Parse(match.Groups["n"].Value);
@@ -176,6 +159,30 @@ namespace Commander.Core.Cards
 
                 bool HasFlanking(CardInstance card) => card.Effective.Triggers.Any(t => Flanks.IsMatch(t.Text));
             }
+            return false;
+        }
+
+        private bool TryMiddleLine(string line)
+        {
+            var match = EitherCost.Match(line);
+            if (match.Success) return TryBoth($"{match.Groups["one"].Value}: {match.Groups["text"].Value}", $"{match.Groups["two"].Value}: {match.Groups["text"].Value}");
+            match = ManaOfTwoForX.Match(line);
+            if (match.Success)
+            {
+                string For(string mana) => $"{{T}}: Add an amount of {match.Groups[mana].Value} equal to {match.Groups["x"].Value}.";
+                return TryBoth(For("one"), For("two"));
+            }
+            match = ManaForEachCounter.Match(line);
+            if (match.Success)
+            {
+                // As in ManaForCounters: no option of the automatic payment, but still without the stack. (605.3b)
+                var cost = ParseCost($"{match.Groups["cost"].Value}X {match.Groups["type"].Value} {match.Groups["from"].Value}");
+                if (cost == null || !cost.HasX || match.Groups["only"].Success) return false;
+                var mana = ParseColor(match.Groups["mana"].Value.Trim('{', '}')) ?? ManaType.C;
+                _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(line, new Act(c => c.Game.AddMana(c.ControllerId, Enumerable.Repeat(mana, c.X).ToArray())))) { IsSpecialAction = true });
+                return true;
+            }
+            if (TryMiddleKeyword(line)) return true;
             if (TryGivenKeyword(line)) return true;
             match = AlsoFromGraveyard.Match(line);
             if (match.Success)

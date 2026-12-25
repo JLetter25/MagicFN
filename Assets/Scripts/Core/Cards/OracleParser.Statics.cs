@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
         /// </summary>
         private bool TryKeywordLine(string line, string original)
         {
-            if (TryCraft(line) || TryGiftOfPermanent(line))
+            if (TryCraft(line) || TryGiftOfPermanent(line) || TryVanishing(line))
             {
                 _behavior.ImplementedLines.Add(original);
                 return true;
@@ -62,7 +62,7 @@ namespace Commander.Core.Cards
                 return true;
             }
 
-            if (TryDevourKind(text) || TrySplice(text) || TryMechanicKeyword(text)) return true;
+            if (TryDevourKind(text) || TrySplice(text) || TryMechanicKeyword(text) || TryMiddleKeyword(text)) return true;
 
             if (TryEnchantPlayer(text)) return true;
             var match = Regex.Match(text, "^enchant (?<what>.+)$", Options);

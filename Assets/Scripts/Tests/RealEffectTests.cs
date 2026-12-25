@@ -502,10 +502,10 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             var bears = new[] { game.Put(0, Bear), game.Put(0, Bear) };
             game.Cast(0, MockDecks.Card("Spread", "{G}", "Sorcery", "Distribute three +1/+1 counters among one, two, or three target creatures."), "G", On(bears[0]), On(bears[1]));
+            Assert.That(game.Options.Take(2), Is.EqualTo(new[] { "1 for Bear", "2 for Bear" }), "Every target gets at least one.");
+            game.Say("2 for Bear");
             game.ResolveStack();
-            for (var i = 0; i < 5 && game.State.PendingChoice != null; i++) game.Choose(0);
-            Assert.That(bears.Sum(b => b.GetCounters(CounterType.PlusOnePlusOne)), Is.EqualTo(3));
-            Assert.That(bears.All(b => b.GetCounters(CounterType.PlusOnePlusOne) > 0), "Every target gets at least one.");
+            Assert.That(bears.Select(b => b.GetCounters(CounterType.PlusOnePlusOne)), Is.EqualTo(new[] { 2, 1 }));
         }
 
         [Test]

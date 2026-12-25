@@ -59,14 +59,26 @@ namespace Commander.Core.Engine
                 if (State.Step == TurnStep.Setup) continue;
                 var isFirstThisTurn = !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId);
                 Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
-                // Miracle. Everybody sees which card it is once it can be cast this way.
                 if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;
-                foreach (var miracle in card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).ToList())
-                {
-                    AddTrigger(miracle, card, new TriggerEvent(TriggerType.DrawsCard) { Card = card, PlayerId = player.PlayerId, Amount = 1 });
-                }
+                State.Miracles.AddRange(card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).Select(t => (card, card.ZoneChangeCount, t)));
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
+        }
+
+        /// <summary>Miracle: the ability only triggers when the card is revealed as it is drawn, so nobody else has to know about it (702.94a).</summary>
+        private void AskAboutMiracle()
+        {
+            var (card, count, miracle) = State.Miracles[0];
+            var player = State.GetPlayer(card.OwnerId);
+            if (card.Zone != ZoneType.Hand || card.ZoneChangeCount != count || player.HasLost)
+            {
+                State.Miracles.RemoveAt(0);
+                return;
+            }
+            Ask(ChoiceType.Miracle, player, $"You have drawn {card.Name}. Reveal it, to cast it for its miracle cost?", new[]
+            {
+                new ChoiceOption("Reveal it", value: 1), new ChoiceOption("Keep it hidden")
+            }, card.InstanceId);
         }
 
         private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards)
@@ -551,6 +563,7 @@ namespace Commander.Core.Engine
                 State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield).Add(card);
                 card.ControllerId = controllerId;
                 card.SummoningSickness = true;
+                card.HasSuspendHaste = false;
                 State.Touch();
                 Raise(new ControlChanged(card.InstanceId, controllerId), $"{State.GetPlayer(controllerId).Name} controls {card.Name}.");
             }
@@ -595,6 +608,12 @@ namespace Commander.Core.Engine
         {
             var source = State.GetCard(sourceCardId);
             DealDamageTogether(targets.Select(t => (source, t, amount)), isCombatDamage: false, FindLastKnown(source));
+        }
+
+        void IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits)
+        {
+            var source = State.GetCard(sourceCardId);
+            DealDamageTogether(hits.Select(h => (source, h.Target, h.Amount)), isCombatDamage: false, FindLastKnown(source));
         }
 
         /// <summary>
@@ -776,6 +795,15 @@ namespace Commander.Core.Engine
             if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
             if (card.HasKeyword(Keyword.Daybound) || card.HasKeyword(Keyword.Nightbound)) return; // Only day and night turn these over.
             TurnOver(card);
+        }
+
+        void IGameEffects.Flip(int cardId)
+        {
+            var card = State.GetCard(cardId);
+            if (card.Zone != ZoneType.Battlefield || card.CopiedFace != null || card.CurrentFaceIndex != 0 || card.Definition.Layout != "flip") return;
+            var before = card.Name;
+            card.CurrentFaceIndex = 1;
+            WriteLog($"{before} is flipped and is {card.Name} now.");
         }
 
         /// <summary>Both kinds of double-faced cards can transform (rule 712.3), but not into an instant or a sorcery (rule 701.27e).</summary>

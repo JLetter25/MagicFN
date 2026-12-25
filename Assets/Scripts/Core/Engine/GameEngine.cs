@@ -213,6 +213,7 @@ namespace Commander.Core.Engine
             {
                 CountStep();
                 if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
+                else if (State.Miracles.Count > 0) AskAboutMiracle();
                 else if (_process != null) ContinueProcess();
                 else if (State.CardsToReturn.Count > 0) ReturnNextExiledCards();
                 else if (State.Step == TurnStep.Setup) AdvanceSetup();

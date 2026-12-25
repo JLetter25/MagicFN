@@ -502,6 +502,7 @@ namespace Commander.Core.Engine
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
             card.Given = spell?.Given;
+            card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;

@@ -207,10 +207,14 @@ namespace Commander.Core.Cards
             var abilities = new Ability[] { behavior.Spell }.Concat(behavior.CastingOptions.Select(o => o.Ability)).Concat(behavior.Activated).Concat(behavior.Triggers);
             foreach (var ability in abilities.Where(a => a != null))
             {
-                ability.Text = ability.Text.Replace("~", name);
-                foreach (var mode in ability.Modes) mode.Text = mode.Text.Replace("~", name);
+                ability.Text = WithNames(ability.Text, name);
+                foreach (var mode in ability.Modes) mode.Text = WithNames(mode.Text, name);
             }
         }
+
+        /// <summary>In quotes is what a token or another card can do, so there "~" is not this card.</summary>
+        private static string WithNames(string text, string name) =>
+            Regex.Replace(text, "\"[^\"]*\"", quote => quote.Value.Replace("~", Regex.IsMatch(text, @"\btokens?\b", Options) ? "this token" : "this permanent")).Replace("~", name);
 
         /// <summary>In the order of <see cref="ManaType"/>, because each makes one color.</summary>
         private static string[] BasicLandTypes => Subtypes.BasicLandTypes;

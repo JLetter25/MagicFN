@@ -257,7 +257,8 @@ namespace Commander.Tests
             var first = game.Put(0, legend);
             var second = game.Put(0, legend);
             game.Pass();
-            game.Choose(ChoiceType.LegendRule, "#" + second.InstanceId, player: 0);
+            Assert.That((game.State.PendingChoice.Type, game.State.PendingChoice.PlayerId), Is.EqualTo((ChoiceType.LegendRule, 0)));
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == second.InstanceId));
             Assert.That(first.Zone, Is.EqualTo(ZoneType.Graveyard));
         }
 

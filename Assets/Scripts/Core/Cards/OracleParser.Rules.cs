@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(FamilyStaticRules))
+            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -340,7 +340,7 @@ namespace Commander.Core.Cards
             if (when.Length == 0 || when == "your next end step" || (match.Groups["until"].Success && match.Groups["when"].Success)) return null;
             var phrase = match.Groups["cards"].Value.ToLowerInvariant();
             var isAmong = phrase.Contains("spells from among");
-            var cards = isAmong ? _scope.It : phrase == "cards exiled this way" ? _scope.It : ParseCards(phrase);
+            var cards = isAmong || phrase == "cards exiled this way" ? OtherCards() : ParseCards(phrase);
             if (cards == null) return null;
             var duration = when.Contains("as long as") ? Duration.Permanent : when.Contains("your next turn") ? when.Contains("end of") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn : Duration.EndOfTurn;
             return _scope.Permission = new AllowPlaying(cards, duration)
@@ -351,6 +351,9 @@ namespace Commander.Core.Cards
 
         private static readonly Regex CastSpellNow = new Regex(@"^you may cast (?<what>that card|it|that spell|the copy|(?<any>any number of )?(?<noun>an? [a-z, ]*?spell|[a-z, ]*?spells)(?<value> with mana value (?:(?<n>\d+|X) or less|less than or equal to (?<amount>[^.]+?)))?" +
             @" from (?<from>your hand|your graveyard|among (?:them|those cards|the exiled cards|those exiled cards)))(?<value> with mana value (?:(?<n>\d+|X) or less|less than or equal to (?<amount>[^.]+?)))? without paying (?:its|their) mana costs?(?: if (?:it's|that spell is) (?<if>an? [a-z, ]*?spell(?: with mana value \d+ or less)?))?$", Options);
+
+        /// <summary>For "from among them", which never means this card itself. Null if nothing before says which cards they are.</summary>
+        private CardSet OtherCards() => _scope.It?.Text == CardSet.Source.Text ? null : _scope.It;
 
         /// <summary>"You may cast it without paying its mana cost", which happens right away.</summary>
         private Effect ParseFreeCast(string text)
@@ -376,7 +379,7 @@ namespace Commander.Core.Cards
                 if (spells == null || match.Groups["if"].Success) return null;
                 filter = spells.Value.Filter;
                 var from = match.Groups["from"].Value.ToLowerInvariant();
-                cards = from.StartsWith("among", StringComparison.Ordinal) ? _scope.It
+                cards = from.StartsWith("among", StringComparison.Ordinal) ? OtherCards()
                     : CardSet.All(new CardFilter("cards") { Side = Side.You }, from == "your hand" ? ZoneType.Hand : ZoneType.Graveyard);
             }
             if (cards == null) return null;

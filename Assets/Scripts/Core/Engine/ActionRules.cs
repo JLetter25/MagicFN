@@ -182,7 +182,7 @@ namespace Commander.Core.Engine
             foreach (var group in action.Attacks.Where(a => a.Target.PlayerId != null).GroupBy(a => state.GetPlayer(a.Target.PlayerId.Value)))
             {
                 var limit = state.FindRules(RuleType.AttackLimit, group.Key).Where(r => r.Ability.Rule.Cards == null).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
-                if (group.Count() > limit) return $"Only {limit} creature(s) can attack {group.Key.Name}.";
+                if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
             }
             var tax = GetAttackTax(state, action.Attacks);
             if (tax > 0 && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {{{tax}}} for these attacks.";
@@ -600,7 +600,7 @@ namespace Commander.Core.Engine
             if (action.AbilityIndex < 0 || action.AbilityIndex >= abilities.Count) return $"{card.Name} has no such ability.";
 
             var ability = abilities[action.AbilityIndex];
-            if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is in the {ability.Zone.ToString().ToLowerInvariant()}.";
+            if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
             if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player))
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
@@ -608,7 +608,7 @@ namespace Commander.Core.Engine
             if (state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
             if (card.WasUsedThisTurn(GetLimitKey(ability))) return $"That can only be used once each turn.";
-            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability needs {ability.Condition.Text}.";
+            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
 
             var announcement = Announcement.ForActivated(state, player, card, ability, action.TapsForMana);
             return announcement.FindProblem() ?? GetGivenChoicesError(announcement, action.Targets, action.Modes, action.X, null);

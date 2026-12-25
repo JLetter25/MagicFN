@@ -42,7 +42,14 @@ Changes are first listed under Unreleased. To make a version:
   exhaust, mana that may only be spent on some things, and "the mana value of the sacrificed artifact". With all of this, 56 more
   cards work fully, most of them rarely played.
 - "Deals 4 damage to them", after a player cast a spell, means that player. It did nothing before.
-- Guests need the same version again: the online version is 4.
+- **You can see why a card has changed.** Under the large card is what changed its numbers, types and abilities, and until when,
+  such as "+1/+1 from Glorious Anthem". Numbers are green or red when they are higher or lower than what is printed.
+- **A card says which of its lines do nothing in this game yet,** when you point at it.
+- **The game always says whom it waits for and what they decide,** in the middle of the table, beside it, and on the panel of
+  that player.
+- **Questions explain themselves:** which ability asks, in its own words, and what the answers lead to.
+- What happened tells more: what a triggered ability does, why a creature died, counters, and who takes control of what.
+- Both players need the new version for an online game.
 - **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
   now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
   lords with cards that change creature types.
@@ -65,6 +72,16 @@ Changes are first listed under Unreleased. To make a version:
 - Effects that last "for as long as you control" something (Sower of Temptation), permanents that you may leave tapped, and counters
   that can't be put on something (Solemnity, Melira).
 - "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
+- **Preventing damage works as the official rules say:** the next damage (Healing Salve), half of it (Gisela), all but 1 (Temple
+  Altisaur), the next time a source of your choice deals damage (Circle of Protection), and what else happens then (Nine Lives).
+  Damage that can't be prevented (Skullcrack) now also goes through protection and shield counters.
+- Phyrexian Unlife and Everlasting Torment. With the changes to damage, 22 more cards work fully.
+- **Only your own hand:** Smuggler's Surprise, Anticausal Vestige and Brass's Tunnel-Grinder offered the cards in your opponents'
+  hands too, and Fable of the Mirror-Breaker did when you discarded for it. Silent-Blade Oni now casts from the hand of the player it hit.
+- "Discard up to two cards, then draw that many cards" works (Daretti, Scrap Savant).
+- What a token can do is no longer told as if the card that makes it did it, and the reason why an ability cannot be used names the card.
+- New tests play the same game with the ready-made decks twice, once on one computer and once online as host and guests. Every
+  line of the log has to be the same.
 
 ## 0.5.0 - 2026-12-25
 

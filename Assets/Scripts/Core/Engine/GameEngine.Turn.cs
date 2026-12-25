@@ -51,7 +51,7 @@ namespace Commander.Core.Engine
                 if (CountCardsOwed(undecided.MulligansTaken + 1) <= OpeningHandSize) options.Add(new ChoiceOption("Mulligan"));
                 var owed = CountCardsOwed(undecided.MulligansTaken);
                 Ask(ChoiceType.Mulligan, undecided, "Keep your opening hand?" +
-                    (owed == 0 ? "" : $" Keeping puts {owed} card(s) on the bottom."), options);
+                    (owed == 0 ? "" : $" Keeping puts {Wording.Count(owed, "card")} on the bottom."), options);
                 return;
             }
 

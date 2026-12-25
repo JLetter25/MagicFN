@@ -17,6 +17,10 @@ namespace Commander.Network
         public TurnPart? Part;
         public bool IsOver;
         public string Prompt;
+        public string Explanation;
+
+        /// <summary>Empty when the game waits for nobody else.</summary>
+        public string WaitingFor;
         public TableCard TopOfStack;
         public List<TableArrow> Arrows;
         public List<SoundType> Sounds;
@@ -119,6 +123,8 @@ namespace Commander.Network
             card.ImageIndex = face.ImageIndex;
             card.Stats = _reader.ReadString();
             card.Notes = _reader.ReadList(_reader.ReadString);
+            card.Reasons = _reader.ReadList(_reader.ReadString);
+            card.StatsTrend = _reader.ReadByte() - 1;
             card.Colors = _reader.ReadList(() => (ManaType)_reader.ReadByte());
             card.IsTapped = _reader.ReadBoolean();
             card.IsCommander = _reader.ReadBoolean();
@@ -154,6 +160,8 @@ namespace Commander.Network
             news.Part = (TurnPart?)_reader.ReadOptional();
             news.IsOver = _reader.ReadBoolean();
             news.Prompt = _reader.ReadString();
+            news.Explanation = _reader.ReadString();
+            news.WaitingFor = _reader.ReadString();
             news.TopOfStack = ReadOptionalCard();
             news.Arrows = _reader.ReadList(() => new TableArrow((TableArrowKind)_reader.ReadByte(), _reader.ReadInt32(), _reader.ReadOptional(), _reader.ReadOptional()));
             news.Sounds = _reader.ReadList(() => (SoundType)_reader.ReadByte());

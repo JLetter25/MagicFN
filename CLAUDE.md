@@ -44,6 +44,11 @@ Bots take the free places, and are there to test against. They only have to play
   "Stop at every step" (E) stops wherever you can do anything, without a time. Expect the timing to change.
 - **The screen explains itself** to people who do not know the rules: `HelpPanel`, `WordHelp` for words on cards, and the reason
   why a card cannot be played (`Table.ExplainWhyNotPlay`). New mechanics that players see need a line in `WordHelp`.
+- **Nobody has to guess what is going on,** as host or guest: whom the game waits for and what they decide (`Table.WaitingFor`),
+  why you are asked something (`Table.Explanation`, from `QuestionHelp`), and why a card is not what is printed on it
+  (`TableCard.Reasons`, from `CardReasons`, which asks `LayerSystem` and so cannot differ from the game). What others decide is
+  told by its kind only, because the question may name a hidden card. `ClarityTests` checks all of this in whole games. A new
+  `ChoiceType` or `StateBasedAction` needs its words there.
 - **Attacks and blocks work both ways around:** creatures first and then whom, or first whom and then creatures. Any permanent
   of an opponent stands for that player. Nothing is sent before you confirm it, and arrows show it. See `CombatPicks`.
 - **Animations explain the game and never decide it.** `TableMotion` compares two layouts and gets what happened between them as
@@ -217,7 +222,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of more than 550 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of more than 550 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

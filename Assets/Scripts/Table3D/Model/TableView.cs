@@ -41,6 +41,15 @@ namespace Commander.Table3D
         /// <summary>What is special about it now, such as "summoning sick" or "2 damage".</summary>
         public IReadOnlyList<string> Notes { get; internal set; } = Array.Empty<string>();
 
+        /// <summary>
+        /// Why it is not what is printed on it, such as "+7/+7 from Gladiolus Amicitia, until end of turn", and which of its lines
+        /// do nothing. Empty for a card that is just what it says.
+        /// </summary>
+        public IReadOnlyList<string> Reasons { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>1 when a creature is stronger than what is printed on it, -1 when it is weaker, and otherwise 0.</summary>
+        public int StatsTrend { get; internal set; }
+
         /// <summary>For lands, the colors of mana they make.</summary>
         public IReadOnlyCollection<ManaType> Colors { get; internal set; } = Array.Empty<ManaType>();
         public bool IsTapped { get; internal set; }
@@ -69,6 +78,8 @@ namespace Commander.Table3D
                 ManaCost = card.Face.ManaCost?.Text ?? "",
                 Stats = CardNotes.GetStats(card),
                 Notes = CardNotes.Get(state, card, viewerId),
+                Reasons = CardReasons.Get(state, card, viewerId),
+                StatsTrend = CardReasons.GetStatsTrend(card),
                 Colors = GetColors(card),
                 IsTapped = card.IsTapped,
                 IsCommander = card.IsCommander,
@@ -115,7 +126,7 @@ namespace Commander.Table3D
             FrontRow = WithAttachments(isForMana[false]).Select(Single).ToList();
             // Those that look exactly the same share a place, because late in a game there are too many to show.
             BackRow = WithAttachments(isForMana[true])
-                .GroupBy(c => (c.Name, c.IsTapped, Notes: string.Join("|", CardNotes.Get(state, c, viewerId)),
+                .GroupBy(c => (c.Name, c.IsTapped, Notes: string.Join("|", CardNotes.Get(state, c, viewerId).Concat(CardReasons.Get(state, c, viewerId))),
                     Unique: player.Battlefield.Any(a => a.AttachedToId == c.InstanceId) ? c.InstanceId : 0))
                 .Select(g => TableCard.FaceUp(state, id, g.ToList(), viewerId)).ToList();
         }

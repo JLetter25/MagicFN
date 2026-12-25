@@ -213,6 +213,7 @@ namespace Commander.Table3D
                 label.Root.EnableInClassList("seat--yours", seat.PlayerId == TableGame.You);
                 label.Root.EnableInClassList("seat--active", seat.IsActive);
                 label.Root.EnableInClassList("seat--lost", seat.HasLost);
+                label.Root.EnableInClassList("seat--deciding", IsWaitedFor(seat.PlayerId));
                 label.Root.EnableInClassList("seat--usable", _game.GetActions(seat.PlayerId).Count > 0 || _game.FindCombatTarget(seat.PlayerId) != null);
                 label.Root.EnableInClassList("seat--aim", _game.Picks?.Aim?.PlayerId == seat.PlayerId);
             }
@@ -284,9 +285,9 @@ namespace Commander.Table3D
         {
             var stack = _shownView.StackItems;
             // A question for you takes its place, and says itself what it is about.
-            var isShown = stack.Count > 0 && !IsAsking;
+            var isShown = !IsAsking && ShowWaiting(stack.Count > 0);
             _callout.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!isShown) return;
+            if (!isShown || stack.Count == 0) return;
             var top = stack[stack.Count - 1];
             ShowPicture(_calloutPicture, top.PlayerId);
             var verb = top.IsSpell ? "cast" : "use";
@@ -310,6 +311,7 @@ namespace Commander.Table3D
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
+            ShowStatsTrend(label);
             ShowTag(label.Count, card.Count > 1 && !isFlying ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");
             var isCombatTarget = _game.FindCombatTarget(card)?.CardId != null;
             label.IsGlowing = _game.CanPick(card) || isCombatTarget || _game.GetActions(card).Count > 0;
@@ -375,7 +377,6 @@ namespace Commander.Table3D
             _callout.EnableInClassList("callout--tall", _view.Seat == null);
             _banner.style.top = middle.y - (_layout.CalloutZ + BannerHeight / 2) * _pixelsPerUnit;
             _banner.style.height = BannerHeight * _pixelsPerUnit;
-            PlaceQuestion();
         }
 
         /// <summary>Where the part of the card that can be seen is on the screen, also while the card is on its way.</summary>
@@ -489,6 +490,7 @@ namespace Commander.Table3D
         {
             // A name such as "Bot 2" stays on one line.
             _prompt.text = _shownView.Seats.Aggregate(_game.Prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
+            ShowPromptReason();
             ShowButton(_mainButton, MainButtonText);
             WatchMainButton();
             ShowButton(_secondButton, _game.SecondButton?.Text);
@@ -600,6 +602,7 @@ namespace Commander.Table3D
                 : $"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}";
             var notes = current == null || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) ? Enumerable.Empty<string>() : new[] { card.Stats }.Concat(card.Notes);
             _previewNotes.text = string.Join(", ", notes.Where(n => n.Length > 0));
+            ShowCardReasons(card);
         }
 
         private void SetStatus(string message, bool isError = false)
@@ -699,6 +702,7 @@ namespace Commander.Table3D
             root.Add(_menu);
             AddEndPanel(root);
             AddHelp(root);
+            AddWhy();
             AddOnlinePanel(root);
             AddSettingsPanel(root);
             BuildQuestion();

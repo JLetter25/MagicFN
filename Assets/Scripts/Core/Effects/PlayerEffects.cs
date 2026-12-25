@@ -259,10 +259,6 @@ namespace Commander.Core.Effects
         /// <summary>For "two basic land cards that share a land type".</summary>
         internal bool MustShareLandType { get; set; }
 
-        /// <summary>"a Forest card" for "Forest cards", and "an artifact card" for "artifact card".</summary>
-        private static string OneOf(string text) =>
-            ("aeiouAEIOU".IndexOf(text[0]) >= 0 ? "an " : "a ") + (text.EndsWith("cards", StringComparison.Ordinal) ? text.Substring(0, text.Length - 1) : text);
-
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             context.Selected.Clear();
@@ -281,7 +277,7 @@ namespace Commander.Core.Effects
                         (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
                     var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: search for {OneOf(_filter.Text)} to put {place}.", options, "Find {0}", "Find nothing");
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", "Find nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
                     found.Add(context.State.GetCard(ask.CardId.Value));
@@ -528,7 +524,7 @@ namespace Commander.Core.Effects
             {
                 var options = cards.Except(taken).Where(c => _filter.Matches(c, context)).ToList();
                 if (options.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: take a {_filter.Text} from {string.Join(", ", cards.Select(c => c.Name))}.",
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: take {Wording.One(_filter.Text)} from {string.Join(", ", cards.Select(c => c.Name))}.",
                     options, "Take {0}", IsOptional ? "Take nothing" : null);
                 yield return ask;
                 if (ask.CardId == null) break;

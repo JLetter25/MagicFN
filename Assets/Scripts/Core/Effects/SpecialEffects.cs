@@ -165,10 +165,15 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         public ShowHand(PlayerSet who) => _who = who;
 
+        /// <summary>For "from among those cards": the cards are found as <see cref="CardSet.Selected"/>.</summary>
+        internal bool SelectsCards { get; set; }
+
         protected override void Apply(EffectContext context)
         {
+            if (SelectsCards) context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
+                if (SelectsCards) context.Selected.AddRange(player.Hand.Select(c => c.InstanceId));
                 context.Game.Write($"{player.Name}'s hand: {(player.Hand.Count == 0 ? "no cards" : string.Join(", ", player.Hand.Select(c => c.Name)))}.");
             }
         }
@@ -391,7 +396,7 @@ namespace Commander.Core.Effects
             CardInstance found = null;
             if (options.Count > 0)
             {
-                var ask = new ChoiceRequest(ChoiceType.Card, player.PlayerId, $"{context.Source.Name}: search for a {_filter.Text}.",
+                var ask = new ChoiceRequest(ChoiceType.Card, player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)}.",
                     options.Select(c => new ChoiceOption($"Find {c.Name} ({c.Zone.ToString().ToLowerInvariant()})", c.InstanceId)).Concat(new[] { new ChoiceOption("Find nothing") }), context.Source.InstanceId);
                 yield return ask;
                 if (ask.CardId != null) found = context.State.GetCard(ask.CardId.Value);

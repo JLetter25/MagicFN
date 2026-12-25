@@ -157,6 +157,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | --- | --- | --- | --- |
 | 601 | Casting spells | Tested | `StackAndManaTests.CastingSpendsTheManaAndNeedsEnoughOfIt`, `StackAndManaTests.SorceriesNeedYourMainPhaseAndAnEmptyStack`, `CostTests.CancellingASpellChangesNothing` |
 | 601.2d | Dividing damage or counters among targets | Partly: see "Known differences" | `RealEffectTests.DistributedCountersGoWhereThePlayerWants`, `RealWordingTests.FuryDividesItsDamage` |
+| 601.2f | Costs that grow with the number of targets (strive) | Tested | `LateFamilyTests.StriveCostsMoreForEveryTargetAfterTheFirst` |
 | 602 | Activating abilities | Tested | `TriggerTests.ActivatedAbilitiesPayTheirCosts`, `RulesSpellTests.AnAbilityStaysOnTheStackWhenItsSourceIsDestroyed`, `TriggerTests.AnAbilityResolvesAlthoughItsSourceIsGone` |
 | 603.2 | Abilities trigger once for each event | Tested | `TriggerTests.AbilitiesTriggerExactlyOnce` |
 | 603.2c | "One or more" | Tested | `RealEffectTests.OneOrMoreTriggersOnceForEachPlayer` |
@@ -172,7 +173,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 605 | Mana abilities do not use the stack | Tested | `RulesSpellTests.ManaAbilitiesDoNotUseTheStack` |
 | 605.3 | What a mana ability does besides mana happens right away, too | Tested | `SmallFamilyTests.ChromaticSphereDrawsWithoutTheStack`, `SmallFamilyTests.GlitteringStockpileGrowsWhenItMakesMana` |
 | 605.4 | Triggered mana abilities ("whenever you tap a land for mana") | Tested | `RealEffectTests.MirarisWakeAddsManaOfTheSameType`, `RealEffectTests.WildGrowthCountsWhenPayingAutomatically`, `RealZoneTests.CagedSunOnlyAddsManaOfItsColor` |
-| 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse` |
+| 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse`, `LateFamilyTests.ValakutExplorationEmptiesItselfAtTheEndOfYourTurn` |
 | 608.2b | Illegal targets | Tested | `RulesSpellTests.NoPartOfASpellWithoutLegalTargetsHappens`, `TriggerTests.ASpellStillAffectsItsOtherLegalTargets`, `RulesSpellTests.ATargetThatGainsHexproofIsIllegalWhenTheSpellResolves` |
 | 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController` |
 | 608.2c | What was done "this way" | Tested | `ConditionFamilyTests.KayasWrathCountsOnlyYourOwnCreatures`, `ConditionFamilyTests.SiblingEffectsDoNotCountForEachOther`, `ConditionFamilyTests.ComeBackWrongDoesNotReturnAToken` |
@@ -202,7 +203,7 @@ These situations can come up with cards that count as Full, and the engine then 
 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
-| 700.2 | Modes, also with a cost or more than once | Tested | `TriggerTests.ModesAreChosenWhileCasting`, `TriggerTests.ModesWithoutATargetAreNotOffered`, `RulesMechanicTests.AConfluenceCanUseOneModeThreeTimes` |
+| 700.2 | Modes, also with a cost or more than once | Tested | `TriggerTests.ModesAreChosenWhileCasting`, `TriggerTests.ModesWithoutATargetAreNotOffered`, `RulesMechanicTests.AConfluenceCanUseOneModeThreeTimes`, `LateFamilyTests.ASeasonHasFivePawprints`, `LateFamilyTests.AModeThatWasChosenIsGoneForGood` |
 | 701.3 | Attaching | Tested | `RulesObjectTests.AttachingToTheSameCreatureAgainDoesNothing` |
 | 701.6 | Countering | Tested | `StapleCardTests.CounterspellStopsASpell` |
 | 701.8 | Destroying | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible` |
@@ -223,6 +224,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
 | 701.37 | Monstrosity | Tested | `MechanicFamilyTests.ACreatureBecomesMonstrousOnlyOnce`, `MechanicFamilyTests.MonstrosityXCreatesXTokensOfThatSize` |
 | 701.40, 701.58, 701.62 | Manifest, cloak and manifest dread | Tested, cloak only through the same code | `FaceDownTests.AManifestedCreatureCanBeTurnedUpForItsManaCostAndALandCannot`, `FaceDownTests.ManifestDreadPutsOneCardDownAndTheOtherIntoTheGraveyard` |
+| 701.71 | Empower Jace | Tested | `LateFamilyTests.EmpowerMakesAJaceAndThenStrengthensIt` |
 | 701 | All other keyword actions, such as venturing | Partly: investigate, mill, amass, adapt, connive, support and waterbending work, without tests in this list | |
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
@@ -283,7 +285,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.148 | Cleave | Tested | `AlternateFaceTests.WashAwayNeedsCleaveForASpellFromTheHand`, `AlternateFaceTests.DigUpFindsAnyCardOnlyWithCleave` |
 | 702.160, 718 | Prototype | Tested | `AlternateFaceTests.APrototypeIsSmallerColoredAndKeepsItsAbilities`, `AlternateFaceTests.APrototypeIsTheWholeCardAgainElsewhere` |
 | 702.165 | Backup | Tested | `AlternateFaceTests.BackupLendsTheAbilitiesBelowToAnotherCreature`, `AlternateFaceTests.BackupOnItselfOnlyAddsTheCounter` |
-| 702 | All other keywords, such as soulbond, mutate and cipher | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
+| 702.95 | Soulbond | Tested | `LateFamilyTests.SoulbondPairsTwoCreaturesUntilOneLeaves`, `LateFamilyTests.APairedCreatureCannotBePairedAgain`, `LateFamilyTests.APairEndsWhenAnotherPlayerTakesOneOfThem` |
+| 702 | All other keywords, such as mutate and cipher | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
@@ -302,7 +305,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 709 | Split cards and fuse | Tested | `PermanentTests.SplitCardsWithFuseCanDoBoth` |
 | 709.5 | Rooms | Tested | `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `MechanicFamilyTests.ALockedDoorDoesNothing` |
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
-| 710, 711, 713, 719, 720 | Flip, leveler, meld, Attraction and Case cards | Missing | |
+| 710, 711, 713, 719 | Flip, leveler, meld and Attraction cards | Missing | |
+| 702.169, 720 | Case cards | Tested | `LateFamilyTests.ACaseIsSolvedAtTheEndOfYourTurnAndStaysSolved` |
 | 723 | Preparation cards | Tested | `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce` |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform`, `StapleGapTests.EddieBrockTurnsIntoVenom` |
 | 715 | Sagas | Tested | `PermanentTests.ASagaTellsItsChaptersAndEnds`, `RulesObjectTests.ASagaWithoutItsChaptersIsNotSacrificed` |

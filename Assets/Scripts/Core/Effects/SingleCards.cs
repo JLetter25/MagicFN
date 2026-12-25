@@ -42,7 +42,7 @@ namespace Commander.Core.Effects
             var chooser = c.State.GetPlayer(Searching.FindChooser(c, who, library));
             while (found.Count < count)
             {
-                var options = library.Library.Except(found).Where(o => fits(o) && (!hasDifferentNames || found.All(f => f.Name != o.Name))).GroupBy(o => o.Name).Select(g => g.First()).ToList();
+                var options = Searching.FindCards(c, who, library).Except(found).Where(o => fits(o) && (!hasDifferentNames || found.All(f => f.Name != o.Name))).GroupBy(o => o.Name).Select(g => g.First()).ToList();
                 if (options.Count == 0) break;
                 var ask = Pick(c, chooser, $"search for {what}{(count > 1 && count < 100 ? $" ({found.Count} of {count} found)" : "")}.", options, "Find {0}", found.Count == 0 ? "Find nothing" : "Find nothing more");
                 yield return ask;

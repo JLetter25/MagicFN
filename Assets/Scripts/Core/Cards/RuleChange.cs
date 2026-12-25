@@ -118,7 +118,28 @@ namespace Commander.Core.Cards
         OnlyOwnTurn,
 
         /// <summary>No more than <see cref="RuleChange.Number"/> creatures can attack or block, as <see cref="RuleChange.Keyword"/> says.</summary>
-        CombatLimit
+        CombatLimit,
+
+        /// <summary>"You may activate loyalty abilities of ~ any time you could cast an instant." See OnlyEquip and OnlyLoyalty.</summary>
+        ActivatesAnyTime,
+
+        /// <summary>
+        /// "~ can't attack its owner", with Cards and Forbids, and "~ can't be attacked", with OtherCards. A Number is how many
+        /// creatures can attack those each combat.
+        /// </summary>
+        AttackBan,
+
+        /// <summary>"Damage that would reduce your life total to less than 1 reduces it to 1 instead."</summary>
+        DamageLeavesOneLife,
+
+        /// <summary>"Players can't untap more than one land during their untap steps."</summary>
+        UntapLimit,
+
+        /// <summary>"If you would copy a spell one or more times, instead copy it that many times plus an additional time."</summary>
+        CopiesSpellsMore,
+
+        /// <summary>"If an opponent would search a library, that player searches the top four cards of that library instead."</summary>
+        SearchesOnlyTop
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -213,6 +234,9 @@ namespace Commander.Core.Cards
         /// <summary>For AttackLimit: the player's planeswalkers can't be attacked either.</summary>
         internal bool IncludesPlaneswalkers { get; set; }
         internal ManaType? BecomesMana { get; set; }
+
+        /// <summary>For AttackBan: the attacker, what it would attack, and who defends that.</summary>
+        internal System.Func<State.GameState, CardInstance, GameTarget, int, bool> Forbids { get; set; }
 
         // For Damage.
         public int Times { get; internal set; } = 1;

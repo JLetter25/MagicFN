@@ -275,9 +275,9 @@ namespace Commander.Core.Effects
     {
         private readonly CardSet _cards;
         private readonly string _type;
-        private readonly int _count;
+        private readonly Amount _count;
 
-        public DistributeCounters(CardSet cards, string type, int count)
+        public DistributeCounters(CardSet cards, string type, Amount count)
         {
             _cards = cards;
             _type = type;
@@ -289,7 +289,7 @@ namespace Commander.Core.Effects
             // Somebody who loses a target loses the counters for it as well, so the division is made for those still there.
             var cards = _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList();
             var given = cards.ToDictionary(c => c, _ => 1);
-            for (var left = _count - cards.Count; left > 0 && cards.Count > 0; left--)
+            for (var left = _count.Evaluate(context) - cards.Count; left > 0 && cards.Count > 0; left--)
             {
                 var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: who gets another {_type} counter ({left} left)?", cards, "{0}");
                 yield return ask;
@@ -405,7 +405,7 @@ namespace Commander.Core.Effects
                 (canSearch ? new[] { "Library and graveyard", "Only graveyard" } : new[] { "Only graveyard" }).Select((t, i) => new ChoiceOption(t, value: canSearch ? i : 1)), context.Source.InstanceId);
             yield return where;
             var isInLibrary = where.Value == 0;
-            var options = (isInLibrary ? player.Library.Concat(player.Graveyard) : player.Graveyard).Where(c => _filter.Matches(c, context))
+            var options = (isInLibrary ? Searching.FindCards(context, player, player).Concat(player.Graveyard) : player.Graveyard).Where(c => _filter.Matches(c, context))
                 .GroupBy(c => (c.Name, c.Zone)).Select(g => g.First()).ToList();
             CardInstance found = null;
             if (options.Count > 0)

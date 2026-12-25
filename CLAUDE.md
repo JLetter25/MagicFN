@@ -149,6 +149,7 @@ cards that need something of their own.
 | Morph, disguise, manifest, cloak | Done, in `FaceDownTests`. A face-down card is a `SpecialFace`, so everything that works with faces works with it. |
 | Bestow, prototype, cleave, backup | Done, in `AlternateFaceTests`. The first three are one more `SpecialFace`, made by `AlternateFace`. |
 | Dungeons, the initiative, voting | Done, in `DungeonTests` and `VoteTests`. Votes for a player are missing. |
+| Soulbond, strive, Cases, Seasons, tables of die rolls | Done, in `LateFamilyTests`. Pairs are in `CardInstance.FindPartner`. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -158,13 +159,13 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,914 | 65 | 21 |
-| First 3,500 | 2,531 | 3,116 | 277 | 107 |
-| First 10,500 | not measured | 7,791 | 1,812 | 897 |
+| First 2,000 | 1,678 | 1,943 | 46 | 11 |
+| First 3,500 | 2,531 | 3,198 | 219 | 83 |
+| First 10,500 | not measured | 7,961 | 1,731 | 808 |
 
-What each of the last 1,000 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+What each of the last 1,170 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That found about a dozen errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
-cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are mutate and soulbond.
+cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are mutate and craft.
 
 ### How the card table (PR 3) fits step 4
 
@@ -175,7 +176,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 47 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 48 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -192,7 +193,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   app played whole games against bots and online on one Mac. Full screen on and off could not be tried on the locked Mac.
 - Not in a version yet, listed under Unreleased in `CHANGELOG.md`: pull requests 41 (812 cards, dungeons, votes, face-down cards), 43 (blocking
   several attackers), 44 (sentences about "this way", eminence and card names), 45 (more events, paradigm),
-  46 (the last of the 1,050 most played cards) and 47 (sentences that stopped many of the first 3,500). `Protocol.Version` is 6.
+  46 (the last of the 1,050 most played cards) 47 (sentences that stopped many of the first 3,500) and
+  48 (soulbond, strive, Cases, Seasons, tables of die rolls). `Protocol.Version` is 6.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
@@ -237,7 +239,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 1,650 cards and `RealTwoFacedCards.cs` that of 72 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 1,800 cards and `RealTwoFacedCards.cs` that of 81 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -257,8 +259,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - Whole families of wordings are put together from parts: events in `OracleParser.Events.cs` (who, what, to whom, from where, when)
   and rules that are always true in `OracleParser.StaticFamilies.cs`. Prefer them over single sentences. `Commander.Tools why` lists
   the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
-- "The chosen type" is only understood on a card that chooses a creature type itself. On all others it may mean a color, a
-  card type or a land type, so those lines stay unsupported. `CreatureTypeTests` checks this.
+- "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On
+  all others it may mean something else, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.
 - Every file in `Assets` needs its `.meta` file committed with it.
 - Unity changes `.vscode/settings.json` and `ProjectSettings/ProjectSettings.asset` by itself, and making an app also changes
@@ -267,7 +269,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 
 ## Known gaps
 
-- **Cards:** see step 3B above. "As this enters, choose a card type / land type" is still missing.
+- **Cards:** see step 3B above. "As this enters, choose a land type", with all land types, is still missing.
 - **Face-down cards:** a changed app of a guest could compare the number of a face-down card with one it was shown before. The game itself shows nothing.
 - **Rooftop Storm and Dracogenesis** make spells free only from the hand and the command zone.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.

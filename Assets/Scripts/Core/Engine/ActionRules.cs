@@ -93,10 +93,22 @@ namespace Commander.Core.Engine
             {
                 return $"{card.Name} can't attack {walker.Name}.";
             }
+            if (GetDefendingPlayer(state, attack.Target) is int attackedId && attackedId != playerId && IsAttackBanned(state, card, attack.Target, attackedId))
+            {
+                return $"{card.Name} can't attack {(attack.Target.CardId is int id ? state.GetCard(id).Name : state.GetPlayer(attackedId).Name)}.";
+            }
             return GetDefendingPlayer(state, attack.Target) is int defender && defender != playerId
                 ? null
                 : "Only an opponent, an opponent's planeswalker or a battle that an opponent protects can be attacked.";
         }
+
+        /// <summary>For "can't attack its owner" and "can't be attacked".</summary>
+        private static bool IsAttackBanned(GameState state, CardInstance attacker, GameTarget target, int defenderId) => state.FindRules(RuleType.AttackBan).Any(r =>
+        {
+            var rule = r.Ability.Rule;
+            if (rule.Forbids != null) return r.Fits(rule.Cards, attacker) && rule.Forbids(state, attacker, target, defenderId);
+            return rule.Number == 0 && target.CardId is int id && r.Fits(rule.OtherCards, state.GetCard(id));
+        });
 
         /// <summary>The players who goaded a creature. It attacks somebody else if it can.</summary>
         private static List<int> FindGoaders(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal))
@@ -182,6 +194,11 @@ namespace Commander.Core.Engine
             foreach (var group in action.Attacks.Where(a => a.Target.PlayerId != null).GroupBy(a => state.GetPlayer(a.Target.PlayerId.Value)))
             {
                 var limit = state.FindRules(RuleType.AttackLimit, group.Key).Where(r => r.Ability.Rule.Cards == null).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
+                if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
+            }
+            foreach (var group in action.Attacks.Where(a => a.Target.CardId != null).GroupBy(a => state.GetCard(a.Target.CardId.Value)))
+            {
+                var limit = state.FindRules(RuleType.AttackBan).Where(r => r.Ability.Rule.Number > 0 && r.Fits(r.Ability.Rule.OtherCards, group.Key)).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
                 if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
             }
             var tax = GetAttackTax(state, action.Attacks);
@@ -634,6 +651,7 @@ namespace Commander.Core.Engine
             {
                 if (spell.Ability == null || modes.Any(m => m < 0 || m >= spell.Ability.Modes.Count) || (HasDuplicates(modes) && !spell.Ability.MayRepeatModes)) return "There is no such mode.";
                 if (modes.Count < spell.Ability.MinimumModes || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
+                if (spell.Ability.IsWorthTooMuch(modes)) return "These modes are worth too much together.";
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
                 if (!spell.CanPayFor(modes)) return "There is not enough mana for these modes.";
             }
@@ -645,6 +663,7 @@ namespace Commander.Core.Engine
             spell.Modes = GetImpliedModes(spell.Ability, modes);
             spell.X = x ?? chosenX;
             var error = spell.Modes == null ? "Choose the modes first." : Targeting.GetError(spell.TargetSpecs, Targeting.FillUp(spell.TargetSpecs, targets), spell.Context);
+            if (error == null && !spell.CanPayStrive(targets)) error = "There is not enough mana for that many targets.";
             (spell.Modes, spell.X) = (chosenModes, chosenX);
             spell.Context.IsXOpen = wasOpen;
             return error;
@@ -668,7 +687,8 @@ namespace Commander.Core.Engine
             // Special actions are still possible with split second (702.61b).
             if (!ability.IsByRules && IsFrozen(state)) return SplitSecondError;
             if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
-            if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player))
+            if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player) && !state.FindRules(RuleType.ActivatesAnyTime, player).Any(r =>
+                (ability.IsEquip ? r.Ability.Rule.OnlyEquip : ability.IsLoyalty && r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card)))
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }

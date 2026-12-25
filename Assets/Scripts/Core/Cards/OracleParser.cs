@@ -23,7 +23,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
-            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|room|mount|artifact creature|enchantment creature)\b", Options);
+            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class|spacecraft|case|emblem|room|mount|artifact creature|enchantment creature)\b", Options);
 
         // Words in front of an ability that mean nothing by themselves: ability words such as "Landfall", and the names that newer
         // cards give their abilities. Those that do mean something are left in, so that a line is not understood without them.
@@ -52,6 +52,7 @@ namespace Commander.Core.Cards
         // What ParseModes found out about how many modes can be chosen, besides the numbers.
         private Condition _moreModesIf;
         private bool _onlyNewModes;
+        private bool _onlyNewModesForGood;
 
         private OracleParser(string name, string manaCost, string typeLine)
         {
@@ -135,6 +136,7 @@ namespace Commander.Core.Cards
             public AllowPlaying Permission;
             public CastNow FreeCast;
             public CopyOnStack Copied;
+            public TakeSpell Taken;
 
             /// <summary>The ability triggers when a spell is cast, so "that spell" is on the stack.</summary>
             public bool IsAboutCastSpell;
@@ -199,7 +201,7 @@ namespace Commander.Core.Cards
             var lines = new List<string>();
             foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
             {
-                if ((line.StartsWith("•", StringComparison.Ordinal) || DieRow.IsMatch(line) || line.StartsWith("+ {", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                if ((line.StartsWith("•", StringComparison.Ordinal) || DieRow.IsMatch(line) || line.StartsWith("+ {", StringComparison.Ordinal) || line.StartsWith("{P}", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
                 else if (line.Length > 0) lines.Add(line);
             }
             return lines;
@@ -456,17 +458,17 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Modes
 
-        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen this turn)? —|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
         {
             minimum = maximum = 1;
-            (_moreModesIf, _onlyNewModes) = (null, false);
+            (_moreModesIf, _onlyNewModes, _onlyNewModesForGood) = (null, false, false);
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
-                if (text.Contains("\n")) return null;
+                if (text.Contains("\n") && !text.Split('\n').Skip(1).All(DieRow.IsMatch)) return null;
                 var effect = ParseEffect(text);
                 return effect == null ? null : new List<Mode> { new Mode(text, effect, _scope.Targets.ToArray()) };
             }
@@ -501,7 +503,7 @@ namespace Commander.Core.Cards
                 if (maximum != 1) return null;
                 maximum = choose.Groups["more"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase) || choose.Groups["more"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase) ? modes.Count : 2;
             }
-            (_moreModesIf, _onlyNewModes) = (moreIf, choose.Groups["new"].Success);
+            (_moreModesIf, _onlyNewModes, _onlyNewModesForGood) = (moreIf, choose.Groups["new"].Success, choose.Groups["new"].Success && !choose.Groups["turn"].Success);
             return modes;
         }
     }

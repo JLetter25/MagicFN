@@ -57,7 +57,7 @@ namespace Commander.Core.Cards
             {
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 var cost = p.ParseCost("pay " + m.Groups["cost"].Value);
-                var then = who == null || cost == null ? null : p.ParseSentence(m.Groups["then"].Value);
+                var then = who == null || cost == null || cost.HasX ? null : p.ParseSentence(m.Groups["then"].Value);
                 return then == null ? null : p.Then(m, new UnlessPays(who, cost, then));
             }),
             new Rule(@"(?<first>[^.]+)\. If (?<condition>[^.,]+), (?:instead (?<then>[^.]+)|(?<then>[^.]+) instead)\.(?<rest>.*)", (p, m) =>
@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(SumPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -321,13 +321,14 @@ namespace Commander.Core.Cards
             {
                 var rest = ParseClause(match.Groups["rest"].Value);
                 var who = rest == null ? null : ParsePlayers(match.Groups["who"].Value);
-                if (who != null && match.Groups["cost"].Value == "{X}" && _scope.X is Amount x)
+                if (who != null && match.Groups["cost"].Value == "{X}")
                 {
+                    var x = _scope.X ?? Amount.X;
                     _scope.UsesX = true;
                     return new UnlessPays(who, c => Cost.OfMana("{" + Math.Max(0, x.Evaluate(c)) + "}"), rest);
                 }
                 var cost = who == null ? null : ParseCost("pay " + match.Groups["cost"].Value);
-                return cost == null ? null : new UnlessPays(who, cost, rest);
+                return cost == null || cost.HasX ? null : new UnlessPays(who, cost, rest);
             }) is Effect unless) return unless;
 
             // "Sacrifice ~ unless you sacrifice a land"

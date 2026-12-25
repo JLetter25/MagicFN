@@ -105,6 +105,11 @@ namespace Commander.Core.Cards
 
         private bool TryMechanicKeyword(string text)
         {
+            if (Keyword.Is(text, "Soulbond") && !_isSpell)
+            {
+                AddSoulbond();
+                return true;
+            }
             if (Keyword.Is(text, Keyword.StartYourEngines))
             {
                 _behavior.Keywords.Add(Keyword.StartYourEngines);

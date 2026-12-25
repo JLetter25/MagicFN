@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Core.Effects
+{
+    // What the wordings in OracleParser.LateWordings.cs do.
+
+    /// <summary>"Gain control of target spell. You may choose new targets for it." A permanent spell then enters under the new controller.</summary>
+    internal sealed class TakeSpell : Effect
+    {
+        private readonly Func<EffectContext, StackItem> _find;
+        public TakeSpell(Func<EffectContext, StackItem> find) => _find = find;
+        public bool MayChooseTargets { get; set; }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var item = _find(context);
+            if (item == null || !context.State.Stack.Contains(item)) yield break;
+            item.ControllerId = context.ControllerId;
+            if (!item.IsCopy) context.State.GetCard(item.SourceCardId).ControllerId = context.ControllerId;
+            context.Game.Write($"{context.Controller.Name} gains control of {item.Name}.");
+            if (!MayChooseTargets) yield break;
+            foreach (var request in context.Game.ChooseNewTargets(item, context.ControllerId)) yield return request;
+        }
+    }
+
+    /// <summary>"... for as long as it has a filibuster counter on it."</summary>
+    internal sealed class WhileItHasCounter : Effect
+    {
+        private readonly Effect _effect;
+        private readonly CardSet _cards;
+        private readonly string _type;
+
+        public WhileItHasCounter(Effect effect, CardSet cards, string type)
+        {
+            _effect = effect;
+            _cards = cards;
+            _type = type;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var before = context.State.ContinuousEffects.ToList();
+            foreach (var request in _effect.Run(context)) yield return request;
+            var cards = _cards.Find(context).Select(c => (Card: c, c.ZoneChangeCount)).ToList();
+            foreach (var effect in context.State.ContinuousEffects.Except(before).ToList())
+            {
+                effect.Duration = Duration.Permanent;
+                effect.IsOver = () => cards.All(c => c.Card.ZoneChangeCount != c.ZoneChangeCount || c.Card.GetCounters(_type) == 0);
+            }
+        }
+    }
+
+    internal static class LateScripts
+    {
+        private static CardSet These(IEnumerable<CardInstance> cards)
+        {
+            var list = cards.ToList();
+            return new CardSet("those cards", _ => list);
+        }
+
+        private static List<int> Ids(IEnumerable<CardInstance> cards) => cards.Select(o => o.InstanceId).ToList();
+
+        // ---------------------------------------------------------------- Soulbond
+
+        private static bool IsFree(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && card.FindPartner() == null;
+
+        /// <summary>The creature itself entered, and may be paired with any other unpaired creature of the same player.</summary>
+        public static IEnumerable<ChoiceRequest> PairThis(EffectContext c)
+        {
+            if (!c.IsSourceStillThere || !IsFree(c.Source) || c.Source.ControllerId != c.ControllerId) yield break;
+            var options = c.Controller.Battlefield.Where(o => o != c.Source && IsFree(o)).ToList();
+            if (options.Count == 0) yield break;
+            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: pair it with another creature?", options, "Pair with {0}", "Do not pair");
+            yield return ask;
+            if (ask.CardId != null) Pair(c, c.State.GetCard(ask.CardId.Value));
+        }
+
+        /// <summary>Another creature entered, and may be paired with this one.</summary>
+        public static IEnumerable<ChoiceRequest> PairWithNew(EffectContext c)
+        {
+            var other = CardSet.TriggerCard.Find(c).FirstOrDefault();
+            if (other == null || !c.IsSourceStillThere || !IsFree(c.Source) || !IsFree(other) || c.Source.ControllerId != c.ControllerId || other.ControllerId != c.ControllerId) yield break;
+            var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: pair it with {other.Name}?", c.Source.InstanceId, "Pair them", "Do not pair");
+            yield return ask;
+            if (ask.IsYes) Pair(c, other);
+        }
+
+        private static void Pair(EffectContext c, CardInstance other)
+        {
+            c.Source.PairWith(other);
+            c.Game.Write($"{c.Source.Name} is paired with {other.Name}.");
+        }
+
+        // ---------------------------------------------------------------- Libraries
+
+        public static void TakeHalf(EffectContext c, PlayerSet who, bool isUp, bool mills)
+        {
+            c.Selected.Clear();
+            foreach (var player in who.Find(c).ToList())
+            {
+                var count = (player.Library.Count + (isUp ? 1 : 0)) / 2;
+                var cards = Ids(player.Library.Take(mills ? c.Game.FindMillCount(player.PlayerId, count) : count));
+                if (mills) c.Game.Mill(player.PlayerId, cards);
+                else c.Game.MoveCards(cards, ZoneType.Exile);
+                c.Selected.AddRange(cards);
+            }
+        }
+
+        /// <summary>Teferi's Puzzle Box: the hand goes to the bottom in an order of the player's choice, and as many cards come back.</summary>
+        public static IEnumerable<ChoiceRequest> HandToBottom(EffectContext c, PlayerSet who)
+        {
+            foreach (var player in who.Find(c).ToList())
+            {
+                var left = player.Hand.ToList();
+                var order = new List<int>();
+                while (left.Count > 1)
+                {
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card goes to the bottom next?", left, "{0}", order.Count == 0 ? "Any order" : null);
+                    yield return ask;
+                    if (ask.CardId == null) break;
+                    order.Add(ask.CardId.Value);
+                    left.RemoveAll(o => o.InstanceId == ask.CardId);
+                }
+                order.AddRange(Ids(left));
+                c.Game.MoveCards(order, ZoneType.Library, toLibraryBottom: true);
+                c.Game.DrawCards(player.PlayerId, order.Count);
+            }
+        }
+
+        public static IEnumerable<ChoiceRequest> SearchAndExile(EffectContext c, CardFilter filter, bool isHidden)
+        {
+            c.Selected.Clear();
+            var you = c.Controller;
+            var found = new List<CardInstance>();
+            foreach (var request in SingleCards.Search(c, you, you, Wording.One(filter.Text), o => filter.Matches(o, c), 1, found)) yield return request;
+            if (found.Count > 0)
+            {
+                if (isHidden) c.Game.ExileFaceDown(Ids(found), you.PlayerId);
+                else c.Game.MoveCards(Ids(found), ZoneType.Exile);
+                c.Selected.AddRange(Ids(found.Where(o => o.Zone == ZoneType.Exile)));
+                if (c.Item != null) c.Game.LinkExiledCards(c.Item, c.Selected.ToList(), false);
+            }
+            c.Game.Shuffle(you.PlayerId);
+        }
+
+        /// <summary>Several cards for the hand, or for the top of the library, where the one that was found first is on top.</summary>
+        public static IEnumerable<ChoiceRequest> SearchSeveral(EffectContext c, CardFilter filter, int count, bool isDifferent, bool toTop, bool notThis)
+        {
+            c.Selected.Clear();
+            var you = c.Controller;
+            var found = new List<CardInstance>();
+            foreach (var request in SingleCards.Search(c, you, you, filter.Text, o => filter.Matches(o, c) && (!notThis || o.Name != c.Source.Name), count, found, isDifferent)) yield return request;
+            if (found.Count > 0) c.Game.Write($"{you.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");
+            if (!toTop) c.Game.MoveCards(Ids(found), ZoneType.Hand);
+            c.Game.Shuffle(you.PlayerId);
+            if (toTop && found.Count > 0) c.Game.ArrangeLibraryTop(you.PlayerId, Ids(found.Concat(you.Library.Except(found))));
+            c.Selected.AddRange(Ids(found));
+        }
+
+        /// <summary>One card out of several that were just exiled, revealed or put into a graveyard.</summary>
+        public static IEnumerable<ChoiceRequest> PutOneOf(EffectContext c, CardSet cards, bool toHand, bool isTapped)
+        {
+            var options = cards.Find(c).Where(o => toHand || o.Effective.IsPermanent).ToList();
+            c.Selected.Clear();
+            if (options.Count == 0) yield break;
+            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: choose one of them.", options, toHand ? "Take {0}" : "Put {0} onto the battlefield");
+            yield return ask;
+            c.Selected.Add(ask.CardId.Value);
+            if (toHand) c.Game.MoveCard(ask.CardId.Value, ZoneType.Hand);
+            else foreach (var request in c.Game.PutOntoBattlefield(ask.CardId.Value, c.ControllerId, isTapped)) yield return request;
+        }
+
+        // ---------------------------------------------------------------- The battlefield
+
+        /// <summary>Exchanging a life total with a stat: the life changes by the difference, and the stat becomes the old life total.</summary>
+        public static void SwapLife(EffectContext c, bool isPower)
+        {
+            if (!c.IsSourceStillThere || !c.Source.IsCreature) return;
+            var (life, stat) = (c.Controller.Life, isPower ? c.Source.Power : c.Source.Toughness);
+            c.Game.ChangeLife(c.ControllerId, stat - life);
+            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, isPower ? new Modification { SetPower = life } : new Modification { SetToughness = life }, Duration.Permanent, c.ControllerId));
+        }
+
+        public static IEnumerable<ChoiceRequest> UnattachOwn(EffectContext c)
+        {
+            c.Selected.Clear();
+            var options = c.State.Battlefield.Where(o => o.Effective.HasType("Equipment") && o.AttachedToId is int id && c.State.GetCard(id).ControllerId == c.ControllerId && c.State.GetCard(id).IsCreature).ToList();
+            if (options.Count == 0) yield break;
+            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which Equipment comes off?", options, "Unattach {0}");
+            yield return ask;
+            c.Selected.Add(ask.CardId.Value);
+            c.Game.Unattach(ask.CardId.Value);
+        }
+
+        /// <summary>"Choose up to two creatures, then destroy the rest."</summary>
+        public static IEnumerable<ChoiceRequest> SpareSome(EffectContext c, int count)
+        {
+            var spared = new List<CardInstance>();
+            while (spared.Count < count)
+            {
+                var options = c.State.Battlefield.Where(o => o.IsCreature && !spared.Contains(o)).OrderBy(o => o.ControllerId == c.ControllerId ? 0 : 1).ToList();
+                if (options.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creatures are not destroyed? ({spared.Count} of {count})", options, "Spare {0}", "Nothing more");
+                yield return ask;
+                if (ask.CardId == null) break;
+                spared.Add(c.State.GetCard(ask.CardId.Value));
+            }
+            c.Game.Destroy(Ids(c.State.Battlefield.Where(o => o.IsCreature && !spared.Contains(o))));
+        }
+
+        public static IEnumerable<ChoiceRequest> DestroyByNumber(EffectContext c, int from, int to, bool isGreater)
+        {
+            var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: choose a number.", Enumerable.Range(from, to - from + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
+            yield return ask;
+            c.Game.Write($"{c.Controller.Name} chooses {ask.Value} for {c.Source.Name}.");
+            c.Game.Destroy(Ids(c.State.Battlefield.Where(o => o.IsCreature && (isGreater ? o.Power >= ask.Value : o.Power <= ask.Value))));
+        }
+
+        /// <summary>Valakut Exploration: the cards that nobody has played go to the graveyard and burn the opponents.</summary>
+        public static void EmptyExploration(EffectContext c)
+        {
+            var cards = OracleParser.FindExiledWith(c.State, c.Source).ToList();
+            c.Game.MoveCards(Ids(cards), ZoneType.Graveyard);
+            foreach (var opponent in PlayerSet.Opponents.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(opponent.PlayerId), cards.Count);
+        }
+
+        /// <summary>A spell on the stack gets something for the permanent that it becomes.</summary>
+        public static void AddGift(EffectContext c, ManaGift gift, int count)
+        {
+            var item = c.Trigger?.Item;
+            if (item != null) item.ManaGifts = item.ManaGifts.Concat(Enumerable.Repeat(gift, Math.Max(0, count))).ToList();
+        }
+
+        // ---------------------------------------------------------------- For OracleParser.LateMechanics.cs
+
+        /// <summary>Takes some of the cards that were just milled, exiled or revealed.</summary>
+        public static IEnumerable<ChoiceRequest> PutFromAmong(EffectContext c, CardFilter filter, int count, bool all, bool isOptional, bool toHand, bool isTapped)
+        {
+            var options = c.Selected.Select(c.State.GetCard).Where(o => !o.HasLeftGame && o.Zone != ZoneType.Battlefield && filter.Matches(o, c)).ToList();
+            var taken = all ? options.ToList() : new List<CardInstance>();
+            while (!all && taken.Count < count && taken.Count < options.Count)
+            {
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: choose {Wording.One(filter.Text)}.", options.Except(taken), toHand ? "Take {0}" : "Put {0} onto the battlefield", isOptional ? "Nothing more" : null);
+                yield return ask;
+                if (ask.CardId == null) break;
+                taken.Add(c.State.GetCard(ask.CardId.Value));
+            }
+            c.Selected.Clear();
+            c.Selected.AddRange(Ids(taken));
+            if (toHand) c.Game.MoveCards(Ids(taken), ZoneType.Hand);
+            else foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(taken), _ => c.ControllerId, isTapped)) yield return request;
+        }
+
+        /// <summary>"That player exiles two permanents they control", or a card from their hand if they like that better.</summary>
+        public static IEnumerable<ChoiceRequest> ExileOwn(EffectContext c, PlayerSet who, CardFilter filter, int count, bool orHand)
+        {
+            var gone = new List<CardInstance>();
+            foreach (var player in who.Find(c).ToList())
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    var options = player.Battlefield.Where(o => filter.Matches(o, c)).Concat(orHand ? player.Hand : Enumerable.Empty<CardInstance>()).Except(gone).ToList();
+                    if (options.Count == 0) break;
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: exile a card.", options, "Exile {0}");
+                    yield return ask;
+                    gone.Add(c.State.GetCard(ask.CardId.Value));
+                }
+            }
+            c.Game.MoveCards(Ids(gone), ZoneType.Exile);
+            c.Selected.Clear();
+            c.Selected.AddRange(Ids(gone));
+        }
+
+        public static void LetOwnersPlay(EffectContext c, CardSet cards, bool forLands)
+        {
+            foreach (var card in cards.Find(c).Where(o => o.Zone == ZoneType.Exile))
+            {
+                c.Game.AllowPlaying(new PlayPermission { PlayerId = card.OwnerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = forLands, Name = c.Source.Name, Duration = Duration.Permanent });
+            }
+        }
+
+        public static IEnumerable<ChoiceRequest> TakeFromGraveyard(EffectContext c, CardFilter filter, bool isTapped)
+        {
+            c.Selected.Clear();
+            var options = c.State.LivingPlayers.SelectMany(p => p.Graveyard).Where(o => filter.Matches(o, c)).ToList();
+            if (options.Count == 0) yield break;
+            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: choose {Wording.One(filter.Text)}.", options, "Put {0} onto the battlefield");
+            yield return ask;
+            c.Selected.Add(ask.CardId.Value);
+            foreach (var request in c.Game.PutOntoBattlefield(ask.CardId.Value, c.ControllerId, isTapped)) yield return request;
+        }
+
+        /// <summary>"Each opponent blights 1": they put a -1/-1 counter on a creature of their own.</summary>
+        public static IEnumerable<ChoiceRequest> Blight(EffectContext c, PlayerSet who, int count)
+        {
+            var hurt = new List<int>();
+            foreach (var player in who.Find(c).ToList())
+            {
+                var options = player.Battlefield.Where(o => o.IsCreature).ToList();
+                if (options.Count == 0) continue;
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: blight {count}. Which creature gets {Wording.Count(count, "-1/-1 counter")}?", options, "{0}");
+                yield return ask;
+                hurt.Add(ask.CardId.Value);
+            }
+            foreach (var id in hurt) c.Game.AddCounters(id, CounterType.MinusOneMinusOne, count);
+        }
+
+        public static IEnumerable<ChoiceRequest> PayLifeFor(EffectContext c, Amount amount, Effect then)
+        {
+            var life = Math.Max(0, amount.Evaluate(c));
+            if (life == 0 || !c.Controller.CanPayLife(life)) yield break;
+            var payment = new Outcome();
+            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Life = life }, $"Pay {life} life?", c.Source, payment)) yield return request;
+            if (!payment.IsSuccess) yield break;
+            foreach (var request in then.Run(c)) yield return request;
+        }
+    }
+}

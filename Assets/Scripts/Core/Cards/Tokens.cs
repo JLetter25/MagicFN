@@ -79,6 +79,17 @@ namespace Commander.Core.Cards
             }
         };
 
+        /// <summary>Rule 701.71a. The loyalty counters come from the effect that creates it.</summary>
+        internal static CardDefinition Jace
+        {
+            get
+            {
+                var token = Create("Jace", "Token Planeswalker — Jace", "−1: Surveil 1.\n−3: Draw a card.");
+                (token.Loyalty, token.Colors) = ("0", new[] { "U" });
+                return token;
+            }
+        }
+
         /// <summary>A token that is no creature.</summary>
         internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);
 

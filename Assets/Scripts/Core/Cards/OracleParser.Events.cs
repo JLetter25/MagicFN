@@ -244,6 +244,7 @@ namespace Commander.Core.Cards
         {
             text = text.Trim();
             var match = Regex.Match(text, "^who controls (?:more (?<more>.+) than you|(?<n>[a-z]+) or more (?<what>.+)|(?<no>no) (?<what>.+)|an? (?<what>.+))$", Options);
+            if (!match.Success) match = Regex.Match(text, "^who (?<no>doesn't control) (?:an? |any )(?<what>.+)$", Options);
             if (match.Success)
             {
                 var filter = ParsePermanents(match.Groups["more"].Success ? match.Groups["more"].Value : match.Groups["what"].Value);

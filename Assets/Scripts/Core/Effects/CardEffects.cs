@@ -450,6 +450,9 @@ namespace Commander.Core.Effects
 
         public Sacrifice(CardSet cards) => _cards = cards;
 
+        /// <summary>For "its controller may sacrifice it", which somebody else's card allows.</summary>
+        internal bool IsByTheirControllers { get; set; }
+
         /// <param name="who">Each of them chooses from their own permanents.</param>
         /// <param name="count">How many each of them sacrifices.</param>
         /// <param name="filter">What they can choose. The side is ignored.</param>
@@ -466,7 +469,7 @@ namespace Commander.Core.Effects
             if (_cards != null)
             {
                 // Only the controller of a permanent can sacrifice it.
-                chosen.AddRange(_cards.Find(context).Where(c => c.ControllerId == context.ControllerId && !c.HasKeyword(Keyword.CannotBeSacrificed)).Select(c => c.InstanceId));
+                chosen.AddRange(_cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && !c.HasKeyword(Keyword.CannotBeSacrificed)).Select(c => c.InstanceId));
             }
             else
             {

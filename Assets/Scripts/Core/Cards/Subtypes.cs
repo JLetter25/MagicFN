@@ -45,6 +45,8 @@ namespace Commander.Core.Cards
         public static readonly IReadOnlyList<string> LandTypes = (
             "Cave Desert Forest Gate Island Lair Locus Mine Mountain Plains Planet Power-Plant Sphere Swamp Tower Town Urza's").Split(' ');
 
+        internal static readonly string[] NonbasicLandTypes = LandTypes.Except(BasicLandTypes).ToArray();
+
         private static readonly HashSet<string> Creatures = new HashSet<string>(CreatureTypes);
         private static readonly HashSet<string> All = new HashSet<string>(CreatureTypes.Concat(Others));
 

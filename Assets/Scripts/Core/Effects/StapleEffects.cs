@@ -134,6 +134,10 @@ namespace Commander.Core.Effects
     {
         public static bool IsPossible(EffectContext c, PlayerState searcher) => !c.State.FindRules(RuleType.CannotSearchLibraries, searcher).Any();
 
+        /// <summary>The cards that the player gets to see: all of them, or only the top ones with Aven Mindcensor.</summary>
+        public static IEnumerable<CardInstance> FindCards(EffectContext c, PlayerState searcher, PlayerState library) =>
+            library.Library.Take(c.State.FindRules(RuleType.SearchesOnlyTop, searcher).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min());
+
         /// <summary>Opposition Agent: its controller makes the choices of whoever searches. The newest one counts.</summary>
         private static PlayerState FindAgent(EffectContext c, PlayerState searcher) =>
             c.State.FindRules(RuleType.TakesSearches, searcher).OrderByDescending(r => r.Source?.Timestamp ?? 0).Select(r => c.State.GetPlayer(r.ControllerId)).FirstOrDefault();
@@ -198,7 +202,7 @@ namespace Commander.Core.Effects
             CardInstance card = null;
             if (Searching.IsPossible(c, you))
             {
-                var options = you.Library.GroupBy(o => o.Name).Select(g => g.First()).ToList();
+                var options = Searching.FindCards(c, you, you).GroupBy(o => o.Name).Select(g => g.First()).ToList();
                 if (options.Count > 0)
                 {
                     var ask = ChoiceRequest.ForCards(Searching.FindChooser(c, you, you), $"{c.Source.Name}: search for a card.", options, "Find {0}");

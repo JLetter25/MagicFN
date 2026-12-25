@@ -125,6 +125,11 @@ namespace Commander.Core.Effects
         private readonly Func<EffectContext, Cost> _findCost;
         private readonly Effect _otherwise;
 
+        internal Effect Otherwise => _otherwise;
+
+        /// <summary>For "if they do, surveil 2".</summary>
+        internal Effect IfPaid { get; set; }
+
         public UnlessPays(PlayerSet who, Cost cost, Effect otherwise) : this(who, _ => cost, otherwise) { }
 
         /// <param name="who">Who can pay.</param>
@@ -145,8 +150,9 @@ namespace Commander.Core.Effects
             {
                 foreach (var request in context.Game.Pay(player.PlayerId, cost, Wording.DescribePayment(cost.Text) + "?", context.Source, payment)) yield return request;
             }
-            if (payment.IsSuccess) yield break;
-            foreach (var request in _otherwise.Run(context)) yield return request;
+            var next = payment.IsSuccess ? IfPaid : _otherwise;
+            if (next == null) yield break;
+            foreach (var request in next.Run(context)) yield return request;
         }
     }
 

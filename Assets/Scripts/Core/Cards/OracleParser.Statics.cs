@@ -129,7 +129,7 @@ namespace Commander.Core.Cards
                 if (noun == null) return false;
                 effect = new SearchLibrary(noun.Filter, ZoneType.Hand);
             }
-            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, effect)) { Zone = ZoneType.Hand });
+            _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, effect)) { Zone = ZoneType.Hand, IsCycling = true });
             return true;
         }
 
@@ -479,6 +479,7 @@ namespace Commander.Core.Cards
                 SetPower = a.SetPower ?? b.SetPower,
                 SetToughness = a.SetToughness ?? b.SetToughness,
                 Keywords = a.Keywords.Concat(b.Keywords).ToList(),
+                Goads = a.Goads || b.Goads,
                 RemovesAbilities = a.RemovesAbilities || b.RemovesAbilities,
                 AddTypes = a.AddTypes.Concat(b.AddTypes).ToList(),
                 AddsChosenType = a.AddsChosenType || b.AddsChosenType,
@@ -528,6 +529,8 @@ namespace Commander.Core.Cards
                 (ability.AppliesTo, ability.Cards, ability.Change) = (subject, cards, change);
                 return subject != TriggerSubject.Anything;
             }
+
+            if (ParseMoreModification(text, line) is StaticAbility more) return more;
 
             // "... gets +1/+1 and is every creature type", "... gets +2/+2, has reach, and is every creature type"
             var match = Regex.Match(text, @"^(?<rest>[^.]+?),? and is (?:every creature type|all creature types)$", Options);

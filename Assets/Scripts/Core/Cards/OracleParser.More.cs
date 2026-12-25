@@ -226,6 +226,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseRareCondition(string text)
         {
+            if (ParseMoreCondition(text) is Condition more) return more;
             if (Regex.IsMatch(text, "^you cast ~ during your main phase$", Options))
             {
                 // Nothing moves on while it is on the stack, so it is still the same phase.
@@ -546,6 +547,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseRareEvent(string text)
         {
+            if (ParseMoreEvent(text) is List<TriggerCondition> more) return more;
             // "Another creature dies, or a creature card is put into a graveyard from anywhere other than the battlefield, or ..."
             var parts = Regex.Split(text, ", or ", Options);
             if (parts.Length > 1)

@@ -145,6 +145,13 @@ namespace Commander.Core.State
         /// <summary>For permanents that leave the battlefield: whether they died.</summary>
         internal bool IsDeath { get; set; }
         internal bool IsToPlaneswalker { get; set; }
+        internal bool IsCombatDamage { get; set; }
+
+        /// <summary>For permanents that leave the battlefield: where they go.</summary>
+        internal ZoneType? MovesTo { get; set; }
+
+        /// <summary>For counters: who put them there, which need not be the controller of the permanent.</summary>
+        internal int? DoneBy { get; set; }
 
         /// <summary>For cards put into a graveyard: whether they were permanents, and so died.</summary>
         internal bool IsFromBattlefield { get; set; }

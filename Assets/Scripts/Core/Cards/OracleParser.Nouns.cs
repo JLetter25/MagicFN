@@ -83,10 +83,12 @@ namespace Commander.Core.Cards
             var conditions = new List<Func<CardInstance, EffectContext, bool>>();
             text = text.Trim();
 
+            while (AddMoreQualifiers(ref text, noun, conditions)) { }
             for (var match = Qualifier.Match(text); match.Success; match = Qualifier.Match(text))
             {
                 if (!AddQualifier(match, noun, conditions)) return null;
                 text = match.Groups["rest"].Value;
+                while (AddMoreQualifiers(ref text, noun, conditions)) { }
             }
             if (!AddWords(text, noun, conditions)) return null;
             if (noun.OfColors != null)
@@ -364,6 +366,7 @@ namespace Commander.Core.Cards
         {
             text = text.Trim();
             var lower = text.ToLowerInvariant();
+            if (ParseMoreCards(text) is CardSet more) return more;
             if (text == "~") return _scope.It = _scope.This;
             if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
@@ -475,7 +478,7 @@ namespace Commander.Core.Cards
                 case "its owner": return _scope.It == null ? null : PlayerSet.OwnerOf(_scope.It);
                 case "target player": return AddPlayerTarget(TargetSpec.Player);
                 case "target opponent": return AddPlayerTarget(TargetSpec.Opponent);
-                default: return null;
+                default: return ParseMorePlayers(text.Trim());
             }
         }
 
@@ -529,6 +532,7 @@ namespace Commander.Core.Cards
                 // Without a word about it, the text leaves out something the player has to know.
                 return half.Groups["how"].Success ? ParseExpression(half.Groups["what"].Value)?.Half(half.Groups["how"].Value == "up") : null;
             }
+            if (ParseMoreExpression(text) is Amount more) return more;
             if (text.EndsWith(" this turn", StringComparison.OrdinalIgnoreCase) && ParseHistory(text) is Amount past) return past;
             var plus = Regex.Match(text, "^(?<rest>the number of .+) plus (?<number>one|two|three)$", Options);
             if (plus.Success) return ParseExpression(plus.Groups["rest"].Value)?.Plus(ParseWord(plus.Groups["number"].Value.ToLowerInvariant()));
@@ -615,6 +619,7 @@ namespace Commander.Core.Cards
                 case "opponent who drew a card this way": return Amount.ThatMany;
                 case "player": return new Amount("players", c => c.State.LivingPlayers.Count());
             }
+            if (ParseMoreCount(text) is Amount more) return more;
             // "For each creature destroyed this way"
             if (Regex.IsMatch(text, "^(?:creature|permanent|artifact|enchantment|land|planeswalker)s? destroyed this way$", Options))
             {

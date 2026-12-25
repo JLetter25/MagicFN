@@ -250,10 +250,10 @@ namespace Commander.Core.Engine
                     break;
 
                 case TurnStep.Cleanup:
-                    if (!active.HasLost && active.Hand.Count > PlayerState.MaximumHandSize && !active.HasNoMaximumHandSize)
+                    if (!active.HasLost && active.Hand.Count > active.HandSizeLimit && !active.HasNoMaximumHandSize)
                     {
                         Ask(ChoiceType.DiscardToHandSize, active,
-                            $"Discard down to {PlayerState.MaximumHandSize} cards ({active.Hand.Count - PlayerState.MaximumHandSize} to go).",
+                            $"Discard down to {active.HandSizeLimit} cards ({active.Hand.Count - active.HandSizeLimit} to go).",
                             active.Hand.Select(c => new ChoiceOption($"Discard {c.Name}", c.InstanceId)));
                         return;
                     }

@@ -89,6 +89,7 @@ namespace Commander.Core.Engine
             {
                 return false;
             }
+            if (when.Fits?.Invoke(happened, context) == false) return false;
             return FitsHistory(when, source, happened, context) && ability.Condition?.IsMet(EffectContext.ForEvent(State, source, happened)) != false &&
                    (!when.IsOncePerMoment || IsNewMoment(ability, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability));
         }
@@ -158,9 +159,20 @@ namespace Commander.Core.Engine
             item.X = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : item.X);
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
+            ReportCrime(item);
         }
 
         /// <summary>Tells permanents that something targets them, which is what ward waits for.</summary>
+        /// <summary>Only casting, activating and triggering count, and not copies or new targets.</summary>
+        private void ReportCrime(StackItem item)
+        {
+            var isCrime = item.Targets.Any(t => (t.PlayerId is int playerId && playerId != item.ControllerId) ||
+                (t.AbilityId is int abilityId && State.Stack.Any(i => i.Id == abilityId && i.ControllerId != item.ControllerId)) ||
+                (t.CardId is int cardId && State.GetCard(cardId) is CardInstance card &&
+                 (card.Zone == ZoneType.Graveyard ? card.OwnerId : card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Stack ? card.ControllerId : item.ControllerId) != item.ControllerId));
+            if (isCrime) Trigger(new TriggerEvent(TriggerType.CommitsCrime) { PlayerId = item.ControllerId });
+        }
+
         private void TriggerTargets(StackItem item)
         {
             foreach (var id in item.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct())

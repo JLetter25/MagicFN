@@ -46,6 +46,9 @@ namespace Commander.Core.Engine
         void AddCounters(int cardId, string counterType, int amount);
         void AddPoison(int playerId, int amount);
 
+        /// <summary>How many cards a player really mills when they would mill this many.</summary>
+        int FindMillCount(int playerId, int count);
+
         /// <summary>
         /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is
         /// until its owner has decided whether it goes to the command zone instead.

@@ -113,6 +113,9 @@ namespace Commander.Core.Engine
             ChangeCounters(card, CounterType.Shield, -1);
         }
 
+        /// <summary>Whose spell or ability is doing something right now, or whose turn it is when none is.</summary>
+        private int ActingPlayerId => _resolving?.ControllerId ?? State.ActivePlayerId;
+
         private void SetTapped(CardInstance card, bool isTapped)
         {
             if (card.IsTapped == isTapped) return;
@@ -124,7 +127,7 @@ namespace Commander.Core.Engine
             }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
-            if (isTapped) Trigger(new TriggerEvent(TriggerType.BecomesTapped) { Card = card, PlayerId = card.ControllerId });
+            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId });
         }
 
         private void ChangeLife(PlayerState player, int change)
@@ -151,7 +154,7 @@ namespace Commander.Core.Engine
 
             if (after > before)
             {
-                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type });
+                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = ActingPlayerId });
             }
             if (type == CounterType.Lore)
             {
@@ -224,7 +227,7 @@ namespace Commander.Core.Engine
                 if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? card.ControllerId), total);
                 foreach (var type in isCombatDamage ? new[] { TriggerType.DealsDamage, TriggerType.DealsCombatDamage } : new[] { TriggerType.DealsDamage })
                 {
-                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true, Moment = moment });
+                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true, Moment = moment, IsCombatDamage = isCombatDamage });
                     foreach (var hit in dealt)
                     {
                         var isToBattle = hit.Target.CardId is int id && State.GetCard(id).IsBattle;
@@ -285,6 +288,14 @@ namespace Commander.Core.Engine
 
         private void AddPoison(PlayerState player, int amount)
         {
+            // The same as for counters on permanents, but only for abilities that say "or player".
+            foreach (var active in State.FindStatics(s => s.Replacement?.IncludesPlayers == true).OrderBy(s => s.Ability.Replacement.IsHalved ? int.MaxValue : s.Ability.Replacement.Times))
+            {
+                var replacement = active.Ability.Replacement;
+                if ((replacement.Player == Side.You) != (active.ControllerId == ActingPlayerId) || (replacement.Cards != null && active.ControllerId != player.PlayerId)) continue;
+                amount = replacement.IsHalved ? amount / 2 : amount * replacement.Times + replacement.Plus;
+            }
+            if (amount <= 0) return;
             player.PoisonCounters += amount;
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
         }

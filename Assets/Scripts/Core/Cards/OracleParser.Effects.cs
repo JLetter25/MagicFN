@@ -184,7 +184,7 @@ namespace Commander.Core.Cards
         private Effect ParseEffect(string text)
         {
             text = text.Trim();
-            foreach (var passage in Passages.Concat(RarePassages))
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -307,6 +307,8 @@ namespace Commander.Core.Cards
                 return cost == null ? null : new UnlessPays(PlayerSet.You, cost, rest);
             }) is Effect other) return other;
 
+            if (Try(() => ParseMoreClause(text)) is Effect more) return more;
+
             if (Regex.IsMatch(text, "^you may play the exiled card without paying its mana cost$", Options))
                 return _isSpell ? null : new CastNow(CardSet.ExiledWithSource) { IncludesLands = true };
 
@@ -416,14 +418,14 @@ namespace Commander.Core.Cards
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text);
             _who = before;
             return effect;
         }

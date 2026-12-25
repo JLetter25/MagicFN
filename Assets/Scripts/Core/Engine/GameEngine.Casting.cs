@@ -153,6 +153,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
             TriggerManaSpent(player, card, payment);
             TriggerTargets(item);
+            ReportCrime(item);
             outcome.IsSuccess = true;
         }
 
@@ -202,7 +203,10 @@ namespace Commander.Core.Engine
             if (ability.IsLoyalty || ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
             PayCosts(announcement, item);
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
+            Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item });
+            if (ability.IsCycling) Trigger(new TriggerEvent(TriggerType.Cycles) { Card = card, PlayerId = player.PlayerId, Amount = item.X, Item = item });
             TriggerTargets(item);
+            ReportCrime(item);
         }
 
         private StackItem PutOnStack(Announcement announcement, StackItemKind kind)

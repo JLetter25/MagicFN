@@ -386,6 +386,10 @@ namespace Commander.Core.Engine
                 if (change.NotFrom != null && !change.NotFrom.Contains(card.Zone)) continue;
                 if (FitsSpell(state, player, rule, card, faceIndex)) return $"You can't cast that because of {rule.Source.Name}.";
             }
+            if (!IsSorceryTime(state, player))
+            {
+                foreach (var timing in state.FindRules(RuleType.OnlySorceryTiming, player)) return $"You can cast spells only when you could cast a sorcery because of {timing.Source.Name}.";
+            }
             foreach (var rule in state.FindRules(RuleType.SpellLimit, player).Where(r => FitsSpell(state, player, r, card, faceIndex)))
             {
                 var context = new EffectContext(state, rule.Source, player.PlayerId);

@@ -264,7 +264,7 @@ namespace Commander.Core.Cards
                 if (shortName != null && shortName.Length > 2 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
             }
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
-            return AbilityWord.Replace(line, "");
+            return Reword(AbilityWord.Replace(line, ""));
         }
 
         private bool TryLine(string line)
@@ -272,7 +272,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCastingLine(line)) return true;
+            if (TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);

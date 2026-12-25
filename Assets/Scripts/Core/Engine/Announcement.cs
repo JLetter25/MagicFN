@@ -345,15 +345,19 @@ namespace Commander.Core.Engine
             {
                 var change = s.Ability.CostChange;
                 if (change.Caster != Side.Any && (s.ControllerId == Player.PlayerId) != (change.Caster == Side.You)) return false;
+                if (change.Applies?.Invoke(new EffectContext(State, s.Source, s.ControllerId), Player, Card) == false) return false;
                 return change.Spells.MatchesSpell(Card, FaceIndex, new EffectContext(State, s.Source, change.Spells.Side == Side.Any ? Player.PlayerId : s.ControllerId));
-            }).Select(s => s.Ability.CostChange).ToList();
+            }).Select(s => (Change: s.Ability.CostChange, Times: s.Ability.CostChange.Times?.Evaluate(new EffectContext(State, s.Source, s.ControllerId)) ?? 1)).ToList();
 
-            foreach (var more in changes.Where(c => c.More != null)) mana = mana.Plus(more.More);
-            foreach (var change in changes.Where(c => c.Less != null))
+            foreach (var (change, times) in changes.Where(c => c.Change.More != null))
+            {
+                for (var i = 0; i < times; i++) mana = mana.Plus(change.More);
+            }
+            foreach (var (change, times) in changes.Where(c => c.Change.Less != null && c.Times > 0))
             {
                 // Generic reductions also count against commander tax and X, so they are kept apart.
                 if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
-                else ExtraGeneric -= change.Less.Generic;
+                else ExtraGeneric -= change.Less.Generic * times;
             }
             ExtraGeneric -= Face.Behavior.CostsLess?.Evaluate(Context) ?? 0;
             Mana = mana;

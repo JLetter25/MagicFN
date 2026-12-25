@@ -155,6 +155,11 @@ namespace Commander.Core.Effects
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
 
+        /// <summary>For cards that a later part of the same effect asks about by name, such as "a land card exiled this way".</summary>
+        private readonly Dictionary<string, List<int>> _named = new Dictionary<string, List<int>>();
+        internal void RememberAs(string name, IEnumerable<int> cardIds) => _named[name] = cardIds.ToList();
+        internal IReadOnlyList<int> Recalled(string name) => _named.TryGetValue(name, out var ids) ? ids : new List<int>();
+
         /// <summary>The same for each player, for "each player discards their hand, then draws that many cards".</summary>
         internal Dictionary<int, int> AmountByPlayer { get; } = new Dictionary<int, int>();
 

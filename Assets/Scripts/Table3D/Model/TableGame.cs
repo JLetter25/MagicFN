@@ -495,7 +495,8 @@ namespace Commander.Table3D
                 {
                     if (_table.Any(t => t._seat == State.DecisionPlayerId && t._isLost)) return $"{name} has lost the connection. The game waits a minute for them. Then a bot plays on until they are back.";
                     // What is about to happen comes first, and then whom that waits for.
-                    return State.Stack.Count > 0 ? $"{DescribeMoment()} {WaitingFor}." : $"{WaitingFor}.";
+                    // Whoever may respond is told with the name of what they may respond to.
+                    return State.Stack.Count > 0 && State.Decision != DecisionType.Priority ? $"{DescribeMoment()} {WaitingFor}." : $"{WaitingFor}.";
                 }
                 if (_isResponse) return $"{DescribeMoment()} Click a glowing card to {(State.ActivePlayerId == _seat ? "use it now" : "respond")}.";
                 if (_next != null || !IsYourTurnToDecide) return DescribeMoment();

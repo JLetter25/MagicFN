@@ -371,7 +371,6 @@ namespace Commander.Table3D
             _callout.style.top = _tableArea.layout.height / 2 - (_layout.StackZ + LargeSeatHeight / 2) * _pixelsPerUnit;
             _callout.style.height = LargeSeatHeight * _pixelsPerUnit;
             _callout.style.left = FindCalloutLeft();
-            PlaceQuestion();
             _banner.style.top = _callout.style.top;
             _banner.style.height = _callout.style.height;
         }

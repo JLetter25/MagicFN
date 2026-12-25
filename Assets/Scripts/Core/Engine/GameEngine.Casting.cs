@@ -275,7 +275,8 @@ namespace Commander.Core.Engine
                 var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
                 if (a.Modes.Count >= a.Ability.MinimumModes) options.Add(new ChoiceOption("No more modes", value: -1));
-                var ask = Request(ChoiceType.Mode, "choose a mode.", options);
+                var number = a.Ability.MinimumModes > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.MinimumModes})" : "";
+                var ask = Request(ChoiceType.Mode, $"choose what it does{number}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 if (ask.Value < 0) break;

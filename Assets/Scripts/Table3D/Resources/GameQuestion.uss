@@ -1,6 +1,15 @@
 /* A question for you, in the middle of the table */
-.question {
+.question-place {
     position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.question {
     max-width: 620px;
     flex-direction: row;
     align-items: center;

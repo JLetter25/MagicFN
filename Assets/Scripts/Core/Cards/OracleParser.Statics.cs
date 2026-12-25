@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
         /// </summary>
         private bool TryKeywordLine(string line, string original)
         {
-            if (Regex.IsMatch(line, @"^(?:Partner with [^.]+|Equip (?:\{[^}]+\})+\. .+)$", Options))
+            if (Regex.IsMatch(line, @"^(?:Prototype [^.]+|Partner with [^.]+|Equip (?:\{[^}]+\})+\. .+)$", Options))
             {
                 if (!TryAddKeyword(line)) return false;
                 _behavior.ImplementedLines.Add(original);

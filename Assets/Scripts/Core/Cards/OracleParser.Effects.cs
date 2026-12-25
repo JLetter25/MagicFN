@@ -304,8 +304,12 @@ namespace Commander.Core.Cards
         private Effect ParseClause(string text)
         {
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
+            text = Regex.Replace(text, "^(it|that creature|they|those creatures) also (gets?|gains?|has|have) ", "$1 $2 ", Options);
+            text = Regex.Replace(text, "^draw another card\\b", "draw a card", Options);
 
             if (ParseLater(text) is Effect later) return later;
+            if (Try(() => ParseForEachOpponentUnless(text) ?? ParseVote(text)) is Effect together) return together;
+            if (text.IndexOf("your choice of ", StringComparison.OrdinalIgnoreCase) >= 0 && ParseYourChoice(text) is Effect chosen) return chosen;
             if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
             var match = Unless.Match(text);
@@ -446,14 +450,14 @@ namespace Commander.Core.Cards
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(DamageCardRules, text) ?? Apply(DesignationRules, text) ?? Apply(PlaytestCardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(DamageCardRules, text) ?? Apply(DesignationRules, text) ?? Apply(TurningRules, text) ?? Apply(PlaytestCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text) ?? Apply(FaceDownRules, text) ?? Apply(DungeonPlayerRules, text) ?? Apply(GraveyardPlayerRules, text);
             _who = before;
             return effect;
         }
@@ -473,7 +477,7 @@ namespace Commander.Core.Cards
         /// <summary>"loses 2 life" to "lose 2 life", or null when it does not begin with such a verb.</summary>
         private static string ToBaseVerb(string text)
         {
-            var match = Regex.Match(text, "^(?<verb>draw|lose|gain|discard|mill|sacrifice|create|shuffle|reveal|put|add|get|take|exile|return)s (?<rest>.+)$", Options);
+            var match = Regex.Match(text, "^(?<verb>draw|lose|gain|discard|mill|sacrifice|create|shuffle|reveal|put|add|get|take|exile|return|manifest|cloak)s (?<rest>.+)$", Options);
             if (match.Success) return match.Groups["verb"].Value.ToLowerInvariant() + " " + match.Groups["rest"].Value;
             if (!text.StartsWith("searches ", StringComparison.OrdinalIgnoreCase)) return null;
             return "search " + Regex.Replace(Regex.Replace(text.Substring(9), "(, |then | and )(put|shuffle|reveal)s\\b", "$1$2", Options), "their library", "your library", Options);
@@ -773,7 +777,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("gain control of (?<cards>.+?)(?<eot> until end of turn)?", (p, m) =>
                 p.On(m, c => new GainControl(c, m.Groups["eot"].Success ? Duration.EndOfTurn : Duration.Permanent))),
-            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?<cards>.+)", (p, m) =>
+            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on (?<cards>.+)", (p, m) =>
                 p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
             new Rule(@"remove (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? from (?<cards>.+)", (p, m) =>
                 p.On(m, c => p.With(m, n => new RemoveCounters(c, m.Groups["type"].Value, n)))),
@@ -806,9 +810,14 @@ namespace Commander.Core.Cards
             }),
 
             // Until end of turn.
-            new Rule(@"(?<cards>.+?) gets? (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X))(?: and gains? (?<keywords>.+?))? until end of turn", (p, m) =>
+            new Rule(@"(?<cards>.+?) gets? (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X))(?: and gains? (?<keywords>.+?))? until (?<when>end of turn|your next turn)", (p, m) =>
             {
                 var keywords = m.Groups["keywords"].Success ? ParseKeywords(m.Groups["keywords"].Value) : new string[0];
+                if (keywords != null && m.Groups["when"].Value.StartsWith("your", StringComparison.OrdinalIgnoreCase))
+                {
+                    var (power, toughness) = (p.ParseBonus(m.Groups["p"].Value), p.ParseBonus(m.Groups["t"].Value));
+                    return p.On(m, c => new ChangeUntilEot(c, x => new Modification { Power = power.Evaluate(x), Toughness = toughness.Evaluate(x), Keywords = keywords }) { Duration = Duration.UntilYourNextTurn }, allowGroups: true);
+                }
                 return keywords == null ? null : p.On(m, c => new ModifyStatsUntilEot(c, p.ParseBonus(m.Groups["p"].Value), p.ParseBonus(m.Groups["t"].Value), keywords), allowGroups: true);
             }),
             new Rule("choose (?<cards>(?:up to )?(?:one |two |three )?target .+)", (p, m) => p.On(m, _ => new Nothing())),

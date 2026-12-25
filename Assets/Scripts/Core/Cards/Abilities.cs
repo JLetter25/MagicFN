@@ -100,6 +100,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For the door of a Room: which half it unlocks.</summary>
         internal bool IsUnlock { get; set; }
+
+        /// <summary>For turning a face-down permanent face up.</summary>
+        internal bool IsTurnUp { get; set; }
+
+        /// <summary>Whether it belongs to the permanent by the rules and not by its text, so that it cannot be lost or forbidden.</summary>
+        internal bool IsByRules => IsUnlock || IsTurnUp;
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -192,6 +198,12 @@ namespace Commander.Core.Cards
         CommitsCrime,
         BecomesMonarch,
 
+        /// <summary>A player went into a room of a dungeon. The card is the dungeon, and the amount the number of the room.</summary>
+        EntersRoom,
+        CompletesDungeon,
+        /// <summary>Also when that player has it already.</summary>
+        TakesInitiative,
+
         /// <summary>The Ring tempts a player. The card is the creature that carries it.</summary>
         TemptedByRing,
 
@@ -247,7 +259,10 @@ namespace Commander.Core.Cards
         Exploits,
 
         /// <summary>A Mount was saddled.</summary>
-        BecomesSaddled
+        BecomesSaddled,
+
+        /// <summary>A face-down permanent was turned face up. The amount is the X that was paid for it.</summary>
+        TurnedFaceUp
     }
 
     /// <summary>Which card a trigger watches.</summary>

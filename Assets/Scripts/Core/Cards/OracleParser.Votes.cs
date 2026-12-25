@@ -1,0 +1,79 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Commander.Core.Effects;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+// Tables of patterns that never change. See OracleParser.Effects.cs.
+#pragma warning disable UAL0010, UAL0013
+
+namespace Commander.Core.Cards
+{
+    // Votes: what players vote for, and what the votes do. The words mean nothing outside of the text that names them.
+    internal sealed partial class OracleParser
+    {
+        private static readonly Regex Voting = new Regex("^(?:starting with you, )?each player (?<secret>secretly )?votes for (?:(?<a>[a-z]+) or (?<b>[a-z]+)|an? (?<cards>.+?))(?:, then those votes are revealed)?$", Options);
+        private static readonly Regex PerVote = new Regex("^for each (?<word>[a-z]+) vote, (?<rest>.+)$", Options);
+
+        /// <summary>What each player does with their own graveyard.</summary>
+        private static readonly Rule[] GraveyardPlayerRules =
+        {
+            new Rule("return (?:each|all) (?<what>[a-z]+(?: [a-z]+)? cards?) from their graveyard to the battlefield", (p, m) =>
+            {
+                var noun = p.ParseNoun(m.Groups["what"].Value);
+                var who = p._who;
+                return noun == null || !noun.IsCard || noun.HasZone ? null : new MoveToZone(new CardSet(m.Value, c => who.Find(c).SelectMany(o => o.Graveyard).Where(o => noun.Filter.Matches(o, c)).ToList()), ZoneType.Battlefield);
+            }),
+            new Rule("return up to (?<n>#) cards from their graveyard to their hand", (p, m) => p.With(m, n =>
+                new Sequence(new ChooseCards(p._who, new CardFilter("cards"), ZoneType.Graveyard, n) { IsUpTo = true, IsFromOwn = true }, new MoveToZone(CardSet.Selected, ZoneType.Hand))))
+        };
+
+        private Effect ParseVote(string text)
+        {
+            var match = Voting.Match(text);
+            if (match.Success && match.Groups["cards"].Success)
+            {
+                var cards = ParsePermanents(match.Groups["cards"].Value);
+                return cards == null ? null : new Vote(cards) { IsSecret = match.Groups["secret"].Success };
+            }
+            if (match.Success)
+            {
+                _scope.Votes = new[] { match.Groups["a"].Value.ToLowerInvariant(), match.Groups["b"].Value.ToLowerInvariant() };
+                return new Vote(_scope.Votes) { IsSecret = match.Groups["secret"].Success };
+            }
+            if (Regex.IsMatch(text, "^exile each permanent with the most votes or tied for most votes$", Options)) return new ExilePermanent(Vote.Winners);
+            if (Regex.IsMatch(text, "^choose a permanent owned by the voter and gain control of it$", Options))
+            {
+                var theirs = new CardFilter("permanent owned by the voter") { Where = (card, c) => card.OwnerId == c.DecidingPlayerId };
+                return new Sequence(new ChooseCards(PlayerSet.You, theirs, ZoneType.Battlefield, 1), new GainControl(CardSet.Selected, Duration.Permanent));
+            }
+            match = PerVote.Match(text);
+            if (!match.Success || FindVote(match.Groups["word"].Value) < 0) return null;
+            var effect = ParseClause(match.Groups["rest"].Value);
+            return effect == null ? null : new ForEachVote(FindVote(match.Groups["word"].Value), effect);
+        }
+
+        private int FindVote(string word) => Array.IndexOf(_scope.Votes, word.ToLowerInvariant());
+
+        /// <summary>"The number of security votes" and "for each death vote".</summary>
+        private Amount ParseVoteCount(string text)
+        {
+            var match = Regex.Match(text, "^(?<word>[a-z]+) votes?$", Options);
+            var choice = match.Success ? FindVote(match.Groups["word"].Value) : -1;
+            return choice < 0 ? null : new Amount(text, c => c.Votes.Count(v => v.Choice == choice));
+        }
+
+        private Condition ParseVoteCondition(string text)
+        {
+            var match = Regex.Match(text, "^(?<word>[a-z]+) gets more votes(?<tie> or the vote is tied)?$", Options);
+            var choice = match.Success ? FindVote(match.Groups["word"].Value) : -1;
+            if (choice < 0) return null;
+            var winsTies = match.Groups["tie"].Success;
+            return new Condition(text, c => c.Votes.Count(v => v.Choice == choice) - c.Votes.Count(v => v.Choice != choice) is var lead && (lead > 0 || (winsTies && lead == 0)));
+        }
+
+        private static readonly StaticRule VoteStaticRule = new StaticRule("While voting, you may vote an additional time|You choose how each player votes", (p, m) =>
+            Only(m, new RuleChange(m.Value.StartsWith("While", StringComparison.OrdinalIgnoreCase) ? RuleType.VotesAgain : RuleType.ChoosesVotes) { Player = Side.You }));
+    }
+}

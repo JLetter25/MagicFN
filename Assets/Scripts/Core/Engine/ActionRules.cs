@@ -608,17 +608,18 @@ namespace Commander.Core.Engine
         private static string GetActivateError(GameState state, PlayerState player, ActivateAbility action)
         {
             if (!state.TryGetCard(action.CardId, out var card) || card.ControllerId != player.PlayerId) return "You do not control that card.";
-            if (IsFrozen(state)) return SplitSecondError;
             var abilities = card.Effective.Activated;
             if (action.AbilityIndex < 0 || action.AbilityIndex >= abilities.Count) return $"{card.Name} has no such ability.";
 
             var ability = abilities[action.AbilityIndex];
+            // Special actions are still possible with split second (702.61b).
+            if (!ability.IsByRules && IsFrozen(state)) return SplitSecondError;
             if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
             if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player))
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
-            if (state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
             if (card.WasUsedThisTurn(GetLimitKey(ability))) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";

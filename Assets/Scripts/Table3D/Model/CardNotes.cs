@@ -19,7 +19,7 @@ namespace Commander.Table3D
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
             var notes = new List<string>();
-            if (card.IsHidden) notes.Add("face down for others");
+            if (card.IsHidden || (card.IsFaceDown && card.IsKnownTo(viewerId))) notes.Add("face down for others");
             if (card.Zone == ZoneType.Exile) AddCounters(notes, card); // Such as the time counters of a suspended card.
             if (card.Zone != ZoneType.Battlefield) return notes;
 

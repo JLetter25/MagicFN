@@ -184,7 +184,7 @@ namespace Commander.Core.Cards
             {
                 var name = match.Groups["name"].Value == "~" ? _name : match.Groups["name"].Value;
                 if (name.Length == 0) return false;
-                conditions.Add((card, _) => card.Name == name);
+                conditions.Add((card, _) => !card.IsFaceDown && card.Name == name);
             }
             else if (match.Groups["keyword"].Success || match.Groups["without"].Success)
             {
@@ -284,6 +284,8 @@ namespace Commander.Core.Cards
                     case "untapped": filter.IsTapped = false; continue;
                     case "attacking": filter.IsAttacking = true; continue;
                     case "blocking": filter.IsBlocking = true; continue;
+                    case "face-down": filter.IsFaceDown = true; continue;
+                    case "face-up": filter.IsFaceDown = false; continue;
                     case "nontoken": filter.IsToken = false; continue;
                     case "token":
                     case "tokens": filter.IsToken = true; hasNoun = true; continue;
@@ -627,6 +629,7 @@ namespace Commander.Core.Cards
         private Amount ParseCount(string text)
         {
             if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid;
+            if (ParseVoteCount(text) is Amount votes) return votes;
             text = text.Trim();
             switch (text.ToLowerInvariant())
             {

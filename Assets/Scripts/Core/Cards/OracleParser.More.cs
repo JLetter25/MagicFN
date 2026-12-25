@@ -457,7 +457,7 @@ namespace Commander.Core.Cards
                     // Nobody can target more creatures than there are counters.
                     return p._scope.Targets.Count(t => t.IsDistinct) > count ? null : new DistributeCounters(c, m.Groups["type"].Value, count);
                 })),
-            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
+            new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
             new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?: or a planeswalker they control)?", (p, m) =>
                 p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) : null),
             new Rule("for each (?<what>.+? you control), create a token that's a copy of (?:that [a-z]+|it)", (p, m) =>

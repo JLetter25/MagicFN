@@ -170,6 +170,9 @@ namespace Commander.Core.Effects
         /// <summary>Cards that an earlier effect found, chose or created, for "that card" and "those cards".</summary>
         public List<int> Selected { get; } = new List<int>();
 
+        /// <summary>Who voted for what: the number of the word, or the id of the card.</summary>
+        internal List<(int PlayerId, int Choice)> Votes { get; } = new List<(int PlayerId, int Choice)>();
+
         /// <summary>The player who has just said yes to "each player may ...".</summary>
         internal int? DecidingPlayerId { get; set; }
 

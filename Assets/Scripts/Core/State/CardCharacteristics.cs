@@ -19,7 +19,16 @@ namespace Commander.Core.State
 
         /// <summary>A Room that was not cast, so both of its doors are locked.</summary>
         public const int RoomWithoutDoors = First + 1;
-        public const int Count = 2;
+
+        /// <summary>A face-down spell or permanent. See <see cref="Cards.FaceDown"/>.</summary>
+        public const int FaceDown = First + 2;
+
+        /// <summary>The same with ward {2}, for disguise and cloak.</summary>
+        public const int FaceDownWithWard = First + 3;
+
+        /// <summary>For bestow, prototype and cleave. See <see cref="AlternateFace"/>.</summary>
+        public const int Alternate = First + 4;
+        public const int Count = 5;
     }
 
     /// <summary>
@@ -132,8 +141,8 @@ namespace Commander.Core.State
 
         private static CardCharacteristics CreateSpecial(CardDefinition card, int faceIndex)
         {
-            CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior) =>
-                new CardCharacteristics(name, mana, typeLine, text, colors, null, null, null, null, behavior);
+            CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null) =>
+                new CardCharacteristics(name, mana, typeLine, text, colors, power, toughness, null, null, behavior);
 
             var (left, right) = (Of(card, 0), card.CardFaces.Length > 1 ? Of(card, 1) : null);
             switch (faceIndex)
@@ -144,6 +153,14 @@ namespace Commander.Core.State
                         Doors.WithoutDoors(left.Behavior).With(Doors.WithoutDoors(right.Behavior)));
                 case SpecialFace.RoomWithoutDoors:
                     return Build("", "", left.TypeLine, "", Array.Empty<string>(), Doors.CreateLocked(left, right));
+                case SpecialFace.FaceDown:
+                case SpecialFace.FaceDownWithWard:
+                    var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
+                    return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2", "2");
+                case SpecialFace.Alternate:
+                    var alternate = left.Behavior.Alternate;
+                    return Build(left.Name, alternate.ManaCost ?? left.ManaCost.Text, alternate.FindTypeLine(left), alternate.Text ?? left.OracleText, Array.Empty<string>(),
+                        alternate.CreateBehavior(left), alternate.Power, alternate.Toughness);
                 default: throw new ArgumentOutOfRangeException(nameof(faceIndex));
             }
         }

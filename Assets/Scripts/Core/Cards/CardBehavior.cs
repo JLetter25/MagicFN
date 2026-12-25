@@ -177,6 +177,15 @@ namespace Commander.Core.Cards
         /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
         internal CastingOption Madness { get; set; }
 
+        /// <summary>For bestow, prototype and cleave: what else the card can be cast as. Null for cards without them.</summary>
+        internal AlternateFace Alternate { get; set; }
+
+        /// <summary>For morph, megamorph and disguise. Null for cards without them.</summary>
+        internal TurnUpRule TurnUp { get; set; }
+
+        /// <summary>For "As this creature is turned face up, put five +1/+1 counters on it."</summary>
+        internal int CountersWhenTurnedUp { get; set; }
+
         /// <summary>For disturb and "more than meets the eye": how the back of the card is cast. Without it only the front can be.</summary>
         internal CastingOption BackOption { get; set; }
 
@@ -240,7 +249,9 @@ namespace Commander.Core.Cards
                 MayBeginInPlay = MayBeginInPlay,
                 IsReconfigurable = IsReconfigurable,
                 Madness = Madness,
-                BackOption = BackOption
+                BackOption = BackOption,
+                TurnUp = TurnUp,
+                CountersWhenTurnedUp = CountersWhenTurnedUp
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

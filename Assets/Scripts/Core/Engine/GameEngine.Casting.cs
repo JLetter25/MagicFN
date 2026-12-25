@@ -211,7 +211,7 @@ namespace Commander.Core.Engine
                 PayCosts(announcement);
                 foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
                 // Nobody else may learn which card was foretold.
-                if (!ability.IsUnlock) WriteLog(card.IsHidden ? $"{player.Name} exiles a card from their hand face down." : $"{player.Name} exiles {card.Name} from their hand to cast it later.");
+                if (!ability.IsByRules) WriteLog(card.IsHidden ? $"{player.Name} exiles a card from their hand face down." : $"{player.Name} exiles {card.Name} from their hand to cast it later.");
                 yield break;
             }
             var item = PutOnStack(announcement, StackItemKind.Ability);

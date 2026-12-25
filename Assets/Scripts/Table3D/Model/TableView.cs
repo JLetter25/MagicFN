@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -70,11 +71,15 @@ namespace Commander.Table3D
         internal static TableCard FaceUp(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int viewerId, int count = 0)
         {
             var card = cards[0];
+            // The copy of a face-down creature is a 2/2 without a name as well, and must not show what it was made from either.
+            if (card.Face.Name == FaceDownName && !(card.IsFaceDown && card.IsKnownTo(viewerId))) return FaceDownCreature(state, seatId, card, viewerId);
+            // Whoever controls it may look at it, but it is still a 2/2 without abilities.
+            var isTurned = card.IsFaceDown;
             return new TableCard(seatId, card.Zone, Math.Max(count, cards.Count), cards.Select(c => c.InstanceId).ToList())
             {
-                Name = card.Name,
+                Name = isTurned ? $"{card.GetFace(0).Name} (face down)" : card.Name,
                 TypeLine = card.Face.TypeLine,
-                Text = card.Face.OracleText,
+                Text = isTurned ? $"A 2/2 creature for the others. Under it: {card.GetFace(0).OracleText}" : card.Face.OracleText,
                 ManaCost = card.Face.ManaCost?.Text ?? "",
                 Stats = CardNotes.GetStats(card),
                 Notes = CardNotes.Get(state, card, viewerId),
@@ -87,6 +92,23 @@ namespace Commander.Table3D
                 ImageIndex = card.CurrentFaceIndex < card.Definition.ImageCount ? card.CurrentFaceIndex : 0
             };
         }
+
+        private const string FaceDownName = Commander.Core.Cards.FaceDown.Name;
+
+        /// <summary>A face-down permanent or spell of somebody else. Only what everybody sees may be in here.</summary>
+        private static TableCard FaceDownCreature(GameState state, int seatId, CardInstance card, int viewerId) => new TableCard(seatId, card.Zone, 1, new[] { card.InstanceId })
+        {
+            Name = FaceDownName,
+            TypeLine = card.Face.TypeLine,
+            Text = card.Face.OracleText,
+            Stats = CardNotes.GetStats(card),
+            Notes = CardNotes.Get(state, card, viewerId),
+            Reasons = CardReasons.Get(state, card, viewerId),
+            StatsTrend = CardReasons.GetStatsTrend(card),
+            Colors = GetColors(card),
+            IsTapped = card.IsTapped,
+            Definition = Commander.Core.Cards.FaceDown.GetPublicDefinition(card.Face.OracleText.Length > 0)
+        };
 
         private static IReadOnlyCollection<ManaType> GetColors(CardInstance card) => !card.Effective.HasType("Land") ? card.Effective.Colors
             : card.Effective.ManaOptions.SelectMany(o => o.Produces).Where(m => m != ManaType.C).Distinct().ToList();
@@ -188,6 +210,8 @@ namespace Commander.Table3D
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
             details.AddRange(player.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{char.ToUpperInvariant(c.Key[0])}{c.Key.Substring(1)} {c.Value}"));
             if (state.MonarchId == player.PlayerId) details.Add("Monarch");
+            if (state.InitiativeId == player.PlayerId) details.Add("Initiative");
+            if (Dungeons.FindRoom(player) is DungeonRoom room) details.Add($"In {room.Name}, {Dungeons.Find(player).Name}");
             if (player.HasCitysBlessing) details.Add("City's blessing");
             if (player.HasEnduringStory) details.Add("Enduring story");
             details.AddRange(state.Battlefield.Where(c => c.AttachedToPlayerId == player.PlayerId).Select(c => $"Enchanted by {c.Name}"));

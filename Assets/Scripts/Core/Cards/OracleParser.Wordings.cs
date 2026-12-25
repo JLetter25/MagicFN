@@ -508,6 +508,8 @@ namespace Commander.Core.Cards
                 var both = p._scope.Mention(new CardSet("all of them", c => first.Find(c).Concat(second.Find(c)).Distinct()));
                 return m.Groups["how"].Value.Equals("exile", StringComparison.OrdinalIgnoreCase) ? new ExilePermanent(both) : (Effect)(p._scope.Destroyed = new DestroyPermanent(both));
             }),
+            new Rule("(?<cards>.+?) can't attack until your next turn", (p, m) => p.On(m, c =>
+                new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.CannotAttack } }) { Duration = Duration.UntilYourNextTurn }, allowGroups: true)),
             new Rule("(?<cards>.+?) can't attack or block (?:this turn|until your next turn)", (p, m) => p.On(m, c =>
                 new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.CannotAttack, Keyword.CannotBlock } }) { Duration = m.Value.EndsWith("next turn", StringComparison.OrdinalIgnoreCase) ? Duration.UntilYourNextTurn : Duration.EndOfTurn }, allowGroups: true)),
             new Rule("(?<cards>.+?) gains? protection from colorless or from the color of your choice until end of turn", (p, m) => p.On(m, c => new Script(x => ProtectFrom(x, c)))),
@@ -574,6 +576,8 @@ namespace Commander.Core.Cards
                 var first = p._scope.Targets.Count;
                 return p.On(m, c => p.Divide(number, first));
             }),
+            new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?<what>the number of .+)", (p, m) =>
+                p.On(m, c => p.WithExpression(m, n => new AddCounters(c, m.Groups["type"].Value, n)), allowGroups: true)),
             new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?:that creature's|its) (?<stat>power|toughness)", (p, m) => p.On(m, c => new Act(x =>
             {
                 foreach (var (card, count) in c.Find(x).Select(o => (o, m.Groups["stat"].Value == "power" ? o.Power : o.Toughness)).ToList()) if (count > 0) x.Game.AddCounters(card.InstanceId, m.Groups["type"].Value, count);
@@ -817,7 +821,7 @@ namespace Commander.Core.Cards
         private Condition ParseMoreCondition(string text)
         {
             if (ParsePopularCondition(text) is Condition popular) return popular;
-            if (ParseMechanicCondition(text) is Condition mechanic) return mechanic;
+            if ((ParseMechanicCondition(text) ?? ParseDungeonCondition(text) ?? ParseVoteCondition(text)) is Condition mechanic) return mechanic;
             var match = Regex.Match(text, "^~ is attached to a creature$", Options);
             if (match.Success) return new Condition(text, c => CardSet.Attached.Find(c).Any(o => o.IsCreature));
             match = Regex.Match(text, "^you have exactly (?<n>[a-z]+) cards? in your hand$", Options);
@@ -863,7 +867,7 @@ namespace Commander.Core.Cards
         {
             if (ParsePopularEvent(text) is List<TriggerCondition> popular) return popular;
             if (ParseThirdEvent(text) is List<TriggerCondition> third) return third;
-            if (ParseMechanicEvent(text) is List<TriggerCondition> mechanic) return mechanic;
+            if ((ParseMechanicEvent(text) ?? ParseDungeonEvent(text)) is List<TriggerCondition> mechanic) return mechanic;
             var match = Regex.Match(text, "^you cycle ~$", Options);
             if (match.Success)
             {
@@ -1184,7 +1188,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFamilyLine(line)) return true;
+            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

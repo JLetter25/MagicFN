@@ -25,6 +25,11 @@ Changes are first listed under Unreleased. To make a version:
 - **New mechanics:** Rooms, preparation cards, day and night, Mounts and saddle, monstrosity, exploit, devour, ravenous, madness,
   dredge, multikicker, squad, replicate, casualty, entwine, demonstrate, emerge, disturb, aftermath, mayhem, harmonize, sunburst,
   read ahead, bargain, sneak, radiation, Curses, flipping coins and rolling dice.
+- **Face-down cards:** morph, megamorph, disguise, manifest, manifest dread and cloak. Only their controller sees which card it is, and
+  turning it face up is a button on the card. That makes 41 more cards Full.
+- **Dungeons and the initiative:** you choose a dungeon and your path through its rooms, and Undercity comes with the initiative.
+- **Votes,** also with more votes than one, and **bestow, prototype, cleave and backup.** Sentences with "your choice of" ask you while they
+  happen. With all this, 7,426 of the 10,500 most played cards are Full.
 - Costs that depend on the target, on the mana spent or on exiled cards work, and so do exchanges of control and cards that
   you may play from another player's library. The words on these cards are explained when you point at them.
 - Prossh makes Kobolds for all the mana spent on it, and cards that ask what happens "if you don't" take the right card.

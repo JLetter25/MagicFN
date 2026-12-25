@@ -241,6 +241,9 @@ namespace Commander.Core.State
         /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>
         public int? MonarchId { get; internal set; }
 
+        /// <summary>The player who has the initiative, or null as long as nobody has taken it.</summary>
+        public int? InitiativeId { get; internal set; }
+
         internal IEnumerable<CardInstance> Emblems => LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c.IsEmblem);
 
         /// <summary>The changes to the rules of one kind that apply now.</summary>

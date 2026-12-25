@@ -148,7 +148,7 @@ namespace Commander.Table3D
         {
             var asking = FindAsking(state, choice);
             if (asking != null) return asking.Name;
-            if (!(choice.CardId is int id) || !state.TryGetCard(id, out var card) || card.IsHidden) return null;
+            if (!(choice.CardId is int id) || !state.TryGetCard(id, out var card) || card.IsHidden || card.IsFaceDown) return null;
             return card.Zone == ZoneType.Hand || card.Zone == ZoneType.Library ? null : card.Name;
         }
     }

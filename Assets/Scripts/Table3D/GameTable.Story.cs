@@ -151,9 +151,11 @@ namespace Commander.Table3D
 
         private void HideCutLines(float top)
         {
+            var last = _storyList.contentContainer.childCount - 1;
             foreach (var line in _storyList.contentContainer.Children())
             {
-                var isCut = line.layout.yMin < top - 1 && line.layout.yMax > top + 1;
+                // The newest one always stays, because there can be room for less than one line while a question is open.
+                var isCut = _storyList.contentContainer.IndexOf(line) != last && line.layout.yMin < top - 1 && line.layout.yMax > top + 1;
                 line.style.visibility = isCut ? Visibility.Hidden : Visibility.Visible;
             }
         }

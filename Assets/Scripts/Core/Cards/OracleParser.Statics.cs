@@ -673,6 +673,17 @@ namespace Commander.Core.Cards
                 return most;
             }
 
+            match = Regex.Match(text, @"^(?<who>[^""]+?) (?:has|have) ""(?<one>[^""]+)"" and ""(?<two>[^""]+)""$", Options);
+            if (match.Success)
+            {
+                var (one, two) = (ParseQuoted(match.Groups["one"].Value), ParseQuoted(match.Groups["two"].Value));
+                if (one == null || two == null) return null;
+                change.Abilities = new CardBehavior();
+                change.Abilities.Include(one);
+                change.Abilities.Include(two);
+                return SetSubject(match.Groups["who"].Value) ? ability : null;
+            }
+
             match = Regex.Match(text, @"^(?<who>.+?) (?:has|have) ""(?<quoted>.+)""$", Options);
             if (match.Success)
             {

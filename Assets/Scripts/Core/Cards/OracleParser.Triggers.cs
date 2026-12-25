@@ -249,7 +249,11 @@ namespace Commander.Core.Cards
 
         private TriggerCondition ParsePlayerEvent(string text)
         {
-            if (Regex.IsMatch(text, "^you cast ~$", Options)) return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Source);
+            if (Regex.IsMatch(text, "^you cast ~$", Options))
+            {
+                _scope.Mention(CardSet.TriggerCard);
+                return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Source);
+            }
             if (Regex.IsMatch(text, "^you attack$", Options)) return new TriggerCondition(TriggerType.Attacks) { Player = Side.You };
             if (Regex.IsMatch(text, "^you create a token$", Options)) return new TriggerCondition(TriggerType.TokenCreated) { Player = Side.You };
 

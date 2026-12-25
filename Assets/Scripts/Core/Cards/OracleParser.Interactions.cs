@@ -105,7 +105,7 @@ namespace Commander.Core.Cards
             new Rule("(?<rest>.+?) for as long as (?<while>you control ~|~ remains on the battlefield|(?:you control ~ and (?:~|it) remains|~ remains) tapped)", (p, m) =>
             {
                 var rest = m.Groups["rest"].Value;
-                var effect = p.Try(() => p.ParseSentence(rest + ".")) ?? p.ParseSentence(rest + " until end of turn.");
+                var effect = p.Try(() => p.ParseSentence(rest + ".")) ?? p.Try(() => p.ParseSentence(rest + " until end of turn.")) ?? p.ParseSentence(rest + " this turn.");
                 var time = m.Groups["while"].Value;
                 return effect == null ? null : new ForAsLongAs(effect, (card, controllerId) =>
                     (card.IsTapped || !time.EndsWith("tapped", StringComparison.Ordinal)) && (card.ControllerId == controllerId || !time.StartsWith("you", StringComparison.OrdinalIgnoreCase)));

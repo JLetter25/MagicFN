@@ -94,7 +94,7 @@ namespace Commander.Core.State
         /// <summary>For "for the rest of the game".</summary>
         internal bool HasNoMaximumHandSizeForever { get; set; }
         /// <summary>Paying life means losing it, so it does not work when the life total can't change.</summary>
-        internal bool CanPayLife(int amount) => amount <= 0 || (Life >= amount && !Game.FindRules(Cards.RuleType.LifeCannotChange, this).Any());
+        internal bool CanPayLife(int amount) => amount <= 0 || (Life >= amount && !Game.FindRules(Cards.RuleType.LifeCannotChange, this).Any() && !Game.FindRules(Cards.RuleType.CannotLoseLife, this).Any());
         public ManaPool ManaPool { get; } = new ManaPool();
         public bool AttemptedDrawFromEmptyLibrary { get; internal set; }
         public bool HasLost { get; internal set; }

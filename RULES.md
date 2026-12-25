@@ -66,6 +66,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 107.1b | A negative amount counts as zero | Tested | `RulesInteractionTests.LifeOfANegativeAmountIsNotGained`, `RulesCombatTests.PowerOfZeroOrLessDealsNoDamage` |
 | 107.3 | X | Tested | `CostTests.XIsChosenUpToWhatThePoolCanPay`, `CostTests.XAndTheTargetCanComeAlongWithTheAction`, `StapleGapTests.OsgirIsNotOfferedWithoutEnoughManaForAnyArtifact` |
 | 107.4 | Hybrid, Phyrexian and snow mana | Tested | `CostTests.PhyrexianManaCostsAColorOrTwoLife`, `CostTests.PhyrexianManaNeedsEnoughLife`, `CostTests.SnowManaComesFromSnowPermanents` |
+| 107.6 | The untap symbol | Tested | `TailFamilyTests.TheUntapSymbolNeedsATappedPermanent` |
 | 107.14 | Energy | Tested | `RulesMechanicTests.EnergyIsKeptAndPaid` |
 | 111 | Tokens | Tested | `PermanentTests.TokensHaveAllCharacteristics`, `PermanentTests.AnExiledTokenDoesNotComeBack`, `RulesInteractionTests.ATokenThatLeavesIsNoticedAndThenCeasesToExist` |
 | 114 | Emblems | Tested | `RealEffectTests.AnEmblemKeepsWorking` |
@@ -75,6 +76,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 117 | Priority | Tested | `TurnAndPriorityTests.PriorityGoesAroundFromTheActivePlayerAndThenTheStepEnds`, `TurnAndPriorityTests.ActingMeansThatEveryoneHasToPassAgain`, `TurnAndPriorityTests.OnlyTheHolderOfPriorityCanAct`, `RulesSpellTests.TheActivePlayerGetsPriorityAfterEachResolution` |
 | 118 | Costs | Tested | `RulesSpellTests.CostsArePaidBeforeAnyoneCanRespond`, `RulesInteractionTests.OnePermanentCannotPayTwoCosts`, `CostTests.ReductionsOnlyLowerTheGenericPart` |
 | 119.4 | Paying life | Tested | `RulesSpellTests.LifeCanBePaidDownToZeroAndThenYouLose`, `RulesSpellTests.YouCannotPayMoreLifeThanYouHave` |
+| 119.5 | A life total becomes a number | Tested | `TailFamilyTests.ALifeTotalBecomesANumber` |
 | 119.7, 119.8 | "Can't gain life", "can't lose life" | Tested | `RealEffectTests.NobodyGainsLifeWhenTheyCannot`, `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn` |
 | 119.9 | Each source that gives life triggers by itself | Tested | `RulesCombatTests.SeveralSourcesWithLifelinkGainLifeSeparately` |
 | 120.3 | What damage does to players, creatures, planeswalkers and battles | Tested | `CombatTests.DamageToAPlaneswalkerRemovesLoyalty`, `RulesCombatTests.InfectOnlyMattersForPlayersAndCreatures`, `PermanentTests.ABattleCanBeAttackedAndDefeated` |
@@ -121,7 +123,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | --- | --- | --- | --- |
 | 500 | The order of steps and turns | Tested | `TurnAndPriorityTests.StepsFollowEachOtherAndTheTurnPassesToTheNextPlayer` |
 | 500.7 | Extra turns | Tested | `TriggerTests.ExtraTurnsAreTakenLastInFirstOut`, `RulesInteractionTests.AfterAnExtraTurnTheNormalOrderGoesOn` |
-| 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat` |
+| 500.8 | Extra phases, such as a second combat | Tested | `RealEffectTests.AggravatedAssaultAddsACombat`, `TailFamilyTests.TheAdditionalBeginningPhaseLeadsToTheEndStep` |
 | 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep`, `CardInteractionTests.RubiniaKeepsTheCreatureWhileSheStaysTapped` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
@@ -215,7 +217,9 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.38 | Voting | Tested. Votes for a player are missing | `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost` |
 | 701.39, 701.56 | Bolster and time travel | Tested | `SmallFamilyTests.OnlyTheWeakestCreatureCanBeBolstered`, `SmallFamilyTests.TimeTravelAddsATimeCounter` |
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
+| 701.53 | Incubate | Tested | `TailFamilyTests.AnIncubatorTransformsIntoAnArtifactCreature` |
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
+| 701.63, 701.70 | Endure and recruit | Tested | `TailFamilyTests.EndureIsCountersOrASpirit`, `TailFamilyTests.RecruitGivesASoldierOnlyForANonlandCard` |
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
 | 701.37 | Monstrosity | Tested | `MechanicFamilyTests.ACreatureBecomesMonstrousOnlyOnce`, `MechanicFamilyTests.MonstrosityXCreatesXTokensOfThatSize` |
 | 701.40, 701.58, 701.62 | Manifest, cloak and manifest dread | Tested, cloak only through the same code | `FaceDownTests.AManifestedCreatureCanBeTurnedUpForItsManaCostAndALandCannot`, `FaceDownTests.ManifestDreadPutsOneCardDownAndTheOtherIntoTheGraveyard` |

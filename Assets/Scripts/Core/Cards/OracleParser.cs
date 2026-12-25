@@ -380,7 +380,7 @@ namespace Commander.Core.Cards
             var text = match.Groups["cost"].Value;
             var cost = text == "-X" ? new Cost { IsLoyaltyX = true } : new Cost { Loyalty = int.Parse(text) };
             var modes = ParseModes(match.Groups["text"].Value, out var minimum, out var maximum);
-            if (modes == null || (_scope.UsesX && !cost.IsLoyaltyX)) return false;
+            if (modes == null || (_scope.UsesX && !cost.IsLoyaltyX && _scope.X == null)) return false;
             _behavior.Activated.Add(new ActivatedAbility(line, cost, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum });
             return true;
         }
@@ -418,8 +418,9 @@ namespace Commander.Core.Cards
                 if (condition == null) return false;
             }
 
+            var cannotBeZero = Take(NoZero, out _);
             var cost = ParseCost(costText);
-            if (cost == null) return false;
+            if (cost == null || (cannotBeZero && !cost.HasX)) return false;
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
             if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
@@ -445,6 +446,7 @@ namespace Commander.Core.Cards
                 OnlyChosenColor = isOneColor,
                 Condition = condition,
                 CostsLess = less,
+                MinimumX = cannotBeZero ? 1 : 0,
                 Zone = FindZoneOfEffect(text) ?? FindZone(cost, costText)
             };
             _behavior.Activated.Add(ability);

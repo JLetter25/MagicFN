@@ -26,7 +26,7 @@ namespace Commander.Core.Cards
             line = Regex.Replace(line, @"\b(?:his|her) owner's\b", "its owner's", Options);
             line = Regex.Replace(line, @"\b(on|from|of|to|with|sacrifice|exile|return|transform|untap|tap|flip) (?:him|her)\b", "$1 it", Options);
             line = JoinFaceDown(JoinCopySentences(line));
-            return line.Replace(" entering the battlefield causes ", " entering causes ");
+            return RewordTail(line.Replace(" entering the battlefield causes ", " entering causes "));
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -247,7 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
-            if ((ParseSmallClause(text) ?? ParseStapleClause(text)) is Effect small) return small;
+            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text)) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
@@ -307,22 +307,11 @@ namespace Commander.Core.Cards
                     _scope.Targets.Add(spec);
                 }
                 var who = new PlayerSet("the target players", c => Enumerable.Range(start, count).SelectMany(i => PlayerSet.Target(i).Find(c)).Distinct());
-                return ParseForPlayers(who, several.Groups["rest"].Value);
+                return HasOwnNumber(several.Groups["rest"].Value) ? ParseWithOwnNumber(who, several.Groups["rest"].Value) : ParseForPlayers(who, several.Groups["rest"].Value);
             }
             // "Each opponent mills cards equal to the number of cards in their hand": every one of them has a number of their own.
             var own = Regex.Match(text, @"^(?<who>each opponent|each player|each other player) (?<rest>(?:loses?|gains?|draws?|mills?|discards?|creates?|sacrifices?) .+)$", Options);
-            if (own.Success && Regex.IsMatch(own.Groups["rest"].Value, @"\b(?:they (?:control|lost)|in their (?:hand|graveyard)|that player)\b", Options) && Regex.IsMatch(text, "equal to|for each|where X", Options))
-            {
-                var who = ParsePlayers(own.Groups["who"].Value);
-                _scope.ThatPlayer = _scope.Subject = PlayerSet.Deciding;
-                var each = Regex.Match(own.Groups["rest"].Value, "^(?<do>.+?) for each (?<what>.+)$", Options);
-                if (each.Success && (_scope.Factor = ParseCount(each.Groups["what"].Value)) == null) return null;
-                var does = each.Success ? each.Groups["do"].Value : own.Groups["rest"].Value;
-                var effect = ParsePredicate(PlayerSet.Deciding, ToBaseVerb(does) ?? does);
-                var isUsed = _scope.UsesFactor;
-                (_scope.Factor, _scope.UsesFactor) = (null, false);
-                return effect == null || (each.Success && !isUsed) ? null : new ForEachPlayer(who, effect);
-            }
+            if (own.Success && HasOwnNumber(own.Groups["rest"].Value)) return ParseWithOwnNumber(ParsePlayers(own.Groups["who"].Value), own.Groups["rest"].Value);
 
             // "Sacrifice it unless it escaped"
             var ifNot = Regex.Match(text, @"^(?<rest>.+?) unless (?<if>it escaped|it's your turn|it's a [^,]+|there are .+)$", Options);
@@ -372,7 +361,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("lose life equal to the (?:amount of )?life (?:they|that player|you)(?:'ve)? lost this turn", (p, m) =>
                 p.Remembering(new ForEachOwnAmount(p._who, (o, c) => c.State.History.Where(e => e.Type == TriggerType.LoseLife && e.PlayerId == o.PlayerId).Sum(e => e.Amount), (o, n) => new LoseLife(o, n)))),
-            new Rule("exile the top (?<n>#) cards of (?:your|their) library(?<hidden> face down)?", (p, m) => p.IsYou ? null : p.With(m, n => new ExileTop(p._who, n) { IsHidden = m.Groups["hidden"].Success })),
+            new Rule("exile the top (?:(?<n>#) cards|(?<one>card)) of (?:your|their) library(?<hidden> face down)?", (p, m) => p.IsYou ? null : m.Groups["one"].Success ? p.Remembering(new ExileTop(p._who, 1) { IsHidden = m.Groups["hidden"].Success }) : p.With(m, n => new ExileTop(p._who, n) { IsHidden = m.Groups["hidden"].Success })),
             new Rule("(?:exile|put) all (?:the )?cards from (?:your|their) graveyard on the bottom of (?:your|their) library in a random order", (p, m) =>
             {
                 var who = p._who;
@@ -685,6 +674,7 @@ namespace Commander.Core.Cards
             {
                 var most = match.Groups["most"].Value;
                 noun.HasOpenLimit = true;
+                noun.IsLimitKnownEarly = Regex.IsMatch(most, "^(?:~'s |the number of |your )", Options) && !most.Contains("this way") && !most.Contains("its controller");
                 if (Regex.IsMatch(most, "^the number of cards in its controller's graveyard$", Options))
                 {
                     conditions.Add((card, c) => card.ManaValue <= c.State.GetPlayer(card.ControllerId).Graveyard.Count);
@@ -778,7 +768,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text)) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text) ?? ParseTailExpression(text)) is Amount popular) return popular;
             if (Regex.IsMatch(text, "^(?:the amount of )?excess damage dealt (?:to (?:that creature|it) )?this way$", Options)) return Excess;
             if (_scope.HasRolled && Regex.IsMatch(text, "^the (?:total |)result(?:s)?$", Options)) return new Amount(text, c => c.DieResult);
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
@@ -796,7 +786,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -1104,7 +1094,7 @@ namespace Commander.Core.Cards
             {
                 var cost = ManaCost.Parse(m.Groups["cost"].Value);
                 // "Angel spells and Human spells you cast"
-                var nouns = Regex.Split(m.Groups["what"].Value, " and (?=[A-Za-z ]+ spells$)", Options).Select(p.ParseNoun).ToList();
+                var nouns = p.ParseSpellNouns(m.Groups["what"].Value, "");
                 var times = p.ParseCount(m.Groups["each"].Value);
                 if (nouns.Any(n => n == null || !n.IsSpell) || times == null || !cost.IsSupported || cost.XCount > 0 || m.Groups["what"].Value == "~") return null;
                 var spells = nouns.Count == 1 ? nouns[0].Filter : new CardFilter(m.Groups["what"].Value) { Where = (card, c) => nouns.Any(n => n.Filter.Matches(card, c)) };
@@ -1189,7 +1179,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line)) return true;
+            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line) || TryTailLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

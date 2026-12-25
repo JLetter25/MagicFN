@@ -51,7 +51,7 @@ namespace Commander.Core.Cards
             @"with (?<counter>(?:an? |one or more |(?<nocounter>no ))?(?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters?) on (?:it|them)|with (?<keyword>(?!(?:power|toughness|mana value) )[a-z ]+)|without (?<without>[a-z ]+)|" +
             @"that(?:'s| is| are) (?<colors>(?:white|blue|black|red|green|colorless|multicolored)(?:(?:, or |, | or )(?:white|blue|black|red|green|colorless|multicolored))*)|" +
             @"that (?<did>was dealt damage|were dealt damage|entered(?: the battlefield)?(?: under your control)?|attacked) this turn|named (?<name>~|[A-Z][^ ,]*(?: (?!in |from |you |with |that )[^ ,]+)*)|" +
-            @"(?:in|from) (?<zone>your graveyard|a graveyard|graveyards|all graveyards|each graveyard|your hand|an opponent's graveyard|a single graveyard|your opponents' graveyards))$", Options);
+            @"(?:in|from) (?<zone>(?<theirs>that player's|defending player's|their) graveyard|your graveyard|a graveyard|graveyards|all graveyards|each graveyard|your hand|an opponent's graveyard|a single graveyard|your opponents' graveyards))$", Options);
 
         private static string Capitalize(string word) => word.Substring(0, 1).ToUpperInvariant() + word.Substring(1).ToLowerInvariant();
 
@@ -198,6 +198,12 @@ namespace Commander.Core.Cards
             {
                 var zone = match.Groups["zone"].Value.ToLowerInvariant();
                 noun.HasZone = true;
+                if (match.Groups["theirs"].Success)
+                {
+                    var players = _scope.ThatPlayer;
+                    if (players == null) return false;
+                    conditions.Add((card, context) => players.Find(context).Any(p => p.PlayerId == card.OwnerId));
+                }
                 noun.Zone = zone.Contains("hand") ? ZoneType.Hand : ZoneType.Graveyard;
                 if (zone.Contains("your ") && !zone.Contains("opponents")) filter.Side = Side.You;
                 else if (zone.Contains("opponent")) filter.Side = Side.Opponent;
@@ -361,7 +367,15 @@ namespace Commander.Core.Cards
                 // "Elf or Warrior creature": what only the last one has belongs to all of them.
                 var last = alternatives[alternatives.Count - 1];
                 var others = alternatives.Take(alternatives.Count - 1).ToList();
-                if (others.Any(a => a.Types.Count > 1) || last.Types.Count > 2) return false;
+                if (last.Types.Count > 2) return false;
+                if (others.Any(a => a.Types.Count > 1))
+                {
+                    // "Artifact creature or Vehicle": each kind has all of its own words, as long as the last one is a single word.
+                    if (last.Types.Count != 1 || alternatives.Any(a => a.NoneOf.Count > 0 || a.Types.Count == 0)) return false;
+                    conditions.Add((card, _) => alternatives.Any(a => a.Types.All(card.Effective.HasType)));
+                    (filter.AllOf, filter.Colors, filter.NotColors) = (allOf, colors, notColors);
+                    return true;
+                }
                 if (last.Types.Count == 2) allOf.Add(last.Types[1]);
                 if (alternatives.All(a => a.NoneOf.Count == 0))
                 {
@@ -721,6 +735,7 @@ namespace Commander.Core.Cards
         private Condition ParseCondition(string text)
         {
             text = text.Trim();
+            if (TooFew.IsMatch(text)) return ParseTailCondition(text);
             if (ParseKnownCondition(text) is Condition known) return known;
             return ParseFamilyCondition(text);
         }

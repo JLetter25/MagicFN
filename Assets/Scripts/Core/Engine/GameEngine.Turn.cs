@@ -202,6 +202,10 @@ namespace Commander.Core.Engine
                 case TurnStep.DeclareBlockers when !NeedsFirstStrikeStep():
                     EnterStep(TurnStep.CombatDamage);
                     break;
+                // The end of an additional beginning phase. The turn does not go back to its first main phase.
+                case TurnStep.Draw when State.StepAfterExtraPhases != null:
+                    EnterNextPhase(TurnStep.PrecombatMain);
+                    break;
                 case TurnStep.EndOfCombat:
                     State.Combat = null;
                     EnterNextPhase(TurnStep.PostcombatMain);

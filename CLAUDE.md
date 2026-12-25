@@ -158,11 +158,11 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,907 | 71 | 22 |
-| First 3,500 | 2,531 | 3,037 | 336 | 127 |
-| First 10,500 | not measured | 7,645 | 1,927 | 928 |
+| First 2,000 | 1,678 | 1,914 | 65 | 21 |
+| First 3,500 | 2,531 | 3,116 | 277 | 107 |
+| First 10,500 | not measured | 7,791 | 1,812 | 897 |
 
-What each of the last 860 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+What each of the last 1,000 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That found about a dozen errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
 cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are mutate and soulbond.
 
@@ -175,7 +175,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 46 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 47 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -191,8 +191,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   changed cards, the layout for 1080p to 4K, sorted settings, and many cards and rules. `Protocol.Version` is 5. Trials of the finished Mac
   app played whole games against bots and online on one Mac. Full screen on and off could not be tried on the locked Mac.
 - Not in a version yet, listed under Unreleased in `CHANGELOG.md`: pull requests 41 (812 cards, dungeons, votes, face-down cards), 43 (blocking
-  several attackers), 44 (sentences about "this way", eminence and card names), 45 (more events, paradigm) and
-  46 (the last of the 1,050 most played cards). `Protocol.Version` is 6.
+  several attackers), 44 (sentences about "this way", eminence and card names), 45 (more events, paradigm),
+  46 (the last of the 1,050 most played cards) and 47 (sentences that stopped many of the first 3,500). `Protocol.Version` is 6.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
@@ -237,7 +237,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 1,500 cards and `RealTwoFacedCards.cs` that of 68 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 1,650 cards and `RealTwoFacedCards.cs` that of 72 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

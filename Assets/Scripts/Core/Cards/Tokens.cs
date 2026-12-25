@@ -64,6 +64,21 @@ namespace Commander.Core.Cards
             return Create(name, "Token Enchantment — Aura Role", "Enchant creature\n" + text);
         }
 
+        /// <summary>Rule 111.10i: an artifact on one side, and a 0/0 creature on the other.</summary>
+        internal static CardDefinition Incubator => new CardDefinition
+        {
+            Id = "token:Incubator",
+            OracleId = "token:Incubator",
+            Name = "Incubator // Phyrexian Token",
+            Layout = "transform",
+            TypeLine = "Token Artifact — Incubator // Token Artifact Creature — Phyrexian",
+            CardFaces = new[]
+            {
+                new CardFace { Name = "Incubator", TypeLine = "Token Artifact — Incubator", OracleText = "{2}: Transform this artifact." },
+                new CardFace { Name = "Phyrexian Token", TypeLine = "Token Artifact Creature — Phyrexian", Power = "0", Toughness = "0" }
+            }
+        };
+
         /// <summary>A token that is no creature.</summary>
         internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);
 

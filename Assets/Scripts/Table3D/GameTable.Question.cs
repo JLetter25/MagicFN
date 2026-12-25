@@ -88,7 +88,7 @@ namespace Commander.Table3D
             IsAsking = question != null && question.Look != QuestionLook.OnTable && !IsQuestionHidden;
             var pile = IsAsking ? null : FindOpenPile();
             var isShown = IsAsking || pile != null;
-            _questionPlace.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!isShown) _questionPlace.style.display = DisplayStyle.None;
             // Around a question the table can still be used, for example to read a card.
             _questionPlace.pickingMode = pile != null ? PickingMode.Position : PickingMode.Ignore;
             if (!isShown)
@@ -96,6 +96,9 @@ namespace Commander.Table3D
                 IsNewContent(null, hasPictures: false);
                 return;
             }
+            // A card of the hand that was clicked just before would stay raised over the box.
+            if (_pointedLabel != null && _questionPlace.style.display != DisplayStyle.Flex) PointAt(null, null);
+            _questionPlace.style.display = DisplayStyle.Flex;
             PutOnTop(_questionPlace);
             if (pile != null) ShowPile(pile);
             else ShowQuestion(question);

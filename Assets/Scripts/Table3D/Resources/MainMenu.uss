@@ -46,7 +46,9 @@
 
 .menu-decks {
     flex-shrink: 0;
-    width: 380px;
+    width: 24%;
+    min-width: 380px;
+    max-width: 500px;
     margin-right: 14px;
 }
 

@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
+  When an opponent has too many for one row, they lie in two, so that every power and toughness can be read.
+  Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,
+  with commander damage first.
+- **Sharper on large screens:** at 1440p, 4K and on wide screens there is more room for cards, and text grows with the screen
+  without taking all of it. The large card at the side gets larger too.
+- **The settings are sorted** into Match Rules, Your Game, Sound and Display. The interface can be smaller or larger.
+- The list of resolutions opened over the other settings and out of its window. It is now a row of buttons, and Automatic is new.
+- Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 - **Questions are in the middle of the table,** with their answers as buttons. For surveil, scry and explore the card in question
   is shown there too. Before, it was only a line in the side panel, and nobody could see the card.
 - **Artifacts, enchantments and lands that are creatures** because another card says so work now, such as with Bello, Opalescence,

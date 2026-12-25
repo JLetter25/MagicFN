@@ -82,9 +82,10 @@ namespace Commander.Table3D
 
         private void ApplyDisplay()
         {
-            var isSet = _local.Width > 0;
-            Screen.SetResolution(isSet ? _local.Width : Screen.width, isSet ? _local.Height : Screen.height,
-                _local.IsFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+            // Of the monitor that the game is on, which need not be the main one.
+            var monitor = Screen.mainWindowDisplayInfo;
+            var (width, height) = _local.FindSize(monitor.width, monitor.height);
+            Screen.SetResolution(width, height, _local.IsFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
         }
 
         private TablePace CreatePace() => _pace = new TablePace

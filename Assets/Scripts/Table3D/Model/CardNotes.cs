@@ -25,8 +25,8 @@ namespace Commander.Table3D
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
             if (attack != null) notes.Add($"attacks {NameOf(state, attack.Target, viewerId)}");
-            var blocked = state.Combat?.Attackers.FirstOrDefault(a => a.BlockerIds.Contains(card.InstanceId));
-            if (blocked != null) notes.Add($"blocks {state.GetCard(blocked.CardId).Name}");
+            var blocked = state.Combat?.FindBlockedBy(card.InstanceId).Select(a => state.GetCard(a.CardId).Name).ToList();
+            if (blocked?.Count > 0) notes.Add($"blocks {string.Join(" and ", blocked)}");
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
             AddCounters(notes, card);

@@ -20,6 +20,10 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Some creatures can block several attackers at once**, as with Brave the Sands, High Ground, Palace Guard or Valor Made Real.
+  Click the creature again to give it another attacker, or first the attackers and then the creature. You divide its damage. For
+  online games everybody needs this version.
+
 ## 0.6.0 - 2026-12-25
 
 - **Abilities that need something special were tried too.** More than 200 abilities of the 3,500 most played cards that no test

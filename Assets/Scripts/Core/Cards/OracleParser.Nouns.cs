@@ -508,7 +508,7 @@ namespace Commander.Core.Cards
             if (text == "thirty" || text == "forty" || text == "fifty") return text == "thirty" ? 30 : text == "forty" ? 40 : 50;
             if (int.TryParse(text, out var number)) return number;
             if (text == "a" || text == "an") return 1;
-            return text == "twenty" ? 20 : Array.IndexOf(words, text);
+            return text == "twenty" ? 20 : text == "ninety-nine" ? 99 : Array.IndexOf(words, text);
         }
 
         private Amount ParseNumber(string text)

@@ -65,7 +65,8 @@ namespace Commander.Core.Engine
             Raise(new BlockersDeclared(player.PlayerId, action.Blocks),
                 action.Blocks.Count == 0 ? null : $"{player.Name}: {action.Describe(State)}.");
 
-            foreach (var blocker in action.Blocks.Select(b => State.GetCard(b.BlockerId)))
+            // "Whenever this blocks" happens once, also when it blocks several attackers (509.3a).
+            foreach (var blocker in action.Blocks.Select(b => b.BlockerId).Distinct().Select(State.GetCard))
             {
                 Trigger(new TriggerEvent(TriggerType.Blocks) { Card = blocker, PlayerId = player.PlayerId });
             }
@@ -103,7 +104,8 @@ namespace Commander.Core.Engine
             : !State.Combat.FirstStrikers.Contains(card.InstanceId) || card.HasKeyword(Keyword.DoubleStrike);
 
         /// <summary>
-        /// Lets the attacking player divide the damage of every creature that is blocked by several others.
+        /// Lets the attacking player divide the damage of every creature that is blocked by several others. After that the defending
+        /// players do it for creatures that block several attackers.
         /// </summary>
         /// <returns>False when the player has to decide first.</returns>
         private bool AssignCombatDamage()
@@ -119,6 +121,14 @@ namespace Commander.Core.Engine
                 }
                 State.AssigningCardId = attack.CardId;
                 WaitFor(DecisionType.AssignDamage, State.GetPlayer(attacker.ControllerId));
+                return false;
+            }
+            foreach (var blocker in State.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Where(id => !State.Combat.BlockerAssignments.ContainsKey(id)).Select(State.GetCard))
+            {
+                if (State.Combat.FindBlockedBy(blocker.InstanceId).Count() < 2 || ActionRules.GetCombatDamage(State, blocker) <= 0 || !DealsDamageNow(blocker)) continue;
+                if (_options.AutoAssignDamage) continue; // The usual division counts when there is no other.
+                State.AssigningCardId = blocker.InstanceId;
+                WaitFor(DecisionType.AssignDamage, State.GetPlayer(blocker.ControllerId));
                 return false;
             }
             return true;
@@ -145,8 +155,13 @@ namespace Commander.Core.Engine
                     }
                 }
                 attack.Assignment = null;
-                hits.AddRange(attack.BlockerIds.Select(State.GetCard).Where(DealsDamageNow).Select(b => (b, GameTarget.Card(attacker.InstanceId), ActionRules.GetCombatDamage(State, b))));
             }
+            foreach (var blocker in State.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Select(State.GetCard).Where(DealsDamageNow))
+            {
+                var parts = State.Combat.BlockerAssignments.TryGetValue(blocker.InstanceId, out var chosen) ? chosen : LegalActionGenerator.GetDefaultAssignment(State, blocker.InstanceId);
+                hits.AddRange(parts.Select(p => (blocker, p.Target, p.Amount)));
+            }
+            State.Combat.BlockerAssignments.Clear();
 
             if (State.Step == TurnStep.FirstStrikeDamage)
             {

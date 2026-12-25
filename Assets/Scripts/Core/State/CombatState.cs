@@ -97,6 +97,12 @@ namespace Commander.Core.State
         /// <summary>Attacked players who have not declared blockers yet, in turn order.</summary>
         internal List<int> DefendersToDeclare { get; }
 
+        /// <summary>The attackers that a creature blocks. Usually there is no more than one.</summary>
+        public IEnumerable<AttackingCreature> FindBlockedBy(int cardId) => _attackers.Where(a => a.BlockerIds.Contains(cardId));
+
+        /// <summary>How the damage of blockers that block several attackers was divided in the current step.</summary>
+        internal Dictionary<int, IReadOnlyList<DamageAssignment>> BlockerAssignments { get; } = new Dictionary<int, IReadOnlyList<DamageAssignment>>();
+
         /// <summary>Creatures that had first strike or double strike when the first damage step began.</summary>
         internal HashSet<int> FirstStrikers { get; } = new HashSet<int>();
 

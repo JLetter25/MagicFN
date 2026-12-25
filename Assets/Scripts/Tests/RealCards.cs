@@ -199,6 +199,8 @@ namespace Commander.Tests
             Card("Brash Taunter", "{4}{R}", "Creature — Goblin",
                 "Indestructible\nWhenever this creature is dealt damage, it deals that much damage to target opponent.\n{2}{R}, {T}: This creature fights another " +
                 "target creature.", "1", "1"),
+            Card("Brave the Sands", "{1}{W}", "Enchantment",
+                "Creatures you control have vigilance.\nEach creature you control can block an additional creature each combat."),
             Card("Breach the Multiverse", "{5}{B}{B}", "Sorcery",
                 "Each player mills ten cards. For each player, choose a creature or planeswalker card in that player's graveyard. Put those cards onto the " +
                 "battlefield under your control. Then each creature you control becomes a Phyrexian in addition to its other types."),
@@ -494,6 +496,8 @@ namespace Commander.Tests
                 "battlefield under its owner's control. It's an enchantment. (It's not a creature.)", "3", "3"),
             Card("Ensoul Artifact", "{1}{U}", "Enchantment — Aura",
                 "Enchant artifact\nEnchanted artifact is a creature with base power and toughness 5/5 in addition to its other types."),
+            Card("Entangler", "{2}{W}{W}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature can block any number of creatures."),
             Card("Eon Hub", "{5}", "Artifact",
                 "Players skip their upkeep steps."),
             Card("Ephemerate", "{W}", "Instant",
@@ -731,6 +735,8 @@ namespace Commander.Tests
                 "they didn't have defender.\n{2}{W}{U}: Untap target creature."),
             Card("High Fae Trickster", "{3}{U}", "Creature — Faerie Wizard",
                 "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nYou may cast spells as though they had flash.", "4", "2"),
+            Card("High Ground", "{W}", "Enchantment",
+                "Each creature you control can block an additional creature each combat."),
             Card("High Tide", "{U}", "Instant",
                 "Until end of turn, whenever a player taps an Island for mana, that player adds an additional {U}."),
             Card("Hissing Miasma", "{1}{B}{B}", "Enchantment",
@@ -1146,6 +1152,8 @@ namespace Commander.Tests
             Card("Padeem, Consul of Innovation", "{3}{U}", "Legendary Creature — Vedalken Artificer",
                 "Artifacts you control have hexproof. (They can't be the targets of spells or abilities your opponents control.)\nAt the beginning of your upkeep, " +
                 "if you control the artifact with the greatest mana value or tied for the greatest mana value, draw a card.", "1", "4"),
+            Card("Palace Guard", "{2}{W}", "Creature — Human Soldier",
+                "This creature can block any number of creatures.", "1", "4"),
             Card("Palantír of Orthanc", "{3}", "Legendary Artifact",
                 "At the beginning of your end step, put an influence counter on Palantír of Orthanc and scry 2. Then target opponent may have you draw a card. If " +
                 "that player doesn't, you mill X cards, where X is the number of influence counters on Palantír of Orthanc, and that player loses life equal to " +
@@ -1708,6 +1716,8 @@ namespace Commander.Tests
                 "Changeling (This card is every creature type.)\n{1}{U}: Switch this creature's power and toughness until end of turn.", "1", "4"),
             Card("Twinflame Tyrant", "{3}{R}{R}", "Creature — Dragon",
                 "Flying\nIf a source you control would deal damage to an opponent or a permanent an opponent controls, it deals double that damage instead.", "3", "5"),
+            Card("Two-Headed Giant of Foriys", "{4}{R}", "Creature — Giant",
+                "Trample\nThis creature can block an additional creature each combat.", "4", "4"),
             Card("Ugin, the Ineffable", "{6}", "Legendary Planeswalker — Ugin",
                 "Colorless spells you cast cost {2} less to cast.\n+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit " +
                 "creature token. When that token leaves the battlefield, put the exiled card into your hand.\n−3: Destroy target permanent that's one or more " +
@@ -1765,6 +1775,8 @@ namespace Commander.Tests
             Card("Valley Floodcaller", "{2}{U}", "Creature — Otter Wizard",
                 "Flash\nYou may cast noncreature spells as though they had flash.\nWhenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you " +
                 "control get +1/+1 until end of turn. Untap them.", "2", "2"),
+            Card("Valor Made Real", "{W}", "Instant",
+                "Target creature can block any number of creatures this turn."),
             Card("Vanguard Seraph", "{3}{W}", "Creature — Angel Warrior",
                 "Flying\nWhenever you gain life for the first time each turn, surveil 1. (Look at the top card of your library. You may put it into your " +
                 "graveyard.)", "3", "3"),
@@ -1812,10 +1824,14 @@ namespace Commander.Tests
             Card("Walking Ballista", "{X}{X}", "Artifact Creature — Construct",
                 "This creature enters with X +1/+1 counters on it.\n{4}: Put a +1/+1 counter on this creature.\nRemove a +1/+1 counter from this creature: It" +
                 " deals 1 damage to any target.", "0", "0"),
+            Card("Wall of Glare", "{1}{W}", "Creature — Wall",
+                "Defender (This creature can't attack.)\nThis creature can block any number of creatures.", "0", "5"),
             Card("War Room", "", "Land",
                 "{T}: Add {C}.\n{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card."),
             Card("Warstorm Surge", "{5}{R}", "Enchantment",
                 "Whenever a creature you control enters, it deals damage equal to its power to any target."),
+            Card("Watcher in the Web", "{4}{G}", "Creature — Spider",
+                "Reach (This creature can block creatures with flying.)\nThis creature can block an additional seven creatures each combat.", "2", "5"),
             Card("Wavebreak Hippocamp", "{2}{U}", "Enchantment Creature — Horse Fish",
                 "Whenever you cast your first spell during each opponent's turn, draw a card.", "2", "2"),
             Card("Wayward Swordtooth", "{2}{G}", "Creature — Dinosaur",

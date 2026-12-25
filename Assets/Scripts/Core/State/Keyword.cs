@@ -61,6 +61,11 @@ namespace Commander.Core.State
         public const string CannotAttack = "Can't attack";
         public const string UmbraArmor = "Umbra armor";
         public const string MustAttack = "Attacks each combat if able";
+        public const string MustBlock = "Blocks each combat if able";
+
+        /// <summary>At least one creature has to block it.</summary>
+        public const string MustBeBlocked = "Must be blocked if able";
+        public const string MustBeBlockedByAll = "All creatures able to block it do so";
         public const string CannotBeCountered = "Can't be countered";
         public const string AttacksDespiteDefender = "Can attack as though it didn't have defender";
         public const string NeedsThreeBlockers = "Can't be blocked except by three or more creatures";
@@ -74,6 +79,7 @@ namespace Commander.Core.State
 
         /// <summary>For encore, with the number of the player that it has to attack.</summary>
         internal const string MustAttackPlayer = "Attacks player ";
+        public const string MayStayTapped = "You may choose not to untap it during your untap step";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
@@ -93,7 +99,7 @@ namespace Commander.Core.State
 
         private static readonly string[] Restrictions =
         {
-            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap
+            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap, MayStayTapped
         };
 
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>

@@ -24,6 +24,10 @@ Changes are first listed under Unreleased. To make a version:
   miracle can stay hidden. A defeated Siege is cast, so it can be countered, and you may leave it in exile. Any card in exile can gain suspend.
 - Creatures can enter the battlefield blocking (Brimaz), excess damage can go to a creature's controller (Gandalf's Sanction), and flip cards flip.
 - Hone counters make the equipped creature stronger. Cards with them counted as finished, but the counters did nothing.
+- **About 285 more cards work fully, most of them seldom played ones.** Among them are Hive Mind, Aluren, Contamination, Saffi Eriksdotter, Marvo, Lich's Mastery,
+  Phyrexian Processor, Wizard's Spellbook and the Chancellors and other cards that you reveal from your opening hand. Clashes, foraging, learning and the end of a
+  combat phase are new. Of the 10,500 most played cards 9,189 are Full now.
+- Finished cards that did something wrong are fixed: Animal Friend counted itself, and "another target creature" could be the creature that set off the ability.
 - About 25 more cards work, such as Delay, Jhoira of the Ghitu, The Tenth Doctor, Deep Forest Hermit and Gideon's Sacrifice.
 
 ## 0.12.0 - 2026-12-25

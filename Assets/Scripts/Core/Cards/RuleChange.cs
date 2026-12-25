@@ -5,6 +5,16 @@ using Commander.Core.State;
 
 namespace Commander.Core.Cards
 {
+    public enum Rounding { Up, Down }
+
+    /// <summary>What is left of "prevent the next 3 damage" or "the next time ..., prevent that damage".</summary>
+    internal sealed class DamageShield
+    {
+        /// <summary>Null for all the damage of one moment.</summary>
+        public int? Left { get; set; }
+        public bool IsUsed { get; set; }
+    }
+
     public enum RuleType
     {
         /// <summary>Players can't cast matching spells.</summary>
@@ -67,6 +77,12 @@ namespace Commander.Core.Cards
 
         /// <summary>"Combat damage can't be prevented."</summary>
         DamageCannotBePrevented,
+
+        /// <summary>"All damage is dealt as though its source had wither."</summary>
+        DamageHasKeyword,
+
+        /// <summary>"You don't lose the game for having 0 or less life."</summary>
+        SurvivesWithoutLife,
 
         /// <summary>"If an opponent would draw a card ..., instead you draw a card."</summary>
         StealsDraws,
@@ -162,6 +178,24 @@ namespace Commander.Core.Cards
         // For Damage.
         public int Times { get; internal set; } = 1;
         public bool Prevents { get; internal set; }
+
+        /// <summary>For Prevents: "prevent 1 of that damage". Null for all of it.</summary>
+        public int? PreventsOnly { get; internal set; }
+
+        /// <summary>For Prevents: "prevent all but 1 of that damage".</summary>
+        public int LeavesDamage { get; internal set; }
+
+        /// <summary>For Prevents: "prevent half that damage, rounded up".</summary>
+        public Rounding? PreventsHalf { get; internal set; }
+
+        /// <summary>For Prevents: "the next 3 damage" or "the next time". Null for what does not get used up.</summary>
+        internal DamageShield Shield { get; set; }
+
+        /// <summary>For WhenPrevented: once for each source, and not once for all damage that is dealt at the same time.</summary>
+        public bool IsForEachSource { get; internal set; }
+
+        /// <summary>For WhenPrevented: also for damage that can't be prevented (615.12).</summary>
+        public bool ActsOnAllDamage { get; internal set; }
         public bool OnlyCombat { get; internal set; }
 
         /// <summary>For "for each 1 damage prevented this way": gets what would have dealt it, who would have been dealt it, and how much.</summary>
@@ -184,6 +218,21 @@ namespace Commander.Core.Cards
 
         /// <summary>For Damage: which permanents it is dealt to. Null for all.</summary>
         public CardFilter HarmedCards { get; internal set; }
+
+        /// <summary>For Damage: "you and creatures you control", so the player as well as those cards.</summary>
+        public bool IncludesPlayer { get; internal set; }
+
+        /// <summary>For Damage: only this player.</summary>
+        internal int? HarmedPlayerId { get; set; }
+
+        /// <summary>For Damage: only what would be dealt to this player or permanent, as long as it stays there.</summary>
+        internal void ProtectOnly(State.GameState state, GameTarget target)
+        {
+            HarmedPlayerId = target.PlayerId;
+            if (!(target.CardId is int id)) return;
+            var count = state.GetCard(id).ZoneChangeCount;
+            HarmedCards = new CardFilter(state.GetCard(id).Name) { Where = (card, _) => card.InstanceId == id && card.ZoneChangeCount == count };
+        }
 
         // For ExtraMana. The times are for what the permanent itself produces.
         public System.Collections.Generic.IReadOnlyList<ManaType> AddsMana { get; internal set; }

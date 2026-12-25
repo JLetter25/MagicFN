@@ -38,8 +38,8 @@ namespace Commander.Core.Cards
                     case "bushido": return Expand($"Whenever ~ blocks or becomes blocked, it gets +{number}/+{number} until end of turn.");
                     case "fabricate":
                         AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new ModalChoice(PlayerSet.You,
-                            ($"Put {number} +1/+1 counter(s) on it", new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, number)),
-                            ($"Create {number} Servo(s)", new CreateToken(Tokens.Creature("Servo", 1, 1, new string[0], "", new[] { "Artifact" }), number))));
+                            ($"Put {Wording.Count(number, "+1/+1 counter")} on it", new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, number)),
+                            ($"Create {Wording.Count(number, "Servo")}", new CreateToken(Tokens.Creature("Servo", 1, 1, new string[0], "", new[] { "Artifact" }), number))));
                         return true;
                     case "hideaway":
                         AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new Hideaway(number));

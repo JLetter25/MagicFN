@@ -60,11 +60,14 @@ namespace Commander.Core.Engine
             {
                 foreach (var ability in card.Effective.Triggers.Where(t => t.When.Type == TriggerType.StateHolds).ToList())
                 {
-                    if (HasOpenTrigger(card, TriggerType.StateHolds) || !ability.When.Fits(null, new EffectContext(State, card, card.ControllerId))) continue;
+                    if (IsWaiting(card, ability) || !ability.When.Fits(null, new EffectContext(State, card, card.ControllerId))) continue;
                     AddTrigger(ability, card, new TriggerEvent(TriggerType.StateHolds) { Card = card, PlayerId = card.ControllerId });
                 }
             }
         }
+
+        private bool IsWaiting(CardInstance card, TriggeredAbility ability) => State.PendingTriggers.Any(t => t.Source == card && t.Ability == ability) ||
+            State.Stack.Any(i => i.SourceCardId == card.InstanceId && i.Ability == ability);
 
         /// <summary>For "if a creature dying causes a triggered ability ... to trigger".</summary>
         private bool IsCausedBy(ReplacementEffect replacement, TriggerEvent happened, CardInstance source)
@@ -215,7 +218,7 @@ namespace Commander.Core.Engine
             item.LegalTargets = FindLegalTargets(item, card);
             if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {
-                RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.");
+                RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.", hasLostTargets: true);
                 yield break;
             }
             if (item.Ability is TriggeredAbility triggered && !new EffectContext(this, item, item.LegalTargets).Allows(triggered))
@@ -306,9 +309,9 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>For something that is countered or has no legal targets.</summary>
-        private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard)
+        private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard, bool hasLostTargets = false)
         {
-            Raise(new StackItemRemoved(item, isCountered), text);
+            Raise(new StackItemRemoved(item, isCountered, hasLostTargets), text);
             State.MutableStack.Remove(item);
             State.Touch();
             var card = State.GetCard(item.SourceCardId);

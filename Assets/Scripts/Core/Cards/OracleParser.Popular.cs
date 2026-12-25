@@ -427,6 +427,11 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(match.Groups["what"].Value);
                 return filter == null ? null : One(new TriggerCondition(TriggerType.LeavesBattlefield, TriggerSubject.Matching, filter) { IsOncePerMoment = true, Fits = (e, _) => !e.IsDeath });
             }
+            if (Regex.IsMatch(text, "^damage that would be dealt to you is prevented$", Options))
+            {
+                _scope.ThatMuch = Amount.FromTrigger;
+                return One(new TriggerCondition(TriggerType.DamagePrevented) { Player = Side.You });
+            }
             match = Regex.Match(text, @"^an? (?<type>[+-]1/[+-]1|[a-z]+) counter is put on ~$", Options);
             if (match.Success) return One(new TriggerCondition(TriggerType.CounterPlaced, TriggerSubject.Source) { CounterType = match.Groups["type"].Value, IsForEach = true });
             match = Regex.Match(text, "^(?<who>~|equipped creature|enchanted creature) deals combat damage to a creature$", Options);

@@ -190,7 +190,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.6.0 has pull requests 23 to 39: the fixes from Javon's first game with a friend, questions in the middle of the table, reasons for
   changed cards, the layout for 1080p to 4K, sorted settings, and many cards and rules. `Protocol.Version` is 5. Trials of the finished Mac
   app played whole games against bots and online on one Mac. Full screen on and off could not be tried on the locked Mac.
-- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, and `Does.Not.Contain` for anything but text do not work there.
+- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 

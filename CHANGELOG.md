@@ -20,8 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **702 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 7,319 are Full now (6,617 before), and of the first 3,500 it is 2,966 (2,839 before).
+- **809 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 7,426 are Full now (6,617 before), and of the first 3,500 it is 2,974 (2,839 before).
 - **New mechanics:** Rooms, preparation cards, day and night, Mounts and saddle, monstrosity, exploit, devour, ravenous, madness,
   dredge, multikicker, squad, replicate, casualty, entwine, demonstrate, emerge, disturb, aftermath, mayhem, harmonize, sunburst,
   read ahead, bargain, sneak, radiation, Curses, flipping coins and rolling dice.
@@ -29,7 +29,7 @@ Changes are first listed under Unreleased. To make a version:
   turning it face up is a button on the card. That makes 41 more cards Full.
 - **Dungeons and the initiative:** you choose a dungeon and your path through its rooms, and Undercity comes with the initiative.
 - **Votes,** also with more votes than one, and **bestow, prototype, cleave and backup.** Sentences with "your choice of" ask you while they
-  happen. With all this, 7,426 of the 10,500 most played cards are Full.
+  happen.
 - Costs that depend on the target, on the mana spent or on exiled cards work, and so do exchanges of control and cards that
   you may play from another player's library. The words on these cards are explained when you point at them.
 - Prossh makes Kobolds for all the mana spent on it, and cards that ask what happens "if you don't" take the right card.

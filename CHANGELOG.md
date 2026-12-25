@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-25
+
 - **36 more cards work fully**, among them all that were unfinished in two decks that are really played. Of the 10,500 most played cards 8,829 are Full
   now, of the first 3,500 it is 3,384, and of the first 2,000 it is 1,983.
 - **A blocked creature can hit the player** when a card says so (Indomitable Might, Siege Behemoth). The table asks who gets the damage.

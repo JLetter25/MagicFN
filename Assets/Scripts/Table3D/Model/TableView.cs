@@ -176,7 +176,8 @@ namespace Commander.Table3D
             // What can end the game comes first, and numbers before names, because a small label cannot show everything.
             if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
             var damage = player.CommanderDamageReceivedByCardId.Where(d => d.Value > 0).OrderByDescending(d => d.Value).ToList();
-            details.AddRange(damage.Select((d, i) => $"{d.Value}{(i == 0 ? " damage" : "")} from {GetShortName(state, d.Key)}"));
+            if (damage.Count == 1) details.Add($"{damage[0].Value} damage from {GetShortName(state, damage[0].Key)}");
+            else if (damage.Count > 1) details.Add($"Commander damage {string.Join(" / ", damage.Select(d => d.Value))} ({string.Join(" / ", damage.Select(d => GetShortName(state, d.Key)))})");
             details.Add($"Hand {player.Hand.Count}");
             details.Add($"Library {player.Library.Count}");
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)

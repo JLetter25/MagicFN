@@ -330,7 +330,9 @@ namespace Commander.Table3D
             var isAttacking = (pick ?? card.Notes.FirstOrDefault())?.StartsWith(AttackNote, StringComparison.Ordinal) == true;
             var isNarrow = isPlaced && place.VisibleWidth * _pixelsPerUnit < NarrowCard;
             var notes = pick ?? string.Join(", ", isAcross || isAttacking ? card.Notes.Except(MinorNotes) : isNarrow ? ShortenNotes(card.Notes) : card.Notes);
-            ShowTag(label.Notes, isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth)) ? "\u00BB " + notes.Substring(AttackNote.Length) : notes);
+            // On a small card there is only room for whom it attacks. Pointing at it tells the rest.
+            var isShort = isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth));
+            ShowTag(label.Notes, isShort ? "\u00BB " + (pick ?? card.Notes[0]).Substring(AttackNote.Length) : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");

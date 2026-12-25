@@ -59,13 +59,11 @@ namespace Commander.Table3D
         /// <param name="canPlayAgain">False when that is not up to you alone.</param>
         public void Open(TableView view, IReadOnlyDictionary<int, CardDefinition> commanders, Func<int, string> nameOf, bool canPlayAgain)
         {
-            var left = view.Seats.Where(s => !s.HasLost).ToList();
-            var winner = left.Count == 1 ? left[0] : null;
-            var isYours = winner?.PlayerId == TableGame.You;
-            _title.text = winner == null ? "Draw" : isYours ? "Victory" : "Defeat";
-            _title.EnableInClassList("end-title--won", isYours);
-            _title.EnableInClassList("end-title--lost", winner != null && !isYours);
-            _text.text = winner == null ? "Nobody wins this game." : isYours ? $"You win with {winner.Life} life left." : $"{nameOf(winner.PlayerId)} wins with {winner.Life} life left.";
+            var end = new TableEnd(view, nameOf, othersPlayOn: !canPlayAgain);
+            _title.text = end.Title;
+            _title.EnableInClassList("end-title--won", end.IsWon);
+            _title.EnableInClassList("end-title--lost", end.IsLost);
+            _text.text = end.Text;
             _playAgain.style.display = canPlayAgain ? DisplayStyle.Flex : DisplayStyle.None;
             _menu.text = canPlayAgain ? "Main Menu" : "Back to the Lobby";
 
@@ -74,12 +72,12 @@ namespace Commander.Table3D
             foreach (var seat in view.Seats.OrderBy(s => s.HasLost))
             {
                 var player = _players.Add(new VisualElement(), "end-player");
-                player.EnableInClassList("end-player--winner", seat == winner);
+                player.EnableInClassList("end-player--winner", end.IsWinner(seat));
                 var picture = player.Add(new Label(GameSetup.GetInitials(nameOf(seat.PlayerId))), "player-picture");
                 picture.AddToClassList("player-color-" + seat.PlayerId);
                 _art.Show(picture, commanders.TryGetValue(seat.PlayerId, out var commander) ? commander : null);
                 player.Add(new Label(nameOf(seat.PlayerId)), "end-name");
-                player.Add(new Label(seat == winner ? "Winner" : seat.HasLost ? "Out" : "Draw"), "end-result");
+                player.Add(new Label(end.Describe(seat)), "end-result");
             }
             style.display = DisplayStyle.Flex;
             // Added after the first layout, so that it fades in.

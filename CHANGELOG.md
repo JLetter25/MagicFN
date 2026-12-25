@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-25
+
 - **The app updates itself.** It looks for a new version on the project's download page, gets it while you play, and installs it when you quit.
   **Restart Now** in the main menu does it right away. "Update by itself" in the settings turns it off. The version is shown at the bottom of the menu.
 - **107 more cards work fully.** Of the 10,500 most played cards 8,545 are Full now, and of the first 3,500 it is 3,263.

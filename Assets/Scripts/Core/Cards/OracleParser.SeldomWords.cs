@@ -96,8 +96,12 @@ namespace Commander.Core.Cards
             var match = GiverByName.Match(text);
             if (!match.Success) return null;
             var name = match.Groups["name"].Value;
-            return new CardSet(name, c => c.State.Battlefield.Where(o => o.Name == name).Take(1));
+            return new CardSet(name, c => FindGiver(name, c) is CardInstance giver ? new[] { giver } : Array.Empty<CardInstance>());
         }
+
+        /// <summary>The permanent that gave an ability in which its name is written. Of several with that name, it is the one attached to the owner.</summary>
+        private static CardInstance FindGiver(string name, EffectContext context) =>
+            context.State.Battlefield.Where(o => o.Name == name).OrderByDescending(o => o.AttachedToId == context.Source.InstanceId).FirstOrDefault();
 
         private Condition ParseSeldomCondition(string text)
         {

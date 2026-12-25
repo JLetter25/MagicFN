@@ -30,14 +30,26 @@ namespace Commander.Core.Engine
             Context.CanPayWithTarget = CanPayWithTarget;
         }
 
+        /// <summary>True when the cost depends on how many targets there are, as with strive.</summary>
+        internal bool CostsByNumber => Face?.Behavior.Strive != null || _reductionForEachTarget != 0;
+
+        /// <summary>Whether it can still be paid for when no more targets are added than those that are needed.</summary>
+        internal bool CanStopAddingTargets() =>
+            CanPayStrive(Targets.Concat(TargetSpecs.Skip(Targets.Count).TakeWhile(t => t.IsOptional).Select(_ => GameTarget.None)).ToList());
+
         /// <summary>Until the targets are chosen, as many count as are best for the player.</summary>
         private int GetReductionForNumber()
         {
             if (_reductionForEachTarget == 0) return 0;
-            var specs = TargetSpecs;
+            var isLess = _reductionForEachTarget > 0;
+            if (Ability != null && Modes.Count == 0)
+            {
+                var counts = Ability.Modes.Select(m => m.Targets.Count(t => isLess || !t.IsOptional)).DefaultIfEmpty(0).ToList();
+                return _reductionForEachTarget * (!isLess ? counts.Min() : Ability.MaximumModes > 1 ? counts.Sum() : counts.Max());
+            }
             var count = Targets.Count(t => !t.IsNone) + (_candidate == null ? 0 : 1);
-            var open = specs.Skip(Targets.Count + (_candidate == null ? 0 : 1));
-            return _reductionForEachTarget * (count + open.Count(s => _reductionForEachTarget > 0 || !s.IsOptional));
+            var open = TargetSpecs.Skip(Targets.Count + (_candidate == null ? 0 : 1));
+            return _reductionForEachTarget * (count + open.Count(t => isLess || !t.IsOptional));
         }
 
         private int TargetReduction

@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"(?<you>(?:that )?you control)|(?<own>(?:that )?you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
-            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
+            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|(?:other than the permanent named (?<giver>.+)$)|" +
             @"(?<chosencolor>of the chosen color|that(?:'s| is| are) the chosen color)|of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
             @"(?:each )?with power (?<above>greater than its base power)|" +
             @"with (?<basic>a basic land type)|" +
@@ -129,6 +129,11 @@ namespace Commander.Core.Cards
                 conditions.Add((card, context) => players.Find(context).Any(p => p.PlayerId == card.ControllerId));
             }
             else if (match.Groups["other"].Success) filter.ExcludesSource = true;
+            else if (match.Groups["giver"].Success)
+            {
+                var giver = match.Groups["giver"].Value;
+                conditions.Add((card, context) => card != FindGiver(giver, context));
+            }
             else if (match.Groups["chosencolor"].Success)
             {
                 if (!_choosesColor) return false;

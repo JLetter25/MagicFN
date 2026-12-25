@@ -131,18 +131,11 @@ namespace Commander.Core.Effects
             (_movesBefore, EventsBefore) = (State.Moves.Count, State.History.Count);
             Item = item;
             Targets = targets;
-            Trigger = item.Trigger;
             foreach (var target in targets)
             {
                 if (target.CardId is int id && State.TryGetCard(id, out var card)) _snapshots[id] = new CardSnapshot(card);
             }
-            if (Trigger?.Snapshot != null)
-            {
-                _snapshots[Trigger.Snapshot.CardId] = Trigger.Snapshot;
-                // These abilities remember the card as it was right before the event moved it.
-                var isMoved = Trigger.Type == TriggerType.Dies || Trigger.Type == TriggerType.LeavesBattlefield || Trigger.Type == TriggerType.Sacrificed;
-                IsTriggerCardStillThere = Trigger.Card.ZoneChangeCount == Trigger.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0);
-            }
+            SetTrigger(item.Trigger);
             if (item.SourceSnapshot != null && Source.ZoneChangeCount != item.SourceSnapshot.ZoneChangeCount &&
                 !_snapshots.ContainsKey(Source.InstanceId))
             {
@@ -150,6 +143,17 @@ namespace Commander.Core.Effects
             }
             Pay(item.PaidCards);
             item.Memory?.Restore(this);
+        }
+
+        /// <summary>What set off the ability that these questions are about.</summary>
+        internal void SetTrigger(TriggerEvent happened)
+        {
+            Trigger = happened;
+            if (happened?.Snapshot == null) return;
+            _snapshots[happened.Snapshot.CardId] = happened.Snapshot;
+            // These abilities remember the card as it was right before the event moved it.
+            var isMoved = happened.Type == TriggerType.Dies || happened.Type == TriggerType.LeavesBattlefield || happened.Type == TriggerType.Sacrificed;
+            IsTriggerCardStillThere = happened.Card.ZoneChangeCount == happened.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0);
         }
 
         /// <summary>For the "if" in "whenever ..., if ..., ...", at the moment when the event happens.</summary>

@@ -161,7 +161,7 @@ namespace Commander.Tests
 
         public void Pass()
         {
-            Assert.That(State.Decision, Is.EqualTo(DecisionType.Priority));
+            Assert.That(State.Decision, Is.EqualTo(DecisionType.Priority), State.PendingChoice?.Prompt);
             Submit(new PassPriority(State.DecisionPlayerId));
         }
 

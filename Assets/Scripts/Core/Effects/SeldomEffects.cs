@@ -324,9 +324,12 @@ namespace Commander.Core.Effects
         /// <summary>Returns a card at the beginning of the next upkeep of a player, under that player's control.</summary>
         public static void ReturnInUpkeepOf(EffectContext c, CardSet cards, PlayerSet who, bool isTapped)
         {
+            var found = cards.Find(c);
+            // "Sacrifice this creature: return this creature": the cost has moved it already.
+            if (found.Count == 0) found = c.Paid.Where(p => p.Card.CardId == c.Source.InstanceId && p.Card.ZoneChangeCount + 1 == c.Source.ZoneChangeCount).Select(_ => c.Source).Take(1).ToList();
             foreach (var player in who.Find(c))
             {
-                var (id, waiting) = (player.PlayerId, cards.Find(c).Where(o => o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile).Select(o => (Card: o, o.ZoneChangeCount)).ToList());
+                var (id, waiting) = (player.PlayerId, found.Where(o => o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile).Select(o => (Card: o, o.ZoneChangeCount)).ToList());
                 if (waiting.Count == 0) continue;
                 var back = new Script(later => later.Game.PutOntoBattlefieldTogether(waiting.Where(w => w.Card.ZoneChangeCount == w.ZoneChangeCount).Select(w => w.Card.InstanceId).ToList(), _ => id, isTapped));
                 var when = new TriggerCondition(TriggerType.BeginningOfUpkeep) { Fits = (e, _) => e.PlayerId == id };

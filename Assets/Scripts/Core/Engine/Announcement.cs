@@ -115,7 +115,7 @@ namespace Commander.Core.Engine
         public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability, CardSnapshot snapshot, TriggerEvent happened)
         {
             var announcement = new Announcement(state, player, card, ability, snapshot);
-            announcement.Context.Trigger = happened;
+            announcement.Context.SetTrigger(happened);
             return announcement;
         }
 
@@ -150,7 +150,7 @@ namespace Commander.Core.Engine
         /// <summary>Whether there is enough mana for all of these targets.</summary>
         internal bool CanPayStrive(IReadOnlyList<GameTarget> targets)
         {
-            if (Face?.Behavior.Strive == null) return true;
+            if (!CostsByNumber) return true;
             var before = Targets;
             Targets = targets.ToList();
             var canPay = GetPhyrexianChoices(X).Any();

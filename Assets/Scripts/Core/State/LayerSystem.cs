@@ -14,12 +14,31 @@ namespace Commander.Core.State
     /// </summary>
     /// <remarks>
     /// Simplified compared to the full rules: copies are made when a permanent enters and are part of
-    /// its face, there are no text-changing effects, and an effect only depends on another in the same layer if that one takes
-    /// away its ability.
+    /// its face, there are no text-changing effects, and an effect depends on another one in the same layer (613.8) only if that one
+    /// changes whether its ability exists or what it applies to.
     /// </remarks>
     internal static class LayerSystem
     {
-        private enum Layer { Types, Colors, Abilities, SetStats, ChangeStats }
+        /// <summary>
+        /// Everything that effects do to a permanent now, in the order in which they are applied. Counters for power and
+        /// toughness and who controls it are not part of this.
+        /// </summary>
+        public static IReadOnlyList<AppliedChange> Explain(GameState state, CardInstance card)
+        {
+            var changes = new List<AppliedChange>();
+            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return changes;
+            state.RefreshBattlefield();
+            Recalculate(state, (one, source, effect, layer, before) =>
+            {
+                if (one == card) changes.Add(new AppliedChange(source, effect, before, one.Effective.Copy(), layer == Layer.SetStats));
+            });
+            return changes;
+        }
+
+        private delegate void Recorder(CardInstance card, CardInstance source, ContinuousEffect effect, Layer layer, Characteristics before);
+
+        /// <summary>The last one is not a layer of the rules: "can't block" is no ability, so it comes after everything that decides whom it is about.</summary>
+        private enum Layer { Types, Colors, Abilities, SetStats, ChangeStats, Restrictions }
 
         /// <summary>One effect during the calculation, with the permanents it turned out to affect.</summary>
         private sealed class Applied
@@ -27,9 +46,31 @@ namespace Commander.Core.State
             public Modification Change;
             public int Timestamp;
             public CardInstance Source;
+
+            /// <summary>For effects of static abilities. Null for the others, which nothing can take away.</summary>
+            public StaticAbility Ability;
             public EffectContext Context;
+
+            /// <summary>For what a resolved spell or ability has left behind.</summary>
+            public ContinuousEffect Lasting;
             public Func<IEnumerable<CardInstance>> FindAffected;
+
+            /// <summary>Set for good once it starts to apply (613.6). Before that, it is what would be affected now.</summary>
             public List<CardInstance> Affected;
+            public bool HasStarted;
+
+            /// <summary>What <see cref="FindAffected"/> looked at.</summary>
+            public Aspects Reads;
+            public Layer? DoneIn;
+
+            public void Look()
+            {
+                Characteristics.Reads = Aspects.None;
+                Affected = FindAffected().ToList();
+                Reads = Characteristics.Reads;
+            }
+
+            public bool Exists => HasStarted || Ability == null || Source.Zone != ZoneType.Battlefield || Source.Effective.HasStatic(Ability);
         }
 
         /// <summary>
@@ -47,32 +88,25 @@ namespace Commander.Core.State
             DefineStats(card, state);
         }
 
-        public static void Recalculate(GameState state)
+        public static void Recalculate(GameState state) => Recalculate(state, null);
+
+        private static void Recalculate(GameState state, Recorder record)
         {
             var permanents = state.Battlefield.ToList();
             foreach (var card in permanents) card.SetEffective(new Characteristics(card.Face), state.Version);
 
-            var effects = FindEffects(state, permanents);
+            var effects = new List<Applied>();
+            FindAbilities(state, permanents, effects);
+            FindOtherEffects(state, permanents, effects);
             foreach (var card in permanents) AddGrantedKeywords(card);
-            Apply(Layer.Types, effects, c => c.ChangesTypes, (card, change, context) => card.ChangeTypes(change, context?.Source.ChosenType));
-            Apply(Layer.Colors, effects, c => c.SetColors != null, (card, change, _) => card.SetColors(change.SetColors));
-            Apply(Layer.Abilities, effects, c => c.RemovesAbilities || c.Keywords.Count > 0 || c.RemoveKeywords.Count > 0 || c.Abilities != null || c.Goads, (card, change, context) =>
-            {
-                if (change.RemovesAbilities) card.RemoveAbilities();
-                foreach (var keyword in change.RemoveKeywords) card.RemoveKeyword(keyword, change.RemovesForGood);
-                foreach (var keyword in change.Keywords) card.AddKeyword(keyword);
-                if (change.Abilities != null) card.AddAbilities(change.Abilities);
-                if (change.Goads && context != null) card.AddKeyword(Keyword.GoadedBy + context.ControllerId);
-            });
+            void Apply(Layer layer) => LayerSystem.Apply(layer, state, permanents, effects, record);
 
+            Apply(Layer.Types);
+            foreach (var card in permanents) card.Effective.AddLandMana();
+            Apply(Layer.Colors);
+            Apply(Layer.Abilities);
             foreach (var card in permanents) DefineStats(card, state);
-            Apply(Layer.SetStats, effects, c => c.SetPower != null || c.SetToughness != null, (card, change, context) =>
-            {
-                if (change.SetPower != null) card.Power = change.SetPower.Evaluate(context);
-                if (change.SetToughness == null) return;
-                card.Toughness = change.SetToughness.Evaluate(context);
-                card.HasUnknownToughness = false;
-            });
+            Apply(Layer.SetStats);
             foreach (var card in permanents)
             {
                 card.Effective.BasePower = card.Effective.Power;
@@ -80,39 +114,49 @@ namespace Commander.Core.State
                 card.Effective.Power += bonus;
                 card.Effective.Toughness += bonus;
             }
-            Apply(Layer.ChangeStats, effects, c => c.Power != null || c.Toughness != null, (card, change, context) =>
-            {
-                card.Power += change.Power?.Evaluate(context) ?? 0;
-                card.Toughness += change.Toughness?.Evaluate(context) ?? 0;
-            });
+            Apply(Layer.ChangeStats);
+            Apply(Layer.Restrictions);
         }
 
-        private static List<Applied> FindEffects(GameState state, List<CardInstance> permanents)
+        /// <summary>Adds the effects of the static abilities that are there now and were not before.</summary>
+        private static void FindAbilities(GameState state, List<CardInstance> permanents, List<Applied> effects)
         {
-            var effects = new List<Applied>();
+            var known = effects.Where(e => e.Ability != null).GroupBy(e => (e.Source, e.Ability)).ToDictionary(g => g.Key, g => g.Count());
             var elsewhere = state.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c.Face.Behavior.Statics.Any(s => s.WorksInGraveyard)).ToList();
             foreach (var source in permanents.Concat(elsewhere).Concat(state.Emblems))
             {
                 foreach (var ability in source.Zone == ZoneType.Battlefield ? source.Effective.Statics : source.Face.Behavior.Statics)
                 {
                     if (ability.Change == null || ability.WorksInGraveyard != (source.Zone == ZoneType.Graveyard)) continue;
+                    // The same ability may be there twice, when two effects give it.
+                    if (known.TryGetValue((source, ability), out var count) && count > 0)
+                    {
+                        known[(source, ability)] = count - 1;
+                        continue;
+                    }
                     var context = new EffectContext(state, source, source.ControllerId);
                     effects.Add(new Applied
                     {
                         Change = ability.Change,
-                        Timestamp = source.Timestamp,
+                        Timestamp = Math.Max(source.Timestamp, source.Effective.GetStaticTimestamp(ability)),
                         Source = source,
+                        Ability = ability,
                         Context = context,
                         FindAffected = () => ability.Condition?.IsMet(context) == false ? Enumerable.Empty<CardInstance>() : FindAffected(ability, source, context, permanents)
                     });
                 }
             }
+        }
+
+        private static void FindOtherEffects(GameState state, List<CardInstance> permanents, List<Applied> effects)
+        {
             foreach (var effect in state.ContinuousEffects)
             {
                 effects.Add(new Applied
                 {
                     Change = effect.Change,
                     Timestamp = effect.Timestamp,
+                    Lasting = effect,
                     FindAffected = () => permanents.Where(effect.Affects)
                 });
             }
@@ -121,10 +165,9 @@ namespace Commander.Core.State
                 foreach (var counter in card.KeywordCounterTimestamps)
                 {
                     var change = new Modification { Keywords = new[] { counter.Key } };
-                    effects.Add(new Applied { Change = change, Timestamp = counter.Value, FindAffected = () => new[] { card } });
+                    effects.Add(new Applied { Change = change, Timestamp = counter.Value, Source = card, FindAffected = () => new[] { card } });
                 }
             }
-            return effects.OrderBy(e => e.Timestamp).ToList();
         }
 
         private static IEnumerable<CardInstance> FindAffected(StaticAbility ability, CardInstance source, EffectContext context, List<CardInstance> permanents)
@@ -138,37 +181,146 @@ namespace Commander.Core.State
             }
         }
 
-        private static void Apply(Layer layer, List<Applied> effects, Func<Modification, bool> isInLayer,
-            Action<Characteristics, Modification, EffectContext> change)
+        private static bool IsIn(Layer layer, Modification change)
         {
-            var waiting = effects.Where(e => isInLayer(e.Change)).ToList();
-            while (waiting.Count > 0)
+            switch (layer)
             {
-                var effect = (layer == Layer.Abilities ? waiting.FirstOrDefault(e => !CouldBeRemoved(e, waiting)) : null) ?? waiting[0];
-                waiting.Remove(effect);
-                if (effect.Affected == null)
-                {
-                    // An ability that has been removed no longer starts to apply, but one that already did goes on.
-                    if (layer >= Layer.Abilities && effect.Source?.Zone == ZoneType.Battlefield && effect.Source.Effective.HasLostAbilities) continue;
-                    effect.Affected = effect.FindAffected().ToList();
-                }
-                foreach (var card in effect.Affected)
-                {
-                    if (effect.Context != null) effect.Context.Affected = card;
-                    change(card.Effective, effect.Change, effect.Context);
-                }
+                case Layer.Types: return change.ChangesTypes;
+                case Layer.Colors: return change.SetColors != null;
+                case Layer.Abilities: return change.RemovesAbilities || change.Keywords.Any(k => !Keyword.IsRestriction(k)) || change.RemoveKeywords.Count > 0 || change.Abilities != null;
+                case Layer.SetStats: return change.SetPower != null || change.SetToughness != null;
+                case Layer.ChangeStats: return change.Power != null || change.Toughness != null;
+                default: return change.Goads || change.Keywords.Any(Keyword.IsRestriction);
             }
         }
 
-        /// <summary>
-        /// True when an effect that has not been applied yet would take away the ability that this one comes from. It then
-        /// has to wait, even if it is older (613.8). Two effects that would take away each other go by their age.
-        /// </summary>
-        private static bool CouldBeRemoved(Applied effect, List<Applied> waiting)
+        private static void Change(Layer layer, Applied effect, CardInstance card)
         {
-            bool Removes(Applied remover, CardInstance source) => source != null && remover.Change.RemovesAbilities &&
-                remover.Source?.Effective.HasLostAbilities != true && (remover.Affected ?? remover.FindAffected()).Contains(source);
-            return effect.Affected == null && waiting.Any(other => other != effect && Removes(other, effect.Source) && !Removes(effect, other.Source));
+            var (looks, change, context) = (card.Effective, effect.Change, effect.Context);
+            if (context != null) context.Affected = card;
+            switch (layer)
+            {
+                case Layer.Types:
+                    looks.ChangeTypes(change, context?.Source.ChosenType);
+                    break;
+                case Layer.Colors:
+                    looks.SetColors(change.SetColors);
+                    break;
+                case Layer.Abilities:
+                    if (change.RemovesAbilities) looks.RemoveAbilities();
+                    foreach (var keyword in change.RemoveKeywords) looks.RemoveKeyword(keyword, change.RemovesForGood);
+                    foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k))) looks.AddKeyword(keyword);
+                    if (change.Abilities != null) looks.AddAbilities(change.Abilities, effect.Timestamp);
+                    break;
+                case Layer.SetStats:
+                    if (change.SetPower != null) looks.Power = change.SetPower.Evaluate(context);
+                    if (change.SetToughness == null) return;
+                    looks.Toughness = change.SetToughness.Evaluate(context);
+                    looks.HasUnknownToughness = false;
+                    break;
+                case Layer.ChangeStats:
+                    looks.Power += change.Power?.Evaluate(context) ?? 0;
+                    looks.Toughness += change.Toughness?.Evaluate(context) ?? 0;
+                    break;
+                default:
+                    foreach (var keyword in change.Keywords.Where(Keyword.IsRestriction)) looks.AddKeyword(keyword);
+                    if (change.Goads && context != null) looks.AddKeyword(Keyword.GoadedBy + context.ControllerId);
+                    break;
+            }
+        }
+
+        /// <summary>What an effect in this layer changes, as far as other effects in it could look at that.</summary>
+        private static Aspects AspectOf(Layer layer)
+        {
+            switch (layer)
+            {
+                case Layer.Types: return Aspects.Types;
+                case Layer.Colors: return Aspects.Colors;
+                case Layer.Abilities: return Aspects.Abilities;
+                case Layer.SetStats:
+                case Layer.ChangeStats: return Aspects.Stats;
+                default: return Aspects.None;
+            }
+        }
+
+        private static bool TakesAwayAbilities(Layer layer, Modification change) =>
+            layer == Layer.Types ? change.SetsLandTypes : layer == Layer.Abilities && change.RemovesAbilities;
+
+        private static void Apply(Layer layer, GameState state, List<CardInstance> permanents, List<Applied> effects, Recorder record)
+        {
+            var aspect = AspectOf(layer);
+            var waiting = new List<Applied>();
+            void FindWaiting()
+            {
+                foreach (var effect in effects.Where(e => e.DoneIn != layer && !waiting.Contains(e) && e.Exists && IsIn(layer, e.Change)))
+                {
+                    if (!effect.HasStarted) effect.Look();
+                    waiting.Add(effect);
+                }
+                waiting.Sort((a, b) => a.Timestamp.CompareTo(b.Timestamp));
+            }
+
+            FindWaiting();
+            while (waiting.Count > 0)
+            {
+                var next = FindNext(layer, aspect, waiting);
+                waiting.Remove(next);
+                (next.HasStarted, next.DoneIn) = (true, layer);
+                foreach (var card in next.Affected)
+                {
+                    var before = record == null ? null : card.Effective.Copy();
+                    Change(layer, next, card);
+                    record?.Invoke(card, next.Source, next.Lasting, layer, before);
+                }
+                if (next.Affected.Count == 0) continue;
+
+                if (TakesAwayAbilities(layer, next.Change)) waiting.RemoveAll(e => !e.Exists);
+                if (layer == Layer.Abilities && next.Change.Abilities?.Statics.Count > 0)
+                {
+                    FindAbilities(state, permanents, effects);
+                    FindWaiting();
+                }
+                foreach (var effect in waiting.Where(e => !e.HasStarted && (e.Reads & aspect) != 0)) effect.Look();
+            }
+        }
+
+        /// <summary>The oldest effect that does not have to wait for another one. Those that would wait for each other go by their age (613.8b).</summary>
+        private static Applied FindNext(Layer layer, Aspects aspect, List<Applied> waiting)
+        {
+            if (waiting.Count == 1 || !waiting.Any(e => !e.HasStarted && ((e.Reads & aspect) != 0 || waiting.Any(o => TakesAwayAbilities(layer, o.Change) && o.Affected.Contains(e.Source))))) return waiting[0];
+
+            var known = new Dictionary<Applied, List<Applied>>();
+            List<Applied> FindNeeded(Applied effect) => known.TryGetValue(effect, out var needed) ? needed
+                : known[effect] = waiting.Where(other => other != effect && DependsOn(layer, aspect, effect, other)).ToList();
+            HashSet<Applied> FindAllNeeded(Applied effect)
+            {
+                var all = new HashSet<Applied>();
+                var open = new Stack<Applied>(FindNeeded(effect));
+                while (open.Count > 0)
+                {
+                    var one = open.Pop();
+                    if (!all.Add(one)) continue;
+                    foreach (var more in FindNeeded(one)) open.Push(more);
+                }
+                return all;
+            }
+            return waiting.FirstOrDefault(e => FindAllNeeded(e).All(other => other == e || FindAllNeeded(other).Contains(e))) ?? waiting[0];
+        }
+
+        /// <summary>Whether applying the other effect first would change that this one exists, or what it applies to (613.8a). It is tried out.</summary>
+        private static bool DependsOn(Layer layer, Aspects aspect, Applied effect, Applied other)
+        {
+            if (effect.HasStarted || other.Affected.Count == 0) return false;
+            var mayVanish = effect.Ability != null && TakesAwayAbilities(layer, other.Change) && other.Affected.Contains(effect.Source);
+            var mayMove = (effect.Reads & aspect) != 0;
+            if (!mayVanish && !mayMove) return false;
+
+            var before = other.Affected.Select(c => c.Effective).ToList();
+            foreach (var card in other.Affected) card.SetEffective(card.Effective.Copy(), card.EffectiveVersion);
+            foreach (var card in other.Affected) Change(layer, other, card);
+            var isDifferent = !effect.Exists || (mayMove && !effect.FindAffected().SequenceEqual(effect.Affected));
+            for (var i = 0; i < before.Count; i++) other.Affected[i].SetEffective(before[i], other.Affected[i].EffectiveVersion);
+            return isDifferent;
         }
 
         private static void AddGrantedKeywords(CardInstance card)
@@ -188,5 +340,29 @@ namespace Commander.Core.State
             if (behavior.Power != null) looks.Power = behavior.Power.Evaluate(context);
             if (behavior.Toughness != null) looks.Toughness = behavior.Toughness.Evaluate(context);
         }
+    }
+
+    /// <summary>One step of <see cref="LayerSystem.Explain"/>.</summary>
+    internal sealed class AppliedChange
+    {
+        public AppliedChange(CardInstance source, ContinuousEffect effect, Characteristics before, Characteristics after, bool setsStats)
+        {
+            Source = source;
+            Effect = effect;
+            Before = before;
+            After = after;
+            SetsStats = setsStats;
+        }
+
+        /// <summary>The card with the static ability, or the permanent itself for a counter such as flying.</summary>
+        public CardInstance Source { get; }
+
+        /// <summary>For what a spell or ability has left behind, with its duration and <see cref="ContinuousEffect.SourceCardId"/>. Otherwise null.</summary>
+        public ContinuousEffect Effect { get; }
+        public Characteristics Before { get; }
+        public Characteristics After { get; }
+
+        /// <summary>Whether this says what the base power and toughness are ("is 6/6"), and does not add to them ("gets +5/+5").</summary>
+        public bool SetsStats { get; }
     }
 }

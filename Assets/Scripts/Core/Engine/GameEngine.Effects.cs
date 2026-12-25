@@ -166,7 +166,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>Adds or, with a negative amount, removes counters, exactly as many as given.</summary>
-        private void ChangeCounters(CardInstance card, string type, int amount)
+        private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
         {
             var before = card.GetCounters(type);
             card.AddCounters(type, amount);
@@ -176,7 +176,7 @@ namespace Commander.Core.Engine
 
             if (after > before)
             {
-                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = ActingPlayerId });
+                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId });
             }
             else
             {
@@ -527,6 +527,7 @@ namespace Commander.Core.Engine
             if (effect.IsEmpty) return;
             effect.Timestamp = State.NextId++;
             effect.Turn = State.TurnNumber;
+            effect.SourceCardId = effect.SourceCardId ?? _resolving?.SourceCardId;
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();
@@ -549,6 +550,7 @@ namespace Commander.Core.Engine
             if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
+            card.Timestamp = State.NextId++;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");
             Trigger(new TriggerEvent(TriggerType.Transforms) { Card = card, PlayerId = card.ControllerId });
         }

@@ -20,6 +20,10 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-25
+
+- **Fix:** on a Mac, the app also updates itself when it was opened right where it was downloaded. Before, it only did so after it had been moved to
+  another folder. If it still cannot change its place, the menu says to move it to Applications.
 - **A real main menu.** The game opens with Play, Play Online, Decks, Settings, How to Play and Quit, next to your deck with the art of its commander.
   Choosing a deck, bots and the start of a match come after that, on a screen of their own, and Escape goes back from there.
 - **The version is in the main menu,** with whether it is up to date, Check for Updates, and What's New, which opens the page with all versions.
@@ -32,11 +36,6 @@ Changes are first listed under Unreleased. To make a version:
 - **Fixed:** a token with devour did not ask what it devours (Dragon Broodmother). Copies of several tokens now enter together, so "whenever one or
   more tokens enter" counts them once.
 - A step of a card that was not understood can no longer hide in a passage that was.
-
-## 0.9.1 - 2026-12-25
-
-- **Fix:** on a Mac, the app also updates itself when it was opened right where it was downloaded. Before, it only did so after it had been moved to
-  another folder. If it still cannot change its place, the menu says to move it to Applications.
 
 ## 0.9.0 - 2026-12-25
 

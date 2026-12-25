@@ -39,6 +39,7 @@ namespace Commander.Core.Engine
         private void AddTrigger(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
         {
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
+            if (source.Zone == ZoneType.Battlefield && FindReplacements(ReplacementType.DoesNotTrigger, source.ControllerId, source).Any(r => IsCausedBy(r, happened, source))) return;
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
                 : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => r.Cause == null || IsCausedBy(r, happened, source)));

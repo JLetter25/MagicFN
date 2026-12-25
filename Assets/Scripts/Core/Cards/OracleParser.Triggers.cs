@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Commander.Core.Effects;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Cards
@@ -60,7 +61,8 @@ namespace Commander.Core.Cards
                     MaximumModes = maximum,
                     IsOncePerTurn = isOnce,
                     OnlyNewModes = _onlyNewModes,
-                    Condition = condition
+                    Condition = condition,
+                    Zone = FindZoneOfEffect(text) == ZoneType.Graveyard && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
                 });
             }
             return true;
@@ -210,7 +212,7 @@ namespace Commander.Core.Cards
 
         private TriggerCondition ParseStep(string text)
         {
-            var match = Regex.Match(text, @"^the beginning of (?<whose>each of your|your|each opponent's|each player's|each|the) (?:next )?(?<step>upkeep|end step|draw step|precombat main phase|first main phase|main phases|second main phase|postcombat main phase|combat(?: on your turn)?)$", Options);
+            var match = Regex.Match(text, @"^the beginning of (?:(?<whose>each of your|your|each opponent's|each player's|each|the) |(?=combat))(?:next )?(?<step>upkeep|end step|draw step|precombat main phase|first main phase|main phases|second main phase|postcombat main phase|combat(?: on your turn)?)$", Options);
             if (!match.Success || text.Contains("next")) return null;
             var whose = match.Groups["whose"].Value.ToLowerInvariant();
             var step = match.Groups["step"].Value.ToLowerInvariant();
@@ -281,6 +283,7 @@ namespace Commander.Core.Cards
 
             var what = match.Groups["what"].Value.ToLowerInvariant();
             if (what.EndsWith("life", StringComparison.Ordinal)) _scope.ThatMuch = Amount.FromTrigger;
+            if (Regex.IsMatch(what, "^discards? a card$")) _scope.Mention(CardSet.TriggerCard);
             return new TriggerCondition(what.StartsWith("gain", StringComparison.Ordinal) ? TriggerType.GainLife
                 : what.StartsWith("lose", StringComparison.Ordinal) ? TriggerType.LoseLife
                 : what.StartsWith("draw", StringComparison.Ordinal) ? TriggerType.DrawsCard : TriggerType.Discards) { Player = side };

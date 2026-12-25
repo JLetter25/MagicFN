@@ -70,7 +70,7 @@ namespace Commander.Core.State
         {
             Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            NonbasicLandwalk, SplitSecond, Rebound, Riot, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
+            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };
 
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>

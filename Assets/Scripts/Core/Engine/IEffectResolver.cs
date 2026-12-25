@@ -112,6 +112,19 @@ namespace Commander.Core.Engine
         /// <summary>Casts a card in the middle of an effect. The player can still decide against it.</summary>
         IEnumerable<ChoiceRequest> Cast(int playerId, int cardId, PlayPermission permission, CardFilter spells, Outcome outcome);
 
+        /// <summary>Whether a player could play a card as a land in the middle of an effect. That is only allowed in their own turn.</summary>
+        bool CanPlayLand(int playerId, int cardId);
+
+        /// <summary>Plays a land in the middle of an effect, which counts as the land for the turn.</summary>
+        IEnumerable<ChoiceRequest> PlayLand(int playerId, int cardId);
+        void RemoveFromCombat(int cardId);
+
+        /// <summary>Exiles cards face down.</summary>
+        void ExileFaceDown(IReadOnlyList<int> cardIds);
+
+        /// <summary>For "Level 2" on a Class.</summary>
+        void SetClassLevel(int cardId, int level);
+
         /// <summary>Puts a copy of a spell or ability on the stack.</summary>
         /// <param name="original">What to copy.</param>
         /// <param name="controllerId">Who gets the copy.</param>

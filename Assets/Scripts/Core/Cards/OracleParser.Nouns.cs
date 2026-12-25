@@ -365,7 +365,7 @@ namespace Commander.Core.Cards
             text = text.Trim();
             var lower = text.ToLowerInvariant();
             if (text == "~") return _scope.It = _scope.This;
-            if (lower == "it" || lower == "them") return _scope.It;
+            if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;
             if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return _scope.Mention(CardSet.Attached);
@@ -533,7 +533,7 @@ namespace Commander.Core.Cards
             var plus = Regex.Match(text, "^(?<rest>the number of .+) plus (?<number>one|two|three)$", Options);
             if (plus.Success) return ParseExpression(plus.Groups["rest"].Value)?.Plus(ParseWord(plus.Groups["number"].Value.ToLowerInvariant()));
             var match = Regex.Match(text, @"^(?<twice>twice )?the number of (?<noun>.+)$", Options);
-            if (match.Success)
+            if (match.Success && !text.StartsWith("the number of colors in your commander", StringComparison.OrdinalIgnoreCase))
             {
                 var count = ParseCount(match.Groups["noun"].Value);
                 return count != null && match.Groups["twice"].Success ? count.Times(2) : count;

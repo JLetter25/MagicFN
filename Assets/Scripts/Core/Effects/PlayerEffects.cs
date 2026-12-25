@@ -208,6 +208,9 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         private readonly Amount _count;
 
+        /// <summary>For "from among them": the milled cards are found as <see cref="CardSet.Selected"/>.</summary>
+        internal bool SelectsCards { get; set; }
+
         public Mill(PlayerSet who, Amount count)
         {
             _who = who;
@@ -216,9 +219,12 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
+            if (SelectsCards) context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
-                context.Game.MoveCards(player.Library.Take(Math.Max(0, _count.Evaluate(context))).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+                var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).Select(c => c.InstanceId).ToList();
+                context.Game.MoveCards(cards, ZoneType.Graveyard);
+                if (SelectsCards) context.Selected.AddRange(cards);
             }
         }
     }

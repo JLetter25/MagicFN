@@ -11,7 +11,7 @@ namespace Commander.Core.Cards
     // Keywords that stand for a whole sentence. Most are simply replaced by that sentence.
     internal sealed partial class OracleParser
     {
-        private static readonly Regex LongKeyword = new Regex($@"^(?<name>[a-z][a-z' ]*?)(?: (?<n>\d+)| (?<cost>{Mana})|—(?<cost>.+?)\.?)?$", Options);
+        private static readonly Regex LongKeyword = new Regex($@"^(?<name>[a-z][a-z' -]*?)(?: (?<n>\d+)| (?<cost>{Mana})|—(?<cost>.+?)\.?)?$", Options);
 
         /// <summary>Keywords that other cards can grant, because everything they need is on the permanent itself.</summary>
         private static readonly Regex Grantable = new Regex(@"^(?:prowess|extort|afterlife \d+|annihilator \d+|exalted|evolve|mobilize \d+|myriad|battle cry|training|mentor|dethrone|melee|afflict \d+|cascade|storm)$", Options);

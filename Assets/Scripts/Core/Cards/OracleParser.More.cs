@@ -128,6 +128,9 @@ namespace Commander.Core.Cards
                 var to = from == null ? null : p.ParseCards(m.Groups["to"].Value.Replace("a second target", "another target"));
                 return to == null ? null : new MoveCounter(from, to);
             }),
+            new Rule(@"Mill (?<n>#) cards(?:\. |, then )(?<may>You may )?put (?<what>an? [^.]+?) from among (?:them|those cards|the milled cards|the cards milled this way) into your hand\.(?<rest>.*)", (p, m) => p.TakeFromMilled(m)),
+            new Rule(@"Exile the top card of your library face down\. Put (?:that card|it) into your hand at the beginning of (?<when>your next end step|the next end step)\.", (p, m) =>
+                new Sequence(new ExileTop(PlayerSet.You, 1) { IsHidden = true }, new SetUpTrigger("Put it into your hand.", ParseLaterStep(m.Groups["when"].Value), new ReturnToHand(CardSet.Selected)))),
             new Rule(@"Shuffle your library, then exile the top card\.(?<rest>.*)", (p, m) =>
             {
                 p._scope.Mention(CardSet.Selected);
@@ -154,6 +157,17 @@ namespace Commander.Core.Cards
                 return mana;
             })
         };
+
+        /// <summary>"Mill three cards. You may put a land card from among them into your hand."</summary>
+        private Effect TakeFromMilled(Match m)
+        {
+            var count = ParseNumber(m.Groups["n"].Value);
+            var noun = ParseNoun(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));
+            if (noun == null || !noun.IsCard || noun.HasZone || count == null) return null;
+            _scope.Mention(CardSet.Selected);
+            return Then(m, new Sequence(new Mill(PlayerSet.You, count) { SelectsCards = true },
+                new ChooseCards(PlayerSet.You, noun.Filter, ZoneType.Graveyard, 1) { IsFromSelected = true, IsUpTo = m.Groups["may"].Success }, new ReturnToHand(CardSet.Selected)));
+        }
 
         private Effect SearchAndMore(Match m)
         {
@@ -183,6 +197,14 @@ namespace Commander.Core.Cards
 
         private bool TryRareEntersLine(string line)
         {
+            var fromGraveyard = Regex.Match(line, @"^You may cast ~ from your graveyard(?: (?:as long as|if) (?<if>[^.]+))?\.$", Options);
+            if (fromGraveyard.Success)
+            {
+                var condition = fromGraveyard.Groups["if"].Success ? ParseCondition(fromGraveyard.Groups["if"].Value) : null;
+                if (condition == null && fromGraveyard.Groups["if"].Success) return false;
+                _behavior.CastingOptions.Add(new CastingOption("From the graveyard") { IsFromGraveyard = true, StaysAfterwards = true, Condition = condition });
+                return true;
+            }
             if (Regex.IsMatch(line, @"^If ~ is in your opening hand, you may begin the game with it on the battlefield\.$", Options)) return _behavior.MayBeginInPlay = true;
             if (Regex.IsMatch(line, @"^If ~ would be put into a graveyard from anywhere, (?:reveal ~ and )?shuffle it into its owner's library instead\.$", Options)) return _behavior.ShufflesInsteadOfGraveyard = true;
             var match = Regex.Match(line, @"^As ~ enters, you may have it become a copy of any (?<cards>[^,.]+) until end of turn(?:, except (?<except>[^.]+))?\.$", Options);
@@ -208,6 +230,18 @@ namespace Commander.Core.Cards
             {
                 // Nothing moves on while it is on the stack, so it is still the same phase.
                 return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.State.Step.IsMainPhase());
+            }
+            var total = Regex.Match(text, "^creatures you control have total power (?<n>\\d+) or greater$", Options);
+            if (total.Success)
+            {
+                var needed = int.Parse(total.Groups["n"].Value);
+                return new Condition(text, c => c.Controller.Battlefield.Where(o => o.IsCreature).Sum(o => o.Power) >= needed);
+            }
+            var counted = Regex.Match(text, "^~ has (?<n>[a-z]+) or more (?<type>[a-z]+) counters on it$", Options);
+            if (counted.Success)
+            {
+                var needed = ParseWord(counted.Groups["n"].Value.ToLowerInvariant());
+                return needed < 1 ? null : new Condition(text, c => c.Remember(c.Source).Counters.TryGetValue(counted.Groups["type"].Value, out var n) && n >= needed);
             }
             if (Regex.IsMatch(text, "^~ was cast from a graveyard$", Options)) return _isSpell ? new Condition(text, c => c.Item.CastFrom == ZoneType.Graveyard) : null;
             if (Regex.IsMatch(text, "^it (?:isn't|is not|'s not) that player's turn$", Options))
@@ -276,6 +310,40 @@ namespace Commander.Core.Cards
             }
         }
 
+        // ---------------------------------------------------------------- Classes
+
+        /// <summary>The level that the abilities being read belong to. They work from that level on.</summary>
+        private int _level = 1;
+
+        /// <summary>"{2}{U}: Level 2" on a Class.</summary>
+        private bool TryLevelLine(string line, string original)
+        {
+            var match = Regex.Match(line, $@"^(?<cost>{Mana}): Level (?<n>\d+)$", Options);
+            var cost = match.Success ? ParseCost(match.Groups["cost"].Value) : null;
+            if (cost == null || int.Parse(match.Groups["n"].Value) != _level + 1) return false;
+            var level = ++_level;
+            _behavior.Activated.Add(new ActivatedAbility(original, cost, new Mode(original, new SetClassLevel(level)))
+            {
+                IsSorcerySpeed = true, Condition = new Condition($"it is level {level - 1}", c => c.Source.ClassLevel == level - 1)
+            });
+            _behavior.ImplementedLines.Add(original);
+            return true;
+        }
+
+        /// <summary>Makes what a line has added depend on the level of the Class.</summary>
+        /// <returns>False when the line did something that cannot depend on it.</returns>
+        private bool TryLimitToLevel((int Triggers, int Statics, int Activated) before)
+        {
+            if (_level == 1) return true;
+            var level = _level;
+            var isReached = new Condition($"it is level {level}", c => c.Source.ClassLevel >= level);
+            var added = _behavior.Triggers.Count - before.Triggers + _behavior.Statics.Count - before.Statics + _behavior.Activated.Count - before.Activated;
+            foreach (var one in _behavior.Triggers.Skip(before.Triggers)) one.Condition = And(isReached, one.Condition);
+            foreach (var one in _behavior.Statics.Skip(before.Statics)) one.Condition = And(isReached, one.Condition);
+            foreach (var one in _behavior.Activated.Skip(before.Activated)) one.Condition = And(isReached, one.Condition);
+            return added > 0;
+        }
+
         // ---------------------------------------------------------------- What players do
 
         private static readonly Rule[] RarePlayerRules =
@@ -327,6 +395,12 @@ namespace Commander.Core.Cards
                 var filter = p.ParsePermanents(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));
                 return filter == null ? null : p.With(m, n => new EachUnless(p._who, new[] { ("Sacrifice " + m.Groups["what"].Value, new Cost { Sacrifice = filter }), ("Discard a card", new Cost { DiscardCount = 1 }) }, new LoseLife(PlayerSet.Deciding, n)));
             }),
+            new Rule("shuffle (?:your|their) (?<which>hand and graveyard|graveyard|hand) into (?:your|their) library", (p, m) =>
+            {
+                var (who, which) = (p._who, m.Groups["which"].Value.ToLowerInvariant());
+                return new ShuffleIntoLibrary(new CardSet("the " + which, c => who.Find(c).SelectMany(o =>
+                    (which.Contains("hand") ? o.Hand : Enumerable.Empty<CardInstance>()).Concat(which.Contains("graveyard") ? o.Graveyard : Enumerable.Empty<CardInstance>())))) { AlsoShuffles = who };
+            }),
             new Rule("mill cards equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => new Mill(p._who, n))),
             new Rule("search (?:your|their) library for (?<what>[^,]+), put (?:that card|it) into (?:your|their) hand, discard a card at random, then shuffle", (p, m) =>
             {
@@ -349,6 +423,17 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] RareCardRules =
         {
+            // "Them" is the player in the event that set off the ability.
+            new Rule("(?:~|it) deals (?<n>#) damage to them", (p, m) => p._scope.ThatPlayer?.Text != PlayerSet.TriggerPlayer.Text || p._scope.ThatPlayer == null || p._scope.Those != null ? null
+                : p.With(m, n => new DealDamage(n, null, p._scope.ThatPlayer))),
+            new Rule("return ~ from your graveyard to (?<to>the battlefield|your hand)(?<tapped> tapped)?", (p, m) =>
+            {
+                p._scope.Mention(CardSet.Selected);
+                return new MoveToZone(CardSet.Source, m.Groups["to"].Value.EndsWith("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success, SelectsCards = true };
+            }),
+            new Rule("put ~ from your hand onto the battlefield(?<tapped> tapped)?", (p, m) => new MoveToZone(CardSet.Source, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success }),
+            new Rule("remove (?<cards>target attacking .+?) from combat(?<untap> and untap it)?", (p, m) => p.On(m, c =>
+                m.Groups["untap"].Success ? new Sequence(new RemoveFromCombat(c), new UntapPermanent(c)) : (Effect)new RemoveFromCombat(c))),
             new Rule("(?<cards>.+?) phases? out", (p, m) => p.On(m, c => new PhaseOut(c), allowGroups: true)),
             new Rule("each (?<cards>creature) deals (?<n>#) damage to its controller", (p, m) => p.With(m, n => new HurtControllers(CardSet.All(CardFilter.Creature), n))),
             new Rule("(?<cards>target .+?|~) deals damage equal to its power to each other creature(?<players> and each opponent| and each player)?", (p, m) => p.On(m, c => new DealDamage(Amount.PowerOf(c),
@@ -477,6 +562,8 @@ namespace Commander.Core.Cards
                 return all;
             }
 
+            var reached = Regex.Match(text, @"^~ becomes level (?<n>\d+)$", Options);
+            if (reached.Success) return One(new TriggerCondition(TriggerType.ReachesLevel, TriggerSubject.Source) { Chapter = int.Parse(reached.Groups["n"].Value) });
             if (Regex.IsMatch(text, "^you create or sacrifice a token$", Options))
             {
                 return new List<TriggerCondition>
@@ -558,6 +645,9 @@ namespace Commander.Core.Cards
             new StaticRule(@"If you tap a permanent for mana, it produces (?<n>twice|three times) as much of that mana instead", (p, m) => Only(m,
                 new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("permanents"), Times = m.Groups["n"].Value.StartsWith("tw", StringComparison.OrdinalIgnoreCase) ? 2 : 3 })),
 
+            new StaticRule(@"Whenever a land's ability causes you to add one or more mana of the chosen color, add an additional one mana of that color", (p, m) => !p._choosesColor ? null : Only(m,
+                new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("lands", "Land"), AddsChosenColor = true, OnlyForChosenColor = true })),
+
             // Playing cards from other places.
             new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (?<n>three) other cards from your graveyard", (p, m) =>
                 Only(m, p.CreateGraveyardRule(m, new Cost { GraveyardExileCount = 3, GraveyardExile = new CardFilter("cards") }, exiles: false))),
@@ -572,6 +662,17 @@ namespace Commander.Core.Cards
 
             new StaticRule(@"If you would draw a card while your library has no cards in it, you win the game instead", (p, m) => Only(m, new RuleChange(RuleType.WinsInsteadOfDrawing) { Player = Side.You })),
             new StaticRule(@"You gain (?<keyword>protection from everything)", (p, m) => Only(m, new RuleChange(RuleType.PlayerHasKeyword) { Player = Side.You, Keyword = Keyword.ProtectionFrom + "everything" })),
+
+            new StaticRule(@"Each creature gets \+1/\+1 for each other creature on the battlefield that shares at least one creature type with it", (p, m) =>
+            {
+                var others = new Amount("the other creatures that share a type with it", c => c.Affected == null ? 0
+                    : c.State.Battlefield.Count(o => o != c.Affected && o.IsCreature && Subtypes.ShareCreatureType(o.Effective, c.Affected.Effective)));
+                return new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = CardFilter.Creature, Change = new Modification { Power = others, Toughness = others } } };
+            }),
+            new StaticRule(@"Permanents entering don't cause abilities of permanents your opponents control to trigger", (p, m) => new[]
+            {
+                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.DoesNotTrigger) { Cards = new CardFilter("permanents your opponents control") { Side = Side.Opponent }, Cause = TriggerType.EntersBattlefield, CausedBy = new CardFilter("permanents") } }
+            }),
 
             // Replacements.
             new StaticRule(@"If a triggered ability of (?<what>an? .+? or another .+? you control) triggers, that ability triggers an additional time", (p, m) =>

@@ -124,6 +124,9 @@ namespace Commander.Core.Effects
         public bool IsFree { get; set; } = true;
         public bool ExilesAfterwards { get; set; }
 
+        /// <summary>For "you may play it", which can also be a land.</summary>
+        internal bool IncludesLands { get; set; }
+
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
@@ -137,6 +140,14 @@ namespace Commander.Core.Effects
                 {
                     PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards
                 };
+                foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
+                {
+                    var play = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: play {land.Name}?", land.InstanceId, "Play " + land.Name, "Don't play it");
+                    yield return play;
+                    if (!play.IsYes) continue;
+                    foreach (var request in context.Game.PlayLand(player.PlayerId, land.InstanceId)) yield return request;
+                    yield break;
+                }
                 while (true)
                 {
                     var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count && !(c.Card.ManaValue > maximum)).Select(c => c.Card)
@@ -163,6 +174,9 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         private readonly Amount _count;
 
+        /// <summary>For "face down": nobody is told which cards they are.</summary>
+        internal bool IsHidden { get; set; }
+
         public ExileTop(PlayerSet who, Amount count)
         {
             _who = who;
@@ -175,8 +189,10 @@ namespace Commander.Core.Effects
             var cards = _who.Find(context).SelectMany(p => p.Library.Take(count)).Select(c => c.InstanceId).ToList();
             context.Selected.Clear();
             if (cards.Count == 0) return;
-            context.Game.Write($"{string.Join(", ", cards.Select(id => context.State.GetCard(id).Name))} {(cards.Count == 1 ? "is" : "are")} exiled.");
-            context.Game.MoveCards(cards, ZoneType.Exile);
+            var names = IsHidden ? $"{cards.Count} face-down {(cards.Count == 1 ? "card" : "cards")}" : string.Join(", ", cards.Select(id => context.State.GetCard(id).Name));
+            context.Game.Write($"{names} {(cards.Count == 1 ? "is" : "are")} exiled.");
+            if (IsHidden) context.Game.ExileFaceDown(cards);
+            else context.Game.MoveCards(cards, ZoneType.Exile);
             context.Selected.AddRange(cards);
         }
     }

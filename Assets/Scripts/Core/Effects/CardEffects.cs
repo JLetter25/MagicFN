@@ -153,11 +153,15 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public ShuffleIntoLibrary(CardSet cards) => _cards = cards;
 
+        /// <summary>Who shuffles even if there is nothing to put into the library.</summary>
+        internal PlayerSet AlsoShuffles { get; set; }
+
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context);
             context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Library);
-            foreach (var owner in cards.Select(c => c.OwnerId).Distinct()) context.Game.Shuffle(owner);
+            var others = AlsoShuffles?.Find(context).Select(p => p.PlayerId) ?? Enumerable.Empty<int>();
+            foreach (var owner in cards.Select(c => c.OwnerId).Concat(others).Distinct().ToList()) context.Game.Shuffle(owner);
         }
     }
 

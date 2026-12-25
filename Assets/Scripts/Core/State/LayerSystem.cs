@@ -151,7 +151,11 @@ namespace Commander.Core.State
                     if (layer >= Layer.Abilities && effect.Source?.Zone == ZoneType.Battlefield && effect.Source.Effective.HasLostAbilities) continue;
                     effect.Affected = effect.FindAffected().ToList();
                 }
-                foreach (var card in effect.Affected) change(card.Effective, effect.Change, effect.Context);
+                foreach (var card in effect.Affected)
+                {
+                    if (effect.Context != null) effect.Context.Affected = card;
+                    change(card.Effective, effect.Change, effect.Context);
+                }
             }
         }
 

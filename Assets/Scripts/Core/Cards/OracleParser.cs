@@ -23,7 +23,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
-            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle)\b", Options);
+            @"\bthis (?:creature|land|artifact|enchantment|aura|equipment|permanent|spell|card|saga|token|planeswalker|vehicle|siege|battle|class)\b", Options);
 
         // Words in front of an ability that mean nothing by themselves. Others, such as "Solved" and "Max speed",
         // are conditions, so they are left in and the line is not understood.
@@ -35,7 +35,7 @@ namespace Commander.Core.Cards
         private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
         private static readonly Regex ChapterLine = new Regex(@"^(?<numbers>[IV]+(?:, [IV]+)*) — (?<text>.+)$", RegexOptions.CultureInvariant);
         private static readonly Regex LoyaltyLine = new Regex(@"^(?<cost>\+\d+|-\d+|-X|0): (?<text>.+)$", RegexOptions.CultureInvariant);
-        private static readonly Regex ActivatedLine = new Regex(@"^(?<cost>[^:""]+): (?<text>.+)$", RegexOptions.CultureInvariant);
+        private static readonly Regex ActivatedLine = new Regex(@"^(?<cost>[^:""\n]+): (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         private readonly string _name;
         private readonly string _typeLine;
@@ -229,6 +229,7 @@ namespace Commander.Core.Cards
         {
             var line = Normalize(original);
             if (line.Length == 0) return; // Nothing but reminder text.
+            if (_typeLine.Contains("Class") && TryLevelLine(line, original)) return;
             _isBelowLevelLine |= LevelLine.IsMatch(line);
             if (_isBelowLevelLine)
             {
@@ -238,9 +239,10 @@ namespace Commander.Core.Cards
             if (TryKeywordLine(line, original)) return;
 
             _scope = new Scope();
+            var before = (_behavior.Triggers.Count, _behavior.Statics.Count, _behavior.Activated.Count);
             try
             {
-                (TryLine(line) ? _behavior.ImplementedLines : _behavior.UnimplementedLines).Add(original);
+                (TryLine(line) && TryLimitToLevel(before) ? _behavior.ImplementedLines : _behavior.UnimplementedLines).Add(original);
             }
             catch (Exception exception) when (!(exception is OutOfMemoryException))
             {
@@ -354,6 +356,7 @@ namespace Commander.Core.Cards
                 return match.Success;
             }
 
+            text = Regex.Replace(text, @" Activate only (?<first>(?:during|if) [^.]+) and only (?<second>once each turn|as a sorcery)\.", " Activate only ${first}. Activate only ${second}.", Options);
             var isSorcerySpeed = Take(OnlySorcery, out _);
             var isOnce = Take(OnlyOnce, out _);
             var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;
@@ -383,7 +386,7 @@ namespace Commander.Core.Cards
                 IsOncePerTurn = isOnce,
                 Condition = condition,
                 CostsLess = less,
-                Zone = FindZone(cost, costText)
+                Zone = FindZoneOfEffect(text) ?? FindZone(cost, costText)
             };
             _behavior.Activated.Add(ability);
             _scope.KeepsThisAbility?.Abilities.Activated.Add(ability);

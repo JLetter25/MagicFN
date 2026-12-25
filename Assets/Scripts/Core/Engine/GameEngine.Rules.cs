@@ -70,6 +70,38 @@ namespace Commander.Core.Engine
             return Cast(player, card, FindWaysToCast(player, card, permission, spells), null, outcome);
         }
 
+        bool IGameEffects.CanPlayLand(int playerId, int cardId) => State.TryGetCard(cardId, out var card) && card.GetFace(0).IsLand &&
+            State.ActivePlayerId == playerId && State.GetPlayer(playerId).LandPlaysRemaining > 0;
+
+        IEnumerable<ChoiceRequest> IGameEffects.PlayLand(int playerId, int cardId)
+        {
+            var (player, card) = (State.GetPlayer(playerId), State.GetCard(cardId));
+            player.LandsPlayedThisTurn++;
+            foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.")) yield return request;
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId });
+        }
+
+        void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds)
+        {
+            ((IGameEffects)this).MoveCards(cardIds, ZoneType.Exile);
+            foreach (var card in cardIds.Select(State.GetCard).Where(c => c.Zone == ZoneType.Exile)) card.IsHidden = true;
+        }
+
+        void IGameEffects.RemoveFromCombat(int cardId)
+        {
+            State.Combat?.Remove(cardId);
+            State.Touch();
+        }
+
+        void IGameEffects.SetClassLevel(int cardId, int level)
+        {
+            var card = State.GetCard(cardId);
+            card.ClassLevel = level;
+            State.Touch();
+            WriteLog($"{card.Name} is level {level} now.");
+            Trigger(new TriggerEvent(TriggerType.ReachesLevel) { Card = card, PlayerId = card.ControllerId, Chapter = level });
+        }
+
         // ---------------------------------------------------------------- Copies on the stack
 
         /// <summary>

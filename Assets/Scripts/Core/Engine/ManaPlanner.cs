@@ -158,6 +158,7 @@ namespace Commander.Core.Engine
             {
                 var rule = ability.Rule;
                 if (rule.OnlyFor is ManaType only && mana.All(u => u.Type != only)) continue;
+                if (rule.OnlyForChosenColor && !(ManaCost.TryParseColor(source.ChosenType, out var needed) && mana.Any(u => u.Type == needed))) continue;
                 if (rule.AddsMana != null) mana.AddRange(rule.AddsMana.Select(type => new ManaUnit(type, source.Effective.HasType("Snow"))));
                 if (rule.AddsSameMana) mana.Add(new ManaUnit(mana[0].Type, source.Effective.HasType("Snow")));
                 if (rule.AddsChosenColor && ManaCost.TryParseColor(source.ChosenType, out var chosen)) mana.Add(new ManaUnit(chosen, source.Effective.HasType("Snow")));

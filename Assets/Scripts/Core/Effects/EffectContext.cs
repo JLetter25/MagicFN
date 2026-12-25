@@ -177,6 +177,9 @@ namespace Commander.Core.Effects
                 ? snapshot
                 : new CardSnapshot(card);
 
+        /// <summary>The permanent that a static ability is changing right now, for "each creature gets +1/+1 for each other creature that ...".</summary>
+        internal CardInstance Affected { get; set; }
+
         /// <summary>Who controlled the spells and abilities that were targeted on the stack, by the number of the target.</summary>
         internal Dictionary<int, int> TargetControllers { get; } = new Dictionary<int, int>();
 

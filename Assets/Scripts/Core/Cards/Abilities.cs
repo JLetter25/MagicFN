@@ -140,6 +140,9 @@ namespace Commander.Core.Cards
         Defeated,
         TokenCreated,
         IsDealtDamage,
+        /// <summary>A Class reached the level in <see cref="TriggerCondition.Chapter"/>.</summary>
+        ReachesLevel,
+
         /// <summary>A Saga reached the chapter in <see cref="TriggerCondition.Chapter"/>.</summary>
         ChapterReached,
         TapsForMana,
@@ -245,6 +248,8 @@ namespace Commander.Core.Cards
         EntersWithCounters,
         /// <summary>Triggered abilities of matching permanents trigger an additional time.</summary>
         TriggersAgain,
+        /// <summary>Something does not make abilities of matching permanents trigger.</summary>
+        DoesNotTrigger,
         LoseLife
     }
 

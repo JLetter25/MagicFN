@@ -154,8 +154,15 @@ namespace Commander.Core.Engine
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
             return playable.Select(p => (GameAction)new PlayLand(player.PlayerId, p.InstanceId, p.Face))
                 .Concat(playable.Select(p => new CastSpell(player.PlayerId, p.InstanceId, p.Face,
-                    option: state.GetCard(p.InstanceId) is CardInstance card && card.Zone == ZoneType.Graveyard && card.HasFlashback &&
-                        !ActionRules.FindPermissions(state, player, card, card.GetFace(p.Face)).Any() ? Keyword.Flashback : null) { TapsForMana = tapsForMana }));
+                    option: GetGraveyardOption(state, player, state.GetCard(p.InstanceId), p.Face)) { TapsForMana = tapsForMana }));
+        }
+
+        /// <summary>"Flashback" or "Escape" for a card in the graveyard with one way to cast it from there. The game asks when there are more.</summary>
+        private static string GetGraveyardOption(GameState state, PlayerState player, CardInstance card, int faceIndex)
+        {
+            if (card.Zone != ZoneType.Graveyard || ActionRules.FindPermissions(state, player, card, card.GetFace(faceIndex)).Any()) return null;
+            var options = card.GetFace(faceIndex).Behavior.CastingOptions.Where(o => o.IsFromGraveyard).ToList();
+            return options.Count == 1 ? options[0].Name : null;
         }
 
         /// <summary>Cards that something allows the player to play from an unusual place.</summary>

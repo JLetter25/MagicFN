@@ -147,6 +147,13 @@ namespace Commander.Core.Cards
             return null;
         }
 
+        /// <summary>"Return ~ from your graveyard to the battlefield" can only be used while it is there. Null when the text says nothing about it.</summary>
+        private static ZoneType? FindZoneOfEffect(string text)
+        {
+            var match = Regex.Match(text, "\\b(?:return|put) ~ from your (?<zone>graveyard|hand) ", Options);
+            return !match.Success ? (ZoneType?)null : match.Groups["zone"].Value.Equals("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Graveyard;
+        }
+
         /// <summary>Where a card has to be to use an ability with this cost.</summary>
         private static ZoneType FindZone(Cost cost, string text) => cost.DiscardsSource || Regex.IsMatch(text, "exile ~ from your hand", Options) ? ZoneType.Hand
             : Regex.IsMatch(text, "exile ~ from your graveyard", Options) ? ZoneType.Graveyard : ZoneType.Battlefield;

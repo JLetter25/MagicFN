@@ -23,7 +23,7 @@ namespace Commander.Core.Cards
             // "Enchant creature, land, or planeswalker" is one ability.
             var parts = Regex.IsMatch(line, "^(?:enchant [a-z ,]+, or |flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
-            if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' ]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?—.+$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
+            if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' -]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?—.+$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 
             var unknown = parts.Where(part => !TryAddKeyword(part.Trim())).ToList();
             if (unknown.Count == 0) _behavior.ImplementedLines.Add(original);
@@ -605,6 +605,18 @@ namespace Commander.Core.Cards
                 change.SetPower = int.Parse(match.Groups["p"].Value);
                 change.SetToughness = int.Parse(match.Groups["t"].Value);
                 return SetSubject(match.Groups["who"].Value) ? ability : null;
+            }
+
+            // "Gets +1/+1 and has trample and "Whenever ..."": the same change with one more ability.
+            match = Regex.Match(text, @"^(?<rest>.+? (?:has|have) [^""]+?),? and ""(?<quoted>[^""]+)""$", Options);
+            if (match.Success)
+            {
+                var most = ParseOneModification(match.Groups["rest"].Value, line);
+                var quoted = most?.Change == null ? null : ParseQuoted(match.Groups["quoted"].Value);
+                if (quoted == null) return null;
+                most.Change.Abilities = most.Change.Abilities ?? new CardBehavior();
+                most.Change.Abilities.Include(quoted);
+                return most;
             }
 
             match = Regex.Match(text, @"^(?<who>.+?) (?:has|have) ""(?<quoted>.+)""$", Options);

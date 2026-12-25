@@ -143,6 +143,9 @@ namespace Commander.Core.Cards
         /// <summary>For "one mana of the chosen color".</summary>
         public bool AddsChosenColor { get; internal set; }
 
+        /// <summary>For "whenever ... causes you to add one or more mana of the chosen color".</summary>
+        public bool OnlyForChosenColor { get; internal set; }
+
         /// <summary>For "taps a permanent for {C}".</summary>
         public ManaType? OnlyFor { get; internal set; }
 

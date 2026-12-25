@@ -34,7 +34,7 @@ namespace Commander.Core.Engine
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
-            if (leaving.RemoveAll(l => l.Reason == StateBasedAction.LethalDamage && TryRegenerate(l.Card)) > 0) return true;
+            if (leaving.RemoveAll(l => l.Reason == StateBasedAction.LethalDamage && (TryRegenerate(l.Card) || TryUmbraArmor(l.Card))) > 0) return true;
             var newestWorld = permanents.Where(c => c.Effective.HasType("World")).OrderByDescending(c => c.Timestamp).FirstOrDefault();
             if (newestWorld != null)
             {

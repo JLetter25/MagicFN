@@ -63,7 +63,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: choose the card to hide.", cards, "Hide {0}");
             yield return ask;
-            context.Game.MoveCard(ask.CardId.Value, ZoneType.Exile);
+            context.Game.ExileFaceDown(new[] { ask.CardId.Value });
             context.Game.LinkExiledCards(context.Item, new[] { ask.CardId.Value }, false);
             var rest = cards.Where(c => c.InstanceId != ask.CardId).Select(c => c.InstanceId).ToList();
             context.State.Random.Shuffle(rest);
@@ -127,6 +127,30 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             foreach (var card in _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield)) card.RegenerationShields++;
+        }
+    }
+
+    /// <summary>"Remove target attacking creature from combat."</summary>
+    internal sealed class RemoveFromCombat : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public RemoveFromCombat(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context)) context.Game.RemoveFromCombat(card.InstanceId);
+        }
+    }
+
+    /// <summary>A Class reaches its next level.</summary>
+    internal sealed class SetClassLevel : SimpleEffect
+    {
+        private readonly int _level;
+        public SetClassLevel(int level) => _level = level;
+
+        protected override void Apply(EffectContext context)
+        {
+            if (context.IsSourceStillThere) context.Game.SetClassLevel(context.Source.InstanceId, _level);
         }
     }
 

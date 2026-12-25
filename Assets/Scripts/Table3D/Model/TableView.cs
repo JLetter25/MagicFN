@@ -136,8 +136,13 @@ namespace Commander.Table3D
         public TableCard Graveyard { get; }
         public TableCard Exile { get; }
 
-        private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards) =>
-            cards.Count == 0 ? null : TableCard.FaceUp(state, seatId, cards.Reverse().ToList());
+        private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards)
+        {
+            if (cards.Count == 0) return null;
+            // Cards that were exiled face down only count.
+            var known = cards.Where(c => !c.IsHidden).Reverse().ToList();
+            return known.Count == 0 ? TableCard.FaceDown(seatId, cards[0].Zone, cards.Count) : TableCard.FaceUp(state, seatId, known, cards.Count);
+        }
 
         private static IEnumerable<CardInstance> WithAttachments(IEnumerable<CardInstance> cards)
         {
@@ -149,6 +154,10 @@ namespace Commander.Table3D
         private static string GetDetails(GameState state, PlayerState player)
         {
             var details = new List<string> { $"Hand {player.Hand.Count}", $"Library {player.Library.Count}" };
+            var phasedOut = state.Cards.Count(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId);
+            if (phasedOut > 0) details.Add($"Phased out {phasedOut}");
+            var hidden = player.Exile.Count(c => c.IsHidden);
+            if (hidden > 0) details.Add($"Exiled face down {hidden}");
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
             if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
             details.AddRange(player.CommanderDamageReceivedByCardId.Select(d => $"{d.Value} damage from {state.GetCard(d.Key).Name}"));

@@ -92,6 +92,12 @@ namespace Commander.Core.State
         public bool SummoningSickness { get; internal set; }
         public int DamageMarked { get; internal set; }
 
+        /// <summary>Whether it is exiled face down. Nobody may be shown which card it is.</summary>
+        public bool IsHidden { get; internal set; }
+
+        /// <summary>For Classes. Every other permanent stays at 1.</summary>
+        public int ClassLevel { get; internal set; } = 1;
+
         /// <summary>For echo: whether it came under its controller's control since their last turn began.</summary>
         internal bool IsNewThisTurn { get; set; }
 
@@ -293,6 +299,8 @@ namespace Commander.Core.State
             IsOnAdventure = false;
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
+            ClassLevel = 1;
+            IsHidden = false;
             DrawnOnTurn = 0;
             CastingOption = null;
             WasCast = false;

@@ -175,7 +175,7 @@ namespace Commander.Core.Engine
             foreach (var group in action.Attacks.Where(a => a.Target.PlayerId != null).GroupBy(a => state.GetPlayer(a.Target.PlayerId.Value)))
             {
                 var limit = state.FindRules(RuleType.AttackLimit, group.Key).Where(r => r.Ability.Rule.Cards == null).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
-                if (group.Count() > limit) return $"Only {limit} creature(s) can attack {group.Key.Name}.";
+                if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
             }
             var tax = GetAttackTax(state, action.Attacks);
             if (tax > 0 && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {{{tax}}} for these attacks.";

@@ -19,19 +19,22 @@ namespace Commander.Core.State
         {
             var lines = new List<string>();
             // Without this a player waits for something that never happens.
-            lines.AddRange(card.Face.Behavior.UnimplementedLines.Select(l => $"Does nothing in this game yet: \"{Shorten(l.Replace("\n", " "))}\""));
+            lines.AddRange(card.Face.Behavior.UnimplementedLines.Select(l => $"Does nothing in this game yet: \"{Wording.Shorten(l.Replace("\n", " "), MostText)}\""));
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return lines;
 
             if (card.CopiedFace != null && !card.IsToken) lines.Add($"A copy. The card itself is {card.GetFace(card.CurrentFaceIndex).Name}.");
             AddControl(lines, state, card, viewerId);
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
             if (card.IsCreature && HasOtherStats(card)) lines.Add($"{card.Power}/{card.Toughness} now, {DescribeOwnStats(card)}:");
-            var changes = IsUnchanged(card) ? XX;
+            var changes = IsUnchanged(card) ? new List<AppliedChange>() : state.GetAppliedChanges(card).ToList();
+            var reasons = new List<string>();
             foreach (var change in changes.GroupBy(c => (c.Source, c.Effect)))
             {
                 var what = DescribeAll(state, card, change.ToList(), viewerId);
-                if (what.Count > 0) lines.Add(Join(what) + DescribeSource(state, card, change.Key.Source, change.Key.Effect, viewerId));
+                if (what.Count > 0) reasons.Add(Join(what) + DescribeSource(state, card, change.Key.Source, change.Key.Effect, viewerId));
             }
+            // The same ability may have done the same thing many times.
+            lines.AddRange(reasons.GroupBy(r => r).Select(g => g.Count() == 1 ? g.Key : $"{g.Key} ({g.Count()} times)"));
             if (card.IsCreature && counters != 0) lines.Add($"{Signed(counters)}/{Signed(counters)} from counters");
             return lines;
         }
@@ -73,7 +76,7 @@ namespace Commander.Core.State
                 var before = step.Before;
                 var after = step.After;
                 if (after.HasLostAbilities && !before.HasLostAbilities) parts.Add("no abilities of its own");
-                var stats = card.IsCreature ? DescribeStats(step) : null;
+                var stats = card.IsCreature ? DescribeStats(step, card.Face.HasType("Creature")) : null;
                 if (stats != null) parts.Add(stats);
                 var gained = after.Types.Except(before.Types).ToList();
                 if (after.IsEveryCreatureType && !before.IsEveryCreatureType) parts.Add("every creature type");
@@ -86,18 +89,18 @@ namespace Commander.Core.State
                     parts.AddRange(Without(before.Keywords, after.Keywords).Select(k => "no " + NameKeyword(state, k, viewerId)));
                 }
                 parts.AddRange(Without(after.Keywords, before.Keywords).Select(k => NameKeyword(state, k, viewerId)));
-                var abilities = after.Triggers.Except(before.Triggers).Cast<Ability>().Concat(after.Activated.Except(before.Activated)).Select(a => $"\"{Shorten(a.Text)}\"").ToList();
+                var abilities = after.Triggers.Except(before.Triggers).Cast<Ability>().Concat(after.Activated.Except(before.Activated)).Select(a => $"\"{Wording.Shorten(a.Text, MostText)}\"").ToList();
                 parts.AddRange(abilities);
                 if (abilities.Count == 0 && after.ManaOptions.Count > before.ManaOptions.Count) parts.Add("a mana ability");
             }
             return parts;
         }
 
-        private static string DescribeStats(AppliedChange step)
+        private static string DescribeStats(AppliedChange step, bool wasCreature)
         {
             var power = step.After.Power - step.Before.Power;
             var toughness = step.After.Toughness - step.Before.Toughness;
-            if (step.SetsStats) return $"{step.After.Power}/{step.After.Toughness} instead of {step.Before.Power}/{step.Before.Toughness}";
+            if (step.SetsStats) return wasCreature ? $"{step.After.Power}/{step.After.Toughness} instead of {step.Before.Power}/{step.Before.Toughness}" : $"{step.After.Power}/{step.After.Toughness}";
             return power == 0 && toughness == 0 ? null : $"{Signed(power, toughness)}/{Signed(toughness, power)}";
         }
 
@@ -168,7 +171,7 @@ namespace Commander.Core.State
             var effect = state.ContinuousEffects.Where(e => e.NewControllerId == card.ControllerId && e.Affects(card)).OrderBy(e => e.Timestamp).LastOrDefault();
             if (aura != null && (effect == null || aura.Timestamp > effect.Timestamp)) lines.Add($"{who} because of {aura.Name}");
             else if (effect != null) lines.Add(who + DescribeSource(state, card, null, effect, viewerId).Replace(" from ", " because of "));
-            else lines.Add(who + ".");
+            else lines.Add($"{who}, and it belongs to {(card.OwnerId == viewerId ? "you" : state.GetPlayer(card.OwnerId).Name)}");
         }
 
         // ---------------------------------------------------------------- Words
@@ -176,12 +179,5 @@ namespace Commander.Core.State
         private static string Signed(int number, int other = 0) => number > 0 || (number == 0 && other >= 0) ? "+" + number : number == 0 ? "-0" : number.ToString();
 
         private static string Join(IReadOnlyList<string> parts) => string.Concat(char.ToUpperInvariant(parts[0][0]), parts[0].Substring(1), parts.Count == 1 ? "" : ", " + string.Join(", ", parts.Skip(1)));
-
-        private static string Shorten(string text)
-        {
-            if (text.Length <= MostText) return text;
-            var end = text.LastIndexOf(' ', MostText);
-            return text.Substring(0, end > 0 ? end : MostText).TrimEnd(',', '.', ';') + "\u2026";
-        }
     }
 }

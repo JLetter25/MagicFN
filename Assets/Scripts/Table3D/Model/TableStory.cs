@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 
 namespace Commander.Table3D
@@ -125,9 +126,9 @@ namespace Commander.Table3D
                 case TableEventKind.AbilityUsed: return $"{Who(one.PlayerId, "use")} {names}{at}{Explain(one.Text)}";
                 case TableEventKind.AbilityTriggered: 
                     if (one.Card == null) return null;
-                    return $"{one.Card.Name} triggers{at}{(group.Count == 1 ? "" : $" ({group.Count} times)")}{Explain(Shorten(FindEffect(one.Text)))}";
+                    return $"{one.Card.Name} triggers{at}{(group.Count == 1 ? "" : $" ({group.Count} times)")}{Explain(Wording.Shorten(FindEffect(one.Text, one.Card.Name), MostText))}";
                 case TableEventKind.Stopped: return $"{names} {one.Text}";
-                case TableEventKind.TokenMade: return $"{Who(one.PlayerId, "make")} {(group.Count == 1 ? "a" : group.Count.ToString())} {one.Card?.Name} {(group.Count == 1 ? "token" : "tokens")}";
+                case TableEventKind.TokenMade: return $"{Who(one.PlayerId, "make")} {(group.Count == 1 ? Wording.AddArticle(one.Card?.Name ?? "") : $"{group.Count} {one.Card?.Name}")} {(group.Count == 1 ? "token" : "tokens")}";
                 case TableEventKind.Attack: return $"{Who(one.PlayerId, "attack")} {aim} with {names}";
                 case TableEventKind.Block: return $"{names} {(group.Count == 1 ? "blocks" : "block")} {aim}";
                 // The spell or ability has been told already, and wounds of creatures matter only when they die.
@@ -176,22 +177,16 @@ namespace Commander.Table3D
         private string Whom(int player) => player == _viewerId ? "you" : _nameOf(player);
 
         /// <summary>"When Bear enters, draw a card" becomes "draw a card", because it is told right after Bear has entered.</summary>
-        private static string FindEffect(string text)
+        private static string FindEffect(string text, string name)
         {
+            // Many names have a comma as well, and the line begins with the name.
+            text = text.Replace(name, "it");
             var effect = Trigger.Match(text).Groups["effect"].Value;
             return effect.Length == 0 ? text : effect;
         }
 
         // "Whenever a Goblin, Elf, or Bear you control attacks, if you have ten life, draw a card."
         private static readonly Regex Trigger = new Regex(@"^(?:When|Whenever|At)\b.*?, (?!if |or |and |[^,.]*, (?:or|and) )(?<effect>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
-
-        /// <summary>Long texts end after the last whole word that fits. The card, which the line shows, has the rest.</summary>
-        private static string Shorten(string text)
-        {
-            if (text.Length <= MostText) return text;
-            var end = text.LastIndexOf(' ', MostText);
-            return text.Substring(0, end > 0 ? end : MostText).TrimEnd(',', '.', ';') + "\u2026";
-        }
 
         private static string Explain(string text) => text.Length == 0 ? "" : ": " + text.TrimEnd('.');
 

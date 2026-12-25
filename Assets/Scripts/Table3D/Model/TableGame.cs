@@ -519,8 +519,8 @@ namespace Commander.Table3D
                 if (YourDecision == DecisionType.Choice) return QuestionHelp.Explain(State);
                 if (YourDecision == DecisionType.AssignDamage) return "Deal Damage gives each blocker enough to die, one after the other.";
                 if (!_isResponse) return "";
-                var after = State.Stack.Count > 0 ? $"With \"{ResponseText}\" it happens as it says." : $"With \"{ResponseText}\" the game goes on.";
-                return ResponseLeft == null ? after : after + " So it does when the time is up.";
+                var what = State.Stack.Count > 0 ? "it happens" : "the game goes on";
+                return _isHeld ? $"Press \"{ResponseText}\" when you are done, and {what}." : $"If you do nothing, {what} when the time is up.";
             }
         }
 
@@ -770,10 +770,16 @@ namespace Commander.Table3D
             }
         }
 
+        private static readonly IReadOnlyDictionary<string, string> ColorNames = new Dictionary<string, string>
+        {
+            ["{W}"] = "White {W}", ["{U}"] = "Blue {U}", ["{B}"] = "Black {B}", ["{R}"] = "Red {R}", ["{G}"] = "Green {G}", ["{C}"] = "Colorless {C}"
+        };
+
         /// <summary>Two Bears are not the same when one of them is tapped, so permanents come with their state.</summary>
         private string DescribeOption(ChoiceOption option, int? cardId)
         {
             if (option.Target.PlayerId == _seat) return "You";
+            if (State.PendingChoice.Type == ChoiceType.Color && ColorNames.TryGetValue(option.Label, out var color)) return color;
             if (!(cardId is int id) || !State.TryGetCard(id, out var card) || card.Zone != ZoneType.Battlefield) return option.Label;
             var notes = new[] { CardNotes.GetStats(card), card.IsTapped ? "tapped" : "" }.Where(n => n.Length > 0).Concat(CardNotes.Get(State, card, _seat)).ToList();
             return option.Label + (notes.Count == 0 ? "" : $" [{string.Join(", ", notes)}]");

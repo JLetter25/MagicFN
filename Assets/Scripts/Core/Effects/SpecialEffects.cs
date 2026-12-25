@@ -391,7 +391,7 @@ namespace Commander.Core.Effects
             CardInstance found = null;
             if (options.Count > 0)
             {
-                var ask = new ChoiceRequest(ChoiceType.Card, player.PlayerId, $"{context.Source.Name}: search for a {_filter.Text}.",
+                var ask = new ChoiceRequest(ChoiceType.Card, player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)}.",
                     options.Select(c => new ChoiceOption($"Find {c.Name} ({c.Zone.ToString().ToLowerInvariant()})", c.InstanceId)).Concat(new[] { new ChoiceOption("Find nothing") }), context.Source.InstanceId);
                 yield return ask;
                 if (ask.CardId != null) found = context.State.GetCard(ask.CardId.Value);

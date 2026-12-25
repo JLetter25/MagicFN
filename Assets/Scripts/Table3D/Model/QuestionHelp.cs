@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -9,13 +10,16 @@ namespace Commander.Table3D
     /// <summary>Says why a question comes up and what the answers lead to, and what somebody else is deciding.</summary>
     internal static class QuestionHelp
     {
+        /// <summary>The most letters of a text from a card, which is also shown in full.</summary>
+        private const int MostText = 240;
+
         /// <summary>For the player who has to answer. Empty when the question says it all.</summary>
         public static string Explain(GameState state)
         {
             var choice = state.PendingChoice;
             var lines = new List<string>();
             var cause = FindCause(state, choice);
-            if (cause != null) lines.Add($"This comes from {cause}.");
+            if (cause != null) lines.Add($"The card says: \"{Wording.Shorten(cause, MostText)}\"");
             var meaning = ExplainType(choice);
             if (meaning != null) lines.Add(meaning);
             // Words such as "surveil" are explained where they are asked about.
@@ -28,8 +32,9 @@ namespace Commander.Table3D
         {
             var top = FindAsking(state, choice);
             if (top == null || top.Kind != StackItemKind.Ability) return null;
-            var text = top.Describe().TrimEnd('.');
-            return choice.Prompt.Contains(text) ? null : text;
+            var text = top.Describe();
+            if (text.StartsWith(top.Name + ": ", StringComparison.Ordinal)) text = text.Substring(top.Name.Length + 2);
+            return text.Length == 0 || choice.Prompt.Contains(text) ? null : text;
         }
 
         /// <summary>What is happening right now, if that is what asks. What is still being cast is not on the stack yet.</summary>
@@ -60,12 +65,12 @@ namespace Commander.Table3D
                 case ChoiceType.LegendRule: return "Of legendary permanents with the same name you may only have one. The others go to your graveyard.";
                 case ChoiceType.CommanderReturn: return "From the command zone you can cast it again, for {2} more each time. Elsewhere it stays until a card brings it back.";
                 case ChoiceType.CommanderRedirect: return "From the command zone you can cast it again, for {2} more each time.";
-                case ChoiceType.TriggerOrder: return "If you do not mind the order, press Any Order.";
+                case ChoiceType.TriggerOrder: return "It hardly ever matters. Press Any Order to leave it to the game.";
                 case ChoiceType.PhyrexianPayment: return "Each of these symbols costs one mana or 2 life.";
                 case ChoiceType.Target when canCancel: return "Click a glowing card or player, or a line here. Nothing is paid before that, so you can still take it back.";
                 case ChoiceType.Target: return "Click a glowing card or player, or a line here.";
                 case ChoiceType.X: return "A higher X costs more mana and does more.";
-                case ChoiceType.Payment: return "The game taps your lands for it. If you do not pay, what the card says about that happens.";
+                case ChoiceType.Payment when choice.Options.Count > 2: return "If you pay, the game taps your lands for it. You can also tap them yourself first.";
                 default: return null;
             }
         }

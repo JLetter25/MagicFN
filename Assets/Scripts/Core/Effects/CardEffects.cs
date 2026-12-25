@@ -45,7 +45,7 @@ namespace Commander.Core.Effects
                     var options = _filter.FindIn(_zone, context).Where(c => !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {_filter.Text}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {Wording.One(_filter.Text)}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
                     if (ask.CardId == null) break;
                     context.Selected.Add(ask.CardId.Value);

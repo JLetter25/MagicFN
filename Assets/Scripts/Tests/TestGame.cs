@@ -17,9 +17,14 @@ namespace Commander.Tests
         public static CardDefinition Bear => MockDecks.Creature("Bear", "{1}{G}", "Bear", 2, 2);
 
         public TestGame(int players = 4, IEffectResolver effects = null, int librarySize = 60, GameOptions options = null)
+            : this(Enumerable.Range(0, players).Select(_ => Enumerable.Repeat(Forest, librarySize)), effects, options)
         {
-            var seats = Enumerable.Range(0, players)
-                .Select(i => new PlayerSeat("P" + i, new CardDefinition[0], Enumerable.Repeat(Forest, librarySize))).ToList();
+        }
+
+        /// <summary>A game with these libraries. All players keep their first hand.</summary>
+        public TestGame(IEnumerable<IEnumerable<CardDefinition>> libraries, IEffectResolver effects = null, GameOptions options = null)
+        {
+            var seats = libraries.Select((cards, i) => new PlayerSeat("P" + i, new CardDefinition[0], cards)).ToList();
             options ??= new GameOptions { AutoAssignDamage = true };
             options.StartingPlayerId = 0;
             Engine = new GameEngine(1, seats, options, effects);
@@ -161,7 +166,7 @@ namespace Commander.Tests
 
         public void Pass()
         {
-            Assert.That(State.Decision, Is.EqualTo(DecisionType.Priority));
+            Assert.That(State.Decision, Is.EqualTo(DecisionType.Priority), State.PendingChoice?.Prompt);
             Submit(new PassPriority(State.DecisionPlayerId));
         }
 

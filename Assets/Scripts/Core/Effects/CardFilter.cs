@@ -221,8 +221,7 @@ namespace Commander.Core.Effects
         public static CardSet Selected => new CardSet("those cards", c => c.Selected.Select(c.State.GetCard));
 
         /// <summary>For "the exiled card": what was exiled to pay for this ability, or else what other abilities of the same permanent have exiled.</summary>
-        internal static CardSet ExiledWithSource => new CardSet("the exiled card", c => c.Item?.SourceSnapshot == null
-            ? Enumerable.Empty<CardInstance>()
+        internal static CardSet ExiledWithSource => new CardSet("the exiled card", c => c.Item?.SourceSnapshot == null ? Cards.OracleParser.FindExiledWith(c)
             : c.Paid.Any(p => p.Kind == Cards.CostKind.Exile || p.Kind == Cards.CostKind.ExileFromGraveyard) ? FindPaidExiles(c) : c.State.LinkedExiles.Where(l => l.SourceId == c.Item.SourceSnapshot.CardId && l.SourceZoneChanges == c.Item.SourceSnapshot.ZoneChangeCount)
                 .Select(l => l.Find(c.State)).Where(card => card != null));
 

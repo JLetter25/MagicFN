@@ -24,12 +24,15 @@ Changes are first listed under Unreleased. To make a version:
   miracle can stay hidden. A defeated Siege is cast, so it can be countered, and you may leave it in exile. Any card in exile can gain suspend.
 - Creatures can enter the battlefield blocking (Brimaz), excess damage can go to a creature's controller (Gandalf's Sanction), and flip cards flip.
 - Hone counters make the equipped creature stronger. Cards with them counted as finished, but the counters did nothing.
-- **177 more cards work fully,** most of them cards that are played now and then. Of the 10,500 most played cards 9,081 are Full now, and of those between
-  3,501 and 7,000 it is 2,994 instead of 2,826.
+- **177 more cards work fully,** most of them cards that are played now and then.
 - Cards can give keywords with a cost to other cards: prowl, evoke, replicate, emerge, warp, offspring, ninjutsu, foretell, miracle, mayhem, encore
   and more, as Ashling, Satoru, Tannuk and Green Goblin do. Prowl, renown, flanking and poisonous are new, and pointing at them explains them.
 - Abilities about the final chapter of a Saga work (Tom Bombadil, Narci), and so do copies with exceptions, such as a creature that comes back as Food.
 - Damage by several creatures at the same time counts as one loss of life, as in the rules. Before, "whenever an opponent loses life" triggered for each of them.
+- **About 285 more cards work fully, most of them seldom played ones.** Among them are Hive Mind, Aluren, Contamination, Saffi Eriksdotter, Marvo, Lich's Mastery,
+  Phyrexian Processor, Wizard's Spellbook and the Chancellors and other cards that you reveal from your opening hand. Clashes, foraging, learning and the end of a
+  combat phase are new. Of the 10,500 most played cards 9,362 are Full now.
+- Finished cards that did something wrong are fixed: Animal Friend counted itself, and "another target creature" could be the creature that set off the ability.
 - About 25 more cards work, such as Delay, Jhoira of the Ghitu, The Tenth Doctor, Deep Forest Hermit and Gideon's Sacrifice.
 
 ## 0.12.0 - 2026-12-25

@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"(?<you>(?:that )?you control)|(?<own>(?:that )?you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
-            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
+            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|(?:other than the permanent named (?<giver>.+)$)|" +
             @"(?<chosencolor>of the chosen color|that(?:'s| is| are) the chosen color)|of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
             @"(?:each )?with power (?<above>greater than its base power)|" +
             @"with (?<basic>a basic land type)|" +
@@ -129,6 +129,11 @@ namespace Commander.Core.Cards
                 conditions.Add((card, context) => players.Find(context).Any(p => p.PlayerId == card.ControllerId));
             }
             else if (match.Groups["other"].Success) filter.ExcludesSource = true;
+            else if (match.Groups["giver"].Success)
+            {
+                var giver = match.Groups["giver"].Value;
+                conditions.Add((card, context) => card != FindGiver(giver, context));
+            }
             else if (match.Groups["chosencolor"].Success)
             {
                 if (!_choosesColor) return false;
@@ -269,6 +274,8 @@ namespace Commander.Core.Cards
             var notColors = new List<ManaType>();
             var hasNoun = false;
 
+            // Here "legendary" is one of two kinds, and in "legendary creature" something that has to be true as well.
+            text = Regex.Replace(text, "\\blegendary and/or\\b", "either-legendary and/or", Options);
             foreach (var word in Regex.Replace(text.Replace("Time Lord", "Time-Lord"), "\\b(enchanted|equipped) or (?:enchanted|equipped)\\b", "enchanted-or-equipped", Options).Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 lastWord = word.ToLowerInvariant();
@@ -331,6 +338,7 @@ namespace Commander.Core.Cards
                         conditions.Add((card, _) => new[] { "Assassin", "Mercenary", "Pirate", "Rogue", "Warlock" }.Any(card.Effective.HasType));
                         hasNoun = true;
                         continue;
+                    case "either-legendary": alternatives[alternatives.Count - 1].Types.Add("Legendary"); continue;
                     case "basic":
                     case "snow":
                     case "legendary": allOf.Add(Capitalize(word)); continue;
@@ -462,7 +470,7 @@ namespace Commander.Core.Cards
                 _scope.Before.Add(new ChooseCards(PlayerSet.You, noun.Filter, noun.Zone, count));
                 return _scope.Mention(CardSet.Selected);
             }
-            return null;
+            return _isSeldom ? ParseSeldomCards(text) : null;
         }
 
         /// <summary>For "any number of target creatures". More than this is never needed in practice.</summary>
@@ -758,10 +766,10 @@ namespace Commander.Core.Cards
             {
                 case "it's your turn": return Condition.YourTurn;
                 case "it's not your turn": return Condition.YourTurn.Not;
-                case "~ was kicked": return Condition.CastWith(Keyword.Kicker);
+                case "~ was kicked": return Condition.WasKicked;
                 case "it was kicked":
                 case "he was kicked":
-                case "she was kicked": return _isSpell || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith(Keyword.Kicker) : null;
+                case "she was kicked": return _isSpell || _scope.It?.Text == CardSet.Source.Text ? Condition.WasKicked : null;
                 case "this spell was bargained":
                 case "~ was bargained":
                 case "it was bargained": return _isSpell || text.StartsWith("~") || _scope.It?.Text == CardSet.Source.Text ? Condition.CastWith("Bargain") : null;

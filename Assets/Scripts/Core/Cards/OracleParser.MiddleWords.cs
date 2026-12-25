@@ -46,7 +46,6 @@ namespace Commander.Core.Cards
             (@"\bthere are at least ([a-z]+) ([^.,]+? cards) in\b", "there are $1 or more $2 in"),
             (@"\ba third target creature\b", "another target creature"),
             (@"\bcreate [A-Z][a-z]+, an? (legendary [^.""]+? token)\. ([A-Z][a-z]+) enters tapped and attacking\.", "create a tapped and attacking $1 named $2."),
-            (@"\bmanifest dread if (this is the first time this ability has resolved this turn)\. Otherwise,", "if $1, manifest dread. Otherwise,"),
             (@"^(.+?) have ([a-z ]+?) and (renown \d+)\.$", "$1 have $2 and \"$3.\""),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 

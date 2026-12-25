@@ -33,7 +33,7 @@ namespace Commander.Core.Effects
             player = player ?? context.Controller;
             // Each effect that adds a coin doubles them. All but one are ignored, and nobody would keep one that loses.
             var coins = 1 << System.Math.Min(10, context.State.FindRules(RuleType.FlipsTwoCoins, player).Count());
-            var hasWon = false;
+            var hasWon = context.State.FindRules(RuleType.WinsFirstFlips, player).Any() && !context.State.History.Any(e => e.Type == TriggerType.FlipsCoin && e.PlayerId == player.PlayerId);
             for (var i = 0; i < coins; i++) hasWon |= context.State.Random.Next(2) == 0;
             context.Game.Write($"{player.Name} flips {(coins == 1 ? "a coin" : $"{coins} coins, ignores all but one,")} and {(hasWon ? "wins" : "loses")} the flip.");
             context.Game.Report(new TriggerEvent(TriggerType.FlipsCoin) { PlayerId = player.PlayerId, Amount = hasWon ? 1 : 0 });
@@ -86,7 +86,14 @@ namespace Commander.Core.Effects
             _sides = sides;
         }
 
-        protected override void Apply(EffectContext context) => Roll(context, _count.Evaluate(context), _sides);
+        /// <summary>For "ignore the lower roll".</summary>
+        internal bool OnlyHighest { get; set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            Roll(context, _count.Evaluate(context), _sides);
+            if (OnlyHighest && context.DieResults.Count > 1) context.DieResults = new[] { context.DieResults.Max() };
+        }
 
         internal static void Roll(EffectContext context, int wanted, int sides)
         {
@@ -113,8 +120,15 @@ namespace Commander.Core.Effects
 
         public DieTable(IReadOnlyList<(int From, int To, Effect Effect)> rows) => _rows = rows;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) =>
-            _rows.FirstOrDefault(r => context.DieResult >= r.From && context.DieResult <= r.To).Effect?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
+        /// <summary>For "and add the number of cards in your hand".</summary>
+        internal Amount Plus { get; set; } = 0;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            if (context.DieResults.Count == 0) return Enumerable.Empty<ChoiceRequest>();
+            var result = context.DieResult + Plus.Evaluate(context);
+            return _rows.FirstOrDefault(r => result >= r.From && result <= r.To).Effect?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
+        }
     }
 
     /// <summary>"For each even result, ..." and "for each odd result, ...".</summary>

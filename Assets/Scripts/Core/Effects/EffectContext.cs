@@ -30,6 +30,8 @@ namespace Commander.Core.Effects
             Looks = card.Effective;
             Face = card.Face;
             ChosenType = card.ChosenType;
+            NotedNumber = card.NotedNumber;
+            NotedCard = card.NotedCard;
             Attacks = card.AttackTarget;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
@@ -47,6 +49,8 @@ namespace Commander.Core.Effects
         public int ZoneChangeCount { get; }
         internal string CastingOption { get; }
         internal int TimesPaid { get; }
+        internal int NotedNumber { get; }
+        internal (int CardId, int ZoneChanges)? NotedCard { get; }
         internal bool WasCast { get; }
         internal int? EnchantedPlayerId { get; }
         internal ZoneType? CastFrom { get; }
@@ -84,8 +88,9 @@ namespace Commander.Core.Effects
         /// <summary>How much had happened this turn before this spell or ability began to resolve.</summary>
         internal int EventsBefore { get; private set; }
 
-        /// <summary>The cards that have changed zones since this spell or ability began to resolve.</summary>
-        internal IEnumerable<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedCards => State.Moves.Skip(_movesBefore);
+        /// <summary>The cards that have changed zones since this spell or ability began to resolve. For "when you do", also those of the effect before it.</summary>
+        internal IEnumerable<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedCards => MovedEarlier.Concat(State.Moves.Skip(_movesBefore));
+        internal IReadOnlyList<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedEarlier { get; set; } = Array.Empty<(CardSnapshot, ZoneType, ZoneType)>();
 
         /// <summary>For "that many" after permanents were exiled, also in an ability that this has set up for later.</summary>
         internal int CountExiled() => MovedCards.Count(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile) + ExiledBefore;
@@ -126,18 +131,11 @@ namespace Commander.Core.Effects
             (_movesBefore, EventsBefore) = (State.Moves.Count, State.History.Count);
             Item = item;
             Targets = targets;
-            Trigger = item.Trigger;
             foreach (var target in targets)
             {
                 if (target.CardId is int id && State.TryGetCard(id, out var card)) _snapshots[id] = new CardSnapshot(card);
             }
-            if (Trigger?.Snapshot != null)
-            {
-                _snapshots[Trigger.Snapshot.CardId] = Trigger.Snapshot;
-                // These abilities remember the card as it was right before the event moved it.
-                var isMoved = Trigger.Type == TriggerType.Dies || Trigger.Type == TriggerType.LeavesBattlefield || Trigger.Type == TriggerType.Sacrificed;
-                IsTriggerCardStillThere = Trigger.Card.ZoneChangeCount == Trigger.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0);
-            }
+            SetTrigger(item.Trigger);
             if (item.SourceSnapshot != null && Source.ZoneChangeCount != item.SourceSnapshot.ZoneChangeCount &&
                 !_snapshots.ContainsKey(Source.InstanceId))
             {
@@ -145,6 +143,17 @@ namespace Commander.Core.Effects
             }
             Pay(item.PaidCards);
             item.Memory?.Restore(this);
+        }
+
+        /// <summary>What set off the ability that these questions are about.</summary>
+        internal void SetTrigger(TriggerEvent happened)
+        {
+            Trigger = happened;
+            if (happened?.Snapshot == null) return;
+            _snapshots[happened.Snapshot.CardId] = happened.Snapshot;
+            // These abilities remember the card as it was right before the event moved it.
+            var isMoved = happened.Type == TriggerType.Dies || happened.Type == TriggerType.LeavesBattlefield || happened.Type == TriggerType.Sacrificed;
+            IsTriggerCardStillThere = happened.Card.ZoneChangeCount == happened.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0);
         }
 
         /// <summary>For the "if" in "whenever ..., if ..., ...", at the moment when the event happens.</summary>
@@ -231,6 +240,12 @@ namespace Commander.Core.Effects
 
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
+
+        /// <summary>Whether the controller won the last clash.</summary>
+        internal bool HasWonClash { get; set; }
+
+        /// <summary>A number that the player chose, or how much energy was paid, for "that many" and "the amount of {E} paid this way".</summary>
+        internal int ChosenNumber { get; set; }
 
         /// <summary>How much excess damage there was in this game before this spell or ability began to resolve.</summary>
         internal int ExcessBefore { get; }

@@ -176,7 +176,31 @@ namespace Commander.Core.Cards
         /// <summary>The attacking player may have the damage of these creatures go to what they attack, as though they weren't blocked.</summary>
         DamageAsUnblocked,
         /// <summary>These permanents can't be the targets of what a player does with the sources in <see cref="RuleChange.OtherCards"/>.</summary>
-        CannotBeTargeted
+        CannotBeTargeted,
+
+        /// <summary>These creatures crew Vehicles and saddle Mounts with their toughness. The Keyword "crew" is for Vehicles only.</summary>
+        CrewsWithToughness,
+
+        /// <summary>"Lethal damage dealt to creatures you control is determined by their power rather than their toughness."</summary>
+        LethalByPower,
+
+        /// <summary>For Equipment: the only creatures it can be attached to.</summary>
+        AttachesOnlyTo,
+
+        /// <summary>"Non-Human Werewolves you control can't transform."</summary>
+        CannotTransform,
+
+        /// <summary>"If an opponent would face a villainous choice, they face that choice an additional time."</summary>
+        FacesChoicesAgain,
+
+        /// <summary>"If a land is tapped for mana, it produces {C} instead of any other type and amount."</summary>
+        LandsProduceOnly,
+
+        /// <summary>The first coins that a player flips each turn come up heads.</summary>
+        WinsFirstFlips,
+
+        /// <summary>What opponents control can't make the player discard cards or sacrifice permanents, as the Keyword says.</summary>
+        OpponentsCannotMakeYou
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -317,7 +341,20 @@ namespace Commander.Core.Cards
         /// <summary>For AttackBan: the attacker, what it would attack, and who defends that.</summary>
         internal System.Func<State.GameState, CardInstance, GameTarget, int, bool> Forbids { get; set; }
 
+        /// <summary>For PlayFromZone: "as though they had flash".</summary>
+        internal bool IsAnyTime { get; set; }
+
+        /// <summary>For PlayFromZone: only the player's own cards, also of those that are exiled with the permanent.</summary>
+        internal bool OnlyOwnCards { get; set; }
+
+        /// <summary>For CannotActivate: "abilities that aren't mana abilities or loyalty abilities".</summary>
+        internal bool AllowsLoyalty { get; set; }
+
+        /// <summary>For AttacksWithoutHaste: only to attack somebody else than the controller of the permanent.</summary>
+        internal bool OnlyAgainstOpponents { get; set; }
+
         // For Damage.
+        internal bool HarmsEnchantedPlayer { get; set; }
         public int Times { get; internal set; } = 1;
         public bool Prevents { get; internal set; }
 

@@ -403,12 +403,15 @@ namespace Commander.Core.Cards
                     Effect Read(string part)
                     {
                         _scope.ThatPlayer = PlayerSet.Deciding;
-                        return ParseSentence(Capitalize(Regex.Replace(part, "^they ", "that player ", Options)));
+                        part = Wording.Capitalize(Regex.Replace(part, "^they ", "that player ", Options));
+                        return ParseSentence(part) ?? ParseEffect(part.TrimEnd('.') + ".") ?? (part.StartsWith("You ") ? ParseSentence(Wording.Capitalize(part.Substring("You ".Length))) : null);
                     }
                     var (left, right) = (what.Substring(0, or.Index), what.Substring(or.Index + or.Length));
                     var one = Read(left);
                     var two = one == null ? null : Read(right);
-                    return two == null ? null : new ForEachPlayer(who, new ModalChoice(PlayerSet.Deciding, (Capitalize(left), one), (Capitalize(right), two)));
+                    if (two == null) return null;
+                    var choice = new ModalChoice(PlayerSet.Deciding, (Wording.Capitalize(left), one), (Wording.Capitalize(right), two));
+                    return new ForEachPlayer(who, new Script(c => SeldomScripts.FaceChoice(c, choice)));
                 });
                 if (both != null) return both;
             }

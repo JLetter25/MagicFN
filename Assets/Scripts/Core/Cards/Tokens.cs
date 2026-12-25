@@ -40,6 +40,9 @@ namespace Commander.Core.Cards
                 case "Mutagen": return Create(name, "Token Artifact — Mutagen", "{1}, {T}, Sacrifice this artifact: Put a +1/+1 counter on target creature. Activate only as a sorcery.");
                 case "Powerstone": return Create(name, "Token Artifact — Powerstone", "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.");
                 case "Shard": return Create(name, "Token Enchantment — Shard", "{2}, Sacrifice this enchantment: Scry 1, then draw a card.");
+                case "Heartwood": return OfColors(Create(name, "Token Artifact — Heartwood", "{T}: Add {R} or {G}."), "R", "G");
+                case "Tarmogoyf": return OfColors(Being(name, "Token Creature — Lhurgoyf", "*", "1+*", "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.", "{1}{G}"), "G");
+                case "Gingerbrute": return Being(name, "Token Artifact Creature — Food Golem", "1", "1", "Haste\n{1}: This creature can't be blocked this turn except by creatures with haste.\n{2}, {T}, Sacrifice this creature: You gain 3 life.", "{1}");
                 case "Vibranium": return Create(name, "Token Artifact — Vibranium", "Indestructible\n{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.");
                 default: return null;
             }
@@ -92,6 +95,20 @@ namespace Commander.Core.Cards
 
         /// <summary>A token that is no creature.</summary>
         internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);
+
+        private static CardDefinition OfColors(CardDefinition token, params string[] colors)
+        {
+            token.Colors = colors;
+            return token;
+        }
+
+        /// <summary>A token that looks like a real card, with its mana cost.</summary>
+        private static CardDefinition Being(string name, string typeLine, string power, string toughness, string text, string manaCost)
+        {
+            var token = Create(name, typeLine, text);
+            (token.Power, token.Toughness, token.ManaCost) = (power, toughness, manaCost);
+            return token;
+        }
 
         private static CardDefinition Create(string name, string typeLine, string text) => new CardDefinition
         {

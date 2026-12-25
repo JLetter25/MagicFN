@@ -48,7 +48,7 @@ namespace Commander.Core.Cards
         internal static readonly string[] NonbasicLandTypes = LandTypes.Except(BasicLandTypes).ToArray();
 
         /// <summary>Those that cards mention as a type. "Will" is missing because it is also a word.</summary>
-        private static readonly string[] PlaneswalkerTypes = (
+        internal static readonly string[] PlaneswalkerTypes = (
             "Ajani Aminatou Ashiok Bolas Chandra Daretti Davriel Domri Elspeth Garruk Gideon Jace Jaya Kaito Karn Kaya Koth Liliana Nahiri Narset Nissa Oko Ral Rowan Saheeli Sarkhan " +
             "Sorin Tamiyo Teferi Tezzeret Tibalt Tyvar Ugin Vivien Vraska Wrenn").Split(' ');
 
@@ -58,7 +58,7 @@ namespace Commander.Core.Cards
         private static readonly string[] IrregularPlurals =
         {
             "Elves", "Elf", "Dwarves", "Dwarf", "Wolves", "Wolf", "Werewolves", "Werewolf", "Allies", "Ally", "Mercenaries", "Mercenary", "Harpies", "Harpy",
-            "Foxes", "Fox", "Oxen", "Ox", "Mice", "Mouse", "Sphinxes", "Sphinx", "Phoenixes", "Phoenix", "Octopuses", "Octopus", "Classes", "Class", "Armies", "Army"
+            "Foxes", "Fox", "Oxen", "Ox", "Mice", "Mouse", "Sphinxes", "Sphinx", "Phoenixes", "Phoenix", "Octopuses", "Octopus", "Classes", "Class", "Armies", "Army", "Heroes", "Hero"
         };
 
         public static bool IsCreatureType(string type) => Creatures.Contains(type);

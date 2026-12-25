@@ -350,7 +350,7 @@ namespace Commander.Core.Engine
                 }
                 var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Select(CreateTargetOption).ToList();
                 // Strive: nobody is asked for a target that could not be paid for.
-                if (a.Face?.Behavior.Strive != null && options.Count > 0 && a.Targets.Any(t => !t.IsNone))
+                if (a.CostsByNumber && options.Count > 0 && (a.Face?.Behavior.Strive == null || a.Targets.Any(t => !t.IsNone)))
                 {
                     a.Targets.Add(options[0].Target);
                     if (!a.GetPhyrexianChoices(a.X).Any()) options.Clear();
@@ -362,7 +362,7 @@ namespace Commander.Core.Engine
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
-                if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop)) options.Add(new ChoiceOption("No target"));
+                if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop) && a.CanStopAddingTargets()) options.Add(new ChoiceOption("No target"));
                 var ask = Request(ChoiceType.Target, $"choose {spec.Text}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;

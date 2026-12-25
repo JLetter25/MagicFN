@@ -389,7 +389,7 @@ namespace Commander.Tests
             game.AdvanceTo(TurnStep.DeclareAttackers);
             Assert.That(((DeclareAttackers)Choose(game)).Attacks, Is.Empty);
             game.State.TurnNumber = 18 * 3;
-            Assert.That(((DeclareAttackers)Choose(game)).Attacks, Has.Count.EqualTo(1));
+            Assert.That(((DeclareAttackers)Choose(game)).Attacks.Count, Is.EqualTo(1));
         }
     }
 }

@@ -57,6 +57,7 @@ Changes are first listed under Unreleased. To make a version:
 - **A mistake in one card can no longer freeze a game.** What went wrong is left out, the table says so, and everybody plays on.
 - A game no longer stops with an error when Mystic Remora meets a card that forbids counters (Solemnity).
 - Start Game asks once more when another game is still waiting, because that one ends then.
+- When you block, the game says if you have nothing that can block an attacker. A hand with two lands is no longer called good.
 - Give Up waits five seconds for the second click. Before, every move of a bot took the "Really?" away.
 - Bots no longer put an Aura that helps its creature on a creature of yours.
 - **Artifacts, enchantments and lands that are creatures** because another card says so work now, such as with Bello, Opalescence,

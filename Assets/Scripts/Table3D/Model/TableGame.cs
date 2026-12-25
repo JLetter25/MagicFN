@@ -556,7 +556,7 @@ namespace Commander.Table3D
             if (State.PendingChoice.Type != ChoiceType.Mulligan) return "";
             var hand = State.GetPlayer(_seat).Hand;
             var lands = hand.Count(c => c.PlayableFaces.Any(f => c.GetFace(f).IsLand));
-            var advice = lands < 2 ? "That is too few for most decks." : lands > hand.Count - 2 ? "That leaves little to play." : "That is a playable hand.";
+            var advice = lands < 2 ? "That is too few for most decks." : lands == 2 && hand.Count > 5 ? "That is few, so you need to draw more soon." : lands > hand.Count - 2 ? "That leaves little to play." : "That is a playable hand.";
             return $" It has {(lands == 1 ? "1 land" : lands + " lands")}. {advice}";
         }
 
@@ -811,6 +811,8 @@ namespace Commander.Table3D
         private string DescribeOption(ChoiceOption option, int? cardId)
         {
             if (option.Target.PlayerId == _seat) return "You";
+            // There is a card with the name Cancel.
+            if (option.IsCancel && State.PendingChoice.Prompt.StartsWith(option.Label, StringComparison.Ordinal)) return "Take It Back";
             if (State.PendingChoice.Type == ChoiceType.Color && ColorNames.TryGetValue(option.Label, out var color)) return color;
             if (!(cardId is int id) || !State.TryGetCard(id, out var card)) return option.Label;
             if (card.Zone != ZoneType.Battlefield) return option.Label.Replace($" ({State.GetPlayer(_seat).Name})", "");

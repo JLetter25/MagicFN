@@ -254,7 +254,7 @@ namespace Commander.Client
                 {
                     case DecisionType.Priority: action = new PassPriority(player); break;
                     case DecisionType.DeclareAttackers: action = LegalActionGenerator.GetLegalActions(State, player).OfType<DeclareAttackers>().First(); break;
-                    case DecisionType.DeclareBlockers: action = new DeclareBlockers(player); break;
+                    case DecisionType.DeclareBlockers: action = LegalActionGenerator.GetSmallestBlock(State, player); break;
                     default: return;
                 }
                 if (!Submit(action)) return;

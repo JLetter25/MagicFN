@@ -37,6 +37,10 @@ Changes are first listed under Unreleased. To make a version:
 - Permanents that would lose their abilities at once, such as a Temple under Blood Moon, enter without them.
 - "If a card would be put into a graveyard" (Leyline of the Void) no longer exiles tokens, and Vorinclex counts who controls the
   permanent that enters, not whose turn it is.
+- **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
+  turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
+  combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.
+- "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
 
 ## 0.5.0 - 2026-12-25
 

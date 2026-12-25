@@ -697,6 +697,19 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void FifteenCreaturesOfEveryOpponentCanBeReadInFull([Range(2, 4)] int players)
+        {
+            var test = new TestGame(players);
+            for (var player = 1; player < players; player++)
+            {
+                for (var i = 0; i < 15; i++) test.Put(player, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1, 1));
+            }
+            var layout = new TableLayout(new TableView(test.State, TableGame.You), 17.5f);
+            foreach (var card in layout.Cards.Where(c => c.Card.SeatId > 0 && c.Card.Zone == ZoneType.Battlefield)) Assert.That(card.VisibleWidth, Is.EqualTo(card.Width).Within(0.01f));
+            CheckRows(layout);
+        }
+
+        [Test]
         public void CommanderDamageIsNamedFirstAndShort()
         {
             var test = CreateMain();
@@ -782,8 +795,13 @@ namespace Commander.Tests
         private static void CheckRows(TableLayout layout)
         {
             // Rows must not cover each other. The depth of a tapped card is smaller, so this looks at the untapped size.
-            var rows = layout.Cards.GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
-            for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));
+            // Opponents are next to each other, so their rows are not compared.
+            foreach (var other in layout.Seats.Where(s => s.PlayerId != TableGame.You))
+            {
+                var rows = layout.Cards.Where(c => c.Card.SeatId == TableGame.You || c.Card.SeatId == other.PlayerId || c.Card.Zone == ZoneType.Stack)
+                    .GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
+                for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));
+            }
         }
     }
 }

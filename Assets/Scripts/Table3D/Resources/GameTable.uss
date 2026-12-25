@@ -35,7 +35,7 @@
     padding: 0 14px;
     border-bottom-width: 1px;
     border-color: rgba(140, 160, 220, 0.12);
-    background-color: rgba(8, 10, 19, 0.80);
+    background-color: rgba(8, 10, 19, 0.95);
 }
 
 .turn-name {
@@ -253,6 +253,7 @@
 }
 
 .table-card--pile > .table-card-face > .table-card-text > .table-card-count {
+    padding: 1px 5px;
     font-size: 14px;
     white-space: nowrap;
 }
@@ -389,12 +390,12 @@
 }
 
 .seat--large > .player-picture {
-    width: 52px;
-    height: 52px;
+    width: 48px;
+    height: 48px;
     margin-right: 6px;
     border-width: 3px;
-    border-radius: 26px;
-    font-size: 24px;
+    border-radius: 24px;
+    font-size: 22px;
 }
 
 /* The letter only stands in for the art. */
@@ -437,7 +438,7 @@
 .seat--large > .seat-life {
     min-width: 78px;
     margin: -8px 8px -8px 0;
-    font-size: 48px;
+    font-size: 44px;
 }
 
 /* On the edge of the player's picture, where it covers no text. */
@@ -501,8 +502,14 @@
 
 .seat--large > .seat-details {
     width: 100%;
-    max-height: 48px;
-    padding: 2px 0 0 4px;
+    max-height: 52px;
+    padding: 1px 0 0 4px;
+    font-size: 13px;
+    white-space: normal;
+}
+
+.seat--large > .seat-text > .seat-details {
+    max-height: 50px;
     font-size: 13px;
     white-space: normal;
 }
@@ -571,7 +578,7 @@
     padding: 12px 14px 14px 14px;
     border-left-width: 1px;
     border-color: rgba(140, 160, 220, 0.12);
-    background-color: rgba(8, 10, 19, 0.80);
+    background-color: rgba(8, 10, 19, 0.95);
 }
 
 .table-preview {

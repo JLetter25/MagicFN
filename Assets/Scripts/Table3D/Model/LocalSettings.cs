@@ -19,6 +19,7 @@ namespace Commander.Table3D
         private const int SmallestWidth = 1280;
         private const int SmallestHeight = 720;
         private const int MostSizes = 11;
+        private const float SameShape = 0.02f;
 
         private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
         private int _responseSeconds = 6;
@@ -98,8 +99,10 @@ namespace Commander.Table3D
         public static IReadOnlyList<(int Width, int Height)> ChooseSizes(IEnumerable<(int Width, int Height)> offered, int screenWidth, int screenHeight, (int Width, int Height) chosen)
         {
             var sizes = offered.Where(s => s.Width >= SmallestWidth && s.Height >= SmallestHeight && s.Width <= screenWidth && s.Height <= screenHeight)
-                .Distinct().OrderByDescending(s => (long)s.Width * s.Height).Take(MostSizes);
-            return new[] { (0, 0), chosen }.Concat(sizes).Distinct().ToList();
+                .Distinct().OrderByDescending(s => (long)s.Width * s.Height).ToList();
+            // Another shape than the screen has would leave black bars.
+            var fitting = sizes.Where(s => Math.Abs((float)s.Width / s.Height * screenHeight / screenWidth - 1) < SameShape).ToList();
+            return new[] { (0, 0), chosen }.Concat((fitting.Count > 1 ? fitting : sizes).Take(MostSizes)).Distinct().ToList();
         }
 
         public string ToText()

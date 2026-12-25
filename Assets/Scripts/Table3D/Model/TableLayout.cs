@@ -293,9 +293,25 @@ namespace Commander.Table3D
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, right, OpponentLabel, OpponentLabelHeight));
             var (creatures, lands) = (rows.OpponentCreatures, rows.OpponentLands);
             _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap, creatures.Z - CardDepth * creatures.Scale / 2 - Gap, TableDepth / 2, false));
-            AddRow(seat.FrontRow, left, right, Fit(creatures, seat.FrontRow.Count, right - left, SmallestOpponentCreature));
+            AddOpponentCreatures(seat.FrontRow, left, right, creatures);
             var landsLeft = AddCommandZone(seat, left, lands);
             AddRow(seat.BackRow, landsLeft, AddPiles(seat, right, lands, MatArea.Graveyard, MatArea.Exile), lands);
+        }
+
+        /// <summary>In two rows when there are too many for one. Otherwise they would cover each other's power and toughness.</summary>
+        private void AddOpponentCreatures(IReadOnlyList<TableCard> cards, float left, float right, Row row)
+        {
+            var fitted = Fit(row, cards.Count, right - left, SmallestOpponentCreature);
+            if (cards.Count * (UsualWidth * fitted.Scale + Gap) - Gap <= right - left + 0.001f)
+            {
+                AddRow(cards, left, right, fitted);
+                return;
+            }
+            var scale = (row.Scale - Gap / CardDepth) / 2;
+            var away = (CardDepth * scale + Gap) / 2;
+            var half = (cards.Count + 1) / 2;
+            AddRow(cards.Take(half).ToList(), left, right, new Row(row.Z + away, scale));
+            AddRow(cards.Skip(half).ToList(), left, right, new Row(row.Z - away, scale));
         }
 
         /// <returns>Where the free space to the right of it begins.</returns>

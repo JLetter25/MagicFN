@@ -204,8 +204,8 @@ namespace Commander.Table3D
                 ShowPicture(label.Picture, seat.PlayerId);
                 ShowLife(label, seat);
                 label.Details.text = seat.Details;
-                // The large label has a line of its own for these, over its whole width.
-                var place = i == 0 ? label.Root : label.Text;
+                // Your label has lines of its own for these, over its whole width. In the close view it is less high.
+                var place = i == 0 && _view.Seat == null ? label.Root : label.Text;
                 if (label.Details.parent != place) place.Add(label.Details);
                 label.Root.tooltip = seat.Details;
                 label.Root.EnableInClassList("seat--large", i == 0);
@@ -299,9 +299,9 @@ namespace Commander.Table3D
             var pick = _game.DescribePick(card);
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
             label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
-            var isSmall = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack
-                && _layout.Cards.Where(c => c.Card == card).Select(c => c.Scale).FirstOrDefault() < LargeText;
-            var notes = pick ?? string.Join(", ", isSmall ? card.Notes.Except(MinorNotes) : card.Notes);
+            var isAcross = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
+            var isSmall = isAcross && _layout.Cards.Where(c => c.Card == card).Select(c => c.Scale).FirstOrDefault() < LargeText;
+            var notes = pick ?? string.Join(", ", isAcross ? card.Notes.Except(MinorNotes) : card.Notes);
             var isAttacking = notes.StartsWith(AttackNote, StringComparison.Ordinal);
             ShowTag(label.Notes, isSmall && isAttacking ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
@@ -584,7 +584,9 @@ namespace Commander.Table3D
         private void ShowPreview()
         {
             var card = _pointedLabel?.Card ?? _pointedCard ?? _game?.GetTopOfStack() ?? _lastPreviewed;
-            _lastPreviewed = card;
+            // The last card may have changed or left the table since then.
+            var current = card == null ? null : _layout?.Cards.Select(c => c.Card).FirstOrDefault(c => c == card || c.CardIds.Intersect(card.CardIds).Any());
+            card = _lastPreviewed = current ?? card;
             var image = card == null ? null : _images.Get(card);
             _previewImage.image = image;
             _previewImage.style.display = image == null ? DisplayStyle.None : DisplayStyle.Flex;
@@ -592,7 +594,7 @@ namespace Commander.Table3D
             _previewText.text = card == null ? "Point at a card to read it."
                 : !card.IsFaceUp ? card.Zone == ZoneType.Library ? $"Library: {card.Count} cards" : "A face-down card"
                 : $"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}";
-            var notes = card == null || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) ? Enumerable.Empty<string>() : new[] { card.Stats }.Concat(card.Notes);
+            var notes = current == null || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) ? Enumerable.Empty<string>() : new[] { card.Stats }.Concat(card.Notes);
             _previewNotes.text = string.Join(", ", notes.Where(n => n.Length > 0));
         }
 

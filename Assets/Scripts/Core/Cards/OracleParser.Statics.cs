@@ -490,6 +490,7 @@ namespace Commander.Core.Cards
                 RemovesCreatureTypes = a.RemovesCreatureTypes || b.RemovesCreatureTypes,
                 RemoveTypes = a.RemoveTypes.Concat(b.RemoveTypes).ToList(),
                 ReplacesTypes = a.ReplacesTypes || b.ReplacesTypes,
+                SetsLandTypes = a.SetsLandTypes || b.SetsLandTypes,
                 RemoveKeywords = a.RemoveKeywords.Concat(b.RemoveKeywords).ToList(),
                 RemovesForGood = a.RemovesForGood || b.RemovesForGood,
                 SetColors = a.SetColors ?? b.SetColors,
@@ -560,12 +561,6 @@ namespace Commander.Core.Cards
                 // A new creature would need power and toughness, which this does not say.
                 if (types.Contains(null) || types.Contains("Creature")) return null;
                 change.AddTypes = types;
-                var lands = types.Where(BasicLandTypes.Contains).ToList();
-                if (lands.Count > 0)
-                {
-                    change.Abilities = new CardBehavior();
-                    change.Abilities.ManaOptions.AddRange(lands.Select(t => new ManaOption((ManaType)Array.IndexOf(BasicLandTypes, t))));
-                }
                 return SetSubject(match.Groups["who"].Value) ? ability : null;
             }
             match = Regex.Match(text, @"^(?<who>[^,.]+?) (?:isn't|aren't) (?:a )?creatures?$", Options);
@@ -680,13 +675,11 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var type = match.Groups["type"].Value;
-                var mana = new CardBehavior();
-                mana.ManaOptions.Add(new ManaOption((ManaType)Array.IndexOf(BasicLandTypes, type)));
                 return Add(new StaticAbility(line)
                 {
                     AppliesTo = TriggerSubject.Matching,
                     Cards = new CardFilter("lands", "Land"),
-                    Change = new Modification { AddTypes = new[] { type }, Abilities = mana }
+                    Change = new Modification { AddTypes = new[] { type } }
                 });
             }
 
@@ -760,10 +753,10 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(match.Groups["what"].Value);
                 return filter == null ? null : new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = filter };
             }
-            match = Regex.Match(line, @"^If a card (?:or token )?would be put into (?<whose>a|an opponent's|your) graveyard from anywhere, exile (?:it|that card) instead\.$", Options);
+            match = Regex.Match(line, @"^If a card (?<token>or token )?would be put into (?<whose>a|an opponent's|your) graveyard from anywhere, exile (?:it|that card) instead\.$", Options);
             if (!match.Success) return null;
             var whose = match.Groups["whose"].Value.ToLowerInvariant();
-            return new ReplacementEffect(ReplacementType.ExileInsteadOfGraveyard) { Player = whose == "a" ? Side.Any : whose == "your" ? Side.You : Side.Opponent };
+            return new ReplacementEffect(ReplacementType.ExileInsteadOfGraveyard) { Player = whose == "a" ? Side.Any : whose == "your" ? Side.You : Side.Opponent, OnlyCards = !match.Groups["token"].Success };
         }
     }
 }

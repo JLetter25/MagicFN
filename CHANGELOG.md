@@ -21,6 +21,7 @@ Changes are first listed under Unreleased. To make a version:
 ## Unreleased
 
 - **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
+  When an opponent has too many for one row, they lie in two, so that every power and toughness can be read.
   Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,
   with commander damage first.
 - **Sharper on large screens:** at 1440p, 4K and on wide screens there is more room for cards, and text grows with the screen
@@ -28,6 +29,14 @@ Changes are first listed under Unreleased. To make a version:
 - **The settings are sorted** into Match Rules, Your Game, Sound and Display. The interface can be smaller or larger.
 - The list of resolutions opened over the other settings and out of its window. It is now a row of buttons, and Automatic is new.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
+- **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
+  now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
+  lords with cards that change creature types.
+- Lands that become another basic land type lose their other types and abilities (Blood Moon, Spreading Seas, Song of the Dryads).
+- Abilities that a card gives to another one now also work when they change other cards.
+- Permanents that would lose their abilities at once, such as a Temple under Blood Moon, enter without them.
+- "If a card would be put into a graveyard" (Leyline of the Void) no longer exiles tokens, and Vorinclex counts who controls the
+  permanent that enters, not whose turn it is.
 
 ## 0.5.0 - 2026-12-25
 

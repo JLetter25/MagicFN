@@ -83,6 +83,8 @@ namespace Commander.Table3D
             ("Craft", "Pay this cost and exile it together with the other things it names, from the table or your graveyard. It comes back with its other side up."),
             ("Meld", "Two cards that belong together become one large permanent when you control both. If it leaves, it is two cards again."),
             ("Gift", "You may promise an opponent this gift when you cast it. Then it does more for you."),
+            ("Champion", "Exile another such permanent of yours, or sacrifice this. The exiled card comes back when this leaves the battlefield."),
+            ("Forecast", "In your upkeep you may pay this and show the card from your hand, once each turn. You keep the card."),
             ("Mutate", "You may cast it for this cost onto a creature of yours that is not a Human. Both become one creature: the one on top gives the name and size, and the abilities of both count."),
             ("Prototype", "You may cast it for this cost instead. Then it has the size and color of this line, and all its abilities."),
             ("Cleave", "You may cast it for this cost. Then the words in square brackets do not count."),

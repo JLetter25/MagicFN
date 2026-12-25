@@ -20,6 +20,9 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- The label of a player shows the numbers of commander damage before the names, so that they are never cut off, also with several
+  commanders and poison. Small attackers only say whom they attack.
+
 ## 0.6.0 - 2026-12-25
 
 - **Abilities that need something special were tried too.** More than 200 abilities of the 3,500 most played cards that no test

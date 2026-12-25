@@ -732,6 +732,17 @@ namespace Commander.Tests
             Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.StartWith("5 damage from Krenko, Hand "));
         }
 
+        [Test]
+        public void TheNumbersOfSeveralCommandersComeBeforeTheirNames()
+        {
+            var test = CreateMain();
+            var first = test.Put(0, MockDecks.Creature("Krenko, Mob Boss", "{4}", "Goblin", 5, 5), isCommander: true);
+            var second = test.Put(0, MockDecks.Creature("Kodama of the North Tree", "{4}", "Spirit", 6, 4), isCommander: true);
+            test.Attack((first, GameTarget.Player(1)), (second, GameTarget.Player(1)));
+            test.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.StartWith("Commander damage 6 / 5 (Kodama / Krenko), Hand "));
+        }
+
         /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>
         [Test]
         public void AWholeGameCanBePlayedAtTheTable([Range(2, 4)] int players)

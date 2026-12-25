@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules))
+            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();

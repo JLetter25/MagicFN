@@ -215,7 +215,7 @@ namespace Commander.Core.Engine
             item.LegalTargets = FindLegalTargets(item, card);
             if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {
-                RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.");
+                RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.", hasLostTargets: true);
                 yield break;
             }
             if (item.Ability is TriggeredAbility triggered && !new EffectContext(this, item, item.LegalTargets).Allows(triggered))
@@ -306,9 +306,9 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>For something that is countered or has no legal targets.</summary>
-        private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard)
+        private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard, bool hasLostTargets = false)
         {
-            Raise(new StackItemRemoved(item, isCountered), text);
+            Raise(new StackItemRemoved(item, isCountered, hasLostTargets), text);
             State.MutableStack.Remove(item);
             State.Touch();
             var card = State.GetCard(item.SourceCardId);

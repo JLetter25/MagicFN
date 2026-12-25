@@ -88,7 +88,7 @@ namespace Commander.Tests
             game.Main(1);
             Assert.That(game.Player(1).Life, Is.EqualTo(38), "There is nothing to sacrifice.");
             game.AdvanceTo(TurnStep.Upkeep, 2);
-            game.ResolveStack("Pay sacrifice");
+            game.ResolveStack("Sacrifice");
             game.Main(2);
             Assert.That((game.Player(2).Life, bear.Zone), Is.EqualTo((40, ZoneType.Graveyard)));
         }

@@ -128,7 +128,7 @@ namespace Commander.Tests
 
             Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text).SkipWhile(l => l != "Bot 1's turn"), Is.EqualTo(new[]
             {
-                "Bot 1's turn", "Bot 1 attacks you with 2 x Bear and Wolf", "Giant blocks Wolf", "2 x Bear deal 4 damage to you", "Wolf dies"
+                "Bot 1's turn", "Bot 1 attacks you with 2 x Bear and Wolf", "Giant blocks Wolf", "2 x Bear deal 4 damage to you", "Wolf dies from damage"
             }));
         }
 

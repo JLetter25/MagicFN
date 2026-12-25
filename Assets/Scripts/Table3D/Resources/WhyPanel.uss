@@ -1,0 +1,46 @@
+/* What the game waits for and why, and why a card is not what is printed on it. The colors come from Look.uss. */
+
+.prompt-reason {
+    flex-shrink: 0;
+    margin: -4px 0 10px 0;
+    padding: 0;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.card-reasons {
+    flex-shrink: 0;
+    max-height: 124px;
+    margin: 4px 0 6px 0;
+    padding: 6px 10px;
+    border-width: 0 0 0 2px;
+    border-color: var(--warning);
+}
+
+.card-reason {
+    margin: 0 0 2px 0;
+    padding: 0;
+    font-size: 14px;
+    color: var(--text);
+    white-space: normal;
+}
+
+/* Whom the game waits for. */
+.seat.seat--deciding {
+    border-color: var(--respond);
+    box-shadow: 0 0 20px rgba(84, 220, 255, 0.45);
+}
+
+.callout-text.callout-waiting {
+    color: var(--warning);
+}
+
+/* Stronger or weaker than what is printed. */
+.table-card-text > .table-card-stats--up {
+    color: var(--good);
+}
+
+.table-card-text > .table-card-stats--down {
+    color: var(--danger);
+}

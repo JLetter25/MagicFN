@@ -642,15 +642,6 @@
     margin-bottom: 8px;
 }
 
-.story-shade {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    height: 40px;
-    background-image: linear-gradient(to bottom, rgb(9, 12, 22) 40%, rgba(9, 12, 22, 0));
-}
-
 .story-turn,
 .story-line {
     flex-shrink: 0;

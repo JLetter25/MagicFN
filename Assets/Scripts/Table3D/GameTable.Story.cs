@@ -45,11 +45,8 @@ namespace Commander.Table3D
             // The newest line is at the bottom, and stays in view when the list or its lines change their size.
             _storyList.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
             _storyList.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
-            // Lines fade out at the top instead of being cut in half.
-            var shade = new VisualElement { pickingMode = PickingMode.Ignore };
-            shade.AddToClassList("story-shade");
-            _storyList.hierarchy.Add(shade);
-            _storyList.verticalScroller.valueChanged += value => shade.style.display = value > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            // A line is there as a whole or not at all, instead of being cut in half at the top.
+            _storyList.verticalScroller.valueChanged += HideCutLines;
         }
 
         private void StartStory()
@@ -146,6 +143,19 @@ namespace Commander.Table3D
             }
         }
 
-        private void ScrollStory() => _storyList.scrollOffset = new Vector2(0, Mathf.Max(0, _storyList.contentContainer.layout.height - _storyList.contentViewport.layout.height));
+        private void ScrollStory()
+        {
+            _storyList.scrollOffset = new Vector2(0, Mathf.Max(0, _storyList.contentContainer.layout.height - _storyList.contentViewport.layout.height));
+            HideCutLines(_storyList.scrollOffset.y); // The place can be the same while the lines are new.
+        }
+
+        private void HideCutLines(float top)
+        {
+            foreach (var line in _storyList.contentContainer.Children())
+            {
+                var isCut = line.layout.yMin < top - 1 && line.layout.yMax > top + 1;
+                line.style.visibility = isCut ? Visibility.Hidden : Visibility.Visible;
+            }
+        }
     }
 }

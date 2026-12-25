@@ -76,6 +76,7 @@
 .deck-name--long {
     max-height: 62px;
     overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 23px;
 }
 

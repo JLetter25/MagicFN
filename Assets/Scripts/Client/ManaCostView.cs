@@ -34,6 +34,7 @@ namespace Commander.Client
                 // Symbols that can be paid in several ways, such as {W/U}, have the color of the first one.
                 var text = match.Groups[1].Value;
                 var label = this.Add(new Label(text.Replace("/", "")), "mana");
+                label.EnableInClassList("mana--long", label.text.Length > 1);
                 if ("WUBRG".IndexOf(text[0]) >= 0) label.AddToClassList("mana-" + text[0]);
             }
         }

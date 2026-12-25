@@ -41,7 +41,8 @@ namespace Commander.Core.Engine
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
-                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count());
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => r.Cause == null ||
+                    (r.Cause == happened.Type && r.CausedBy.MatchesSnapshot(happened.Snapshot, new EffectContext(State, source, source.ControllerId)))));
             for (var i = 0; i < times; i++)
             {
                 _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
@@ -62,6 +63,7 @@ namespace Commander.Core.Engine
             if ((type == TriggerType.DealsDamage || type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle)) return false;
             if (when.OnlyFromSpells && happened.Item?.Kind != StackItemKind.Spell) return false;
+            if (when.ExceptFromBattlefield && happened.IsFromBattlefield) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
             if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;
             if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source && !source.IsEmblem && ability.Zone != ZoneType.Graveyard) return false;
@@ -85,7 +87,9 @@ namespace Commander.Core.Engine
             {
                 case TriggerSubject.Source: return happened.Card == source;
                 case TriggerSubject.Attached: return happened.Card != null && happened.Card.InstanceId == source.AttachedToId;
-                case TriggerSubject.Matching: return happened.Card != null && when.Cards.Matches(happened.Card, context);
+                // What left a graveyard may be anywhere now, and look like something else there.
+                case TriggerSubject.Matching: return happened.Card != null && (when.Type == TriggerType.LeavesGraveyard
+                    ? when.Cards.MatchesSnapshot(happened.Snapshot, context) : when.Cards.Matches(happened.Card, context));
                 // "Whenever you attack" happens once per combat, and has no card.
                 default: return when.Type != TriggerType.Attacks || happened.Card == null;
             }
@@ -222,7 +226,6 @@ namespace Commander.Core.Engine
             }
         }
 
-        /// <summary>A copy of a spell just ceases to exist.</summary>
         /// <summary>"At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost."</summary>
         private void ReboundLater(CardInstance card, int playerId)
         {
@@ -235,6 +238,7 @@ namespace Commander.Core.Engine
             });
         }
 
+        /// <summary>A copy of a spell just ceases to exist.</summary>
         private void RemoveCopy(CardInstance card)
         {
             RemoveFromZone(card);
@@ -255,16 +259,18 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>For something that is countered or has no legal targets.</summary>
-        private void RemoveFromStack(StackItem item, bool isCountered, string text)
+        private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard)
         {
             Raise(new StackItemRemoved(item, isCountered), text);
             State.MutableStack.Remove(item);
             State.Touch();
             var card = State.GetCard(item.SourceCardId);
-            if (item.Kind == StackItemKind.Spell && !card.HasLeftGame) if (card.IsToken) RemoveCopy(card); else MoveCard(card, ZoneType.Graveyard);
+            if (item.Kind != StackItemKind.Spell || card.HasLeftGame) return;
+            if (card.IsToken) RemoveCopy(card);
+            else MoveCard(card, destination);
         }
 
-        private void Counter(StackItem item)
+        private void Counter(StackItem item, ZoneType destination = ZoneType.Graveyard)
         {
             if (item == null) return;
             if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered) ||
@@ -273,7 +279,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{item.Name} can't be countered.");
                 return;
             }
-            RemoveFromStack(item, isCountered: true, $"{item.Name} is countered.");
+            RemoveFromStack(item, isCountered: true, $"{item.Name} is countered.", destination);
         }
     }
 }

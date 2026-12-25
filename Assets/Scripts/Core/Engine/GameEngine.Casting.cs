@@ -16,8 +16,8 @@ namespace Commander.Core.Engine
             var card = State.GetCard(action.CardId);
             player.LandsPlayedThisTurn++;
             if (card.Zone != ZoneType.Hand) UsePermission(ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands));
-            return EnterBattlefield(card, player.PlayerId, false, action.FaceIndex,
-                text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.");
+            foreach (var request in EnterBattlefield(card, player.PlayerId, false, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId });
         }
 
         private IEnumerable<ChoiceRequest> UseManaAbility(PlayerState player, CardInstance card, ManaOption option)
@@ -74,6 +74,7 @@ namespace Commander.Core.Engine
                 $"{player.Name} {(option.TapsSource ? "taps" : "uses")} {card.Name} for {ManaCost.Format(types)}.");
             DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
+            if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
             for (; isRich > 0; isRich--)
             {
                 var ask = AskForColor(player, card, AllColors);
@@ -249,7 +250,7 @@ namespace Commander.Core.Engine
 
             var impliedModes = ActionRules.GetImpliedModes(a.Ability, modes);
             a.Modes = impliedModes ?? new List<int>();
-            while (impliedModes == null && a.Modes.Count < a.Ability.MaximumModes)
+            while (impliedModes == null && a.Modes.Count < a.Ability.GetMaximumModes(a.Context))
             {
                 var options = a.GetPossibleModes().Except(a.Modes).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;

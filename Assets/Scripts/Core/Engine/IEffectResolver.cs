@@ -40,7 +40,7 @@ namespace Commander.Core.Engine
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
         void Discard(int playerId, IReadOnlyList<int> cardIds);
-        void AddMana(int playerId, params ManaType[] mana);
+        void AddMana(int playerId, ManaType[] mana, bool isKept = false);
 
         /// <summary>A negative amount removes counters.</summary>
         void AddCounters(int cardId, string counterType, int amount);
@@ -129,6 +129,21 @@ namespace Commander.Core.Engine
         void AddDelayedTrigger(DelayedTrigger trigger);
 
         /// <summary>Puts a creature into the current combat as an attacker, which does not count as declaring it.</summary>
+        /// <summary>For "when you do": puts an ability on the stack the next time that somebody would get priority.</summary>
+        void AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened);
+
+        /// <summary>Permanents and what is attached to them stop existing until their controller's next untap step.</summary>
+        void PhaseOut(IReadOnlyList<int> cardIds);
+
+        /// <summary>Makes a permanent a copy, without it leaving the battlefield.</summary>
+        void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn);
+
+        /// <summary>Counters a spell and exiles it instead of putting it into a graveyard.</summary>
+        void CounterAndExile(int cardId);
+
+        /// <summary>For "whenever an opponent searches their library".</summary>
+        void ReportSearch(int playerId);
+
         void PutIntoAttack(int cardId, GameTarget target);
         void LoseGame(int playerId, string reason);
         void WinGame(int playerId, string reason);

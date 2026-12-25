@@ -87,6 +87,7 @@ namespace Commander.Core.Cards
                 (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch) = meaning.Value;
                 return all;
             }
+            if (ParseRareEvent(text) is List<TriggerCondition> rare) return rare;
             var alone = Regex.Match(text, "^(?<who>.+) attacks alone$", Options);
             if (alone.Success)
             {

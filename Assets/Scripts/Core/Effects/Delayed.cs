@@ -38,12 +38,15 @@ namespace Commander.Core.Effects
         /// <summary>For triggers on events with a card, such as "when that creature dies", the new event counts and not the old one.</summary>
         internal bool KeepsNewEvent { get; set; }
 
+        /// <summary>For "when you do", where the targets are chosen when the new ability goes on the stack.</summary>
+        internal bool HasOwnTargets { get; set; }
+
         private bool IsSame(EffectContext now, int cardId) => now.State.GetCard(cardId).ZoneChangeCount == _zoneChanges[cardId];
 
         internal void Restore(EffectContext now)
         {
             foreach (var snapshot in Snapshots.Values) if (!now.Snapshots.ContainsKey(snapshot.CardId)) now.Snapshots[snapshot.CardId] = snapshot;
-            now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
+            if (!HasOwnTargets) now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
             now.ChosenType = ChosenType;

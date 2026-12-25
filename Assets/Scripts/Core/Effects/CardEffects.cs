@@ -166,9 +166,17 @@ namespace Commander.Core.Effects
         private readonly CardSet _spells;
         public CounterSpell(CardSet spells) => _spells = spells;
 
+        /// <summary>"If that spell is countered this way, exile it instead."</summary>
+        internal bool Exiles { get; set; }
+
         protected override void Apply(EffectContext context)
         {
-            foreach (var spell in _spells.Find(context)) context.Game.CounterSpell(spell.InstanceId);
+            foreach (var spell in _spells.Find(context).ToList())
+            {
+                // One that cannot be countered stays where it is.
+                if (!Exiles) context.Game.CounterSpell(spell.InstanceId);
+                else context.Game.CounterAndExile(spell.InstanceId);
+            }
         }
     }
 

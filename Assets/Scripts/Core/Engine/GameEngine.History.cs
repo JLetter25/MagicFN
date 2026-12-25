@@ -60,6 +60,11 @@ namespace Commander.Core.Engine
 
         void IGameEffects.AddDelayedTrigger(DelayedTrigger trigger) => State.DelayedTriggers.Add(trigger);
 
+        void IGameEffects.AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened) => State.PendingTriggers.Add(
+            new PendingTrigger(trigger.Ability, trigger.Source, trigger.ControllerId, happened) { SourceSnapshot = trigger.SourceSnapshot, Memory = trigger.Memory });
+
+        void IGameEffects.ReportSearch(int playerId) => Trigger(new TriggerEvent(TriggerType.SearchesLibrary) { PlayerId = playerId });
+
         void IGameEffects.PutIntoAttack(int cardId, GameTarget target)
         {
             var card = State.GetCard(cardId);

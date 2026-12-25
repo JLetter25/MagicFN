@@ -157,12 +157,24 @@ namespace Commander.Core.Effects
     public sealed class AddMana : Effect
     {
         private readonly ManaType[] _mana;
-        private readonly int _anyColor;
+        private readonly Amount _anyColor;
 
         public AddMana(params ManaType[] mana) => _mana = mana;
 
+        /// <summary>For "add {R} for each ...".</summary>
+        public Amount Times { get; internal set; }
+
+        /// <summary>What can be chosen.</summary>
+        public ManaType[] Colors { get; internal set; } = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+
+        /// <summary>For "that much mana of any one color".</summary>
+        public bool IsOneColor { get; internal set; }
+
+        /// <summary>For "until end of turn, you don't lose this mana as steps and phases end".</summary>
+        public bool IsKept { get; internal set; }
+
         /// <summary>That much mana, each of a color the player chooses.</summary>
-        public AddMana(int anyColor)
+        public AddMana(Amount anyColor)
         {
             _mana = Array.Empty<ManaType>();
             _anyColor = anyColor;
@@ -170,14 +182,23 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            context.Game.AddMana(context.ControllerId, _mana);
-            for (var i = 0; i < _anyColor; i++)
+            // Mana that is kept is not lost at the end of each step, only at the end of the turn.
+            for (var i = Times?.Evaluate(context) ?? 1; i > 0; i--) context.Game.AddMana(context.ControllerId, _mana, IsKept);
+            var count = _anyColor?.Evaluate(context) ?? 0;
+            ManaType? same = null;
+            for (var i = 0; i < count; i++)
             {
-                var colors = new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+                if (same != null)
+                {
+                    context.Game.AddMana(context.ControllerId, new[] { same.Value }, IsKept);
+                    continue;
+                }
+                var colors = Colors;
                 var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color of mana.",
                     colors.Select(c => new ChoiceOption("{" + c + "}", value: (int)c)), context.Source.InstanceId);
                 yield return ask;
-                context.Game.AddMana(context.ControllerId, (ManaType)ask.Value);
+                context.Game.AddMana(context.ControllerId, new[] { (ManaType)ask.Value }, IsKept);
+                if (IsOneColor) same = (ManaType)ask.Value;
             }
         }
     }
@@ -256,6 +277,7 @@ namespace Commander.Core.Effects
                     if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
+                context.Game.ReportSearch(player.PlayerId);
                 context.Game.Shuffle(player.PlayerId);
                 foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
             }

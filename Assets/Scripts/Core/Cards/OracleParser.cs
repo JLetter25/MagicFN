@@ -121,6 +121,9 @@ namespace Commander.Core.Cards
             /// <summary>The ability triggers when a spell is cast, so "that spell" is on the stack.</summary>
             public bool IsAboutCastSpell;
 
+            /// <summary>For "becomes a copy of ..., except it has this ability": gets the ability once it is complete.</summary>
+            public CopyChanges KeepsThisAbility;
+
             public Scope Copy()
             {
                 var copy = (Scope)MemberwiseClone();
@@ -357,7 +360,7 @@ namespace Commander.Core.Cards
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
-            _behavior.Activated.Add(new ActivatedAbility(line, cost, modes.ToArray())
+            var ability = new ActivatedAbility(line, cost, modes.ToArray())
             {
                 MinimumModes = minimum,
                 MaximumModes = maximum,
@@ -366,7 +369,9 @@ namespace Commander.Core.Cards
                 Condition = condition,
                 CostsLess = less,
                 Zone = FindZone(cost, costText)
-            });
+            };
+            _behavior.Activated.Add(ability);
+            _scope.KeepsThisAbility?.Abilities.Activated.Add(ability);
             return true;
         }
 

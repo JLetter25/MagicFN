@@ -167,6 +167,7 @@ namespace Commander.Core.Engine
             switch (State.Step)
             {
                 case TurnStep.Untap:
+                    PhaseIn(active);
                     foreach (var card in active.Battlefield.ToList())
                     {
                         card.IsNewThisTurn = card.SummoningSickness;
@@ -234,6 +235,7 @@ namespace Commander.Core.Engine
                     }
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
+                    EndTemporaryCopies();
                     State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
                     break;
             }

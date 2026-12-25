@@ -404,7 +404,7 @@ namespace Commander.Core.Engine
                 if (permission.IsSorcerySpeed && !IsSorceryTime(state, player)) continue;
                 yield return permission;
             }
-            if (card.OwnerId != player.PlayerId || (card.Zone != ZoneType.Graveyard && card.Zone != ZoneType.Library && card.Zone != ZoneType.Exile)) yield break;
+            if (card.OwnerId != player.PlayerId || (card.Zone != ZoneType.Hand && card.Zone != ZoneType.Graveyard && card.Zone != ZoneType.Library && card.Zone != ZoneType.Exile)) yield break;
             foreach (var active in state.FindRules(RuleType.PlayFromZone, player))
             {
                 var rule = active.Ability.Rule;
@@ -421,6 +421,7 @@ namespace Commander.Core.Engine
                     ForLands = rule.ForLands,
                     ForSpells = rule.ForSpells,
                     PaysLifeInstead = rule.PaysLifeInstead,
+                    IsFree = rule.IsFree,
                     ExilesAfterwards = rule.ExilesAfterwards,
                     Extra = rule.Extra,
                     OnceFrom = rule.IsOncePerTurn ? active.Source : null,
@@ -471,7 +472,7 @@ namespace Commander.Core.Engine
             if (modes.Count > 0)
             {
                 if (spell.Ability == null || modes.Any(m => m < 0 || m >= spell.Ability.Modes.Count) || HasDuplicates(modes)) return "There is no such mode.";
-                if (modes.Count < spell.Ability.MinimumModes || modes.Count > spell.Ability.MaximumModes) return "Choose a different number of modes.";
+                if (modes.Count < spell.Ability.MinimumModes || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
             }
             if (x != null && (!spell.HasX || x < 0 || x > spell.GetMaximumX())) return "X cannot have that value.";

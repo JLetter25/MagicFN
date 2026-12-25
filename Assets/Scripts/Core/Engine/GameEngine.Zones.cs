@@ -44,13 +44,65 @@ namespace Commander.Core.Engine
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 EndLinkedExiles(card);
             }
-            foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId);
+            foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
         }
 
-        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null)
+        // ---------------------------------------------------------------- Phasing
+
+        void IGameEffects.PhaseOut(IReadOnlyList<int> cardIds)
+        {
+            var leaving = FindCards(cardIds).Where(c => c.Zone == ZoneType.Battlefield).ToList();
+            // What is attached to them goes along, and so does what is attached to that.
+            for (var i = 0; i < leaving.Count; i++) leaving.AddRange(State.Battlefield.Where(c => c.AttachedToId == leaving[i].InstanceId && !leaving.Contains(c)).ToList());
+            foreach (var card in leaving)
+            {
+                State.Combat?.Remove(card.InstanceId);
+                State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Remove(card);
+                State.GetPlayer(card.OwnerId).MutableZone(ZoneType.PhasedOut).Add(card);
+                card.Zone = ZoneType.PhasedOut;
+            }
+            State.Touch();
+            if (leaving.Count > 0) WriteLog($"{string.Join(", ", leaving.Select(c => c.Name))} {(leaving.Count == 1 ? "phases" : "phase")} out.");
+        }
+
+        /// <summary>Nothing enters the battlefield by this, so no ability triggers and no counters are lost.</summary>
+        private void PhaseIn(PlayerState player)
+        {
+            var returning = State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId).ToList();
+            foreach (var card in returning)
+            {
+                State.GetPlayer(card.OwnerId).MutableZone(ZoneType.PhasedOut).Remove(card);
+                player.MutableZone(ZoneType.Battlefield).Add(card);
+                card.Zone = ZoneType.Battlefield;
+            }
+            if (returning.Count == 0) return;
+            State.Touch();
+            WriteLog($"{string.Join(", ", returning.Select(c => c.Name))} {(returning.Count == 1 ? "phases" : "phase")} in.");
+        }
+
+        // ---------------------------------------------------------------- Becoming a copy
+
+        void IGameEffects.BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn)
+        {
+            var card = State.GetCard(cardId);
+            if (card.Zone != ZoneType.Battlefield) return;
+            WriteLog($"{card.Name} becomes a copy of {face.Name}.");
+            if (isUntilEndOfTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, card.CopiedFace));
+            card.CopiedFace = face;
+        }
+
+        private void EndTemporaryCopies()
+        {
+            // The last change is undone first, so that several of them end up where the first one began.
+            foreach (var (card, zoneChanges, before) in Enumerable.Reverse(State.TemporaryCopies)) if (card.ZoneChangeCount == zoneChanges) card.CopiedFace = before;
+            State.TemporaryCopies.Clear();
+        }
+
+        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null, object moment = null)
         {
             var from = card.Zone;
+            var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? new CardSnapshot(card) : null;
             RemoveFromZone(card);
             card.ResetForZoneChange();
             card.ZoneChangeCount++;
@@ -60,6 +112,8 @@ namespace Commander.Core.Engine
             // Tokens only ever enter the battlefield when they are created.
             if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
             else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
+            if (snapshot != null) Trigger(new TriggerEvent(TriggerType.LeavesGraveyard) { Card = card, Snapshot = snapshot, PlayerId = card.OwnerId, Moment = moment });
+            if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, IsFromBattlefield = from == ZoneType.Battlefield });
         }
 
         /// <summary>Cards that were exiled until this permanent leaves will return.</summary>
@@ -117,10 +171,11 @@ namespace Commander.Core.Engine
         /// because more is what they want almost always, and adding before multiplying gives the most.
         /// </summary>
         private int ReplaceAmount(ReplacementType type, int playerId, CardInstance card, int amount, string counterType = null,
-            IReadOnlyCollection<CardInstance> except = null)
+            IReadOnlyCollection<CardInstance> except = null, CardDefinition token = null)
         {
             foreach (var replacement in FindReplacements(type, playerId, card, except).OrderBy(r => r.Times))
             {
+                if ((replacement.OnlyTokenName != null && token?.Name != replacement.OnlyTokenName) || (replacement.OnlyCreatureTokens && token?.TypeLine.Contains("Creature") != true)) continue;
                 if (replacement.CounterType == null || replacement.CounterType == counterType) amount = amount * replacement.Times + replacement.Plus;
             }
             return amount;
@@ -305,6 +360,7 @@ namespace Commander.Core.Engine
             card.CastingOption = spell?.CastingOption;
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
+            card.SpellX = spell?.X ?? 0;
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters));
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
@@ -350,8 +406,21 @@ namespace Commander.Core.Engine
 
         private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
         {
-            if (player.HasLost) return Array.Empty<CardInstance>();
-            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count);
+            if (player.HasLost || count <= 0) return Array.Empty<CardInstance>();
+            // First other tokens join in or take the place of these, and then the numbers go up, which is the best order for the player.
+            var replacements = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
+            var kinds = new List<(CardDefinition Token, int Count)> { (definition, count) };
+            foreach (var each in replacements.Where(r => r.OneOfEach != null))
+            {
+                kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Token.Name) ? each.OneOfEach.Select(name => (Tokens.FindArtifact(name), k.Count)) : new[] { k }).ToList();
+            }
+            foreach (var more in replacements.Where(r => r.ExtraToken != null)) kinds.Add((more.ExtraToken, more.IsExtraForEach ? count : 1));
+            return kinds.GroupBy(k => k.Token.Name).SelectMany(g => CreateSameTokens(player, g.First().Token, g.Sum(k => k.Count), isTapped)).ToList();
+        }
+
+        private IReadOnlyList<CardInstance> CreateSameTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
+        {
+            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count, token: definition);
             LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
 
             var tokens = new List<CardInstance>();
@@ -372,7 +441,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> CreateTokenCopies(PlayerState player, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created)
         {
             if (player.HasLost) yield break;
-            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count);
+            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count, token: State.GetCard(original.CardId).Definition);
             LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
 
             // A plain copy is a token of the same card, so that one of a double-faced card can still transform.

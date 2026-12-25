@@ -14,13 +14,26 @@ namespace Commander.Core.Engine
         private void DrawCards(PlayerState player, int count)
         {
             if (player.HasLost || count <= 0) return;
-            count = State.Step == TurnStep.Setup ? count : ReplaceAmount(ReplacementType.Draw, player.PlayerId, null, count);
+            if (State.Step != TurnStep.Setup)
+            {
+                var isFirst = IsFirstDrawInDrawStep(player);
+                foreach (var replacement in FindReplacements(ReplacementType.Draw, player.PlayerId, null).ToList())
+                {
+                    var spared = replacement.ExceptFirstInDrawStep && isFirst ? 1 : 0;
+                    count = spared + (count - spared) * replacement.Times + replacement.Plus;
+                }
+            }
             var drawn = 0;
             for (; drawn < count; drawn++)
             {
                 var limits = State.Step == TurnStep.Setup ? null : State.FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
                 if (limits?.Count > 0 && State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) >= limits.Min()) break;
                 var card = player.Library.FirstOrDefault(c => !IsAwaitingMove(c));
+                if (card == null && State.FindRules(RuleType.WinsInsteadOfDrawing, player).Any())
+                {
+                    ((IGameEffects)this).WinGame(player.PlayerId, $"{player.Name} won by drawing from an empty library");
+                    break;
+                }
                 if (card == null)
                 {
                     player.AttemptedDrawFromEmptyLibrary = true;
@@ -105,6 +118,7 @@ namespace Commander.Core.Engine
             if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
             if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change > 0) change = ReplaceAmount(ReplacementType.GainLife, player.PlayerId, null, change);
+            if (change < 0) change = -ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, null, -change);
             if (change == 0 || player.HasLost) return;
             player.Life += change;
             State.Touch();
@@ -352,9 +366,9 @@ namespace Commander.Core.Engine
 
         void IGameEffects.Discard(int playerId, IReadOnlyList<int> cardIds) => DiscardCards(State.GetPlayer(playerId), FindCards(cardIds));
 
-        void IGameEffects.AddMana(int playerId, params ManaType[] mana)
+        void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept)
         {
-            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(type);
+            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, isKept: isKept));
             if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
         }
 
@@ -398,6 +412,9 @@ namespace Commander.Core.Engine
 
         void IGameEffects.CounterSpell(int cardId) =>
             Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId));
+
+        void IGameEffects.CounterAndExile(int cardId) =>
+            Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId), ZoneType.Exile);
 
         void IGameEffects.CounterStackItem(int stackItemId) => Counter(State.Stack.FirstOrDefault(i => i.Id == stackItemId));
 

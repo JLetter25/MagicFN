@@ -254,7 +254,7 @@ namespace Commander.Core.Engine
                 if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) MoveCard(source, ZoneType.Exile);
                 State.MutableStack.Remove(item);
             }
-            MoveTogether(player.Battlefield.ToList(), ZoneType.Exile);
+            MoveTogether(player.Battlefield.Concat(State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);
             player.ManaPool.Clear();
 

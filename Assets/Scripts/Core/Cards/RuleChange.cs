@@ -51,7 +51,10 @@ namespace Commander.Core.Cards
         SpellsHaveKeyword,
 
         /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
-        ExtraMana
+        ExtraMana,
+
+        /// <summary>"If you would draw a card while your library has no cards in it, you win the game instead."</summary>
+        WinsInsteadOfDrawing
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -87,6 +90,9 @@ namespace Commander.Core.Cards
         public bool ForSpells { get; internal set; }
 
         /// <summary>For PlayFromZone: "pay life equal to its mana value rather than pay its mana cost".</summary>
+        /// <summary>"Without paying their mana costs."</summary>
+        public bool IsFree { get; internal set; }
+
         public bool PaysLifeInstead { get; internal set; }
 
         /// <summary>For PlayFromZone: what has to be paid as well.</summary>

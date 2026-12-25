@@ -625,6 +625,11 @@ namespace Commander.Tests
                 Card("Benevolent Geist", "", "Creature — Spirit Wizard",
                     "Flying\nNoncreature spells you control can't be countered.\nIf Benevolent Geist would be put into a graveyard from anywhere, exile it " +
                     "instead.", "2", "2")),
+            TestCards.TwoFaced("adventure",
+                Card("Marang River Regent", "{4}{U}{U}", "Creature — Dragon",
+                    "Flying\nWhen this creature enters, return up to two other target nonland permanents to their owners' hands.", "6", "7"),
+                Card("Coil and Catch", "{3}{U}", "Instant — Omen",
+                    "Draw three cards, then discard a card. (Then shuffle this card into its owner's library.)")),
             TestCards.TwoFaced("transform",
                 Card("Matzalantli, the Great Door", "{3}", "Legendary Artifact",
                     "{T}: Draw a card, then discard a card.\n{4}, {T}: Transform Matzalantli. Activate only if there are four or more permanent types among " +

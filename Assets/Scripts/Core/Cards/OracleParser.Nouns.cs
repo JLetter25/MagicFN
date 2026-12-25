@@ -443,6 +443,12 @@ namespace Commander.Core.Cards
             {
                 var noun = ParseNoun(all.Groups["noun"].Value);
                 if (noun == null || noun.IsSpell || (noun.IsCard && !noun.HasZone)) return null;
+                if (noun.Filter.ExcludesSource && noun.Filter.IsToken == true && _scope.ThoseTokens != null)
+                {
+                    // "Create a token ... Then exile all other tokens": other than the new one.
+                    noun.Filter.ExcludesSource = false;
+                    return _scope.Mention(new CardSet("all " + noun.Filter.Text, c => noun.Filter.FindIn(noun.Zone, c).Where(o => !c.Selected.Contains(o.InstanceId))));
+                }
                 return _scope.Mention(CardSet.All(noun.Filter, noun.Zone));
             }
 

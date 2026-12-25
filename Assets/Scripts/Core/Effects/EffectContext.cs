@@ -308,11 +308,13 @@ namespace Commander.Core.Effects
             Item.SourceSnapshot.Looks.HasType("Aura") && Item.Ability is TriggeredAbility ability && ability.When.Subject == TriggerSubject.Attached &&
             (ability.When.Type == TriggerType.Dies || ability.When.Type == TriggerType.LeavesBattlefield);
 
-        /// <summary>The card as it was when it last mattered to this effect, or as it is if it has not moved.</summary>
+        /// <summary>
+        /// The card as it is if it has not moved, or else as it was when this effect last knew it. For a permanent that is the
+        /// moment in which it left the battlefield, and not the one in which an ability triggered for it (608.2h).
+        /// </summary>
         public CardSnapshot Remember(CardInstance card) =>
-            _snapshots.TryGetValue(card.InstanceId, out var snapshot) && snapshot.ZoneChangeCount != card.ZoneChangeCount
-                ? snapshot
-                : new CardSnapshot(card);
+            !_snapshots.TryGetValue(card.InstanceId, out var snapshot) || snapshot.ZoneChangeCount == card.ZoneChangeCount ? new CardSnapshot(card)
+                : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
 
         /// <summary>How much mana was spent on spells that are gone, for an effect that happens later. By the number of the card.</summary>
         internal Dictionary<int, int> SpentBefore { get; } = new Dictionary<int, int>();

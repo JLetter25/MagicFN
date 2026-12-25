@@ -143,6 +143,8 @@ namespace Commander.Core.Cards
             return new Sequence(steps);
         }
 
+        private static readonly Regex TokenOfTarget = new Regex("^create an? .*token that's a copy of (?:another )?target [^,.]+\\.$", Options);
+
         /// <summary>One thing or another. Both have to need the same targets, because those are chosen before anybody knows which it is.</summary>
         private Effect OneOrOther(string usual, string condition, string other)
         {
@@ -150,6 +152,8 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(usual, "^(?:Look at|Reveal) the top ", Options) && Regex.IsMatch(other, "\\b(?:those cards|them)\\b", Options)) return null;
             var first = ParseEffect(usual);
             var targets = _scope.Targets.Count;
+            // "Create a token that's a copy of target token. If that token is a Squirrel, ...": the one that is copied, because there is no other one yet.
+            if (first != null && TokenOfTarget.IsMatch(usual) && condition.StartsWith("that ", StringComparison.OrdinalIgnoreCase)) _scope.It = _scope.That = CardSet.Target(targets - 1);
             var isMet = first == null ? null : ParseCondition(condition);
             var second = isMet == null ? null : ParseEffect(other);
             return second == null || _scope.Targets.Count != targets ? null : Instead(isMet, second, first);

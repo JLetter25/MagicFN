@@ -460,6 +460,9 @@ namespace Commander.Core.State
         /// <summary>Mana to pay besides tapping, as on Signets, or null.</summary>
         public ManaCost Cost { get; internal set; }
 
+        /// <summary>It comes from a basic land type (305.6), so a card that is no land any more does not have it.</summary>
+        internal bool IsOfLandType { get; set; }
+
         /// <summary>False for "Sacrifice this creature: Add {C}."</summary>
         public bool TapsSource { get; internal set; } = true;
 

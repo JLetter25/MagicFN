@@ -37,6 +37,10 @@ Changes are first listed under Unreleased. To make a version:
 - **A new board:** a play mat with marked places for each kind of card, cards with round corners, large life totals that show
   what changed, a place for each player's picture, and a note about the spell or ability that is about to happen.
 - **Three views:** the full board (B), one player (1 to 4, or select a player) and a free view with zoom (F). L shows the log.
+- **Choosing whom to attack:** click a creature and then a player, anywhere in their part of the table, or a planeswalker. Or
+  click the player first, and then every creature that should go there. The side panel lists whom you can attack, with their
+  life. Blocking works the same way, and says how much damage you take without more blocks.
+- **Arrows** show who attacks and blocks whom, and what a spell aims at. A creature that cannot attack or block says why.
 - **Better bots:** they keep instants for other players' turns, counter spells, help their creatures in fights, and use
   abilities, equipment, vehicles and planeswalkers. They also attack planeswalkers.
 - **Games between bots end.** Bots used to stay at home behind full boards. Now they risk more the longer a game lasts.

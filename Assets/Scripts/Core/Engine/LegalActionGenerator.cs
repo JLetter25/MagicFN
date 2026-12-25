@@ -86,6 +86,22 @@ namespace Commander.Core.Engine
                 .Where(block => ActionRules.GetBlockerError(state, playerId, block) == null).ToList();
         }
 
+        /// <summary>Why the creature can attack nobody at all, or null when it can.</summary>
+        public static string ExplainNoAttack(GameState state, int playerId, int creatureId)
+        {
+            var errors = state.LivingPlayers.Where(p => p.PlayerId != playerId)
+                .Select(p => ActionRules.GetAttackerError(state, playerId, new AttackDeclaration(creatureId, GameTarget.Player(p.PlayerId)))).ToList();
+            return errors.Contains(null) ? null : errors.FirstOrDefault();
+        }
+
+        /// <summary>Why the creature can block none of the attackers, or null when it can.</summary>
+        public static string ExplainNoBlock(GameState state, int playerId, int creatureId)
+        {
+            var attackers = state.Combat?.Attackers.Where(a => a.DefendingPlayerId == playerId) ?? Enumerable.Empty<AttackingCreature>();
+            var errors = attackers.Select(a => ActionRules.GetBlockerError(state, playerId, new BlockDeclaration(creatureId, a.CardId))).ToList();
+            return errors.Contains(null) ? null : errors.FirstOrDefault();
+        }
+
         /// <summary>
         /// The usual way to divide an attacker's damage: lethal damage to each blocker in turn, and the rest to the
         /// last one or, with trample, to whatever is attacked.

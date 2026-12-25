@@ -45,7 +45,7 @@ namespace Commander.Table3D
         /// <summary>A second time goes back to the full board.</summary>
         private void LookAt(int seat)
         {
-            if (seat >= _game.State.Players.Count) return;
+            if (seat >= _shownView.Seats.Count) return;
             if (_view.Seat == seat) _view.ShowBoard();
             else _view.ShowPlayer(seat);
             Refresh();
@@ -54,7 +54,7 @@ namespace Commander.Table3D
         /// <summary>First the opponents, then you, then the full board.</summary>
         private void LookAtNextPlayer()
         {
-            var seats = _game.State.Players.Where(p => !p.HasLost).Select(p => p.PlayerId).OrderBy(id => id == TableGame.You).ThenBy(id => id).ToList();
+            var seats = _shownView.Seats.Where(p => !p.HasLost).Select(p => p.PlayerId).OrderBy(id => id == TableGame.You).ThenBy(id => id).ToList();
             var next = _view.Seat is int seat ? seats.IndexOf(seat) + 1 : 0;
             if (next < seats.Count) _view.ShowPlayer(seats[next]);
             else _view.ShowBoard();
@@ -64,7 +64,7 @@ namespace Commander.Table3D
         /// <summary>When your own cards are suddenly needed, such as for a response or for blocks, they come into view.</summary>
         private void ReturnToOwnCards()
         {
-            var need = (_game.IsResponding, _game.IsWaitingForYou ? _game.State.Decision : DecisionType.None);
+            var need = (_game.IsResponding, _game.IsWaitingForYou ? _game.YourDecision : DecisionType.None);
             var isNew = need != _lastNeed && (need.IsResponding || need.Item2 == DecisionType.DeclareAttackers || need.Item2 == DecisionType.DeclareBlockers);
             _lastNeed = need;
             if (isNew && _view.Seat != TableGame.You) _view.ShowBoard();
@@ -74,7 +74,7 @@ namespace Commander.Table3D
         {
             _boardButton.EnableInClassList("view--on", _view.Mode == TableCameraMode.Board);
             _playerButton.EnableInClassList("view--on", _view.Mode == TableCameraMode.Player);
-            _playerButton.text = _view.Seat is int seat ? $"{NameOf(seat)} ({seat + 1})" : $"One player (1-{_game.State.Players.Count})";
+            _playerButton.text = _view.Seat is int seat ? $"{NameOf(seat)} ({seat + 1})" : $"One player (1-{_shownView.Seats.Count})";
             _freeButton.EnableInClassList("view--on", _view.Mode == TableCameraMode.Free);
         }
 

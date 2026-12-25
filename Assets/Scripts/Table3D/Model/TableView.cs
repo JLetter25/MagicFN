@@ -169,6 +169,32 @@ namespace Commander.Table3D
         }
     }
 
+    /// <summary>A spell or ability that waits to happen, in words.</summary>
+    public sealed class TableStackItem
+    {
+        public TableStackItem(int playerId, bool isSpell, string text)
+        {
+            PlayerId = playerId;
+            IsSpell = isSpell;
+            Text = text;
+        }
+
+        internal TableStackItem(GameState state, StackItem item, int viewerId)
+            : this(item.ControllerId, item.Kind == StackItemKind.Spell, item.Describe() + DescribeTargets(state, item, viewerId)) { }
+
+        public int PlayerId { get; }
+
+        /// <summary>False for an ability.</summary>
+        public bool IsSpell { get; }
+        public string Text { get; }
+
+        private static string DescribeTargets(GameState state, StackItem item, int viewerId)
+        {
+            var targets = item.Targets.Where(t => !t.IsNone).Select(t => CardNotes.NameOf(state, t, viewerId)).ToList();
+            return targets.Count == 0 ? "" : $" (at {string.Join(", ", targets)})";
+        }
+    }
+
     /// <summary>The whole table as one player may see it.</summary>
     public sealed class TableView
     {
@@ -179,6 +205,7 @@ namespace Commander.Table3D
             Seats = state.Players.Select(p => new SeatView(state, p, viewerId)).ToList();
             Stack = state.Stack.Where(i => i.Kind == StackItemKind.Spell && state.TryGetCard(i.SourceCardId, out _))
                 .Select(i => TableCard.FaceUp(state, i.ControllerId, new[] { state.GetCard(i.SourceCardId) }, viewerId)).ToList();
+            StackItems = state.Stack.Select(i => new TableStackItem(state, i, viewerId)).ToList();
         }
 
         /// <summary>By player ID.</summary>
@@ -186,5 +213,8 @@ namespace Commander.Table3D
 
         /// <summary>The spells on the stack. The last one resolves first. Abilities have no card to show.</summary>
         public IReadOnlyList<TableCard> Stack { get; }
+
+        /// <summary>All of the stack in words, also the abilities. The last one happens first.</summary>
+        public IReadOnlyList<TableStackItem> StackItems { get; }
     }
 }

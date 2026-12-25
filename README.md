@@ -54,6 +54,9 @@ There is no finished app to download. The game runs inside the Unity editor.
 At the table, **B** shows the full board, **1** to **4** one player, and **F** a free view: scroll to zoom, and drag to move.
 **L** shows the log, and **Escape** opens the settings.
 
+To attack, click a creature and then the player it should attack, or click the player first and then your creatures. Blocks
+work the same way. Arrows show who goes where, and nothing happens before you press the large button.
+
 Bots play ready-made decks unless you give them another deck. There are eight, each with a style of its own. The first game needs a connection to download cards.
 
 ### The test screens

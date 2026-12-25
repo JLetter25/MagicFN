@@ -64,7 +64,7 @@ namespace Commander.Tests
             test.Put(0, TestGame.Bear);
             test.AdvanceTo(TurnStep.DeclareAttackers, 0);
             var game = Create(test, turn: 60);
-            game.Pick(TableCard.FaceUp(test.State, 0, new[] { bear }));
+            game.Pick(TableCard.FaceUp(test.State, 0, new[] { bear }, TableGame.You));
             game.Tick(60);
             Assert.That(test.State.Combat.Attackers.Select(a => a.CardId), Is.EqualTo(new[] { bear.InstanceId }));
         }

@@ -103,6 +103,14 @@ namespace Commander.Core.Cards
                 return It = That = cards;
             }
 
+            // What later sentences say more about, as in "You may choose new targets for the copy."
+            public AllowPlaying Permission;
+            public CastNow FreeCast;
+            public CopyOnStack Copied;
+
+            /// <summary>The ability triggers when a spell is cast, so "that spell" is on the stack.</summary>
+            public bool IsAboutCastSpell;
+
             public Scope Copy()
             {
                 var copy = (Scope)MemberwiseClone();

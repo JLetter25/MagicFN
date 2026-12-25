@@ -226,6 +226,7 @@ namespace Commander.Core.Cards
                 if (isDraw ? nth.Groups["noun"].Value != "card" : spell == null || !spell.IsSpell || spell.Filter.Side != Side.Any) return null;
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
                 if (!isDraw) _scope.Mention(CardSet.TriggerCard);
+                _scope.IsAboutCastSpell = !isDraw;
                 return new TriggerCondition(isDraw ? TriggerType.DrawsCard : TriggerType.CastSpell, isDraw ? TriggerSubject.Anything : TriggerSubject.Matching, spell?.Filter)
                 {
                     Player = nth.Groups["who"].Value.Equals("you", StringComparison.OrdinalIgnoreCase) ? Side.You : nth.Groups["who"].Value.StartsWith("an", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any,
@@ -240,7 +241,7 @@ namespace Commander.Core.Cards
                 return draw;
             }
 
-            var match = Regex.Match(text, @"^(?<who>you|an opponent|a player) (?<what>casts? (?<spell>.+)|gains? life|loses? life|draws? a card|discards? a card|sacrifices? (?<sacrifice>.+))$", Options);
+            var match = Regex.Match(text, @"^(?<who>you|an opponent|a player) (?<what>casts?(?<copy> or cop(?:y|ies))? (?<spell>.+)|gains? life|loses? life|draws? a card|discards? a card|sacrifices? (?<sacrifice>.+))$", Options);
             if (!match.Success) return null;
             var who = match.Groups["who"].Value.ToLowerInvariant();
             var side = who == "you" ? Side.You : who == "an opponent" ? Side.Opponent : Side.Any;
@@ -252,7 +253,8 @@ namespace Commander.Core.Cards
                 var noun = ParseNoun(spell);
                 if (noun == null || !noun.IsSpell || noun.Filter.Side != Side.Any) return null;
                 _scope.Mention(CardSet.TriggerCard);
-                return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, noun.Filter) { Player = side };
+                _scope.IsAboutCastSpell = true;
+                return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, noun.Filter) { Player = side, OrCopies = match.Groups["copy"].Success };
             }
             if (match.Groups["sacrifice"].Success)
             {

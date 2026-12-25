@@ -46,7 +46,9 @@ namespace Commander.Core.Cards
         DrawLimit,
         SkipsDrawStep,
         /// <summary>Matching cards can't enter the battlefield from graveyards and libraries.</summary>
-        CannotEnterFromGraveyardOrLibrary
+        CannotEnterFromGraveyardOrLibrary,
+        /// <summary>Matching spells have <see cref="RuleChange.Keyword"/> while they are cast, such as convoke.</summary>
+        SpellsHaveKeyword
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -95,6 +97,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For CannotActivate: "unless they're mana abilities".</summary>
         public bool AllowsMana { get; internal set; }
+
+        /// <summary>For spells: only the next one that is cast, and then it is used up.</summary>
+        public bool IsOnlyNext { get; internal set; }
+
+        /// <summary>For AbilitiesCostLess: "This effect can't reduce the mana in that cost to less than one mana."</summary>
+        public bool LeavesOneMana { get; internal set; }
 
         /// <summary>For SeesTopOfLibrary: all players see it.</summary>
         public bool IsRevealed { get; internal set; }

@@ -120,7 +120,10 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null);
 
         /// <summary>For "You may choose new targets for target spell."</summary>
-        IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId);
+        IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false);
+
+        /// <summary>Gives a spell or ability with a single target another one, if that is legal.</summary>
+        void ChangeTarget(StackItem item, GameTarget target);
 
         /// <summary>Sets up an ability that triggers later.</summary>
         void AddDelayedTrigger(DelayedTrigger trigger);

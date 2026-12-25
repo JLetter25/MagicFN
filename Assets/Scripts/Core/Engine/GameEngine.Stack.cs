@@ -21,13 +21,16 @@ namespace Commander.Core.Engine
         {
             Record(happened);
             FireDelayedTriggers(happened);
-            var sources = State.Battlefield.ToList();
+            var sources = State.Battlefield.Concat(State.Emblems).ToList();
+            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
             // A spell can trigger when it is cast itself, and a card when it is discarded.
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield) sources.Add(happened.Card);
             foreach (var source in sources)
             {
                 foreach (var ability in source.Effective.Triggers)
                 {
+                    // Abilities of cards in graveyards only work there, except for those on what has just happened to the card itself.
+                    if ((ability.Zone == ZoneType.Graveyard) != (source.Zone == ZoneType.Graveyard) && (source != happened.Card || ability.Zone == ZoneType.Graveyard)) continue;
                     if (IsTriggered(ability, source, happened)) AddTrigger(ability, source, happened);
                 }
             }
@@ -61,7 +64,7 @@ namespace Commander.Core.Engine
             if (when.OnlyFromSpells && happened.Item?.Kind != StackItemKind.Spell) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
             if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;
-            if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source) return false;
+            if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source && !source.IsEmblem && ability.Zone != ZoneType.Graveyard) return false;
 
             var context = new EffectContext(State, source, source.ControllerId);
             if (when.Type == TriggerType.Landfall)
@@ -244,7 +247,7 @@ namespace Commander.Core.Engine
         {
             if (item == null) return;
             if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered) ||
-                State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
+                State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => !r.Ability.Rule.IsOnlyNext && r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
             {
                 WriteLog($"{item.Name} can't be countered.");
                 return;

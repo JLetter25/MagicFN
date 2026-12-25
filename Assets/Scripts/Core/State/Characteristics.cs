@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -65,6 +66,18 @@ namespace Commander.Core.State
                 _types.RemoveWhere(Subtypes.IsCreatureType);
                 IsEveryCreatureType = false;
             }
+            if (change.ReplacesTypes)
+            {
+                _types.RemoveWhere(t => t != "Legendary" && t != "Basic" && t != "Snow" && t != "World");
+                IsEveryCreatureType = false;
+            }
+            foreach (var type in change.RemoveTypes) _types.Remove(type);
+            // What is no creature has no creature types either.
+            if (change.RemoveTypes.Contains("Creature") && !_types.Contains("Kindred"))
+            {
+                _types.RemoveWhere(Subtypes.IsCreatureType);
+                IsEveryCreatureType = false;
+            }
             _types.UnionWith(change.AddTypes);
             if (change.AddsChosenType) _types.Add(chosenType);
             IsEveryCreatureType |= change.MakesEveryCreatureType;
@@ -76,7 +89,20 @@ namespace Commander.Core.State
             _colors.UnionWith(colors);
         }
 
-        internal void AddKeyword(string keyword) => _keywords.Add(keyword);
+        internal void AddKeyword(string keyword)
+        {
+            if (_cannotHave?.Any(k => Keyword.Is(k, keyword)) != true) _keywords.Add(keyword);
+        }
+
+        /// <param name="keyword">For hexproof, "hexproof from ..." goes as well.</param>
+        /// <param name="isForGood">Whether it can't get it back in the same calculation.</param>
+        internal void RemoveKeyword(string keyword, bool isForGood)
+        {
+            _keywords.RemoveAll(k => Keyword.Is(k, keyword) || (Keyword.Is(keyword, Keyword.Hexproof) && k.StartsWith(Keyword.HexproofFrom, StringComparison.OrdinalIgnoreCase)));
+            if (isForGood) (_cannotHave = _cannotHave ?? new List<string>()).Add(keyword);
+        }
+
+        private List<string> _cannotHave;
 
         internal void AddAbilities(CardBehavior abilities)
         {

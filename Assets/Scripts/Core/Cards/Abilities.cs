@@ -256,9 +256,21 @@ namespace Commander.Core.Cards
         /// <summary>For "loses all creature types". It happens before any are added.</summary>
         public bool RemovesCreatureTypes { get; internal set; }
         
+        /// <summary>For "isn't a creature".</summary>
+        public IReadOnlyList<string> RemoveTypes { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>For "loses all other card types and creature types": only supertypes and <see cref="AddTypes"/> are left.</summary>
+        public bool ReplacesTypes { get; internal set; }
+
+        /// <summary>For "loses flying".</summary>
+        public IReadOnlyList<string> RemoveKeywords { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>For "and can't have hexproof": later effects do not give it back.</summary>
+        public bool RemovesForGood { get; internal set; }
+
         /// <summary>Changeling that is given to something also changes its types.</summary>
         internal bool MakesEveryCreatureType => AddsEveryCreatureType || Keywords.Contains(Keyword.Changeling);
-        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes;
+        internal bool ChangesTypes => AddTypes.Count > 0 || AddsChosenType || MakesEveryCreatureType || RemovesCreatureTypes || RemoveTypes.Count > 0 || ReplacesTypes;
 
         /// <summary>Replaces all colors when it is not null.</summary>
         public IReadOnlyList<ManaType> SetColors { get; internal set; }

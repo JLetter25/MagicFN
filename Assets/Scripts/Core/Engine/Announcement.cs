@@ -64,8 +64,14 @@ namespace Commander.Core.Engine
                 Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}"),
                 TapsForMana = tapsForMana
             };
-            used.ExtraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0) - state.FindRules(RuleType.AbilitiesCostLess, player)
-                .Where(r => r.Fits(r.Ability.Rule.Cards, card)).Sum(r => r.Ability.Rule.Amount.Evaluate(new EffectContext(state, r.Source, r.ControllerId)));
+            used.ExtraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
+            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card)))
+            {
+                var less = rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId));
+                // X is not chosen yet. Whatever it will be, at least one mana has to be left.
+                if (rule.Ability.Rule.LeavesOneMana) less = Math.Min(less, Math.Max(0, used.Mana.ManaValue + used.ExtraGeneric - 1));
+                used.ExtraGeneric -= less;
+            }
             return used;
         }
 
@@ -138,7 +144,8 @@ namespace Commander.Core.Engine
         /// <summary>Set when the player takes the spell back while choosing these.</summary>
         public bool IsCancelled { get; set; }
 
-        private bool HasKeyword(string keyword) => Face != null && (Face.HasKeyword(keyword) || (FaceIndex == Card.CurrentFaceIndex && Card.HasKeyword(keyword)));
+        private bool HasKeyword(string keyword) => Face != null && (State.FindRules(RuleType.SpellsHaveKeyword, Player).Any(r =>
+            Keyword.Is(r.Ability.Rule.Keyword, keyword) && r.Ability.Rule.Cards?.MatchesSpell(Card, FaceIndex, new EffectContext(State, r.Source, r.ControllerId)) != false) || Face.HasKeyword(keyword) || (FaceIndex == Card.CurrentFaceIndex && Card.HasKeyword(keyword)));
 
         /// <summary>Cards that can be exiled for delve.</summary>
         public List<CardInstance> FindDelveCards() => HasKeyword(Keyword.Delve)

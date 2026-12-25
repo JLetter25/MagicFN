@@ -118,14 +118,27 @@ namespace Commander.Core.Engine
             TriggerTargets(copy);
         }
 
-        IEnumerable<ChoiceRequest> IGameEffects.ChooseNewTargets(StackItem item, int playerId)
+        IEnumerable<ChoiceRequest> IGameEffects.ChooseNewTargets(StackItem item, int playerId, bool mustChange)
         {
-            foreach (var request in ChooseNewTargets(item, playerId)) yield return request;
+            foreach (var request in ChooseNewTargets(item, playerId, mustChange)) yield return request;
+            TriggerTargets(item);
+        }
+
+        void IGameEffects.ChangeTarget(StackItem item, GameTarget target)
+        {
+            var index = item.Targets.ToList().FindIndex(t => !t.IsNone);
+            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            if (index < 0 || index >= item.TargetSpecs.Count || Targeting.GetError(item.TargetSpecs[index], target, context) != null) return;
+            var (targets, changes) = (item.Targets.ToList(), item.TargetZoneChanges.ToList());
+            targets[index] = target;
+            changes[index] = target.CardId is int id ? State.GetCard(id).ZoneChangeCount : 0;
+            (item.Targets, item.TargetZoneChanges) = (targets, changes);
+            WriteLog($"{item.Name} now targets {State.NameOf(target)}.");
             TriggerTargets(item);
         }
 
         /// <summary>Each target can stay as it is, even one that is not legal any more.</summary>
-        private IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId)
+        private IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false)
         {
             var targets = item.Targets.ToList();
             var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
@@ -135,7 +148,7 @@ namespace Commander.Core.Engine
                 var others = targets.Where((_, n) => n != i).ToList();
                 var options = Targeting.GetLegalTargets(item.TargetSpecs[i], context, others).Where(t => t != targets[i]).Select(CreateTargetOption).ToList();
                 if (options.Count == 0) continue;
-                options.Insert(0, new ChoiceOption("Keep " + State.NameOf(targets[i])) { Target = targets[i] });
+                if (!mustChange) options.Insert(0, new ChoiceOption("Keep " + State.NameOf(targets[i])) { Target = targets[i] });
                 var ask = new ChoiceRequest(ChoiceType.Target, playerId, $"{item.Name}: choose {item.TargetSpecs[i].Text}.", options, item.SourceCardId);
                 yield return ask;
                 targets[i] = ask.Answer.Target;

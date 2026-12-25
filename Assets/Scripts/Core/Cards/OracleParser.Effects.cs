@@ -213,14 +213,30 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex Where = new Regex(@"^(?<rest>.+), where X is (?<what>[^,]+)$", Options);
-        private static readonly Regex UntilFirst = new Regex(@"^Until end of turn, (?<rest>.+)$", Options);
+        private static readonly Regex UntilFirst = new Regex(@"^Until (?<when>end of turn|your next turn), (?<rest>.+)$", Options);
 
         private Effect ParseSentence(string sentence)
         {
             sentence = sentence.Trim().TrimEnd('.');
             if (Regex.IsMatch(sentence, "^(?:it|they|that creature|those creatures|an? [a-z]+ destroyed this way|[a-z]+ destroyed this way) can't be regenerated$", Options)) return new Sequence(); // Nothing regenerates here.
             var until = UntilFirst.Match(sentence);
-            if (until.Success) sentence = until.Groups["rest"].Value + " until end of turn";
+            if (until.Success)
+            {
+                var time = " until " + until.Groups["when"].Value.ToLowerInvariant();
+                if (Try(() => ParseTemporaryRule(until.Groups["rest"].Value + time) ?? ParsePermission(sentence)) is Effect rule) return rule;
+                // "Until your next turn, your life total can't change and you gain protection from everything."
+                foreach (Match split in Regex.Matches(until.Groups["rest"].Value, ", and | and ", Options))
+                {
+                    var both = Try(() =>
+                    {
+                        var first = ParseClause(until.Groups["rest"].Value.Substring(0, split.Index) + time);
+                        var second = first == null ? null : ParseClause(until.Groups["rest"].Value.Substring(split.Index + split.Length) + time);
+                        return second == null ? null : new Sequence(first, second);
+                    });
+                    if (both != null) return both;
+                }
+                sentence = until.Groups["rest"].Value + time;
+            }
 
             var where = Where.Match(sentence);
             if (!where.Success) return ParseClause(sentence);
@@ -253,6 +269,7 @@ namespace Commander.Core.Cards
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
 
             if (ParseLater(text) is Effect later) return later;
+            if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
             var match = Unless.Match(text);
             if (match.Success && Try(() =>

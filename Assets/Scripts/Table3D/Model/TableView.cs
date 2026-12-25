@@ -53,10 +53,14 @@ namespace Commander.Table3D
         internal static TableCard FaceDown(int seatId, ZoneType zone, int count = 1) =>
             new TableCard(seatId, zone, count, Array.Empty<int>());
 
-        internal static TableCard FaceUp(GameState state, int seatId, IReadOnlyList<CardInstance> cards)
+        /// <param name="state">The game.</param>
+        /// <param name="seatId">Whose card it is.</param>
+        /// <param name="cards">The card to show, and those that share its place.</param>
+        /// <param name="count">How many cards there are, if not all of them are known.</param>
+        internal static TableCard FaceUp(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int count = 0)
         {
             var card = cards[0];
-            return new TableCard(seatId, card.Zone, cards.Count, cards.Select(c => c.InstanceId).ToList())
+            return new TableCard(seatId, card.Zone, Math.Max(count, cards.Count), cards.Select(c => c.InstanceId).ToList())
             {
                 Name = card.Name,
                 TypeLine = card.Face.TypeLine,
@@ -93,7 +97,9 @@ namespace Commander.Table3D
             TableCard Single(CardInstance card) => TableCard.FaceUp(state, id, new[] { card });
             CommandZone = player.CommandZone.Select(Single).ToList();
             Hand = player.Hand.Select(c => isHandOpen ? Single(c) : TableCard.FaceDown(id, ZoneType.Hand)).ToList();
-            Library = player.Library.Count == 0 ? null : TableCard.FaceDown(id, ZoneType.Library, player.Library.Count);
+            var seesTop = state.TopCardViews.Any(v => v.PlayerId == id && (v.IsForEverybody || isHandOpen));
+            Library = player.Library.Count == 0 ? null
+                : seesTop ? TableCard.FaceUp(state, id, new[] { player.Library[0] }, player.Library.Count) : TableCard.FaceDown(id, ZoneType.Library, player.Library.Count);
             Graveyard = Pile(state, id, player.Graveyard);
             Exile = Pile(state, id, player.Exile);
 

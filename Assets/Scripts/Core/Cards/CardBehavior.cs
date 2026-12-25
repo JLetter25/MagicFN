@@ -78,6 +78,9 @@ namespace Commander.Core.Cards
         /// <summary>For flashback: it only works from the graveyard, and the card is exiled afterwards.</summary>
         public bool IsFromGraveyard { get; internal set; }
 
+        /// <summary>For "you may cast this card from your graveyard" without a word about exiling it.</summary>
+        public bool StaysAfterwards { get; internal set; }
+
         /// <summary>What the spell does when it is cast this way. Null means the same as always.</summary>
         public SpellAbility Ability { get; internal set; }
         public Condition Condition { get; internal set; }

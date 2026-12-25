@@ -230,6 +230,11 @@ namespace Commander.Core.Effects
             context.Selected.Clear();
             foreach (var player in Who.Find(context))
             {
+                if (context.State.FindRules(RuleType.CannotSearchLibraries, player).Any())
+                {
+                    context.Game.Shuffle(player.PlayerId);
+                    continue;
+                }
                 var found = new List<CardInstance>();
                 for (var i = 0; i < _destinations.Length; i++)
                 {

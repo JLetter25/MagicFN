@@ -370,6 +370,18 @@ namespace Commander.Core.Cards
                 text = Regex.Replace(text, "^it ", "~ ", Options);
             }
             if (condition == null && TryRuleChange(line)) return true;
+            var during = Regex.Match(text, "^(?:During your turn, (?<rest>.+)|(?<rest>.+ can't .+) during your turn\\.)$", Options);
+            if (during.Success && condition == null) (condition, text) = (Condition.YourTurn, during.Groups["rest"].Value.TrimEnd('.') + ".");
+            if (ParseStaticRules(text) is List<StaticAbility> rules)
+            {
+                foreach (var rule in rules)
+                {
+                    if (condition != null && rule.Condition != null) return false;
+                    rule.Condition = rule.Condition ?? condition;
+                }
+                _behavior.Statics.AddRange(rules);
+                return true;
+            }
             if (Regex.IsMatch(line, @"^~ is every creature type\.$", Options))
             {
                 // That is what changeling means.

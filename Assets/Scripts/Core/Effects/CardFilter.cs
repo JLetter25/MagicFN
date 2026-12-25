@@ -111,6 +111,7 @@ namespace Commander.Core.Effects
         {
             if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
             var face = card.GetFace(faceIndex);
+            if ((MinPower != null || MaxPower != null || MaxToughness != null) && !(face.Power >= (MinPower ?? int.MinValue) && face.Power <= (MaxPower ?? int.MaxValue) && face.Toughness <= (MaxToughness ?? int.MaxValue))) return false;
             if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
             var manaValue = face.ManaCost?.ManaValue ?? 0;
             return (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&

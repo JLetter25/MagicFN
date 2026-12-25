@@ -105,14 +105,14 @@ namespace Commander.Core.Engine
             var isFromCommandZone = castFrom == ZoneType.Command;
             MoveCard(card, ZoneType.Stack, faceIndex: spell.FaceIndex, controllerId: player.PlayerId);
             card.SpellX = spell.X;
-            card.IsExiledFromStack = spell.Option?.IsFromGraveyard == true || spell.Permission?.ExilesAfterwards == true;
+            card.IsExiledFromStack = (spell.Option?.IsFromGraveyard == true && !spell.Option.StaysAfterwards) || spell.Permission?.ExilesAfterwards == true;
             if (isFromCommandZone) player.AddCommanderTax(card.InstanceId, CommanderTaxStep);
 
             var item = PutOnStack(spell, StackItemKind.Spell);
             item.ManaSpent = payment.Where(u => !u.IsHelp).Select(u => u.Type).ToList();
             item.CastFrom = castFrom;
             item.CommanderTaxPaid = spell.Tax;
-            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true);
+            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true) | UseUpRules(player, card);
             item.CastingOption = spell.Option?.Name ?? spell.Permission?.Name;
             PayCosts(spell, item);
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
@@ -120,6 +120,16 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
             TriggerTargets(item);
             outcome.IsSuccess = true;
+        }
+
+        /// <summary>Uses up what applies to "the next spell you cast".</summary>
+        /// <returns>Whether that makes the spell impossible to counter.</returns>
+        private bool UseUpRules(PlayerState player, CardInstance card)
+        {
+            var used = State.RuleEffects.Where(e => e.Ability.Rule?.IsOnlyNext == true && e.ControllerId == player.PlayerId &&
+                e.Ability.Rule.Cards?.Matches(card, new EffectContext(State, e.Source, e.ControllerId)) != false).ToList();
+            State.RuleEffects.RemoveAll(used.Contains);
+            return used.Any(e => e.Ability.Rule.Type == RuleType.SpellsCannotBeCountered);
         }
 
         private static string DescribeWay(Announcement way) =>

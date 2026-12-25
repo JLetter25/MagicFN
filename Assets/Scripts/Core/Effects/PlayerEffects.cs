@@ -91,7 +91,8 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var player in _who.Find(context)) context.Game.ChangeLife(player.PlayerId, Math.Max(0, _amount.Evaluate(context)));
+            var amount = Math.Max(0, _amount.Evaluate(context));
+            foreach (var player in _who.Find(context)) context.Game.ChangeLife(player.PlayerId, amount);
         }
     }
 
@@ -391,7 +392,7 @@ namespace Commander.Core.Effects
                 // Colors and card types. The colors of the deck come first.
                 var isColor = types.All(t => ManaCost.TryParseColor(t, out _));
                 var deck = state.GetPlayer(playerId).CommanderColorIdentity;
-                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {(isColor ? "a color" : "a card type")}.",
+                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {(isColor ? "a color" : types.Contains("Artifact") || types.Contains("Creature") ? "a card type" : "one")}.",
                     types.OrderBy(t => isColor && ManaCost.TryParseColor(t, out var color) && deck.Contains(color.ToString()) ? 0 : 1)
                         .Select(t => new ChoiceOption(t, value: ManaCost.TryParseColor(t, out var color) ? (int)color : 0)), card.InstanceId);
             }

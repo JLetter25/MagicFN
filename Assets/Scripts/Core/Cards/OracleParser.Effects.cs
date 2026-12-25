@@ -258,11 +258,11 @@ namespace Commander.Core.Cards
                 // "That creature's power" often means the target, so the main part is read first.
                 Amount x = null;
                 _scope.X = new Amount("X, " + where.Groups["what"].Value, c => x.Evaluate(c));
-                var before = _scope.It;
+                var (before, that) = (_scope.It, _scope.That);
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
-                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) _scope.It = before;
+                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (_scope.It, _scope.That) = (before, that);
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 x = ParseExpression(where.Groups["what"].Value);
                 return x == null ? null : effect;
@@ -653,6 +653,8 @@ namespace Commander.Core.Cards
             if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
             var quoted = Regex.Match(what, "^(?<rest>[^\"]+?) (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;
+            // "Koma's Coil" is not "Koma, Cosmos Serpent's Coil".
+            what = Regex.Replace(what, "(?<= named [^\"]*)~'s", (_name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name) + "'s");
             what = Regex.Replace(what, "(?<= named [^\"]*)~", _name);
             var named = Regex.Match(what, @"^(?<rest>.+?) named (?<name>[A-Z][A-Za-z', \-]*?)(?<with> with .+)?$", RegexOptions.CultureInvariant);
             if (named.Success) what = named.Groups["rest"].Value + named.Groups["with"].Value;

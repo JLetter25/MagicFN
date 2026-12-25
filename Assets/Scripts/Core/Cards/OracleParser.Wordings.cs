@@ -880,7 +880,12 @@ namespace Commander.Core.Cards
                 if (match.Groups["what"].Success && filter == null) return null;
                 _scope.Mention(CardSet.TriggerCard);
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                return One(new TriggerCondition(TriggerType.ActivatesAbility, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter) { Player = ParseSide(match.Groups["who"].Value) });
+                return One(new TriggerCondition(TriggerType.ActivatesAbility, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter)
+                {
+                    Player = ParseSide(match.Groups["who"].Value),
+                    // "A creature" is one on the battlefield, so cycling a creature card does not count.
+                    Fits = filter == null ? (Func<TriggerEvent, EffectContext, bool>)null : (e, c) => e.IsFromBattlefield
+                });
             }
             if (Regex.IsMatch(text, "^you commit a crime$", Options)) return One(new TriggerCondition(TriggerType.CommitsCrime) { Player = Side.You });
             match = Regex.Match(text, @"^you put one or more (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters on (?<who>.+)$", Options);

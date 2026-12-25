@@ -97,6 +97,80 @@ namespace Commander.Tests
             Assert.That(arsonist.DamageMarked, Is.Zero);
         }
 
+        // ---------------------------------------------------------------- Numbers
+
+        [Test]
+        public void CountersAreCountedBeforeAnyIsPut()
+        {
+            var game = new TestGame().Main();
+            var first = game.Put(0, TestGame.Bear);
+            var source = game.Put(0, Card("Ouroboroid", "{2}{G}{G}", "Creature — Plant Wurm",
+                "At the beginning of combat on your turn, put X +1/+1 counters on each creature you control, where X is this creature's power.", "1", "3"));
+            var last = game.Put(0, TestGame.Bear);
+            game.AdvanceTo(TurnStep.BeginningOfCombat);
+            game.ResolveStack();
+            Assert.That(new[] { first, source, last }.Select(c => c.Counters[CounterType.PlusOnePlusOne]), Is.All.EqualTo(1));
+        }
+
+        [Test]
+        public void SharkTyphoonCountsTheManaValueOfTheSpell()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Card("Shark Typhoon", "{5}{U}", "Enchantment",
+                "Whenever you cast a noncreature spell, create an X/X blue Shark creature token with flying, where X is that spell's mana value."));
+            game.Resolve(0, Murder, "BBC", TestGame.On(game.Put(1, TestGame.Bear)));
+            game.ResolveStack();
+            Assert.That(game.Named(0, "Shark").Select(c => c.Power), Is.EqualTo(new[] { 3 }));
+        }
+
+        [TestCase("Whenever you cast a noncreature spell, create X 1/1 black Thrull creature tokens, where X is that spell's mana value.")]
+        [TestCase("Whenever you cast a noncreature spell, create X 1/1 black Thrull creature tokens, where X is its mana value.")]
+        public void TokensAreCountedByTheSpellThatWasCast(string text)
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Card("Breeder", "{B}", "Enchantment", text));
+            game.Resolve(0, Murder, "BBC", TestGame.On(game.Put(1, TestGame.Bear)));
+            game.ResolveStack();
+            Assert.That(game.Named(0, "Thrull"), Has.Count.EqualTo(3));
+        }
+
+        [Test]
+        public void TokensAreCountedByTheDestroyedTarget()
+        {
+            var game = new TestGame().Main();
+            game.Resolve(0, Card("Aura Mutation", "{G}{W}", "Instant",
+                "Destroy target enchantment. Create X 1/1 green Saproling creature tokens, where X is that enchantment's mana value."), "GW",
+                TestGame.On(game.Put(1, Card("Shrine", "{3}{W}", "Enchantment", ""))));
+            Assert.That(game.Named(0, "Saproling"), Has.Count.EqualTo(4));
+        }
+
+        [TestCase(ZoneType.Hand, "Cycling {2}", "Cycling", 40)]
+        [TestCase(ZoneType.Battlefield, "{2}, Sacrifice this creature: Draw a card.", "Draw a card", 38)]
+        public void HarshMentorOnlyLooksAtTheBattlefield(ZoneType zone, string ability, string use, int life)
+        {
+            var game = new TestGame().Main();
+            game.Put(1, Card("Harsh Mentor", "{1}{R}", "Creature — Human Cleric",
+                "Whenever an opponent activates an ability of an artifact, creature, or land on the battlefield, if it isn't a mana ability, this creature deals 2 damage to that player.", "2", "2"));
+            var card = game.Put(0, Card("Runner", "{1}{G}", "Creature — Elf", ability, "1", "1"), zone);
+            game.GiveMana(0, "GG");
+            game.Use(0, card, use);
+            game.ResolveStack();
+            Assert.That(game.Player(0).Life, Is.EqualTo(life));
+        }
+
+        // ---------------------------------------------------------------- Names
+
+        [Test]
+        public void ATokenIsNamedAsTheCardSays()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Card("Koma, Cosmos Serpent", "{3}{G}{G}{U}{U}", "Legendary Creature — Serpent",
+                "This spell can't be countered.\nAt the beginning of each upkeep, create a 3/3 blue Serpent creature token named Koma's Coil.", "6", "6"));
+            game.AdvanceTo(TurnStep.Draw, 1);
+            game.ResolveStack();
+            Assert.That(game.Named(0, "Koma's Coil"), Has.Count.EqualTo(1));
+        }
+
         // ---------------------------------------------------------------- Divided damage
 
         [Test]

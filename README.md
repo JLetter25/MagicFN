@@ -9,15 +9,12 @@ simple bots. The game enforces the rules and carries out the cards, so nobody mo
 **It is an early version (0.x).** You can play a game from start to finish, but many cards only work in part or not at
 all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each version contains.
 
-> **Use the branch `claude/project-thread-4uni4w`.** All current work is there. `main` still holds version 0.1.0, which
-> has no menu, card table or bots.
-
 ## What works
 
 | Part | State |
 | --- | --- |
 | Deck import | Public Archidekt decks, with a check against the Commander rules. Decks and cards are saved, so they can be opened without a connection later. |
-| Rules | Turns, priority, the stack, mana, combat, state-based actions, commander tax and commander damage. |
+| Rules | Turns, priority, the stack, mana, combat, state-based actions, commander tax and commander damage. [RULES.md](RULES.md) says which official rules are tested and which are missing. |
 | Main menu | Saved decks, a look through each deck, and who plays which deck. |
 | Card table | A full game against bots, with card images, automatic mana, and a few seconds to respond to what a bot does. |
 | Bots | They play lands, cast spells, attack and block. They never respond and never use activated abilities. |
@@ -46,7 +43,7 @@ storm, morph, vehicles, hideaway, regeneration, phasing, and choosing a color or
 There is no finished app to download. The game runs inside the Unity editor.
 
 1. Install Unity **6000.7.1f1** through Unity Hub.
-2. Clone the repository, switch to the branch named above, and add the folder to Unity Hub as a project.
+2. Clone the repository, and add its folder to Unity Hub as a project.
 3. Open `Assets/Scenes/GameTable.unity` and press Play.
 4. Paste a public Archidekt link and select **Add Deck**, or open a saved deck on the left.
 5. Select **Play This Deck**, choose the number of bots, and select **Start Game**.

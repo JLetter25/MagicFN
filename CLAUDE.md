@@ -57,7 +57,7 @@ Until then there are bots to test against. They only have to play simply, not we
 | 4 | The real client: hand fan, battlefield, stack, animations, targeting arrows, large card previews | Begun early by PR 3. A main menu, bots, the flow of a turn and a new board were added on request. The rest waits for step 3B. |
 | Later | Online play | Not started, and not planned in detail |
 
-### Step 3B, checked against the combined branch on 2026-12-24
+### Step 3B, checked on 2026-12-24
 
 Each mechanic was checked by running real cards through the coverage report. The rest is done in this order, one item at a
 time: card pictures and clipped labels on the rules screen, delayed triggers, copying spells, then delve, convoke and
@@ -91,25 +91,13 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-24, check before relying on it)
 
-Four pull requests are open against `main`, and none is merged. The branch `claude/project-thread-4uni4w` has all four
-together, for trying them at once. **Stay on that branch** to see everything. `main` has none of it.
+**`main` has everything that is finished.** Pull requests 1 to 6 are all in it, together with the work that was committed
+directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
-| PR | Branch | Adds |
-| --- | --- | --- |
-| 1 | `claude/project-thread-v3ve1u` | Tests that run on GitHub without Unity (`DotNet/`), and the README |
-| 2 | `claude/project-thread-qnjyqu` | Play Game button on the deck import screen, and Back to Decks |
-| 3 | `claude/project-thread-f8sqgv` | The card table: `Assets/Scripts/Table3D` and `GameTable.unity` |
-| 4 | `claude/project-thread-caoqc9` | More cards that work: flashback, evoke, copies, linked exile, proliferate |
-
-- The combined branch compiled in Unity 6000.7.1f1 with all 441 Edit Mode tests passing before step 3B went on there. Since
-  then the tests have been run with `dotnet test` (534 pass), but not yet in the Unity Test Runner.
-- Work on step 3B, the main menu, the bots and the new board is committed directly on the combined branch, so none of the
-  four pull requests has it.
+- Version 0.2.0 passes all tests with `dotnet test`. In Unity 6000.7.1f1, the tests were last run on an earlier
+  state, before creature types, the main menu, the bots and the rules check.
 - The first table and the main menu were tried in Unity with a real deck. The bots, the new flow and the new board came after
-  that. They compile with Unity's settings and pass the tests, but nobody has seen them in Unity yet.
-- If the PRs are merged one by one, PR 1 goes before PR 3. PR 3 then also needs `DotNet/Commander.Table3D.Model` and the
-  reference to it in `DotNet/Commander.Tests/Commander.Tests.csproj`, or the GitHub tests do not compile. Only the
-  combined branch has those.
+  that, and there is no record that anybody has seen them in Unity.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 
@@ -182,6 +170,5 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
 ## Possible next steps (suggestions, nothing is decided)
 
 1. Play the game and fix what looks or works wrong.
-2. Merge the pull requests.
-3. Finish step 3B in the order given there.
-4. Continue step 4 from the main menu and the card table.
+2. Finish step 3B in the order given there.
+3. Continue step 4 from the main menu and the card table.

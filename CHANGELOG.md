@@ -22,7 +22,7 @@ Changes are first listed under Unreleased. To make a version:
 
 ## 0.2.0 - 2026-12-24
 
-The first version with a game against bots. It is on the branch `claude/project-thread-4uni4w` and not on `main`.
+The first version with a game against bots.
 
 - **Main menu** with saved decks, a look through each deck, and who plays which deck.
 - **Card table** seen from above, with card images, and turns that move on by themselves when there is nothing to do.
@@ -30,12 +30,14 @@ The first version with a game against bots. It is on the branch `claude/project-
 - **Automatic mana:** lands are tapped for whatever you play.
 - **More cards:** flashback, evoke, copies of permanents, linked exile, proliferate, changeling, and "choose a creature type"
   with the cards that depend on it.
+- **Rules checked** against the official rules of November 6, 2026, with more than 20 fixes, such as for deathtouch, lifelink
+  and stun counters. `RULES.md` lists what is tested and what is missing.
 - **Play Game** on the deck import screen opens the rules test screen.
 - **Tests without Unity**, which GitHub runs on pull requests.
 
 ## 0.1.0 - 2026-12-23
 
-The first version, and what `main` still holds.
+The first version.
 
 - **Deck import** from Archidekt, card data and images from Scryfall, and a check against the Commander rules.
 - **Rules engine** for 2 to 4 players: turns, priority, the stack, mana, combat, commander tax and commander damage.

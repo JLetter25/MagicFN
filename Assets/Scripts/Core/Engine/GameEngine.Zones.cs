@@ -32,10 +32,10 @@ namespace Commander.Core.Engine
         /// Moves cards at the same moment. Abilities that trigger when permanents leave look back in time, so they
         /// are found while everything is still in place, and see each other.
         /// </summary>
-        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null)
+        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null)
         {
             var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: ReplaceDestination(c, destination))).ToList();
-            var moment = new object();
+            moment = moment ?? new object();
             foreach (var (card, to) in moves)
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;

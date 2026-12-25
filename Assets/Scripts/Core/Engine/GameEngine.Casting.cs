@@ -25,7 +25,11 @@ namespace Commander.Core.Engine
         {
             if (option.Help != null)
             {
-                if (option.Help == Keyword.Delve) MoveCard(card, ZoneType.Exile, text: $"{player.Name} exiles {card.Name}.");
+                if (option.Help == Keyword.Delve)
+                {
+                    WriteLog($"{player.Name} exiles {card.Name}.");
+                    MoveTogether(new[] { card }, ZoneType.Exile, moment: _payment);
+                }
                 else SetTapped(card, true);
                 if (option.Help == Keyword.Convoke) _convoked.Add((card, card.ZoneChangeCount));
                 foreach (var unit in ManaPlanner.GetMana(State, player, card, option)) player.ManaPool.Add(unit);
@@ -502,10 +506,14 @@ namespace Commander.Core.Engine
         /// <summary>The creatures that were tapped for the convoke of the spell that is being paid for.</summary>
         private readonly List<(CardInstance Card, int ZoneChangeCount)> _convoked = new List<(CardInstance, int)>();
 
+        /// <summary>All cards exiled for one delve are exiled at the same moment.</summary>
+        private object _payment;
+
         /// <summary>Uses mana abilities for what the pool is missing, if the player wanted that.</summary>
         private IEnumerable<ChoiceRequest> TapForCost(PlayerState player, Announcement announcement)
         {
             _convoked.Clear();
+            _payment = new object();
             return (announcement.FindTaps() ?? Array.Empty<(CardInstance, ManaOption)>()).OrderBy(t => t.Option.Help == null ? 0 : 1)
                 // Mana that other cards add can make the last ones unnecessary.
                 .SelectMany(tap => announcement.FindPayment() != null ? Enumerable.Empty<ChoiceRequest>() : UseManaAbility(player, tap.Card, tap.Option));

@@ -225,6 +225,20 @@ namespace Commander.Core.Effects
             c.Game.Shuffle(c.ControllerId);
         }
 
+        /// <summary>For Emeria Shepherd.</summary>
+        public static IEnumerable<ChoiceRequest> ReturnToEither(EffectContext c, CardSet cards, bool mayEnter)
+        {
+            var card = cards.Find(c).FirstOrDefault();
+            if (card == null) yield break;
+            var options = new List<ChoiceOption> { new ChoiceOption("To your hand", value: 1), new ChoiceOption("It stays in the graveyard") };
+            if (mayEnter) options.Insert(0, new ChoiceOption("To the battlefield", value: 2));
+            var ask = new ChoiceRequest(ChoiceType.YesOrNo, c.ControllerId, $"{c.Source.Name}: where does {card.Name} go?", options, card.InstanceId);
+            yield return ask;
+            if (ask.Value == 1) c.Game.MoveCard(card.InstanceId, ZoneType.Hand);
+            if (ask.Value != 2) yield break;
+            foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
+        }
+
         /// <summary>For Lim-Dûl's Vault.</summary>
         public static IEnumerable<ChoiceRequest> LookAgain(EffectContext c)
         {

@@ -21,10 +21,12 @@ namespace Commander.Core.Cards
         private static readonly (Regex From, string To)[] SceneRewords = new[]
         {
             (@"\bput that card onto the battlefield with an additional \+1/\+1 counter on it, then shuffle\.", "put that card onto the battlefield, then shuffle. Put a +1/+1 counter on that creature."),
-            (@"\bShuffle this card into your library from your graveyard, then draw a card\.", "Shuffle this card into your library. Draw a card."),
+            (@"\bShuffle (this card|~) into your library from your graveyard(?:, then draw|\. Draw) a card\.", "Shuffle $1 into your library. Draw a card."),
+            (@"\b(look at|reveal) that many cards from the top of your library\b", "$1 the top that many cards of your library"),
+            (@"\bFor as long as that creature has (an? [a-z]+ counter) on it, it's (an? [A-Z][a-z]+ in addition to its other types)\.", "It's $2 for as long as it has $1 on it."),
             (@"\bWhenever a counter is put on ([^,.]+), ([^.]+)\. This ability triggers only once each turn\.", "Whenever one or more counters are put on $1, $2. This ability triggers only once each turn."),
             (@"\bcreates (a [^.""]*?) token named ([A-Z][A-Za-z ]+)\. It has ([a-z]+), ([a-z]+), and ("".+"")$", "creates $1 token named $2 with $3 and $4, and $5"),
-            (@"\bremove all charge counters from ~\. Add one mana of any color for each charge counter removed this way\.", "remove all charge counters from ~. Add that many mana in any combination of colors, one for each counter."),
+            (@"\bremove all charge counters from ~\. Add one mana of any color for each charge counter removed this way\.", "exchange all charge counters on ~ for mana of any color."),
             (@"\bYou have no maximum hand size for as long as you control (?:~|this Saga)\.", "You have no maximum hand size while you control ~."),
             (@"^(At the beginning of each end step, if you gained life this turn, distribute up to) that many\b", "$1 as many as the life gained")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
@@ -60,8 +62,56 @@ namespace Commander.Core.Cards
         private static readonly Regex TokensOfEach = new Regex("^for each of (?<cards>X target permanents), create X tokens that are copies of that permanent$", Options);
         private static readonly Regex IfTokenIs = new Regex("^if the token (?<not>isn't|is) an? (?<type>[a-z]+), (?<then>.+)$", Options);
 
+        private static readonly Regex TurnsIntoMana = new Regex("^exchange all (?<type>[a-z]+) counters on ~ for mana of any color$", Options);
+        private static readonly Regex ThatOnesEndStep = new Regex("^return (?:that card|those cards) to the battlefield under its owner's control at the beginning of that player's next end step$", Options);
+        private static readonly Regex PutsBelow = new Regex("^put target spell or nonland permanent into its owner's library second from the top$", Options);
+        private static readonly Regex PutsEachBelow = new Regex("^put those permanents into its owner's library third from the top$", Options);
+        private static readonly Regex TwiceRadiation = new Regex("^that player gets twice that many rad counters$", Options);
+
         private Effect ParseSceneSentence(string text)
         {
+            if (TwiceRadiation.IsMatch(text) && _scope.ThatMuch != null) return new AddPlayerCounters(PlayerSet.TriggerPlayer, CounterType.Rad, _scope.ThatMuch.Times(2));
+            if (PutsEachBelow.IsMatch(text) && _scope.Those is CardSet those)
+            {
+                return new Act(c =>
+                {
+                    foreach (var card in those.Find(c).ToList()) TailScripts.PutBelowTheTop(c, card, 3);
+                });
+            }
+            if (PutsBelow.IsMatch(text))
+            {
+                _scope.Targets.Add(new TargetSpec("target spell or nonland permanent", new CardFilter("nonland permanent") { NoneOf = new[] { "Land" } }) { AlsoSpells = new CardFilter("spell") });
+                var target = CardSet.Target(_scope.Targets.Count - 1);
+                return new Act(c =>
+                {
+                    if (!(target.Find(c).FirstOrDefault() is CardInstance card)) return;
+                    if (card.Zone == ZoneType.Stack) c.Game.TakeFromStack(card.InstanceId, ZoneType.Library);
+                    TailScripts.PutBelowTheTop(c, card, 2);
+                });
+            }
+            if (ThatOnesEndStep.IsMatch(text))
+            {
+                return new Script(c =>
+                {
+                    var card = CardSet.Selected.Find(c).FirstOrDefault();
+                    if (card == null) return Enumerable.Empty<ChoiceRequest>();
+                    var (pinned, owner) = (Pin(c, CardSet.Selected), card.OwnerId);
+                    return new SetUpTrigger("Return that card to the battlefield under its owner's control.", new TriggerCondition(TriggerType.EndStep) { Fits = (e, _) => e.PlayerId == owner },
+                        new Script(x => x.Game.PutOntoBattlefieldTogether(pinned.Find(x).Select(o => o.InstanceId).ToList(), o => o.OwnerId, false))).Run(c);
+                });
+            }
+            var counters = TurnsIntoMana.Match(text);
+            if (counters.Success)
+            {
+                var type = counters.Groups["type"].Value.ToLowerInvariant();
+                return new Script(c =>
+                {
+                    var count = c.IsSourceStillThere ? c.Source.GetCounters(type) : 0;
+                    if (count == 0) return Enumerable.Empty<ChoiceRequest>();
+                    c.Game.AddCounters(c.Source.InstanceId, type, -count);
+                    return new AddMana(count).Run(c);
+                });
+            }
             var match = EntersGrown.Match(text);
             if (match.Success)
             {
@@ -144,6 +194,24 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] ScenePassages =
         {
+            new Rule(@"Exile all opponents' graveyards\. (?<rest>You may cast .+)", (p, m) =>
+            {
+                p._scope.Mention(CardSet.Selected);
+                p._scope.HasPile = true;
+                return p.Then(m, new Act(c =>
+                {
+                    var cards = PlayerSet.Opponents.Find(c).SelectMany(o => o.Graveyard).Select(o => o.InstanceId).ToList();
+                    c.Game.MoveCards(cards, ZoneType.Exile);
+                    c.Selected.Clear();
+                    c.Selected.AddRange(cards.Where(id => c.State.GetCard(id).Zone == ZoneType.Exile));
+                }));
+            }),
+            new Rule(@"You may return target nonland permanent card from your graveyard to your hand\. If that land is a Plains, you may return that nonland permanent card to the battlefield instead\.", (p, m) =>
+            {
+                var cards = p.ParseCards("target nonland permanent card from your graveyard");
+                var land = p._scope.EventCard ?? CardSet.TriggerCard;
+                return cards == null ? null : new Script(c => SceneScripts.ReturnToEither(c, cards, land.Recall(c).Any(o => c.Remember(o).Looks.HasType("Plains"))));
+            }),
             new Rule(@"(?<first>Exile target card from a graveyard)\. When an? (?<what>[a-z]+) card is exiled this way, (?<then>.+)", (p, m) =>
             {
                 var type = Capitalize(m.Groups["what"].Value);
@@ -302,7 +370,7 @@ namespace Commander.Core.Cards
             new Rule(@"You may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to ~, then shuffle\.", (p, m) => new Script(SceneScripts.FindAura)),
             new Rule(@"Put each creature card exiled with ~ onto the battlefield under your control with a flying counter on it\. Each of them is a 1/1 Spirit in addition to its other types\.", (p, m) =>
                 new Script(c => SceneScripts.ReleaseGhosts(c, FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList()))),
-            new Rule(@"(?<first>Target player [^.]+)\. That player may copy this spell and may choose a new target for that copy\.", (p, m) =>
+            new Rule(@"(?<first>Target player [^.]+)\. That player may copy (?:this spell|~) and may choose a new target for that copy\.", (p, m) =>
             {
                 var first = p.ParseSentence(m.Groups["first"].Value);
                 var who = p._scope.ThatPlayer ?? PlayerSet.Target(p._scope.Targets.Count - 1);

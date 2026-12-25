@@ -38,8 +38,9 @@ namespace Commander.Table3D
         /// <summary>The image, or null if there is none or it is not here yet.</summary>
         public Texture2D Get(TableCard card)
         {
-            if (!card.IsFaceUp || card.Definition.GetImageUris(card.ImageIndex) == null) return null;
-            var key = card.Definition.Id + "/" + card.ImageIndex;
+            // Tokens with different pictures can have the same number, so the address of the picture stands for it.
+            var key = card.IsFaceUp ? card.Definition.GetImageUris(card.ImageIndex)?.BestFullCard : null;
+            if (key == null) return null;
             if (!_entries.TryGetValue(key, out var entry))
             {
                 entry = _entries[key] = new Entry();

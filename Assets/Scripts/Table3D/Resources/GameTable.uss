@@ -35,7 +35,7 @@
     padding: 0 14px;
     border-bottom-width: 1px;
     border-color: rgba(140, 160, 220, 0.12);
-    background-color: rgba(8, 10, 19, 0.95);
+    background-color: rgb(9, 12, 22);
 }
 
 .turn-name {
@@ -359,7 +359,7 @@
     right: -14px;
     bottom: -8px;
     opacity: 0;
-    box-shadow: inset 0 0 90px 0 rgba(255, 40, 24, 0.50);
+    box-shadow: inset 0 0 70px 0 rgba(255, 40, 24, 0.34);
     transition-property: opacity;
     transition-duration: 0.6s;
 }
@@ -578,7 +578,7 @@
     padding: 12px 14px 14px 14px;
     border-left-width: 1px;
     border-color: rgba(140, 160, 220, 0.12);
-    background-color: rgba(8, 10, 19, 0.95);
+    background-color: rgb(9, 12, 22);
 }
 
 .table-preview {
@@ -639,6 +639,15 @@
     flex-basis: 0;
     min-height: 0;
     margin-bottom: 8px;
+}
+
+.story-shade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    height: 26px;
+    background-image: linear-gradient(to bottom, rgb(9, 12, 22), rgba(9, 12, 22, 0));
 }
 
 .story-turn,

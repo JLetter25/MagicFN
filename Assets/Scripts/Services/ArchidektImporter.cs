@@ -136,6 +136,9 @@ namespace Commander.Services
             return decks;
         }
 
+        /// <returns>False when there is no copy or its file cannot be deleted.</returns>
+        public bool RemoveSavedCopy(string deckId) => _cache?.Remove(deckId) == true;
+
         private async Task<string> DownloadAsync(string deckId, CancellationToken cancellationToken)
         {
             try

@@ -229,6 +229,17 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ASavedDeckCanBeRemoved()
+        {
+            _server.Reply = Deck(Card("Sol Ring", new[] { "Ramp" })).ToString();
+            Import("7");
+            Import("8");
+            Assert.That(_importer.RemoveSavedCopy("7"), Is.True);
+            Assert.That(_importer.RemoveSavedCopy("7"), Is.False);
+            Assert.That(_importer.GetSavedDecks().Select(d => d.SourceId), Is.EqualTo(new[] { "8" }));
+        }
+
+        [Test]
         public void ADamagedSavedDeckIsLeftOutOfTheListAndLogged()
         {
             _server.Reply = Deck(Card("Sol Ring", new[] { "Ramp" })).ToString();

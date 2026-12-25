@@ -90,6 +90,14 @@
     margin-right: 13px;
 }
 
+.saved-deck > .saved-deck-remove {
+    align-self: center;
+    min-height: 30px;
+    margin: 0 -6px 0 4px;
+    padding: 2px 9px;
+    font-size: 16px;
+}
+
 .saved-deck-text {
     flex-grow: 1;
     flex-shrink: 1;

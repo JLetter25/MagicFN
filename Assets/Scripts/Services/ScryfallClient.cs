@@ -67,6 +67,50 @@ namespace Commander.Services
         }
 
         /// <summary>
+        /// Looks up the tokens that these cards can make, using the cache first. What cannot be found is left out, because a game
+        /// can be played without pictures of its tokens.
+        /// </summary>
+        public Task<IReadOnlyList<CardDefinition>> ResolveTokensAsync(IEnumerable<CardDefinition> cards, CancellationToken cancellationToken = default)
+        {
+            var ids = cards.SelectMany(c => c.TokenIds).Distinct().ToList();
+            return Task.Run(() => ResolveTokensCoreAsync(ids, cancellationToken), cancellationToken);
+        }
+
+        private async Task<IReadOnlyList<CardDefinition>> ResolveTokensCoreAsync(List<string> ids, CancellationToken cancellationToken)
+        {
+            var tokens = new Dictionary<string, CardDefinition>();
+            var pending = new List<string>();
+            foreach (var id in ids)
+            {
+                var isFresh = false;
+                if (_cache.TryReadCard(TokenKey(id), out var json, out isFresh)) tokens[id] = ScryfallCardParser.Parse(json);
+                if (!isFresh) pending.Add(id);
+            }
+            try
+            {
+                for (var start = 0; start < pending.Count; start += MaxIdentifiersPerRequest)
+                {
+                    var identifiers = pending.Skip(start).Take(MaxIdentifiersPerRequest).Select(id => new JObject { ["id"] = id });
+                    var body = new JObject { ["identifiers"] = new JArray(identifiers) }.ToString(Formatting.None);
+                    var response = await PostAsync("/cards/collection", body, null, cancellationToken).ConfigureAwait(false);
+                    foreach (var json in (response["data"] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+                    {
+                        var token = ScryfallCardParser.Parse(json);
+                        tokens[token.Id] = token;
+                        TryCache(TokenKey(token.Id), json);
+                    }
+                }
+            }
+            catch (ServiceException e)
+            {
+                _log("The tokens could not be looked up: " + e.Message);
+            }
+            return tokens.Values.ToList();
+        }
+
+        private static string TokenKey(string id) => "token:" + id;
+
+        /// <summary>
         /// Downloads the full image of one side of a card, unless it is already on disk.
         /// The image is stored exactly as Scryfall serves it, artist and copyright line included.
         /// </summary>

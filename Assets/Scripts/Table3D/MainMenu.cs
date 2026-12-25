@@ -22,6 +22,12 @@ namespace Commander.Table3D
     {
         private const string StyleSheetResource = "MainMenu";
 
+        /// <summary>How long a button waits for the second click, in milliseconds.</summary>
+        private const long SureTime = 3000;
+
+        /// <summary>A game does not wait longer than this for the pictures of its tokens, in milliseconds.</summary>
+        private const int TokenTime = 6000;
+
         private readonly DeckServices _services;
         private readonly GameSetup _setup;
         private readonly OnlinePlay _online;
@@ -230,8 +236,46 @@ namespace Commander.Table3D
             var bottom = text.Add(new VisualElement(), "saved-deck-bottom");
             bottom.Add(new ManaCostView(), "saved-deck-colors");
             bottom.Add(new Label(), "saved-deck-credit");
+            if (deck.SavedAt != null)
+            {
+                var remove = button.Add(new Button { text = "\u00D7", tooltip = "Remove this deck from the list" }, "quiet-button");
+                remove.AddToClassList("saved-deck-remove");
+                remove.clicked += () => RemoveDeck(deck, remove);
+            }
             button.tooltip = $"{deck.TotalCards} cards{(deck.SavedAt == null ? "" : $", saved on {deck.SavedAt:d}")}";
             return button;
+        }
+
+        /// <summary>Takes a second click. The deck stays on Archidekt, and whoever plays it keeps it for the next game.</summary>
+        private void RemoveDeck(DeckList deck, Button button)
+        {
+            if (!button.ClassListContains("danger"))
+            {
+                button.AddToClassList("danger");
+                button.text = "Remove";
+                button.schedule.Execute(() =>
+                {
+                    button.RemoveFromClassList("danger");
+                    button.text = "\u00D7";
+                }).ExecuteLater(SureTime);
+                return;
+            }
+            if (!_services.Importer.RemoveSavedCopy(deck.SourceId))
+            {
+                SetStatus("The deck could not be removed.", isError: true);
+                return;
+            }
+            var wasOpen = Equals(_openDeckId, deck.SourceId);
+            if (wasOpen)
+            {
+                CancelLoading();
+                _openDeck = null;
+                _openDeckId = null;
+                _deckView.ShowNothing();
+                ShowSetup();
+            }
+            SetStatus($"Removed: {deck.Name}. Its link still works.");
+            ShowSavedDecks(openFirst: wasOpen);
         }
 
         /// <summary>
@@ -415,6 +459,9 @@ namespace Commander.Table3D
                     _hint.text = "Getting the bots' decks ready...";
                     cards = (await _services.Scryfall.ResolveAsync(entries, null, token)).Cards;
                 }
+                _hint.text = "Getting the pictures of tokens...";
+                var tokens = _services.Scryfall.ResolveTokensAsync(_setup.FindAllCards(cards).ToList(), token);
+                _setup.TokenPictures = await Task.WhenAny(tokens, Task.Delay(TokenTime, token)) == tokens ? new TokenPictures(await tokens) : null;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

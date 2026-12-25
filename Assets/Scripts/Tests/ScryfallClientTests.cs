@@ -62,6 +62,22 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void TokensAreLookedUpOnceAndWorkWithoutAConnection()
+        {
+            _server.AddCard("Spider", "ttst", "1");
+            var maker = ScryfallCardParser.Parse(Newtonsoft.Json.Linq.JObject.Parse(
+                "{'name':'Twin-Silk Spider','all_parts':[{'component':'combo_piece','id':'x'},{'component':'token','id':'Spider'},{'component':'token','id':'gone'}]}"));
+            Assert.That(maker.TokenIds, Is.EqualTo(new[] { "Spider", "gone" }));
+
+            var client = CreateClient();
+            IReadOnlyList<CardDefinition> Find() => Task.Run(() => client.ResolveTokensAsync(new[] { maker, maker })).GetAwaiter().GetResult();
+            Assert.That(Find().Select(t => t.Name), Is.EqualTo(new[] { "Spider" }));
+            Assert.That(_server.Requests.Single().Identifiers, Has.Count.EqualTo(2));
+            _server.IsOffline = true;
+            Assert.That(Find().Select(t => t.Name), Is.EqualTo(new[] { "Spider" }));
+        }
+
+        [Test]
         public void UnknownPrintingFallsBackToTheFrontFaceName()
         {
             _server.AddCard("Fire // Ice", "dmr", "215");
@@ -299,6 +315,7 @@ namespace Commander.Tests
             /// <summary>Like Scryfall, this knows "Fire" but not "Fire // Ice".</summary>
             private JObject Find(JObject id)
             {
+                if (id["id"] != null) return _cards.FirstOrDefault(c => (string)c["id"] == (string)id["id"]);
                 var name = (string)id["name"];
                 return _cards.FirstOrDefault(c => name != null
                     ? ((string)c["name"]).Split(new[] { " // " }, StringSplitOptions.None)[0] == name

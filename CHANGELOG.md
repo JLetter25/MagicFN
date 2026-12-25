@@ -28,6 +28,9 @@ Changes are first listed under Unreleased. To make a version:
   without taking all of it. The large card at the side gets larger too.
 - **The settings are sorted** into Match Rules, Your Game, Sound and Display. The interface can be smaller or larger.
 - The list of resolutions opened over the other settings and out of its window. It is now a row of buttons, and Automatic is new.
+- **Tokens have pictures:** those of the printed token with the same name, colors, power and toughness.
+- **Saved decks can be removed** from the list in the menu.
+- With many cards in your hand they get smaller instead of covering each other's costs. The card you point at is as large as before.
 - Leaving full screen gives a window that fits on the screen, and going back uses the whole screen in its own resolution.
 - **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
   now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and

@@ -40,6 +40,9 @@ namespace Commander.Core.Engine
         /// <summary>The official rules, unless the players agree on something else.</summary>
         public MatchRules Rules { get; set; } = new MatchRules();
 
+        /// <summary>Gives tokens their pictures. Without it they have none, which changes nothing else.</summary>
+        public TokenPictures TokenPictures { get; set; }
+
         /// <summary>
         /// Divides combat damage among several blockers without asking: lethal damage to each in turn, and the
         /// rest to the last one or, with trample, to whatever is attacked.

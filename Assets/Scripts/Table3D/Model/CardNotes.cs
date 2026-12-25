@@ -6,6 +6,7 @@ using Commander.Core.State;
 namespace Commander.Table3D
 {
     /// <summary>Short words for what a permanent is doing, because its card alone does not show that.</summary>
+    /// <remarks>The viewer is called "you".</remarks>
     internal static class CardNotes
     {
         public static string GetStats(CardInstance card)
@@ -15,13 +16,13 @@ namespace Commander.Table3D
             return card.IsPlaneswalker ? card.Loyalty.ToString() : card.IsBattle ? card.Defense.ToString() : "";
         }
 
-        public static IReadOnlyList<string> Get(GameState state, CardInstance card)
+        public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
             var notes = new List<string>();
             if (card.Zone != ZoneType.Battlefield) return notes;
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
-            if (attack != null) notes.Add($"attacks {NameOf(state, attack.Target)}");
+            if (attack != null) notes.Add($"attacks {NameOf(state, attack.Target, viewerId)}");
             var blocked = state.Combat?.Attackers.FirstOrDefault(a => a.BlockerIds.Contains(card.InstanceId));
             if (blocked != null) notes.Add($"blocks {state.GetCard(blocked.CardId).Name}");
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
@@ -36,7 +37,7 @@ namespace Commander.Table3D
             return notes;
         }
 
-        public static string NameOf(GameState state, GameTarget target) =>
-            target.PlayerId is int player ? player == TableGame.You ? "you" : state.GetPlayer(player).Name : state.NameOf(target);
+        public static string NameOf(GameState state, GameTarget target, int viewerId) =>
+            target.PlayerId is int player ? player == viewerId ? "you" : state.GetPlayer(player).Name : state.NameOf(target);
     }
 }

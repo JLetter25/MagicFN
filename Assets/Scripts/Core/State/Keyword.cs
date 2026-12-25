@@ -80,6 +80,7 @@ namespace Commander.Core.State
         public const string DamageByToughness = "Assigns combat damage equal to its toughness";
         public const string CannotBeSacrificed = "Can't be sacrificed";
         public const string Ascend = "Ascend";
+        public const string Paradigm = "Paradigm";
         public const string StartYourEngines = "Start your engines!";
 
         /// <summary>Can't block, and is sacrificed at end of combat when it attacks.</summary>
@@ -95,7 +96,7 @@ namespace Commander.Core.State
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
+            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };
 
         /// <summary>

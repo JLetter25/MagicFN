@@ -211,6 +211,9 @@ namespace Commander.Core.Engine
         /// <summary>For "becomes prepared": its controller may cast a copy of its spell. Nothing happens when it has no such spell.</summary>
         void SetPrepared(int cardId, bool isPrepared);
 
+        /// <summary>For paradigm: puts a copy of a card into exile, from where it can be cast. It is gone soon if nobody does.</summary>
+        CardInstance CopyInExile(int cardId, int playerId);
+
         /// <summary>Unlocks one half of a Room. Nothing happens when it is unlocked already.</summary>
         void UnlockDoor(int cardId, int half);
 

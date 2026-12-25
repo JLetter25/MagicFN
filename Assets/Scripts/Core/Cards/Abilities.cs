@@ -265,7 +265,16 @@ namespace Commander.Core.Cards
         BecomesSaddled,
 
         /// <summary>A face-down permanent was turned face up. The amount is the X that was paid for it.</summary>
-        TurnedFaceUp
+        TurnedFaceUp,
+
+        /// <summary>A spell was countered. The player is who did it.</summary>
+        CountersSpell,
+
+        /// <summary>A creature finished conniving.</summary>
+        Connives,
+
+        /// <summary>A card was exiled. The player is its owner.</summary>
+        PutIntoExile
     }
 
     /// <summary>Which card a trigger watches.</summary>

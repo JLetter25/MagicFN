@@ -29,10 +29,10 @@ namespace Commander.Core.Cards
             }),
             new Rule($@"If (?<what>excess damage was dealt (?:to (?:that creature|a permanent) )?this way), (?<then>{Whole}?)(?:, where X is that excess damage)?{End}(?<rest>.*)", (p, m) =>
             {
-                var (x, much) = (p._scope.X, p._scope.ThatMuch);
+                var (x, much, usesX) = (p._scope.X, p._scope.ThatMuch, p._scope.UsesX);
                 (p._scope.X, p._scope.ThatMuch) = (Excess, Excess);
                 var then = p.ParseSentence(m.Groups["then"].Value);
-                (p._scope.X, p._scope.ThatMuch) = (x, much);
+                (p._scope.X, p._scope.ThatMuch, p._scope.UsesX) = (x, much, usesX);
                 return then == null ? null : p.Then(m, new Conditional(new Condition(m.Groups["what"].Value, c => Excess.Evaluate(c) > 0), then));
             })
         };

@@ -195,6 +195,7 @@ namespace Commander.Core.Cards
             var (damage, life) = (0, 0);
             ManaRestriction restriction = null;
             string needsCounter = null;
+            Effect after = null;
             foreach (var sentence in sentences.Skip(1))
             {
                 var harm = DamageAfterMana.Match(sentence);
@@ -228,7 +229,7 @@ namespace Commander.Core.Cards
                     foreach (var option in more) option.Condition = And(option.Condition, better);
                     options.AddRange(more);
                 }
-                else return false;
+                else if (after != null || (after = ParseAfterMana(sentence)) == null) return false;
             }
 
             var extra = new Cost
@@ -253,6 +254,8 @@ namespace Commander.Core.Cards
                 option.Extra = extra.Text.Length == 0 || isPlainSacrifice ? null : extra;
                 option.DamageToController = damage;
                 option.LifeGain = life;
+                option.After = after;
+                option.IsCareful = after != null && !sentences.Any(s => CounterAfterMana.IsMatch(s));
                 option.SacrificedWithout = needsCounter;
                 option.Restriction = restriction;
                 option.Condition = And(option.Condition, condition);

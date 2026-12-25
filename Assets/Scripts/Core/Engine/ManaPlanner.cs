@@ -106,7 +106,7 @@ namespace Commander.Core.Engine
             {
                 if (reserved?.Contains(card) == true) continue;
                 var uses = card.Effective.ManaOptions
-                    .Where(o => o.Sacrifice == null && o.Extra == null && o.AnyCombinationOf == null && o.Zone == ZoneType.Battlefield && (o.TapsSource || o.SacrificesSource) && (canSacrifice || !o.SacrificesSource) &&
+                    .Where(o => o.Sacrifice == null && o.Extra == null && !o.IsCareful && o.AnyCombinationOf == null && o.Zone == ZoneType.Battlefield && (o.TapsSource || o.SacrificesSource) && (canSacrifice || !o.SacrificesSource) &&
                                 ActionRules.GetManaError(state, player, card, o, ignoresMana: true) == null)
                     .Select(o => new Use { Card = card, Option = o, Mana = GetMana(state, player, card, o).Where(u => IsUsable(u, terms)).ToList() })
                     .Where(u => u.Mana.Count > u.Price).ToList();

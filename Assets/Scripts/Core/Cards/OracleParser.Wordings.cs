@@ -247,6 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
+            if (ParseSmallClause(text) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
@@ -667,7 +668,7 @@ namespace Commander.Core.Cards
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var match = MoreQualifier.Match(text);
-            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions);
+            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions) || AddMoreQualifiers(ref text, conditions);
             if (match.Groups["without"].Success)
             {
                 var type = match.Groups["type"].Value;
@@ -760,12 +761,12 @@ namespace Commander.Core.Cards
         /// <summary>Words for what a permanent is at the moment.</summary>
         private static Func<CardInstance, bool> IsState(string word)
         {
-            bool Has(CardInstance card, string type) => card.Game.Battlefield.Any(o => o.AttachedToId == card.InstanceId && o.Effective.HasType(type));
+            bool Has(CardInstance card, string type) => card.FindAttachments().Any(o => o.Type == type);
             switch (word.ToLowerInvariant())
             {
                 case "enchanted": return card => Has(card, "Aura");
                 case "equipped": return card => Has(card, "Equipment");
-                case "modified": return card => card.Counters.Values.Any(n => n > 0) || Has(card, "Equipment") || card.Game.Battlefield.Any(o => o.AttachedToId == card.InstanceId && o.Effective.HasType("Aura") && o.ControllerId == card.ControllerId);
+                case "modified": return card => (card.Zone == ZoneType.Battlefield ? card.Counters : card.LastKnown?.Counters)?.Values.Any(n => n > 0) == true || card.FindAttachments().Any(o => o.Type == "Equipment" || o.ControllerId == card.ControllerId);
                 case "historic": return card => new[] { "Legendary", "Artifact", "Saga" }.Any(card.Effective.HasType);
                 case "legendary": return card => card.Effective.HasType("Legendary");
                 case "goaded": return card => card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal));
@@ -1188,7 +1189,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line)) return true;
+            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

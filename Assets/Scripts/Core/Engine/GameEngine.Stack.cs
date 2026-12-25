@@ -253,9 +253,14 @@ namespace Commander.Core.Engine
 
         private void FinishSpell(CardInstance card, StackItem item)
         {
+            if (card.HasKeyword(Keyword.Paradigm)) StartParadigm(card, item.ControllerId);
             if (card.IsToken)
             {
                 RemoveCopy(card);
+            }
+            else if (card.HasKeyword(Keyword.Paradigm))
+            {
+                MoveCard(card, ZoneType.Exile, text: $"{card.Name} is exiled.");
             }
             else if (item.CastingOption == Keyword.Buyback && !card.IsExiledFromStack)
             {
@@ -291,6 +296,18 @@ namespace Commander.Core.Engine
             {
                 Ability = new TriggeredAbility(text, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You }, new Mode(text, new CastNow(CardSet.Source))),
                 Source = card, SourceSnapshot = new CardSnapshot(card), ControllerId = playerId
+            });
+        }
+
+        /// <summary>The first spell with its name that resolves for a player comes back at the beginning of each of their first main phases (702.192).</summary>
+        private void StartParadigm(CardInstance card, int playerId)
+        {
+            const string text = "Paradigm";
+            if (State.DelayedTriggers.Any(t => t.ControllerId == playerId && t.Ability.Text == text && t.Source.Name == card.Name)) return;
+            State.DelayedTriggers.Add(new DelayedTrigger
+            {
+                Ability = new TriggeredAbility(text, new TriggerCondition(TriggerType.PrecombatMain) { Player = Side.You }, new Mode(text, new CastCopyFromExile())),
+                Source = card, SourceSnapshot = new CardSnapshot(card), ControllerId = playerId, IsRepeated = true
             });
         }
 
@@ -335,6 +352,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{item.Name} can't be countered.");
                 return;
             }
+            if (item.Kind == StackItemKind.Spell) Trigger(new TriggerEvent(TriggerType.CountersSpell) { Card = State.GetCard(item.SourceCardId), PlayerId = ActingPlayerId });
             RemoveFromStack(item, isCountered: true, $"{item.Name} is countered.", destination);
         }
     }

@@ -69,6 +69,7 @@ namespace Commander.Core.Engine
                 }
             }
 
+            if (option.OnceFor != null) card.UseOncePerTurn(option.OnceFor);
             foreach (var unit in mana) player.ManaPool.Add(unit);
             var types = mana.Select(u => u.Type).ToList();
             Raise(new ManaAdded(player.PlayerId, card.InstanceId, types),
@@ -76,6 +77,12 @@ namespace Commander.Core.Engine
             DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
+            if (option.After != null)
+            {
+                // It needs a source and a controller like any ability, but never goes on the stack (605.3b).
+                var item = new StackItem(State.NextId++, StackItemKind.Ability, player.PlayerId, card) { SourceSnapshot = new CardSnapshot(card) };
+                foreach (var request in option.After.Run(new EffectContext(this, item, Array.Empty<GameTarget>()))) yield return request;
+            }
             for (; isRich > 0; isRich--)
             {
                 var ask = AskForColor(player, card, AllColors);

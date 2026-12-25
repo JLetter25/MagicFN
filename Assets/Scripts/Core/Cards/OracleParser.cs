@@ -407,6 +407,7 @@ namespace Commander.Core.Cards
             var isSorcerySpeed = Take(OnlySorcery, out _);
             var isOnce = Take(OnlyOnce, out _);
             var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;
+            if (Take(OnlyThen, out var then) && (condition = ParseTiming(then.Groups["when"].Value)) == null) return false;
             if (Take(OnlyIf, out var only))
             {
                 condition = ParseCondition(only.Groups["condition"].Value);
@@ -418,7 +419,13 @@ namespace Commander.Core.Cards
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
             if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
-            if (StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text)) return !isOnce && !isSorcerySpeed && TryManaAbility(cost, costText, text, condition);
+            if (StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text))
+            {
+                var start = _behavior.ManaOptions.Count;
+                if (!TryManaAbility(cost, costText, text, isSorcerySpeed ? And(condition, SorceryTime) : condition)) return false;
+                foreach (var option in _behavior.ManaOptions.Skip(start)) option.OnceFor = isOnce ? line : null;
+                return true;
+            }
 
             Amount less = null;
             if (Take(CostsLessToActivate, out var cheaper) && (less = ParseCount(cheaper.Groups["each"].Value)?.Times(int.Parse(cheaper.Groups["n"].Value))) == null) return false;

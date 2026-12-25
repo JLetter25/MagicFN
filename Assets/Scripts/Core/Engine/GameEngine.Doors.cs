@@ -22,17 +22,24 @@ namespace Commander.Core.Engine
                 return;
             }
             if (card.Definition.Layout != "prepare" || card.CopiedFace != null) return;
-            var copy = new CardInstance(State, State.NextId++, card.Definition, card.ControllerId, isCommander: false, isToken: true)
-            {
-                Zone = ZoneType.Exile, CurrentFaceIndex = 1, OnlyFace = 1
-            };
-            State.AddCard(copy);
-            State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Exile).Add(copy);
+            var copy = AddCopyToExile(card, card.ControllerId);
+            (copy.CurrentFaceIndex, copy.OnlyFace) = (1, 1);
             card.PreparedCopyId = copy.InstanceId;
             State.PlayPermissions.Add(new PlayPermission { PlayerId = card.ControllerId, CardId = copy.InstanceId, ZoneChanges = copy.ZoneChangeCount, ForLands = false, Duration = Duration.Permanent });
             State.Touch();
             WriteLog($"{card.Name} is prepared: its controller may cast {copy.Name}.");
         }
+
+        private CardInstance AddCopyToExile(CardInstance card, int playerId)
+        {
+            var copy = new CardInstance(State, State.NextId++, card.Definition, playerId, isCommander: false, isToken: true) { Zone = ZoneType.Exile };
+            State.AddCard(copy);
+            State.GetPlayer(playerId).MutableZone(ZoneType.Exile).Add(copy);
+            State.Touch();
+            return copy;
+        }
+
+        CardInstance IGameEffects.CopyInExile(int cardId, int playerId) => AddCopyToExile(State.GetCard(cardId), playerId);
 
         /// <summary>The creature is not prepared any more once the copy has been cast.</summary>
         private void ForgetPreparedCopy(CardInstance copy)

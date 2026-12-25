@@ -166,6 +166,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 603.10a | Creatures that die together see each other die | Tested | `TriggerTests.CreaturesThatDieTogetherSeeEachOther` |
 | 603.12 | "When you do" | Tested | `RealEffectTests.WhenYouDoOnlyTriggersAfterPaying` |
 | 605 | Mana abilities do not use the stack | Tested | `RulesSpellTests.ManaAbilitiesDoNotUseTheStack` |
+| 605.3 | What a mana ability does besides mana happens right away, too | Tested | `SmallFamilyTests.ChromaticSphereDrawsWithoutTheStack`, `SmallFamilyTests.GlitteringStockpileGrowsWhenItMakesMana` |
 | 605.4 | Triggered mana abilities ("whenever you tap a land for mana") | Tested | `RealEffectTests.MirarisWakeAddsManaOfTheSameType`, `RealEffectTests.WildGrowthCountsWhenPayingAutomatically`, `RealZoneTests.CagedSunOnlyAddsManaOfItsColor` |
 | 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse` |
 | 608.2b | Illegal targets | Tested | `RulesSpellTests.NoPartOfASpellWithoutLegalTargetsHappens`, `TriggerTests.ASpellStillAffectsItsOtherLegalTargets`, `RulesSpellTests.ATargetThatGainsHexproofIsIllegalWhenTheSpellResolves` |
@@ -210,6 +211,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.27 | Transforming | Tested | `PermanentTests.DoubleFacedCardsTransform`, `RulesInteractionTests.AnAbilityDoesNotTurnItsPermanentBackOver` |
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |
 | 701.38 | Voting | Tested. Votes for a player are missing | `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost` |
+| 701.39, 701.56 | Bolster and time travel | Tested | `SmallFamilyTests.OnlyTheWeakestCreatureCanBeBolstered`, `SmallFamilyTests.TimeTravelAddsATimeCounter` |
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
@@ -254,6 +256,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.176 | Impending | Tested | `RulesMechanicTests.AnImpendingCreatureWaitsForItsCounters` |
 | 702.177 | Exhaust, except on mana abilities | Tested | `PlaytestTests.ExhaustWorksOnceForEachObject` |
 | 702.178, 702.179 | Max speed and start your engines! | Tested | `RulesMechanicTests.SpeedGoesUpOncePerTurnOfYourOwn` |
+| 702.192 | Paradigm | Tested | `SmallFamilyTests.ParadigmOffersACopyInEveryFirstMainPhase` |
 | 702.189 | Firebending | Tested | `RulesMechanicTests.FirebendingManaLastsUntilEndOfCombat` |
 | 702.33 | Multikicker, and kicker with X | Tested | `MechanicFamilyTests.MultikickerCanBePaidSeveralTimes`, `MechanicFamilyTests.KickerWithXCostsAsMuchAsYouChoose` |
 | 702.35 | Madness | Tested | `MechanicFamilyTests.AMadCardCanBeCastWhenItIsDiscarded`, `MechanicFamilyTests.AMadCardThatIsNotCastGoesToTheGraveyard` |

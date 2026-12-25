@@ -460,6 +460,15 @@ namespace Commander.Core.State
         /// <summary>For "You gain 2 life." after the mana.</summary>
         internal int LifeGain { get; set; }
 
+        /// <summary>For "Put a counter on this artifact" and "Draw a card" after the mana. It happens right away, without the stack.</summary>
+        internal Effects.Effect After { get; set; }
+
+        /// <summary>The game does not use it by itself, because it does more than make mana.</summary>
+        internal bool IsCareful { get; set; }
+
+        /// <summary>For "Activate only once each turn": the ability, which may have an option for each color. Null without a limit.</summary>
+        internal string OnceFor { get; set; }
+
         /// <summary>For "If there are no depletion counters on this land, sacrifice it." after the mana: which counters.</summary>
         internal string SacrificedWithout { get; set; }
 

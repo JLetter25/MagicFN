@@ -62,18 +62,8 @@ namespace Commander.Core.Cards
                 if (first == null) return null;
                 if (cost?.Sacrifice != null && cost.SacrificeCount == 1) p._scope.Mention(CardSet.Sacrificed);
                 else if (cost != null) p._scope.Mention(null);
-                var outer = p._scope;
-                p._scope = outer.Copy();
-                p._scope.Targets.Clear();
-                // Targets of the first part cannot be mentioned by number any more.
-                if (outer.Targets.Count > 0) p._scope.Mention(null);
-                var then = p.ParseEffect(m.Groups["then"].Value);
-                var targets = p._scope.Targets.ToArray();
-                var usesX = p._scope.UsesX;
-                p._scope = outer;
-                p._scope.UsesX |= usesX;
-                if (then == null) return null;
-                var whenYouDo = new WhenYouDo("When you do, " + m.Groups["then"].Value, new Mode(m.Groups["then"].Value, then, targets));
+                var whenYouDo = p.ParseWhenYouDo(m.Groups["then"].Value);
+                if (whenYouDo == null) return null;
                 if (!may) return new Sequence(first, whenYouDo);
                 return new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", new Sequence(first, whenYouDo)) { Cost = cost };
             }),

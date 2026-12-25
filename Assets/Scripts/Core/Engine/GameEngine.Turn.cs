@@ -226,11 +226,13 @@ namespace Commander.Core.Engine
             {
                 case TurnStep.Untap:
                     PhaseIn(active);
+                    var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap).ToList();
+                    if (choosable.Count > 0) StartProcess(active, AskWhetherToUntap(active, choosable));
                     foreach (var card in active.Battlefield.ToList())
                     {
                         card.IsNewThisTurn = card.SummoningSickness;
                         card.SummoningSickness = false;
-                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap) SetTapped(card, false);
+                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap && !choosable.Contains(card)) SetTapped(card, false);
                         card.SkipsNextUntap = false;
                     }
                     foreach (var rule in State.FindRules(RuleType.UntapsInOtherTurns).Where(r => r.ControllerId != active.PlayerId))
@@ -300,6 +302,16 @@ namespace Commander.Core.Engine
             State.HasTakenTurnBasedActions = true;
             if (FindStepTrigger(State.Step) is TriggerType trigger) Trigger(new TriggerEvent(trigger) { PlayerId = State.ActivePlayerId });
             if (State.Step.IsMainPhase()) Trigger(new TriggerEvent(TriggerType.MainPhase) { PlayerId = State.ActivePlayerId });
+        }
+
+        private IEnumerable<ChoiceRequest> AskWhetherToUntap(PlayerState player, List<CardInstance> cards)
+        {
+            foreach (var card in cards)
+            {
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"Untap {card.Name}?", card.InstanceId, "Untap it", "Leave it tapped");
+                yield return ask;
+                if (ask.IsYes) SetTapped(card, false);
+            }
         }
 
         private static TriggerType? FindStepTrigger(TurnStep step)

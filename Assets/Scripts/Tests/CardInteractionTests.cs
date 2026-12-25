@@ -788,5 +788,115 @@ namespace Commander.Tests
             game.AdvanceTo(TurnStep.BeginningOfCombat, 1);
             Assert.That(game.State.Step, Is.EqualTo(TurnStep.BeginningOfCombat));
         }
+
+        // ---------------------------------------------------------------- Effects that last as long as something else
+
+        [Test]
+        public void SowerGivesTheCreatureBackWhenItLeaves()
+        {
+            var game = Game();
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            var sower = game.Resolve(0, Real("Sower of Temptation"), "UUUU");
+            game.Choose(ChoiceType.Target, "Grizzly Bears");
+            game.ResolveStack();
+            Assert.That(bears.ControllerId, Is.EqualTo(0));
+
+            game.Resolve(0, Real("Doom Blade"), "BB", TestGame.On(sower));
+            Assert.That(bears.ControllerId, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SowerThatIsAlreadyGoneTakesNothing()
+        {
+            var game = Game();
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            var sower = game.Resolve(0, Real("Sower of Temptation"), "UUUU");
+            game.Choose(ChoiceType.Target, "Grizzly Bears");
+            game.Resolve(0, Real("Doom Blade"), "BB", TestGame.On(sower));
+            game.ResolveStack();
+
+            Assert.That((sower.Zone, bears.ControllerId), Is.EqualTo((ZoneType.Graveyard, 1)));
+        }
+
+        [TestCase("Leave it tapped", 0)]
+        [TestCase("Untap it", 1)]
+        public void RubiniaKeepsTheCreatureWhileSheStaysTapped(string answer, int controller)
+        {
+            var game = Game();
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            var rubinia = game.Put(0, Real("Rubinia Soulsinger"));
+            game.Use(0, rubinia, "Gain control", TestGame.On(bears));
+            game.PassAround();
+            Assert.That(bears.ControllerId, Is.EqualTo(0));
+
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            for (var i = 0; i < 20 && game.State.PendingChoice?.Prompt.StartsWith("Untap") != true; i++)
+            {
+                if (game.State.Decision == DecisionType.Choice) game.Choose(0);
+                else game.Pass();
+            }
+            game.Say(answer);
+            Assert.That((game.State.ActivePlayerId, bears.ControllerId, rubinia.IsTapped), Is.EqualTo((0, controller, controller == 0)));
+        }
+
+        // ---------------------------------------------------------------- Counters
+
+        [Test]
+        public void SolemnityLetsAPersistentCreatureReturnEveryTime()
+        {
+            var game = Game();
+            game.Put(0, Real("Solemnity"));
+            var finks = game.Put(0, Real("Kitchen Finks"));
+            for (var i = 1; i <= 3; i++)
+            {
+                game.Resolve(0, Real("Doom Blade"), "BB", TestGame.On(finks));
+                Settle(game);
+                Assert.That((finks.Zone, Size(finks), game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, "3/2", 40 + 2 * i)));
+            }
+        }
+
+        [Test]
+        public void DarkDepthsUnderSolemnityWakesUpAtOnce()
+        {
+            var game = Game();
+            game.Put(0, Real("Solemnity"));
+            game.Submit(new PlayLand(0, game.Put(0, Real("Dark Depths"), ZoneType.Hand).InstanceId));
+            Settle(game);
+
+            Assert.That(Tokens(game, 0), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SolemnityDoesNotTouchPlaneswalkers()
+        {
+            var game = Game();
+            game.Put(0, Real("Solemnity"));
+            Assert.That(game.Put(0, Real("Ugin, the Ineffable")).Loyalty, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void MeliraStopsPoisonAndCountersThatMakeCreaturesSmaller()
+        {
+            var game = Game();
+            game.Put(1, Real("Melira, Sylvok Outcast"));
+            var bears = game.Put(1, Real("Grizzly Bears"));
+            Effects(game).AddPoison(1, 3);
+            Effects(game).AddCounters(bears.InstanceId, CounterType.MinusOneMinusOne, 1);
+            Effects(game).AddCounters(bears.InstanceId, CounterType.PlusOnePlusOne, 1);
+
+            Assert.That((game.Player(1).PoisonCounters, Size(bears)), Is.EqualTo((0, "3/3")));
+        }
+
+        [Test]
+        public void WindingConstrictorAddsOneOfEachKindAlsoForPlayers()
+        {
+            var game = Game();
+            var snake = game.Put(0, Real("Winding Constrictor"));
+            Effects(game).AddCounters(snake.InstanceId, CounterType.PlusOnePlusOne, 1);
+            Effects(game).AddPlayerCounters(0, "energy", 2);
+            Effects(game).AddPlayerCounters(1, "energy", 2);
+
+            Assert.That((snake.GetCounters(CounterType.PlusOnePlusOne), game.Player(0).Counters["energy"], game.Player(1).Counters["energy"]), Is.EqualTo((2, 3, 2)));
+        }
     }
 }

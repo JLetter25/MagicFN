@@ -31,6 +31,8 @@ Changes are first listed under Unreleased. To make a version:
 - **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
   turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
   combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.
+- Effects that last "for as long as you control" something (Sower of Temptation), permanents that you may leave tapped, and counters
+  that can't be put on something (Solemnity, Melira).
 - "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
 
 ## 0.5.0 - 2026-12-25

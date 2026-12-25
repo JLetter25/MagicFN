@@ -355,6 +355,9 @@ namespace Commander.Tests
             Card("Doubling Season", "{4}{G}", "Enchantment",
                 "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.\nIf an effect would put one " +
                 "or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead."),
+            Card("Dragonlord Silumgar", "{4}{U}{B}", "Legendary Creature — Elder Dragon",
+                "Flying, deathtouch\nWhen Dragonlord Silumgar enters, gain control of target creature or planeswalker for as long as you control Dragonlord " +
+                "Silumgar.", "3", "5"),
             Card("Drannith Magistrate", "{1}{W}", "Creature — Human Wizard",
                 "Your opponents can't cast spells from anywhere other than their hands.", "1", "3"),
             Card("Drownyard Temple", "", "Land",
@@ -782,6 +785,8 @@ namespace Commander.Tests
                 "{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn."),
             Card("Meditate", "{2}{U}", "Instant",
                 "Draw four cards. You skip your next turn."),
+            Card("Melira, Sylvok Outcast", "{1}{G}", "Legendary Creature — Human Scout",
+                "You can't get poison counters.\nCreatures you control can't have -1/-1 counters put on them.\nCreatures your opponents control lose infect.", "2", "2"),
             Card("Meren of Clan Nel Toth", "{2}{B}{G}", "Legendary Creature — Human Shaman",
                 "Whenever another creature you control dies, you get an experience counter.\nAt the beginning of your end step, choose target creature card in " +
                 "your graveyard. If that card's mana value is less than or equal to the number of experience counters you have, return it to the battlefield. " +
@@ -1065,11 +1070,16 @@ namespace Commander.Tests
             Card("Riveteers Overlook", "", "Land",
                 "When this land enters, sacrifice it. When you do, search your library for a basic Swamp, Mountain, or Forest card, put it onto the battlefield " +
                 "tapped, then shuffle and you gain 1 life."),
+            Card("Roil Elemental", "{3}{U}{U}{U}", "Creature — Elemental",
+                "Flying\nLandfall — Whenever a land you control enters, you may gain control of target creature for as long as you control this creature.", "3", "2"),
             Card("Rooftop Storm", "{5}{U}", "Enchantment",
                 "You may pay {0} rather than pay the mana cost for Zombie creature spells you cast."),
             Card("Royal Treatment", "{G}", "Instant",
                 "Target creature you control gains hexproof until end of turn. Create a Royal Role token attached to that creature. (If you control another Role " +
                 "on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has ward {1}.)"),
+            Card("Rubinia Soulsinger", "{2}{G}{W}{U}", "Legendary Creature — Faerie",
+                "You may choose not to untap Rubinia Soulsinger during your untap step.\n{T}: Gain control of target creature for as long as you control " +
+                "Rubinia Soulsinger and Rubinia Soulsinger remains tapped.", "2", "3"),
             Card("Sanctum Weaver", "{1}{G}", "Enchantment Creature — Dryad",
                 "{T}: Add X mana of any one color, where X is the number of enchantments you control.", "0", "2"),
             Card("Saw It Coming", "{1}{U}{U}", "Instant",
@@ -1147,6 +1157,8 @@ namespace Commander.Tests
             Card("Sol Talisman", "", "Artifact",
                 "Suspend 3—{1} (Rather than cast this card from your hand, pay {1} and exile it with three time counters on it. At the beginning of your upkeep, " +
                 "remove a time counter. When the last is removed, you may cast it without paying its mana cost.)\n{T}: Add {C}{C}."),
+            Card("Solemnity", "{2}{W}", "Enchantment",
+                "Players can't get counters.\nCounters can't be put on artifacts, creatures, enchantments, or lands."),
             Card("Solphim, Mayhem Dominus", "{2}{R}{R}", "Legendary Creature — Phyrexian Horror",
                 "If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals double that damage to that player " +
                 "or permanent instead.\n{1}{R/P}{R/P}, Discard two cards: Put an indestructible counter on Solphim. ({R/P} can be paid with either {R} or 2 life.)", "5", "4"),
@@ -1154,6 +1166,8 @@ namespace Commander.Tests
                 "Enchant permanent\nEnchanted permanent is a colorless Forest land."),
             Card("Soul Warden", "{W}", "Creature — Human Cleric",
                 "Whenever another creature enters, you gain 1 life.", "1", "1"),
+            Card("Sower of Temptation", "{2}{U}{U}", "Creature — Faerie Wizard",
+                "Flying\nWhen this creature enters, gain control of target creature for as long as this creature remains on the battlefield.", "2", "2"),
             Card("Spark Double", "{3}{U}", "Creature — Illusion",
                 "You may have this creature enter as a copy of a creature or planeswalker you control, except it enters with an additional +1/+1 counter on " +
                 "it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary.", "0", "0"),
@@ -1464,6 +1478,9 @@ namespace Commander.Tests
                 "or more creatures this turn."),
             Card("Windfall", "{2}{U}", "Sorcery",
                 "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."),
+            Card("Winding Constrictor", "{B}{G}", "Creature — Snake",
+                "If one or more counters would be put on an artifact or creature you control, that many plus one of each of those kinds of counters are put " +
+                "on that permanent instead.\nIf you would get one or more counters, you get that many plus one of each of those kinds of counters instead.", "2", "3"),
             Card("Wishclaw Talisman", "{1}{B}", "Artifact",
                 "This artifact enters with three wish counters on it.\n{1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it " +
                 "into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn."),

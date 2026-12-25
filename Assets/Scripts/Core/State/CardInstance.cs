@@ -48,6 +48,7 @@ namespace Commander.Core.State
         private readonly Dictionary<string, int> _keywordCounterTimestamps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<object> _usedThisTurn = new HashSet<object>();
+        private readonly HashSet<object> _exhausted = new HashSet<object>();
         private Characteristics _effective;
         private int _effectiveVersion = -1;
         private ZoneType _zone;
@@ -298,6 +299,10 @@ namespace Commander.Core.State
         /// <returns>False when it had already been used.</returns>
         internal bool UseOncePerTurn(object what) => _usedThisTurn.Add(what);
         internal bool WasUsedThisTurn(object what) => _usedThisTurn.Contains(what);
+
+        /// <summary>For exhaust abilities, which work again only when the card becomes a new object.</summary>
+        internal void Exhaust(object what) => _exhausted.Add(what);
+        internal bool IsExhausted(object what) => _exhausted.Contains(what);
         internal void ForgetUses()
         {
             _usedThisTurn.Clear();
@@ -349,6 +354,7 @@ namespace Commander.Core.State
             _keywordCounterTimestamps.Clear();
             _grantedKeywords.Clear();
             _usedThisTurn.Clear();
+            _exhausted.Clear();
             _state.Touch();
         }
 

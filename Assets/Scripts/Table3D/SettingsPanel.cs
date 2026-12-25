@@ -16,6 +16,10 @@ namespace Commander.Table3D
     {
         private const string StyleSheetResource = "SettingsPanel";
 
+        private enum Tab { Match, Play, Sound, Display }
+
+        private static readonly (Tab Value, string Name)[] Tabs = { (Tab.Match, "Match Rules"), (Tab.Play, "Your Game"), (Tab.Sound, "Sound"), (Tab.Display, "Display") };
+
         private static readonly (MulliganRule Value, string Name)[] MulliganRules =
         {
             (MulliganRule.Official, "Official"), (MulliganRule.FirstIsFree, "First one free"), (MulliganRule.AllAreFree, "All free"), (MulliganRule.None, "None")
@@ -23,6 +27,8 @@ namespace Commander.Table3D
 
         private static readonly (int Value, string Name)[] TurnTimes = { (0, "Off"), (60, "1 min"), (120, "2 min"), (180, "3 min"), (300, "5 min") };
         private static readonly (int Value, string Name)[] ResponseTimes = { (3, "3 s"), (6, "6 s"), (10, "10 s"), (0, "No limit") };
+
+        private static readonly (int Value, string Name)[] InterfaceSizes = { (85, "Small"), (100, "Normal"), (120, "Large") };
 
         private static readonly (SoundType Value, string Name)[] Sounds =
         {
@@ -36,11 +42,10 @@ namespace Commander.Table3D
         private readonly Action _onDisplayChange;
         private readonly Action<SoundType> _onListen;
         private readonly Action _onClose;
-        private readonly Button _matchTab;
-        private readonly Button _localTab;
+        private readonly Dictionary<Tab, Button> _tabs = new Dictionary<Tab, Button>();
         private readonly Label _note;
         private readonly ScrollView _rows;
-        private bool _isMatchShown = true;
+        private Tab _tab;
         private bool _isGameRunning;
         private bool _isGuest;
 
@@ -66,8 +71,7 @@ namespace Commander.Table3D
             window.AddToClassList("window");
             var top = window.Add(new VisualElement(), "settings-top");
             top.Add(new Label("Settings"), "title").AddToClassList("settings-title");
-            _matchTab = top.Add(new Button(() => ShowTab(true)) { text = "Match", name = "match-tab" }, "choice");
-            _localTab = top.Add(new Button(() => ShowTab(false)) { text = "Sound and Display", name = "local-tab" }, "choice");
+            foreach (var tab in Tabs) _tabs[tab.Value] = top.Add(new Button(() => ShowTab(tab.Value)) { text = tab.Name, name = tab.Value.ToString().ToLowerInvariant() + "-tab" }, "choice");
             top.Add(new VisualElement(), "settings-space");
             top.Add(new Button(Close) { text = "Done", name = "close-settings" }, "primary-button");
             _note = window.Add(new Label(), "note");
@@ -85,7 +89,7 @@ namespace Commander.Table3D
             _isGameRunning = isGameRunning;
             style.display = DisplayStyle.Flex;
             // At the table, the match can no longer be changed.
-            ShowTab(!isGameRunning);
+            ShowTab(isGameRunning || isGuest ? Tab.Play : Tab.Match);
         }
 
         public void Close()
@@ -94,12 +98,12 @@ namespace Commander.Table3D
             _onClose();
         }
 
-        private void ShowTab(bool isMatch)
+        private void ShowTab(Tab tab)
         {
-            _isMatchShown = isMatch;
-            _matchTab.EnableInClassList("choice--on", isMatch);
-            _localTab.EnableInClassList("choice--on", !isMatch);
-            _note.text = isMatch ? _isGuest ? "Your own rules count when you host or play alone. In this game the host's rules count." : _isGameRunning ? "These count from the next game." : "The rules of the next game." : "Only for you, and right away.";
+            _tab = tab;
+            foreach (var button in _tabs) button.Value.EnableInClassList("choice--on", button.Key == tab);
+            _rows.scrollOffset = Vector2.zero;
+            _note.text = tab == Tab.Match ? _isGuest ? "Your own rules count when you host or play alone. In this game the host's rules count." : _isGameRunning ? "These count from the next game." : "The rules of the next game." : "Only for you, and right away.";
             Rebuild();
         }
 
@@ -107,11 +111,13 @@ namespace Commander.Table3D
         private void Rebuild()
         {
             _rows.Clear();
-            if (_isMatchShown) BuildMatch(_setup.Match);
-            else BuildLocal();
+            if (_tab == Tab.Match) BuildMatch(_setup.Match);
+            else if (_tab == Tab.Play) BuildPlay();
+            else if (_tab == Tab.Sound) BuildSound();
+            else BuildDisplay();
         }
 
-        // ---------------------------------------------------------------- The two tabs
+        // ---------------------------------------------------------------- The tabs
 
         private void BuildMatch(MatchSettings match)
         {
@@ -146,7 +152,7 @@ namespace Commander.Table3D
             }) { text = "Back to Official Rules", name = "official-rules" }, "plain-button").AddToClassList("settings-reset");
         }
 
-        private void BuildLocal()
+        private void BuildPlay()
         {
             AddChoices("Time to respond", ResponseTimes, () => _local.ResponseSeconds, value => ChangeLocal(() => _local.ResponseSeconds = value),
                 "How long your cards glow when you can answer somebody else.");
@@ -154,6 +160,10 @@ namespace Commander.Table3D
             AddSwitch("Explain words", _local.ExplainsWords, value => ChangeLocal(() => _local.ExplainsWords = value), "What the words on the card you point at mean.");
             AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),
                 "How cards move. The game waits until they have arrived.");
+        }
+
+        private void BuildSound()
+        {
             AddSlider("Volume", 0, 100, _local.Volume, value => ChangeLocal(() => _local.Volume = value));
             AddSlider("Music", 0, 100, _local.MusicVolume, value => ChangeLocal(() => _local.MusicVolume = value));
             AddSlider("Sound effects", 0, 100, _local.EffectsVolume, value => ChangeLocal(() => _local.EffectsVolume = value));
@@ -171,6 +181,13 @@ namespace Commander.Table3D
                 });
             }
 
+        }
+
+        private void BuildDisplay()
+        {
+            var sizes = InterfaceSizes.Where(s => s.Value <= 100 || GetScale(s.Value) > GetScale(100)).ToArray();
+            AddChoices("Interface size", sizes, () => Math.Min(_local.InterfaceSize, sizes.Max(s => s.Value)), value => ChangeLocal(() => _local.InterfaceSize = value),
+                sizes.Length < InterfaceSizes.Length ? "Text and buttons. This window has no room for larger ones." : "Text and buttons. Smaller ones leave more room for the cards.");
             AddSlider("Frame rate limit", LocalSettings.SlowestFrameRate, LocalSettings.FastestFrameRate, _local.FrameRate, value => ChangeLocal(() => _local.FrameRate = value));
             if (Application.isEditor)
             {
@@ -182,17 +199,17 @@ namespace Commander.Table3D
                 _local.IsFullscreen = value;
                 _onDisplayChange();
             });
-            var sizes = Screen.resolutions.Select(r => (r.width, r.height)).Distinct().Reverse().ToList();
-            var current = _local.Width > 0 ? (_local.Width, _local.Height) : (Screen.width, Screen.height);
-            if (!sizes.Contains(current)) sizes.Insert(0, current);
-            var dropdown = AddRow("Resolution", null).Add(new DropdownField(sizes.Select(s => $"{s.Item1} x {s.Item2}").ToList(), sizes.IndexOf(current)) { name = "resolution" }, "dropdown");
-            dropdown.RegisterValueChangedCallback(_ =>
+            // Buttons, because Unity's own list opens outside of the window, without our look, and over other settings.
+            var monitor = Screen.mainWindowDisplayInfo;
+            var resolutions = LocalSettings.ChooseSizes(Screen.resolutions.Select(r => (r.width, r.height)), monitor.width, monitor.height, (_local.Width, _local.Height));
+            AddChoices("Resolution", resolutions.Select(s => (s, s.Width == 0 ? "Automatic" : $"{s.Width} x {s.Height}")).ToArray(), () => (_local.Width, _local.Height), value =>
             {
-                var (width, height) = sizes[dropdown.index];
-                _local.SetResolution(width, height);
+                _local.SetResolution(value.Width, value.Height);
                 _onDisplayChange();
-            });
+            }, "Automatic is the sharpest. A window is never larger than the screen.");
         }
+
+        private static float GetScale(int percent) => ScreenScale.Find(Screen.width, Screen.height, percent);
 
         private void ChangeLocal(Action change)
         {

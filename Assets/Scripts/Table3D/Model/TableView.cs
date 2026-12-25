@@ -127,7 +127,7 @@ namespace Commander.Table3D
         public bool IsActive { get; internal set; }
         public bool IsDeciding { get; internal set; }
 
-        /// <summary>The number of cards in the hand and library, any mana, poison and other counters, what the player is or has, commander damage and tax.</summary>
+        /// <summary>The number of cards in the hand and library, commander damage, any mana, poison and other counters, what the player is or has, and commander tax.</summary>
         public string Details { get; internal set; }
 
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
@@ -162,6 +162,8 @@ namespace Commander.Table3D
         private static string GetDetails(GameState state, PlayerState player)
         {
             var details = new List<string> { $"Hand {player.Hand.Count}", $"Library {player.Library.Count}" };
+            // What can end the game comes first, because a small label cannot show everything.
+            details.AddRange(player.CommanderDamageReceivedByCardId.Where(d => d.Value > 0).Select(d => $"{d.Value} damage from {GetShortName(state, d.Key)}"));
             var phasedOut = state.Cards.Count(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId);
             if (phasedOut > 0) details.Add($"Phased out {phasedOut}");
             var hidden = player.Exile.Count(c => c.IsHidden);
@@ -173,11 +175,13 @@ namespace Commander.Table3D
             if (player.HasCitysBlessing) details.Add("City's blessing");
             if (player.Speed > 0) details.Add($"Speed {player.Speed}");
             if (player.TimesTempted > 0) details.Add($"Tempted by the Ring {player.TimesTempted}");
-            details.AddRange(player.CommanderDamageReceivedByCardId.Select(d => $"{d.Value} damage from {state.GetCard(d.Key).Name}"));
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
-                .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {state.GetCard(t.Key).Name}"));
+                .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {GetShortName(state, t.Key)}"));
             return string.Join(", ", details);
         }
+
+        /// <summary>"Krenko" for "Krenko, Mob Boss".</summary>
+        private static string GetShortName(GameState state, int cardId) => state.GetCard(cardId).Name.Split(',')[0];
     }
 
     /// <summary>A spell or ability that waits to happen, in words.</summary>

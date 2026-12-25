@@ -568,10 +568,10 @@ namespace Commander.Core.Cards
                     var count = text.Contains("three") ? 3 : text.Contains("two") ? 2 : 6;
                     var start = p._scope.Targets.Count;
                     for (var i = 0; i < count; i++) p._scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = i > 0 || text.StartsWith("up", StringComparison.OrdinalIgnoreCase), CanStop = true });
-                    return new DivideDamage(number, start, count);
+                    return p.Divide(number, start);
                 }
                 var first = p._scope.Targets.Count;
-                return p.On(m, c => new DivideDamage(number, first, p._scope.Targets.Count - first));
+                return p.On(m, c => p.Divide(number, first));
             }),
             new Rule("put a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on (?<cards>.+?) equal to (?:that creature's|its) (?<stat>power|toughness)", (p, m) => p.On(m, c => new Act(x =>
             {
@@ -772,7 +772,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if (ParsePopularExpression(text) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParsePlaytestExpression(text)) is Amount popular) return popular;
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
             if (match.Success) return ParseExpression(match.Groups["what"].Value)?.Plus(1);
             match = Regex.Match(text, "^the sacrificed (?:creature|permanent|artifact)'s mana value$", Options);
@@ -907,7 +907,12 @@ namespace Commander.Core.Cards
                 if (match.Groups["what"].Success && filter == null) return null;
                 _scope.Mention(CardSet.TriggerCard);
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                return One(new TriggerCondition(TriggerType.ActivatesAbility, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter) { Player = ParseSide(match.Groups["who"].Value) });
+                return One(new TriggerCondition(TriggerType.ActivatesAbility, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter)
+                {
+                    Player = ParseSide(match.Groups["who"].Value),
+                    // "A creature" is one on the battlefield, so cycling a creature card does not count.
+                    Fits = filter == null ? (Func<TriggerEvent, EffectContext, bool>)null : (e, c) => e.IsFromBattlefield
+                });
             }
             if (Regex.IsMatch(text, "^you commit a crime$", Options)) return One(new TriggerCondition(TriggerType.CommitsCrime) { Player = Side.You });
             match = Regex.Match(text, @"^you put one or more (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters on (?<who>.+)$", Options);
@@ -1140,6 +1145,7 @@ namespace Commander.Core.Cards
 
         private StaticAbility ParseMoreModification(string text, string line)
         {
+            if (ParseIsCreature(text, line) is StaticAbility creature) return creature;
             var match = Regex.Match(text, "^(?<rest>.+?),? and is goaded$|^(?<who>[^,]+?) (?:is|are) goaded$", Options);
             if (match.Success)
             {
@@ -1174,7 +1180,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line) || TryPopularLines(line) || TryFamilyLine(line)) return true;
+            if (TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryFamilyLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

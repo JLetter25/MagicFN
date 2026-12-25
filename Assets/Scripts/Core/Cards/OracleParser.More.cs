@@ -226,7 +226,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseRareCondition(string text)
         {
-            if (ParseMoreCondition(text) is Condition more) return more;
+            if ((ParseMoreCondition(text) ?? ParsePlaytestCondition(text)) is Condition more) return more;
             if (Regex.IsMatch(text, "^you cast ~ during your main phase$", Options))
             {
                 // Nothing moves on while it is on the stack, so it is still the same phase.

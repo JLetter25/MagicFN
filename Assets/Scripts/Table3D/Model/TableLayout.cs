@@ -47,8 +47,9 @@ namespace Commander.Table3D
     /// <summary>The part of the table that belongs to a player.</summary>
     public readonly struct SeatPlacement
     {
-        public SeatPlacement(int playerId, float left, float right, float labelRight, float labelZ)
+        public SeatPlacement(int playerId, float left, float right, float labelRight, float labelZ, float labelHeight)
         {
+            LabelHeight = labelHeight;
             PlayerId = playerId;
             Left = left;
             Right = right;
@@ -63,6 +64,7 @@ namespace Commander.Table3D
         /// <summary>The label with the player's name begins at <see cref="Left"/> and ends here.</summary>
         public float LabelRight { get; }
         public float LabelZ { get; }
+        public float LabelHeight { get; }
     }
 
     /// <summary>What a marked place on the play mat is for.</summary>
@@ -133,19 +135,52 @@ namespace Commander.Table3D
             public float Z { get; }
             public float Scale { get; }
             public float CardWidth => TableLayout.CardWidth * Scale;
+            public Row With(float scale) => new Row(Z, scale);
         }
 
-        // From the top to the bottom.
+        /// <summary>The rows from the top to the bottom. Together they fill the depth of the table.</summary>
+        private sealed class Rows
+        {
+            public Row OpponentLands;
+            public Row OpponentCreatures;
+            public Row Creatures;
+        }
+
         private const float OpponentLabel = 4.72f;
-        private static readonly Row OpponentLands = new Row(4.05f, 0.9f);
-        private static readonly Row OpponentCreatures = new Row(2.94f, 1.5f);
-        private static readonly Row Stack = new Row(1.71f, 1.2f);
-        private static readonly Row Creatures = new Row(0.09f, 2.3f);
-        private static readonly Row Lands = new Row(-1.66f, 1.5f);
+        private const float OpponentLabelHeight = 0.52f;
+
+        /// <summary>A single opponent has the whole width, so their cards can be larger.</summary>
+        private static readonly Rows OneOpponent = new Rows
+        {
+            OpponentLands = new Row(3.89f, 1.2f), OpponentCreatures = new Row(2.34f, 2.1f), Creatures = new Row(0.12f, 2.45f)
+        };
+
+        private static readonly Rows ManyOpponents = new Rows
+        {
+            OpponentLands = new Row(3.98f, 1), OpponentCreatures = new Row(2.49f, 2.2f), Creatures = new Row(0.22f, 2.5f)
+        };
+
+        private static readonly Row Lands = new Row(-1.7f, 1.5f);
         private static readonly Row Hand = new Row(-3.66f, 2.55f);
+
+        /// <summary>Creatures get smaller before they overlap, but not smaller than this.</summary>
+        private const float SmallestOpponentCreature = 1.5f;
+        private const float SmallestCreature = 2;
+
+        /// <summary>Untapped cards are narrower than tapped ones. Counting on this width keeps a row from changing when cards tap.</summary>
+        private const float UsualWidth = 0.7f;
+
+        /// <summary>Your label is to the left of your lands.</summary>
+        private const float LabelWidth = 3.6f;
+
+        // What is about to happen is shown at the right end of your creatures: the spells, and to their left what they do.
+        private const float StackScale = 2;
+        private const float StackWidth = 1.7f;
+        private const float CalloutWidth = 2.9f;
 
         // The same when one player has the table. The labels of the others and your hand stay where they are.
         private static readonly Row CloseStack = new Row(3.89f, 1.2f);
+        private const float CloseLabelHeight = 1.04f;
         private static readonly Row CloseCreatures = new Row(1.84f, 3.3f);
         private static readonly Row CloseLands = new Row(-0.96f, 2.8f);
 
@@ -163,26 +198,43 @@ namespace Commander.Table3D
             var you = view.Seats[TableGame.You];
             var large = view.Seats[closeSeat ?? TableGame.You];
             var isClose = closeSeat != null;
-            var stack = isClose ? CloseStack : Stack;
-            AddLargeSeat(large, -edge, edge, stack, isClose ? CloseCreatures : Creatures, isClose ? CloseLands : Lands);
+            var others = view.Seats.Where(s => s != large).ToList();
+            var rows = others.Count == 1 ? OneOpponent : ManyOpponents;
+            var hasStack = view.StackItems.Count > 0 || view.Stack.Count > 0;
+            var stackLeft = edge - (view.Stack.Count > 0 ? StackWidth : 0);
+            if (isClose)
+            {
+                AddCloseSeat(large, -edge, edge);
+                AddRow(view.Stack, -edge / 2, edge / 2, CloseStack);
+                (CalloutLeft, CalloutRight) = (_cards.Where(c => view.Stack.Contains(c.Card)).Select(c => c.X + c.Width / 2 + Gap).Append(-CalloutWidth / 2).Max(), edge);
+                CalloutRight = Math.Min(CalloutRight, CalloutLeft + CalloutWidth);
+                (CalloutZ, CalloutHeight) = (CloseStack.Z, CloseLabelHeight);
+            }
+            else
+            {
+                (CalloutLeft, CalloutRight) = (stackLeft - CalloutWidth, stackLeft - Gap);
+                (CalloutZ, CalloutHeight) = (rows.Creatures.Z, CardDepth * StackScale);
+                AddYourSeat(you, -edge, edge, rows.Creatures, hasStack ? CalloutLeft - Gap : edge);
+            }
             AddHand(you, -edge, edge, isClose && large != you);
 
-            var others = view.Seats.Where(s => s != large).ToList();
             var share = (Width - SeatGap * (others.Count - 1)) / others.Count;
             for (var i = 0; i < others.Count; i++)
             {
                 var left = -edge + i * (share + SeatGap);
-                if (isClose) _seats.Add(new SeatPlacement(others[i].PlayerId, left, left + share, left + share, OpponentLabel));
-                else AddOpponent(others[i], left, left + share);
+                if (isClose) _seats.Add(new SeatPlacement(others[i].PlayerId, left, left + share, left + share, OpponentLabel, OpponentLabelHeight));
+                else AddOpponent(others[i], left, left + share, rows);
             }
-            AddRow(view.Stack, -edge / 2, edge / 2, stack);
-            StackZ = stack.Z;
+            if (!isClose) AddRow(view.Stack, stackLeft, edge, rows.Creatures.With(StackScale));
         }
 
         public float Width { get; }
 
-        /// <summary>The middle of the row with the spells that have not happened yet.</summary>
-        public float StackZ { get; }
+        // Where the box is that tells what is about to happen. No card lies there while something is.
+        public float CalloutLeft { get; }
+        public float CalloutRight { get; }
+        public float CalloutZ { get; }
+        public float CalloutHeight { get; }
 
         /// <summary>Later cards lie on top of earlier ones.</summary>
         public IReadOnlyList<CardPlacement> Cards => _cards;
@@ -193,16 +245,39 @@ namespace Commander.Table3D
         /// <summary>The marked places. Each seat comes before the places in it.</summary>
         public IReadOnlyList<AreaPlacement> Areas => _areas;
 
-        private void AddLargeSeat(SeatView seat, float left, float right, Row label, Row creatures, Row lands)
+        private void AddYourSeat(SeatView seat, float left, float right, Row creatures, float creaturesRight)
         {
-            // The label shares a row with the stack.
-            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left / 2 - Gap, label.Z));
-            AddArea(MatArea.Creatures, seat, left, right, creatures, seat.FrontRow.Count == 0);
-            AddRow(seat.FrontRow, left, right, creatures);
-            var landsLeft = seat.PlayerId == TableGame.You ? left : AddCommandZone(seat, left, lands);
-            var landsRight = AddPiles(seat, right, lands, MatArea.Library, MatArea.Graveyard, MatArea.Exile);
-            AddArea(MatArea.Lands, seat, landsLeft, landsRight, lands, seat.BackRow.Count == 0);
-            AddRow(seat.BackRow, landsLeft, landsRight, lands, middle: 0);
+            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left + LabelWidth, Lands.Z, CardDepth * Lands.Scale));
+            AddCreatures(seat, left, right, creaturesRight, creatures, SmallestCreature);
+            AddLands(seat, left + LabelWidth + Gap, right, Lands);
+        }
+
+        /// <summary>The label of the player who is looked at closely shares a row with the stack.</summary>
+        private void AddCloseSeat(SeatView seat, float left, float right)
+        {
+            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left / 2 - Gap, CloseStack.Z, CloseLabelHeight));
+            AddCreatures(seat, left, right, right, CloseCreatures, SmallestCreature);
+            AddLands(seat, seat.PlayerId == TableGame.You ? left : AddCommandZone(seat, left, CloseLands), right, CloseLands);
+        }
+
+        private void AddCreatures(SeatView seat, float left, float right, float freeRight, Row row, float smallest)
+        {
+            AddArea(MatArea.Creatures, seat, left, right, row, seat.FrontRow.Count == 0);
+            AddRow(seat.FrontRow, left, freeRight, Fit(row, seat.FrontRow.Count, freeRight - left, smallest), middle: (left + right) / 2);
+        }
+
+        private void AddLands(SeatView seat, float left, float right, Row row)
+        {
+            var landsRight = AddPiles(seat, right, row, MatArea.Library, MatArea.Graveyard, MatArea.Exile);
+            AddArea(MatArea.Lands, seat, left, landsRight, row, seat.BackRow.Count == 0);
+            AddRow(seat.BackRow, left, landsRight, row, middle: 0);
+        }
+
+        /// <summary>The row with cards as large as they can be without overlapping, within limits.</summary>
+        private static Row Fit(Row row, int cards, float width, float smallest)
+        {
+            if (cards == 0) return row;
+            return row.With(Math.Max(smallest, Math.Min(row.Scale, (width - Gap * (cards - 1)) / (UsualWidth * cards))));
         }
 
         /// <summary>Your hand is always there, because you can need it at any time.</summary>
@@ -213,14 +288,30 @@ namespace Commander.Table3D
             AddRow(you.Hand, handLeft + Gap, right - Gap, Hand, isFan: true);
         }
 
-        private void AddOpponent(SeatView seat, float left, float right)
+        private void AddOpponent(SeatView seat, float left, float right, Rows rows)
         {
-            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, right, OpponentLabel));
-            _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap,
-                OpponentCreatures.Z - CardDepth * OpponentCreatures.Scale / 2 - Gap, TableDepth / 2, false));
-            AddRow(seat.FrontRow, left, right, OpponentCreatures);
-            var landsLeft = AddCommandZone(seat, left, OpponentLands);
-            AddRow(seat.BackRow, landsLeft, AddPiles(seat, right, OpponentLands, MatArea.Graveyard, MatArea.Exile), OpponentLands);
+            _seats.Add(new SeatPlacement(seat.PlayerId, left, right, right, OpponentLabel, OpponentLabelHeight));
+            var (creatures, lands) = (rows.OpponentCreatures, rows.OpponentLands);
+            _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap, creatures.Z - CardDepth * creatures.Scale / 2 - Gap, TableDepth / 2, false));
+            AddOpponentCreatures(seat.FrontRow, left, right, creatures);
+            var landsLeft = AddCommandZone(seat, left, lands);
+            AddRow(seat.BackRow, landsLeft, AddPiles(seat, right, lands, MatArea.Graveyard, MatArea.Exile), lands);
+        }
+
+        /// <summary>In two rows when there are too many for one. Otherwise they would cover each other's power and toughness.</summary>
+        private void AddOpponentCreatures(IReadOnlyList<TableCard> cards, float left, float right, Row row)
+        {
+            var fitted = Fit(row, cards.Count, right - left, SmallestOpponentCreature);
+            if (cards.Count * (UsualWidth * fitted.Scale + Gap) - Gap <= right - left + 0.001f)
+            {
+                AddRow(cards, left, right, fitted);
+                return;
+            }
+            var scale = (row.Scale - Gap / CardDepth) / 2;
+            var away = (CardDepth * scale + Gap) / 2;
+            var half = (cards.Count + 1) / 2;
+            AddRow(cards.Take(half).ToList(), left, right, new Row(row.Z + away, scale));
+            AddRow(cards.Skip(half).ToList(), left, right, new Row(row.Z - away, scale));
         }
 
         /// <returns>Where the free space to the right of it begins.</returns>

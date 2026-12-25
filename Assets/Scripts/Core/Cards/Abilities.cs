@@ -85,6 +85,9 @@ namespace Commander.Core.Cards
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
 
+        /// <summary>For exhaust: only once as long as it stays the same object.</summary>
+        public bool IsExhaust { get; internal set; }
+
         /// <summary>Also for landcycling and the like.</summary>
         internal bool IsCycling { get; set; }
         internal bool IsEquip { get; set; }

@@ -40,7 +40,7 @@ namespace Commander.Core.Engine
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
         void Discard(int playerId, IReadOnlyList<int> cardIds);
-        void AddMana(int playerId, ManaType[] mana, bool isKept = false);
+        void AddMana(int playerId, ManaType[] mana, bool isKept = false, ManaRestriction restriction = null);
 
         /// <summary>A negative amount removes counters.</summary>
         void AddCounters(int cardId, string counterType, int amount);

@@ -185,7 +185,7 @@ namespace Commander.Core.Cards
         {
             text = text.Trim();
             if (SingleTexts.TryGetValue(text, out var single) && Try(() => single(this)) is Effect whole) return whole;
-            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages))
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(PlaytestPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -258,11 +258,11 @@ namespace Commander.Core.Cards
                 // "That creature's power" often means the target, so the main part is read first.
                 Amount x = null;
                 _scope.X = new Amount("X, " + where.Groups["what"].Value, c => x.Evaluate(c));
-                var before = _scope.It;
+                var (before, that) = (_scope.It, _scope.That);
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
-                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) _scope.It = before;
+                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (_scope.It, _scope.That) = (before, that);
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 x = ParseExpression(where.Groups["what"].Value);
                 return x == null ? null : effect;
@@ -420,7 +420,7 @@ namespace Commander.Core.Cards
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(PlaytestCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
@@ -653,6 +653,8 @@ namespace Commander.Core.Cards
             if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
             var quoted = Regex.Match(what, "^(?<rest>[^\"]+?) (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;
+            // "Koma's Coil" is not "Koma, Cosmos Serpent's Coil".
+            what = Regex.Replace(what, "(?<= named [^\"]*)~'s", (_name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name) + "'s");
             what = Regex.Replace(what, "(?<= named [^\"]*)~", _name);
             var named = Regex.Match(what, @"^(?<rest>.+?) named (?<name>[A-Z][A-Za-z', \-]*?)(?<with> with .+)?$", RegexOptions.CultureInvariant);
             if (named.Success) what = named.Groups["rest"].Value + named.Groups["with"].Value;
@@ -746,6 +748,9 @@ namespace Commander.Core.Cards
 
             // Damage. The source is the card itself unless a creature is named.
             new Rule("(?<from>~|it) deals (?<n>#) damage to (?<to>.+)", (p, m) => p.FromSource(m, () => p.With(m, n => p.ParseDamage(n, m.Groups["to"].Value)))),
+            // "Its" is about this creature here, and not about the spell in "whenever an opponent casts a spell".
+            new Rule("~ deals damage equal to its (?<stat>power|toughness) to (?<to>.+)", (p, m) =>
+                p.ParseDamage(m.Groups["stat"].Value == "power" ? Amount.PowerOf(CardSet.Source) : Amount.ToughnessOf(CardSet.Source), m.Groups["to"].Value)),
             new Rule("(?<from>~|it) deals damage equal to (?<what>.+?) to (?<to>.+)", (p, m) => p.FromSource(m, () => p.WithExpression(m, n => p.ParseDamage(n, m.Groups["to"].Value)))),
             new Rule("(?<from>~|it) deals damage to (?<to>.+?) equal to (?<what>.+)", (p, m) => p.FromSource(m, () =>
             {
@@ -874,6 +879,24 @@ namespace Commander.Core.Cards
             return effect;
         }
 
+        /// <summary>
+        /// Damage divided among the targets from this one on. Each of them gets at least 1, so there cannot be more targets
+        /// than damage.
+        /// </summary>
+        private Effect Divide(Amount amount, int first)
+        {
+            var targets = _scope.Targets;
+            if (int.TryParse(amount.Text, out var number))
+            {
+                if (targets.Count - first > number) targets.RemoveRange(first + number, targets.Count - first - number);
+            }
+            else
+            {
+                for (var i = first; i < targets.Count; i++) targets[i].NeedsX = i - first + 1;
+            }
+            return new DivideDamage(amount, first, targets.Count - first);
+        }
+
         /// <summary>"+2", "-X" and so on, multiplied by "for each" if there is one.</summary>
         private Amount ParseBonus(string text)
         {
@@ -897,7 +920,7 @@ namespace Commander.Core.Cards
                 case "you": return new DealDamage(amount, null, PlayerSet.You);
                 case "each creature and each player": return new DealDamage(amount, CardSet.All(CardFilter.Creature), PlayerSet.Everyone);
             }
-            var players = ParsePlayers(to);
+            var players = ParseThemAsPlayer(to) ?? ParsePlayers(to);
             if (players != null) return new DealDamage(amount, null, players);
             var cards = ParseCards(to);
             return cards == null ? null : new DealDamage(amount, cards);

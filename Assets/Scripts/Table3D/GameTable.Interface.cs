@@ -436,7 +436,8 @@ namespace Commander.Table3D
         {
             // A name such as "Bot 2" stays on one line.
             _prompt.text = _shownView.Seats.Aggregate(_game.Prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
-            ShowButton(_mainButton, _game.IsOver ? "Back to Menu" : _game.MainButton?.Text);
+            ShowButton(_mainButton, MainButtonText);
+            WatchMainButton();
             ShowButton(_secondButton, _game.SecondButton?.Text);
             _giveUp.style.visibility = _game.IsOver ? Visibility.Hidden : Visibility.Visible;
             _giveUp.text = "Give Up";
@@ -627,13 +628,14 @@ namespace Commander.Table3D
 
             _time = side.Add(new VisualElement { name = "time" }, "time");
             _timeLeft = _time.Add(new VisualElement(), "time-left");
-            _secondButton = side.Add(new Button(() => Do(() => _game.SecondButton?.Press() ?? default)) { name = "second-button" }, "plain-button");
+            _secondButton = side.Add(new Button(PressSecondButton) { name = "second-button" }, "plain-button");
             _secondButton.AddToClassList("second-button");
             _mainButton = side.Add(new Button(PressMainButton) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
             _menu = new MainMenu(_services, _setup, _online, StartGame, () => CanContinue, ShowTable, OpenSettings, () => _onlinePanel.Open());
             root.Add(_menu);
+            AddHelp(root);
             AddOnlinePanel(root);
             AddSettingsPanel(root);
         }

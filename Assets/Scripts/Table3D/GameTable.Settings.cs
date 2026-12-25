@@ -63,6 +63,7 @@ namespace Commander.Table3D
         {
             if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
             if (_settings.IsOpen) _settings.Close();
+            else if (_help.IsOpen) _help.Close();
             else if (_onlinePanel.IsOpen) _onlinePanel.Close();
             else OpenSettings();
         }
@@ -73,8 +74,10 @@ namespace Commander.Table3D
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = _local.FrameRate;
             _audio.ApplyVolume();
-            if (_pace != null) _pace.Response = _local.ResponseSeconds;
+            if (_pace != null) (_pace.Response, _pace.StopsEverywhere) = (_local.ResponseSeconds, _local.StopsEverywhere);
             _online?.SetResponseSeconds(_local.ResponseSeconds);
+            _online?.SetStopsEverywhere(_local.StopsEverywhere);
+            ShowEveryStep();
         }
 
         private void ApplyDisplay()
@@ -86,7 +89,7 @@ namespace Commander.Table3D
 
         private TablePace CreatePace() => _pace = new TablePace
         {
-            Response = _local.ResponseSeconds, BotAction = botSeconds, Turn = _setup.Match.TurnSeconds, TimeOuts = _setup.Match.TimeOuts
+            Response = _local.ResponseSeconds, StopsEverywhere = _local.StopsEverywhere, BotAction = botSeconds, Turn = _setup.Match.TurnSeconds, TimeOuts = _setup.Match.TimeOuts
         };
 
         private void PlaySounds()

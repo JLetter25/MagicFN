@@ -244,7 +244,15 @@ namespace Commander.Core.Engine
                 return $"There is no legal target for {name}.";
             }
             if (Face != null && Mana == null) return $"{name} has no mana cost, so it cannot be cast this way.";
-            return FindCostProblem() ?? (GetPhyrexianChoices(0).Any() ? null : $"There is not enough mana in your pool for {name}.");
+            return FindCostProblem() ?? (GetPhyrexianChoices(0).Any() ? null : DescribeMissingMana(name));
+        }
+
+        private string DescribeMissingMana(string name)
+        {
+            if (!TapsForMana) return $"There is not enough mana in your pool for {name}.";
+            var price = Mana.ManaValue + ExtraGeneric;
+            var available = ManaPlanner.CountAvailable(State, Player);
+            return available < price ? $"{name} costs {price} mana, and you have {available} left." : $"Your mana is not of the right kind for {name}.";
         }
 
         /// <summary>Checks everything about the costs except mana.</summary>

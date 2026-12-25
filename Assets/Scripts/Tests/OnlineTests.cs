@@ -561,6 +561,26 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void AGuestCanStopAtEveryStepAndSeesWhyCardsCannotBePlayed()
+        {
+            using (var meeting = new Meeting("Anna"))
+            {
+                meeting.Guests[0].SetStopsEverywhere(true);
+                var (stops, reasons) = (0, 0);
+                meeting.Start();
+                meeting.Play(6000, _ =>
+                {
+                    var table = meeting.Guests[0].Table;
+                    if (!table.IsWaitingForYou) return;
+                    if (table.IsResponding && table.ResponseLeft == null) stops++;
+                    if (table.YourDecision == DecisionType.Priority && table.GetView().Seats[0].Hand.Any(c => table.ExplainWhyNotPlay(c)?.Contains(" mana") == true)) reasons++;
+                });
+                Assert.That((stops > 0, reasons > 0), Is.EqualTo((true, true)));
+                Assert.That(meeting.Guests[0].EndReason, Is.Null);
+            }
+        }
+
+        [Test]
         public void ComputersConnectDirectly()
         {
             var service = new TcpService(0);

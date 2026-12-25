@@ -105,7 +105,8 @@ namespace Commander.Table3D
             ToggleSettingsWithEscape();
             var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
             TickOnline(Mathf.Min(Time.unscaledDeltaTime, LongestOnlineFrame));
-            if (_game == null || !_isAtTable || _settings.IsOpen) return;
+            if (_game == null || !_isAtTable || IsWindowOpen) return;
+            PressMainButtonWithSpace();
             // Nothing new happens before you have seen the last thing. Online it can happen, but it is shown after that.
             if (!IsOnlineGame && _game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;
             if (_needsRefresh && !(IsOnlineGame && _motion.IsBusy)) Refresh();
@@ -113,6 +114,7 @@ namespace Commander.Table3D
             if (_view.Tick(Time.unscaledDeltaTime)) PlaceCamera();
             ShowTime();
             ShowTurnTime();
+            ShowWordHelp();
             PlaySounds();
         }
 
@@ -160,16 +162,10 @@ namespace Commander.Table3D
             SetStatus(note);
             ShowTable();
             Refresh();
+            ShowHelpOnce();
         }
 
         // ---------------------------------------------------------------- Acting
-
-        /// <summary>Moves the game on, and goes back to the menu once it is over.</summary>
-        private void PressMainButton()
-        {
-            if (_game.IsOver) OpenMenu();
-            else Do(() => _game.MainButton?.Press() ?? default);
-        }
 
         private void Submit(TableAction action) => Do(() => _game.Submit(action));
 
@@ -195,6 +191,13 @@ namespace Commander.Table3D
                 return;
             }
             if (SelectForCombat(card)) return;
+            if (actions.Count == 0 && _game.GetManaActions(card).Count == 0 && _game.ExplainWhyNotPlay(card) is string reason)
+            {
+                _selected = null;
+                SetStatus(reason);
+                Refresh();
+                return;
+            }
             _selected = card.IsFaceUp ? card : null;
             if (actions.Count > 0) _game.Hold(); // Reading the list must not cost the time to respond.
             Refresh();

@@ -60,7 +60,13 @@ namespace Commander.Table3D
     public sealed class TablePace
     {
         /// <summary>How long you have to respond, or 0 for as long as you like. It may change during a game.</summary>
-        public float Response { get; set; } = 3;
+        public float Response { get; set; } = 6;
+
+        /// <summary>
+        /// Stops at every step of every turn in which you can do something, also for your own spells, and waits for you there.
+        /// Without it the game only stops where most people would want to do something. It may change during a game.
+        /// </summary>
+        public bool StopsEverywhere { get; set; }
 
         /// <summary>Before a bot does something that can be seen.</summary>
         public float BotAction { get; set; } = 0.8f;
@@ -123,6 +129,9 @@ namespace Commander.Table3D
         private float _wait;
         private bool _isResponse;
         private bool _isHeld;
+
+        /// <summary>True after you have left the order of your triggered abilities to the game, until all of them are on the stack.</summary>
+        private bool _isAnyOrder;
 
         /// <summary>The turn that you have ended before its last part, or 0.</summary>
         private int _endedTurn;
@@ -203,6 +212,11 @@ namespace Commander.Table3D
 
         public override TableCard GetTopOfStack()
         {
+            // A question is easier to answer with the card that asks it in view.
+            if (YourDecision == DecisionType.Choice && State.PendingChoice.CardId is int asking && State.TryGetCard(asking, out var subject) && subject.Zone != ZoneType.Library)
+            {
+                return TableCard.FaceUp(State, subject.OwnerId, new[] { subject }, _seat);
+            }
             var top = State.Stack.LastOrDefault();
             return top != null && State.TryGetCard(top.SourceCardId, out var card) && card.Zone != ZoneType.Hand && card.Zone != ZoneType.Library
                 ? TableCard.FaceUp(State, top.ControllerId, new[] { card }, _seat)
@@ -358,7 +372,7 @@ namespace Commander.Table3D
             }
             else return; // Somebody else has to decide, and their game goes on by itself or waits for them.
             _wait = _isResponse ? delay : Math.Max(delay, look);
-            if (_isResponse && _pace.Response <= 0) _isHeld = true;
+            if (_isResponse && (_pace.Response <= 0 || _pace.StopsEverywhere)) _isHeld = true;
 
             if (_next == null) Combat = CreateCombatChoice();
         }
@@ -367,14 +381,22 @@ namespace Commander.Table3D
         private GameAction FindAutomaticAction()
         {
             if (_timedOutTurn == State.TurnNumber) return FindHurriedAction();
+            if (State.Decision == DecisionType.Priority) _isAnyOrder = false;
+            if (_isAnyOrder && IsOrderQuestion) return new ResolveChoice(_seat, State.PendingChoice.Id, 0);
             var isEnding = _endedTurn == State.TurnNumber;
             if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? GetSmallestAttack() : null;
             if (State.Decision != DecisionType.Priority) return null;
 
             var pass = new PassPriority(_seat);
+            var isYourMain = State.ActivePlayerId == _seat && State.Stack.Count == 0 && (State.Step == TurnStep.PrecombatMain || State.Step == TurnStep.PostcombatMain);
+            if (_pace.StopsEverywhere && !isYourMain && !isEnding)
+            {
+                _isResponse = CanPlaySomething;
+                return pass;
+            }
             if (State.Stack.Count > 0)
             {
-                _isResponse = State.Stack.Last().ControllerId != _seat && CanPlaySomething;
+                _isResponse = Plays.Any(p => LegalActionGenerator.IsUsefulAnswer(State, p));
                 return pass;
             }
             if (State.ActivePlayerId == _seat)
@@ -382,20 +404,38 @@ namespace Commander.Table3D
                 if (isEnding) return pass;
                 switch (State.Step)
                 {
-                    case TurnStep.Upkeep:
-                        _isResponse = CanPlaySomething;
-                        return pass;
                     case TurnStep.PrecombatMain: return null;
-                    case TurnStep.DeclareBlockers:
+                    case TurnStep.DeclareBlockers: return CanAnswer ? null : pass;
                     case TurnStep.PostcombatMain: return CanPlaySomething ? null : pass;
                     default: return pass;
                 }
             }
+            // The last chance before your own turn is the best one for whatever can wait.
+            var isLastChance = State.Step == TurnStep.EndStep && IsYourTurnNext;
+            // After the blocks is the best moment in a fight, except for creatures that could still block.
             var isAttacked = State.Combat?.Attackers.Any(a => a.DefendingPlayerId == _seat) == true;
-            var isMoment = State.Step == TurnStep.EndStep || (isAttacked && (State.Step == TurnStep.DeclareAttackers || State.Step == TurnStep.DeclareBlockers));
-            _isResponse = isMoment && CanPlaySomething;
+            var isBeforeBlocks = isAttacked && State.Step == TurnStep.DeclareAttackers;
+            var isBeforeDamage = isAttacked && State.Step == TurnStep.DeclareBlockers;
+            _isResponse = (isLastChance && CanPlaySomething) || (isBeforeDamage && CanAnswer) || (isBeforeBlocks && Plays.Any(IsCreatureSpell));
             return pass;
         }
+
+        private bool IsYourTurnNext
+        {
+            get
+            {
+                var count = State.Players.Count;
+                for (var i = 1; i < count; i++)
+                {
+                    var next = State.GetPlayer((State.ActivePlayerId + i) % count);
+                    if (!next.HasLost) return next.PlayerId == _seat;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>True for a question about the order of your triggered abilities.</summary>
+        private bool IsOrderQuestion => State.Decision == DecisionType.Choice && State.PendingChoice.Type == ChoiceType.TriggerOrder;
 
         /// <summary>What happens when your time has run out: as little as possible, and a sensible answer to every question.</summary>
         private GameAction FindHurriedAction()
@@ -459,7 +499,7 @@ namespace Commander.Table3D
                 if (_next != null || !IsYourTurnToDecide) return DescribeMoment();
                 switch (State.Decision)
                 {
-                    case DecisionType.Choice: return State.PendingChoice.Prompt;
+                    case DecisionType.Choice: return State.PendingChoice.Prompt + DescribeOpeningHand();
                     case DecisionType.DeclareAttackers:
                     case DecisionType.DeclareBlockers: return Combat.Prompt;
                     case DecisionType.AssignDamage:
@@ -467,8 +507,20 @@ namespace Commander.Table3D
                         return $"{attacker.Name} is blocked by several creatures. Who gets its {attacker.Power} damage?";
                 }
                 if (State.Step == TurnStep.DeclareBlockers) return "The blocks are set. Use a glowing card now, or go on to the damage.";
-                return CanPlaySomething ? "Your turn. Click a glowing card to play it." : "Your turn. There is nothing you can play right now.";
+                if (Plays.Any(p => p is PlayLand)) return "Your turn. You can still play a land. Click a glowing card to play it.";
+                if (CanPlaySomething) return "Your turn. Click a glowing card to play it.";
+                return State.Step == TurnStep.PrecombatMain && CanAttack ? "Your turn. There is nothing left to play, but you can attack." : "Your turn. There is nothing left to do.";
             }
+        }
+
+        /// <summary>Helps people who do not know yet what a good hand is.</summary>
+        private string DescribeOpeningHand()
+        {
+            if (State.PendingChoice.Type != ChoiceType.Mulligan) return "";
+            var hand = State.GetPlayer(_seat).Hand;
+            var lands = hand.Count(c => c.PlayableFaces.Any(f => c.GetFace(f).IsLand));
+            var advice = lands < 2 ? "That is too few for most decks." : lands > hand.Count - 2 ? "That leaves little to play." : "That is a playable hand.";
+            return $" It has {(lands == 1 ? "1 land" : lands + " lands")}. {advice}";
         }
 
         /// <summary>The name of another person that the game waits for, or null. Bots answer at once, also for somebody who is away.</summary>
@@ -502,10 +554,10 @@ namespace Commander.Table3D
             get
             {
                 if (IsOver || !IsYourTurnToDecide || (_next != null && !_isResponse)) return null;
-                if (_isResponse) return new TableButton(State.ActivePlayerId == _seat && State.Stack.Count == 0 ? "Go to Draw" : "Don't Respond", () => Submit(_next));
+                if (_isResponse) return new TableButton(ResponseText, () => Submit(_next));
                 switch (State.Decision)
                 {
-                    case DecisionType.Choice: return null;
+                    case DecisionType.Choice: return IsOrderQuestion ? new TableButton("Any Order", UseAnyOrder) : null;
                     case DecisionType.DeclareAttackers:
                     case DecisionType.DeclareBlockers:
                         return Combat.ConfirmText is string text ? new TableButton(text, ConfirmPicks) : null;
@@ -514,6 +566,16 @@ namespace Commander.Table3D
                 if (State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("Go to Combat", () => Submit(new PassPriority(_seat)));
                 return State.Step == TurnStep.DeclareBlockers ? new TableButton("Deal Damage", () => Submit(new PassPriority(_seat))) : new TableButton("End Turn", EndTurn);
             }
+        }
+
+        /// <summary>What it is called to do nothing with your cards now.</summary>
+        private string ResponseText => State.Stack.Count > 0 ? State.Stack.Last().ControllerId == _seat ? "Let It Happen" : "Don't Respond"
+            : State.ActivePlayerId == _seat ? "Go On" : "Don't Respond";
+
+        private ActionResult UseAnyOrder()
+        {
+            _isAnyOrder = true;
+            return Submit(new ResolveChoice(_seat, State.PendingChoice.Id, 0));
         }
 
         public override TableButton SecondButton
@@ -562,6 +624,16 @@ namespace Commander.Table3D
             return SelectFor(card, State.Decision == DecisionType.Priority ? GetAllPlays() : GetActions());
         }
 
+        protected override string FindPlayProblem(int cardId) => LegalActionGenerator.ExplainNoPlay(State, _seat, cardId);
+
+        /// <summary>Why your cards cannot be played, for those that cannot.</summary>
+        internal IReadOnlyList<(int CardId, string Reason)> GetPlayProblems()
+        {
+            if (YourDecision != DecisionType.Priority) return Array.Empty<(int, string)>();
+            var player = State.GetPlayer(_seat);
+            return player.Hand.Concat(player.CommandZone).Select(c => (c.InstanceId, FindPlayProblem(c.InstanceId))).Where(p => p.Item2 != null).ToList();
+        }
+
         public override IReadOnlyList<TableAction> GetManaActions(TableCard card) => SelectFor(card, GetAllManaActions());
 
         /// <summary>What can be played by selecting a card.</summary>
@@ -577,6 +649,11 @@ namespace Commander.Table3D
         private bool IsYourDecision => !IsOver && !_isAway && State.DecisionPlayerId == _seat && (_next == null || _isResponse);
 
         private bool CanPlaySomething => Plays.Count > 0;
+
+        private bool IsCreatureSpell(GameAction play) => play is CastSpell cast && State.GetCard(cast.CardId).GetFace(cast.FaceIndex).HasType("Creature");
+
+        /// <summary>The same without abilities of cards in your hand, such as cycling, which hardly ever answer anything.</summary>
+        private bool CanAnswer => Plays.Any(p => !(p is ActivateAbility use && State.GetCard(use.CardId).Zone == ZoneType.Hand));
 
         /// <summary>They are worked out once per decision, because every card on the table asks for them.</summary>
         private IReadOnlyList<GameAction> Plays => _plays ?? (_plays = LegalActionGenerator.GetPlays(State, _seat));

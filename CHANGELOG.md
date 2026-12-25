@@ -28,6 +28,18 @@ Changes are first listed under Unreleased. To make a version:
   with the player, and suspended cards show their time counters.
 - Fixed: you could not see or cast your own foretold cards. Everybody else still only sees a face-down card.
 - An online game keeps real time while the window is hidden or drawn slowly.
+- **Fewer pauses.** The game asks you to respond only when an answer makes sense: when you can counter something, when it is
+  about your own cards or about everybody, after the blocks when you are attacked, and at the end of the turn before yours. In
+  24 test games that was a third of the pauses. You now get 6 seconds instead of 3.
+- **Stop at every step:** E at the table, or a switch in the settings. The game then waits wherever you can do something, also
+  after your own spells.
+- **Help for new players:** a page about how to play (H), which opens by itself the first time, what the words on a card mean
+  next to the card you point at, advice about your opening hand, and a reminder when you can still play a land.
+- **Cards say why they cannot be played**, such as "Bear costs 2 mana, and you have 1 left".
+- **Space** presses the large button, and W is Wait. A button that has just changed ignores a double click.
+- Your triggered abilities can go on the stack in any order with one click, and a question shows the card that asks it.
+- Bots no longer play a land that can only return itself to their hand, again and again.
+- Online games need the same version on all computers, because the messages have changed.
 
 ## 0.3.0 - 2026-12-25
 

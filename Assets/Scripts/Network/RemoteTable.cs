@@ -163,6 +163,8 @@ namespace Commander.Network
 
         public override IReadOnlyList<TableAction> GetManaActions(TableCard card) => CanAct ? SelectFor(card, _news.Mana) : Nothing;
 
+        protected override string FindPlayProblem(int cardId) => _news.PlayProblems.TryGetValue(cardId, out var reason) ? reason : null;
+
         public override ActionResult Submit(TableAction action) =>
             _news.Offers.TryGetValue(action, out var number) ? Act(GuestAct.Offer, writer => writer.Write(number)) : default; // Something from before is over.
 

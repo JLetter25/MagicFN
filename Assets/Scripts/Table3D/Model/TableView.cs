@@ -196,7 +196,7 @@ namespace Commander.Table3D
         }
 
         /// <summary>The most letters of a commander's name while there are several.</summary>
-        private const int MostName = 14;
+        private const int MostName = 13;
 
         private static string GetDetails(GameState state, PlayerState player)
         {

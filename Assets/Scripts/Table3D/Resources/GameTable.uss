@@ -522,6 +522,16 @@
     font-size: 13px;
 }
 
+/* In the close view the label is narrow but high. */
+.seat--close > .seat-text > .seat-heading {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.seat--long > .seat-text > .seat-details {
+    font-size: 11px;
+}
+
 .seat-name {
     flex-grow: 1;
     flex-shrink: 1;

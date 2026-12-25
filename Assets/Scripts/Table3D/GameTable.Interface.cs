@@ -33,6 +33,12 @@ namespace Commander.Table3D
         /// <summary>On a card that is less wide than this, the usual small text of two tags covers each other.</summary>
         private const float TinyCard = 42;
 
+        /// <summary>The label of an opponent has less room than this many letters need, unless they are smaller.</summary>
+        private const int LongDetails = 50;
+
+        /// <summary>A note with at most this many letters, such as "1 damage", stays on one line.</summary>
+        private const int ShortNote = 14;
+
         /// <summary>How long a change of a life total is shown, in seconds.</summary>
         private const float LifeChangeTime = 2.5f;
 
@@ -232,6 +238,8 @@ namespace Commander.Table3D
                 if (label.Details.parent != place) place.Add(label.Details);
                 label.Root.tooltip = seat.Details.Length == 0 ? seat.Sizes : $"{seat.Sizes}, {seat.Details}";
                 label.Root.EnableInClassList("seat--large", i == 0);
+                label.Root.EnableInClassList("seat--close", i == 0 && _view.Seat != null);
+                label.Root.EnableInClassList("seat--long", i > 0 && seat.Details.Length > LongDetails);
                 label.Root.EnableInClassList("seat--yours", seat.PlayerId == TableGame.You);
                 label.Root.EnableInClassList("seat--active", seat.IsActive);
                 label.Root.EnableInClassList("seat--lost", seat.HasLost);
@@ -639,7 +647,7 @@ namespace Commander.Table3D
                 : !card.IsFaceUp ? card.Zone == ZoneType.Library ? $"Library: {card.Count} cards" : "A face-down card"
                 : $"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}";
             var notes = current == null || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) ? Enumerable.Empty<string>() : new[] { card.Stats }.Concat(card.Notes);
-            _previewNotes.text = string.Join(", ", notes.Where(n => n.Length > 0));
+            _previewNotes.text = string.Join(", ", notes.Where(n => n.Length > 0).Select(n => n.Length <= ShortNote ? n.Replace(' ', '\u00A0') : n));
             ShowCardReasons(card);
         }
 

@@ -754,7 +754,7 @@ namespace Commander.Tests
             test.AdvanceTo(TurnStep.EndOfCombat);
             test.Player(1).PoisonCounters = 5;
             var details = new TableView(test.State, TableGame.You).Seats[1].Details;
-            Assert.That(details, Is.EqualTo("Poison 5, 6 / 5 damage from Captain\u2026 / Commodore Guff"));
+            Assert.That(details, Is.EqualTo("Poison 5, 6 / 5 damage from Captain\u2026 / Commodore\u2026"));
             Assert.That(details.Length, Is.LessThan(60));
         }
 

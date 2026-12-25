@@ -2,8 +2,8 @@
 
 [![Tests](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml/badge.svg)](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml)
 
-A desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play against one to three
-simple bots. The game enforces the rules and carries out the cards, so nobody moves cards by hand. Decks come from
+A desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play with friends on
+other computers, against simple bots, or both. The game enforces the rules and carries out the cards, so nobody moves cards by hand. Decks come from
 [Archidekt](https://archidekt.com), and card data and images from [Scryfall](https://scryfall.com).
 
 **It is an early version (0.x).** You can play a game from start to finish, but many cards only work in part or not at
@@ -21,7 +21,7 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | Settings | The rules of a match, such as mulligans, a turn timer, commander damage and poison, and your own volume, picture and time to respond. |
 | Sound | Simple sounds and music that the game works out itself. |
 | Cards | **Partly.** See below. |
-| Online play | Not built. |
+| Online play | **New.** Host a game for up to three friends, or join one with a code. A lost connection can come back. See below for its limits. |
 
 ### Cards
 
@@ -61,6 +61,23 @@ The side panel tells what everybody did since your last turn. Point at a line to
 
 Bots play ready-made decks unless you give them another deck. There are eight, each with a style of its own. The first game needs a connection to download cards.
 
+### Play with friends
+
+Everybody needs the same version of the game.
+
+1. One of you selects **Play Online** in the main menu, enters a name and selects **Host Online**.
+2. The host sends the code at the top of the menu to the others. They select **Play Online** too, enter it and select **Join**.
+3. Everybody opens a deck and selects **Play This Deck**. The host sets the number of bots and the match settings, and starts.
+
+**Host on This Network** connects computers in the same home directly. There the code is an address such as `192.168.1.20`.
+
+When somebody loses the connection, the game waits for up to a minute, and then a bot plays for them until they are back. The
+host's computer runs the game, so the game ends when the host leaves. That computer also knows all cards, so play with people
+you trust. A direct connection is not encrypted. There is no chat.
+
+**For your own copy of the project:** Host Online needs a Unity project that is linked under Edit > Project Settings >
+Services, with Relay turned on for it at [cloud.unity.com](https://cloud.unity.com).
+
 ### The test screens
 
 `Assets/Scenes/SampleScene.unity` opens the deck import screen, for trying out decks and rules. **Play Game** there opens
@@ -73,6 +90,13 @@ Without Unity, using the [.NET 10 SDK](https://dotnet.microsoft.com/download):
 
 ```
 dotnet test DotNet/Commander.Tests
+```
+
+Complete online games between separate programs, one of which crashes and one of which has a bad connection, take about two
+minutes:
+
+```
+dotnet run --project DotNet/Commander.NetPlay
 ```
 
 In Unity, open Window > General > Test Runner and run the Edit Mode tests. They are the same tests.
@@ -101,6 +125,8 @@ harmless error about `Assets/TutorialInfo/Icons/URP.png`.
 | `Assets/Scripts/Core` | The rules engine, the card text parser and the bots. No Unity code. |
 | `Assets/Scripts/Services` | Archidekt and Scryfall, with disk caches. No Unity code. |
 | `Assets/Scripts/Table3D` | The card table and the main menu. The logic is in `Model`, which has no Unity code. |
+| `Assets/Scripts/Network` | Online games: the host, the guests, and direct connections. No Unity code. |
+| `Assets/Scripts/Relay` | The connection through Unity's relay servers. |
 | `Assets/Scripts/Client` | The two test screens, and the deck view they share with the menu. |
 | `Assets/Scripts/Tests` | The tests. |
 | `DotNet` | Project files that build and test the code above without Unity. |

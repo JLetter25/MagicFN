@@ -1,7 +1,7 @@
 # MagicFN
 
-A Unity game for playing the Commander format of Magic: The Gathering with 2 to 4 players. One person plays against basic
-bots. It is meant to become an online game, but there is no online play yet. Unity version: **6000.7.1f1**. The language
+A Unity game for playing the Commander format of Magic: The Gathering with 2 to 4 players. You play against basic
+bots, with friends on other computers, or both. Unity version: **6000.7.1f1**. The language
 is C# 9.
 
 `README.md` says what works and how to run it, and `CHANGELOG.md` what each version contains and how versions are numbered.
@@ -13,8 +13,8 @@ A desktop client for Commander only, automated like MTG Arena or YGO Omega: the 
 the cards. It is **not** a manual tabletop where players move cards themselves. Decks come from Archidekt links, and card
 data and images from Scryfall.
 
-Later, people play each other online, each at their own screen. It is **not** a game for several people at one screen.
-Until then there are bots to test against. They only have to play simply, not well.
+People play each other online, each at their own screen. It is **not** a game for several people at one screen.
+Bots take the free places, and are there to test against. They only have to play simply, not well.
 
 ## Decisions to keep
 
@@ -57,7 +57,15 @@ Until then there are bots to test against. They only have to play simply, not we
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
 - **A time-out gives 30 more seconds** when your turn time runs out, by itself. After the last one the turn ends, and
   `BasicBot` answers open questions. This meaning was chosen by Claude, so it may change.
-- **No controls that do nothing.** Chat settings wait for online play, and Two-Headed Giant for its rules.
+- **No controls that do nothing.** Chat settings wait for a chat, and Two-Headed Giant for its rules.
+- **One computer runs an online game.** The host has the only `GameEngine`. Every person has a `TableGame` on it, and a guest
+  is sent only what their own one shows (`TableSender`) and answers with the number of an offer. So a changed app can neither
+  see hidden cards nor break the rules. Guests send only the names of their cards, and the host looks them up.
+- **The way to connect can be exchanged.** `IOnlineService` is all that the rest knows. `OnlineWays` lists the ones there are:
+  Unity Relay for the internet (chosen because it is free for a small game, needs no server and works behind routers), and
+  direct TCP for the same network. `Protocol.Version` has to go up when the messages change, or when what a guest is shown does.
+- **An online game never stops for one person's screen.** It goes on while you look at the menu, the settings or an animation.
+  After 60 seconds without a connection a bot plays for the player until they are back.
 - **Scryfall limits:** at least 500 ms between API requests, 75 cards per batch, a 30-second pause after HTTP 429, and
   its required headers. Data is cached on disk. Do not crop or cover the artist and copyright lines on card images.
 - **Damage to several blockers** is divided freely, as in the current rules. There is no blocker order.
@@ -72,7 +80,7 @@ Until then there are bots to test against. They only have to play simply, not we
 | 3A | Effects, triggers, keywords, costs, card text parser, coverage report | Done |
 | 3B | Remaining mechanics and more cards | **Mostly done**, see below |
 | 4 | The real client: hand fan, battlefield, stack, animations, targeting arrows, large card previews | Begun early by PR 3. A main menu, bots, the flow of a turn and a new board were added on request. The rest waits for step 3B. |
-| Later | Online play | Not started, and not planned in detail |
+| Later | Online play | A first version: host, join with a code, drop out and come back. Not tried by two people yet. |
 
 ### Interface wishes from Javon's friend (2026-12-25)
 
@@ -86,12 +94,12 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 | Avatar (profile picture) | A place with a letter or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
 | Life counter large enough for 100 | Done as a plain number. |
 | Life counter themes: Swamp, a human skull with the counter in its eyes; Forest, a brown squirrel holding an acorn with the numbers on it; Island, an orange or pale crab with its pinchers up, snapping at the life; Mountain, a flaming torch with a brown oak handle; Plains, a rectangular green and black banner hanging from a bright silver handle | Later |
-| 1v1 life counter that turns towards whoever looks at it | Later, with online play |
+| 1v1 life counter that turns towards whoever looks at it | Later |
 | Match settings: mulligan rules, turn timers, time-outs, banned cards, commander damage and poison (on or off, and how much) | Done in the settings |
 | Free-for-all or Two-Headed Giant | Free-for-all is the game now. Two-Headed Giant: later, a large change of the rules |
 | Own settings: volume, sound effects, music, and each kind of sound (creature, damage to creatures, damage to players, board wipe, instant, sorcery) | Done in the settings |
 | Display: resolution and frame rate limit | Done in the settings |
-| Chat settings | Later, with online play |
+| Chat settings | Later, with a chat |
 
 ### Step 3B, checked on 2026-12-25
 
@@ -155,6 +163,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   Start Game.
 - `Assets/Scenes/SampleScene.unity` is for testing: press Play for the deck import screen, then Play Game for the rules
   screen, where all cards are face up. It works without loading a deck, because empty seats get mock decks.
+- Two players on one Mac: `dotnet run --project DotNet/Commander.NetPlay` plays without a screen. With screens, one plays in
+  the editor and one in the built app, and joins at `localhost` after Host on This Network.
 - Decks come from public Archidekt links.
 
 A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LFS is not installed. It is harmless.
@@ -164,7 +174,7 @@ A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LF
 - In Unity: Window > General > Test Runner, Edit Mode.
 - Without Unity, with the .NET 10 SDK: `dotnet test DotNet/Commander.Tests`
 
-The second one does not compile `Client` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
+The second one does not compile `Client`, `Relay` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
 cannot run tests from the command line on a folder that the editor has open.
 
 ## Where the code is
@@ -175,11 +185,13 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView` and `CardPreview`. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
+| `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
-screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
+screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
 
 ## Good to know when changing things
 
@@ -209,7 +221,9 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as
   Fixed Seed on the Game Table object and choose the same decks.
-- **Not built:** online play.
+- **Online play:** when the host leaves, the game is over. The host's computer knows all cards and the seed, and the seed has
+  only 32 bits, so this is for people who trust each other. Direct connections are not encrypted. There is no chat and no list
+  of open games, and nobody can come into a running game who was not there at the start.
 
 ## Possible next steps (suggestions, nothing is decided)
 

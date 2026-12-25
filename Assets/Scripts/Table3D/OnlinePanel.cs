@@ -17,7 +17,11 @@ namespace Commander.Table3D
         private const string NameKey = "Commander.Online.Name";
         private const string CodeKey = "Commander.Online.Code";
         private const string PlayerKey = "Commander.Online.Key";
+        private const string TimeKey = "Commander.Online.Time";
         private const int LongestName = 20;
+
+        /// <summary>For how many hours you can get your place back.</summary>
+        private const double KeyHours = 12;
 
         private readonly OnlinePlay _online;
         private readonly Func<int> _getResponseSeconds;
@@ -118,8 +122,10 @@ namespace Commander.Table3D
         private void Join()
         {
             var code = _code.value.Trim();
-            // With the key from last time you get your place back, also after a restart. No other host gets to see it.
-            if (code != PlayerPrefs.GetString(CodeKey) || PlayerPrefs.GetString(PlayerKey).Length == 0) PlayerPrefs.SetString(PlayerKey, GuestSession.CreateKey());
+            // With the key from last time you get your place back, also after a restart or when the host has a new code.
+            var hasTime = long.TryParse(PlayerPrefs.GetString(TimeKey), out var ticks);
+            if (!hasTime || Math.Abs((DateTime.UtcNow - new DateTime(ticks, DateTimeKind.Utc)).TotalHours) > KeyHours) PlayerPrefs.SetString(PlayerKey, GuestSession.CreateKey());
+            PlayerPrefs.SetString(TimeKey, DateTime.UtcNow.Ticks.ToString());
             PlayerPrefs.SetString(CodeKey, code);
             Save();
             _online.Join(OnlineWays.Find(code), code, _name.value.Trim(), PlayerPrefs.GetString(PlayerKey), _getResponseSeconds());

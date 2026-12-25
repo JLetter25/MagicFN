@@ -72,6 +72,10 @@ namespace Commander.Network
             }
         }
 
+        /// <summary>Tells an address from the short code of another service.</summary>
+        public static bool IsAddress(string code) =>
+            code != null && (code.IndexOf('.') >= 0 || code.IndexOf(':') >= 0 || code.Trim().Equals("localhost", StringComparison.OrdinalIgnoreCase));
+
         /// <summary>Reads "address" or "address:port".</summary>
         internal static bool TryParse(string code, out string host, out int port)
         {

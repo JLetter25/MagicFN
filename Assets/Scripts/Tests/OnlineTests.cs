@@ -619,5 +619,36 @@ namespace Commander.Tests
         [TestCase("X", "X")]
         [TestCase("7", "7")]
         public void InitialsTellBotsApart(string name, string expected) => Assert.That(GameSetup.GetInitials(name), Is.EqualTo(expected));
+
+        [TestCase(1)]
+        [TestCase(7)]
+        [TestCase(1000)]
+        public void PiecesBecomeTheSameMessagesAgain(int longestPiece)
+        {
+            var random = new Random(1);
+            var messages = new[] { 1, 3, 996, 1000, 5000 }.Select(length =>
+            {
+                var message = new byte[length];
+                random.NextBytes(message);
+                return message;
+            }).ToList();
+            var pieces = new MessagePieces();
+            var arrived = messages.SelectMany(m => MessagePieces.Cut(m, longestPiece)).SelectMany(p =>
+            {
+                Assert.That(p.Length, Is.LessThanOrEqualTo(longestPiece));
+                return pieces.Add(p);
+            }).ToList();
+            Assert.That(arrived, Is.EqualTo(messages));
+        }
+
+        [Test]
+        public void PiecesWithAnImpossibleLengthAreNotTaken() =>
+            Assert.That(() => new MessagePieces().Add(new byte[] { 255, 255, 255, 127, 0 }), Throws.TypeOf<FormatException>());
+
+        [TestCase("192.168.1.20", true)]
+        [TestCase("192.168.1.20:4000", true)]
+        [TestCase(" localhost ", true)]
+        [TestCase("JKBT6M", false)]
+        public void AnAddressIsNotACode(string code, bool isAddress) => Assert.That(TcpService.IsAddress(code), Is.EqualTo(isAddress));
     }
 }

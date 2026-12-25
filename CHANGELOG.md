@@ -20,6 +20,12 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Playing with friends on other computers:** Play Online in the main menu hosts a game for up to three friends, or joins
+  one with a code. It works over the internet through Unity's relay servers, or directly between computers in the same
+  network. Everybody chooses their own deck, the host sets the rules of the match, and bots take the places you give them.
+- **Lost connections:** the game waits up to 60 seconds and then a bot plays on, until the player is back. That also works
+  after a crash. Everybody is told.
+- **Fair online games:** the host's computer checks every move, and nobody else is sent a card that they may not see.
 - **Many more cards.** Of the 1,050 most played Commander cards, 971 are Full now, up from 629.
 - **New mechanics:** effects at the beginning of a later step, copies of spells and abilities, new targets, permanents that
   become copies, convoke, delve, improvise, storm, cascade, vehicles, hideaway, face-down exile, regeneration, phasing out,

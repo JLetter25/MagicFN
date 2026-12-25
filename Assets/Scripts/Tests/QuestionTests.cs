@@ -72,6 +72,31 @@ namespace Commander.Tests
             Assert.That(prompts, Has.Member("P1 attacks you."));
         }
 
+        [Test]
+        public void YouReadWhatASpellIsAimedAtBeforeYouAnswer()
+        {
+            var test = new TestGame(2).Main(1);
+            var bear = test.Put(0, Bear);
+            test.Put(0, MockDecks.BasicLand('U'));
+            test.Put(0, MockDecks.BasicLand('U'));
+            test.Put(0, TestCards.Counterspell, ZoneType.Hand);
+            test.Cast(1, TestCards.LightningBolt, "R", On(bear));
+            var game = Wait(new TableGame(test.Engine));
+            Assert.That(game.IsResponding, Is.True);
+            Assert.That(game.Prompt, Does.StartWith("P1: Lightning Bolt on your Bear."));
+            Assert.That(game.GetView().StackItems.Last().Text, Is.EqualTo("Lightning Bolt on your Bear"));
+        }
+
+        [Test]
+        public void ScryingSeveralCardsSaysWhichOneIsMeant()
+        {
+            var test = new TestGame(2).Main();
+            test.PutOnTop(0, Bear);
+            test.PutOnTop(0, MockDecks.BasicLand('U'));
+            test.Resolve(0, RulesText.Sorcery("Scry 2."), "{G}");
+            Assert.That(test.State.PendingChoice.Prompt, Does.EndWith("scry 2: where does Island go? It is card 1 of 2. From the top they are Island, Bear."));
+        }
+
         // ---------------------------------------------------------------- What happened
 
         private static List<string> Tell(TestGame test, int from)

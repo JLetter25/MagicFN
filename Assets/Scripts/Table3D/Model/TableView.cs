@@ -214,10 +214,16 @@ namespace Commander.Table3D
         public bool IsSpell { get; }
         public string Text { get; }
 
-        private static string DescribeTargets(GameState state, StackItem item, int viewerId)
+        /// <summary>For example " on your Bear" for a spell. Goes after what the spell or ability is.</summary>
+        internal static string DescribeTargets(GameState state, StackItem item, int viewerId)
         {
-            var targets = item.Targets.Where(t => !t.IsNone).Select(t => CardNotes.NameOf(state, t, viewerId)).ToList();
-            return targets.Count == 0 ? "" : $" (at {string.Join(", ", targets)})";
+            var targets = item.Targets.Where(t => !t.IsNone).Select(t => (IsYours(t) ? "your " : "") + CardNotes.NameOf(state, t, viewerId)).ToList();
+            if (targets.Count == 0) return "";
+            var names = string.Join(" and ", targets);
+            return item.Kind == StackItemKind.Spell ? " on " + names : $" (target: {names})";
+
+            bool IsYours(GameTarget target) => target.CardId is int id && state.TryGetCard(id, out var card) &&
+                (card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Stack ? card.ControllerId : card.OwnerId) == viewerId;
         }
     }
 

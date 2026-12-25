@@ -315,10 +315,13 @@ namespace Commander.Core.Effects
             var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             var away = new List<int>();
             // All of them are looked at before anything is decided.
-            var all = cards.Count > 1 ? $" You see {string.Join(", ", cards.Select(c => c.Name))}, from top to bottom." : "";
+            var word = $"{context.Source.Name}, {(_isSurveil ? "surveil" : "scry")}";
+            var all = $"From the top they are {string.Join(", ", cards.Select(c => c.Name))}.";
             foreach (var card in cards)
             {
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}, {(_isSurveil ? "surveil" : "scry")}: {card.Name} is {(cards.Count > 1 ? "one of the top cards" : "on top")} of your library.{all}", card.InstanceId,
+                var question = cards.Count == 1 ? $"{word}: {card.Name} is on top of your library. Where does it go?"
+                    : $"{word} {cards.Count}: where does {card.Name} go? It is card {cards.IndexOf(card) + 1} of {cards.Count}. {all}";
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, question, card.InstanceId,
                     _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top");
                 yield return ask;
                 if (ask.IsYes) away.Add(card.InstanceId);

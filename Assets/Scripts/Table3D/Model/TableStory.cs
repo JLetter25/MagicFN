@@ -72,7 +72,7 @@ namespace Commander.Table3D
                 var group = events.Skip(i).TakeWhile(e => e == first || e.Kind != TableEventKind.TurnBegins).Where(e => !told.Contains(e) && IsAlike(first, e)).ToList();
                 told.UnionWith(group);
                 if (first.Kind == TableEventKind.TurnBegins) BeginTurn(first);
-                else if (Tell(group) is string text) AddLine(new StoryLine(first.PlayerId, text, group.Select(e => e.Card).FirstOrDefault(c => c != null)));
+                else if (Tell(group) is string text && text.Length > 0) AddLine(new StoryLine(first.PlayerId, Wording.Capitalize(text), group.Select(e => e.Card).FirstOrDefault(c => c != null)));
             }
         }
 

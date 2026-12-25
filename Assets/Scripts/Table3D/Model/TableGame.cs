@@ -549,7 +549,7 @@ namespace Commander.Table3D
             if (State.Stack.Count > 0)
             {
                 var top = State.Stack.Last();
-                return $"{NameOf(top.ControllerId)}: {top.Describe().TrimEnd('.')}.";
+                return $"{NameOf(top.ControllerId)}: {(top.Describe() + TableStackItem.DescribeTargets(State, top, _seat)).TrimEnd('.')}.";
             }
             if (State.Step == TurnStep.Setup) return "The others look at their opening hands.";
             var name = NameOf(State.ActivePlayerId);

@@ -157,7 +157,7 @@ namespace Commander.Core.Engine
         public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, AttackingCreature attack)
         {
             var attacker = state.GetCard(attack.CardId);
-            var left = Math.Max(0, attacker.Power);
+            var left = Math.Max(0, ActionRules.GetCombatDamage(attacker));
             var parts = new List<DamageAssignment>();
             foreach (var blocker in attack.BlockerIds.Select(state.GetCard))
             {
@@ -179,7 +179,7 @@ namespace Commander.Core.Engine
             // Creatures that have to attack are part of every option.
             var forcedIds = ActionRules.GetForcedAttackers(state, playerId).Select(c => c.InstanceId).ToList();
             var forced = attacks.Where(a => forcedIds.Contains(a.AttackerId) && a.Target.PlayerId != null)
-                .GroupBy(a => a.AttackerId).Select(g => g.First()).ToList();
+                .GroupBy(a => a.AttackerId).Select(g => g.First()).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
 
             DeclareAttackers WithForced(IEnumerable<AttackDeclaration> chosen)
             {
@@ -196,7 +196,7 @@ namespace Commander.Core.Engine
         {
             var attack = state.Combat.Attackers.First(a => a.CardId == state.AssigningCardId);
             candidates.Add(new AssignDamage(playerId, attack.CardId, GetDefaultAssignment(state, attack).ToArray()));
-            var power = state.GetCard(attack.CardId).Power;
+            var power = ActionRules.GetCombatDamage(state.GetCard(attack.CardId));
             candidates.AddRange(attack.BlockerIds.Select(id => new AssignDamage(playerId, attack.CardId, new DamageAssignment(GameTarget.Card(id), power))));
         }
 

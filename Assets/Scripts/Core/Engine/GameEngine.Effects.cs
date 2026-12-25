@@ -80,7 +80,7 @@ namespace Commander.Core.Engine
 
         private void SacrificeCards(IReadOnlyList<CardInstance> cards)
         {
-            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame).ToList();
+            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
             foreach (var card in sacrificed)
             {
                 WriteLog($"{State.GetPlayer(card.ControllerId).Name} sacrifices {card.Name}.");
@@ -209,7 +209,7 @@ namespace Commander.Core.Engine
                 return r.Fits(rule.Cards, source);
             }).ToList();
             if (rules.FirstOrDefault(r => r.Ability.Rule.Prevents) is ActiveStatic shield && shield.Source != null &&
-                !State.FindRules(RuleType.DamageCannotBePrevented).Any(r => !r.Ability.Rule.OnlyCombat || isCombatDamage))
+                !State.FindRules(RuleType.DamageCannotBePrevented).Any(r => (!r.Ability.Rule.OnlyCombat || isCombatDamage) && r.Fits(r.Ability.Rule.Cards, source)))
             {
                 WriteLog($"The damage from {source.Name} is prevented.");
                 shield.Ability.Rule.WhenPrevented?.Invoke(this, new EffectContext(State, shield.Source, shield.ControllerId), source, target, amount);
@@ -217,7 +217,7 @@ namespace Commander.Core.Engine
             }
             // Whoever is dealt the damage may choose the order, and adding last is best for them.
             foreach (var rule in rules) amount *= rule.Ability.Rule.Times;
-            return amount + rules.Sum(r => r.Ability.Rule.Number);
+            return amount + rules.Sum(r => r.Ability.Rule.Number + (r.Ability.Rule.Amount?.Evaluate(new EffectContext(State, r.Source, r.ControllerId)) ?? 0));
         }
 
         private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage) =>

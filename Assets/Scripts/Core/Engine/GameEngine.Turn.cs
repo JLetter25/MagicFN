@@ -141,7 +141,12 @@ namespace Commander.Core.Engine
 
         private void AdvanceStep()
         {
-            foreach (var player in State.Players) player.ManaPool.EndStep(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat);
+            foreach (var player in State.Players.Where(p => p.ManaPool.Total > 0))
+            {
+                var kept = State.FindRules(RuleType.KeepsMana, player).Select(r => r.Ability.Rule).ToList();
+                player.ManaPool.EndStep(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat, type =>
+                    kept.Any(k => k.BecomesMana == null && (k.OnlyFor == null || k.OnlyFor == type)) ? type : kept.FirstOrDefault(k => k.BecomesMana != null)?.BecomesMana);
+            }
 
             switch (State.Step)
             {

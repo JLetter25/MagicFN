@@ -662,7 +662,7 @@ namespace Commander.Core.Cards
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var match = MoreQualifier.Match(text);
-            if (!match.Success) return false;
+            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions);
             if (match.Groups["without"].Success)
             {
                 var type = match.Groups["type"].Value;
@@ -1162,6 +1162,7 @@ namespace Commander.Core.Cards
                 ability.Condition = condition.Not;
                 return ability;
             }
+            if (ParseFamilyModification(text, line) is StaticAbility family) return family;
             match = Regex.Match(text, "^(?<who>[^,.]+?) loses? (?<keywords>[a-z ]+?) and can't have or gain (?<same>[a-z ]+)$", Options);
             if (match.Success && match.Groups["keywords"].Value == match.Groups["same"].Value && ParseKeywords(match.Groups["keywords"].Value) is string[] lost)
             {
@@ -1173,7 +1174,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryMechanicLines(line) || TryPopularLines(line)) return true;
+            if (TryMechanicLines(line) || TryPopularLines(line) || TryFamilyLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

@@ -129,6 +129,9 @@ namespace Commander.Core.Cards
         /// <summary>For "If this would be put into a graveyard from anywhere, shuffle it into its owner's library instead."</summary>
         public bool ShufflesInsteadOfGraveyard { get; internal set; }
 
+        /// <summary>For "If this would be put into a graveyard from anywhere, exile it instead."</summary>
+        public bool ExiledInsteadOfGraveyard { get; internal set; }
+
         /// <summary>For "If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
         public bool MayBeginInPlay { get; internal set; }
 
@@ -191,6 +194,7 @@ namespace Commander.Core.Cards
                 LastChapter = LastChapter,
                 IsRegistered = IsRegistered,
                 ShufflesInsteadOfGraveyard = ShufflesInsteadOfGraveyard,
+                ExiledInsteadOfGraveyard = ExiledInsteadOfGraveyard,
                 MayBeginInPlay = MayBeginInPlay,
                 IsReconfigurable = IsReconfigurable
             };

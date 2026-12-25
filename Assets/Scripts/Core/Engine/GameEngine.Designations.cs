@@ -112,6 +112,7 @@ namespace Commander.Core.Engine
         {
             var player = State.GetPlayer(playerId);
             if (amount > 0) amount = ChangePlayerCounters(player, amount);
+            if (amount > 0 && type == CounterType.Energy) amount = ReplaceAmount(ReplacementType.GetEnergy, playerId, null, amount);
             if (amount == 0 || player.HasLost) return;
             player.ChangeCounters(type, amount);
             State.Touch();

@@ -47,6 +47,9 @@ namespace Commander.Core.Engine
 
         /// <summary>A negative amount removes counters.</summary>
         void AddCounters(int cardId, string counterType, int amount);
+
+        /// <summary>False while something says that it cannot get counters of this kind.</summary>
+        bool CanGetCounters(int cardId, string counterType);
         void AddPoison(int playerId, int amount);
 
         /// <summary>Energy, experience and the like.</summary>
@@ -129,6 +132,9 @@ namespace Commander.Core.Engine
         void TakeFromStack(int cardId, ZoneType destination);
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
+
+        /// <summary>For "you control target player during that player's next turn".</summary>
+        void ControlNextTurn(int playerId, TurnControl control);
 
         /// <summary>For "skip your next turn", or a step or phase when it is not null.</summary>
         void SkipNext(int playerId, TurnStep? step, int count);

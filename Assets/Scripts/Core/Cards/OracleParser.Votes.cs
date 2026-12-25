@@ -13,7 +13,7 @@ namespace Commander.Core.Cards
     // Votes: what players vote for, and what the votes do. The words mean nothing outside of the text that names them.
     internal sealed partial class OracleParser
     {
-        private static readonly Regex Voting = new Regex("^(?:starting with you, )?each player (?<secret>secretly )?votes for (?:(?<a>[a-z]+) or (?<b>[a-z]+)|an? (?<cards>.+?))(?:, then those votes are revealed)?$", Options);
+        private static readonly Regex Voting = new Regex("^(?:starting with you, )?each player (?<secret>secretly )?votes for (?:(?<a>[a-z]+) or (?<b>[a-z]+)|(?:an? )?(?<cards>.+?))(?:, then those votes are revealed)?$", Options);
         private static readonly Regex PerVote = new Regex("^for each (?<word>[a-z]+) vote, (?<rest>.+)$", Options);
 
         /// <summary>What each player does with their own graveyard.</summary>
@@ -29,9 +29,16 @@ namespace Commander.Core.Cards
                 new Sequence(new ChooseCards(p._who, new CardFilter("cards"), ZoneType.Graveyard, n) { IsUpTo = true, IsFromOwn = true }, new MoveToZone(CardSet.Selected, ZoneType.Hand))))
         };
 
+        private static readonly Regex VoteForPlayer = new Regex("^(?<another>another )?player$", Options);
+
         private Effect ParseVote(string text)
         {
             var match = Voting.Match(text);
+            if (match.Success && VoteForPlayer.Match(match.Groups["cards"].Value) is var player && player.Success)
+            {
+                _scope.IsVoteForPlayer = true;
+                return new Vote(mayBeVoter: !player.Groups["another"].Success) { IsSecret = match.Groups["secret"].Success };
+            }
             if (match.Success && match.Groups["cards"].Success)
             {
                 var cards = ParsePermanents(match.Groups["cards"].Value);
@@ -48,10 +55,21 @@ namespace Commander.Core.Cards
                 var theirs = new CardFilter("permanent owned by the voter") { Where = (card, c) => card.OwnerId == c.DecidingPlayerId };
                 return new Sequence(new ChooseCards(PlayerSet.You, theirs, ZoneType.Battlefield, 1), new GainControl(CardSet.Selected, Duration.Permanent));
             }
+            if (_scope.IsVoteForPlayer && ParseReceivedVotes(text) is Effect received) return received;
+            if (Regex.IsMatch(text, "^for each creature with one or more votes, put that many stun counters on it, then tap it$", Options)) return new Act(Vote.Stun);
             match = PerVote.Match(text);
             if (!match.Success || FindVote(match.Groups["word"].Value) < 0) return null;
             var effect = ParseClause(match.Groups["rest"].Value);
             return effect == null ? null : new ForEachVote(FindVote(match.Groups["word"].Value), effect);
+        }
+
+        /// <summary>What votes for players do.</summary>
+        private Effect ParseReceivedVotes(string text)
+        {
+            if (Regex.IsMatch(text, "^each player draws a card for each vote they received$", Options)) return new Script(c => Vote.DrawForVotes(c, PlayerSet.Everyone));
+            if (Regex.IsMatch(text, "^for each vote you received, draw a card$", Options)) return new Script(c => Vote.DrawForVotes(c, PlayerSet.You));
+            var match = Regex.Match(text, "^for each vote an opponent received, ~ deals (?<n>[0-9]+) damage to that player and each creature that player controls$", Options);
+            return match.Success ? new Act(c => Vote.HurtForVotes(c, int.Parse(match.Groups["n"].Value))) : null;
         }
 
         private int FindVote(string word) => Array.IndexOf(_scope.Votes, word.ToLowerInvariant());

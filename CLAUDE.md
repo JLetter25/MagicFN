@@ -159,7 +159,8 @@ cards that need something of their own.
 | Rooms, preparation cards, day and night, Mounts, monstrosity, madness, dredge, multikicker, squad, casualty, emerge, Curses, coins, dice, radiation | Done, in `MechanicFamilyTests` |
 | Morph, disguise, manifest, cloak | Done, in `FaceDownTests`. A face-down card is a `SpecialFace`, so everything that works with faces works with it. |
 | Bestow, prototype, cleave, backup | Done, in `AlternateFaceTests`. The first three are one more `SpecialFace`, made by `AlternateFace`. |
-| Dungeons, the initiative, voting | Done, in `DungeonTests` and `VoteTests`. Votes for a player are missing. |
+| Dungeons, the initiative, voting | Done, in `DungeonTests` and `VoteTests`. |
+| Controlling another player's turn, champion, forecast, votes for a player or creature | Done, in `ControlledTurnTests` and `RareRulesTests`. `GameState.DecisionPlayerId` is whose decision it is, and `DeciderId` who makes it. The table of whoever decides puts the controlled player's cards in front (`Table.NearSeat`). |
 | Soulbond, strive, Cases, Seasons, tables of die rolls | Done, in `LateFamilyTests`. Pairs are in `CardInstance.FindPartner`. |
 | Cards from the top of a library, in any combination of sentences | Done, in `LibraryPileTests`. `LibraryPile` is what the sentences are about, and `OracleParser.LibraryPiles.cs` reads them. |
 | Drawing something else, casting from exile, borrowed abilities, where mana came from | Done, in `OtherWordsTests`. `Draws` asks what happens instead of a draw. |
@@ -184,10 +185,10 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,985 | 12 | 3 |
-| First 3,500 | 2,531 | 3,405 | 75 | 20 |
-| First 7,000 | not measured | 6,411 | 449 | 140 |
-| First 10,500 | not measured | 9,362 | 858 | 280 |
+| First 2,000 | 1,678 | 1,986 | 11 | 3 |
+| First 3,500 | 2,531 | 3,406 | 74 | 20 |
+| First 7,000 | not measured | 6,414 | 447 | 139 |
+| First 10,500 | not measured | 9,375 | 850 | 275 |
 
 What each of the last 2,462 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That and the tests found about seventy errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
@@ -202,7 +203,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 67 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 71 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -233,6 +234,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - After 0.12.0 comes a pull request for the rules that `RULES.md` listed as missing or shortened (`RulesGapTests`, `OracleParser.RulesGaps.cs`). `Protocol.Version` is 10, because a guest is asked new questions.
 - Also after 0.12.0: 177 more cards, most of them ranked 3,501 to 7,000 (`MiddleWordsTests`). They were not looked at in Unity.
 - Then comes a pull request with 283 more cards, nearly all of them between places 7,001 and 10,500 (`OracleParser.Seldom*.cs`, `SeldomWordsTests`). `Protocol.Version` stays.
+- Then comes a pull request that compares finished cards with their official rulings (`RulingTests` and five more classes, named at the end of `RULES.md`) and lets a player control another
+  player's turn. Small changes for that in `GameTable.Help.cs`, `.Combat.cs`, `.Interface.cs` and `.Views.cs` were not compiled in Unity.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

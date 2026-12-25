@@ -170,7 +170,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>For gifts: an opponent of the player's choice gets something.</summary>
+    /// <summary>For gifts: the opponent who was chosen while the spell was cast gets something.</summary>
     internal sealed class GiveGift : Effect
     {
         private readonly Effect _gift;
@@ -178,15 +178,9 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var opponents = PlayerSet.Opponents.Find(context).ToList();
-            if (opponents.Count == 0) yield break;
-            var chosen = opponents[0];
-            if (opponents.Count > 1)
-            {
-                var ask = new ChoiceRequest(ChoiceType.Player, context.ControllerId, $"{context.Source.Name}: who gets the gift?", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), context.Source.InstanceId);
-                yield return ask;
-                chosen = context.State.GetPlayer(ask.Value);
-            }
+            var id = context.Item?.GiftedPlayerId ?? context.Item?.SourceSnapshot?.GiftedPlayerId ?? context.Source.GiftedPlayerId;
+            var chosen = id == null ? null : context.State.GetPlayer(id.Value);
+            if (chosen?.HasLost != false) yield break;
             var before = context.DecidingPlayerId;
             context.DecidingPlayerId = chosen.PlayerId;
             foreach (var request in _gift.Run(context)) yield return request;

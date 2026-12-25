@@ -39,8 +39,41 @@ namespace Commander.Core.Cards
             return true;
         }
 
+        private static readonly Regex ChampionLine = new Regex("^Champion (?:an? )?(?<what>[a-z][a-z ]*)$", Options);
+
+        /// <summary>Champion is two abilities that belong together (702.72).</summary>
+        private bool TryChampion(string line)
+        {
+            var match = ChampionLine.Match(line);
+            var what = match.Success ? ParsePermanents(match.Groups["what"].Value + " you control") : null;
+            if (what == null) return false;
+            var when = new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source);
+            _behavior.Triggers.Add(new TriggeredAbility($"When this enters, sacrifice it unless you exile another {match.Groups["what"].Value} you control.", when, new Mode("", new Champion(what))));
+            return TryTrigger("When ~ leaves the battlefield, return the exiled card to the battlefield under its owner's control.");
+        }
+
+        private static readonly Regex ManaForAnyPlayer = new Regex(@"^\{T\}: (?:A player of your choice adds (?<mana>\{[WUBRGC]\})|Choose a player\. That player adds one mana of any color they choose)\.$", Options);
+        private static readonly Regex Forecast = new Regex("^Forecast — (?<cost>.+), Reveal ~ from your hand: (?<then>.+)$", Options);
+
         private bool TryGapLine(string line)
         {
+            var forecast = Forecast.Match(line);
+            if (forecast.Success)
+            {
+                if (!TryActivated(forecast.Groups["cost"].Value, forecast.Groups["then"].Value + " Activate only during your upkeep. Activate only once each turn.", line)) return false;
+                _behavior.Activated.Last().Zone = ZoneType.Hand; // Showing the card is the rest of the cost, and always possible.
+                return true;
+            }
+            var gift = ManaForAnyPlayer.Match(line);
+            if (gift.Success)
+            {
+                var before = _behavior.ManaOptions.Count;
+                if (!TryActivated("{T}", "Add " + (gift.Groups["mana"].Success ? gift.Groups["mana"].Value : "one mana of any color") + ".", line)) return false;
+                var yours = _behavior.ManaOptions.Skip(before).ToList();
+                // Whoever gets mana of any color chooses the color.
+                _behavior.ManaOptions.AddRange((yours.Count == 1 ? yours : new List<ManaOption> { new ManaOption(ManaType.C) { AnyCombinationOf = yours.SelectMany(o => o.Produces).ToList() } }).Select(o => o.ForAnother()));
+                return true;
+            }
             var match = LosesTimeInExile.Match(line);
             if (!match.Success) return false;
             var start = _behavior.Triggers.Count;
@@ -68,10 +101,14 @@ namespace Commander.Core.Cards
             return _scope.Mention(CardSet.Target(_scope.Targets.Count - 1));
         }
 
+        private static IEnumerable<TriggerEvent> DrawnThisWay(EffectContext c) => c.State.History.Skip(c.EventsBefore).Where(e => e.Type == TriggerType.DrawsCard);
+
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex EntersBlocking = new Regex(@"^(?<create>create .+? creature tokens?(?: with [^""]+?)?) (?:that's|that are) blocking (?<whom>that creature|target creature attacking you)$", Options);
         private static readonly Regex TakesDamage = new Regex("^all damage that would be dealt this turn to you and permanents you control is dealt to (?<cards>.+?) instead$", Options);
+
+        private static readonly Regex ControlsPlayer = new Regex(@"^(?:you )?(?:gain )?control (?:of )?(?<who>target player|target opponent|that player) during (?:that player's|their) next (?<what>turn|combat phase)(?<extra>\. After that turn, that player takes an extra turn)?$", Options);
 
         private Effect ParseGapClause(string text)
         {
@@ -87,6 +124,13 @@ namespace Commander.Core.Cards
                 }));
             }
             if (text.Equals("flip ~", StringComparison.OrdinalIgnoreCase)) return new Act(c => c.Game.Flip(c.Source.InstanceId));
+            match = ControlsPlayer.Match(text);
+            if (match.Success)
+            {
+                if (!IsYou) return null;
+                var who = ParsePlayers(match.Groups["who"].Value);
+                return who == null ? null : new ControlPlayer(who) { IsOnlyForCombat = match.Groups["what"].Value == "combat phase", GivesExtraTurn = match.Groups["extra"].Success };
+            }
             match = TakesDamage.Match(text);
             return match.Success ? On(match, cards => new Act(c => GapScripts.TakeDamage(c, cards))) : null;
         }
@@ -136,6 +180,8 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Choose a (?<what>creature or planeswalker) you control\. All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead(?: \(if it's still on the battlefield\))?\.", (p, m) =>
                 new Sequence(new ChooseCards(PlayerSet.You, new CardFilter("creature or planeswalker you control", "Creature", "Planeswalker") { Side = Side.You }, ZoneType.Battlefield, 1), new Act(c => GapScripts.TakeDamage(c, CardSet.Selected)))),
+            new Rule(@"(?<control>you gain control of target opponent during that player's next turn\. After that turn, that player takes an extra turn)\.", (p, m) =>
+                p.ParseGapClause(m.Groups["control"].Value)),
             // Exiled as a cost.
             new Rule(@"Put (?<n>[a-z]+) time counters on the exiled card\. If it doesn't have suspend, it gains suspend\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value) is var number && number < 1 ? null : new SuspendInExile(CardSet.ExiledWithSource, _ => number)),

@@ -63,6 +63,7 @@ namespace Commander.Core.Effects
         {
             foreach (var snapshot in Snapshots.Values) if (!now.Snapshots.ContainsKey(snapshot.CardId)) now.Snapshots[snapshot.CardId] = snapshot;
             if (!HasOwnTargets) now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
+            if (!HasOwnTargets) now.TargetsThen = _then.TargetsThen ?? _then.Targets;
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
             now.ChosenNumber = ChosenNumber;

@@ -603,6 +603,7 @@ namespace Commander.Core.Engine
                     ExilesAfterwards = rule.ExilesAfterwards,
                     Extra = rule.Extra,
                     OnceFrom = rule.IsOncePerTurn ? active.Source : null,
+                    As = rule.IsOneOfEachType ? rule.Cards.Text : null,
                     OnceKey = rule.SharedLimit ?? rule
                 };
             }

@@ -127,6 +127,13 @@ namespace Commander.Tests
                 Card("Tecutlan, the Searing Rift", "", "Legendary Land — Cave",
                     "(Transforms from Brass's Tunnel-Grinder.)\n{T}: Add {R}.\nWhenever you cast a permanent spell using mana produced by Tecutlan, discover X, " +
                     "where X is that spell's mana value.")),
+            TestCards.TwoFaced("transform",
+                Card("Brigid, Clachan's Heart", "{2}{W}", "Legendary Creature — Kithkin Warrior",
+                    "Whenever this creature enters or transforms into Brigid, Clachan's Heart, create a 1/1 green and white Kithkin creature token.\nAt the beginning " +
+                    "of your first main phase, you may pay {G}. If you do, transform Brigid.", "3", "2"),
+                Card("Brigid, Doun's Mind", "", "Legendary Creature — Kithkin Soldier",
+                    "{T}: Add X {G} or X {W}, where X is the number of other creatures you control.\nAt the beginning of your first main phase, you may pay {W}. If " +
+                    "you do, transform Brigid.", "3", "2")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Bruce Banner", "{U}", "Legendary Creature — Human Scientist Hero",
                     "{X}{X}, {T}: Draw X cards. Activate only as a sorcery.\n{2}{R}{R}{G}{G}: Transform Bruce Banner. Activate only as a sorcery.", "1", "1"),
@@ -545,6 +552,13 @@ namespace Commander.Tests
                     "All lands you control become 1/1 creatures until end of turn. They're still lands."),
                 Card("Death", "{1}{B}", "Sorcery",
                     "Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value.")),
+            TestCards.TwoFaced("transform",
+                Card("Liliana, Heretical Healer", "{1}{B}{B}", "Legendary Creature — Human Cleric",
+                    "Lifelink\nWhenever another nontoken creature you control dies, exile Liliana, Heretical Healer, then return her to the battlefield transformed " +
+                    "under her owner's control. If you do, create a 2/2 black Zombie creature token.", "2", "3"),
+                Card("Liliana, Defiant Necromancer", "", "Legendary Planeswalker — Liliana",
+                    "+2: Each player discards a card.\n−X: Return target nonlegendary creature card with mana value X from your graveyard to the battlefield.\n−8: You " +
+                    "get an emblem with \"Whenever a creature dies, return it to the battlefield under your control at the beginning of the next end step.\"", loyalty: 3)),
             TestCards.TwoFaced("prepare",
                 Card("Lluwen, Exchange Student", "{2}{B}{G}", "Legendary Creature — Elf Druid",
                     "Lluwen enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\nExile a creature card from your " +
@@ -622,6 +636,14 @@ namespace Commander.Tests
                     "+1: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand.\n−2: " +
                     "Create Ashaya, the Awoken World, a legendary 4/4 green Elemental creature token.\n−7: Untap up to six target lands. They become 6/6 " +
                     "Elemental creatures. They're still lands.", loyalty: 3)),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Norman Osborn", "{1}{U}", "Legendary Creature — Human Scientist Villain",
+                    "Norman Osborn can't be blocked.\nWhenever Norman Osborn deals combat damage to a player, he connives. (Draw a card, then discard a card. If you " +
+                    "discarded a nonland card, put a +1/+1 counter on this creature.)\n{1}{U}{B}{R}: Transform Norman Osborn. Activate only as a sorcery.", "1", "1"),
+                Card("Green Goblin", "{1}{U}{B}{R}", "Legendary Creature — Goblin Human Villain",
+                    "Flying, menace\nSpells you cast from your graveyard cost {2} less to cast.\nGoblin Formula — Each nonland card in your graveyard has mayhem. The " +
+                    "mayhem cost is equal to its mana cost. (You may cast a card from your graveyard for its mayhem cost if you discarded it this turn. Timing rules " +
+                    "still apply.)", "3", "3")),
             TestCards.TwoFaced("transform",
                 Card("Ojer Kaslem, Deepest Growth", "{3}{G}{G}", "Legendary Creature — God",
                     "Trample\nWhenever Ojer Kaslem deals combat damage to a player, reveal that many cards from the top of your library. You may put a creature " +
@@ -781,6 +803,13 @@ namespace Commander.Tests
                 Card("Tergrid's Lantern", "{3}{B}", "Legendary Artifact",
                     "{T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.\n{3}{B}: Untap Tergrid's Lantern.")),
             TestCards.TwoFaced("transform",
+                Card("The Emperor of Palamecia", "{U}{R}", "Legendary Creature — Human Noble Wizard",
+                    "{T}: Add {U} or {R}. Spend this mana only to cast a noncreature spell.\nWhenever you cast a noncreature spell, if at least four mana was spent to " +
+                    "cast it, put a +1/+1 counter on The Emperor of Palamecia. Then if it has three or more +1/+1 counters on it, transform it.", "2", "2"),
+                Card("The Lord Master of Hell", "", "Legendary Creature — Demon Noble Wizard",
+                    "Starfall — Whenever The Lord Master of Hell attacks, it deals X damage to each opponent, where X is the number of noncreature, nonland cards in " +
+                    "your graveyard.", "3", "3")),
+            TestCards.TwoFaced("transform",
                 Card("The Enigma Jewel", "{U}", "Legendary Artifact",
                     "The Enigma Jewel enters tapped.\n{T}: Add {C}{C}. Spend this mana only to activate abilities.\nCraft with four or more nonlands with " +
                     "activated abilities {8}{U} ({8}{U}, Exile this artifact, Exile the four or more from among other permanents you control and/or cards in your " +
@@ -795,6 +824,14 @@ namespace Commander.Tests
                 Card("The Myriad Pools", "", "Legendary Artifact Land",
                     "(Transforms from The Everflowing Well.)\n{T}: Add {U}.\nWhenever you cast a permanent spell using mana produced by The Myriad Pools, up to " +
                     "one other target permanent you control becomes a copy of that spell until end of turn.")),
+            TestCards.TwoFaced("transform",
+                Card("The Legend of Kuruk", "{2}{U}{U}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI, II — Scry 2, then draw a card.\nIII — Exile this Saga, then return it to " +
+                    "the battlefield transformed under your control."),
+                Card("Avatar Kuruk", "", "Legendary Creature — Avatar",
+                    "Whenever you cast a spell, create a 1/1 colorless Spirit creature token with \"This token can't block or be blocked by non-Spirit " +
+                    "creatures.\"\nExhaust — Waterbend {20}: Take an extra turn after this one. (While paying a waterbend cost, you can tap your artifacts and " +
+                    "creatures to help. Each one pays for {1}. Activate each exhaust ability only once.)", "4", "3")),
             TestCards.TwoFaced("transform",
                 Card("The Legend of Kyoshi", "{4}{G}{G}", "Enchantment — Saga",
                     "(As this Saga enters and after your draw step, add a lore counter.)\nI — Draw cards equal to the greatest power among creatures you " +

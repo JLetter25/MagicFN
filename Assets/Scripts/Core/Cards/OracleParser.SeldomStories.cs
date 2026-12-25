@@ -124,7 +124,7 @@ namespace Commander.Core.Cards
         private static readonly Regex TappedForIt = new Regex("^(?:the number of )?(?<what>[A-Za-z]+) tapped this way$", Options);
         private static readonly Regex ThatCrewedIt = new Regex("^(?:the number of )?creatures? that crewed (?:it|~) this turn$", Options);
         private static readonly Regex ThatBlockIt = new Regex("^(?:the number of )?creatures? blocking (?:it|that creature)$", Options);
-        private static readonly Regex OfTheExiled = new Regex("^the (?<which>exiled|discarded|milled|revealed) card's (?<stat>power|toughness|mana value)$", Options);
+        private static readonly Regex OfExiledBySource = new Regex("^the (?<which>exiled|discarded|milled|revealed) card's (?<stat>power|toughness|mana value)$", Options);
         private static readonly Regex PlayersWithMore = new Regex("^the number of (?<who>players|opponents) who control at least (?<n>[a-z]+) more (?<what>[a-z]+) than you$", Options);
         private static readonly Regex OwnedInBoth = new Regex("^the (?:total )?number of cards you own in exile and in your graveyard that (?<what>.+)$", Options);
         private static readonly Regex CountersAmongTheirs = new Regex("^the number of (?<type>[+-]1/[+-]1 |[a-z]+ )?counters among (?<what>[a-z]+) (?<who>target player|target opponent|that player|your opponents) controls?$", Options);
@@ -156,7 +156,7 @@ namespace Commander.Core.Cards
             if (TappedForIt.IsMatch(text)) return _scope.HasTappedSome ? Amount.ThatMany : null;
             if (ThatCrewedIt.IsMatch(text)) return new Amount(text, c => FindCrewOf(c).Select(o => o.CardId).Distinct().Count());
             if (ThatBlockIt.IsMatch(text)) return (_scope.That ?? _scope.It) is CardSet blocked ? CountBlockers(text, blocked) : null;
-            match = OfTheExiled.Match(text);
+            match = OfExiledBySource.Match(text);
             if (match.Success)
             {
                 var stat = match.Groups["stat"].Value.ToLowerInvariant();

@@ -174,10 +174,10 @@ namespace Commander.Core.Engine
             }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
-            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? _resolving });
+            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? _resolving ?? (State.Step == TurnStep.Untap ? (object)State.TurnNumber : null) });
         }
 
-        /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying.</summary>
+        /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying. The untap step is one moment too.</summary>
         private object _tapping;
 
         private void ChangeLife(PlayerState player, int change)
@@ -192,7 +192,24 @@ namespace Commander.Core.Engine
             player.Life += change;
             State.Touch();
             Raise(new LifeChanged(player.PlayerId, change, player.Life), $"{player.Name} is at {player.Life} life.");
-            Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change) });
+            if (change < 0 && _lostTogether != null)
+            {
+                _lostTogether.TryGetValue(player.PlayerId, out var already);
+                _lostTogether[player.PlayerId] = already - change;
+                return;
+            }
+            Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change), Moment = change < 0 ? _resolving : null });
+        }
+
+        /// <summary>What each player loses by damage that is dealt at the same time. For "whenever a player loses life" that is one loss.</summary>
+        private Dictionary<int, int> _lostTogether;
+
+        /// <summary>Losing life as a cost, for "whenever you pay life".</summary>
+        private void PayLife(PlayerState player, int life)
+        {
+            if (life <= 0) return;
+            ChangeLife(player, -life);
+            Trigger(new TriggerEvent(TriggerType.PaysLife) { PlayerId = player.PlayerId, Amount = life });
         }
 
         private bool CannotGetCounters(CardInstance card, string type) => State.FindRules(RuleType.CannotGetCounters).Any(r =>
@@ -221,6 +238,7 @@ namespace Commander.Core.Engine
                 for (var chapter = before + 1; chapter <= after; chapter++)
                 {
                     Trigger(new TriggerEvent(TriggerType.ChapterReached) { Card = card, Chapter = chapter });
+                    if (chapter == card.Face.Behavior.LastChapter) Trigger(new TriggerEvent(TriggerType.FinalChapterTriggers) { Card = card, PlayerId = card.ControllerId });
                 }
             }
             if (type == CounterType.Defense && after == 0) Trigger(new TriggerEvent(TriggerType.Defeated) { Card = card });
@@ -392,6 +410,7 @@ namespace Commander.Core.Engine
 
             // Looked up first, because the damage itself may change them.
             var dealtToPlayers = new Dictionary<int, int>();
+            var lost = _lostTogether = new Dictionary<int, int>();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
             foreach (var (card, keywords, dealtBySource) in sources)
@@ -430,6 +449,8 @@ namespace Commander.Core.Engine
                     Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId });
                 }
             }
+            _lostTogether = null;
+            foreach (var pair in lost) Trigger(new TriggerEvent(TriggerType.LoseLife) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment });
             foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
             FinishPrevention(prevented);
         }
@@ -693,8 +714,11 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
             CreateTokenCopies(State.GetPlayer(playerId), originals, count, isTapped, changes, created);
 
-        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves) =>
+        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves)
+        {
+            if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.
             State.LinkedExiles.AddRange(FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves)));
+        }
 
         void IGameEffects.ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds)
         {

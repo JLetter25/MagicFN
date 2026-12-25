@@ -100,9 +100,11 @@ namespace Commander.Core.State
             {
                 foreach (var (source, given) in state.GivenElsewhere.Where(g => g.Given.Zone == card.Zone && (g.Given.IsForEverybody || g.Source.ControllerId == card.OwnerId)))
                 {
-                    if (given.Cards.Matches(card, new EffectContext(state, source, source.ControllerId))) looks.AddAbilities(given.Abilities, source.Timestamp);
+                    if (!given.Cards.Matches(card, new EffectContext(state, source, source.ControllerId))) continue;
+                    if ((given.Of == null ? given.Abilities : given.Of(card)) is CardBehavior abilities) looks.AddAbilities(abilities, source.Timestamp);
                 }
             }
+            if (card.Given != null) looks.AddAbilities(card.Given, card.Timestamp);
             DefineStats(card, state);
         }
 
@@ -111,7 +113,11 @@ namespace Commander.Core.State
         private static void Recalculate(GameState state, Recorder record)
         {
             var permanents = state.Battlefield.ToList();
-            foreach (var card in permanents) card.SetEffective(new Characteristics(card.Face), state.Version);
+            foreach (var card in permanents)
+            {
+                card.SetEffective(new Characteristics(card.Face), state.Version);
+                if (card.Given != null) card.Effective.AddAbilities(card.Given, card.Timestamp);
+            }
 
             var effects = new List<Applied>();
             FindAbilities(state, permanents, effects);

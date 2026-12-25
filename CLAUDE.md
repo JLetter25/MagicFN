@@ -75,17 +75,17 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 
 | Wish | When |
 | --- | --- |
-| Camera views with hotkeys: full board, one player, free view | Done, not tried in Unity |
-| Play mat with marked card areas | Done, not tried in Unity |
+| Camera views with hotkeys: full board, one player, free view | Done |
+| Play mat with marked card areas | Done |
 | Play mat background image | Play Mat Picture on the Game Table object. Choosing one in the game: later |
 | Avatar (profile picture) | A place with a letter or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
 | Life counter large enough for 100 | Done as a plain number. |
 | Life counter themes: Swamp, a human skull with the counter in its eyes; Forest, a brown squirrel holding an acorn with the numbers on it; Island, an orange or pale crab with its pinchers up, snapping at the life; Mountain, a flaming torch with a brown oak handle; Plains, a rectangular green and black banner hanging from a bright silver handle | Later |
 | 1v1 life counter that turns towards whoever looks at it | Later, with online play |
-| Match settings: mulligan rules, turn timers, time-outs, banned cards, commander damage and poison (on or off, and how much) | Done in the settings, not tried in Unity |
+| Match settings: mulligan rules, turn timers, time-outs, banned cards, commander damage and poison (on or off, and how much) | Done in the settings |
 | Free-for-all or Two-Headed Giant | Free-for-all is the game now. Two-Headed Giant: later, a large change of the rules |
-| Own settings: volume, sound effects, music, and each kind of sound (creature, damage to creatures, damage to players, board wipe, instant, sorcery) | Done in the settings, not tried in Unity |
-| Display: resolution and frame rate limit | Done in the settings, not tried in Unity |
+| Own settings: volume, sound effects, music, and each kind of sound (creature, damage to creatures, damage to players, board wipe, instant, sorcery) | Done in the settings |
+| Display: resolution and frame rate limit | Done in the settings |
 | Chat settings | Later, with online play |
 
 ### Step 3B, checked on 2026-12-25
@@ -131,11 +131,12 @@ table seen at an angle and shared by all players, was replaced on request by one
 **`main` has everything that is finished.** Pull requests 1 to 6 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
-- The large batch of cards after version 0.2.0 is listed under Unreleased in `CHANGELOG.md`. It has not been tried in Unity.
-- Version 0.2.0 passes all tests with `dotnet test`. In Unity 6000.7.1f1, the tests were last run on an earlier
-  state, before creature types, the main menu, the bots and the rules check.
-- The first table and the main menu were tried in Unity with a real deck. The bots, the new flow and the new board came after
-  that, and there is no record that anybody has seen them in Unity.
+- What came after version 0.2.0 is listed under Unreleased in `CHANGELOG.md`: many cards, better bots, the settings and the
+  new look. Pull request 10 has the last three together.
+- On 2026-12-25 that pull request compiled in Unity 6000.7.1f1, and all its tests passed there. The menu, the board, its
+  three views and the settings were looked at in pictures from a scripted game. Nobody has tried the mouse, the keys, the
+  sound or the resolution by hand yet. Unity's analyzer gives 44 warnings about static fields (UAL0010 and UAL0013).
+- Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.
 

@@ -20,12 +20,15 @@ namespace Commander.Table3D
         private const float CreditLines = 0.075f;
 
         /// <summary>Where the box with power and toughness is on most cards, in parts of the card's height and width.</summary>
-        private const float StatsBottom = 0.055f;
-        private const float StatsHeight = 0.068f;
-        private const float StatsWidth = 0.19f;
+        private const float StatsBottom = 0.042f;
+        private const float StatsHeight = 0.082f;
+        private const float StatsWidth = 0.2f;
 
         /// <summary>Opponents' cards are too small for these. Pointing at the card still shows them.</summary>
         private static readonly string[] MinorNotes = { "summoning sick", "token" };
+
+        /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place.</summary>
+        private const string AttackNote = "attacks ";
 
         /// <summary>How long a change of a life total is shown, in seconds.</summary>
         private const float LifeChangeTime = 2.5f;
@@ -272,7 +275,10 @@ namespace Commander.Table3D
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
             label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
             var isSmall = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
-            ShowTag(label.Notes, pick ?? string.Join(", ", isSmall ? card.Notes.Except(MinorNotes) : card.Notes));
+            var notes = pick ?? string.Join(", ", isSmall ? card.Notes.Except(MinorNotes) : card.Notes);
+            var isAttacking = notes.StartsWith(AttackNote, StringComparison.Ordinal);
+            ShowTag(label.Notes, isSmall && isAttacking ? "\u00BB " + notes.Substring(AttackNote.Length) : notes);
+            label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
             ShowTag(label.Count, card.Count > 1 ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");

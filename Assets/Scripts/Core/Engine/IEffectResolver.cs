@@ -46,6 +46,21 @@ namespace Commander.Core.Engine
         void AddCounters(int cardId, string counterType, int amount);
         void AddPoison(int playerId, int amount);
 
+        /// <summary>Energy, experience and the like.</summary>
+        void AddPlayerCounters(int playerId, string type, int amount);
+        void BecomeMonarch(int playerId);
+
+        /// <summary>One more ability for the Ring, before the player chooses who carries it.</summary>
+        void ImproveRing(int playerId);
+        void ChooseRingBearer(int playerId, int? cardId);
+        void IncreaseSpeed(int playerId);
+
+        /// <summary>Mana that lasts until the end of combat.</summary>
+        void AddCombatMana(int playerId, ManaType type, int count);
+
+        /// <summary>How many cards a player really mills when they would mill this many.</summary>
+        int FindMillCount(int playerId, int count);
+
         /// <summary>
         /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is
         /// until its owner has decided whether it goes to the command zone instead.
@@ -83,6 +98,10 @@ namespace Commander.Core.Engine
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
         void SetTapped(int cardId, bool isTapped);
         void Attach(int cardId, int toCardId);
+        void Unattach(int cardId);
+
+        /// <summary>Moves a spell somewhere else without countering it, so that it does not resolve.</summary>
+        void TakeFromStack(int cardId, ZoneType destination);
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
 

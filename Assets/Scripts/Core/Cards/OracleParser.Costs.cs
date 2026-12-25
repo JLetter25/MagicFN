@@ -26,6 +26,13 @@ namespace Commander.Core.Cards
 
         private bool AddCost(Cost cost, string part)
         {
+            var energy = Regex.Match(part, $@"^(?:pay )?(?:(?<e>{Energy})|(?<n>{Number}) \{{E\}})$", Options);
+            if (energy.Success)
+            {
+                cost.IsEnergyX = energy.Groups["n"].Value == "X";
+                cost.Energy = energy.Groups["e"].Success ? energy.Groups["e"].Length / 3 : Math.Max(0, ParseWord(energy.Groups["n"].Value.ToLowerInvariant()));
+                return cost.IsEnergyX || cost.Energy > 0;
+            }
             if (Regex.IsMatch(part, $"^(?:pay )?{Mana}$", Options) && !part.Contains("{T}"))
             {
                 var mana = Regex.Replace(part, "^pay ", "", Options);

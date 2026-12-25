@@ -124,6 +124,9 @@ cards that need something of their own.
 | Changeling, and "choose a creature type" | Done |
 | Vehicles and crew, hideaway, Classes | Done |
 | Regeneration, phasing out, goad, emblems, extra phases, attack costs | Done |
+| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table does not show them in a place of their own yet. |
+| Suspend, foretell, plot, miracle, impending, ninjutsu, encore, gift, spree, tiered, escalate | Done. Gift only on instants and sorceries. |
+| Station, explore, divided damage, Roles, reconfigure, earthbend, airbend, firebending | Done |
 | Choosing a color as a card enters | Done. Choosing a card name is missing. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -132,13 +135,13 @@ cards that need something of their own.
 
 | Most played Commander cards | Full before | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 629 | 971 | 47 | 32 |
-| First 2,000 | 987 | 1,530 | 289 | 181 |
-| First 3,500 | 1,427 | 2,233 | 800 | 467 |
+| First 1,050 | 629 | 984 | 39 | 27 |
+| First 2,000 | 987 | 1,678 | 208 | 114 |
+| First 3,500 | 1,427 | 2,531 | 636 | 333 |
 
-The new Full cards were also played in random games, which found no errors, but not every one of them was cast. The most
-played cards that are still missing need their own work: Urza's Saga, Animate Dead, Mox Diamond, multikicker, spree, gift,
-manifest, dredge, and choosing a card name.
+The new Full cards were also played in random games, which found no errors, but not every one of them was cast. What is
+left are mostly cards with a wording of their own. The mechanics that would still help several cards are manifest, morph,
+dredge, multikicker, exert, "choose A or B" as a card enters, and choosing a card name.
 
 ### How the card table (PR 3) fits step 4
 
@@ -182,7 +185,10 @@ A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LF
 - In Unity: Window > General > Test Runner, Edit Mode.
 - Without Unity, with the .NET 10 SDK: `dotnet test DotNet/Commander.Tests`
 
-The second one does not compile `Client`, `Relay` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
+- Coverage, missing lines, random games and bot games: `DotNet/Commander.Tools`, explained in `README.md`. After adding cards,
+  put their names in a file and run `play` with it. "Full" only means that the text was understood.
+
+The tests without Unity do not compile `Client`, `Relay` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
 cannot run tests from the command line on a folder that the editor has open.
 
 ## Where the code is
@@ -197,7 +203,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 406 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -224,8 +230,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Responding:** you cannot respond to your own spells, and there is no pause to act in your own draw step or end step, in a
   bot's upkeep or draw step, or while a bot attacks another bot.
-- **Table:** combat damage can only be divided in the usual way or all to one blocker,
-  the stack shows only its top ability, and tokens have no pictures.
+- **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
+  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring have no place of their own.
 - **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as

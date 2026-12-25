@@ -24,7 +24,7 @@ namespace Commander.Core.Cards
                 counter.Exiles = true;
                 return p.Then(m, counter);
             }),
-            new Rule(@"(?<first>(?:Destroy|Exile) [^.]+)\. For each [a-z ]+ (?:destroyed|exiled) this way, (?<then>its controller [^.]+)\.(?<rest>.*)", (p, m) =>
+            new Rule(@"(?<first>(?:Destroy|Exile) [^.]+)\. For each [a-z ]+ (?:destroyed|exiled|put into a graveyard) this way, (?<then>its controller [^.]+)\.(?<rest>.*)", (p, m) =>
             {
                 var first = p.ParseSentence(m.Groups["first"].Value);
                 if (!p.RemembersSelection(first)) return null;
@@ -150,7 +150,7 @@ namespace Commander.Core.Cards
                 var match = Regex.Match(m.Value, "^(?<cards>Target .+? card in your graveyard) gains", Options);
                 return p.On(match, c => new AllowPlaying(c, Duration.EndOfTurn) { OnlySpells = true, ExilesAfterwards = true });
             }),
-            new Rule(@"(?<first>.+?\badd\b[^.]*)\. Until end of turn, you don't lose this mana as steps and phases end\.", (p, m) =>
+            new Rule(@"(?<first>(?:.+?\b)?add\b[^.]*)\. Until end of turn, you don't lose this mana as steps and phases end\.", (p, m) =>
             {
                 if (!(p.ParseSentence(m.Groups["first"].Value) is AddMana mana)) return null;
                 mana.IsKept = true;
@@ -226,6 +226,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseRareCondition(string text)
         {
+            if (ParseMoreCondition(text) is Condition more) return more;
             if (Regex.IsMatch(text, "^you cast ~ during your main phase$", Options))
             {
                 // Nothing moves on while it is on the stack, so it is still the same phase.
@@ -546,6 +547,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseRareEvent(string text)
         {
+            if (ParseMoreEvent(text) is List<TriggerCondition> more) return more;
             // "Another creature dies, or a creature card is put into a graveyard from anywhere other than the battlefield, or ..."
             var parts = Regex.Split(text, ", or ", Options);
             if (parts.Length > 1)

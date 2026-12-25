@@ -117,3 +117,4 @@ InitTestScene*.unity*
 !/DotNet/**/*.csproj
 /DotNet/**/bin/
 /DotNet/**/obj/
+/DotNet/Commander.Tools/data/

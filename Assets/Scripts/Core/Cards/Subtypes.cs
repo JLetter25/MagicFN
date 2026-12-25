@@ -39,6 +39,9 @@ namespace Commander.Core.Cards
             "Equipment Food Fortification Gold Incubator Junk Lander Map Powerstone Spacecraft Stone Treasure Vehicle Aura Background Cartouche Case Class Curse Role Room " +
             "Rune Saga Shard Shrine Adventure Arcane Lesson Omen Trap").Split(' ');
 
+        public static readonly IReadOnlyList<string> LandTypes = (
+            "Cave Desert Forest Gate Island Lair Locus Mine Mountain Plains Planet Power-Plant Sphere Swamp Tower Town Urza's").Split(' ');
+
         private static readonly HashSet<string> Creatures = new HashSet<string>(CreatureTypes);
         private static readonly HashSet<string> All = new HashSet<string>(CreatureTypes.Concat(Others));
 

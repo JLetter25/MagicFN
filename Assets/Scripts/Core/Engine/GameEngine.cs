@@ -203,6 +203,7 @@ namespace Commander.Core.Engine
                 else if (!State.HasTakenTurnBasedActions) TakeTurnBasedActions();
                 else if (State.Step == TurnStep.Untap) AdvanceStep();
                 else if (!RunStateBasedActions()) continue;
+                else if (State.IsTurnEnding) GoToCleanup();
                 else if (State.PendingTriggers.Count > 0) PutNextTriggerOnStack();
                 else if (State.Step == TurnStep.Cleanup && !State.CleanupNeedsPriority) AdvanceStep();
                 else if (State.LivingPlayers.All(p => p.HasPassedPriority)) FinishPriorityRound();

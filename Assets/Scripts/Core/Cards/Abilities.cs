@@ -360,6 +360,9 @@ namespace Commander.Core.Cards
         /// <summary>For "has base power and toughness X/Y".</summary>
         public Amount SetPower { get; internal set; }
         public Amount SetToughness { get; internal set; }
+
+        /// <summary>For "switch its power and toughness". That comes after everything else that changes them (613.4d).</summary>
+        public bool SwitchesStats { get; internal set; }
         public IReadOnlyList<string> Keywords { get; internal set; } = Array.Empty<string>();
         public bool RemovesAbilities { get; internal set; }
         public IReadOnlyList<string> AddTypes { get; internal set; } = Array.Empty<string>();

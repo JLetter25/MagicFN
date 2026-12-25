@@ -105,6 +105,12 @@ namespace Commander.Core.Engine
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
 
+        /// <summary>For "skip your next turn", or a step or phase when it is not null.</summary>
+        void SkipNext(int playerId, TurnStep? step, int count);
+
+        /// <summary>Exiles everything on the stack and goes on with the cleanup step.</summary>
+        void EndTurn();
+
         /// <summary>Changes the rules of the game for a while, as in "Your opponents can't cast spells this turn."</summary>
         void AddRule(CardInstance source, int controllerId, StaticAbility ability, Duration duration);
 

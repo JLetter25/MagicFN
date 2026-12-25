@@ -438,7 +438,7 @@ namespace Commander.Core.Engine
             return count == 0 || GetCostOptions(cost, kind).Take(count).Count() == count;
         }
 
-        internal int MinimumX => Ability?.MinimumX ?? 0;
+        internal int MinimumX => Ability?.MinimumX ?? Option?.MinimumX ?? 0;
 
         /// <summary>The values of X that can be paid and that leave legal targets.</summary>
         public IEnumerable<int> GetPossibleX()
@@ -462,7 +462,8 @@ namespace Commander.Core.Engine
         public int GetMaximumX()
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
-            return Option?.MaximumX is int most ? Math.Min(most, FindMaximumX()) : FindMaximumX();
+            var found = Option?.MaximumX is int most ? Math.Min(most, FindMaximumX()) : FindMaximumX();
+            return Ability == null && Card.GetFace(FaceIndex).Behavior.GreatestX is Func<GameState, int> limit ? Math.Min(found, limit(State)) : found;
         }
 
         private int FindMaximumX()

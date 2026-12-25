@@ -139,6 +139,9 @@ namespace Commander.Core.Engine
         /// <summary>Puts phases after the current one.</summary>
         void AddExtraPhases(params TurnStep[] phases);
 
+        /// <summary>For "there is an additional end step after this step".</summary>
+        void AddEndStep();
+
         /// <summary>Upkeep steps after the current step, or else after the current phase.</summary>
         void AddUpkeepSteps(int count, bool isAfterThisStep);
 

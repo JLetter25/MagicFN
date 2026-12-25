@@ -341,7 +341,14 @@ namespace Commander.Core.Cards
                     continue;
                 }
                 var keywords = ParseKeywords(match.Groups["keywords"].Value);
-                if (keywords == null) return null;
+                if (keywords == null)
+                {
+                    // Myriad and the like are abilities and no keywords of the engine.
+                    var abilities = Grantable.IsMatch(match.Groups["keywords"].Value) ? ParseQuoted(Capitalize(match.Groups["keywords"].Value)) : null;
+                    if (abilities == null) return null;
+                    changes.Abilities.Include(abilities);
+                    continue;
+                }
                 changes.Abilities.Keywords.AddRange(keywords);
             }
             return changes;

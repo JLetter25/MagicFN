@@ -27,7 +27,7 @@ namespace Commander.Core.Engine
             {
                 if (option.Help == Keyword.Delve) MoveCard(card, ZoneType.Exile, text: $"{player.Name} exiles {card.Name}.");
                 else SetTapped(card, true);
-                if (option.Help == Keyword.Convoke) _convoked++;
+                if (option.Help == Keyword.Convoke) _convoked.Add((card, card.ZoneChangeCount));
                 foreach (var unit in ManaPlanner.GetMana(State, player, card, option)) player.ManaPool.Add(unit);
                 yield break;
             }
@@ -155,7 +155,7 @@ namespace Commander.Core.Engine
             item.ManaSpent = item.Payment.Select(u => u.Type).ToList();
             // Known at once, for "When you cast ~, ... where X is the amount of mana spent to cast it" and for what it is worth as it enters.
             card.ManaSpent = item.ManaSpent;
-            card.ConvokedBy = item.ConvokedBy = _convoked;
+            card.Convokers = item.Convokers = _convoked.ToList();
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
             item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
             item.CastFrom = castFrom;
@@ -471,13 +471,13 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Payment
 
-        /// <summary>How many creatures were tapped for the convoke of the spell that is being paid for.</summary>
-        private int _convoked;
+        /// <summary>The creatures that were tapped for the convoke of the spell that is being paid for.</summary>
+        private readonly List<(CardInstance Card, int ZoneChangeCount)> _convoked = new List<(CardInstance, int)>();
 
         /// <summary>Uses mana abilities for what the pool is missing, if the player wanted that.</summary>
         private IEnumerable<ChoiceRequest> TapForCost(PlayerState player, Announcement announcement)
         {
-            _convoked = 0;
+            _convoked.Clear();
             return (announcement.FindTaps() ?? Array.Empty<(CardInstance, ManaOption)>()).OrderBy(t => t.Option.Help == null ? 0 : 1)
                 // Mana that other cards add can make the last ones unnecessary.
                 .SelectMany(tap => announcement.FindPayment() != null ? Enumerable.Empty<ChoiceRequest>() : UseManaAbility(player, tap.Card, tap.Option));

@@ -504,7 +504,7 @@ namespace Commander.Core.Engine
             card.WasCast = spell != null && !card.IsToken;
             card.CastFrom = spell?.CastFrom;
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
-            card.ConvokedBy = spell != null && !card.IsToken ? spell.ConvokedBy : 0;
+            card.Convokers = spell != null && !card.IsToken ? spell.Convokers : Array.Empty<(CardInstance, int)>();
             card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
             card.SpellX = spell?.X ?? 0;
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.

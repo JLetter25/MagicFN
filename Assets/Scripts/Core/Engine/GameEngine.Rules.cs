@@ -47,6 +47,8 @@ namespace Commander.Core.Engine
             else State.ExtraPhases.InsertRange(0, Enumerable.Repeat(TurnStep.Upkeep, Math.Max(0, count)));
         }
 
+        void IGameEffects.AddEndStep() => State.MoreEndSteps++;
+
         void IGameEffects.AddExtraPhases(params TurnStep[] phases) => State.ExtraPhases.InsertRange(0, phases);
 
         void IGameEffects.SkipNextUntap(int cardId)

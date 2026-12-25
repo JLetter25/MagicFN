@@ -112,7 +112,7 @@ namespace Commander.Core.Engine
             State.LastActivePlayerId = before;
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;
-            (State.MoreUpkeeps, State.IsLoneUpkeep) = (0, false);
+            (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(d => d.IsUntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
@@ -208,6 +208,10 @@ namespace Commander.Core.Engine
                 case TurnStep.Upkeep when State.MoreUpkeeps > 0:
                     State.MoreUpkeeps--;
                     EnterStep(TurnStep.Upkeep);
+                    break;
+                case TurnStep.EndStep when State.MoreEndSteps > 0:
+                    State.MoreEndSteps--;
+                    EnterStep(TurnStep.EndStep);
                     break;
                 case TurnStep.Upkeep when State.IsLoneUpkeep:
                     EnterNextPhase(TurnStep.PrecombatMain);

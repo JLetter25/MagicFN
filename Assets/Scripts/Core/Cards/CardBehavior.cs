@@ -158,6 +158,9 @@ namespace Commander.Core.Cards
         /// <summary>For "as though it had flash if X is 3 or less".</summary>
         internal int? MaximumX { get; set; }
 
+        /// <summary>For "X can't be 0".</summary>
+        internal int MinimumX { get; set; }
+
         /// <summary>Taken off the generic mana.</summary>
         internal Amount CostsLess { get; set; }
 
@@ -266,6 +269,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "If X is 5 or more, this spell can't be countered and the damage can't be prevented."</summary>
         internal int? IsSureFromX { get; set; }
+
+        /// <summary>For "X can't be greater than ...". Null for no limit.</summary>
+        internal Func<State.GameState, int> GreatestX { get; set; }
 
         /// <summary>For a power or toughness of "*". These work in every zone.</summary>
         public Amount Power { get; internal set; }

@@ -333,6 +333,9 @@ namespace Commander.Core.Cards
         internal System.Func<State.GameState, CardInstance, GameTarget, int, bool> Forbids { get; set; }
 
         // For Damage.
+
+        /// <summary>For "if it would deal less than X damage, it deals X damage instead".</summary>
+        internal Amount RaisesTo { get; set; }
         public int Times { get; internal set; } = 1;
         public bool Prevents { get; internal set; }
 
@@ -381,6 +384,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For Damage: only this player.</summary>
         internal int? HarmedPlayerId { get; set; }
+
+        /// <summary>For Damage: only this player and the permanents they control.</summary>
+        internal int? HarmedSideOf { get; set; }
 
         /// <summary>For Damage: only what would be dealt to this player or permanent, as long as it stays there.</summary>
         internal void ProtectOnly(State.GameState state, GameTarget target)

@@ -423,6 +423,9 @@ namespace Commander.Core.Engine
                     return options.FirstOrDefault(o => BetterWay.IsMatch(o.Label)) ?? options.FirstOrDefault(o => !o.Label.Contains(Keyword.Evoke));
 
                 case ChoiceType.X:
+                    // Everybody takes damage who has the highest number, so a small one is enough for new cards.
+                    if (choice.Prompt.Contains("secretly")) return options.OrderBy(o => o.Value).ElementAt(Math.Min(options.Count - 1, player.Life > 2 * LowLife ? 2 : 1));
+
                     // Life is the one thing it must not spend all of.
                     var isLife = choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
                     return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);

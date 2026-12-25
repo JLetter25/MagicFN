@@ -207,7 +207,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(LastPassages).Concat(LastWordPassages))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }

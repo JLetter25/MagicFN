@@ -45,6 +45,7 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             spell.Context.IsAnnouncing = true;
+            spell.Context.AnnouncedTimes = () => spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             var mana = permission?.InsteadOfMana ?? option?.InsteadOfMana ?? face.ManaCost;
             if (option?.IsWithoutMana == true || permission?.IsFree == true) mana = ManaCost.Parse("{0}");
             if (permission?.PaysLifeInstead == true && face.ManaCost != null)
@@ -569,6 +570,7 @@ namespace Commander.Core.Engine
                 AddTargetReduction(c => change.IfTarget.Matches(c, context) ? (change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0) : 0);
             }
             if (Face.Behavior.CostsLessForTarget != null) AddTargetReduction(c => Face.Behavior.CostsLessForTarget(c, Context));
+            if (Face.Behavior.CostsLessForStackTarget != null) AddTargetReduction((StackItem i) => Face.Behavior.CostsLessForStackTarget(i, Context));
             var always = changes.Where(s => s.Ability.CostChange.IfTarget == null).Select(s => (Change: s.Ability.CostChange, Times: s.Ability.CostChange.Times?.Evaluate(new EffectContext(State, s.Source, s.ControllerId)) ?? 1)).ToList();
 
             foreach (var (change, times) in always.Where(c => c.Change.More != null))

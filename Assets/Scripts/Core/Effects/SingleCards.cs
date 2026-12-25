@@ -53,7 +53,7 @@ namespace Commander.Core.Effects
             c.Game.ReportSearch(who.PlayerId);
         }
 
-        private static List<CardInstance> ExileUntil(EffectContext c, PlayerState player, Func<CardInstance, bool> isIt)
+        internal static List<CardInstance> ExileUntil(EffectContext c, PlayerState player, Func<CardInstance, bool> isIt)
         {
             var exiled = new List<CardInstance>();
             foreach (var card in player.Library.ToList())
@@ -65,7 +65,7 @@ namespace Commander.Core.Effects
             return exiled.Where(o => o.Zone == ZoneType.Exile).ToList();
         }
 
-        private static void PutOnBottomAtRandom(EffectContext c, IEnumerable<CardInstance> cards)
+        internal static void PutOnBottomAtRandom(EffectContext c, IEnumerable<CardInstance> cards)
         {
             var ids = Ids(cards);
             c.State.Random.Shuffle(ids);

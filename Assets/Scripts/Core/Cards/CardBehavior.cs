@@ -301,6 +301,12 @@ namespace Commander.Core.Cards
         /// <summary>For "This spell costs {2} less to cast if it targets a legendary creature."</summary>
         internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
 
+        /// <summary>For "costs {7} less to cast if it targets a spell or ability that targets ...".</summary>
+        internal Func<StackItem, EffectContext, int> CostsLessForStackTarget { get; set; }
+
+        /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
+        internal string NewNameOfHost { get; set; }
+
         /// <summary>For "This spell costs {U} less to cast if ...".</summary>
         internal (ManaCost Less, Condition If)? ColoredCostsLess { get; set; }
 
@@ -356,6 +362,8 @@ namespace Commander.Core.Cards
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,
                 CostsLessForTarget = CostsLessForTarget,
+                CostsLessForStackTarget = CostsLessForStackTarget,
+                NewNameOfHost = NewNameOfHost,
                 NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,

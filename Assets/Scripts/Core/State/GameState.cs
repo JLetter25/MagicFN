@@ -95,6 +95,19 @@ namespace Commander.Core.State
         public IEnumerable<PlayerState> LivingPlayers => Players.Where(p => !p.HasLost);
         public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
 
+        /// <summary>The name that an Aura gives to the creature it is attached to, or null. Asked very often, so it makes no lists.</summary>
+        internal string FindNewName(CardInstance card)
+        {
+            foreach (var player in Players)
+            {
+                foreach (var aura in player.Battlefield)
+                {
+                    if (aura.AttachedToId == card.InstanceId && aura.Face.Behavior.NewNameOfHost is string name) return name;
+                }
+            }
+            return null;
+        }
+
         // The rest is the engine's place in the rules between two decisions.
         internal DeterministicRandom Random { get; }
         internal int NextId { get; set; } = 1;

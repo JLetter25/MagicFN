@@ -306,10 +306,11 @@ namespace Commander.Core.Engine
             var wantOne = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlocked)).Select(c => c.InstanceId).ToList();
             var eager = state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature && c.HasKeyword(Keyword.MustBlock)).Select(c => c.InstanceId).ToList();
             // Nobody has to pay for a block that would otherwise be required.
-            if (wantAll.Count + wantOne.Count + eager.Count == 0 || state.FindRules(RuleType.BlockTax).Any()) return null;
+            var asked = state.Combat.RequiredBlocks;
+            if (wantAll.Count + wantOne.Count + eager.Count + asked.Count == 0 || state.FindRules(RuleType.BlockTax).Any()) return null;
 
             int Count(IReadOnlyCollection<BlockDeclaration> tried) => tried.Count(b => wantAll.Contains(b.AttackerId)) + tried.Select(b => b.BlockerId).Distinct().Count(eager.Contains) +
-                wantOne.Count(id => tried.Any(b => b.AttackerId == id));
+                wantOne.Count(id => tried.Any(b => b.AttackerId == id)) + tried.Count(asked.Contains);
             var possible = LegalActionGenerator.GetPossibleBlocks(state, playerId);
             var now = Count(blocks);
 

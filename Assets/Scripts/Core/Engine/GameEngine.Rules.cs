@@ -184,7 +184,7 @@ namespace Commander.Core.Engine
         void IGameEffects.ChangeTarget(StackItem item, GameTarget target)
         {
             var index = item.Targets.ToList().FindIndex(t => !t.IsNone);
-            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
             if (index < 0 || index >= item.TargetSpecs.Count || Targeting.GetError(item.TargetSpecs[index], target, context) != null) return;
             var (targets, changes) = (item.Targets.ToList(), item.TargetZoneChanges.ToList());
             targets[index] = target;
@@ -198,7 +198,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false)
         {
             var targets = item.Targets.ToList();
-            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
             for (var i = 0; i < targets.Count && i < item.TargetSpecs.Count; i++)
             {
                 if (targets[i].IsNone) continue;

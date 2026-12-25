@@ -317,7 +317,7 @@ namespace Commander.Core.State
             }
         }
 
-        public string Name => Face.Name;
+        public string Name => (Zone == ZoneType.Battlefield ? Game.FindNewName(this) : null) ?? Face.Name;
         public int Power => Effective.Power;
         public int Toughness => Effective.Toughness;
         public int Loyalty => GetCounters(CounterType.Loyalty);

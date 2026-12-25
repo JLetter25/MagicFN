@@ -97,6 +97,9 @@ namespace Commander.Core.State
         /// <summary>Attacked players who have not declared blockers yet, in turn order.</summary>
         internal List<int> DefendersToDeclare { get; }
 
+        /// <summary>For "target creature blocks it this combat if able": who has to block whom, if that is possible.</summary>
+        internal List<BlockDeclaration> RequiredBlocks { get; } = new List<BlockDeclaration>();
+
         /// <summary>For "you choose which creatures block this combat and how those creatures block": who does it for all players.</summary>
         internal int? BlocksChosenBy { get; set; }
 

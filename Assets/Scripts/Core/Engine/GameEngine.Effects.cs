@@ -246,6 +246,7 @@ namespace Commander.Core.Engine
         private int ApplyTo(int damage, ActiveStatic active)
         {
             var rule = active.Ability.Rule;
+            if (rule.RaisesTo != null) return Math.Max(damage, rule.RaisesTo.Evaluate(new EffectContext(State, active.Source, active.ControllerId)));
             if (!rule.Prevents) return damage * rule.Times + rule.Number + (rule.Amount?.Evaluate(new EffectContext(State, active.Source, active.ControllerId)) ?? 0);
             if (rule.PreventsHalf is Rounding rounding) return rounding == Rounding.Up ? damage / 2 : damage - damage / 2;
             var most = rule.PreventsOnly ?? rule.Shield?.Left ?? int.MaxValue;
@@ -258,7 +259,7 @@ namespace Commander.Core.Engine
         /// </summary>
         private IEnumerable<ActiveStatic> FindBestOrder(List<ActiveStatic> rules, int amount)
         {
-            int Rank(RuleChange r) => !r.Prevents ? r.Times > 1 ? 4 : 5 : r.Shield != null ? 3 : r.PreventsHalf != null || r.PreventsOnly != null || r.LeavesDamage > 0 ? 2 : 1;
+            int Rank(RuleChange r) => r.RaisesTo != null ? 6 : !r.Prevents ? r.Times > 1 ? 4 : 5 : r.Shield != null ? 3 : r.PreventsHalf != null || r.PreventsOnly != null || r.LeavesDamage > 0 ? 2 : 1;
             var usual = rules.OrderBy(r => Rank(r.Ability.Rule)).ToList();
             // With more than a few, all the orders would take too long.
             if (usual.Count < 2 || usual.Count > 6 || !usual.Any(r => r.Ability.Rule.Prevents) || Rank(usual[0].Ability.Rule) == 1) return usual;
@@ -344,6 +345,7 @@ namespace Commander.Core.Engine
                 if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
                 if (rule.Shield?.IsUsed == true || rule.Shield?.Left <= 0) return false;
                 if (rule.HarmedPlayerId != null && rule.HarmedPlayerId != target.PlayerId) return false;
+                if (rule.HarmedSideOf != null && rule.HarmedSideOf != harmed.PlayerId) return false;
                 if (rule.HarmedCards != null && (harmedCard == null ? !rule.IncludesPlayer : !r.Fits(rule.HarmedCards, harmedCard))) return false;
                 return r.Fits(rule.Cards, source);
             }).ToList();

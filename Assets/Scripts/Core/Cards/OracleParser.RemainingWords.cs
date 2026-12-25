@@ -30,12 +30,9 @@ namespace Commander.Core.Cards
             (@"\bfrom your graveyard, then draw a card\.$", "from your graveyard. Draw a card."),
             (@"\bShuffle this card into your library from your graveyard\.", "Shuffle this card into your library."),
             (@"\ba token that's a copy of a card exiled with ~", "a token that's a copy of the exiled card"),
-            (@"\bUntil end of turn, for each nonland card type, you may cast a spell of that type\b", "Until end of turn, you may cast a spell of each nonland card type"),
             (@"\ban? (creature|land) card and/or an? (creature|land) card from among them onto the battlefield\. Put the rest on the bottom in a random order\.",
                 "a $1 card and/or a $2 card from among them onto the battlefield. Put the rest on the bottom of your library in a random order."),
-            (@"^(Whenever .+?), until end of turn, (that creature can't be blocked) by creatures your opponents control\.$", "$1, $2 this turn."),
-            (@"\breturn (?:that|the) card to the battlefield under its owner's control\. Return this card to the battlefield attached to that creature at the beginning of the next end step\.",
-                "return that card to the battlefield under its owner's control, and this card attached to it later.")
+            (@"^(Whenever .+?), until end of turn, (that creature can't be blocked) by creatures your opponents control\.$", "$1, $2 this turn.")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines

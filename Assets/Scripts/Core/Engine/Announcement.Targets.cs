@@ -12,11 +12,17 @@ namespace Commander.Core.Engine
     internal sealed partial class Announcement
     {
         /// <summary>How much generic mana each of these takes off when a card is targeted. Less than 0 means that it costs more.</summary>
-        private readonly List<Func<CardInstance, int>> _targetReductions = new List<Func<CardInstance, int>>();
-        private CardInstance _candidate;
+        private readonly List<Func<GameTarget, int>> _targetReductions = new List<Func<GameTarget, int>>();
+        private GameTarget? _candidate;
         private bool _isWorkingOutTargets;
 
-        private void AddTargetReduction(Func<CardInstance, int> reduction)
+        private void AddTargetReduction(Func<CardInstance, int> reduction) => AddTargetReduction((GameTarget t) => t.CardId is int id ? reduction(State.GetCard(id)) : 0);
+
+        /// <summary>For spells and abilities on the stack as targets.</summary>
+        private void AddTargetReduction(Func<StackItem, int> reduction) => AddTargetReduction((GameTarget t) =>
+            State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Ability ? i.Id == t.AbilityId : i.SourceCardId == t.CardId) is StackItem item ? reduction(item) : 0);
+
+        private void AddTargetReduction(Func<GameTarget, int> reduction)
         {
             _targetReductions.Add(reduction);
             Context.CanPayWithTarget = CanPayWithTarget;
@@ -28,11 +34,11 @@ namespace Commander.Core.Engine
             {
                 if (_targetReductions.Count == 0 || _isWorkingOutTargets) return 0;
                 var specs = TargetSpecs;
-                var chosen = Targets.Where(t => t.CardId != null).Select(t => State.GetCard(t.CardId.Value)).ToList();
+                var chosen = Targets.Where(t => t.CardId != null || t.AbilityId != null).ToList();
                 var count = Targets.Count;
                 if (_candidate != null)
                 {
-                    chosen.Add(_candidate);
+                    chosen.Add(_candidate.Value);
                     count++;
                 }
                 var isOpen = count < specs.Count || (Ability != null && Modes.Count == 0);
@@ -45,18 +51,18 @@ namespace Commander.Core.Engine
             }
         }
 
-        private List<CardInstance> FindTargetCards(IEnumerable<TargetSpec> specs)
+        private List<GameTarget> FindTargetCards(IEnumerable<TargetSpec> specs)
         {
             _isWorkingOutTargets = true;
-            var cards = specs.SelectMany(s => Targeting.GetLegalTargets(s, Context)).Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct().Select(id => State.GetCard(id)).ToList();
+            var cards = specs.SelectMany(s => Targeting.GetLegalTargets(s, Context)).Where(t => t.CardId != null || t.AbilityId != null).Distinct().ToList();
             _isWorkingOutTargets = false;
             return cards;
         }
 
-        private bool CanPayWithTarget(CardInstance card)
+        private bool CanPayWithTarget(GameTarget target)
         {
             if (_isWorkingOutTargets || _candidate != null) return true;
-            _candidate = card;
+            _candidate = target;
             var isPossible = GetPhyrexianChoices(X).Any();
             _candidate = null;
             return isPossible;

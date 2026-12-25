@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Models;
 
 namespace Commander.Core.State
 {
@@ -25,6 +27,9 @@ namespace Commander.Core.State
         public const string Defender = "Defender";
         public const string Hexproof = "Hexproof";
         public const string HexproofFrom = "Hexproof from ";
+
+        /// <summary>Follows <see cref="HexproofFrom"/>.</summary>
+        internal const string Abilities = "activated and triggered abilities";
         public const string Shroud = "Shroud";
         public const string Indestructible = "Indestructible";
         public const string Flash = "Flash";
@@ -161,6 +166,12 @@ namespace Commander.Core.State
                 case "multicolored": return (c, _) => c.Effective.Colors.Count > 1;
                 case "everything": return (_, __) => true;
                 case "each of your opponents": return (c, controllerId) => c.ControllerId != controllerId;
+                // Something that is cast now or was cast this turn, whatever it is.
+                case "spells": return (c, _) => c.Zone == ZoneType.Stack;
+                case "permanents that were cast this turn": return (c, _) => c.Zone == ZoneType.Battlefield && c.CastFrom != null &&
+                    c.Game.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == c && e.Snapshot.ZoneChangeCount == c.ZoneChangeCount);
+                // Asked where targets are chosen, because the source alone does not say it.
+                case Keyword.Abilities: return (_, __) => false;
                 case "artifacts": return (c, _) => c.Effective.HasType("Artifact");
                 case "creatures": return (c, _) => c.Effective.HasType("Creature");
                 case "enchantments": return (c, _) => c.Effective.HasType("Enchantment");

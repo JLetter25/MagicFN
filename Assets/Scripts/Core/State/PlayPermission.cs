@@ -53,6 +53,12 @@ namespace Commander.Core.State
         public CardInstance OnceFrom { get; set; }
         public object OnceKey { get; set; }
 
+        /// <summary>For another cost for what something else allows: that other permission, whose own limit counts as well.</summary>
+        internal PlayPermission AlsoUses { get; set; }
+
+        /// <summary>For "If you cast a spell this way, it gains ...": what the permanent gets, or null.</summary>
+        internal ManaGift Gift { get; set; }
+
         /// <summary>For "a permanent spell of each permanent type": "creature", or null when the type does not matter.</summary>
         internal string As { get; set; }
 

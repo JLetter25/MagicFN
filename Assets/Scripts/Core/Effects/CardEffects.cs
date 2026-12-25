@@ -506,7 +506,13 @@ namespace Commander.Core.Effects
                     for (var i = 0; i < count; i++)
                     {
                         var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)).ToList();
-                        if (options.Count == 0) break;
+                        if (options.Count <= count - i)
+                        {
+                            // Everything there is, so there is nothing to choose.
+                            chosen.AddRange(options.Select(c => c.InstanceId));
+                            context.AmountByPlayer[player.PlayerId] += options.Count;
+                            break;
+                        }
                         var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < int.MaxValue ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
                         yield return ask;
                         chosen.Add(ask.CardId.Value);

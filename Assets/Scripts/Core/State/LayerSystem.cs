@@ -91,6 +91,12 @@ namespace Commander.Core.State
         {
             var looks = new Characteristics(card.Face);
             card.SetEffective(looks, state.Version);
+            if (card.Face.Behavior.ElsewhereIs is Modification elsewhere && !card.HasLeftGame && card.Zone != ZoneType.Battlefield)
+            {
+                looks.ChangeTypes(elsewhere, null);
+                (looks.Power, looks.Toughness, looks.HasUnknownToughness) = (elsewhere.SetPower.Evaluate(null), elsewhere.SetToughness.Evaluate(null), false);
+            }
+            if (!card.HasLeftGame && state.IsEverythingColorless) looks.SetColors(Array.Empty<ManaType>());
             if (!card.HasLeftGame)
             {
                 foreach (var (source, ability) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId))
@@ -236,6 +242,7 @@ namespace Commander.Core.State
             {
                 case Layer.Types:
                     looks.ChangeTypes(change, context?.Source.ChosenType);
+                    if (change.TypesOf != null) looks.AddTypes(change.TypesOf(context).ToList());
                     break;
                 case Layer.Colors:
                     if (!change.SetsChosenColor) looks.SetColors(change.SetColors);

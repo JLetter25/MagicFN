@@ -30,7 +30,7 @@ namespace Commander.Core.Effects
             CastFrom = card.CastFrom;
             ManaSpent = card.ManaSpent;
             Looks = card.Effective;
-            Face = card.Face;
+            Face = card.FaceToCopy;
             ChosenType = card.ChosenType;
             NotedNumber = card.NotedNumber;
             NotedCard = card.NotedCard;
@@ -73,6 +73,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For a permanent that left the battlefield: the Auras and Equipment on it then, and who controlled them.</summary>
         internal IReadOnlyList<(string Type, int ControllerId)> Attachments { get; set; } = Array.Empty<(string, int)>();
+
+        /// <summary>The same Auras and Equipment as cards, for "an Equipment that was attached to it".</summary>
+        internal IReadOnlyList<int> AttachedIds { get; set; } = Array.Empty<int>();
 
         /// <summary>For an Aura or Equipment that left the battlefield: the permanent that it was attached to, as it was then.</summary>
         internal (CardInstance Card, int ZoneChangeCount)? Host { get; set; }
@@ -279,8 +282,14 @@ namespace Commander.Core.Effects
         /// <summary>While targets and costs of a spell are being chosen, and not later when it resolves.</summary>
         internal bool IsAnnouncing { get; set; }
 
+        /// <summary>How often multikicker is paid, while a spell is announced or new targets are chosen for one. Null otherwise.</summary>
+        internal Func<int> AnnouncedTimes { get; set; }
+
+        /// <summary>The way in which a spell is being cast, while it is announced. Null otherwise.</summary>
+        internal Func<string> AnnouncedOption { get; set; }
+
         /// <summary>For costs that depend on the target: whether they can be paid when this card is chosen.</summary>
-        internal System.Func<CardInstance, bool> CanPayWithTarget { get; set; }
+        internal System.Func<GameTarget, bool> CanPayWithTarget { get; set; }
 
         /// <summary>
         /// False when the card that triggered the ability has moved on since, for example when it was exiled from
@@ -304,6 +313,12 @@ namespace Commander.Core.Effects
             _snapshots.TryGetValue(card.InstanceId, out var snapshot) && snapshot.ZoneChangeCount != card.ZoneChangeCount
                 ? snapshot
                 : new CardSnapshot(card);
+
+        /// <summary>How much mana was spent on spells that are gone, for an effect that happens later. By the number of the card.</summary>
+        internal Dictionary<int, int> SpentBefore { get; } = new Dictionary<int, int>();
+
+        /// <summary>How much mana was spent to cast a spell, also when it has just been countered.</summary>
+        internal int CountManaSpent(CardInstance card) => SpentBefore.TryGetValue(card.InstanceId, out var spent) ? spent : Remember(card).ManaSpent?.Count ?? 0;
 
         /// <summary>The permanent that a static ability is changing right now, for "each creature gets +1/+1 for each other creature that ...".</summary>
         internal CardInstance Affected { get; set; }

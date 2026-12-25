@@ -94,7 +94,10 @@ namespace Commander.Core.State
             new ManaRestriction($"only to cast {type.ToLowerInvariant()} spells", p => p.IsSpellOf(type));
     }
 
-    /// <summary>What mana does for the spell that it pays for. It is not a limit: the mana can still pay for anything.</summary>
+    /// <summary>
+    /// What mana does for the spell that it pays for. It is not a limit: the mana can still pay for anything. What lets a player
+    /// cast a card from somewhere can give the same.
+    /// </summary>
     internal sealed class ManaGift
     {
         public Effects.CardFilter Spells { get; set; }
@@ -106,6 +109,9 @@ namespace Commander.Core.State
 
         /// <summary>The kind of counter that the permanent enters with, or null.</summary>
         public string Counter { get; set; }
+
+        /// <summary>For "If you do, it gains ...": what else the permanent gets, or null.</summary>
+        public Cards.Modification Change { get; set; }
 
         /// <summary>For Opal Palace: as many counters as the commander was cast from the command zone.</summary>
         public bool IsForEachCast { get; set; }

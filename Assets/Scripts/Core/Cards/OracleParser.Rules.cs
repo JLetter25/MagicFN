@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
+            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -437,9 +437,10 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] StackRules =
         {
-            new Rule(@"counter (?<what>target .*abilit.*)", (p, m) =>
+            new Rule(@"counter (?<upto>up to one )?(?<what>target .*abilit.*)", (p, m) =>
             {
                 var target = p.AddStackTarget(m.Groups["what"].Value);
+                if (target >= 0 && m.Groups["upto"].Success) Optional(p._scope.Targets[target]);
                 return target < 0 ? null : new CounterOnStack(target);
             }),
             new Rule(@"you may choose new targets for (?<what>target .+)", (p, m) =>

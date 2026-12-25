@@ -281,6 +281,7 @@ namespace Commander.Core.Engine
         private static IEnumerable<CardInstance> FindPermittedCards(GameState state, PlayerState player)
         {
             var cards = state.PlayPermissions.Where(p => p.PlayerId == player.PlayerId && state.TryGetCard(p.CardId, out var card) && p.IsFor(card)).Select(p => state.GetCard(p.CardId)).ToList();
+            cards.AddRange(player.Graveyard.Where(c => c.PlayableFaces.Any(i => c.GetFace(i).Behavior.PlaysFromGraveyardIf != null)));
             var rules = state.FindRules(RuleType.PlayFromZone, player).ToList();
             cards.AddRange(rules.Where(r => r.Ability.Rule.OnlyExiledWithIt).SelectMany(r => OracleParser.FindExiledWith(state, r.Source)));
             foreach (var zone in rules.Where(r => r.Ability.Rule.OfAnyOwner).Select(r => r.Ability.Rule.Zone.Value).Distinct()) cards.AddRange(state.LivingPlayers.Where(p => p != player).SelectMany(p => p.GetZone(zone)));

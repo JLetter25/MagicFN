@@ -79,7 +79,7 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, $"^equip (?<what>[a-z ]+?) (?<cost>{Mana})$", Options);
             if (match.Success)
             {
-                var filter = ParsePermanents(match.Groups["what"].Value);
+                var filter = match.Groups["what"].Value.Equals("worthy", StringComparison.OrdinalIgnoreCase) ? WorthyCreature : ParsePermanents(match.Groups["what"].Value);
                 if (filter == null) return false;
                 filter.Side = Side.You;
                 return TryEquip(match.Groups["cost"].Value, new TargetSpec($"target {match.Groups["what"].Value} you control", filter), text);
@@ -557,6 +557,7 @@ namespace Commander.Core.Cards
                 RemovesAbilities = a.RemovesAbilities || b.RemovesAbilities,
                 AddTypes = a.AddTypes.Concat(b.AddTypes).ToList(),
                 AddsChosenType = a.AddsChosenType || b.AddsChosenType,
+                TypesOf = a.TypesOf ?? b.TypesOf,
                 AddsEveryCreatureType = a.AddsEveryCreatureType || b.AddsEveryCreatureType,
                 RemovesCreatureTypes = a.RemovesCreatureTypes || b.RemovesCreatureTypes,
                 RemoveTypes = a.RemoveTypes.Concat(b.RemoveTypes).ToList(),

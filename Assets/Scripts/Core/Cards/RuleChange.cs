@@ -175,6 +175,21 @@ namespace Commander.Core.Cards
         AttacksWithoutHaste,
         /// <summary>The attacking player may have the damage of these creatures go to what they attack, as though they weren't blocked.</summary>
         DamageAsUnblocked,
+        /// <summary>Creatures can only block when their controller pays <see cref="RuleChange.Number"/> for each.</summary>
+        BlockTax,
+
+        /// <summary>One more loyalty ability of matching planeswalkers can be activated each turn, for each time that this applies.</summary>
+        LoyaltyOnceMore,
+
+        /// <summary>What an effect makes the player discard can go on top of their library instead of into the graveyard.</summary>
+        DiscardsOntoLibrary,
+
+        /// <summary>Matching creatures can attack some players, <see cref="RuleChange.OnlyPlayersWho"/>, as though they didn't have defender.</summary>
+        AttacksDespiteDefender,
+
+        /// <summary>"All cards that aren't on the battlefield, spells, and permanents are colorless."</summary>
+        EverythingIsColorless,
+
         /// <summary>These permanents can't be the targets of what a player does with the sources in <see cref="RuleChange.OtherCards"/>.</summary>
         CannotBeTargeted,
 
@@ -325,7 +340,7 @@ namespace Commander.Core.Cards
         /// <summary>For "each opponent who attacked with a creature this turn". The number is the id of the player.</summary>
         internal System.Func<State.GameState, int, bool> OnlyPlayersWho { get; set; }
 
-        /// <summary>For PaysLifeForOneSymbol, such as "{G}".</summary>
+        /// <summary>For PaysLifeForOneSymbol, such as "{G}". For AttackTax, what has to be paid for each creature in place of <see cref="Amount"/>.</summary>
         internal string ManaSymbol { get; set; }
 
         /// <summary>For AbilitiesCostLess: only abilities that target one of these.</summary>
@@ -358,6 +373,15 @@ namespace Commander.Core.Cards
         /// <summary>For PlayFromZone: only cards exiled with the permanent, whoever owns them.</summary>
         internal bool OnlyExiledWithIt { get; set; }
 
+        /// <summary>For PlayFromZone: mana of any type can be spent to cast it.</summary>
+        internal bool SpendsAnyMana { get; set; }
+
+        /// <summary>For PlayFromZone: "If you cast a spell this way, it gains ...".</summary>
+        internal ManaGift Gift { get; set; }
+
+        /// <summary>For PlayFromZone: only spells that something else lets the player cast from there for their mana cost.</summary>
+        internal bool OnlyIfCastable { get; set; }
+
         /// <summary>For PlayFromZone: "from any graveyard".</summary>
         internal bool OfAnyOwner { get; set; }
 
@@ -388,6 +412,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For Damage: only what is dealt to the player that the source has chosen, or to a permanent of that player.</summary>
         internal bool HarmsChosenPlayer { get; set; }
+
+        /// <summary>For "if it would deal less than X damage, it deals X damage instead".</summary>
+        internal Amount RaisesTo { get; set; }
         public int Times { get; internal set; } = 1;
         public bool Prevents { get; internal set; }
 
@@ -436,6 +463,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For Damage: only this player.</summary>
         internal int? HarmedPlayerId { get; set; }
+
+        /// <summary>For Damage: only this player and the permanents they control.</summary>
+        internal int? HarmedSideOf { get; set; }
 
         /// <summary>For Damage: only what would be dealt to this player or permanent, as long as it stays there.</summary>
         internal void ProtectOnly(State.GameState state, GameTarget target)

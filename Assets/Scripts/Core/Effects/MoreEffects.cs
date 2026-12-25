@@ -307,15 +307,15 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>Discards the cards that were chosen before, and draws as many, or some more.</summary>
-    internal sealed class DiscardSelectedAndDraw : SimpleEffect
+    internal sealed class DiscardSelectedAndDraw : Effect
     {
         private readonly int _more;
         public DiscardSelectedAndDraw(int more) => _more = more;
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var cards = context.Selected.ToList();
-            if (cards.Count > 0) context.Game.Discard(context.ControllerId, cards);
+            if (cards.Count > 0) foreach (var request in context.Game.DiscardByEffect(context.ControllerId, cards)) yield return request;
             if (cards.Count + _more > 0) context.Game.DrawCards(context.ControllerId, cards.Count + _more);
         }
     }

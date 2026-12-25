@@ -209,7 +209,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(SeldomPassages).Concat(SeldomStories) : Array.Empty<Rule>()))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(SeldomPassages).Concat(SeldomStories) : Array.Empty<Rule>()))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -303,6 +303,8 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Condition1 = new Regex(@"^(?:then )?if (?<condition>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex DependsOnFirst = new Regex(@"^(?:then )?(?:if [^,]+, |(?:you|that player|they|its controller|each [a-z]+|target [a-z]+) may ).+$", Options);
+        private static readonly Regex AsksAboutTarget = new Regex("^(?<rest>(?:(?! if ).)*\\btarget\\b(?:(?! if ).)*) if (?<condition>(?:it|its|it's) [^,]+)$", Options);
+
         private static readonly Regex Condition2 = new Regex(@"^(?<rest>.+) if (?<condition>[^,]+)$", Options);
         private static readonly Regex Unless = new Regex(@"^(?<rest>(?!.*, then ).+) unless (?<who>its controller|that creature's controller|that player|target opponent|they|you) pays? (?<cost>[^,]+)$", Options);
         private static readonly Regex UnlessOther = new Regex(@"^(?<rest>.+) unless you (?<cost>(?:sacrifice|discard|return|exile|tap) [^,]+)$", Options);
@@ -331,8 +333,9 @@ namespace Commander.Core.Cards
             if (text.IndexOf("your choice of ", StringComparison.OrdinalIgnoreCase) >= 0 && ParseYourChoice(text) is Effect chosen) return chosen;
             if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
+            // "Draw a card, then sacrifice ~ unless you pay {2}": only the last part depends on it.
             var match = Unless.Match(text);
-            if (match.Success && Try(() =>
+            if (match.Success && !Regex.IsMatch(match.Groups["rest"].Value, ", then [^\"]*$", Options) && Try(() =>
             {
                 var rest = ParseClause(match.Groups["rest"].Value);
                 var who = rest == null ? null : ParsePlayers(match.Groups["who"].Value);
@@ -376,18 +379,23 @@ namespace Commander.Core.Cards
 
             match = Condition1.Match(text);
             if (!match.Success) match = Condition2.Match(text);
-            if (match.Success && Try(() =>
+            // "Destroy target creature if its power is ..." asks about the target, which has to be read first.
+            var aboutTarget = AsksAboutTarget.Match(text);
+            if (match.Success && !aboutTarget.Success && Try(() =>
             {
                 var condition = ParseCondition(match.Groups["condition"].Value);
                 var rest = condition == null ? null : ParseClause(match.Groups["rest"].Value);
                 return rest == null ? null : new Conditional(condition, rest);
             }) is Effect conditional) return conditional;
             // "Counter target spell if it's blue": the condition is about what comes before it.
-            match = Condition2.Match(text);
+            match = aboutTarget.Success ? aboutTarget : Condition2.Match(text);
             if (match.Success && match.Groups["condition"].Value.StartsWith("it", StringComparison.OrdinalIgnoreCase) && Try(() =>
             {
                 _scope.Mention(null);
+                var targets = _scope.Targets.Count;
                 var rest = ParseClause(match.Groups["rest"].Value);
+                // The target itself, and not what was returned or created, because the question comes first.
+                if (aboutTarget.Success && _scope.Targets.Count == targets + 1) _scope.Mention(CardSet.Target(targets));
                 var condition = rest == null || _scope.It == null ? null : ParseCondition(match.Groups["condition"].Value);
                 return condition == null ? null : new Conditional(condition, rest);
             }) is Effect about) return about;
@@ -722,7 +730,7 @@ namespace Commander.Core.Cards
             var simple = Regex.Match(what, "^(?<name>[A-Z][a-z]+) tokens?$", RegexOptions.CultureInvariant);
             if (simple.Success)
             {
-                var artifact = Tokens.FindArtifact(simple.Groups["name"].Value);
+                var artifact = Tokens.FindArtifact(simple.Groups["name"].Value) ?? Tokens.FindNamedCard(simple.Groups["name"].Value);
                 return artifact == null ? null : new Func<EffectContext, CardDefinition>(_ => artifact);
             }
 
@@ -782,7 +790,7 @@ namespace Commander.Core.Cards
             new Rule("regenerate (?<cards>.+)", (p, m) => p.On(m, c => new Regenerate(c))),
             new Rule("goad (?<cards>.+)", (p, m) => p.On(m, c => new Goad(c))),
             new Rule("(?<cards>it|that creature|~|target (?:[a-z]+ )?creature(?: you control)?|target [a-z]+ you control) connives(?: (?<n>#))?", (p, m) => p.On(m, c => m.Groups["n"].Success ? p.With(m, n => new Connive(c, n)) : new Connive(c, 1))),
-            new Rule("adapt (?<n>#)", (p, m) => p.With(m, n => new Conditional(new Condition("it has no +1/+1 counters", c => c.Source.GetCounters(CounterType.PlusOnePlusOne) == 0), new AddCounters(p._scope.This, CounterType.PlusOnePlusOne, n)))),
+            new Rule("adapt (?<n>#)", (p, m) => p.With(m, n => new Conditional(new Condition("it has no +1/+1 counters", c => c.Source.TakeNote(AdaptsFreely) || c.Source.GetCounters(CounterType.PlusOnePlusOne) == 0), new AddCounters(p._scope.This, CounterType.PlusOnePlusOne, n)))),
             new Rule("discover (?<n>#)", (p, m) => p.With(m, n => new DigForSpell(n, isDiscover: true))),
             new Rule("if (?<cards>it|that creature|~) would leave the battlefield, exile it instead of putting it anywhere else", (p, m) => p.On(m, c => new ExileWhenLeaving(c))),
             new Rule("exile (?:target player's|(?<all>all)) graveyards?", (p, m) =>
@@ -810,7 +818,7 @@ namespace Commander.Core.Cards
             new Rule("tap (?<cards>.+)", (p, m) => p.On(m, c => new TapPermanent(c))),
             new Rule("untap (?<cards>.+)", (p, m) => p.On(m, c => new UntapPermanent(c))),
             new Rule("transform (?<cards>~|it)|(?<cards>~|it) transforms", (p, m) => p.On(m, c => new Transform(c))),
-            new Rule("sacrifice (?<cards>~|it|them|that token|those tokens)", (p, m) => p.On(m, c => new Sacrifice(c))),
+            new Rule("sacrifice (?<cards>~|it|them|that token|those tokens|that creature|that permanent)", (p, m) => p.On(m, c => new Sacrifice(c))),
             new Rule("attach (?<what>~|it) to (?<cards>.+)", (p, m) =>
             {
                 // In "attach ~ to it", "it" is still what was mentioned before.

@@ -5,7 +5,7 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>What a player has to pick cards for.</summary>
-    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight }
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal }
 
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
@@ -138,7 +138,23 @@ namespace Commander.Core.Cards
 
         public static Cost OfMana(string mana) => new Cost { Mana = ManaCost.Parse(mana) };
 
-        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsEnergyX || Mana?.XCount > 0;
+        /// <summary>For "sacrifice a Swamp and a Forest": what else has to be paid. Its cards must be other ones.</summary>
+        internal Cost Also { get; set; }
+
+        /// <summary>For "reveal a colorless creature card from your hand". The card stays there.</summary>
+        internal CardFilter Reveal { get; set; }
+        internal int RevealCount { get; set; }
+
+        /// <summary>For "discard a card with mana value X" and "sacrifice an artifact with mana value X".</summary>
+        internal bool IsOfValueX { get; set; }
+
+        /// <summary>For "sacrifice three artifact tokens with different names".</summary>
+        internal bool HasDifferentNames { get; set; }
+
+        /// <summary>For "unattach this Equipment".</summary>
+        internal bool UnattachesSource { get; set; }
+
+        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsOfValueX || IsEnergyX || Mana?.XCount > 0;
 
         /// <summary>How many cards have to be picked for one part of the cost.</summary>
         internal int GetCount(CostKind kind, int x)
@@ -153,6 +169,7 @@ namespace Commander.Core.Cards
                 case CostKind.ExilePermanent: return PermanentExileCount;
                 case CostKind.Untap: return UntapCount;
                 case CostKind.Blight: return Blight > 0 ? 1 : 0;
+                case CostKind.Reveal: return RevealCount;
                 default: return ReturnCount;
             }
         }
@@ -193,6 +210,9 @@ namespace Commander.Core.Cards
                 if (Craft != null) parts.Add("exile " + Craft.Text);
                 if (ExertsSource) parts.Add("exert this");
                 if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
+                if (RevealCount > 0) parts.Add($"reveal {RevealCount} {Reveal.Text}");
+                if (UnattachesSource) parts.Add("unattach this");
+                if (Also != null) parts.Add(Also.Text);
                 if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
                 return string.Join(", ", parts);
             }

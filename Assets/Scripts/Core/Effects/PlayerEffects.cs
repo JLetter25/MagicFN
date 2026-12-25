@@ -75,7 +75,7 @@ namespace Commander.Core.Effects
                 context.AmountByPlayer[player.PlayerId] = chosen.Count;
             }
             context.LastAmount = discards.Sum(d => d.CardIds.Count);
-            foreach (var (playerId, cardIds) in discards) context.Game.Discard(playerId, cardIds);
+            foreach (var (playerId, cardIds) in discards) foreach (var request in context.Game.DiscardByEffect(playerId, cardIds)) yield return request;
         }
     }
 
@@ -404,7 +404,7 @@ namespace Commander.Core.Effects
         /// </summary>
         public static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, string kind)
         {
-            bool IsKnown(CardInstance c) => !c.IsToken && !c.HasLeftGame && !c.IsEmblem && !c.IsHidden && c.Face.Name != FaceDown.Name && (c.OwnerId == playerId || (c.Zone != ZoneType.Library && c.Zone != ZoneType.Hand));
+            bool IsKnown(CardInstance c) => !c.IsToken && !c.HasLeftGame && !c.IsEmblem && !c.IsHidden && !FaceDown.Is(c.Face) && (c.OwnerId == playerId || (c.Zone != ZoneType.Library && c.Zone != ZoneType.Hand));
             bool Fits(CardInstance c) => kind.Length == 0 || (kind == "nonland" ? !c.Face.HasType("Land") : c.Face.HasType(Wording.Capitalize(kind)));
             var names = state.Cards.Where(c => IsKnown(c) && Fits(c)).OrderBy(c => (c.ControllerId == playerId ? 4 : 0) + (c.Zone == ZoneType.Battlefield ? 0 : 2) + (c.Effective.Activated.Any() ? 0 : 1)).ThenBy(c => c.Name, StringComparer.Ordinal)
                 .Select(c => c.Name).Distinct().DefaultIfEmpty(name).ToList();

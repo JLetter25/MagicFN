@@ -35,6 +35,7 @@ namespace Commander.Core.Engine
 
         private void UsePermission(PlayPermission permission)
         {
+            if (permission.AlsoUses != null) UsePermission(permission.AlsoUses);
             permission.OnceFrom?.UseOncePerTurn(permission.OnceKey);
             // "You may play one of those cards": the permission for the others is gone.
             if (permission.OnceKey is PlayLimit limit && --limit.Left <= 0) State.PlayPermissions.RemoveAll(p => p.OnceKey == permission.OnceKey);
@@ -131,7 +132,7 @@ namespace Commander.Core.Engine
             if (State.GetPlayer(controllerId).HasLost) yield break;
             _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
             var card = State.GetCard(original.SourceCardId);
-            if (original.Kind == StackItemKind.Spell && card.Face.Behavior.CannotBeCopied)
+            if (original.Kind == StackItemKind.Spell ? card.Face.Behavior.CannotBeCopied : original.Ability is ActivatedAbility { CannotBeCopied: true })
             {
                 WriteLog($"{card.Name} can't be copied.");
                 yield break;
@@ -153,6 +154,7 @@ namespace Commander.Core.Engine
                 IsCopy = true,
                 Modes = original.Modes,
                 X = original.X,
+                Noted = original.Noted,
                 CastingOption = original.CastingOption,
                 GiftedPlayerId = original.GiftedPlayerId,
                 Given = original.Given,
@@ -186,7 +188,7 @@ namespace Commander.Core.Engine
         void IGameEffects.ChangeTarget(StackItem item, GameTarget target)
         {
             var index = item.Targets.ToList().FindIndex(t => !t.IsNone);
-            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
             if (index < 0 || index >= item.TargetSpecs.Count || Targeting.GetError(item.TargetSpecs[index], target, context) != null) return;
             var (targets, changes) = (item.Targets.ToList(), item.TargetZoneChanges.ToList());
             targets[index] = target;
@@ -200,7 +202,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false)
         {
             var targets = item.Targets.ToList();
-            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X };
+            var context = new EffectContext(State, State.GetCard(item.SourceCardId), item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
             for (var i = 0; i < targets.Count && i < item.TargetSpecs.Count; i++)
             {
                 if (targets[i].IsNone) continue;

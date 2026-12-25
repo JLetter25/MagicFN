@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSceneCondition(string text)
         {
-            if ((ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ReadFrom(MoreMiddleConditions, text) ?? ParseGapCondition(text) ?? (_isSeldom ? ParseSeldomCondition(text) : null)) is Condition shared) return shared;
+            if ((ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ReadFrom(MoreMiddleConditions, text) ?? ParseGapCondition(text) ?? ParseLastCondition(text) ?? ParseLastTextCondition(text) ?? (_isSeldom ? ParseSeldomCondition(text) : null)) is Condition shared) return shared;
             if (SpentLess.IsMatch(text)) return new Condition(text, c => c.Trigger?.Card is CardInstance card && card.ManaSpent.Count < card.ManaValue);
             return null;
         }
@@ -83,7 +83,7 @@ namespace Commander.Core.Cards
                     c.Game.Shuffle(c.Source.OwnerId);
                 });
             }
-            if (TwiceRadiation.IsMatch(text) && _scope.ThatMuch != null) return new AddPlayerCounters(PlayerSet.TriggerPlayer, CounterType.Rad, _scope.ThatMuch.Times(2));
+            if (TwiceRadiation.IsMatch(text) && _scope.ThatMuch != null) return new AddPlayerCounters(_scope.ThatPlayer ?? PlayerSet.TriggerPlayer, CounterType.Rad, _scope.ThatMuch.Times(2));
             if (PutsEachBelow.IsMatch(text) && _scope.Those is CardSet those)
             {
                 return new Act(c =>

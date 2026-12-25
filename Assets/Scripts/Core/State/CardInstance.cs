@@ -172,7 +172,7 @@ namespace Commander.Core.State
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
 
         /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
-        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard;
+        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard || CurrentFaceIndex == SpecialFace.FaceDownForest;
 
         /// <summary>Whether it was cast for its bestow cost and is still an Aura.</summary>
         internal bool IsBestowed => CurrentFaceIndex == SpecialFace.Alternate && CopiedFace == null && GetFace(0).Behavior.Alternate?.Name == AlternateFace.Bestow;
@@ -228,6 +228,9 @@ namespace Commander.Core.State
 
         /// <summary>The X that was chosen for it as a spell. It counts for the mana value while on the stack.</summary>
         internal int SpellX { get; set; }
+
+        /// <summary>For Jeweled Amulet: the type of mana that was noted last, or null.</summary>
+        internal ManaType? NotedMana { get; set; }
 
         /// <summary>For a copy of a card that waits in exile to be cast, as with prepared creatures: the only face that it has. Null for everything else.</summary>
         internal int? OnlyFace { get; set; }
@@ -339,7 +342,31 @@ namespace Commander.Core.State
         /// The characteristics of the face that is currently up before any other effects apply: the printed ones,
         /// or those of what it copies.
         /// </summary>
-        public CardCharacteristics Face => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
+        public CardCharacteristics Face
+        {
+            get
+            {
+                var face = FaceToCopy;
+                if (_textBox == null || IsFaceDown) return face;
+                if (_faceWithText.Before != face) _faceWithText = (face, face.WithTextOf(_textBox));
+                return _faceWithText.After;
+            }
+        }
+
+        /// <summary>The same without an exchanged text box, which copies don't get (707.2).</summary>
+        internal CardCharacteristics FaceToCopy => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
+
+        private CardCharacteristics _textBox;
+        private (CardCharacteristics Before, CardCharacteristics After) _faceWithText;
+
+        /// <summary>For "exchange his text box and another creature's". The text stays for as long as this is the same permanent.</summary>
+        internal void ExchangeText(CardInstance other)
+        {
+            var (mine, theirs) = (Face, other.Face);
+            (_textBox, other._textBox) = (theirs, mine);
+            (_faceWithText, other._faceWithText) = (default, default);
+            _state.Touch();
+        }
 
         /// <summary>What the card looks like now, with all effects applied.</summary>
         public Characteristics Effective
@@ -355,7 +382,7 @@ namespace Commander.Core.State
             }
         }
 
-        public string Name => Face.Name;
+        public string Name => (Zone == ZoneType.Battlefield ? Game.FindNewName(this) : null) ?? Face.Name;
         public int Power => Effective.Power;
         public int Toughness => Effective.Toughness;
         public int Loyalty => GetCounters(CounterType.Loyalty);
@@ -488,6 +515,9 @@ namespace Commander.Core.State
         internal bool UseOncePerTurn(object what) => _usedThisTurn.Add(what);
         internal bool WasUsedThisTurn(object what) => _usedThisTurn.Contains(what);
 
+        /// <summary>For "the next time it adapts this turn": true once after it was noted down with <see cref="UseOncePerTurn"/>.</summary>
+        internal bool TakeNote(object what) => _usedThisTurn.Remove(what);
+
         /// <summary>For exhaust abilities, which work again only when the card becomes a new object.</summary>
         internal void Exhaust(object what) => _exhausted.Add(what);
         internal bool IsExhausted(object what) => _exhausted.Contains(what);
@@ -562,6 +592,7 @@ namespace Commander.Core.State
             WasCast = false;
             CastFrom = null;
             ManaSpent = null;
+            NotedMana = null;
             TreasureMana = 0;
             ArtifactMana = 0;
             Convokers = Array.Empty<(CardInstance, int)>();
@@ -583,6 +614,7 @@ namespace Commander.Core.State
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
             CopiedFace = null;
+            _textBox = null;
             ChosenType = null;
             ChosenPlayerId = null;
             NotedNumber = 0;

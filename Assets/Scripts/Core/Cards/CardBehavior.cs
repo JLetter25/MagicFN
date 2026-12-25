@@ -30,11 +30,17 @@ namespace Commander.Core.Cards
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
 
+        /// <summary>For "enters under the control of an opponent of your choice".</summary>
+        internal bool IsForOpponent { get; set; }
+
         /// <summary>For "enters prepared".</summary>
         internal bool IsPrepared { get; set; }
 
         /// <summary>For "If it's neither day nor night, it becomes day as this enters."</summary>
         internal bool StartsDay { get; set; }
+
+        /// <summary>For "you may exchange his text box and another creature's".</summary>
+        internal bool ExchangesText { get; set; }
 
         /// <summary>For devour: how many +1/+1 counters it gets for each creature that is sacrificed as it enters.</summary>
         internal int Devours { get; set; }
@@ -299,6 +305,18 @@ namespace Commander.Core.Cards
         /// <summary>For "This spell costs {2} less to cast if it targets a legendary creature."</summary>
         internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
 
+        /// <summary>For "costs {7} less to cast if it targets a spell or ability that targets ...".</summary>
+        internal Func<StackItem, EffectContext, int> CostsLessForStackTarget { get; set; }
+
+        /// <summary>For "the greatest power among creatures you controlled as you cast this spell". Null for nothing to remember.</summary>
+        internal Amount NotedAsCast { get; set; }
+
+        /// <summary>For a land with mayhem: when its owner may play it from their graveyard.</summary>
+        internal Condition PlaysFromGraveyardIf { get; set; }
+
+        /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
+        internal string NewNameOfHost { get; set; }
+
         /// <summary>For "This spell costs {U} less to cast if ...".</summary>
         internal (ManaCost Less, Condition If)? ColoredCostsLess { get; set; }
 
@@ -314,6 +332,9 @@ namespace Commander.Core.Cards
 
         /// <summary>The number of the last chapter of a Saga, otherwise 0.</summary>
         public int LastChapter { get; internal set; }
+
+        /// <summary>For "as long as this isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types".</summary>
+        internal Modification ElsewhereIs { get; set; }
 
         /// <summary>Lines of rules text that the engine carries out.</summary>
         public List<string> ImplementedLines { get; } = new List<string>();
@@ -352,6 +373,10 @@ namespace Commander.Core.Cards
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,
                 CostsLessForTarget = CostsLessForTarget,
+                CostsLessForStackTarget = CostsLessForStackTarget,
+                NewNameOfHost = NewNameOfHost,
+                NotedAsCast = NotedAsCast,
+                PlaysFromGraveyardIf = PlaysFromGraveyardIf,
                 NeedsOption = NeedsOption,
                 Power = Power,
                 Toughness = Toughness,

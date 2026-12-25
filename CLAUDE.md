@@ -29,6 +29,8 @@ Bots take the free places, and are there to test against. They only have to play
 - **Sideboards are left out by default**, with a warning and an "Include sideboard" checkbox. Tokens are recognised by
   card type or Archidekt's own flag, not by category name, because people file real cards under "Tokens".
 - **Doubtful commanders and pairings are warnings, not errors.**
+- **The main menu comes first** (`MainMenu`), and only what you choose there leads to decks and players (`MatchMenu`). Javon asked for this on 2026-12-25: opening the app must
+  not land in the deck choice. The version and updates are in the main menu only.
 - **The menu comes before the table.** You choose a deck and look through it before any cards are dealt, and a game cannot
   start without one. Bots play practice decks unless you give them another deck.
 - **Every card in the practice decks is Full**, so that a problem in a test game is not caused by a bot's card.
@@ -223,9 +225,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 
 ## Try it
 
-- `Assets/Scenes/GameTable.unity` is the game: press Play for the main menu, open a deck, press Play This Deck, choose 1, 2
+- `Assets/Scenes/GameTable.unity` is the game: press Play for the main menu, choose Play, open a deck, press Play This Deck, choose 1, 2
   or 3 bots, then Start Game. The first start downloads the bots' cards. Menu keeps the game, and Continue Game goes
-  back to it. This is the only scene in the build settings.
+  back to it from both menus. This is the only scene in the build settings.
 - The Settings button or Escape opens the settings: the rules of the next match, and your time to respond, sound and display.
 - Bot Seconds and Fixed Seed on the Game Table object change the speed of the bots and the shuffle. They count from the next
   Start Game.
@@ -256,7 +258,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, where decks and players are chosen. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
@@ -299,7 +301,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
   a token without a printed one that looks the same has no picture (`TokenPictures`), and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
 - **Rules screen:** a creature that can block several attackers can only be given one there. The card table can do it.
-- **Main menu:** saved decks cannot be sorted, and you have no name of your own. Saved decks are the files in the
+- **Menus:** saved decks cannot be sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as
   Fixed Seed on the Game Table object and choose the same decks.

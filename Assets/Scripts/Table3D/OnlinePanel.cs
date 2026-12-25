@@ -9,7 +9,7 @@ namespace Commander.Table3D
 {
     /// <summary>
     /// The window for playing with friends: your name, a game of your own that they can join, or the code of theirs. It closes
-    /// by itself once that has worked. How the game goes on is in the menu.
+    /// by itself once that has worked. The menu for the match shows how it goes on.
     /// </summary>
     internal sealed class OnlinePanel : VisualElement
     {
@@ -31,12 +31,15 @@ namespace Commander.Table3D
         private readonly Button _join;
         private readonly Button _cancel;
         private readonly Label _status;
+        private readonly Action _onReady;
         private bool _wasReady;
 
         /// <param name="online">Hosts and joins.</param>
         /// <param name="getResponseSeconds">Your time to respond.</param>
-        public OnlinePanel(OnlinePlay online, Func<int> getResponseSeconds)
+        /// <param name="onReady">Called once your game is open or you have joined one.</param>
+        public OnlinePanel(OnlinePlay online, Func<int> getResponseSeconds, Action onReady)
         {
+            _onReady = onReady;
             _online = online;
             _getResponseSeconds = getResponseSeconds;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
@@ -102,8 +105,13 @@ namespace Commander.Table3D
         public void ShowState()
         {
             var isReady = _online.IsReady;
-            if (isReady && !_wasReady) Close();
+            var isNew = isReady && !_wasReady;
             _wasReady = isReady;
+            if (isNew)
+            {
+                Close();
+                _onReady();
+            }
 
             var canBegin = !_online.IsOn && _name.value.Trim().Length > 0;
             foreach (var button in _hostButtons) button.SetEnabled(canBegin);

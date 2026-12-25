@@ -20,6 +20,10 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **A real main menu.** The game opens with Play, Play Online, Decks, Settings, How to Play and Quit, next to your deck with the art of its commander.
+  Choosing a deck, bots and the start of a match come after that, on a screen of their own, and Escape goes back from there.
+- **The version is in the main menu,** with whether it is up to date, Check for Updates, and What's New, which opens the page with all versions.
+  Check for Updates also works when automatic updates are turned off.
 - **113 more cards work fully.** Of the 10,500 most played cards 8,797 are Full now, of the first 3,500 it is 3,381, and of the first 2,000 it is 1,981.
 - **Passages are read as a whole.** Many cards say something in two or three sentences that mean little alone: "Exile target spell. It becomes
   plotted", piles that a player chooses between, choices for each player, cards that stay exiled until somebody else's end step.

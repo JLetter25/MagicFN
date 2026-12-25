@@ -20,6 +20,7 @@ namespace Commander.Services
         private volatile Version _version;
         private volatile float _progress;
         private volatile bool _isBeta;
+        private volatile bool _hasFailed;
         private bool? _wantedBetas;
 
         /// <param name="log">Gets what went wrong. Players are not bothered with it, because they can go on playing.</param>
@@ -45,6 +46,9 @@ namespace Commander.Services
         /// <summary>The other version is older than this one, because the person has left the betas.</summary>
         public bool GoesBack => _version is Version version && version < _current;
 
+        /// <summary>The last look did not get to its end, for example without a connection, so nobody knows whether this is the newest version.</summary>
+        public bool HasFailed => _hasFailed;
+
         /// <summary>See <see cref="AppPlace.ShouldMove"/>.</summary>
         public bool ShouldMove => _place.ShouldMove;
 
@@ -62,6 +66,7 @@ namespace Commander.Services
             {
                 var news = await _page.FindAsync(_current, _place.SystemName, wantsBetas, token).ConfigureAwait(false);
                 _isBeta = news.CurrentIsBeta;
+                _hasFailed = false;
                 var update = news.Update;
                 if (update == null)
                 {
@@ -90,6 +95,7 @@ namespace Commander.Services
             }
             catch (Exception e)
             {
+                _hasFailed = true;
                 _log(e.InnerException == null ? e.Message : $"{e.Message} {e.InnerException.Message}");
                 if (_state == UpdateState.Downloading) Show(UpdateState.None, null); // The next look tries it again.
             }

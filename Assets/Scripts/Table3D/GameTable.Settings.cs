@@ -55,7 +55,7 @@ namespace Commander.Table3D
             _settings = new SettingsPanel(_setup, _local, ApplyLocalSettings, ApplyDisplay, _audio.Play, () =>
             {
                 SaveSettings();
-                _menu.ShowSetup(); // Another list of banned cards can decide whether a game may start.
+                _match.ShowSetup(); // Another list of banned cards can decide whether a game may start.
             }, () => _updater?.IsBeta == true);
             root.Add(_settings);
         }
@@ -70,6 +70,7 @@ namespace Commander.Table3D
             if (_settings.IsOpen) _settings.Close();
             else if (_help.IsOpen) _help.Close();
             else if (_onlinePanel.IsOpen) _onlinePanel.Close();
+            else if (!_isAtTable && _match.IsOpen) OpenMainMenu();
             else OpenSettings();
         }
 

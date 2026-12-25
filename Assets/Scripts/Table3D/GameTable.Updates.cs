@@ -26,6 +26,11 @@ namespace Commander.Table3D
         private bool? _lookedForBetas;
         private bool _hasLooked;
 
+        /// <summary>The button was pressed while updates are turned off. That counts for this once.</summary>
+        private bool _askedForUpdate;
+
+        private bool GetsUpdates => _local.UpdatesItself || _askedForUpdate;
+
         private void LoadUpdates()
         {
             var isMac = Application.platform == RuntimePlatform.OSXPlayer;
@@ -55,19 +60,33 @@ namespace Commander.Table3D
         private void TickUpdates()
         {
             if (_updater == null) return;
+            if (_local.UpdatesItself) _askedForUpdate = false; // So turning them off afterwards counts again.
             LookForUpdate(IsUpdateWanted ? UpdateInterval : 0);
             if (_isAtTable) return;
             _updateBar.Show(IsUpdateWanted);
-            _menu.ShowVersion(_updater.IsBeta);
+            _menu.ShowVersion(_updater.IsBeta, UpdateStatus, canLook: !_updater.IsLooking && (!IsUpdateWanted || _updater.State == UpdateState.None));
+        }
+
+        /// <summary>In a few words, next to the version. The bar tells more about a new one.</summary>
+        private string UpdateStatus =>
+            !GetsUpdates ? "Automatic updates are off"
+            : !IsUpdateWanted || (_updater.IsLooking && _updater.State == UpdateState.None) ? "Checking for updates..."
+            : _updater.State != UpdateState.None ? ""
+            : _updater.HasFailed ? "Could not check for updates" : "Up to date";
+
+        private void AskForUpdate()
+        {
+            _askedForUpdate = !_local.UpdatesItself;
+            LookForUpdate(0);
         }
 
         /// <summary>What was found belongs to what is chosen in the settings now.</summary>
-        private bool IsUpdateWanted => _local.UpdatesItself && _hasLooked && _lookedForBetas == _local.GetsBetas;
+        private bool IsUpdateWanted => GetsUpdates && _hasLooked && _lookedForBetas == _local.GetsBetas;
 
         /// <param name="interval">How long ago the last look has to be, in seconds.</param>
         private void LookForUpdate(float interval)
         {
-            if (_updater == null || !_local.UpdatesItself || _updater.IsLooking || Time.realtimeSinceStartup - _lastUpdateLook < interval) return;
+            if (_updater == null || !GetsUpdates || _updater.IsLooking || Time.realtimeSinceStartup - _lastUpdateLook < interval) return;
             _lastUpdateLook = Time.realtimeSinceStartup;
             _hasLooked = true;
             _lookedForBetas = _local.GetsBetas;

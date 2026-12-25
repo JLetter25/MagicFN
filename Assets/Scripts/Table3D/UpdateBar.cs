@@ -24,11 +24,11 @@ namespace Commander.Table3D
             _isGameRunning = isGameRunning;
             _onRestart = onRestart;
             name = "update-bar";
-            AddToClassList("menu-update");
+            AddToClassList("home-update");
             AddToClassList("panel");
             _title = this.Add(new Label { name = "update-title" }, "strong");
             _note = this.Add(new Label { name = "update-note" }, "note");
-            _note.AddToClassList("menu-notice");
+            _note.AddToClassList("home-update-note");
             _button = this.Add(new Button(Press) { name = "update-button" }, "plain-button");
             Show(isWanted: false);
         }

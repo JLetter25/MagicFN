@@ -241,6 +241,10 @@ namespace Commander.Core.Engine
                         }
                         defenders.RemoveAt(0);
                     }
+                    foreach (var attack in State.Combat.Attackers.Where(a => !a.IsBlocked).ToList())
+                    {
+                        Trigger(new TriggerEvent(TriggerType.IsUnblocked) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = State.Combat });
+                    }
                     break;
 
                 case TurnStep.FirstStrikeDamage:

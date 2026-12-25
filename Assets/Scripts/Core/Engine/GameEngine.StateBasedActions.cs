@@ -211,6 +211,7 @@ namespace Commander.Core.Engine
                 Raise(new PlayerLost(player.PlayerId, reason), $"{player.Name} loses the game: {reason}.");
             }
             State.Touch();
+            foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
             foreach (var (player, _) in losers) RemoveFromGame(player);
             PassOnMonarchy();
 

@@ -638,6 +638,8 @@ namespace Commander.Core.Cards
                 case "that card's owner":
                 case "that creature's owner":
                 case "that permanent's owner": return _scope.That == null ? null : PlayerSet.OwnerOf(_scope.That);
+                case "the attacking player":
+                case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
                 default: return null;
             }
         }
@@ -651,6 +653,10 @@ namespace Commander.Core.Cards
             @"that(?:'s| is| are) (?<is>enchanted|equipped|modified|legendary|historic|tapped|untapped)|" +
             @"that(?:'s| is| are) (?<colored>one or more colors)|" +
             @"with power or toughness (?<small>\d+) or less|" +
+            @"with (?<high>toughness greater than its power|power greater than its toughness)|" +
+            @"(?<xcost>with \{X\} in (?:its|their) mana costs?|with a mana cost that contains \{X\})|" +
+            @"(?<notowned>(?:you control )?but don't own|you control but don't own|(?:you|they) don't own)|" +
+            @"with (?<either>[a-z ]+ or (?!less|greater|lesser)[a-z ]+)|" +
             @"with (?<any>flying|defender|decayed|toxic|a counter|counters))$", Options);
 
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
@@ -706,6 +712,26 @@ namespace Commander.Core.Cards
                 var limit = int.Parse(match.Groups["small"].Value);
                 conditions.Add((card, _) => card.Power <= limit || card.Toughness <= limit);
             }
+            else if (match.Groups["high"].Success)
+            {
+                var isTough = match.Groups["high"].Value.StartsWith("t", StringComparison.OrdinalIgnoreCase);
+                conditions.Add((card, _) => isTough ? card.Toughness > card.Power : card.Power > card.Toughness);
+            }
+            else if (match.Groups["xcost"].Success)
+            {
+                conditions.Add((card, _) => card.Face.ManaCost?.XCount > 0);
+            }
+            else if (match.Groups["notowned"].Success)
+            {
+                if (match.Groups["notowned"].Value.Contains("you control")) noun.Filter.Side = Side.You;
+                conditions.Add((card, _) => card.OwnerId != card.ControllerId);
+            }
+            else if (match.Groups["either"].Success)
+            {
+                var either = Regex.Split(match.Groups["either"].Value, " or ", Options).Select(ParseKeywords).ToList();
+                if (either.Any(k => k == null || k.Length != 1)) return false;
+                conditions.Add((card, _) => either.Any(k => card.HasKeyword(k[0])));
+            }
             else if (match.Groups["any"].Value.Contains("counter"))
             {
                 conditions.Add((card, _) => card.Counters.Values.Any(n => n > 0));
@@ -737,6 +763,7 @@ namespace Commander.Core.Cards
                 case "modified": return card => card.Counters.Values.Any(n => n > 0) || Has(card, "Equipment") || card.Game.Battlefield.Any(o => o.AttachedToId == card.InstanceId && o.Effective.HasType("Aura") && o.ControllerId == card.ControllerId);
                 case "historic": return card => new[] { "Legendary", "Artifact", "Saga" }.Any(card.Effective.HasType);
                 case "legendary": return card => card.Effective.HasType("Legendary");
+                case "goaded": return card => card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal));
                 case "tapped": return card => card.IsTapped;
                 case "untapped": return card => !card.IsTapped;
                 default: return null;

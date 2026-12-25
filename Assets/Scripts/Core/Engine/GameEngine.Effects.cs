@@ -178,6 +178,10 @@ namespace Commander.Core.Engine
             {
                 Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = ActingPlayerId });
             }
+            else
+            {
+                Trigger(new TriggerEvent(TriggerType.CounterRemoved) { Card = card, PlayerId = card.ControllerId, Amount = before - after, CounterType = type, DoneBy = ActingPlayerId });
+            }
             if (type == CounterType.Lore)
             {
                 for (var chapter = before + 1; chapter <= after; chapter++)
@@ -238,6 +242,7 @@ namespace Commander.Core.Engine
             foreach (var card in shielded) UseShieldCounter(card);
 
             // Looked up first, because the damage itself may change them.
+            var dealtToPlayers = new Dictionary<int, int>();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
             foreach (var (card, keywords, dealtBySource) in sources)
@@ -245,6 +250,11 @@ namespace Commander.Core.Engine
                 bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
                 var dealt = dealtBySource.Where(h => TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage)).ToList();
                 if (dealt.Count == 0) continue;
+                foreach (var hit in dealt.Where(h => h.Target.PlayerId != null))
+                {
+                    dealtToPlayers.TryGetValue(hit.Target.PlayerId.Value, out var already);
+                    dealtToPlayers[hit.Target.PlayerId.Value] = already + hit.Amount;
+                }
 
                 // Lifelink is part of the damage itself and does not use the stack.
                 var total = dealt.Sum(h => h.Amount);
@@ -264,6 +274,7 @@ namespace Commander.Core.Engine
                     Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment, Source = card, IsCombatDamage = isCombatDamage });
                 }
             }
+            foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
         }
 
         /// <returns>False when no damage is dealt.</returns>
@@ -539,6 +550,7 @@ namespace Commander.Core.Engine
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");
+            Trigger(new TriggerEvent(TriggerType.Transforms) { Card = card, PlayerId = card.ControllerId });
         }
 
         void IGameEffects.Write(string text) => WriteLog(text);

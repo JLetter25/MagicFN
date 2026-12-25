@@ -638,7 +638,7 @@ namespace Commander.Core.Cards
                 Prevents = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
                 WhenPrevented = (game, c, _, __, amount) =>
                 {
-                    foreach (var player in PlayerSet.Opponents.Find(c)) game.MoveCards(player.Library.Take(game.FindMillCount(player.PlayerId, amount)).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
+                    foreach (var player in PlayerSet.Opponents.Find(c)) game.Mill(player.PlayerId, player.Library.Take(game.FindMillCount(player.PlayerId, amount)).Select(o => o.InstanceId).ToList());
                 }
             }),
             // Selfless Squire is not here, because it would also have to see what other cards prevent.

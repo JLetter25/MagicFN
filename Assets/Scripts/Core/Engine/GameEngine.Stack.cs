@@ -191,6 +191,10 @@ namespace Commander.Core.Engine
 
         private void TriggerTargets(StackItem item)
         {
+            foreach (var id in item.Targets.Where(t => t.PlayerId != null).Select(t => t.PlayerId.Value).Distinct())
+            {
+                Trigger(new TriggerEvent(TriggerType.PlayerBecomesTarget) { PlayerId = item.ControllerId, DoneTo = id, Item = item });
+            }
             foreach (var id in item.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct())
             {
                 var card = State.GetCard(id);

@@ -317,6 +317,7 @@ namespace Commander.Core.Effects
                 }
                 else foreach (var type in state.GetCard(target.CardId.Value).Counters.Keys.ToList()) context.Game.AddCounters(target.CardId.Value, type, 1);
             }
+            context.Game.Report(new TriggerEvent(TriggerType.Proliferates) { PlayerId = context.ControllerId });
         }
     }
 
@@ -566,6 +567,8 @@ namespace Commander.Core.Effects
             var (firstPower, secondPower) = (first.Power, second.Power);
             context.Game.DealDamage(first.InstanceId, GameTarget.Card(second.InstanceId), firstPower);
             context.Game.DealDamage(second.InstanceId, GameTarget.Card(first.InstanceId), secondPower);
+            var moment = new object();
+            foreach (var card in new[] { first, second }.Distinct()) context.Game.Report(new TriggerEvent(TriggerType.Fights) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }
     }
 }

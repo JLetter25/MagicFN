@@ -73,9 +73,18 @@ namespace Commander.Core.Cards
         /// </summary>
         private List<TriggerCondition> ParseEvent(string text)
         {
+            if (ParseKnownEvent(text) is List<TriggerCondition> known) return known;
+            ForgetEvent();
+            return ParseEventFamily(text.Trim());
+        }
+
+        private List<TriggerCondition> ParseKnownEvent(string text)
+        {
             text = text.Trim();
             // "~ enters and whenever you cast a creature spell"
-            var several = Regex.Split(text, " and when(?:ever)? ", Options);
+            var several = Regex.Split(text, " and (?:when(?:ever)?|at) ", Options);
+            // "~ enters and whenever it deals combat damage to a player"
+            if (several[0].StartsWith("~ ", StringComparison.Ordinal)) several = several.Select(s => Regex.Replace(s, "^it |(?<= )it$", w => w.Value.Replace("it", "~"), Options)).ToArray();
             if (several.Length > 1)
             {
                 var all = new List<TriggerCondition>();

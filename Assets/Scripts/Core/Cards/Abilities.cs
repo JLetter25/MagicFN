@@ -180,7 +180,34 @@ namespace Commander.Core.Cards
         TemptedByRing,
 
         /// <summary>"When this land has no ice counters on it": something that is so, and not something that happens. See 603.8.</summary>
-        StateHolds
+        StateHolds,
+
+        /// <summary>A card was milled. The player is whose library it was.</summary>
+        Mills,
+        Scries,
+        Surveils,
+        Proliferates,
+        Investigates,
+
+        /// <summary>The source is the card that was revealed, if there was one.</summary>
+        Explores,
+        Fights,
+        Transforms,
+
+        /// <summary>All blocks were declared, and none of them for this attacker.</summary>
+        IsUnblocked,
+
+        /// <summary>Once for each pair: the card is the attacker, and the source the blocker.</summary>
+        IsBlockedBy,
+
+        /// <summary>All damage that a player was dealt at one moment.</summary>
+        PlayerIsDealtDamage,
+        PlayerBecomesTarget,
+        CounterRemoved,
+        LosesGame,
+
+        /// <summary>Mana was spent. See <see cref="TriggerEvent.Total"/>.</summary>
+        SpendsMana
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -236,6 +263,15 @@ namespace Commander.Core.Cards
 
         /// <summary>For "whenever one or more ...": once for everything that happens at the same time (to the same player).</summary>
         public bool IsOncePerMoment { get; internal set; }
+
+        /// <summary>Together with <see cref="IsOncePerMoment"/>: once for each player. Damage always does that, unless it is for all of them.</summary>
+        internal bool IsOncePerPlayer { get; set; }
+
+        /// <summary>For "to one or more players".</summary>
+        internal bool IsOnceForAllPlayers { get; set; }
+
+        /// <summary>For "for the first time each turn", about everything that this ability is about.</summary>
+        internal bool IsFirstOfItsKind { get; set; }
 
         /// <summary>For "their second spell each turn". 0 for any.</summary>
         public int NumberThisTurn { get; internal set; }

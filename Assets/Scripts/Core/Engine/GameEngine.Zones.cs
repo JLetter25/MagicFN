@@ -111,6 +111,7 @@ namespace Commander.Core.Engine
             RemoveFromZone(card);
             card.ResetForZoneChange();
             card.ZoneChangeCount++;
+            card.CameFrom = card.IsToken ? (ZoneType?)null : from;
             card.CopiedFace = copiedFace;
             PutIntoZone(card, destination, toBottom, faceIndex, controllerId);
             card.AwaitsCommandZoneChoice = card.IsCommander && (destination == ZoneType.Graveyard || destination == ZoneType.Exile);
@@ -193,6 +194,13 @@ namespace Commander.Core.Engine
                 if (replacement.CounterType == null || replacement.CounterType == counterType) amount = amount * replacement.Times + replacement.Plus;
             }
             return amount;
+        }
+
+        void IGameEffects.Mill(int playerId, IReadOnlyList<int> cardIds)
+        {
+            ((IGameEffects)this).MoveCards(cardIds, ZoneType.Graveyard);
+            var moment = new object();
+            foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = playerId, Moment = moment });
         }
 
         int IGameEffects.FindMillCount(int playerId, int count) => count <= 0 ? 0 : ReplaceAmount(ReplacementType.Mill, playerId, null, count);
@@ -431,7 +439,7 @@ namespace Commander.Core.Engine
         /// <param name="card">Has just entered.</param>
         /// <param name="moment">The same for everything that entered together, or null.</param>
         private void AnnounceEntering(CardInstance card, object moment = null) =>
-            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment });
+            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
 
         private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
         {

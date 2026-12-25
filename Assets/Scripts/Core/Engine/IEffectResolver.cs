@@ -61,6 +61,9 @@ namespace Commander.Core.Engine
         /// <summary>How many cards a player really mills when they would mill this many.</summary>
         int FindMillCount(int playerId, int count);
 
+        /// <summary>Puts cards from the top of a library into the graveyard, as milling.</summary>
+        void Mill(int playerId, IReadOnlyList<int> cardIds);
+
         /// <summary>
         /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is
         /// until its owner has decided whether it goes to the command zone instead.
@@ -175,6 +178,9 @@ namespace Commander.Core.Engine
 
         /// <summary>For "whenever an opponent searches their library".</summary>
         void ReportSearch(int playerId);
+
+        /// <summary>For things that only abilities take notice of, such as scrying.</summary>
+        void Report(TriggerEvent happened);
 
         void PutIntoAttack(int cardId, GameTarget target);
         void LoseGame(int playerId, string reason);

@@ -169,3 +169,6 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# The fonts of the interface are small, and must also arrive on computers without Git LFS.
+Assets/Scripts/Client/Resources/Fonts/*.ttf !filter !diff !merge binary

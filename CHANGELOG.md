@@ -28,6 +28,7 @@ Changes are first listed under Unreleased. To make a version:
 - **Extra mana** from lands, such as with Mirari's Wake and Wild Growth, also counts when lands are tapped automatically.
 - **Table:** a card that is exiled face down stays hidden, and a seat shows how many of its permanents are phased out.
 - **Tests** with the official text of 354 cards.
+- **One look for all screens:** new colors, rounder buttons and the Barlow font.
 
 ## 0.2.0 - 2026-12-24
 

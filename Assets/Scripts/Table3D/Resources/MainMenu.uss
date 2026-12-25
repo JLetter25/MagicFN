@@ -7,7 +7,7 @@
     right: 0;
     bottom: 0;
     padding: 20px 28px;
-    background-color: rgb(24, 26, 31);
+    background-color: var(--ink);
 }
 
 .menu-top {
@@ -22,8 +22,8 @@
     margin: 0;
     padding: 0;
     font-size: 32px;
-    -unity-font-style: bold;
-    color: rgb(232, 186, 96);
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    color: var(--accent);
 }
 
 .menu-middle {
@@ -45,12 +45,12 @@
     margin: 0 0 6px 0;
     padding: 0;
     font-size: 18px;
-    -unity-font-style: bold;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
 .menu-note {
     white-space: normal;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
 }
 
 .saved-decks {
@@ -82,19 +82,19 @@
     padding: 8px 12px;
     border-width: 2px;
     border-radius: 6px;
-    border-color: rgb(52, 56, 66);
-    background-color: rgb(36, 39, 46);
-    color: rgb(226, 228, 233);
+    border-color: var(--line);
+    background-color: var(--panel);
+    color: var(--text);
 }
 
 .menu-choice:hover {
-    background-color: rgb(46, 50, 60);
+    background-color: var(--raised);
 }
 
 .menu-choice.menu-choice--on,
 .menu-choice.menu-choice--on:hover,
 .menu-choice.menu-choice--on:focus {
-    border-color: rgb(232, 186, 96);
+    border-color: var(--accent);
 }
 
 .menu-choice > .unity-label {
@@ -110,7 +110,7 @@
 
 .saved-deck-name {
     font-size: 16px;
-    -unity-font-style: bold;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
     white-space: normal;
 }
 
@@ -118,7 +118,7 @@
     margin-top: 2px;
     font-size: 13px;
     white-space: normal;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
 }
 
 .menu-deck {
@@ -145,10 +145,6 @@
     padding: 0 14px;
 }
 
-.primary-button:disabled {
-    opacity: 0.4;
-}
-
 .menu-bottom {
     flex-direction: row;
     flex-shrink: 0;
@@ -167,7 +163,7 @@
     margin: 0 12px 0 0;
     padding: 0;
     font-size: 18px;
-    -unity-font-style: bold;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
 }
 
 .menu-players > .menu-choice {
@@ -194,7 +190,7 @@
 
 .menu-seat-name {
     font-size: 13px;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
 }
 
 .menu-seat-deck {
@@ -215,6 +211,6 @@
     flex-shrink: 0;
     margin: 10px 0 0 0;
     padding: 0;
-    color: rgb(170, 175, 186);
+    color: var(--muted);
     white-space: normal;
 }

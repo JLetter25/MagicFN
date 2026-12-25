@@ -1,0 +1,295 @@
+/*
+ * The look that all screens share: colors, type, buttons, panels and fields.
+ *
+ * Every screen opened with OpenScreen has this. Use its classes and colors instead of new ones:
+ *   Text      title, heading, note, strong
+ *   Buttons   primary-button (one per screen: what to do next), plain-button (everything else), quiet-button (no box),
+ *             plus danger for what cannot be taken back
+ *   Choices   choice, and choice--on for the chosen one
+ *   Boxes     panel
+ *   Fields    text-field, option (a checkbox), slider, dropdown
+ *   Colors    var(--text), var(--accent) and the others below
+ *
+ * Bold text uses the SemiBold font file, not -unity-font-style, which would only smear the letters.
+ */
+
+.screen {
+    --ink: rgb(12, 17, 29);
+    --panel: rgb(21, 28, 45);
+    --raised: rgb(33, 43, 66);
+    --raised-hover: rgb(45, 58, 87);
+    --line: rgb(54, 68, 100);
+
+    --text: rgb(237, 241, 250);
+    --muted: rgb(154, 168, 198);
+
+    /* What to do next, your own turn, and cards you can play. */
+    --accent: rgb(255, 184, 77);
+    --accent-hover: rgb(255, 204, 122);
+    --on-accent: rgb(38, 24, 4);
+
+    /* The other players, and the short time to respond to them. */
+    --others: rgb(134, 167, 255);
+    --respond: rgb(84, 220, 255);
+
+    --good: rgb(112, 217, 164);
+    --warning: rgb(246, 212, 134);
+    --danger: rgb(255, 125, 125);
+
+    flex-grow: 1;
+    padding: 24px;
+    background-color: var(--ink);
+    color: var(--text);
+    font-size: 16px;
+    -unity-font-definition: resource("Fonts/Barlow-Medium");
+}
+
+/* Text */
+.title,
+.heading,
+.strong {
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.title {
+    margin: 0;
+    padding: 0;
+    font-size: 34px;
+}
+
+.heading {
+    flex-shrink: 0;
+    margin: 0 0 8px 0;
+    padding: 0;
+    font-size: 19px;
+}
+
+.note {
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.status {
+    flex-shrink: 0;
+    margin: 10px 0 14px 0;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.status--error {
+    color: var(--danger);
+}
+
+/* Boxes */
+.panel {
+    padding: 16px;
+    border-radius: 14px;
+    background-color: var(--panel);
+}
+
+.toolbar {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+}
+
+/* Buttons */
+.primary-button,
+.plain-button,
+.quiet-button,
+.choice {
+    margin: 0;
+    border-width: 0;
+    border-radius: 10px;
+    color: var(--text);
+    transition-property: background-color, border-color, opacity;
+    transition-duration: 0.12s;
+}
+
+.primary-button {
+    height: 38px;
+    padding: 0 22px;
+    background-color: var(--accent);
+    color: var(--on-accent);
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.primary-button:hover {
+    background-color: var(--accent-hover);
+}
+
+.plain-button {
+    flex-shrink: 0;
+    min-height: 34px;
+    padding: 5px 14px;
+    background-color: var(--raised);
+    white-space: normal;
+}
+
+.plain-button:hover {
+    background-color: var(--raised-hover);
+}
+
+.quiet-button {
+    flex-shrink: 0;
+    min-height: 34px;
+    padding: 5px 12px;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--muted);
+}
+
+.quiet-button:hover {
+    background-color: var(--raised);
+    color: var(--text);
+}
+
+.plain-button.danger,
+.quiet-button.danger {
+    color: var(--danger);
+}
+
+.primary-button:disabled,
+.plain-button:disabled,
+.quiet-button:disabled {
+    opacity: 0.35;
+}
+
+/* Something of which one is chosen, such as a saved deck or a player. */
+.choice {
+    padding: 8px 14px;
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: var(--raised);
+}
+
+.choice:hover {
+    background-color: var(--raised-hover);
+}
+
+.choice.choice--on,
+.choice.choice--on:hover,
+.choice.choice--on:focus {
+    border-color: var(--accent);
+}
+
+.choice > .unity-label {
+    margin: 0;
+    padding: 0;
+    -unity-text-align: upper-left;
+}
+
+/* Fields */
+.text-field {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0 10px 0 0;
+}
+
+.text-field > .unity-label {
+    min-width: 0;
+    margin-right: 10px;
+    color: var(--muted);
+}
+
+.text-field > .unity-base-text-field__input {
+    height: 38px;
+    padding: 0 12px;
+    border-width: 1px;
+    border-radius: 10px;
+    border-color: var(--line);
+    background-color: var(--ink);
+    color: var(--text);
+    -unity-text-align: middle-left;
+}
+
+.text-field:focus > .unity-base-text-field__input {
+    border-color: var(--accent);
+}
+
+.option {
+    flex-shrink: 0;
+    margin: 0 16px 0 0;
+}
+
+.option .unity-toggle__text {
+    margin-left: 8px;
+    color: var(--text);
+}
+
+.option .unity-toggle__checkmark {
+    width: 20px;
+    height: 20px;
+    border-width: 1px;
+    border-radius: 6px;
+    border-color: var(--line);
+    background-color: var(--ink);
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+}
+
+.option:checked .unity-toggle__checkmark {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    -unity-background-image-tint-color: var(--on-accent);
+}
+
+.slider > .unity-label,
+.dropdown > .unity-label {
+    color: var(--text);
+}
+
+.slider .unity-base-slider__tracker {
+    border-width: 0;
+    border-radius: 3px;
+    background-color: var(--raised-hover);
+}
+
+.slider .unity-base-slider__dragger {
+    border-width: 0;
+    border-radius: 8px;
+    background-color: var(--accent);
+}
+
+.dropdown > .unity-base-popup-field__input {
+    height: 38px;
+    padding: 0 12px;
+    border-width: 1px;
+    border-radius: 10px;
+    border-color: var(--line);
+    background-color: var(--ink);
+    color: var(--text);
+}
+
+.dropdown .unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: var(--muted);
+}
+
+/* Scroll bars. Unity's own ones are light. */
+.screen .unity-scroller--vertical {
+    width: 12px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.screen .unity-scroller--vertical > .unity-repeat-button {
+    display: none;
+}
+
+.screen .unity-scroller--vertical > .unity-slider {
+    margin: 0;
+}
+
+.screen .unity-scroller--vertical .unity-base-slider__tracker {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.screen .unity-scroller--vertical .unity-base-slider__dragger {
+    left: 3px;
+    width: 6px;
+    border-width: 0;
+    border-radius: 3px;
+    background-color: var(--line);
+}

@@ -216,12 +216,18 @@ namespace Commander.Core.Engine
 
         void PutIntoAttack(int cardId, GameTarget target);
 
+        /// <summary>For tokens "that are blocking that creature". Nothing happens unless it attacks the token's controller (506.3e).</summary>
+        void PutIntoBlock(int cardId, int attackerId);
+
         /// <summary>The card will be attacking when it enters, before anything triggers. Null for no card any more.</summary>
         void LetEnterAttacking(int? cardId, GameTarget target);
         void LoseGame(int playerId, string reason);
         void WinGame(int playerId, string reason);
         void Shuffle(int playerId);
         void Transform(int cardId);
+
+        /// <summary>For flip cards. It cannot be undone.</summary>
+        void Flip(int cardId);
 
         /// <summary>For "becomes prepared": its controller may cast a copy of its spell. Nothing happens when it has no such spell.</summary>
         void SetPrepared(int cardId, bool isPrepared);

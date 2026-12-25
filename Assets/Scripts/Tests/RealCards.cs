@@ -898,6 +898,9 @@ namespace Commander.Tests
             Card("Brighthearth Banneret", "{1}{R}", "Creature — Elemental Warrior",
                 "Elemental spells and Warrior spells you cast cost {1} less to cast.\nReinforce 1—{1}{R} ({1}{R}, Discard this card: Put a +1/+1 counter on target " +
                 "creature.)", "1", "1"),
+            Card("Brimaz, King of Oreskos", "{1}{W}{W}", "Legendary Creature — Cat Soldier",
+                "Vigilance\nWhenever Brimaz attacks, create a 1/1 white Cat Soldier creature token with vigilance that's attacking.\nWhenever Brimaz blocks a " +
+                "creature, create a 1/1 white Cat Soldier creature token with vigilance that's blocking that creature.", "3", "4"),
             Card("Brineborn Cutthroat", "{1}{U}", "Creature — Merfolk Pirate",
                 "Flash (You may cast this spell any time you could cast an instant.)\nWhenever you cast a spell during an opponent's turn, put a +1/+1 counter on " +
                 "this creature.", "2", "1"),
@@ -1996,6 +1999,9 @@ namespace Commander.Tests
             Card("Duskmantle Guildmage", "{U}{B}", "Creature — Human Wizard",
                 "{1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life.\n{2}{U}{B}: Target player mills " +
                 "two cards.", "2", "2"),
+            Card("Dwalin, Weaponmaster", "{1}{R/W}", "Legendary Creature — Dwarf Warrior",
+                "First strike\nWhenever Dwalin enters or attacks, put a hone counter on each Equipment you control. (Each hone counter on an Equipment grants " +
+                "+1/+0 to equipped creature.)", "2", "1"),
             Card("Dwarven Mauler", "{R}", "Creature — Dwarf Warrior",
                 "Equip abilities you activate that target this creature cost {2} less to activate.", "2", "1"),
             Card("Dwarven Mine", "", "Land — Mountain",
@@ -2619,6 +2625,9 @@ namespace Commander.Tests
             Card("Gandalf, White Rider", "{3}{W}", "Legendary Creature — Avatar Wizard",
                 "Vigilance\nWhenever you cast a spell, creatures you control get +1/+0 until end of turn. Scry 1.\nWhen Gandalf dies, you may put it into its " +
                 "owner's library fifth from the top.", "3", "3"),
+            Card("Gandalf's Sanction", "{1}{U}{R}", "Sorcery",
+                "Gandalf's Sanction deals X damage to target creature, where X is the number of instant and sorcery cards in your graveyard. Excess damage is " +
+                "dealt to that creature's controller instead."),
             Card("Garna, Bloodfist of Keld", "{1}{B}{R}{R}", "Legendary Creature — Human Berserker",
                 "Whenever another creature you control dies, draw a card if it was attacking. Otherwise, Garna deals 1 damage to each opponent.", "4", "3"),
             Card("Garruk, Apex Predator", "{5}{B}{G}", "Legendary Planeswalker — Garruk",
@@ -2706,6 +2715,9 @@ namespace Commander.Tests
                 "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you."),
             Card("Giant Growth", "{G}", "Instant",
                 "Target creature gets +3/+3 until end of turn."),
+            Card("Gideon's Sacrifice", "{W}", "Instant",
+                "Choose a creature or planeswalker you control. All damage that would be dealt this turn to you and permanents you control is dealt to the " +
+                "chosen permanent instead (if it's still on the battlefield)."),
             Card("Gifts Ungiven", "{3}{U}", "Instant",
                 "Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those cards. Put the chosen cards " +
                 "into your graveyard and the rest into your hand. Then shuffle."),
@@ -5382,6 +5394,10 @@ namespace Commander.Tests
                 "Flying\nWhenever this creature enters or attacks, exile up to one target card from a graveyard. If a creature card is exiled this way, create a " +
                 "Clue token. (It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you draw your second card each turn, each opponent " +
                 "loses 1 life and you gain 1 life.", "2", "3"),
+            Card("Ravenous Tyrannosaurus", "{4}{R}{G}", "Creature — Dinosaur",
+                "Devour 3 (As this creature enters, you may sacrifice any number of creatures. It enters with three times that many +1/+1 counters on it.)\n" +
+                "Whenever this creature attacks, it deals damage equal to its power to up to one other target creature. Excess damage is dealt to that " +
+                "creature's controller instead.", "6", "6"),
             Card("Razorkin Needlehead", "{R}{R}", "Creature — Human Assassin",
                 "This creature has first strike during your turn.\nWhenever an opponent draws a card, this creature deals 1 damage to them.", "2", "2"),
             Card("Reality Acid", "{2}{U}", "Enchantment — Aura",
@@ -5777,6 +5793,9 @@ namespace Commander.Tests
             Card("Savage Stomp", "{2}{G}", "Sorcery",
                 "This spell costs {2} less to cast if it targets a Dinosaur you control.\nPut a +1/+1 counter on target creature you control. Then that creature " +
                 "fights target creature you don't control. (Each deals damage equal to its power to the other.)"),
+            Card("Saving Grace", "{1}{W}", "Enchantment — Aura",
+                "Flash\nEnchant creature you control\nWhen this Aura enters, all damage that would be dealt this turn to you and permanents you control is " +
+                "dealt to enchanted creature instead.\nEnchanted creature gets +0/+3."),
             Card("Saw It Coming", "{1}{U}{U}", "Instant",
                 "Counter target spell.\nForetell {1}{U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn " +
                 "for its foretell cost.)"),

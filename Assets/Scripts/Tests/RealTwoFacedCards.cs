@@ -618,6 +618,11 @@ namespace Commander.Tests
                 Card("Steaming Sauna", "{3}{U}{U}", "Enchantment — Room",
                     "You have no maximum hand size.\nAt the beginning of your end step, draw a card.\n(You may cast either half. That door unlocks on the " +
                     "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("flip",
+                Card("Rune-Tail, Kitsune Ascendant", "{2}{W}", "Legendary Creature — Fox Monk",
+                    "When you have 30 or more life, flip Rune-Tail.", "2", "2"),
+                Card("Rune-Tail's Essence", "", "Legendary Enchantment",
+                    "Prevent all damage that would be dealt to creatures you control.")),
             TestCards.TwoFaced("prepare",
                 Card("Sanar, Unfinished Genius", "{U}{R}", "Legendary Creature — Goblin Sorcerer",
                     "Sanar enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n{T}: Create a Treasure token. " +

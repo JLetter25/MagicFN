@@ -68,6 +68,29 @@ namespace Commander.Core.Cards
             return _scope.Mention(CardSet.Target(_scope.Targets.Count - 1));
         }
 
+        // ---------------------------------------------------------------- One sentence
+
+        private static readonly Regex EntersBlocking = new Regex(@"^(?<create>create .+? creature tokens?(?: with [^""]+?)?) (?:that's|that are) blocking (?<whom>that creature|target creature attacking you)$", Options);
+        private static readonly Regex TakesDamage = new Regex("^all damage that would be dealt this turn to you and permanents you control is dealt to (?<cards>.+?) instead$", Options);
+
+        private Effect ParseGapClause(string text)
+        {
+            var match = EntersBlocking.Match(text);
+            if (match.Success)
+            {
+                var attacker = ParseCards(match.Groups["whom"].Value);
+                var create = attacker == null || !IsYou ? null : ParseClause(match.Groups["create"].Value);
+                return create == null ? null : new Sequence(create, new Act(c =>
+                {
+                    if (!(attacker.Find(c).FirstOrDefault() is CardInstance attacks)) return;
+                    foreach (var token in CardSet.Selected.Find(c)) c.Game.PutIntoBlock(token.InstanceId, attacks.InstanceId);
+                }));
+            }
+            if (text.Equals("flip ~", StringComparison.OrdinalIgnoreCase)) return new Act(c => c.Game.Flip(c.Source.InstanceId));
+            match = TakesDamage.Match(text);
+            return match.Success ? On(match, cards => new Act(c => GapScripts.TakeDamage(c, cards))) : null;
+        }
+
         // ---------------------------------------------------------------- Several sentences
 
         private static readonly Regex TimeCountersOnThem = new Regex(@"^(?<first>.+\.) Put (?<n>[a-z]+) time counters on (?:it|the exiled card)\.$", Options);
@@ -105,6 +128,14 @@ namespace Commander.Core.Cards
                 var number = ParseWord(counters.Groups["n"].Value);
                 return first == null || p._scope.It == null || number < 1 ? null : new Sequence(first, new SuspendInExile(p._scope.It, _ => number));
             }),
+            new Rule(@"(?<first>.+\bdeals .*damage .+)\. Excess damage is dealt to that creature's controller instead\.", (p, m) =>
+            {
+                if (!(p.ParseEffect(m.Groups["first"].Value + ".") is DealDamage damage)) return null;
+                damage.SpillsOver = true;
+                return damage;
+            }),
+            new Rule(@"Choose a (?<what>creature or planeswalker) you control\. All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead(?: \(if it's still on the battlefield\))?\.", (p, m) =>
+                new Sequence(new ChooseCards(PlayerSet.You, new CardFilter("creature or planeswalker you control", "Creature", "Planeswalker") { Side = Side.You }, ZoneType.Battlefield, 1), new Act(c => GapScripts.TakeDamage(c, CardSet.Selected)))),
             // Exiled as a cost.
             new Rule(@"Put (?<n>[a-z]+) time counters on the exiled card\. If it doesn't have suspend, it gains suspend\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value) is var number && number < 1 ? null : new SuspendInExile(CardSet.ExiledWithSource, _ => number)),

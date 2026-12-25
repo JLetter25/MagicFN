@@ -326,5 +326,165 @@ namespace Commander.Tests
             game.ResolveStack("Cast nothing");
             Assert.That((siege.Zone, siege.Name), Is.EqualTo((ZoneType.Exile, "Invasion of Segovia")));
         }
+
+        // ---------------------------------------------------------------- Entering the battlefield blocking (506.3e, 509.4)
+
+        [Test]
+        public void BrimazBringsASecondBlocker()
+        {
+            var game = new TestGame().Main();
+            var attacker = game.Put(0, Creature(2, 4));
+            var brimaz = game.Put(1, Real("Brimaz, King of Oreskos"));
+            game.Fight(attacker, At(1), brimaz);
+            game.ResolveStack();
+            var token = game.Player(1).Battlefield.Single(c => c.IsToken);
+            Assert.That(game.State.Combat.Attackers.Single().BlockerIds, Is.EqualTo(new[] { brimaz.InstanceId, token.InstanceId }));
+            Assert.That(token.IsTapped, Is.False);
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Assert.That(attacker.Zone, Is.EqualTo(ZoneType.Graveyard), "3 and 1 damage");
+        }
+
+        [Test]
+        public void ACreatureThatEntersBlockingNeverBlocked()
+        {
+            var game = new TestGame().Main();
+            var attacker = game.Put(0, Creature(2, 9, "Whenever this creature becomes blocked by a creature, you gain 1 life.\nWhenever this creature becomes blocked, you gain 10 life."));
+            game.Put(1, Enchantment("Whenever a creature you control blocks, you gain 100 life."));
+            game.Fight(attacker, At(1));
+            game.Pass();
+            game.Cast(1, Instant("Create a 1/1 green Saproling creature token that's blocking target creature attacking you."), "G", On(attacker));
+            game.ResolveStack();
+            game.Choose(0); // Which of the two comes first.
+            game.ResolveStack();
+            Assert.That((game.Player(0).Life, game.Player(1).Life), Is.EqualTo((51, 40)));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Assert.That(game.Player(1).Life, Is.EqualTo(40), "It is blocked now.");
+        }
+
+        [Test]
+        public void ATokenDoesNotBlockWhatIsGone()
+        {
+            var game = new TestGame().Main();
+            var attacker = game.Put(0, Creature(2, 4));
+            game.Fight(attacker, At(1), game.Put(1, Real("Brimaz, King of Oreskos")));
+            game.Engine.MoveCard(attacker, ZoneType.Hand);
+            game.ResolveStack();
+            Assert.That(game.Player(1).Battlefield.Count(c => c.IsToken), Is.EqualTo(1));
+            Assert.That(game.State.Combat.Attackers, Is.Empty);
+        }
+
+        // ---------------------------------------------------------------- Damage that goes elsewhere (614.9)
+
+        [TestCase("Gandalf's Sanction", "URC", 2)]
+        [TestCase("Ravenous Tyrannosaurus", "GRCCCC", 1)]
+        public void ExcessDamageGoesToTheController(string name, string mana, int excess)
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(1, Creature(2, 2));
+            if (name == "Gandalf's Sanction")
+            {
+                for (var i = 0; i < 4; i++) game.Put(0, TestCards.LightningBolt, ZoneType.Graveyard);
+                game.Resolve(0, Real(name), mana, On(bear));
+            }
+            else
+            {
+                var dino = game.Put(0, Real(name));
+                game.Attack((dino, At(2)));
+                game.Say(bear.Name);
+                game.ResolveStack();
+                excess = dino.Power - 2;
+            }
+            Assert.That((bear.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, 40 - excess)));
+        }
+
+        [Test]
+        public void ExcessDamageIsDealtAtTheSameTime()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(1, Creature(2, 2));
+            game.Put(0, Creature(5, 5, "Trample\nWhenever this creature deals damage, draw a card."));
+            var strong = game.Player(0).Battlefield.Single();
+            var cards = game.Player(0).Hand.Count;
+            game.Resolve(0, Real("Ram Through"), "GC", On(strong), On(bear));
+            game.ResolveStack();
+            Assert.That((game.Player(1).Life, game.Player(0).Hand.Count), Is.EqualTo((37, cards + 1)));
+        }
+
+        [Test]
+        public void SavingGraceTakesAllDamageOfTheTurn()
+        {
+            var game = new TestGame().Main();
+            var (wall, bear) = (game.Put(0, Creature(0, 5)), game.Put(0, Creature(2, 2)));
+            game.Resolve(0, Real("Saving Grace"), "CW", On(wall));
+            game.ResolveStack();
+            game.Resolve(0, TestCards.LightningBolt, "R", At(0));
+            game.Resolve(0, TestCards.LightningBolt, "R", On(bear));
+            Assert.That((game.Player(0).Life, bear.Zone, wall.DamageMarked), Is.EqualTo((40, ZoneType.Battlefield, 6)));
+            game.Main(0);
+            game.Resolve(0, TestCards.LightningBolt, "R", At(0));
+            Assert.That(game.Player(0).Life, Is.EqualTo(37), "Only that turn.");
+        }
+
+        [Test]
+        public void GideonsSacrificeEndsWhenThePermanentLeaves()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Creature(2, 2));
+            game.Cast(0, Real("Gideon's Sacrifice"), "W");
+            game.ResolveStack();
+            game.Resolve(0, TestCards.LightningBolt, "R", At(0));
+            Assert.That((game.Player(0).Life, bear.Zone), Is.EqualTo((40, ZoneType.Graveyard)));
+            game.Resolve(0, TestCards.LightningBolt, "R", At(0));
+            Assert.That(game.Player(0).Life, Is.EqualTo(37));
+        }
+
+        // ---------------------------------------------------------------- Hone counters (122.1j) and flip cards (710)
+
+        [Test]
+        public void HoneCountersMakeTheEquippedCreatureStronger()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Creature(2, 2));
+            game.Put(1, Creature(1, 1));
+            game.Put(1, Creature(1, 1));
+            var sting = game.Cast(0, Real("Sting, Bilbo's Sword"), "CC");
+            game.PassAround();
+            game.Say("P1", bear.Name);
+            game.ResolveStack();
+            Assert.That((sting.GetCounters("hone"), sting.AttachedToId, bear.Power, bear.Toughness), Is.EqualTo((2, (int?)bear.InstanceId, 4, 2)));
+            Assert.That(CardReasons.Get(game.State, bear, 0), Has.Some.Contains("+2/+0 from hone counters on Sting, Bilbo's Sword"));
+            game.Resolve(0, Real("Dwalin, Weaponmaster"), "RC");
+            game.ResolveStack();
+            Assert.That(bear.Power, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void RuneTailIsFlippedForGood()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Creature(2, 2));
+            game.Resolve(0, RealTwoFacedCards.Real("Rune-Tail, Kitsune Ascendant"), "CCW");
+            var fox = game.Player(0).Battlefield.Single(c => c.ManaValue == 3);
+            game.ResolveStack();
+            Assert.That((fox.Name, fox.IsCreature, fox.ManaValue, fox.Effective.Colors.Single()), Is.EqualTo(("Rune-Tail's Essence", false, 3, ManaType.W)));
+            game.Resolve(0, TestCards.LightningBolt, "R", On(bear));
+            Assert.That(bear.DamageMarked, Is.EqualTo(0));
+            game.Engine.MoveCard(fox, ZoneType.Hand);
+            Assert.That(fox.Name, Is.EqualTo("Rune-Tail, Kitsune Ascendant"));
+        }
+
+        [Test]
+        public void TheOtherSideOfASiegeCanBeASorcery()
+        {
+            var front = MockDecks.Card("Siege of Tests", "{G}", "Battle — Siege", "When this Siege enters, you gain 2 life.");
+            front.Defense = "1";
+            var game = new TestGame().Main();
+            var siege = game.Resolve(0, TestCards.TwoFaced("transform", front, MockDecks.Card("Tested Song", "", "Sorcery", "You gain 7 life.")), "G");
+            game.Say("P2");
+            game.ResolveStack();
+            game.Resolve(0, Real("Lightning Bolt"), "R", On(siege));
+            game.ResolveStack("Cast Tested Song");
+            Assert.That((game.Player(0).Life, siege.Zone, siege.Name), Is.EqualTo((49, ZoneType.Graveyard, "Siege of Tests")));
+        }
     }
 }

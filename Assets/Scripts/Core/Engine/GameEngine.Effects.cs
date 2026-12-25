@@ -773,6 +773,15 @@ namespace Commander.Core.Engine
             TurnOver(card);
         }
 
+        void IGameEffects.Flip(int cardId)
+        {
+            var card = State.GetCard(cardId);
+            if (card.Zone != ZoneType.Battlefield || card.CopiedFace != null || card.CurrentFaceIndex != 0 || card.Definition.Layout != "flip") return;
+            var before = card.Name;
+            card.CurrentFaceIndex = 1;
+            WriteLog($"{before} is flipped and is {card.Name} now.");
+        }
+
         /// <summary>Both kinds of double-faced cards can transform (rule 712.3), but not into an instant or a sorcery (rule 701.27e).</summary>
         private static bool CanTurnOver(CardInstance card)
         {

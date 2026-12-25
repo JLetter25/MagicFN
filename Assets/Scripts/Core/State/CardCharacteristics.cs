@@ -180,6 +180,12 @@ namespace Commander.Core.State
                     Array.Empty<string>(), null, null, null, null, CardBehavior.Fuse(left.Behavior, right.Behavior));
             }
             var face = card.CardFaces[faceIndex];
+            // The mana cost and the color of a flip card stay when it is flipped (710.1c).
+            if (faceIndex == 1 && card.Layout == "flip")
+            {
+                var front = card.CardFaces[0];
+                return new CardCharacteristics(face.Name, front.ManaCost, face.TypeLine, face.OracleText, front.Colors, face.Power, face.Toughness, null, null, CardRegistry.GetBehavior(card, 1));
+            }
             return new CardCharacteristics(face.Name, face.ManaCost, face.TypeLine, face.OracleText, face.Colors,
                 face.Power, face.Toughness, face.Loyalty, face.Defense, CardRegistry.GetBehavior(card, faceIndex));
         }

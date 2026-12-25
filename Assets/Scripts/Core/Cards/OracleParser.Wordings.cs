@@ -247,7 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
-            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text) ?? ParseNearClause(text)) is Effect small) return small;
+            if ((ParseGapClause(text) ?? ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text) ?? ParseNearClause(text)) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);

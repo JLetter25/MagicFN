@@ -133,6 +133,10 @@ namespace Commander.Core.State
                 card.Effective.Power += bonus + power;
                 card.Effective.Toughness += bonus + toughness;
             }
+            foreach (var equipment in permanents.Where(c => c.GetCounters(CounterType.Hone) > 0 && c.Effective.HasType("Equipment")))
+            {
+                if (equipment.AttachedToId is int id && permanents.FirstOrDefault(c => c.InstanceId == id) is CardInstance host && host.Effective.HasType("Creature")) host.Effective.Power += equipment.GetCounters(CounterType.Hone);
+            }
             Apply(Layer.ChangeStats);
             Apply(Layer.SwitchStats);
             Apply(Layer.Restrictions);

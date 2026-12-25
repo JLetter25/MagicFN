@@ -38,6 +38,9 @@ namespace Commander.Core.State
 
         /// <summary>The permanent is exiled instead of being put into a graveyard.</summary>
         public const string Finality = "finality";
+
+        /// <summary>On an Equipment. Each gives +1/+0 to the creature it is attached to (122.1j).</summary>
+        public const string Hone = "hone";
     }
 
     /// <summary>One physical card or token in a game. Two copies of the same card are two instances.</summary>
@@ -355,7 +358,7 @@ namespace Commander.Core.State
                 if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
                 if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
-                var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
+                var face = CurrentFaceIndex > 0 && (Definition.Layout == "transform" || Definition.Layout == "flip") ? GetFace(0) : Face;
                 return ValueOf(face) + (Zone == ZoneType.Stack ? SpellX * (face.ManaCost?.XCount ?? 0) : 0);
             }
         }

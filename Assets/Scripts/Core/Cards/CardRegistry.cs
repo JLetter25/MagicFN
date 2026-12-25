@@ -77,13 +77,9 @@ namespace Commander.Core.Cards
         private static IEnumerable<string> FindStructuralProblems(CardDefinition card, int faceIndex, string manaCost, string typeLine)
         {
             if (ManaCost.Parse(manaCost)?.IsSupported == false) yield return $"[The mana cost {manaCost} cannot be paid]";
-            if (faceIndex > 0 && !new[] { "transform", "modal_dfc", "adventure", "split", "reversible_card", "prepare" }.Contains(card.Layout))
+            if (faceIndex > 0 && !new[] { "transform", "modal_dfc", "adventure", "split", "reversible_card", "prepare", "flip" }.Contains(card.Layout))
             {
                 yield return $"[The second face of a \"{card.Layout}\" card cannot be reached]";
-            }
-            if (typeLine.Contains("Siege") && card.CardFaces.Length > 1 && !CardCharacteristics.IsPermanentType(card.CardFaces[1].TypeLine))
-            {
-                yield return "[Casting the back of a defeated Siege when it is not a permanent]";
             }
         }
 

@@ -175,6 +175,18 @@ namespace Commander.Table3D
                 if (label.Card != null) ShowCard(label, _motion.IsBusy && _motion.Cards[i].IsFlying);
             }
 
+            // Who has lost, for example, is not given away before the hit.
+            if (!_motion.IsBeforeHit)
+            {
+                ShowSeats(view);
+                ShowAreaNames();
+            }
+            ShowCallout();
+            PlaceLabels();
+        }
+
+        private void ShowSeats(TableView view)
+        {
             while (_seatLabels.Count < _layout.Seats.Count) _seatLabels.Add(CreateSeatLabel());
             for (var i = 0; i < _seatLabels.Count; i++)
             {
@@ -195,18 +207,13 @@ namespace Commander.Table3D
                 label.Root.EnableInClassList("seat--usable", _game.GetActions(seat.PlayerId).Count > 0 || _game.FindCombatTarget(seat.PlayerId) != null);
                 label.Root.EnableInClassList("seat--aim", _game.Picks?.Aim?.PlayerId == seat.PlayerId);
             }
-            ShowAreaNames();
-            ShowCallout();
-            PlaceLabels();
         }
 
         /// <summary>Changes that come quickly after each other are added up.</summary>
         private void ShowLife(SeatLabel label, SeatView seat)
         {
             var now = Time.unscaledTime;
-            var isKnown = _shownLife.TryGetValue(seat.PlayerId, out var shown);
-            if (isKnown && _motion.IsBeforeHit) return;
-            var last = isKnown ? shown : (seat.Life, 0, 0);
+            var last = _shownLife.TryGetValue(seat.PlayerId, out var shown) ? shown : (seat.Life, 0, 0);
             if (last.Life != seat.Life)
             {
                 var change = seat.Life - last.Life + (now < last.Until ? last.Change : 0);

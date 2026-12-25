@@ -32,9 +32,10 @@ namespace Commander.Table3D
         /// <summary>The current fight, and what the next thing on the stack aims at.</summary>
         internal static IEnumerable<TableArrow> Find(GameState state)
         {
+            if (state.IsGameOver) yield break;
             foreach (var attack in state.Combat?.Attackers ?? Enumerable.Empty<AttackingCreature>())
             {
-                if (!attack.HasLostTarget) yield return new TableArrow(TableArrowKind.Attack, attack.CardId, attack.Target.CardId, attack.Target.PlayerId);
+                if (!attack.HasLostTarget && !state.GetPlayer(attack.DefendingPlayerId).HasLost) yield return new TableArrow(TableArrowKind.Attack, attack.CardId, attack.Target.CardId, attack.Target.PlayerId);
                 foreach (var blocker in attack.BlockerIds) yield return new TableArrow(TableArrowKind.Block, blocker, attack.CardId, null);
             }
             var top = state.Stack.LastOrDefault();

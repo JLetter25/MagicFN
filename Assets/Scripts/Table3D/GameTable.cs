@@ -215,7 +215,7 @@ namespace Commander.Table3D
             ShowView();
             ShowLabels(view);
             ShowArrows();
-            ShowPanel();
+            if (!_motion.IsBeforeHit || !_game.IsOver) ShowPanel(); // The end is not told before the last hit.
             _images.ReleaseUnused();
         }
     }

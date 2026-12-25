@@ -655,6 +655,9 @@ namespace Commander.Core.Effects
         private readonly CardSet _from;
         private readonly CardSet _to;
 
+        /// <summary>The kind that moves, or null when the player chooses.</summary>
+        public string Type { get; internal set; }
+
         public MoveCounter(CardSet from, CardSet to)
         {
             _from = from;
@@ -665,7 +668,7 @@ namespace Commander.Core.Effects
         {
             var from = _from.Find(context).FirstOrDefault();
             var to = _to.Find(context).FirstOrDefault();
-            var types = from?.Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList();
+            var types = from?.Counters.Where(c => c.Value > 0 && (Type == null || c.Key == Type)).Select(c => c.Key).ToList();
             if (to == null || types == null || types.Count == 0) yield break;
             var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: which counter moves?", types.Select((t, i) => new ChoiceOption(t, value: i)), context.Source.InstanceId);
             yield return ask;

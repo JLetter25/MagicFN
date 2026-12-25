@@ -76,15 +76,30 @@ namespace Commander.Core.Effects
     {
         private readonly Dictionary<int, CardSnapshot> _snapshots = new Dictionary<int, CardSnapshot>();
 
-        private readonly int _movesBefore;
+        private int _movesBefore;
 
         /// <summary>How much had happened this turn before this spell or ability began to resolve.</summary>
-        internal int EventsBefore { get; }
+        internal int EventsBefore { get; private set; }
 
         /// <summary>The cards that have changed zones since this spell or ability began to resolve.</summary>
         internal IEnumerable<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedCards => State.Moves.Skip(_movesBefore);
 
+        /// <summary>For "that many" after permanents were exiled, also in an ability that this has set up for later.</summary>
+        internal int CountExiled() => MovedCards.Count(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile) + ExiledBefore;
+        internal int ExiledBefore { get; set; }
+
         private string _chosenType;
+
+        /// <summary>For "repeat this process": set by the part that says so.</summary>
+        internal bool Repeats { get; set; }
+
+        /// <summary>Each time counts for itself, so that "if a land card was milled this way" is about the last time only.</summary>
+        internal (int, int) StartOver((int Moves, int Events)? at = null)
+        {
+            var before = (_movesBefore, EventsBefore);
+            (_movesBefore, EventsBefore) = at ?? (State.Moves.Count, State.History.Count);
+            return before;
+        }
 
         /// <summary>For rules questions that belong to a card but not to a stack item, such as static abilities.</summary>
         /// <param name="state">The game.</param>
@@ -173,6 +188,9 @@ namespace Commander.Core.Effects
         /// <summary>The value chosen for {X}.</summary>
         public int X => Item?.X ?? AnnouncedX;
 
+        /// <summary>What already took the place of the draw that this is about. It does not do so again (614.5).</summary>
+        internal List<RuleChange> UsedDraws { get; } = new List<RuleChange>();
+
         /// <summary>For "choose an opponent": who that is.</summary>
         internal int? ChosenPlayerId { get; set; }
 
@@ -184,6 +202,9 @@ namespace Commander.Core.Effects
 
         /// <summary>Cards that an earlier effect found, chose or created, for "that card" and "those cards".</summary>
         public List<int> Selected { get; } = new List<int>();
+
+        /// <summary>What an earlier effect has looked at, revealed or exiled from libraries, for "the rest".</summary>
+        internal LibraryPile Pile { get; set; }
 
         /// <summary>Who voted for what: the number of the word, or the id of the card.</summary>
         internal List<(int PlayerId, int Choice)> Votes { get; } = new List<(int PlayerId, int Choice)>();

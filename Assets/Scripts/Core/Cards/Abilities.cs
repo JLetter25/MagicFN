@@ -540,6 +540,12 @@ namespace Commander.Core.Cards
 
         /// <summary>Abilities in quotation marks, as in "Lands you control have '{T}: Add one mana of any color.'"</summary>
         public CardBehavior Abilities { get; internal set; }
+
+        /// <summary>For "has all activated abilities of ...": the cards that have them. It is looked up when the abilities are worked out.</summary>
+        internal Func<EffectContext, IEnumerable<CardInstance>> ActivatedOf { get; set; }
+
+        /// <summary>For "has all loyalty abilities of ...".</summary>
+        internal bool OnlyLoyaltyOf { get; set; }
     }
 
     /// <summary>Changes what spells cost.</summary>

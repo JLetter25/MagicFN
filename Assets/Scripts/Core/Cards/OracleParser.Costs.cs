@@ -171,6 +171,7 @@ namespace Commander.Core.Cards
         private static readonly ManaType[] Colors = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
         private static readonly Regex DamageAfterMana = new Regex(@"^(?:~|It) deals (?<n>\d+) damage to you\.$", Options);
         private static readonly Regex LifeAfterMana = new Regex(@"^You gain (?<n>\d+) life\.$", Options);
+        private static readonly Regex NotForSpells = new Regex(@"^This mana can't be spent to cast (?:a )?non(?<type>[a-z]+) spells?\.$", Options);
         private static readonly Regex Spend = new Regex(@"^Spend this mana only (?<what>(?:to|on) .+)\.$", Options);
         private static readonly Regex WhenSpent = new Regex(@"^When(?:ever)? (?:that|this) mana is spent to cast (?:an? )?(?<spells>.+?), (?<effect>.+)$", Options);
         private static readonly Regex InsteadIf = new Regex(@"^If (?<condition>[^,.]+), (?:instead )?(?<add>add .+?)(?: instead)?\.$", Options);
@@ -210,6 +211,11 @@ namespace Commander.Core.Cards
                 else if (spend.Success)
                 {
                     if (restriction != null || (restriction = ParseRestriction(spend.Groups["what"].Value)) == null) return false;
+                }
+                else if (NotForSpells.Match(sentence) is Match never && never.Success)
+                {
+                    if (restriction != null || ParseType(never.Groups["type"].Value) is not string type) return false;
+                    restriction = new ManaRestriction($"not to cast non{type.ToLowerInvariant()} spells", p => p.Spell == null || p.IsSpellOf(type)) { AllowsOtherCosts = true };
                 }
                 else if (spent.Success)
                 {

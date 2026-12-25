@@ -1,3 +1,4 @@
+using System;
 using Commander.Core.Cards;
 using Commander.Core.Models;
 
@@ -46,7 +47,16 @@ namespace Commander.Core.State
         public CardInstance OnceFrom { get; set; }
         public object OnceKey { get; set; }
 
-        public bool IsFor(CardInstance card) => card.InstanceId == CardId && card.ZoneChangeCount == ZoneChanges;
+        /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token". Null for always.</summary>
+        internal Func<bool> IsUsable { get; set; }
+
+        public bool IsFor(CardInstance card) => card.InstanceId == CardId && card.ZoneChangeCount == ZoneChanges && IsUsable?.Invoke() != false;
+    }
+
+    /// <summary>How many more cards of a group can be played: for "you may play one of those cards" and "up to two of them".</summary>
+    internal sealed class PlayLimit
+    {
+        public int Left { get; set; }
     }
 
     /// <summary>A change to the rules that a resolved spell or ability leaves behind, such as "Your opponents can't cast spells this turn."</summary>

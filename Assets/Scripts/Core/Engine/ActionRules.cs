@@ -502,7 +502,7 @@ namespace Commander.Core.Engine
 
         /// <summary>The usual places to cast a card from.</summary>
         private static bool IsCastableByItself(PlayerState player, CardInstance card) => card.OwnerId == player.PlayerId &&
-            (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && card.IsOnAdventure) ||
+            (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && (card.IsOnAdventure || card.IsCastableFromExile)) ||
              (card.Zone == ZoneType.Graveyard && card.HasFlashback));
 
         private static bool FitsSpell(GameState state, PlayerState player, ActiveStatic rule, CardInstance card, int faceIndex) =>
@@ -547,11 +547,12 @@ namespace Commander.Core.Engine
                 if (permission.IsSorcerySpeed && !IsSorceryTime(state, player)) continue;
                 yield return permission;
             }
-            if (card.OwnerId != player.PlayerId || (card.Zone != ZoneType.Hand && card.Zone != ZoneType.Graveyard && card.Zone != ZoneType.Library && card.Zone != ZoneType.Exile)) yield break;
+            if ((card.Zone != ZoneType.Hand && card.Zone != ZoneType.Graveyard && card.Zone != ZoneType.Library && card.Zone != ZoneType.Exile && !(card.Zone == ZoneType.Command && card.IsCommander))) yield break;
             foreach (var active in state.FindRules(RuleType.PlayFromZone, player))
             {
                 var rule = active.Ability.Rule;
-                if (rule.Zone != card.Zone || (rule.Zone == ZoneType.Library && player.Library[0] != card)) continue;
+                if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && player.Library[0] != card)) continue;
+                if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) continue;
                 if (face.IsLand ? !rule.ForLands : !rule.ForSpells) continue;
                 if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) continue;
                 var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
@@ -565,6 +566,7 @@ namespace Commander.Core.Engine
                     ForSpells = rule.ForSpells,
                     PaysLifeInstead = rule.PaysLifeInstead,
                     IsFree = rule.IsFree,
+                    InsteadOfMana = rule.InsteadOfMana,
                     ExilesAfterwards = rule.ExilesAfterwards,
                     Extra = rule.Extra,
                     OnceFrom = rule.IsOncePerTurn ? active.Source : null,

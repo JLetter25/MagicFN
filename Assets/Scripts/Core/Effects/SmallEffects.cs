@@ -70,7 +70,7 @@ namespace Commander.Core.Effects
             }
             else
             {
-                var ask = new ChoiceRequest(ChoiceType.Player, context.ControllerId, $"{context.Source.Name}: choose an opponent.", players.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), context.Source.InstanceId);
+                var ask = new ChoiceRequest(ChoiceType.Player, context.ControllerId, $"{context.Source.Name}: choose {(_among.Find(context).Any(p => p.PlayerId == context.ControllerId) ? "a player" : "an opponent")}.", players.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), context.Source.InstanceId);
                 yield return ask;
                 context.ChosenPlayerId = ask.Value;
             }

@@ -139,7 +139,10 @@ namespace Commander.Core.Cards
         CopiesSpellsMore,
 
         /// <summary>"If an opponent would search a library, that player searches the top four cards of that library instead."</summary>
-        SearchesOnlyTop
+        SearchesOnlyTop,
+
+        /// <summary>"If you would draw a card, instead ...": <see cref="RuleChange.Instead"/>.</summary>
+        DrawsOtherwise
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>
@@ -227,6 +230,24 @@ namespace Commander.Core.Cards
 
         /// <summary>For AbilitiesCostLess: only equip abilities.</summary>
         internal bool OnlyEquip { get; set; }
+
+        /// <summary>For PlayFromZone: "you may pay ... rather than pay the mana cost".</summary>
+        internal ManaCost InsteadOfMana { get; set; }
+
+        /// <summary>For DrawsOtherwise: what happens instead of the draw.</summary>
+        internal Effect Instead { get; set; }
+
+        /// <summary>For "you may instead".</summary>
+        internal bool IsChoice { get; set; }
+
+        /// <summary>For "while your library has no cards in it".</summary>
+        internal bool OnlyWithoutLibrary { get; set; }
+
+        /// <summary>For PlayFromZone: only cards exiled with the permanent, whoever owns them.</summary>
+        internal bool OnlyExiledWithIt { get; set; }
+
+        /// <summary>For PlayFromZone: "from any graveyard".</summary>
+        internal bool OfAnyOwner { get; set; }
 
         /// <summary>For SpendsManaAsAnyColor: only to activate abilities. <see cref="ForSpells"/> is only to cast spells.</summary>
         internal bool ForAbilities { get; set; }

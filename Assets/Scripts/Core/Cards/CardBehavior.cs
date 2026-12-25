@@ -172,6 +172,9 @@ namespace Commander.Core.Cards
         /// <summary>For "If this would be put into a graveyard from anywhere, shuffle it into its owner's library instead."</summary>
         public bool ShufflesInsteadOfGraveyard { get; internal set; }
 
+        /// <summary>For "You may cast this card from exile."</summary>
+        internal bool IsCastFromExile { get; set; }
+
         /// <summary>For "If this would be put into a graveyard from anywhere, exile it instead."</summary>
         public bool ExiledInsteadOfGraveyard { get; internal set; }
 

@@ -126,7 +126,12 @@ namespace Commander.Core.Cards
         private Condition ParseHistoryCondition(string text)
         {
             if (Regex.IsMatch(text, "^you attacked this turn$", Options)) return CountAttackers(1);
-            var match = Regex.Match(text, @"^you attacked with (?<n>\w+) or more creatures this turn$", Options);
+            var match = Regex.Match(text, @"^you attacked with an? (?<what>[a-z -]+) this turn$", Options);
+            if (match.Success && ParsePermanents(match.Groups["what"].Value) is CardFilter kind)
+            {
+                return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card != null && e.Snapshot.ControllerId == c.ControllerId && kind.MatchesSnapshot(e.Snapshot, c)));
+            }
+            match = Regex.Match(text, @"^you attacked with (?<n>\w+) or more creatures this turn$", Options);
             if (match.Success) return ParseWord(match.Groups["n"].Value.ToLowerInvariant()) is var number && number > 0 ? CountAttackers(number) : null;
             if (Regex.IsMatch(text, "^you haven't cast (?:a|another) spell this turn$", Options)) return ParseHistoryCondition(text.Replace("haven't cast", "have cast"))?.Not;
             if (Regex.IsMatch(text, "^it's the first combat phase of the turn$", Options)) return new Condition(text, c => c.State.CombatsThisTurn <= 1);

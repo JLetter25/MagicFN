@@ -33,6 +33,7 @@ namespace Commander.Core.Cards
             match = RollsOrFlips.Match(text);
             if (match.Success)
             {
+                if (match.Groups["roll"].Success) _scope.ThatMuch = Amount.FromTrigger;
                 if (match.Groups["roll"].Success) return One(new TriggerCondition(TriggerType.RollsDice) { Player = Side.You });
                 var how = match.Groups["how"].Value.ToLowerInvariant();
                 return One(new TriggerCondition(TriggerType.FlipsCoin) { Player = Side.You, Fits = (e, _) => how.Length == 0 || (e.Amount == 1) == (how == "win") });

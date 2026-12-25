@@ -238,7 +238,7 @@ namespace Commander.Core.Engine
         /// <summary>Whether a card can be played as a land or cast is left to the rules check.</summary>
         private static IEnumerable<GameAction> GetCardPlays(GameState state, PlayerState player, bool tapsForMana)
         {
-            var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure))
+            var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure || c.IsCastableFromExile))
                 .Concat(player.Graveyard.Where(c => c.HasFlashback)).Concat(FindPermittedCards(state, player)).Distinct()
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
             return playable.Select(p => (GameAction)new PlayLand(player.PlayerId, p.InstanceId, p.Face))
@@ -258,7 +258,10 @@ namespace Commander.Core.Engine
         private static IEnumerable<CardInstance> FindPermittedCards(GameState state, PlayerState player)
         {
             var cards = state.PlayPermissions.Where(p => p.PlayerId == player.PlayerId && state.TryGetCard(p.CardId, out var card) && p.IsFor(card)).Select(p => state.GetCard(p.CardId)).ToList();
-            foreach (var zone in state.FindRules(RuleType.PlayFromZone, player).Select(r => r.Ability.Rule.Zone.Value).Distinct())
+            var rules = state.FindRules(RuleType.PlayFromZone, player).ToList();
+            cards.AddRange(rules.Where(r => r.Ability.Rule.OnlyExiledWithIt).SelectMany(r => OracleParser.FindExiledWith(state, r.Source)));
+            foreach (var zone in rules.Where(r => r.Ability.Rule.OfAnyOwner).Select(r => r.Ability.Rule.Zone.Value).Distinct()) cards.AddRange(state.LivingPlayers.Where(p => p != player).SelectMany(p => p.GetZone(zone)));
+            foreach (var zone in rules.Where(r => !r.Ability.Rule.OnlyExiledWithIt).Select(r => r.Ability.Rule.Zone.Value).Distinct())
             {
                 cards.AddRange(zone == ZoneType.Library ? player.Library.Take(1) : player.GetZone(zone));
             }

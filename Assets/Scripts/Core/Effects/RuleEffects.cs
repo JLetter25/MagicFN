@@ -112,11 +112,23 @@ namespace Commander.Core.Effects
         public bool ExilesAfterwards { get; set; }
         public bool IsFree { get; set; }
 
+        /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
+        public bool PaysLifeInstead { get; set; }
+
+        /// <summary>For "you may play one of those cards": how many. Null for all of them.</summary>
+        public Amount Most { get; set; }
+
+        /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token".</summary>
+        public Condition Whenever { get; set; }
+
         /// <summary>Which spells can be cast, or null for all.</summary>
         public CardFilter Spells { get; set; }
 
         protected override void Apply(EffectContext context)
         {
+            var limit = Most == null ? null : new PlayLimit { Left = Most.Evaluate(context) };
+            if (limit?.Left < 1) return;
+            var isUsable = Whenever == null ? null : (Func<bool>)(() => Whenever.IsMet(context));
             foreach (var player in Who.Find(context))
             {
                 foreach (var card in _cards.Find(context).Where(c => Spells?.Matches(c, context) != false))
@@ -125,6 +137,7 @@ namespace Commander.Core.Effects
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
                         SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
+                        PaysLifeInstead = PaysLifeInstead, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
                 }
@@ -151,6 +164,9 @@ namespace Commander.Core.Effects
         /// <summary>For "any number of spells".</summary>
         public bool IsAnyNumber { get; set; }
 
+        /// <summary>For "up to two spells". Null when the text does not say it so.</summary>
+        internal Amount Most { get; set; }
+
         /// <summary>False for "you may cast it" without a word about its cost.</summary>
         public bool IsFree { get; set; } = true;
 
@@ -169,6 +185,7 @@ namespace Commander.Core.Effects
         {
             var maximum = MaximumManaValue?.Evaluate(context);
             var cards = _cards.Find(context).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
+            var most = Most?.Evaluate(context) ?? int.MaxValue;
             foreach (var player in Who.Find(context))
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
@@ -183,7 +200,7 @@ namespace Commander.Core.Effects
                     foreach (var request in context.Game.PlayLand(player.PlayerId, land.InstanceId)) yield return request;
                     yield break;
                 }
-                while (true)
+                while (most > 0)
                 {
                     var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count && !(c.Card.ManaValue > maximum)).Select(c => c.Card)
                         .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), _spells)).ToList();
@@ -194,7 +211,7 @@ namespace Commander.Core.Effects
                     var card = context.State.GetCard(ask.CardId.Value);
                     var outcome = new Outcome();
                     foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, Permit(card), _spells, outcome)) yield return request;
-                    if (outcome.IsSuccess) context.LastAmount = 1;
+                    if (outcome.IsSuccess) (context.LastAmount, most) = (1, most - 1);
                     if (outcome.IsSuccess && !IsAnyNumber) break;
                     // Somebody who takes a spell back can still choose another one, but is not asked about the same one for ever.
                     if (!outcome.IsSuccess) cards.RemoveAll(c => c.Card == card);
@@ -223,6 +240,7 @@ namespace Commander.Core.Effects
             var count = Math.Max(0, _count.Evaluate(context));
             var cards = _who.Find(context).SelectMany(p => p.Library.Take(count)).Select(c => c.InstanceId).ToList();
             context.Selected.Clear();
+            context.Pile = null;
             if (cards.Count == 0) return;
             var names = IsHidden ? $"{cards.Count} face-down {(cards.Count == 1 ? "card" : "cards")}" : string.Join(", ", cards.Select(id => context.State.GetCard(id).Name));
             context.Game.Write($"{names} {(cards.Count == 1 ? "is" : "are")} exiled.");
@@ -231,6 +249,7 @@ namespace Commander.Core.Effects
             // For "cards exiled with this enchantment".
             if (context.Item?.SourceSnapshot != null) context.Game.LinkExiledCards(context.Item, cards, false);
             context.Selected.AddRange(cards);
+            context.Pile = new LibraryPile(cards.Select(context.State.GetCard).Where(c => c.Zone == ZoneType.Exile));
         }
     }
 

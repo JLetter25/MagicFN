@@ -82,6 +82,9 @@ namespace Commander.Core.State
         public string CastingOption { get; internal set; }
         public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();
 
+        /// <summary>The same mana, with where it came from.</summary>
+        internal IReadOnlyList<ManaUnit> Payment { get; set; } = Array.Empty<ManaUnit>();
+
         /// <summary>How much of <see cref="ManaSpent"/> came from Treasures.</summary>
         internal int TreasureMana { get; set; }
         public int CommanderTaxPaid { get; internal set; }

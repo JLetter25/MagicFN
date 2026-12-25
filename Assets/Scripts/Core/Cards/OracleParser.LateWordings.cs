@@ -242,6 +242,7 @@ namespace Commander.Core.Cards
                 return new MoveToZone(new CardSet(card.Text, c => card.Find(c).Where(o => o.Zone == ZoneType.Graveyard)), ZoneType.Battlefield) { UnderYourControl = true, SelectsCards = true };
             }
             match = OneOfThem.Match(text);
+            if (match.Success && _scope.HasPile && ParsePileMove(text, false) is Effect fromPile) return fromPile;
             if (match.Success)
             {
                 var cards = _scope.Those ?? _scope.That;

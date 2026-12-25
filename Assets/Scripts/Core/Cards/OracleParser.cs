@@ -138,6 +138,15 @@ namespace Commander.Core.Cards
             public CopyOnStack Copied;
             public TakeSpell Taken;
 
+            /// <summary>Cards from a library were looked at, revealed or exiled, so that "the rest" and "from among them" mean something.</summary>
+            public bool HasPile;
+
+            /// <summary>Inside something that can say "repeat this process".</summary>
+            public bool CanRepeat;
+
+            /// <summary>What "the chosen kind" can be, after "choose land or nonland".</summary>
+            public CardFilter[] Kinds;
+
             /// <summary>The ability triggers when a spell is cast, so "that spell" is on the stack.</summary>
             public bool IsAboutCastSpell;
 

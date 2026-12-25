@@ -144,7 +144,7 @@ namespace Commander.Core.Cards
             // Playing cards from other places.
             new StaticRule(@"You may look at the top card of your library any time", (p, m) => Only(m, new RuleChange(RuleType.SeesTopOfLibrary) { Player = Side.You })),
             new StaticRule(@"Play with the top card of your library revealed", (p, m) => Only(m, new RuleChange(RuleType.SeesTopOfLibrary) { Player = Side.You, IsRevealed = true })),
-            new StaticRule(@"(?<once>Once during each of your turns, you|Once each turn, you|You) may (?:(?<lands>play (?:lands|a land|cards))|(?<spells>cast (?:an? )?(?<what>[A-Za-z, ]*?spells?(?: of the chosen type| with mana value \d+ or less)?)))(?: and (?:(?<lands>play lands)|(?<spells>cast (?<what>[A-Za-z, ]*?spells(?: of the chosen type| with mana value \d+ or less)?))))? " +
+            new StaticRule(@"(?<once>Once during each of your turns, you|Once each turn, you|You) may (?:(?<lands>play (?:lands|a land|cards))|(?<spells>cast (?:an? )?(?<what>[A-Za-z, ]*?spells?(?: of the chosen type| with (?:mana value|power|toughness) \d+ or (?:less|greater))?)))(?: and (?:(?<lands>play lands)|(?<spells>cast (?<what>[A-Za-z, ]*?spells(?: of the chosen type| with (?:mana value|power|toughness) \d+ or (?:less|greater))?))))? " +
                 @"from (?:the top of )?(?<zone>your graveyard|your library)(?: by (?<extra>[^.]+?) in addition to paying (?:its|their) other costs)?" +
                 @"(?<life>\. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost)?(?<exile>\. If (?:a|an|that) [a-z ]*(?:spell|card|permanent|creature)[a-z ]* would (?:be put into your graveyard|leave the battlefield), exile it instead)?", (p, m) =>
             {
@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules))
+            foreach (var rule in TargetCostRules.Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -502,6 +502,7 @@ namespace Commander.Core.Cards
                 var count = m.Groups["n"].Success ? p.ParseNumber(m.Groups["n"].Value) : 1;
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
+                p._scope.HasPile = true;
                 return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>

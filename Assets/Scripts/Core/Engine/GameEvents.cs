@@ -117,16 +117,20 @@ namespace Commander.Core.Engine
     /// <summary>A spell or ability left the stack without resolving.</summary>
     public sealed class StackItemRemoved : GameEvent
     {
-        internal StackItemRemoved(StackItem item, bool isCountered)
+        internal StackItemRemoved(StackItem item, bool isCountered, bool hasLostTargets = false)
         {
             Item = item;
             IsCountered = isCountered;
+            HasLostTargets = hasLostTargets;
         }
 
         public StackItem Item { get; }
 
-        /// <summary>False when it had no legal targets left.</summary>
+        /// <summary>False when it stops for another reason, such as an "if" that is not true any more.</summary>
         public bool IsCountered { get; }
+
+        /// <summary>True when it had no legal targets left.</summary>
+        public bool HasLostTargets { get; }
     }
 
     public sealed class TokenCreated : GameEvent
@@ -143,11 +147,12 @@ namespace Commander.Core.Engine
 
     public sealed class CountersChanged : GameEvent
     {
-        internal CountersChanged(int cardId, string counterType, int count)
+        internal CountersChanged(int cardId, string counterType, int count, int change)
         {
             CardId = cardId;
             CounterType = counterType;
             Count = count;
+            Change = change;
         }
 
         public int CardId { get; }
@@ -155,6 +160,9 @@ namespace Commander.Core.Engine
 
         /// <summary>The new number of these counters.</summary>
         public int Count { get; }
+
+        /// <summary>How many more or, below 0, fewer there are than before.</summary>
+        public int Change { get; }
     }
 
     public sealed class PermanentAttached : GameEvent

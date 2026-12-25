@@ -175,7 +175,7 @@ namespace Commander.Core.Engine
                 if (legends != null && !State.FindRules(RuleType.IgnoresLegendRule, player).Any())
                 {
                     Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",
-                        legends.Select(c => new ChoiceOption($"Keep {c}", c.InstanceId)));
+                        legends.Select(c => new ChoiceOption($"Keep {c.Name}", c.InstanceId)));
                     return true;
                 }
 

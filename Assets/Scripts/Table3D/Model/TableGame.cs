@@ -490,10 +490,8 @@ namespace Commander.Table3D
                 if (WaitedFor is string name)
                 {
                     if (_table.Any(t => t._seat == State.DecisionPlayerId && t._isLost)) return $"{name} has lost the connection. The game waits a minute for them. Then a bot plays on until they are back.";
-                    if (State.Step == TurnStep.Setup) return $"{name} looks at an opening hand.";
-                    // Whoever is about to be named already is not named twice.
-                    var moment = DescribeMoment();
-                    return State.Stack.Count == 0 && State.ActivePlayerId == State.DecisionPlayerId ? moment : $"{moment} Waiting for {name}.";
+                    // What is about to happen comes first, and then whom that waits for.
+                    return State.Stack.Count > 0 ? $"{DescribeMoment()} {WaitingFor}." : $"{WaitingFor}.";
                 }
                 if (_isResponse) return $"{DescribeMoment()} Click a glowing card to {(State.ActivePlayerId == _seat ? "use it now" : "respond")}.";
                 if (_next != null || !IsYourTurnToDecide) return DescribeMoment();
@@ -513,6 +511,21 @@ namespace Commander.Table3D
             }
         }
 
+        public override string Explanation
+        {
+            get
+            {
+                if (IsOver) return "";
+                if (YourDecision == DecisionType.Choice) return QuestionHelp.Explain(State);
+                if (YourDecision == DecisionType.AssignDamage) return "Deal Damage gives each blocker enough to die, one after the other.";
+                if (!_isResponse) return "";
+                var after = State.Stack.Count > 0 ? $"With \"{ResponseText}\" it happens as it says." : $"With \"{ResponseText}\" the game goes on.";
+                return ResponseLeft == null ? after : after + " So it does when the time is up.";
+            }
+        }
+
+        public override string WaitingFor => WaitedFor is string name ? $"{name} {QuestionHelp.DescribeDecision(State, _seat)}" : null;
+
         /// <summary>Helps people who do not know yet what a good hand is.</summary>
         private string DescribeOpeningHand()
         {
@@ -524,7 +537,7 @@ namespace Commander.Table3D
         }
 
         /// <summary>The name of another person that the game waits for, or null. Bots answer at once, also for somebody who is away.</summary>
-        private string WaitedFor => _table.Any(t => t != this && !t._isAway && t._seat == State.DecisionPlayerId) ? NameOf(State.DecisionPlayerId) : null;
+        private string WaitedFor => State.IsGameOver ? null : _table.Any(t => t != this && !t._isAway && t._seat == State.DecisionPlayerId) ? NameOf(State.DecisionPlayerId) : null;
 
         private string DescribeMoment()
         {

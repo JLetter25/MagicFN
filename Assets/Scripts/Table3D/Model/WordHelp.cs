@@ -79,9 +79,13 @@ namespace Commander.Table3D
             if (card.Zone == ZoneType.Battlefield && card.Notes.Contains("summoning sick")) lines.Add("Summoning sick: came this turn, so it cannot attack or use {T} abilities yet. It can block.");
             // A name is not a word to explain, as in Storm-Kiln Artist. Legendary cards also call themselves by the first part.
             var text = Reminder.Replace(card.Text, "").Replace(card.Name, "").Replace(card.Name.Split(',')[0], "");
-            lines.AddRange(Patterns.Select(p => (Match: p.Pattern.Match(text), p.Word, p.Meaning)).Where(p => p.Match.Success)
-                .OrderBy(p => p.Match.Index).Select(p => $"{p.Word}: {p.Meaning}"));
+            lines.AddRange(ExplainWords(text, most));
             return lines.Take(most).ToList();
         }
+
+        /// <summary>The same for any text.</summary>
+        internal static IEnumerable<string> ExplainWords(string text, int most) =>
+            Patterns.Select(p => (Match: p.Pattern.Match(text), p.Word, p.Meaning)).Where(p => p.Match.Success)
+                .OrderBy(p => p.Match.Index).Select(p => $"{p.Word}: {p.Meaning}").Take(most);
     }
 }

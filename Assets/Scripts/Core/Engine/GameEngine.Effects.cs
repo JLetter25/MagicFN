@@ -172,7 +172,7 @@ namespace Commander.Core.Engine
             card.AddCounters(type, amount);
             var after = card.GetCounters(type);
             if (after == before) return;
-            Raise(new CountersChanged(card.InstanceId, type, after));
+            Raise(new CountersChanged(card.InstanceId, type, after, after - before));
 
             if (after > before)
             {

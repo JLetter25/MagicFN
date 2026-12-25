@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Table3D
+{
+    /// <summary>Says why a question comes up and what the answers lead to, and what somebody else is deciding.</summary>
+    internal static class QuestionHelp
+    {
+        /// <summary>For the player who has to answer. Empty when the question says it all.</summary>
+        public static string Explain(GameState state)
+        {
+            var choice = state.PendingChoice;
+            var lines = new List<string>();
+            var cause = FindCause(state, choice);
+            if (cause != null) lines.Add($"This comes from {cause}.");
+            var meaning = ExplainType(choice);
+            if (meaning != null) lines.Add(meaning);
+            // Words such as "surveil" are explained where they are asked about.
+            else lines.AddRange(WordHelp.ExplainWords(choice.Prompt + " " + cause, 2));
+            return string.Join(" ", lines);
+        }
+
+        /// <summary>The ability that asks, in its own words, or null when the question has them already.</summary>
+        private static string FindCause(GameState state, PendingChoice choice)
+        {
+            var top = FindAsking(state, choice);
+            if (top == null || top.Kind != StackItemKind.Ability) return null;
+            var text = top.Describe().TrimEnd('.');
+            return choice.Prompt.Contains(text) ? null : text;
+        }
+
+        /// <summary>What is happening right now, if that is what asks. What is still being cast is not on the stack yet.</summary>
+        private static StackItem FindAsking(GameState state, PendingChoice choice)
+        {
+            var top = IsAnnouncement(choice.Type) || IsFromTheRules(choice.Type) ? null : state.Stack.LastOrDefault();
+            return top != null && (choice.CardId == top.SourceCardId || choice.Prompt.StartsWith(top.Name, StringComparison.Ordinal)) ? top : null;
+        }
+
+        /// <summary>For questions that come up while a spell or ability is announced, and not while it happens.</summary>
+        private static bool IsAnnouncement(ChoiceType type) =>
+            type == ChoiceType.Target || type == ChoiceType.CastingOption || type == ChoiceType.PhyrexianPayment || type == ChoiceType.TriggerOrder;
+
+        /// <summary>These questions come from the rules of the game and not from a card.</summary>
+        private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize ||
+            type == ChoiceType.LegendRule || type == ChoiceType.CommanderReturn || type == ChoiceType.CommanderRedirect;
+
+        private static string ExplainType(PendingChoice choice)
+        {
+            var canCancel = choice.Options.Any(o => o.IsCancel);
+            switch (choice.Type)
+            {
+                case ChoiceType.Mulligan:
+                    return choice.Options.Count == 1 ? "You cannot draw another hand."
+                        : "Keep means that you start with these cards. Mulligan means that you shuffle them into your library and draw seven new ones.";
+                case ChoiceType.PutCardOnBottom: return "That is the price of your mulligans. You will not draw these cards for a long time, so choose what you need least.";
+                case ChoiceType.DiscardToHandSize: return "Your turn ends with more cards in your hand than you may keep. What you discard goes to your graveyard.";
+                case ChoiceType.LegendRule: return "Of legendary permanents with the same name you may only have one. The others go to your graveyard.";
+                case ChoiceType.CommanderReturn: return "From the command zone you can cast it again, for {2} more each time. Elsewhere it stays until a card brings it back.";
+                case ChoiceType.CommanderRedirect: return "From the command zone you can cast it again, for {2} more each time.";
+                case ChoiceType.TriggerOrder: return "If you do not mind the order, press Any Order.";
+                case ChoiceType.PhyrexianPayment: return "Each of these symbols costs one mana or 2 life.";
+                case ChoiceType.Target when canCancel: return "Click a glowing card or player, or a line here. Nothing is paid before that, so you can still take it back.";
+                case ChoiceType.Target: return "Click a glowing card or player, or a line here.";
+                case ChoiceType.X: return "A higher X costs more mana and does more.";
+                case ChoiceType.Payment: return "The game taps your lands for it. If you do not pay, what the card says about that happens.";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// What another player has to decide, such as "chooses what to block with". It must not say more than everybody at the
+        /// table may know, so the question itself is never told: it may name a card from a library.
+        /// </summary>
+        public static string DescribeDecision(GameState state, int viewerId)
+        {
+            switch (state.Decision)
+            {
+                case DecisionType.DeclareAttackers: return "chooses whom to attack";
+                case DecisionType.DeclareBlockers: return "chooses what to block with";
+                case DecisionType.AssignDamage: return $"divides the damage of {state.GetCard(state.AssigningCardId.Value).Name}";
+                case DecisionType.Choice: return DescribeChoice(state, state.PendingChoice);
+            }
+            if (state.Stack.Count > 0)
+            {
+                var top = state.Stack.Last();
+                return top.ControllerId == state.DecisionPlayerId ? $"may add something before {top.Name} happens" : $"may respond to {(top.ControllerId == viewerId ? "your " : "")}{top.Name}";
+            }
+            if (state.ActivePlayerId != state.DecisionPlayerId) return "may do something first";
+            switch (state.Step)
+            {
+                case TurnStep.PrecombatMain: return "chooses what to play";
+                case TurnStep.PostcombatMain: return "chooses what to play after combat";
+                case TurnStep.DeclareBlockers: return "may do something before the damage";
+                default: return "may do something first";
+            }
+        }
+
+        private static string DescribeChoice(GameState state, PendingChoice choice)
+        {
+            var card = FindOpenCard(state, choice);
+            var about = card == null ? "" : $" for {card}";
+            switch (choice.Type)
+            {
+                case ChoiceType.Mulligan: return "looks at an opening hand";
+                case ChoiceType.PutCardOnBottom: return "puts cards on the bottom of the library after a mulligan";
+                case ChoiceType.DiscardToHandSize: return "discards down to the hand size";
+                case ChoiceType.LegendRule: return "chooses which legendary permanent to keep";
+                case ChoiceType.CommanderReturn:
+                case ChoiceType.CommanderRedirect: return "decides whether the commander goes to the command zone";
+                case ChoiceType.CastingOption: return $"chooses how to cast {card ?? "a spell"}";
+                case ChoiceType.Target: return $"chooses a target{about}";
+                case ChoiceType.Mode: return $"chooses one of the options{about}";
+                case ChoiceType.X: return $"chooses a number{about}";
+                case ChoiceType.PhyrexianPayment:
+                case ChoiceType.Payment: return $"decides whether to pay{about}";
+                case ChoiceType.Color: return $"chooses a color{about}";
+                case ChoiceType.CreatureType: return $"chooses a type{about}";
+                case ChoiceType.TriggerOrder: return "puts triggered abilities in order";
+                case ChoiceType.Player: return $"chooses a player{about}";
+                case ChoiceType.Card: return $"chooses a card{about}";
+                default: return $"makes a choice{about}";
+            }
+        }
+
+        /// <summary>The name of the card that asks, if everybody can see it.</summary>
+        private static string FindOpenCard(GameState state, PendingChoice choice)
+        {
+            var asking = FindAsking(state, choice);
+            if (asking != null) return asking.Name;
+            if (!(choice.CardId is int id) || !state.TryGetCard(id, out var card) || card.IsHidden) return null;
+            return card.Zone == ZoneType.Hand || card.Zone == ZoneType.Library ? null : card.Name;
+        }
+    }
+}

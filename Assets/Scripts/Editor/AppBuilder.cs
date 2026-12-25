@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Analytics;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.EngineDiagnostics;
@@ -79,9 +80,6 @@ decks from Archidekt. Neither of them is part of this project.
         /// <returns>The zip files.</returns>
         public static IReadOnlyList<string> Build()
         {
-            // Unity turns this on by itself for a project that is linked to its cloud. The app would then report every session.
-            EngineDiagnosticsSettings.enabled = false;
-
             var files = new List<string>();
             if (IsInstalled(BuildTarget.StandaloneWindows64))
             {
@@ -155,6 +153,31 @@ decks from Archidekt. Neither of them is part of this project.
                 ditto.WaitForExit();
                 if (ditto.ExitCode != 0) throw new BuildFailedException($"The zip file could not be made: {zip}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Keeps the app from reporting to Unity, in every build. Unity turns that on by itself for a project that is linked to its
+    /// cloud, separately for each platform.
+    /// </summary>
+    /// <remarks>
+    /// Unity changes to the platform of the app after the first build steps, and the platform brings its own setting. So this
+    /// has to be a later step.
+    /// </remarks>
+    internal sealed class NoReports : IPostBuildPlayerScriptDLLs
+    {
+        public int callbackOrder => int.MaxValue;
+
+        public void OnPostBuildPlayerScriptDLLs(BuildReport report)
+        {
+            EngineDiagnosticsSettings.enabled = false;
+            // The diagnostics have turned this on, and it stays on without them. Online play does not need it.
+            using (var connect = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/UnityConnectSettings.asset")[0]))
+            {
+                connect.FindProperty("m_Enabled").boolValue = false;
+                connect.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (AnalyticsSettings.deviceStatsEnabledInBuild) throw new BuildFailedException("The app would report to Unity, and that could not be turned off.");
         }
     }
 }

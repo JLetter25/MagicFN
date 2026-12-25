@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -209,6 +210,8 @@ namespace Commander.Table3D
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
             details.AddRange(player.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{char.ToUpperInvariant(c.Key[0])}{c.Key.Substring(1)} {c.Value}"));
             if (state.MonarchId == player.PlayerId) details.Add("Monarch");
+            if (state.InitiativeId == player.PlayerId) details.Add("Initiative");
+            if (Dungeons.FindRoom(player) is DungeonRoom room) details.Add($"In {room.Name}, {Dungeons.Find(player).Name}");
             if (player.HasCitysBlessing) details.Add("City's blessing");
             if (player.HasEnduringStory) details.Add("Enduring story");
             details.AddRange(state.Battlefield.Where(c => c.AttachedToPlayerId == player.PlayerId).Select(c => $"Enchanted by {c.Name}"));

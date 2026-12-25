@@ -508,6 +508,8 @@ namespace Commander.Core.Cards
                 var both = p._scope.Mention(new CardSet("all of them", c => first.Find(c).Concat(second.Find(c)).Distinct()));
                 return m.Groups["how"].Value.Equals("exile", StringComparison.OrdinalIgnoreCase) ? new ExilePermanent(both) : (Effect)(p._scope.Destroyed = new DestroyPermanent(both));
             }),
+            new Rule("(?<cards>.+?) can't attack until your next turn", (p, m) => p.On(m, c =>
+                new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.CannotAttack } }) { Duration = Duration.UntilYourNextTurn }, allowGroups: true)),
             new Rule("(?<cards>.+?) can't attack or block (?:this turn|until your next turn)", (p, m) => p.On(m, c =>
                 new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.CannotAttack, Keyword.CannotBlock } }) { Duration = m.Value.EndsWith("next turn", StringComparison.OrdinalIgnoreCase) ? Duration.UntilYourNextTurn : Duration.EndOfTurn }, allowGroups: true)),
             new Rule("(?<cards>.+?) gains? protection from colorless or from the color of your choice until end of turn", (p, m) => p.On(m, c => new Script(x => ProtectFrom(x, c)))),
@@ -817,7 +819,7 @@ namespace Commander.Core.Cards
         private Condition ParseMoreCondition(string text)
         {
             if (ParsePopularCondition(text) is Condition popular) return popular;
-            if (ParseMechanicCondition(text) is Condition mechanic) return mechanic;
+            if ((ParseMechanicCondition(text) ?? ParseDungeonCondition(text)) is Condition mechanic) return mechanic;
             var match = Regex.Match(text, "^~ is attached to a creature$", Options);
             if (match.Success) return new Condition(text, c => CardSet.Attached.Find(c).Any(o => o.IsCreature));
             match = Regex.Match(text, "^you have exactly (?<n>[a-z]+) cards? in your hand$", Options);
@@ -863,7 +865,7 @@ namespace Commander.Core.Cards
         {
             if (ParsePopularEvent(text) is List<TriggerCondition> popular) return popular;
             if (ParseThirdEvent(text) is List<TriggerCondition> third) return third;
-            if (ParseMechanicEvent(text) is List<TriggerCondition> mechanic) return mechanic;
+            if ((ParseMechanicEvent(text) ?? ParseDungeonEvent(text)) is List<TriggerCondition> mechanic) return mechanic;
             var match = Regex.Match(text, "^you cycle ~$", Options);
             if (match.Success)
             {

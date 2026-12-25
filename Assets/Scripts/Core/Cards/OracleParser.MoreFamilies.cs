@@ -189,6 +189,7 @@ namespace Commander.Core.Cards
 
         private static readonly StaticRule[] SumStaticRules =
         {
+            DungeonStaticRule,
             new StaticRule(@"(?<rest>(?:the first )?[^"".]*?spells? you cast[^"".]*? costs? \{\d+\} less to cast) and (?:(?<flash>can be cast as though (?:it|they) had flash)|(?<sure>can't be countered))", (p, m) =>
             {
                 var cheaper = p.ParseStaticRules(m.Groups["rest"].Value);

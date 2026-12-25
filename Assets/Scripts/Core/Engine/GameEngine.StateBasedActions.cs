@@ -35,7 +35,7 @@ namespace Commander.Core.Engine
         private bool ApplyStateBasedActions()
         {
             CheckPreparedCopies();
-            if (EndBestow()) return true;
+            if (EndBestow() || CompleteDungeons()) return true;
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
@@ -235,6 +235,7 @@ namespace Commander.Core.Engine
             foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
             foreach (var (player, _) in losers) RemoveFromGame(player);
             PassOnMonarchy();
+            PassOnInitiative();
 
             // Nobody is left to finish what one of them was doing.
             if (_process != null && State.GetPlayer(_processOwnerId).HasLost)

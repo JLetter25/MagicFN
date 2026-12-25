@@ -198,6 +198,12 @@ namespace Commander.Core.Cards
         CommitsCrime,
         BecomesMonarch,
 
+        /// <summary>A player went into a room of a dungeon. The card is the dungeon, and the amount the number of the room.</summary>
+        EntersRoom,
+        CompletesDungeon,
+        /// <summary>Also when that player has it already.</summary>
+        TakesInitiative,
+
         /// <summary>The Ring tempts a player. The card is the creature that carries it.</summary>
         TemptedByRing,
 

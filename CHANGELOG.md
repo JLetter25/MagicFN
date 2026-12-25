@@ -29,6 +29,13 @@ Changes are first listed under Unreleased. To make a version:
 - **Table:** a card that is exiled face down stays hidden, and a seat shows how many of its permanents are phased out.
 - **Tests** with the official text of 354 cards.
 - **One look for all screens:** new colors, rounder buttons and the Barlow font.
+- **Better bots:** they keep instants for other players' turns, counter spells, help their creatures in fights, and use
+  abilities, equipment, vehicles and planeswalkers. They also attack planeswalkers.
+- **Games between bots end.** Bots used to stay at home behind full boards. Now they risk more the longer a game lasts.
+- **Five more ready-made decks:** Blue Skies, Restless Dead, Token Parade, Sparks and Spells, and Iron Banner. You can open
+  all eight in the main menu, and play them yourself or give them to a bot.
+- **Table:** tapped cards in a very full row no longer hang over the side.
+- **Tests** with the official text of 354 cards, and of all cards in the ready-made decks.
 
 ## 0.2.0 - 2026-12-24
 

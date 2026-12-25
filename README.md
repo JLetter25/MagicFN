@@ -17,7 +17,7 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | Rules | Turns, priority, the stack, mana, combat, state-based actions, commander tax and commander damage. [RULES.md](RULES.md) says which official rules are tested and which are missing. |
 | Main menu | Saved decks, a look through each deck, and who plays which deck. |
 | Card table | A full game against bots, with card images, automatic mana, and a few seconds to respond to what a bot does. |
-| Bots | They play lands, cast spells, attack and block. They never respond and never use activated abilities. |
+| Bots | They play lands and spells, attack and block, use abilities, equipment and vehicles, and respond with instants and counterspells. They play simply, but they finish their games. |
 | Cards | **Partly.** See below. |
 | Online play | Not built. |
 
@@ -46,10 +46,10 @@ There is no finished app to download. The game runs inside the Unity editor.
 1. Install Unity **6000.7.1f1** through Unity Hub.
 2. Clone the repository, and add its folder to Unity Hub as a project.
 3. Open `Assets/Scenes/GameTable.unity` and press Play.
-4. Paste a public Archidekt link and select **Add Deck**, or open a saved deck on the left.
+4. Open a ready-made or saved deck on the left, or paste a public Archidekt link and select **Add Deck**.
 5. Select **Play This Deck**, choose the number of bots, and select **Start Game**.
 
-Bots play built-in practice decks unless you give them another deck. The first game needs a connection to download cards.
+Bots play ready-made decks unless you give them another deck. There are eight, each with a style of its own. The first game needs a connection to download cards.
 
 ### The test screens
 

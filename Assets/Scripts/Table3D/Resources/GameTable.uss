@@ -625,11 +625,11 @@
 /* Whose turn begins */
 .turn-banner {
     position: absolute;
-    left: -14px;
-    right: -14px;
+    left: 26%;
+    right: 26%;
     margin: 0;
     padding: 0;
-    background-image: radial-gradient(ellipse 26% 50% at center, rgba(6, 8, 16, 0.94), rgba(6, 8, 16, 0.86) 45%, rgba(6, 8, 16, 0));
+    background-image: radial-gradient(ellipse farthest-side at center, rgba(6, 8, 16, 0.94), rgba(6, 8, 16, 0.86) 45%, rgba(6, 8, 16, 0));
     font-size: 46px;
     -unity-font-definition: resource("Fonts/Titling-Regular");
     -unity-text-align: middle-center;

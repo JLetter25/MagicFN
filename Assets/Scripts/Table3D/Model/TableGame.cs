@@ -94,9 +94,7 @@ namespace Commander.Table3D
         private readonly GameEngine _engine;
         private readonly TablePace _pace;
         private readonly Dictionary<int, BasicBot> _bots;
-        private readonly Dictionary<int, GameTarget> _combatPicks = new Dictionary<int, GameTarget>();
         private IReadOnlyList<GameAction> _plays;
-        private ILookup<int, GameTarget> _pickTargets;
         private string _loopStop;
 
         // What happens next by itself, and when. Without it the game waits for you.
@@ -230,8 +228,7 @@ namespace Commander.Table3D
             }
             // The rest of this turn goes on without you. Attacks and blocks that you have picked still count.
             _timedOutTurn = State.TurnNumber;
-            var isFighting = State.Decision == DecisionType.DeclareAttackers || State.Decision == DecisionType.DeclareBlockers;
-            if (!isFighting || _combatPicks.Count == 0 || !MainButton.Press().IsAccepted) PlanNext();
+            if (Picks == null || Picks.Targets.Count == 0 || !ConfirmPicks().IsAccepted) PlanNext();
             return true;
         }
 
@@ -250,8 +247,7 @@ namespace Commander.Table3D
         private void PlanNext()
         {
             _plays = null;
-            _pickTargets = null;
-            _combatPicks.Clear();
+            Picks = null;
             _next = null;
             _isResponse = _isHeld = false;
             var look = GetTimeToLook();
@@ -276,9 +272,7 @@ namespace Commander.Table3D
             _wait = _isResponse ? delay : Math.Max(delay, look);
             if (_isResponse && _pace.Response <= 0) _isHeld = true;
 
-            if (_next != null || State.Decision != DecisionType.DeclareAttackers) return;
-            // Creatures that have to attack are picked from the start.
-            foreach (var attack in GetSmallestAttack().Attacks) _combatPicks[attack.AttackerId] = attack.Target;
+            if (_next == null) Picks = CreatePicks();
         }
 
         /// <summary>What you would not want to be asked about, or null when it is up to you. Also decides whether you can respond.</summary>
@@ -372,10 +366,7 @@ namespace Commander.Table3D
                 {
                     case DecisionType.Choice: return State.PendingChoice.Prompt;
                     case DecisionType.DeclareAttackers:
-                        return "Click each creature that should attack." + (State.LivingPlayers.Count() > 2 ? " Click it again to attack somebody else." : "");
-                    case DecisionType.DeclareBlockers:
-                        return "You are being attacked. Click a creature to block with it." +
-                               (State.Combat.Attackers.Count(a => a.DefendingPlayerId == You) > 1 ? " Click it again to block another attacker." : "");
+                    case DecisionType.DeclareBlockers: return DescribePicking();
                     case DecisionType.AssignDamage:
                         var attacker = State.GetCard(State.AssigningCardId.Value);
                         return $"{attacker.Name} is blocked by several creatures. Who gets its {attacker.Power} damage?";
@@ -416,11 +407,10 @@ namespace Commander.Table3D
                 {
                     case DecisionType.Choice: return null;
                     case DecisionType.DeclareAttackers:
-                        return new TableButton(_combatPicks.Count == 0 ? "Don't Attack" : $"Attack with {_combatPicks.Count}", () => Submit(
-                            new DeclareAttackers(You, _combatPicks.Select(p => new AttackDeclaration(p.Key, p.Value)).ToArray())));
                     case DecisionType.DeclareBlockers:
-                        return new TableButton(_combatPicks.Count == 0 ? "Don't Block" : $"Block with {_combatPicks.Count}", () => Submit(
-                            new DeclareBlockers(You, _combatPicks.Select(p => new BlockDeclaration(p.Key, p.Value.CardId.Value)).ToArray())));
+                        if (Picks.Undecided.Count > 0) return null; // First they have to know whom.
+                        var verb = Picks.IsAttack ? "Attack" : "Block";
+                        return new TableButton(Picks.Targets.Count == 0 ? $"Don't {verb}" : $"{verb} with {Picks.Targets.Count}", ConfirmPicks);
                     case DecisionType.AssignDamage: return new TableButton("Deal Damage", () => Submit(LegalActionGenerator.GetLegalActions(State, You)[0]));
                 }
                 if (State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("Go to Combat", () => Submit(new PassPriority(You)));
@@ -437,9 +427,9 @@ namespace Commander.Table3D
                 if (_isResponse) return _isHeld ? null : new TableButton("Wait", Hold);
                 if (_next != null) return null;
                 if (State.Decision == DecisionType.Priority && State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("End Turn", EndTurn);
-                return State.Decision == DecisionType.DeclareAttackers && GetPickTargets().Any(c => !_combatPicks.ContainsKey(c.Key))
-                    ? new TableButton("Attack with Everything", PickAll)
-                    : null;
+                if (Picks == null) return null;
+                if (Picks.IsAttack && Picks.HasIdleCreatures) return new TableButton("Attack with Everything", () => Change(Picks.PickAll));
+                return Picks.IsChanged ? new TableButton("Start Over", () => Change(Picks.StartOver)) : null;
             }
         }
 
@@ -501,52 +491,123 @@ namespace Commander.Table3D
 
         // ---------------------------------------------------------------- Attacks and blocks
 
-        /// <summary>The attacks or blocks picked so far, by creature. Nothing is submitted until they are confirmed.</summary>
-        public IReadOnlyDictionary<int, GameTarget> CombatPicks => _combatPicks;
+        /// <summary>Your attacks or blocks while you are choosing them, and null at all other times.</summary>
+        public CombatPicks Picks { get; private set; }
 
         /// <summary>True when selecting the card changes an attack or block.</summary>
-        public bool CanPick(TableCard card) => card.IsFaceUp && GetPickTargets()[card.CardIds[0]].Any();
+        public bool CanPick(TableCard card) => card.IsFaceUp && Picks?.CanPick(card.CardIds[0]) == true;
 
-        /// <summary>Goes on to the next thing the creature can attack or block, and after the last one to nothing.</summary>
+        /// <summary>Selects one of your creatures to attack or block with, or calls it back.</summary>
         public void Pick(TableCard card)
         {
-            var id = card.CardIds[0];
-            var targets = GetPickTargets()[id].ToList();
-            if (targets.Count == 0) return;
-            var next = _combatPicks.TryGetValue(id, out var picked) ? targets.IndexOf(picked) + 1 : 0;
-            if (next < targets.Count) _combatPicks[id] = targets[next];
-            else _combatPicks.Remove(id);
+            if (CanPick(card)) Picks.Pick(card.CardIds[0]);
         }
 
-        /// <summary>The creatures that are not picked yet attack what the first one attacks.</summary>
-        private ActionResult PickAll()
+        /// <summary>
+        /// What your creatures would attack or block if you selected the card, or null. Any permanent of an opponent stands for
+        /// its player, so that you do not have to aim well.
+        /// </summary>
+        public GameTarget? FindCombatTarget(TableCard card)
         {
-            var common = _combatPicks.Values.FirstOrDefault();
-            foreach (var creature in GetPickTargets())
+            if (Picks == null || !card.IsFaceUp || card.Zone != ZoneType.Battlefield) return null;
+            var itself = GameTarget.Card(card.CardIds[0]);
+            return Picks.CanChoose(itself) ? itself : FindCombatTarget(card.SeatId);
+        }
+
+        /// <summary>The same for a player.</summary>
+        public GameTarget? FindCombatTarget(int playerId)
+        {
+            var player = GameTarget.Player(playerId);
+            return Picks?.CanChoose(player) == true ? player : (GameTarget?)null;
+        }
+
+        /// <summary>What there is to attack or block, when there is a choice.</summary>
+        public IReadOnlyList<CombatOption> GetCombatOptions() => Picks == null || Picks.Options.Count < 2
+            ? Array.Empty<CombatOption>()
+            : Picks.Options.Select(o => new CombatOption(o, DescribeOption(o), Picks.Aim == o)).ToList();
+
+        private string DescribeOption(GameTarget option)
+        {
+            var creatures = Picks.Targets.Where(p => p.Value == option).Select(p => State.GetCard(p.Key)).ToList();
+            var name = CardNotes.NameOf(State, option);
+            if (!Picks.IsAttack)
             {
-                if (!_combatPicks.ContainsKey(creature.Key)) _combatPicks[creature.Key] = creature.Contains(common) ? common : creature.First();
+                name += $" ({CardNotes.GetStats(State.GetCard(option.CardId.Value))})";
+                return creatures.Count == 0 ? name : $"{name}: {Count(creatures.Count, "blocker")}";
             }
-            return default;
+            name += option.PlayerId is int player ? $" ({State.GetPlayer(player).Life} life)" : $" (of {State.GetPlayer(State.GetCard(option.CardId.Value).ControllerId).Name})";
+            return creatures.Count == 0 ? name : $"{name}: {Count(creatures.Count, "attacker")}, {creatures.Sum(GetCombatDamage)} damage";
         }
 
         /// <summary>For example "attacks Bot 2", or null when nothing is picked for the card.</summary>
         public string DescribePick(TableCard card)
         {
-            if (!card.IsFaceUp || !_combatPicks.TryGetValue(card.CardIds[0], out var target)) return null;
-            return (State.Decision == DecisionType.DeclareAttackers ? "attacks " : "blocks ") + CardNotes.NameOf(State, target);
+            if (Picks == null || !card.IsFaceUp) return null;
+            var verb = Picks.IsAttack ? "attacks" : "blocks";
+            if (Picks.Undecided.Contains(card.CardIds[0])) return verb + " whom?";
+            return Picks.Targets.TryGetValue(card.CardIds[0], out var target) ? $"{verb} {CardNotes.NameOf(State, target)}" : null;
         }
 
-        private ILookup<int, GameTarget> GetPickTargets() => _pickTargets ?? (_pickTargets = FindPickTargets());
-
-        private ILookup<int, GameTarget> FindPickTargets()
+        /// <summary>Why your creature cannot attack or block now, or null when it can or when that is not the question.</summary>
+        public string ExplainWhyNot(TableCard card)
         {
-            var decision = IsYourDecision ? State.Decision : DecisionType.None;
-            if (decision == DecisionType.DeclareAttackers)
+            if (Picks == null || CanPick(card) || !card.IsFaceUp || card.SeatId != You || card.Zone != ZoneType.Battlefield) return null;
+            var creature = State.GetCard(card.CardIds[0]);
+            if (!creature.IsCreature) return $"{creature.Name} is not a creature, so it cannot {(Picks.IsAttack ? "attack" : "block")}.";
+            if (Picks.IsAttack && !creature.IsTapped && creature.SummoningSickness && !creature.HasKeyword(Keyword.Haste)) return $"{creature.Name} is new this turn. It can attack from your next turn on.";
+            return Picks.IsAttack ? LegalActionGenerator.ExplainNoAttack(State, You, creature.InstanceId) : LegalActionGenerator.ExplainNoBlock(State, You, creature.InstanceId);
+        }
+
+        /// <summary>Who attacks, blocks or aims at whom, with what you are choosing right now.</summary>
+        public IReadOnlyList<TableArrow> GetArrows() =>
+            TableArrow.Find(State).Concat(Picks == null ? Enumerable.Empty<TableArrow>() : TableArrow.Find(Picks)).ToList();
+
+        private string DescribePicking()
+        {
+            var waiting = Picks.Undecided.Select(id => State.GetCard(id).Name).ToList();
+            var verb = Picks.IsAttack ? "attack" : "block";
+            if (waiting.Count > 0) return $"Now click whom {(waiting.Count == 1 ? waiting[0] : $"these {waiting.Count} creatures")} should {verb}.";
+
+            var single = Picks.Options.Count == 1 ? CardNotes.NameOf(State, Picks.Options[0]) : null;
+            var how = Picks.Options.Count == 0 ? (Picks.IsAttack ? "None of your creatures can attack." : "None of your creatures can block.")
+                : Picks.Aim is GameTarget aim ? $"Creatures you click now {verb} {CardNotes.NameOf(State, aim)}."
+                : single != null ? $"Click each creature that should {verb} {single}."
+                : Picks.IsAttack ? "Click one of your creatures, then the player it should attack."
+                : "Click one of your creatures, then the attacker it should block.";
+            if (Picks.IsAttack) return how;
+
+            var attackers = State.Combat.Attackers.Where(a => a.DefendingPlayerId == You).ToList();
+            var damage = attackers.Where(a => a.Target.PlayerId == You && !Picks.Targets.Values.Contains(GameTarget.Card(a.CardId))).Sum(a => GetCombatDamage(State.GetCard(a.CardId)));
+            var threat = $"{Count(attackers.Count, "creature")} attack{(attackers.Count == 1 ? "s" : "")} you.";
+            return $"{threat} {(damage == 0 ? "" : $"Without {(Picks.Targets.Count == 0 ? "" : "more ")}blocks you take {damage} damage. ")}{how}";
+        }
+
+        private static int GetCombatDamage(CardInstance creature) => Math.Max(0, creature.Power) * (creature.HasKeyword(Keyword.DoubleStrike) ? 2 : 1);
+
+        private static string Count(int number, string thing) => number == 1 ? $"1 {thing}" : $"{number} {thing}s";
+
+        private static ActionResult Change(Action change)
+        {
+            change();
+            return default;
+        }
+
+        private ActionResult ConfirmPicks() => Submit(Picks.IsAttack
+            ? new DeclareAttackers(You, Picks.Targets.Select(p => new AttackDeclaration(p.Key, p.Value)).ToArray())
+            : (GameAction)new DeclareBlockers(You, Picks.Targets.Select(p => new BlockDeclaration(p.Key, p.Value.CardId.Value)).ToArray()));
+
+        private CombatPicks CreatePicks()
+        {
+            switch (State.Decision)
             {
-                return LegalActionGenerator.GetPossibleAttacks(State, You).ToLookup(a => a.AttackerId, a => a.Target);
+                case DecisionType.DeclareAttackers:
+                    // Creatures that have to attack are picked from the start.
+                    return new CombatPicks(true, LegalActionGenerator.GetPossibleAttacks(State, You).Select(a => (a.AttackerId, a.Target)),
+                        GetSmallestAttack().Attacks.Select(a => (a.AttackerId, a.Target)));
+                case DecisionType.DeclareBlockers:
+                    return new CombatPicks(false, LegalActionGenerator.GetPossibleBlocks(State, You).Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))));
+                default: return null;
             }
-            var blocks = decision == DecisionType.DeclareBlockers ? LegalActionGenerator.GetPossibleBlocks(State, You) : Array.Empty<BlockDeclaration>();
-            return blocks.ToLookup(b => b.BlockerId, b => GameTarget.Card(b.AttackerId));
         }
 
         private DeclareAttackers GetSmallestAttack() => LegalActionGenerator.GetLegalActions(State, You).OfType<DeclareAttackers>().First();

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Commander.Client;
 using Commander.Core.Engine;
 using Commander.Core.Models;
+using Commander.Core.State;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -50,6 +51,7 @@ namespace Commander.Table3D
         private CardObjects _cardObjects;
         private PlayMat _playMat;
         private TableGame _game;
+        private TableView _shownView;
         private TableLayout _layout;
         private float _tableWidth = TableLayout.MinimumWidth;
 
@@ -164,19 +166,20 @@ namespace Commander.Table3D
                 Submit(actions[0]);
                 return;
             }
-            if (_game.CanPick(card)) _game.Pick(card);
-            else _selected = card.IsFaceUp ? card : null;
+            if (SelectForCombat(card)) return;
+            _selected = card.IsFaceUp ? card : null;
             if (actions.Count > 0) _game.Hold(); // Reading the list must not cost the time to respond.
             Refresh();
         }
 
         private static bool IsPile(TableCard card) => card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Exile;
 
-        /// <summary>Chooses the player as a target when that is the question, and otherwise looks at them closely.</summary>
+        /// <summary>Chooses the player as a target or to attack when that is the question, and otherwise looks at them closely.</summary>
         private void SelectPlayer(int playerId)
         {
             var actions = _game.GetActions(playerId);
             if (actions.Count > 0) Submit(actions[0]);
+            else if (_game.FindCombatTarget(playerId) is GameTarget target) ChooseCombatTarget(target);
             else LookAt(playerId);
         }
 
@@ -186,13 +189,14 @@ namespace Commander.Table3D
         {
             _needsRefresh = false;
             ReturnToOwnCards();
-            var view = _game.GetView();
+            var view = _shownView = _game.GetView();
             _layout = new TableLayout(view, _tableWidth, _view.Seat);
             _cardObjects.Show(_layout.Cards, _images);
             _playMat.Show(_layout.Areas);
             ShowTurn();
             ShowView();
             ShowLabels(view);
+            ShowArrows();
             ShowPanel();
             _images.ReleaseUnused();
         }

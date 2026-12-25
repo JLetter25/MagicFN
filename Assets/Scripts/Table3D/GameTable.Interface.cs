@@ -124,6 +124,9 @@ namespace Commander.Table3D
             public Action Click;
             public bool IsQuiet;
 
+            /// <summary>For the current one of several.</summary>
+            public bool IsOn;
+
             /// <summary>What the preview shows while the mouse points at the line.</summary>
             public TableCard Card;
         }
@@ -189,7 +192,8 @@ namespace Commander.Table3D
                 label.Root.EnableInClassList("seat--yours", seat.PlayerId == TableGame.You);
                 label.Root.EnableInClassList("seat--active", seat.IsActive);
                 label.Root.EnableInClassList("seat--lost", seat.HasLost);
-                label.Root.EnableInClassList("seat--usable", _game.GetActions(seat.PlayerId).Count > 0);
+                label.Root.EnableInClassList("seat--usable", _game.GetActions(seat.PlayerId).Count > 0 || _game.FindCombatTarget(seat.PlayerId) != null);
+                label.Root.EnableInClassList("seat--aim", _game.Picks?.Aim?.PlayerId == seat.PlayerId);
             }
             ShowAreaNames();
             ShowCallout();
@@ -282,10 +286,11 @@ namespace Commander.Table3D
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
             ShowTag(label.Count, card.Count > 1 ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");
-            label.IsGlowing = _game.CanPick(card) || _game.GetActions(card).Count > 0;
+            var isCombatTarget = _game.FindCombatTarget(card)?.CardId != null;
+            label.IsGlowing = _game.CanPick(card) || isCombatTarget || _game.GetActions(card).Count > 0;
             label.Glow.style.display = label.IsGlowing || pick != null ? DisplayStyle.Flex : DisplayStyle.None;
             label.Glow.EnableInClassList("glow--respond", _game.IsResponding);
-            label.Glow.EnableInClassList("glow--picked", pick != null);
+            label.Glow.EnableInClassList("glow--picked", pick != null || isCombatTarget);
             label.Root.EnableInClassList("table-card--commander", card.IsCommander);
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
             label.Root.EnableInClassList("table-card--small", isSmall);
@@ -306,11 +311,9 @@ namespace Commander.Table3D
             for (var i = 0; i < _layout.Cards.Count && i < _cardLabels.Count; i++)
             {
                 var place = _layout.Cards[i];
-                var left = place.X - place.Width / 2;
-                var topLeft = ToTableArea(left, place.Z + place.Depth / 2);
-                var bottomRight = ToTableArea(left + place.VisibleWidth, place.Z - place.Depth / 2);
-                var (width, height) = (bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
-                SetBounds(_cardLabels[i].Root, topLeft.x, topLeft.y, width, height);
+                var bounds = GetBounds(place);
+                var (width, height) = (bounds.width, bounds.height);
+                SetBounds(_cardLabels[i].Root, bounds);
                 if (float.IsNaN(height)) continue;
                 // The lower edge of a tapped card is on the left.
                 var isTapped = place.Card.IsTapped;
@@ -322,34 +325,47 @@ namespace Commander.Table3D
                 _cardLabels[i].Stats.style.minWidth = isTapped ? 0 : Mathf.Min(width, height * TableLayout.CardWidth / TableLayout.CardDepth * StatsWidth);
                 _cardLabels[i].Name.style.minHeight = isTapped ? 0 : height * NameLine;
             }
-            var scale = _pixelsPerUnit * _view.Zoom;
             for (var i = 0; i < _layout.Seats.Count && i < _seatLabels.Count; i++)
             {
-                var seat = _layout.Seats[i];
-                var left = ToTableArea(seat.Left, seat.LabelZ);
-                var right = ToTableArea(seat.LabelRight, seat.LabelZ);
-                var height = i == 0 ? Mathf.Min(LargeSeatHeight * scale, MostLargeSeatHeight) : Mathf.Min(SmallSeatHeight * scale, MostSmallSeatHeight);
-                SetBounds(_seatLabels[i].Root, left.x, left.y - height / 2f, right.x - left.x, height);
+                SetBounds(_seatLabels[i].Root, GetBounds(_layout.Seats[i], isLarge: i == 0));
             }
             for (var i = 0; i < _layout.Areas.Count && i < _areaLabels.Count; i++)
             {
                 var area = _layout.Areas[i];
                 var topLeft = ToTableArea(area.Left, area.Top);
                 var bottomRight = ToTableArea(area.Right, area.Bottom);
-                SetBounds(_areaLabels[i], topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+                SetBounds(_areaLabels[i], new Rect(topLeft, bottomRight - topLeft));
             }
+            PlaceArrows();
             // This one stays in view, whatever part of the table that shows.
             _callout.style.top = _tableArea.layout.height / 2 - (_layout.StackZ + LargeSeatHeight / 2) * _pixelsPerUnit;
             _callout.style.height = LargeSeatHeight * _pixelsPerUnit;
         }
 
-        private static void SetBounds(VisualElement element, float left, float top, float width, float height)
+        /// <summary>Where the part of the card that can be seen is on the screen.</summary>
+        private Rect GetBounds(CardPlacement place)
         {
-            if (float.IsNaN(left) || float.IsNaN(top)) return; // The interface has no size before its first layout.
-            element.style.left = left;
-            element.style.top = top;
-            element.style.width = width;
-            element.style.height = height;
+            var left = place.X - place.Width / 2;
+            var topLeft = ToTableArea(left, place.Z + place.Depth / 2);
+            return new Rect(topLeft, ToTableArea(left + place.VisibleWidth, place.Z - place.Depth / 2) - topLeft);
+        }
+
+        /// <summary>Where the player's label is.</summary>
+        private Rect GetBounds(SeatPlacement seat, bool isLarge)
+        {
+            var scale = _pixelsPerUnit * _view.Zoom;
+            var left = ToTableArea(seat.Left, seat.LabelZ);
+            var height = isLarge ? Mathf.Min(LargeSeatHeight * scale, MostLargeSeatHeight) : Mathf.Min(SmallSeatHeight * scale, MostSmallSeatHeight);
+            return new Rect(left.x, left.y - height / 2, ToTableArea(seat.LabelRight, seat.LabelZ).x - left.x, height);
+        }
+
+        private static void SetBounds(VisualElement element, Rect bounds)
+        {
+            if (float.IsNaN(bounds.x) || float.IsNaN(bounds.y)) return; // The interface has no size before its first layout.
+            element.style.left = bounds.x;
+            element.style.top = bounds.y;
+            element.style.width = bounds.width;
+            element.style.height = bounds.height;
         }
 
         private CardLabel CreateCardLabel()
@@ -447,6 +463,7 @@ namespace Commander.Table3D
             {
                 Text = g.Key, Click = () => Submit(g.First()), IsQuiet = g.First().IsQuiet, Card = _game.GetCard(g.First())
             }));
+            if (_selected == null) choices.AddRange(FindCombatChoices());
             if (_selected != null) choices.Add(new Choice { Text = "Close", Click = () => Do(() => default), IsQuiet = true });
             return choices;
         }
@@ -456,7 +473,11 @@ namespace Commander.Table3D
         {
             var isSame = choices.Count == _choices.Count && !choices.Where((c, i) => c.Text != _choices[i].Text || c.Click == null != (_choices[i].Click == null)).Any();
             _choices = choices;
-            if (isSame) return;
+            if (isSame)
+            {
+                for (var i = 0; i < choices.Count; i++) _choiceList[i].EnableInClassList("choice--on", choices[i].IsOn);
+                return;
+            }
 
             _choiceList.Clear();
             if (_pointedLabel == null) _pointedCard = null;
@@ -467,6 +488,7 @@ namespace Commander.Table3D
                     ? _choiceList.Add(new Label(choices[i].Text), choices[i].Card == null ? "note" : "pile-card")
                     : (VisualElement)_choiceList.Add(new Button(() => _choices[index].Click()) { text = choices[i].Text }, "plain-button");
                 line.EnableInClassList("danger", choices[i].IsQuiet);
+                line.EnableInClassList("choice--on", choices[i].IsOn);
                 if (choices[i].Card == null) continue;
                 line.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, _choices[index].Card));
                 line.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
@@ -564,6 +586,7 @@ namespace Commander.Table3D
             var columns = _columns.Add(new VisualElement(), "table-columns");
             _tableArea = columns.Add(new VisualElement { name = "table-area" }, "table-area");
             _areaNames = _tableArea.Add(new VisualElement { pickingMode = PickingMode.Ignore }, "area-names");
+            BuildCombat();
             _callout = _tableArea.Add(new VisualElement { name = "callout" }, "callout");
             _calloutPicture = _callout.Add(new Label(), "player-picture");
             var calloutText = _callout.Add(new VisualElement(), "seat-text");

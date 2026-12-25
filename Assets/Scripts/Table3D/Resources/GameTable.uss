@@ -305,6 +305,12 @@
     background-color: rgba(120, 82, 24, 0.95);
 }
 
+/* Your next creatures attack this one. */
+.seat.seat--aim {
+    border-color: rgb(255, 96, 76);
+    background-color: rgba(122, 38, 28, 0.95);
+}
+
 .seat--lost {
     opacity: 0.45;
 }
@@ -553,6 +559,11 @@
 
 .table-choices .note {
     margin-bottom: 5px;
+}
+
+.table-choices .choice--on {
+    border-color: rgb(255, 96, 76);
+    background-color: rgba(122, 38, 28, 0.95);
 }
 
 .pile-card {

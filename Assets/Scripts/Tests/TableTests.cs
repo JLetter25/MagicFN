@@ -171,17 +171,12 @@ namespace Commander.Tests
             WaitForYou(game);
             Assert.That(test.State.Decision, Is.EqualTo(DecisionType.DeclareAttackers));
             Assert.That(game.MainButton.Text, Is.EqualTo("Don't Attack"));
-            var picks = new List<string>();
-            for (var i = 0; i < 4; i++)
-            {
-                game.Pick(Find(game, bear));
-                picks.Add(game.DescribePick(Find(game, bear)));
-            }
-            Assert.That(picks, Is.EqualTo(new[] { "attacks P1", "attacks P2", null, "attacks P1" }));
             game.Pick(Find(game, bear));
+            Assert.That(game.MainButton, Is.Null, "First the bear has to know whom it attacks.");
+            Assert.That(game.Picks.Choose(GameTarget.Player(2)), Is.True);
             Press(game.SecondButton, "Attack with Everything");
             Assert.That(game.DescribePick(Find(game, other)), Is.EqualTo("attacks P2"), "Everything goes where the first one goes.");
-            Assert.That(game.SecondButton, Is.Null);
+            Assert.That(game.SecondButton.Text, Is.EqualTo("Start Over"));
             Press(game.MainButton, "Attack with 2");
 
             WaitForYou(game);
@@ -366,8 +361,14 @@ namespace Commander.Tests
             WaitForYou(game);
             Assert.That(test.State.Decision, Is.EqualTo(DecisionType.DeclareBlockers));
             Assert.That(game.MainButton.Text, Is.EqualTo("Don't Block"));
+            Assert.That(game.Prompt, Is.EqualTo("1 creature attacks you. Without blocks you take 5 damage. Click each creature that should block Giant."));
             game.Pick(Find(game, blocker));
             Assert.That(game.DescribePick(Find(game, blocker)), Is.EqualTo("blocks Giant"));
+            Assert.That(game.GetArrows().Select(a => (a.Kind, a.FromCardId, a.ToCardId, a.ToPlayerId, a.IsPlanned)), Is.EqualTo(new[]
+            {
+                (TableArrowKind.Attack, attacker.InstanceId, (int?)null, (int?)0, false),
+                (TableArrowKind.Block, blocker.InstanceId, (int?)attacker.InstanceId, (int?)null, true)
+            }));
             Press(game.MainButton, "Block with 1");
             Assert.That(test.State.Combat.Attackers.Single().BlockerIds, Is.EqualTo(new[] { blocker.InstanceId }));
             WaitForAChance(game);
@@ -530,6 +531,13 @@ namespace Commander.Tests
                 decisions++;
                 var cards = AllCards(game.GetView()).ToList();
                 foreach (var card in cards.Where(game.CanPick).Where(_ => random.Next(2) == 0)) game.Pick(card);
+                while (game.Picks?.Undecided.Count > 0)
+                {
+                    var creature = game.Picks.Undecided[0];
+                    var options = game.GetCombatOptions();
+                    game.Picks.Choose(options[random.Next(options.Count)].Target);
+                    if (random.Next(20) == 0 && game.Picks.Undecided.Contains(creature)) game.Picks.Pick(creature);
+                }
                 var actions = game.GetActions().Concat(cards.SelectMany(game.GetActions)).Where(a => !a.IsQuiet).ToList();
                 if (game.IsWaitingForYou) Assert.That(actions.Count > 0 || game.MainButton != null, Is.True, "There is no way on: " + game.Prompt);
                 var button = random.Next(6) == 0 ? game.SecondButton ?? game.MainButton : game.MainButton;
@@ -537,7 +545,7 @@ namespace Commander.Tests
                 else if (button != null && !button.Press().IsAccepted)
                 {
                     // Picked blocks can be wrong together, for example a single creature against menace.
-                    foreach (var card in cards.Where(c => game.DescribePick(c) != null)) while (game.DescribePick(card) != null) game.Pick(card);
+                    game.Picks.StartOver();
                     Assert.That(game.MainButton.Press().Error, Is.Null);
                 }
             }

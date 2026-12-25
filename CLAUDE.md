@@ -168,7 +168,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   sound or the resolution by hand yet. Unity's analyzer gives 45 warnings about static fields (UAL0010 and UAL0013).
 - The richer look after 0.4.0 (commander art, the fan of cards, the end screen) was looked at the same way. Clicks, keys and an
   online table were checked there with scripted input, not by hand.
-- Pull request 20 (248 more cards) came after 0.4.0 and is listed under Unreleased. It compiled in Unity and all 1,668 tests passed
+- Version 0.5.0 has pull requests 18 (the richer look), 20 (248 more cards) and 21. Pull request 20 compiled in Unity and all 1,668 tests passed
   there. Its `Protocol.Version` is 3, so it cannot join a game of 0.4.0, which has 2.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays and `Has.None.AnyOf` do not work there.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

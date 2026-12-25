@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-25
+
 - **A richer look:** the art of the commander on every deck in the menu and as the picture of each player, and a background in
   the colors of your commander. Buttons, windows and the glow of cards are softer.
 - **The hand is a fan,** and the card you point at comes up so that you can see all of it.

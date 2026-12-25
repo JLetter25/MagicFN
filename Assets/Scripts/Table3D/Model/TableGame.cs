@@ -448,7 +448,7 @@ namespace Commander.Table3D
             {
                 case DecisionType.Priority: return new PassPriority(_seat);
                 case DecisionType.DeclareAttackers: return GetSmallestAttack();
-                case DecisionType.DeclareBlockers: return new DeclareBlockers(_seat);
+                case DecisionType.DeclareBlockers: return LegalActionGenerator.GetSmallestBlock(State, _seat);
                 case DecisionType.Choice when State.PendingChoice.Type == ChoiceType.Mulligan: return new ResolveChoice(_seat, State.PendingChoice.Id, 0);
                 default: return _standIn.Choose(State);
             }
@@ -495,7 +495,8 @@ namespace Commander.Table3D
                 {
                     if (_table.Any(t => t._seat == State.DecisionPlayerId && t._isLost)) return $"{name} has lost the connection. The game waits a minute for them. Then a bot plays on until they are back.";
                     // What is about to happen comes first, and then whom that waits for.
-                    return State.Stack.Count > 0 ? $"{DescribeMoment()} {WaitingFor}." : $"{WaitingFor}.";
+                    // Whoever may respond is told with the name of what they may respond to.
+                    return State.Stack.Count > 0 && State.Decision != DecisionType.Priority ? $"{DescribeMoment()} {WaitingFor}." : $"{WaitingFor}.";
                 }
                 if (_isResponse) return $"{DescribeMoment()} Click a glowing card to {(State.ActivePlayerId == _seat ? "use it now" : "respond")}.";
                 if (_next != null || !IsYourTurnToDecide) return DescribeMoment();
@@ -710,7 +711,7 @@ namespace Commander.Table3D
             var card = State.GetCard(target.CardId.Value);
             var attack = attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
             fact.Note = picks.IsAttack ? "of " + State.GetPlayer(card.ControllerId).Name : CardNotes.GetStats(card);
-            fact.Damage = !card.IsCreature ? 0 : Math.Max(0, card.Power) * (card.HasKeyword(Keyword.DoubleStrike) ? 2 : 1);
+            fact.Damage = !card.IsCreature ? 0 : Math.Max(0, LegalActionGenerator.GetCombatDamage(State, card)) * (card.HasKeyword(Keyword.DoubleStrike) ? 2 : 1);
             fact.IsYoursToBlock = attack != null;
             fact.IsAttackingYou = attack?.Target.PlayerId == _seat;
             return fact;
@@ -725,7 +726,8 @@ namespace Commander.Table3D
                     return new CombatPicks(true, LegalActionGenerator.GetPossibleAttacks(State, _seat).Select(a => (a.AttackerId, a.Target)),
                         GetSmallestAttack().Attacks.Select(a => (a.AttackerId, a.Target)));
                 case DecisionType.DeclareBlockers:
-                    return new CombatPicks(false, LegalActionGenerator.GetPossibleBlocks(State, _seat).Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))));
+                    return new CombatPicks(false, LegalActionGenerator.GetPossibleBlocks(State, _seat).Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))),
+                        LegalActionGenerator.GetSmallestBlock(State, _seat).Blocks.Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))));
                 default: return null;
             }
         }

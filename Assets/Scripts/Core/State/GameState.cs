@@ -82,6 +82,9 @@ namespace Commander.Core.State
         /// <summary>Who takes extra turns after this one. The last one goes first.</summary>
         public IReadOnlyList<int> ExtraTurns => MutableExtraTurns;
 
+        /// <summary>Something has ended the turn, so that the cleanup step comes next.</summary>
+        internal bool IsTurnEnding { get; set; }
+
         public bool IsGameOver { get; internal set; }
 
         /// <summary>Null while the game is running, and after a draw.</summary>

@@ -36,8 +36,8 @@ namespace Commander.Core.Engine
                         AddAttacks(state, playerId, candidates);
                         break;
                     case DecisionType.DeclareBlockers:
-                        candidates.Add(new DeclareBlockers(playerId));
-                        candidates.AddRange(GetPossibleBlocks(state, playerId).Select(b => new DeclareBlockers(playerId, b)));
+                        candidates.Add(GetSmallestBlock(state, playerId));
+                        candidates.AddRange(GetPossibleBlocks(state, playerId).Select(b => new DeclareBlockers(playerId, ActionRules.CompleteBlocks(state, playerId, new[] { b }))));
                         break;
                     case DecisionType.AssignDamage:
                         AddAssignments(state, playerId, candidates);
@@ -134,6 +134,13 @@ namespace Commander.Core.Engine
                 .Where(block => ActionRules.GetBlockerError(state, playerId, block) == null).ToList();
         }
 
+        /// <summary>How much combat damage a creature deals, which is not its power with cards such as Doran.</summary>
+        public static int GetCombatDamage(GameState state, CardInstance creature) => ActionRules.GetCombatDamage(state, creature);
+
+        /// <summary>Only the blocks that have to be made. Usually there are none.</summary>
+        public static DeclareBlockers GetSmallestBlock(GameState state, int playerId) =>
+            new DeclareBlockers(playerId, ActionRules.CompleteBlocks(state, playerId, Array.Empty<BlockDeclaration>()));
+
         /// <summary>Why the creature can attack nobody at all, or null when it can.</summary>
         public static string ExplainNoAttack(GameState state, int playerId, int creatureId)
         {
@@ -157,7 +164,7 @@ namespace Commander.Core.Engine
         public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, AttackingCreature attack)
         {
             var attacker = state.GetCard(attack.CardId);
-            var left = Math.Max(0, attacker.Power);
+            var left = Math.Max(0, ActionRules.GetCombatDamage(state, attacker));
             var parts = new List<DamageAssignment>();
             foreach (var blocker in attack.BlockerIds.Select(state.GetCard))
             {
@@ -196,7 +203,7 @@ namespace Commander.Core.Engine
         {
             var attack = state.Combat.Attackers.First(a => a.CardId == state.AssigningCardId);
             candidates.Add(new AssignDamage(playerId, attack.CardId, GetDefaultAssignment(state, attack).ToArray()));
-            var power = state.GetCard(attack.CardId).Power;
+            var power = ActionRules.GetCombatDamage(state, state.GetCard(attack.CardId));
             candidates.AddRange(attack.BlockerIds.Select(id => new AssignDamage(playerId, attack.CardId, new DamageAssignment(GameTarget.Card(id), power))));
         }
 

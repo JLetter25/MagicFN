@@ -48,7 +48,7 @@ namespace Commander.Core.State
         private delegate void Recorder(CardInstance card, CardInstance source, ContinuousEffect effect, Layer layer, Characteristics before);
 
         /// <summary>The last one is not a layer of the rules: "can't block" is no ability, so it comes after everything that decides whom it is about.</summary>
-        private enum Layer { Types, Colors, Abilities, SetStats, ChangeStats, Restrictions }
+        private enum Layer { Types, Colors, Abilities, SetStats, ChangeStats, SwitchStats, Restrictions }
 
         /// <summary>One effect during the calculation, with the permanents it turned out to affect.</summary>
         private sealed class Applied
@@ -125,6 +125,7 @@ namespace Commander.Core.State
                 card.Effective.Toughness += bonus;
             }
             Apply(Layer.ChangeStats);
+            Apply(Layer.SwitchStats);
             Apply(Layer.Restrictions);
         }
 
@@ -200,6 +201,7 @@ namespace Commander.Core.State
                 case Layer.Abilities: return change.RemovesAbilities || change.Keywords.Any(k => !Keyword.IsRestriction(k)) || change.RemoveKeywords.Count > 0 || change.Abilities != null;
                 case Layer.SetStats: return change.SetPower != null || change.SetToughness != null;
                 case Layer.ChangeStats: return change.Power != null || change.Toughness != null;
+                case Layer.SwitchStats: return change.SwitchesStats;
                 default: return change.Goads || change.Keywords.Any(Keyword.IsRestriction);
             }
         }
@@ -232,6 +234,9 @@ namespace Commander.Core.State
                     looks.Power += change.Power?.Evaluate(context) ?? 0;
                     looks.Toughness += change.Toughness?.Evaluate(context) ?? 0;
                     break;
+                case Layer.SwitchStats:
+                    (looks.Power, looks.Toughness) = (looks.Toughness, looks.Power);
+                    break;
                 default:
                     foreach (var keyword in change.Keywords.Where(Keyword.IsRestriction)) looks.AddKeyword(keyword);
                     if (change.Goads && context != null) looks.AddKeyword(Keyword.GoadedBy + context.ControllerId);
@@ -248,7 +253,8 @@ namespace Commander.Core.State
                 case Layer.Colors: return Aspects.Colors;
                 case Layer.Abilities: return Aspects.Abilities;
                 case Layer.SetStats:
-                case Layer.ChangeStats: return Aspects.Stats;
+                case Layer.ChangeStats:
+                case Layer.SwitchStats: return Aspects.Stats;
                 default: return Aspects.None;
             }
         }

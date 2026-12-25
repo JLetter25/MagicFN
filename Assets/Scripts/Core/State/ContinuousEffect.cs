@@ -28,7 +28,7 @@ namespace Commander.Core.State
         }
 
         public Modification Change { get; }
-        public Duration Duration { get; }
+        public Duration Duration { get; internal set; }
         public int ControllerId { get; }
 
         /// <summary>For "gain control of": who controls the permanents while this lasts.</summary>
@@ -40,6 +40,9 @@ namespace Commander.Core.State
 
         /// <summary>The spell or the permanent whose ability it comes from, if that is known.</summary>
         public int? SourceCardId { get; internal set; }
+
+        /// <summary>For "for as long as you control this creature". Once this is true the effect ends, and it never comes back.</summary>
+        internal Func<bool> IsOver { get; set; }
         internal bool IsEmpty => _affected.Count == 0 && AlsoLater == null;
 
         /// <summary>For effects such as "creatures your opponents control attack this turn if able", which also count for those that come later.</summary>

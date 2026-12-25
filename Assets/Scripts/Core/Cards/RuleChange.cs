@@ -46,7 +46,13 @@ namespace Commander.Core.Cards
         CannotSearchLibraries,
         /// <summary>Players can draw no more than <see cref="RuleChange.Number"/> cards each turn.</summary>
         DrawLimit,
-        SkipsDrawStep,
+        /// <summary>Players have no step or phase that begins with <see cref="RuleChange.Step"/>.</summary>
+        SkipsStep,
+        SkipsExtraTurns,
+        /// <summary>Matching permanents or, without <see cref="RuleChange.Cards"/>, players can't get counters, or none of <see cref="RuleChange.CounterType"/>.</summary>
+        CannotGetCounters,
+        /// <summary>Matching creatures deal combat damage equal to their toughness.</summary>
+        DamageByToughness,
         /// <summary>Matching cards can't enter the battlefield from graveyards and libraries.</summary>
         CannotEnterFromGraveyardOrLibrary,
         /// <summary>Matching spells have <see cref="RuleChange.Keyword"/> while they are cast, such as convoke.</summary>
@@ -139,6 +145,15 @@ namespace Commander.Core.Cards
         /// <summary>For "for each 1 damage prevented this way": gets what would have dealt it, who would have been dealt it, and how much.</summary>
         internal System.Action<Engine.IGameEffects, EffectContext, CardInstance, GameTarget, int> WhenPrevented { get; set; }
         public bool OnlyNoncombat { get; internal set; }
+
+        /// <summary>For Damage: the permanent that is dealt the damage instead.</summary>
+        public CardSet RedirectsTo { get; internal set; }
+
+        /// <summary>For SkipsStep. The beginning of combat stands for the whole combat phase.</summary>
+        public TurnStep Step { get; internal set; }
+
+        /// <summary>For CannotGetCounters. Null for all kinds.</summary>
+        public string CounterType { get; internal set; }
 
         /// <summary>For Damage: whom it is dealt to, or who controls the permanent it is dealt to.</summary>
         public Side Harmed { get; internal set; }

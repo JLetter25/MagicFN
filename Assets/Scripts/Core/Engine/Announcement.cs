@@ -55,6 +55,7 @@ namespace Commander.Core.Engine
             if (mana != null) spell.ApplyCostChanges(mana);
             if (permission?.SpendsAnyMana == true || state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any(r => !r.Ability.Rule.ForAbilities &&
                 r.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, r.Source, r.ControllerId)) != false)) spell.Mana = spell.Mana?.WithAnyColors();
+            spell.Context.IsXOpen = spell.HasX;
             return spell;
         }
 
@@ -84,6 +85,7 @@ namespace Commander.Core.Engine
                 if (rule.Ability.Rule.LeavesOneMana) less = Math.Min(less, Math.Max(0, used.Mana.ManaValue + used.ExtraGeneric - 1));
                 used.ExtraGeneric -= less;
             }
+            used.Context.IsXOpen = used.HasX;
             return used;
         }
 
@@ -193,7 +195,11 @@ namespace Commander.Core.Engine
         public int X
         {
             get => Context.AnnouncedX;
-            set => Context.AnnouncedX = value;
+            set
+            {
+                Context.AnnouncedX = value;
+                Context.IsXOpen = false;
+            }
         }
         public int PhyrexianPaidWithLife { get; set; }
         public List<GameTarget> Targets { get; set; } = new List<GameTarget>();
@@ -382,6 +388,23 @@ namespace Commander.Core.Engine
 
         /// <summary>All the life that a cost comes to.</summary>
         public int GetLife(Cost cost, int x) => cost.Life + (cost.IsLifeX ? x : 0) + Math.Max(0, cost.LifeAmount?.Evaluate(Context) ?? 0);
+
+        /// <summary>The values of X that can be paid and that leave legal targets.</summary>
+        public IEnumerable<int> GetPossibleX()
+        {
+            var all = Enumerable.Range(0, GetMaximumX() + 1);
+            var specs = TargetSpecs;
+            if (!specs.Any(s => s.DependsOnX)) return all;
+            return all.Where(n =>
+            {
+                Context.AnnouncedX = n;
+                Context.IsXOpen = false;
+                var fits = Targeting.CanChooseAll(specs, Context);
+                Context.AnnouncedX = 0;
+                Context.IsXOpen = true;
+                return fits;
+            }).ToList();
+        }
 
         /// <summary>The largest X that can be paid.</summary>
         public int GetMaximumX()

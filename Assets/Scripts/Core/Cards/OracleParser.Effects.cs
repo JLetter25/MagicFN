@@ -257,6 +257,7 @@ namespace Commander.Core.Cards
             {
                 // "That creature's power" often means the target, so the main part is read first.
                 Amount x = null;
+                _scope.TargetsNeedX = false;
                 _scope.X = new Amount("X, " + where.Groups["what"].Value, c => x.Evaluate(c));
                 var (before, that) = (_scope.It, _scope.That);
                 var effect = ParseClause(where.Groups["rest"].Value);
@@ -264,10 +265,18 @@ namespace Commander.Core.Cards
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
                 if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (_scope.It, _scope.That) = (before, that);
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
+                if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
                 x = ParseExpression(where.Groups["what"].Value);
                 return x == null ? null : effect;
             });
         }
+
+        /// <summary>
+        /// Targets are chosen before anything happens, so their number and limit cannot depend on what the effect itself does.
+        /// </summary>
+        private static bool IsKnownBeforeTargets(string what) =>
+            Regex.IsMatch(what, "^(?:twice |half |one plus |\\w+ plus )?(?:the number of |your |~'s |the greatest |the amount of (?:life|mana) |the highest |the total )", Options) &&
+            !Regex.IsMatch(what, @"this way|sacrificed|discarded|\b(?:that|those|its|it|them|target)\b", Options);
 
         private static readonly Regex Condition1 = new Regex(@"^(?:then )?if (?<condition>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex Condition2 = new Regex(@"^(?<rest>.+) if (?<condition>[^,]+)$", Options);

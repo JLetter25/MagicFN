@@ -32,6 +32,12 @@ namespace Commander.Core.Cards
 
             /// <summary>A limit such as X, which is not known when targets are first looked for.</summary>
             public bool HasOpenLimit;
+
+            /// <summary>True when that limit is known, or announced as X, before targets are chosen.</summary>
+            public bool IsLimitKnownEarly;
+
+            /// <summary>For "mana value X or less", with the X that is chosen for the cost.</summary>
+            public bool LimitIsX;
         }
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
@@ -207,20 +213,24 @@ namespace Commander.Core.Cards
                 limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your) ", Options) ? ParseExpression(match.Groups["than"].Value) : null;
                 // What the limit is about has to be the same for every card, wherever the phrase is used.
                 noun.HasOpenLimit = true;
+                noun.IsLimitKnownEarly = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s |the number of |your )", Options) && !match.Groups["than"].Value.Contains("this way");
             }
             else
             {
-                if (_scope.X == null) _scope.UsesX = true;
+                noun.LimitIsX = _scope.X == null;
+                _scope.UsesX = true;
                 limit = _scope.X ?? Amount.X;
-                noun.HasOpenLimit = true;
+                noun.HasOpenLimit = noun.IsLimitKnownEarly = true;
             }
             if (limit == null) return false;
+            var isAnnounced = noun.LimitIsX;
             var stat = match.Groups["stat"].Value.ToLowerInvariant();
             var how = match.Groups["limit"].Value.Trim();
             var allowsEqual = !match.Groups["than"].Success || match.Groups["orequal"].Success;
             var (allowsLess, allowsMore) = (how == "or less" || how == "less", how == "or greater" || how == "greater");
             conditions.Add((card, context) =>
             {
+                if (isAnnounced && context.IsXOpen) return true; // Some X will fit.
                 var value = stat == "power" ? card.Power : stat == "toughness" ? card.Toughness : card.ManaValue;
                 var difference = value.CompareTo(limit.Evaluate(context));
                 return difference == 0 ? allowsEqual : difference < 0 ? allowsLess : allowsMore;
@@ -438,15 +448,16 @@ namespace Commander.Core.Cards
         private CardSet AddCardTargets(Match target)
         {
             var noun = ParseNoun(target.Groups["noun"].Value);
-            if (noun == null || (noun.IsCard && !noun.HasZone) || noun.HasOpenLimit) return null;
+            if (noun == null || (noun.IsCard && !noun.HasZone) || (noun.HasOpenLimit && !noun.IsLimitKnownEarly)) return null;
+            if (noun.HasOpenLimit && !noun.LimitIsX) _scope.TargetsNeedX = true;
             // Targets are chosen before the spell or ability asks for a type.
             if (_scope.ChoosesType && noun.Filter.IsOfChosenType != null) return null;
             if (target.Groups["other"].Success) noun.Filter.ExcludesSource = true;
 
             var number = target.Groups["count"].Value;
             var isX = number == "X";
-            if (isX && _scope.X != null) return null; // Targets are chosen before anything is counted.
             if (isX) _scope.UsesX = true;
+            if (isX && _scope.X != null) _scope.TargetsNeedX = true;
             var isAnyNumber = number.Equals("any number of", StringComparison.OrdinalIgnoreCase);
             var isSome = number.StartsWith("one or", StringComparison.OrdinalIgnoreCase) || number.StartsWith("one,", StringComparison.OrdinalIgnoreCase);
             var count = isX || isAnyNumber ? MaximumTargets : isSome ? number.EndsWith("two", StringComparison.OrdinalIgnoreCase) ? 2 : 3 : target.Groups["count"].Success ? ParseWord(number.ToLowerInvariant()) : 1;
@@ -457,6 +468,8 @@ namespace Commander.Core.Cards
                 {
                     IsOptional = target.Groups["upto"].Success || isX || isAnyNumber || (isSome && i > 0),
                     NeedsX = isX ? i + 1 : 0,
+                    Number = isX ? _scope.X : null,
+                    DependsOnX = noun.LimitIsX,
                     CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),
                     IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0)
                 });

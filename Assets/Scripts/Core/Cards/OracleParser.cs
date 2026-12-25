@@ -91,6 +91,9 @@ namespace Commander.Core.Cards
             public Amount X;
             public bool UsesX;
 
+            /// <summary>Targets depend on this X, so it has to be something that is known when they are chosen.</summary>
+            public bool TargetsNeedX;
+
             /// <summary>Makes more of the last token, for "create five of those tokens instead".</summary>
             public Func<Amount, Effect> ThoseTokens;
 

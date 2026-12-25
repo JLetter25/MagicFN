@@ -160,6 +160,9 @@ namespace Commander.Core.Effects
         /// <summary>X while the spell or ability is still being cast or used.</summary>
         internal int AnnouncedX { get; set; }
 
+        /// <summary>True as long as X can still become any number, so that every target that some X allows counts.</summary>
+        internal bool IsXOpen { get; set; }
+
         /// <summary>Cards that an earlier effect found, chose or created, for "that card" and "those cards".</summary>
         public List<int> Selected { get; } = new List<int>();
 

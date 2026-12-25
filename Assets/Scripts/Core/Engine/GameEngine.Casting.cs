@@ -296,7 +296,9 @@ namespace Commander.Core.Engine
             }
             else if (a.HasX)
             {
-                var ask = Request(ChoiceType.X, "choose X.", Enumerable.Range(0, a.GetMaximumX() + 1).Select(n => new ChoiceOption("X = " + n, value: n)));
+                var possible = a.GetPossibleX().ToList();
+                if (possible.Count == 0) yield break;
+                var ask = Request(ChoiceType.X, "choose X.", possible.Select(n => new ChoiceOption("X = " + n, value: n)));
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 a.X = ask.Value;
@@ -318,7 +320,7 @@ namespace Commander.Core.Engine
             foreach (var spec in targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs)
             {
                 // "Any number of" and "X" targets have a specification for each of them.
-                if (spec.NeedsX > a.X || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && a.TargetSpecs[a.Targets.Count - 1].Cards == spec.Cards))
+                if (spec.IsBeyondX(a.Context) || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && a.TargetSpecs[a.Targets.Count - 1].Cards == spec.Cards))
                 {
                     a.Targets.Add(GameTarget.None);
                     continue;

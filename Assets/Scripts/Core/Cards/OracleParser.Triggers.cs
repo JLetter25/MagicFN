@@ -50,8 +50,8 @@ namespace Commander.Core.Cards
                 if (_scope.It == null && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
             var modes = ParseModes(text, out var minimum, out var maximum);
-            // Only "when this enters" knows the X that was paid, and targets that depend on it are chosen too early for that.
-            var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source) && !_scope.Targets.Any(t => t.NeedsX > 0);
+            // Only "when this enters" knows the X that was paid.
+            var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source);
             if (modes == null || _moreModesIf != null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
             foreach (var when in conditions)
             {

@@ -19,6 +19,12 @@ namespace Commander.Core.Cards
         /// </summary>
         private bool TryKeywordLine(string line, string original)
         {
+            if (Regex.IsMatch(line, @"^(?:Partner with [^.]+|Equip (?:\{[^}]+\})+\. .+)$", Options))
+            {
+                if (!TryAddKeyword(line)) return false;
+                _behavior.ImplementedLines.Add(original);
+                return true;
+            }
             // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
             // "Enchant creature, land, or planeswalker" is one ability.
             var parts = Regex.IsMatch(line, "^(?:partner with |enchant [a-z ,]+, or )|^(?:flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);

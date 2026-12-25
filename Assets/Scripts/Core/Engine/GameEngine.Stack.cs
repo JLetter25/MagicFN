@@ -162,8 +162,10 @@ namespace Commander.Core.Engine
             State.PendingTriggers.Remove(trigger);
 
             var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability, trigger.SourceSnapshot, trigger.Event);
+            // "When this enters, each creature gets -X/-X" means the X that was paid for it.
+            var knownX = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : (int?)null);
             var choices = new Outcome();
-            foreach (var request in MakeChoices(announcement, Array.Empty<int>(), null, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
+            foreach (var request in MakeChoices(announcement, Array.Empty<int>(), knownX, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
             if (!choices.IsSuccess)
             {
                 WriteLog($"{trigger.Source.Name}'s ability has no legal target.");
@@ -174,8 +176,6 @@ namespace Commander.Core.Engine
             item.Trigger = trigger.Event;
             item.SourceSnapshot = trigger.SourceSnapshot;
             item.Memory = trigger.Memory;
-            // "When this enters, each creature gets -X/-X" means the X that was paid for it.
-            item.X = trigger.Memory?.X ?? (trigger.Event?.Type == TriggerType.EntersBattlefield && trigger.Event.Card == trigger.Source ? trigger.Source.SpellX : item.X);
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
             ReportCrime(item);

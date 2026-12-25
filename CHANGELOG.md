@@ -70,6 +70,12 @@ Changes are first listed under Unreleased. To make a version:
   Damage that can't be prevented (Skullcrack) now also goes through protection and shield counters.
 - Phyrexian Unlife and Everlasting Torment. With the changes to damage, 22 more cards work fully.
 - "Create X tokens, where X is that spell's mana value" and "that creature's power" now looks at that card. It created nothing before.
+- **Only your own hand:** Smuggler's Surprise, Anticausal Vestige and Brass's Tunnel-Grinder offered the cards in your opponents'
+  hands too, and Fable of the Mirror-Breaker did when you discarded for it. Silent-Blade Oni now casts from the hand of the player it hit.
+- "Discard up to two cards, then draw that many cards" works (Daretti, Scrap Savant).
+- What a token can do is no longer told as if the card that makes it did it, and the reason why an ability cannot be used names the card.
+- New tests play the same game with the ready-made decks twice, once on one computer and once online as host and guests. Every
+  line of the log has to be the same.
 
 ## 0.5.0 - 2026-12-25
 

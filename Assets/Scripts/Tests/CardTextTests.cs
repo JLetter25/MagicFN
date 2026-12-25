@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
@@ -170,7 +171,53 @@ namespace Commander.Tests
             Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Edict: sacrifice " + asked));
         }
 
+        // ---------------------------------------------------------------- Cards from your hand
+
+        [TestCase("You may put up to two creature cards from your hand onto the battlefield.")]
+        [TestCase("Discard up to two cards, then draw that many cards.")]
+        [TestCase("Discard any number of cards, then draw that many cards plus one.")]
+        public void OnlyYourOwnHandIsOffered(string text)
+        {
+            var game = new TestGame().Main();
+            var own = game.Put(0, MockDecks.Creature("Own Cat", "{1}{G}", "Cat", 2, 2), ZoneType.Hand);
+            var other = game.Put(1, MockDecks.Creature("Hidden Ape", "{1}{G}", "Ape", 2, 2), ZoneType.Hand);
+            game.Resolve(0, Card("Trick", "{G}", "Sorcery", text), "G");
+            while (game.State.PendingChoice != null)
+            {
+                var options = game.State.PendingChoice.Options.ToList();
+                Assert.That(options.Count(o => o.CardId == other.InstanceId), Is.Zero);
+                game.Choose(Math.Max(0, options.FindIndex(o => o.CardId == own.InstanceId)));
+            }
+            Assert.That(own.Zone, Is.Not.EqualTo(ZoneType.Hand));
+            Assert.That(other.Zone, Is.EqualTo(ZoneType.Hand));
+        }
+
+        [Test]
+        public void ASpellFromAmongThoseCardsIsNotTheCardThatSaysSo()
+        {
+            var game = new TestGame().Main();
+            var oni = game.Put(0, Card("Oni", "{3}{U}{B}", "Creature — Demon Ninja",
+                "Whenever this creature deals combat damage to a player, look at that player's hand. You may cast a spell from among those cards without paying its mana cost.", "6", "5"));
+            game.Put(0, MockDecks.Creature("Own Cat", "{1}{G}", "Cat", 2, 2), ZoneType.Hand);
+            var ape = game.Put(1, MockDecks.Creature("Hidden Ape", "{4}{G}", "Ape", 5, 5), ZoneType.Hand);
+            game.Attack((oni, GameTarget.Player(1)));
+            game.AdvanceTo(TurnStep.CombatDamage);
+            game.ResolveStack();
+            Assert.That(game.State.PendingChoice.Options.Count(o => o.Label.Contains("Own Cat") || o.Label.Contains("Oni")), Is.Zero);
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == ape.InstanceId));
+            game.ResolveStack();
+            Assert.That(ape.Zone, Is.EqualTo(ZoneType.Battlefield));
+            Assert.That(ape.ControllerId, Is.EqualTo(0));
+        }
+
         // ---------------------------------------------------------------- Names
+
+        [Test]
+        public void WhatATokenCanDoIsNotToldAsIfTheCardDidIt()
+        {
+            var wail = Card("Wail", "{1}{G}", "Sorcery", "Create a 1/1 colorless Eldrazi Scion creature token with \"Sacrifice this token: Add {C}.\"");
+            Assert.That(CardCharacteristics.Of(wail, 0).Behavior.Spell.Text, Does.Contain("\"Sacrifice this token: Add {C}.\""));
+        }
 
         [Test]
         public void ATokenIsNamedAsTheCardSays()

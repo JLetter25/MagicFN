@@ -129,8 +129,8 @@ namespace Commander.Core.Cards
             }))),
             new Rule(@"You may discard up to (?<n>#) cards\. If you do, draw that many cards\.", (p, m) => new Sequence(
                 new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, ParseWord(m.Groups["n"].Value.ToLowerInvariant())) { IsUpTo = true }, new DiscardSelectedAndDraw(0))),
-            new Rule(@"Discard any number of cards, then draw that many cards(?<more> plus one)?\.", (p, m) => new Sequence(
-                new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, int.MaxValue) { IsUpTo = true }, new DiscardSelectedAndDraw(m.Groups["more"].Success ? 1 : 0))),
+            new Rule(@"Discard (?:any number of|up to (?<n>#)) cards, then draw that many cards(?<more> plus one)?\.", (p, m) => new Sequence(
+                new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, m.Groups["n"].Success ? ParseWord(m.Groups["n"].Value.ToLowerInvariant()) : int.MaxValue) { IsUpTo = true }, new DiscardSelectedAndDraw(m.Groups["more"].Success ? 1 : 0))),
             new Rule(@"(?<who>Target opponent|Target player|That player) may have you (?<do>[^.]+)\. If (?:that player|the player|they) (?:doesn't|don't), (?<else>.+)", (p, m) =>
             {
                 var who = p.ParsePlayers(m.Groups["who"].Value);

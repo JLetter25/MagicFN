@@ -365,13 +365,13 @@
 }
 
 .row-type {
-    flex-grow: 1;
+    flex-grow: 1.25;
     flex-basis: 0;
     color: var(--muted);
 }
 
 .row-cost {
-    width: 150px;
+    width: 138px;
     flex-direction: row;
     justify-content: flex-end;
 }

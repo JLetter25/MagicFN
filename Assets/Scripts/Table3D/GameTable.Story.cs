@@ -45,7 +45,7 @@ namespace Commander.Table3D
             // The newest line is at the bottom, and stays in view when the list or its lines change their size.
             _storyList.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
             _storyList.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
-            // A line is there as a whole or not at all, instead of being cut in half at the top.
+            // A line is there as a whole or not at all, instead of being cut in half.
             _storyList.verticalScroller.valueChanged += HideCutLines;
         }
 
@@ -151,11 +151,10 @@ namespace Commander.Table3D
 
         private void HideCutLines(float top)
         {
-            var last = _storyList.contentContainer.childCount - 1;
+            var bottom = top + _storyList.contentViewport.layout.height;
             foreach (var line in _storyList.contentContainer.Children())
             {
-                // The newest one always stays, because there can be room for less than one line while a question is open.
-                var isCut = _storyList.contentContainer.IndexOf(line) != last && line.layout.yMin < top - 1 && line.layout.yMax > top + 1;
+                var isCut = (line.layout.yMin < top - 1 && line.layout.yMax > top + 1) || (line.layout.yMin < bottom - 1 && line.layout.yMax > bottom + 1);
                 line.style.visibility = isCut ? Visibility.Hidden : Visibility.Visible;
             }
         }

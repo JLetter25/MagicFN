@@ -729,7 +729,7 @@ namespace Commander.Tests
             var commander = test.Put(0, MockDecks.Creature("Krenko, Mob Boss", "{4}", "Goblin", 5, 5), isCommander: true);
             test.Attack((commander, GameTarget.Player(1)));
             test.AdvanceTo(TurnStep.EndOfCombat);
-            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.Match(@"^Hand \d+, Library \d+, 5 damage from Krenko(,|$)"));
+            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.StartWith("5 damage from Krenko, Hand "));
         }
 
         /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>

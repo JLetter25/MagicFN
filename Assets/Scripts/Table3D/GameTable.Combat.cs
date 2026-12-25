@@ -131,23 +131,11 @@ namespace Commander.Table3D
             // Several arrows to the same player end next to each other, so that they can be told apart.
             var player = arrow.ToPlayerId.Value;
             if (!(FindSeatBounds(player) is Rect label) || label == from) return null;
-            var isLarge = _layout.Seats[0].PlayerId == player;
-            // A player with the largest part of the table is attacked along the whole row of creatures.
-            var area = isLarge && (from.center.x < label.xMin || from.center.x > label.xMax) ? FindCreatureRow(player) ?? label : label;
-            var inset = Mathf.Min(area.width / 2, 24);
-            var x = Mathf.Clamp(from.center.x, area.xMin + inset, area.xMax - inset);
-            return new Vector2(x, from.center.y < area.center.y ? area.yMin : area.yMax);
-        }
-
-        private Rect? FindCreatureRow(int player)
-        {
-            foreach (var area in _layout.Areas)
-            {
-                if (area.PlayerId != player || area.Area != MatArea.Creatures) continue;
-                var topLeft = ToTableArea(area.Left, area.Top);
-                return new Rect(topLeft, ToTableArea(area.Right, area.Bottom) - topLeft);
-            }
-            return null;
+            var inset = Mathf.Min(label.width / 2, 24);
+            var x = Mathf.Clamp(from.center.x, label.xMin + inset, label.xMax - inset);
+            // The label of the player with the largest part of the table is only at the left. Arrows from everywhere are spread over it.
+            if (_layout.Seats[0].PlayerId == player) x = Mathf.Lerp(label.xMin + inset, label.xMax - inset, from.center.x / _tableArea.layout.width);
+            return new Vector2(x, from.center.y < label.center.y ? label.yMin : label.yMax);
         }
 
         /// <summary>Where the card is on the screen. If the current view leaves it out, its player stands for it.</summary>

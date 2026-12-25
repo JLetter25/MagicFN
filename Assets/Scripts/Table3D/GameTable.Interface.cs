@@ -27,7 +27,7 @@ namespace Commander.Table3D
         /// <summary>Opponents' cards are too small for these. Pointing at the card still shows them.</summary>
         private static readonly string[] MinorNotes = { "summoning sick", "token" };
 
-        /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place, and only an arrow means you.</summary>
+        /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place.</summary>
         private const string AttackNote = "attacks ";
 
         /// <summary>How long a change of a life total is shown, in seconds.</summary>
@@ -41,6 +41,9 @@ namespace Commander.Table3D
 
         /// <summary>Your own cards have the smaller text up to this size.</summary>
         private const float SmallText = 1.4f;
+
+        /// <summary>A text with more letters than this is smaller in the box that tells what is about to happen.</summary>
+        private const int LongCallout = 150;
 
         /// <summary>What "attacks Bot 1" needs on a card.</summary>
         private const float AttackNoteWidth = 110;
@@ -197,6 +200,7 @@ namespace Commander.Table3D
             }
             ShowQuestion();
             ShowCallout();
+            _callout.EnableInClassList("callout--long", _calloutText.text.Length > LongCallout);
             PlaceLabels();
         }
 
@@ -322,7 +326,7 @@ namespace Commander.Table3D
             var isAttacking = (pick ?? card.Notes.FirstOrDefault())?.StartsWith(AttackNote, StringComparison.Ordinal) == true;
             var isNarrow = isPlaced && place.VisibleWidth * _pixelsPerUnit < NarrowCard;
             var notes = pick ?? string.Join(", ", isAcross || isAttacking ? card.Notes.Except(MinorNotes) : isNarrow ? ShortenNotes(card.Notes) : card.Notes);
-            ShowTag(label.Notes, isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth)) ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
+            ShowTag(label.Notes, isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth)) ? "\u00BB " + notes.Substring(AttackNote.Length) : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");

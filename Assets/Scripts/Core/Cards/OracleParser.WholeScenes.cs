@@ -43,8 +43,9 @@ namespace Commander.Core.Cards
             return AttackedByPlayer.IsMatch(text) ? ParseEvent("one or more creatures attack you") : null;
         }
 
-        private static Condition ParseSceneCondition(string text)
+        private Condition ParseSceneCondition(string text)
         {
+            if (ParseSharedCondition(text) is Condition shared) return shared;
             if (SpentLess.IsMatch(text)) return new Condition(text, c => c.Trigger?.Card is CardInstance card && card.ManaSpent.Count < card.ManaValue);
             return null;
         }

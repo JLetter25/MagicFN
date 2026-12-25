@@ -75,6 +75,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 115 | Targets | Tested | `TriggerTests.OnlyWhatTheTextAllowsCanBeTargeted`, `RulesSpellTests.TwoTargetsHaveToBeDifferent` |
 | 115.7 | Changing targets | Tested | `SpellCopyTests.DeflectingSwatChangesTheTarget`, `RealEffectTests.SpellskiteTakesTheSpell` |
 | 116 | Special actions | Tested | `RulesSpellTests.PlayingALandDoesNotUseTheStack`, `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `FaceDownTests.TurningItFaceUpUsesNoStackAndTriggers` |
+| 116.2 | Paying to ignore an effect until the end of the turn | Tested | `SharedWordsTests.LeoninArbiterIsIgnoredOnlyByWhoeverPaidAndOnlyThisTurn` |
 | 117 | Priority | Tested | `TurnAndPriorityTests.PriorityGoesAroundFromTheActivePlayerAndThenTheStepEnds`, `TurnAndPriorityTests.ActingMeansThatEveryoneHasToPassAgain`, `TurnAndPriorityTests.OnlyTheHolderOfPriorityCanAct`, `RulesSpellTests.TheActivePlayerGetsPriorityAfterEachResolution` |
 | 118 | Costs | Tested | `RulesSpellTests.CostsArePaidBeforeAnyoneCanRespond`, `RulesInteractionTests.OnePermanentCannotPayTwoCosts`, `CostTests.ReductionsOnlyLowerTheGenericPart` |
 | 119.4 | Paying life | Tested | `RulesSpellTests.LifeCanBePaidDownToZeroAndThenYouLose`, `RulesSpellTests.YouCannotPayMoreLifeThanYouHave` |
@@ -146,6 +147,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 509.3 | Block triggers | Tested | `TriggerTests.BlockingTriggers`, `BlockSeveralTests.WheneverThisBlocksHappensOnceButPerCreatureForACreature` |
 | 510.1 | Damage is divided freely among several blockers | Tested | `CombatTests.DamageIsSplitAmongSeveralBlockers`, `CombatKeywordTests.TheAttackingPlayerDividesDamageAmongSeveralBlockers`, `CombatKeywordTests.TheSuggestedDivisionIsAlwaysLegal` |
 | 510.1d | The defending player divides the damage of a creature that blocks several | Tested | `BlockSeveralTests.TheDefendingPlayerDividesTheDamageOfTheBlocker`, `BlockSeveralTests.AnAttackerWithSeveralBlockersIsDividedBeforeTheBlocker` |
+| 510.1c | A blocked creature that may deal its damage as though it was not blocked: all to what it attacks, or the usual division | Tested | `SharedWordsTests.IndomitableMightLetsABlockedCreatureHitThePlayer`, `SharedWordsTests.DamageThatGoesThroughIsNotSplitWithTheBlocker`, `SharedWordsTests.SiegeBehemothHelpsOnlyWhileItAttacks` |
 | 510.2 | Combat damage is dealt at the same time | Tested | `RulesCombatTests.CombatDamageIsDealtAtTheSameTime` |
 | 510.4 | The step for first strike | Tested | `CombatKeywordTests.TheExtraDamageStepOnlyExistsWhenItMatters`, `RulesCombatTests.LosingFirstStrikeAfterTheFirstStepDoesNotGiveASecondHit`, `RulesCombatTests.GainingFirstStrikeAfterTheFirstStepStillAllowsTheNormalHit`, `RulesCombatTests.DoubleStrikeGainedAfterTheFirstStepStillHitsOnce` |
 | 513.2 | An end step ability that arrives too late waits a turn | Tested | `RulesInteractionTests.AnEndStepAbilityThatArrivesInTheEndStepWaitsForTheNextOne` |
@@ -162,6 +164,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 601.2d | Dividing damage or counters among targets | Partly: see "Known differences" | `RealEffectTests.DistributedCountersGoWhereThePlayerWants`, `RealWordingTests.FuryDividesItsDamage` |
 | 601.2f | Costs that grow with the number of targets (strive) | Tested | `LateFamilyTests.StriveCostsMoreForEveryTargetAfterTheFirst` |
 | 602 | Activating abilities | Tested | `TriggerTests.ActivatedAbilitiesPayTheirCosts`, `RulesSpellTests.AnAbilityStaysOnTheStackWhenItsSourceIsDestroyed`, `TriggerTests.AnAbilityResolvesAlthoughItsSourceIsGone` |
+| 602.2 | Abilities that any player may activate, and "activate only once" | Tested | `SharedWordsTests.FeralHydraGrowsForAnyPlayer`, `SharedWordsTests.InTheTrenchesWorksOnlyOnce`, `TableTests.YouCanUseAnAbilityOfAnOpponentsCardThatIsForEverybody` |
 | 603.2 | Abilities trigger once for each event | Tested | `TriggerTests.AbilitiesTriggerExactlyOnce` |
 | 603.2d | Triggering additional times | Tested | `NearWordsTests.FelixDoublesWhatDamageCauses`, `NearWordsTests.KrangGrowsTwice` |
 | 603.2c | "One or more" | Tested | `RealEffectTests.OneOrMoreTriggersOnceForEachPlayer` |

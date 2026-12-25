@@ -723,6 +723,39 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void YouCanUseAnAbilityOfAnOpponentsCardThatIsForEverybody()
+        {
+            var test = CreateMain();
+            var arbiter = test.Put(1, RealCards.Real("Leonin Arbiter"));
+            for (var i = 0; i < 2; i++) test.Put(0, TestGame.Forest);
+            var game = WaitForYou(new TableGame(test.Engine));
+            var action = game.GetActions(Find(game, arbiter)).Single();
+            Assert.That(action.Text, Does.Contain("ignore"));
+            Assert.That(game.Submit(action).Error, Is.Null);
+            Assert.That(test.Player(0).Battlefield.All(c => c.IsTapped), Is.True);
+            Assert.That(game.GetActions(Find(game, arbiter)).Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ABlockedCreatureThatMayHitThePlayerAsksForIt()
+        {
+            var test = new TestGame(2, options: new GameOptions()).Main();
+            foreach (var player in test.State.Players) Empty(player);
+            var bear = test.Put(0, TestGame.Bear);
+            var wall = test.Put(1, MockDecks.Creature("Wall", "{W}", "Wall", 0, 9));
+            test.Resolve(0, RealCards.Real("Indomitable Might"), "GGGG", TestGame.On(bear));
+            test.Fight(bear, GameTarget.Player(1), wall);
+            test.PassAround();
+            var game = WaitForYou(new TableGame(test.Engine));
+            Assert.That(game.Prompt, Is.EqualTo("Bear is blocked, but may deal its 5 damage as though it was not. Who gets it?"));
+            Assert.That(game.Explanation, Does.Contain("the blockers get none of it"));
+            var question = game.GetQuestion();
+            var answer = question.Others.Single(a => a.Text == "Bear deals 5 to P1");
+            Assert.That(game.Submit(answer).Error, Is.Null);
+            Assert.That(test.Player(1).Life, Is.EqualTo(35));
+        }
+
+        [Test]
         public void CommanderDamageIsNamedFirstAndShort()
         {
             var test = CreateMain();

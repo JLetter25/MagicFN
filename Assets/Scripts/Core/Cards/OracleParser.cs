@@ -342,7 +342,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
+            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);
@@ -433,7 +433,9 @@ namespace Commander.Core.Cards
 
             // "Activate only as a sorcery and only once each turn" has two limits, which are read one by one.
             for (Match both; (both = SeveralLimits.Match(text)).Success;) text = SeveralLimits.Replace(text, " Activate only ${first}. Activate only ${second}.", 1);
-            var isSorcerySpeed = Take(OnlySorcery, out _);
+            var isForOthers = Take(AnyoneActivates, out var others);
+            var isOnlyOnce = Take(OnlyOnceEver, out _);
+            var isSorcerySpeed = Take(OnlySorcery, out _) || others?.Groups["when"].Success == true;
             var isOnce = Take(OnlyOnce, out _);
             var isOneColor = Take(OnlyChosenMana, out _);
             if (isOneColor && !_choosesColor) return false;
@@ -453,6 +455,7 @@ namespace Commander.Core.Cards
             if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
             if (StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text))
             {
+                if (isForOthers || isOnlyOnce) return false;
                 var start = _behavior.ManaOptions.Count;
                 if (!TryManaAbility(cost, costText, text, isSorcerySpeed ? And(condition, SorceryTime) : condition)) return false;
                 foreach (var option in _behavior.ManaOptions.Skip(start)) option.OnceFor = isOnce ? line : null;
@@ -470,6 +473,9 @@ namespace Commander.Core.Cards
                 MaximumModes = maximum,
                 IsSorcerySpeed = isSorcerySpeed,
                 IsOncePerTurn = isOnce,
+                IsOnlyOnceEver = isOnlyOnce,
+                IsForOthers = isForOthers,
+                IsOnlyForOthers = isForOthers && others.Groups["only"].Success,
                 OnlyChosenColor = isOneColor,
                 Condition = condition,
                 CostsLess = less,

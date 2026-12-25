@@ -59,7 +59,7 @@ namespace Commander.Core.Engine
         {
             if (state.IsGameOver || state.PriorityPlayerId != playerId) return Array.Empty<GameAction>();
             var player = state.GetPlayer(playerId);
-            var plays = GetCardPlays(state, player, tapsForMana: true).Concat(GetAbilities(player, tapsForMana: true));
+            var plays = GetCardPlays(state, player, tapsForMana: true).Concat(GetAbilities(state, player, tapsForMana: true));
             return plays.Where(a => ActionRules.GetError(state, a) == null).ToList();
         }
 
@@ -77,6 +77,7 @@ namespace Commander.Core.Engine
             if (play is ActivateAbility use)
             {
                 var card = state.GetCard(use.CardId);
+                if (card.ControllerId != play.PlayerId) return false; // What any player may activate can wait.
                 ability = card.Effective.Activated[use.AbilityIndex];
                 isFromHand = card.Zone == ZoneType.Hand;
             }
@@ -102,7 +103,7 @@ namespace Commander.Core.Engine
             string reason = null;
             if (state.GetCard(cardId) is CardInstance companion && companion.IsCompanion && companion.Zone == ZoneType.Command)
             {
-                return GetAbilities(state.GetPlayer(playerId), true).OfType<ActivateAbility>().Where(a => a.CardId == cardId).Select(a => ActionRules.GetError(state, a)).FirstOrDefault();
+                return GetAbilities(state, state.GetPlayer(playerId), true).OfType<ActivateAbility>().Where(a => a.CardId == cardId).Select(a => ActionRules.GetError(state, a)).FirstOrDefault();
             }
             foreach (var face in state.GetCard(cardId).PlayableFaces)
             {
@@ -220,11 +221,19 @@ namespace Commander.Core.Engine
             candidates.AddRange(attacks.Select(a => WithForced(new[] { a })));
         }
 
+        /// <summary>Whether the creature that deals damage now may deal it as though it was not blocked.</summary>
+        public static bool CanDamageAsUnblocked(GameState state) => state.AssigningCardId is int id &&
+            state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack && ActionRules.DamagesAsUnblocked(state, attack);
+
         private static void AddAssignments(GameState state, int playerId, List<GameAction> candidates)
         {
             var creature = state.AssigningCardId.Value;
             candidates.Add(new AssignDamage(playerId, creature, GetDefaultAssignment(state, creature).ToArray()));
             var damage = ActionRules.GetCombatDamage(state, state.GetCard(creature));
+            if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature) is AttackingCreature attack && ActionRules.DamagesAsUnblocked(state, attack))
+            {
+                candidates.Add(new AssignDamage(playerId, creature, new DamageAssignment(attack.Target, damage)));
+            }
             var victims = state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature)?.BlockerIds ?? state.Combat.FindBlockedBy(creature).Select(a => a.CardId);
             candidates.AddRange(victims.Select(id => new AssignDamage(playerId, creature, new DamageAssignment(GameTarget.Card(id), damage))));
         }
@@ -236,7 +245,7 @@ namespace Commander.Core.Engine
             candidates.AddRange(GetCardPlays(state, player, tapsForMana: false));
             candidates.AddRange(player.Battlefield.Concat(player.Hand.Where(c => c.Effective.ManaOptions.Any(o => o.Zone == ZoneType.Hand))).SelectMany(card =>
                 card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
-            candidates.AddRange(GetAbilities(player, tapsForMana: false));
+            candidates.AddRange(GetAbilities(state, player, tapsForMana: false));
         }
 
         /// <summary>Whether a card can be played as a land or cast is left to the rules check.</summary>
@@ -272,8 +281,11 @@ namespace Commander.Core.Engine
             return cards;
         }
 
-        private static IEnumerable<GameAction> GetAbilities(PlayerState player, bool tapsForMana) =>
+        private static IEnumerable<GameAction> GetAbilities(GameState state, PlayerState player, bool tapsForMana) =>
             player.Battlefield.Concat(player.Hand).Concat(player.Graveyard).Concat(player.CommandZone.Where(c => c.IsCommander || c.IsCompanion)).SelectMany(card => card.Effective.Activated.Select((_, i) =>
-                new ActivateAbility(player.PlayerId, card.InstanceId, i) { TapsForMana = tapsForMana }));
+                new ActivateAbility(player.PlayerId, card.InstanceId, i) { TapsForMana = tapsForMana }))
+                // "Any player may activate this ability."
+                .Concat(state.Battlefield.Where(c => c.ControllerId != player.PlayerId).SelectMany(card => card.Effective.Activated.Select((ability, i) => (ability, i)).Where(a => a.ability.IsForOthers).Select(a =>
+                    new ActivateAbility(player.PlayerId, card.InstanceId, a.i) { TapsForMana = tapsForMana })));
     }
 }

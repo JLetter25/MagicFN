@@ -66,6 +66,9 @@ namespace Commander.Core.State
         /// <summary>Counts the current one, if it is this player's.</summary>
         public int TurnsTaken { get; internal set; }
 
+        /// <summary>The players that this one attacked during the last turn that they began, which may be the current one.</summary>
+        internal HashSet<int> AttackedInLastTurn { get; } = new HashSet<int>();
+
         /// <summary>For "skip your next turn". Extra turns count as well.</summary>
         internal int TurnsToSkip { get; set; }
 

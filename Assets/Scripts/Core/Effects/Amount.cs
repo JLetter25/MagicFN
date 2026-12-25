@@ -92,7 +92,7 @@ namespace Commander.Core.Effects
 
         /// <summary>The spell was cast with this <see cref="Cards.CastingOption"/>. For the spell itself while it resolves, and for abilities of the permanent it has become.</summary>
         public static Condition CastWith(string option) => new Condition("cast with " + option,
-            c => (c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.Remember(c.Source).CastingOption) == option);
+            c => FindOption(c) == option);
 
         /// <summary>Also for a card with two kickers, whichever of them was paid.</summary>
         internal static Condition WasKicked => new Condition("it was kicked",
@@ -103,7 +103,7 @@ namespace Commander.Core.Effects
             c => FindOption(c) is string option && option.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal) && option.Contains(mana));
 
         /// <summary>The card itself only knows it once it is a permanent. "When you cast this spell" happens before that.</summary>
-        private static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption :
+        private static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.AnnouncedOption != null ? c.AnnouncedOption() :
             c.Trigger?.Type == Cards.TriggerType.CastSpell && c.Trigger.Card == c.Source ? c.Trigger.Item?.CastingOption : c.Remember(c.Source).CastingOption;
 
         public static Condition YourTurn => new Condition("it is your turn", c => c.State.ActivePlayerId == c.ControllerId);

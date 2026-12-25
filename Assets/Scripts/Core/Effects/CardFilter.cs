@@ -117,7 +117,7 @@ namespace Commander.Core.Effects
             if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType) || !FitsChosenType(looks.HasType, context.ChosenType)) return false;
             if ((Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) || NotColors.Any(looks.Colors.Contains)) return false;
             if ((IsPermanentCard && !looks.IsPermanent) || (IsToken != null && context.State.GetCard(card.CardId).IsToken != IsToken)) return false;
-            if (IsFaceDown != null && (card.Face.Name == Cards.FaceDown.Name) != IsFaceDown) return false;
+            if (IsFaceDown != null && Cards.FaceDown.Is(card.Face) != IsFaceDown) return false;
             if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
             if (card.Power < MinPower || card.Power > MaxPower || card.Toughness > MaxToughness) return false;
             if ((WithKeyword != null && !looks.HasKeyword(WithKeyword)) || (WithoutKeyword != null && looks.HasKeyword(WithoutKeyword))) return false;
@@ -129,7 +129,7 @@ namespace Commander.Core.Effects
         {
             if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
             var face = card.GetFace(faceIndex);
-            if (IsFaceDown != null && (face.Name == Cards.FaceDown.Name) != IsFaceDown) return false;
+            if (IsFaceDown != null && Cards.FaceDown.Is(face) != IsFaceDown) return false;
             if ((MinPower != null || MaxPower != null || MaxToughness != null) && !(face.Power >= (MinPower ?? int.MinValue) && face.Power <= (MaxPower ?? int.MaxValue) && face.Toughness <= (MaxToughness ?? int.MaxValue))) return false;
             if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
             var manaValue = face.ManaCost?.ManaValue ?? 0;
@@ -144,7 +144,7 @@ namespace Commander.Core.Effects
         {
             if (card != null) return Matches(card, new EffectContext(card.Game, card, card.ControllerId));
             var manaValue = face.ManaCost?.ManaValue ?? 0;
-            return Where == null && (IsFaceDown == null || (face.Name == Cards.FaceDown.Name) == IsFaceDown) && (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
+            return Where == null && (IsFaceDown == null || Cards.FaceDown.Is(face) == IsFaceDown) && (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
                    (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) && !(manaValue < MinManaValue) && !(manaValue > MaxManaValue);
         }
 

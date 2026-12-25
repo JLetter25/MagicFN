@@ -421,10 +421,11 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void ASwampAndAForestStayUnsupported()
+        public void ASwampAndAForestAreTwoCosts()
         {
-            var card = MockDecks.Card("Jarad", "{B}{G}", "Creature — Elf", "Sacrifice a Swamp and a Forest: Draw a card.", 2, 2);
-            Assert.That(CardCharacteristics.Of(card, 0).Behavior.UnimplementedLines, Is.Not.Empty);
+            // With one that nobody understands, the whole line stays unsupported.
+            var card = MockDecks.Card("Jarad", "{B}{G}", "Creature — Elf", "Sacrifice a Swamp and a Forest: Draw a card.\nSacrifice a Swamp and sing a song: Draw a card.", 2, 2);
+            Assert.That(CardCharacteristics.Of(card, 0).Behavior.UnimplementedLines, Is.EqualTo(new[] { "Sacrifice a Swamp and sing a song: Draw a card." }));
         }
     }
 }

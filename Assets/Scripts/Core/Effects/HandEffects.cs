@@ -38,8 +38,8 @@ namespace Commander.Core.Effects
                 }
                 context.Selected.AddRange(chosen);
                 context.LastAmount = chosen.Count;
-                if (Discards) context.Game.Discard(player.PlayerId, chosen);
-                else context.Game.MoveCards(chosen, Models.ZoneType.Exile);
+                if (!Discards) context.Game.MoveCards(chosen, Models.ZoneType.Exile);
+                else foreach (var request in context.Game.DiscardByEffect(player.PlayerId, chosen)) yield return request;
             }
         }
     }

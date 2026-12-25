@@ -135,7 +135,7 @@ namespace Commander.Table3D
             ("Entwine", "Pay this as well to do both things."),
             ("Emerge", "Can be cast by sacrificing a creature. It then costs less by that creature's mana value."),
             ("Harmonize", "Can be cast once from your graveyard. A creature that you tap makes it cheaper by its power."),
-            ("Mayhem", "Can be cast from your graveyard for this cost if you discarded it this turn."),
+            ("Mayhem", "Can be cast from your graveyard for this cost if you discarded it this turn. A land can be played from there."),
             ("Disturb", "Can be cast once from your graveyard, with its other side up."),
             ("Aftermath", "This half can be cast only from your graveyard."),
             ("Read ahead", "You choose the chapter it starts with. The ones before are skipped."),

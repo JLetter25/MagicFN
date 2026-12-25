@@ -112,6 +112,7 @@ namespace Commander.Core.Engine
             var before = State.ActivePlayerId;
             State.TurnNumber++;
             player.TurnsTaken++;
+            player.AttackedInLastTurn.Clear();
             State.ActivePlayerId = player.PlayerId;
             foreach (var other in State.Players) other.TurnControls.RemoveAll(c => c.IsRunning);
             StartControl(player, isCombat: false);
@@ -341,6 +342,11 @@ namespace Commander.Core.Engine
                         var defender = State.GetPlayer(defenders[0]);
                         if (!defender.HasLost && LegalActionGenerator.GetPossibleBlocks(State, defender.PlayerId).Count > 0)
                         {
+                            if (State.Combat.BlocksChosenBy is int chooser && !State.GetPlayer(chooser).HasLost)
+                            {
+                                StartProcess(State.GetPlayer(chooser), ChooseBlocks(chooser, defender));
+                                return;
+                            }
                             WaitFor(DecisionType.DeclareBlockers, defender);
                             return;
                         }

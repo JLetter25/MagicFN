@@ -48,6 +48,17 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>"Create a Mutavault token" and the like, for real cards that become tokens by their name.</summary>
+        /// <returns>Null for a name that is not known.</returns>
+        internal static CardDefinition FindNamedCard(string name)
+        {
+            switch (name)
+            {
+                case "Mutavault": return Create(name, "Token Land", "{T}: Add {C}.\n{1}: Mutavault becomes a 2/2 creature with all creature types until end of turn. It's still a land.");
+                default: return null;
+            }
+        }
+
         /// <summary>Role tokens, which are Auras.</summary>
         /// <returns>Null for a name that is not known.</returns>
         internal static CardDefinition FindRole(string name)

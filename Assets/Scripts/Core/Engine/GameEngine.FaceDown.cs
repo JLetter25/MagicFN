@@ -17,6 +17,8 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) card.IsManifested = true;
         }
 
+        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownAsForest(int cardId, int controllerId) => EnterBattlefield(State.GetCard(cardId), controllerId, false, SpecialFace.FaceDownForest);
+
         void IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)
         {
             var card = State.GetCard(cardId);

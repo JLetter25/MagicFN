@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
         {
             if ((ParseConditionOfTurn(text) ?? ParseConditionOfCasting(text) ?? ParseConditionOfPlayers(text) ?? ParseConditionOfCards(text) ?? ParseDesignationCondition(text) ?? ParseFourthCondition(text) ?? ParseThisWayCondition(text) ?? ParseFifthCondition(text)) is Condition found) return found;
             // "It's your turn or you control a commander"
-            foreach (Match split in Regex.Matches(text, ",? or (?:if )?(?=(?:you|~|it|that|an opponent|there|a) )", Options))
+            foreach (Match split in Regex.Matches(text, @",? or (?:(?:if )?(?=(?:you|~|it|that|an opponent|there|a) )|if (?=it's |\{))", Options))
             {
                 var first = ParseCondition(text.Substring(0, split.Index));
                 var second = first == null ? null : ParseCondition(text.Substring(split.Index + split.Length));

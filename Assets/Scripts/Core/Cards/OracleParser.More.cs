@@ -722,7 +722,7 @@ namespace Commander.Core.Cards
             {
                 new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.LoseLife) { Player = Side.Opponent, Times = 2 }, Condition = Condition.YourTurn }
             }),
-            new StaticRule(@"If (?:(?<cast>(?:you )?casting or copying an instant or sorcery spell|you casting or copying a spell)|an? (?<what>.+?) (?<event>entering|dying|attacking)) causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time", (p, m) =>
+            new StaticRule(@"If (?:(?<cast>(?:you )?casting or copying an instant or sorcery spell|you casting or copying a spell)|an? (?<what>.+?) (?<event>entering|dying|attacking)) causes a triggered ability of (?:a permanent you control|(?<own>~ or an emblem you own)) to trigger, that ability triggers an additional time", (p, m) =>
             {
                 TriggerType cause;
                 CardFilter by;
@@ -737,7 +737,14 @@ namespace Commander.Core.Cards
                 }
                 return by == null ? null : new[]
                 {
-                    new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Cause = cause, CausedBy = by } }
+                    new StaticAbility(m.Value)
+                    {
+                        Replacement = new ReplacementEffect(ReplacementType.TriggersAgain)
+                        {
+                            Cards = !m.Groups["own"].Success ? new CardFilter("permanents you control") { Side = Side.You } : new CardFilter("~ and your emblems") { Where = (card, c) => card == c.Source || (card.IsEmblem && card.OwnerId == c.ControllerId) },
+                            Cause = cause, CausedBy = by, IncludesEmblems = m.Groups["own"].Success
+                        }
+                    }
                 };
             })
         };

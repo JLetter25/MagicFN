@@ -86,14 +86,19 @@ namespace Commander.Core.Engine
             }, card.InstanceId);
         }
 
-        private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards)
+        /// <param name="player">Who discards.</param>
+        /// <param name="cards">What is discarded.</param>
+        /// <param name="onTop">Those of them that go on top of the library, the last one last. Null for none.</param>
+        private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards, IReadOnlyList<CardInstance> onTop = null)
         {
             var discarded = cards.Where(c => c.Zone == ZoneType.Hand && !c.HasLeftGame).ToList();
             if (discarded.Count == 0 || IsProtectedFromOpponents(player, "discard")) return;
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
             // Madness: into exile first, and from there it can be cast.
-            var mad = discarded.Where(c => c.Face.Behavior.Madness != null).ToList();
-            MoveTogether(discarded.Except(mad).ToList(), ZoneType.Graveyard);
+            var kept = onTop?.Where(discarded.Contains).ToList() ?? new List<CardInstance>();
+            var mad = discarded.Where(c => c.Face.Behavior.Madness != null && !kept.Contains(c)).ToList();
+            MoveTogether(discarded.Except(mad).Except(kept).ToList(), ZoneType.Graveyard);
+            foreach (var card in kept) MoveTogether(new[] { card }, ZoneType.Library);
             MoveTogether(mad, ZoneType.Exile);
             foreach (var card in mad.Where(c => c.Zone == ZoneType.Exile))
             {
@@ -283,6 +288,7 @@ namespace Commander.Core.Engine
         private int ApplyTo(int damage, ActiveStatic active)
         {
             var rule = active.Ability.Rule;
+            if (rule.RaisesTo != null) return Math.Max(damage, rule.RaisesTo.Evaluate(new EffectContext(State, active.Source, active.ControllerId)));
             if (!rule.Prevents) return damage * rule.Times + rule.Number + (rule.Amount?.Evaluate(new EffectContext(State, active.Source, active.ControllerId)) ?? 0);
             if (rule.PreventsHalf is Rounding rounding) return rounding == Rounding.Up ? damage / 2 : damage - damage / 2;
             var most = rule.PreventsOnly ?? rule.Shield?.Left ?? int.MaxValue;
@@ -295,7 +301,7 @@ namespace Commander.Core.Engine
         /// </summary>
         private IEnumerable<ActiveStatic> FindBestOrder(List<ActiveStatic> rules, int amount)
         {
-            int Rank(RuleChange r) => !r.Prevents ? r.Times > 1 ? 4 : 5 : r.Shield != null ? 3 : r.PreventsHalf != null || r.PreventsOnly != null || r.LeavesDamage > 0 ? 2 : 1;
+            int Rank(RuleChange r) => r.RaisesTo != null ? 6 : !r.Prevents ? r.Times > 1 ? 4 : 5 : r.Shield != null ? 3 : r.PreventsHalf != null || r.PreventsOnly != null || r.LeavesDamage > 0 ? 2 : 1;
             var usual = rules.OrderBy(r => Rank(r.Ability.Rule)).ToList();
             // With more than a few, all the orders would take too long.
             if (usual.Count < 2 || usual.Count > 6 || !usual.Any(r => r.Ability.Rule.Prevents) || Rank(usual[0].Ability.Rule) == 1) return usual;
@@ -381,6 +387,7 @@ namespace Commander.Core.Engine
                 if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
                 if (rule.Shield?.IsUsed == true || rule.Shield?.Left <= 0) return false;
                 if (rule.HarmedPlayerId != null && rule.HarmedPlayerId != target.PlayerId) return false;
+                if (rule.HarmedSideOf != null && rule.HarmedSideOf != harmed.PlayerId) return false;
                 if (rule.HarmsEnchantedPlayer && (target.PlayerId == null || r.Source.AttachedToPlayerId != target.PlayerId)) return false;
                 if (rule.HarmedCards != null && (harmedCard == null ? !rule.IncludesPlayer : !r.Fits(rule.HarmedCards, harmedCard))) return false;
                 return r.Fits(rule.Cards, source);
@@ -642,6 +649,22 @@ namespace Commander.Core.Engine
         void IGameEffects.DrawCards(int playerId, int count) => DrawCards(State.GetPlayer(playerId), count);
 
         void IGameEffects.Discard(int playerId, IReadOnlyList<int> cardIds) => DiscardCards(State.GetPlayer(playerId), FindCards(cardIds));
+
+        IEnumerable<ChoiceRequest> IGameEffects.DiscardByEffect(int playerId, IReadOnlyList<int> cardIds)
+        {
+            var (player, onTop) = (State.GetPlayer(playerId), new List<CardInstance>());
+            var why = State.FindRules(RuleType.DiscardsOntoLibrary, player).FirstOrDefault();
+            while (why.Source != null)
+            {
+                var options = FindCards(cardIds).Where(c => c.Zone == ZoneType.Hand && !onTop.Contains(c)).ToList();
+                if (options.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(playerId, $"{why.Source.Name}: put a card that you discard on top of your library instead of into your graveyard?", options, "Put {0} on top", "Discard the rest into your graveyard");
+                yield return ask;
+                if (ask.CardId == null) break;
+                onTop.Add(State.GetCard(ask.CardId.Value));
+            }
+            DiscardCards(player, FindCards(cardIds), onTop);
+        }
 
         void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept, ManaRestriction restriction)
         {

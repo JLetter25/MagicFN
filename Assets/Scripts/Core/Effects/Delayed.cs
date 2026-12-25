@@ -26,6 +26,7 @@ namespace Commander.Core.Effects
             var ids = Selected.Concat(context.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value)).Concat(context.Trigger?.Card == null ? new int[0] : new[] { context.Trigger.Card.InstanceId });
             _zoneChanges = ids.Distinct().ToDictionary(id => id, id => context.State.GetCard(id).ZoneChangeCount);
             foreach (var id in _zoneChanges.Keys) Snapshots[id] = new CardSnapshot(context.State.GetCard(id));
+            foreach (var target in context.Targets.Where(t => t.CardId != null)) Spent[target.CardId.Value] = context.CountManaSpent(context.State.GetCard(target.CardId.Value));
             LastAmount = context.LastAmount;
             Exiled = context.CountExiled();
             Moved = context.MovedCards.ToList();
@@ -38,6 +39,7 @@ namespace Commander.Core.Effects
 
         private List<int> Selected { get; }
         private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
+        private Dictionary<int, int> Spent { get; } = new Dictionary<int, int>();
         private int LastAmount { get; }
         private int Exiled { get; }
         private List<(CardSnapshot Card, ZoneType From, ZoneType To)> Moved { get; }
@@ -63,6 +65,7 @@ namespace Commander.Core.Effects
         {
             foreach (var snapshot in Snapshots.Values) if (!now.Snapshots.ContainsKey(snapshot.CardId)) now.Snapshots[snapshot.CardId] = snapshot;
             if (!HasOwnTargets) now.Targets = _then.Targets.Select(t => t.CardId is int id && !IsSame(now, id) ? GameTarget.None : t).ToList();
+            foreach (var spent in Spent) now.SpentBefore[spent.Key] = spent.Value;
             if (!HasOwnTargets) now.TargetsThen = _then.TargetsThen ?? _then.Targets;
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;

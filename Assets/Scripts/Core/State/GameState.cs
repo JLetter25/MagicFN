@@ -112,6 +112,19 @@ namespace Commander.Core.State
         public IEnumerable<PlayerState> LivingPlayers => Players.Where(p => !p.HasLost);
         public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
 
+        /// <summary>The name that an Aura gives to the creature it is attached to, or null. Asked very often, so it makes no lists.</summary>
+        internal string FindNewName(CardInstance card)
+        {
+            foreach (var player in Players)
+            {
+                foreach (var aura in player.Battlefield)
+                {
+                    if (aura.AttachedToId == card.InstanceId && aura.Face.Behavior.NewNameOfHost is string name) return name;
+                }
+            }
+            return null;
+        }
+
         // The rest is the engine's place in the rules between two decisions.
         internal DeterministicRandom Random { get; }
         internal int NextId { get; set; } = 1;
@@ -275,6 +288,20 @@ namespace Commander.Core.State
                 return _given = FindStatics(s => s.GivesElsewhere != null).Select(s => (s.Source, s.Ability.GivesElsewhere)).ToList();
             }
         }
+
+        /// <summary>Whether a permanent says that all cards in all zones are colorless.</summary>
+        internal bool IsEverythingColorless
+        {
+            get
+            {
+                if (_colorlessVersion == Version) return _isColorless;
+                (_colorlessVersion, _isColorless) = (Version, false);
+                return _isColorless = FindRules(RuleType.EverythingIsColorless).Any();
+            }
+        }
+
+        private int _colorlessVersion = -1;
+        private bool _isColorless;
 
         /// <summary>The static abilities on the battlefield that currently apply, with their sources.</summary>
         internal IReadOnlyList<ActiveStatic> FindStatics(Func<StaticAbility, bool> isWanted)

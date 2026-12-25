@@ -90,7 +90,7 @@ namespace Commander.Core.Effects
                 }
                 chosen.Add((player, cards));
             }
-            foreach (var (player, cards) in chosen) c.Game.Discard(player.PlayerId, cards);
+            foreach (var (player, cards) in chosen) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, cards)) yield return request;
             foreach (var (player, cards) in chosen.Where(o => o.Cards.Count > 0)) c.Game.DrawCards(player.PlayerId, cards.Count);
         }
 

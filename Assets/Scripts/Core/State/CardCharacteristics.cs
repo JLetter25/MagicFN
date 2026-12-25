@@ -28,7 +28,10 @@ namespace Commander.Core.State
 
         /// <summary>For bestow, mutate, prototype and cleave. See <see cref="AlternateFace"/>.</summary>
         public const int Alternate = First + 4;
-        public const int Count = 5;
+
+        /// <summary>For "return it to the battlefield face down. It's a Forest land."</summary>
+        public const int FaceDownForest = First + 5;
+        public const int Count = 6;
     }
 
     /// <summary>
@@ -79,6 +82,15 @@ namespace Commander.Core.State
             if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);
             if (changes.Power != null) Behavior.Power = null;
             if (changes.Toughness != null) Behavior.Toughness = null;
+            IsEveryCreatureType = HasKeyword(Keyword.Changeling);
+        }
+
+        /// <summary>The same card with the text box of another one (612.5). Its name in that text is this card.</summary>
+        private CardCharacteristics(CardCharacteristics original, CardCharacteristics text)
+        {
+            (Name, ManaCost, TypeLine, Colors, _types) = (original.Name, original.ManaCost, original.TypeLine, original.Colors, original._types);
+            (Power, Toughness, Loyalty, Defense) = (original.Power, original.Toughness, original.Loyalty, original.Defense);
+            (OracleText, Behavior, HasVariableToughness) = (text.OracleText, text.Behavior, text.Behavior.Toughness != null);
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
@@ -158,6 +170,8 @@ namespace Commander.Core.State
                 case SpecialFace.FaceDownWithWard:
                     var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
                     return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2", "2");
+                case SpecialFace.FaceDownForest:
+                    return Build(FaceDown.LandName, "", "Land — Forest", "", Array.Empty<string>(), FaceDown.CreateForest(left));
                 case SpecialFace.Alternate:
                     var alternate = left.Behavior.Alternate;
                     return Build(left.Name, alternate.ManaCost ?? left.ManaCost.Text, alternate.FindTypeLine(left), alternate.Text ?? left.OracleText, Array.Empty<string>(),
@@ -192,6 +206,8 @@ namespace Commander.Core.State
 
         /// <param name="changes">Null for no changes.</param>
         internal CardCharacteristics With(CopyChanges changes, string ownName = null) => changes == null ? this : new CardCharacteristics(this, changes, ownName);
+
+        internal CardCharacteristics WithTextOf(CardCharacteristics other) => new CardCharacteristics(this, other);
 
         private static readonly string[] SuperAndCardTypes =
         {

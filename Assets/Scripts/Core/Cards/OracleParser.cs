@@ -53,6 +53,16 @@ namespace Commander.Core.Cards
         private Condition _moreModesIf;
         private bool _onlyNewModes;
         private bool _onlyNewModesForGood;
+        private bool _hasOwnPlayers;
+        private bool _mayChooseNoMode;
+
+        /// <summary>Gives an ability what <see cref="ParseModes"/> has found out about the choice of its modes.</summary>
+        private T WithModes<T>(T ability, int minimum, int maximum) where T : Ability
+        {
+            (ability.MinimumModes, ability.MaximumModes, ability.MoreModesIf) = (minimum, maximum, _moreModesIf);
+            (ability.OnlyNewModes, ability.OnlyNewModesForGood, ability.HasOwnPlayerForEachMode, ability.MayChooseNoMode) = (_onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode);
+            return ability;
+        }
 
         private OracleParser(string name, string manaCost, string typeLine)
         {
@@ -230,6 +240,8 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>Abilities in quotation marks, as in "Creatures you control have '{T}: Add {G}.'"</summary>
+        private static readonly Regex GivenLoyalty = new Regex(@"^\[(?<cost>[+\-\u2212]?(?:\d+|X))\]: (?<text>.+)$", Options);
+
         private static CardBehavior ParseQuoted(string text)
         {
             return ParseQuoted(text, null) ?? ParseQuoted(text, new HashSet<string> { text });
@@ -237,8 +249,10 @@ namespace Commander.Core.Cards
 
         private static CardBehavior ParseQuoted(string text, HashSet<string> seldomLines)
         {
-            var parser = new OracleParser("", "", "Creature") { _seldomLines = seldomLines };
-            parser.ParseLine(text);
+            // "[+1]: Draw a card" is for planeswalkers.
+            var loyalty = GivenLoyalty.Match(text);
+            var parser = new OracleParser("", "", loyalty.Success ? "Planeswalker" : "Creature") { _seldomLines = seldomLines };
+            parser.ParseLine(loyalty.Success ? $"{loyalty.Groups["cost"].Value}: {loyalty.Groups["text"].Value}" : text);
             WriteNames(parser._behavior, "this permanent");
             return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
                 ? parser._behavior : null;
@@ -350,7 +364,7 @@ namespace Commander.Core.Cards
                 return;
             }
             _scope = new Scope();
-            if (Reinforces.IsMatch(line) && TrySharedLine(line) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)))
+            if ((Reinforces.IsMatch(line) && TrySharedLine(line)) || (LandMayhem.IsMatch(line) && TryLastTextLine(line)) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)))
             {
                 _behavior.ImplementedLines.Add(original);
                 return;
@@ -417,7 +431,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryMiddleLine(line) || TryGapLine(line) || (_isSeldom && TrySeldomLine(line)) || TryCastingLine(line) || TryMoreLines(line)) return true;
+            if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryMiddleLine(line) || TryGapLine(line) || TryLastLine(line) || TryLastWordLine(line) || TryLastTextLine(line) || (_isSeldom && TrySeldomLine(line)) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 
             var loyalty = LoyaltyLine.Match(line);
@@ -451,7 +465,7 @@ namespace Commander.Core.Cards
             if (modes.Count > 1)
             {
                 if (_spellModes.Count > 0) return false;
-                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum, MoreModesIf = _moreModesIf, Escalate = _escalate };
+                _behavior.Spell = WithModes(new SpellAbility(line, modes.ToArray()) { Escalate = _escalate, EscalateCost = _escalateCost }, minimum, maximum);
                 return true;
             }
             _spellModes.Add(modes[0]);
@@ -467,11 +481,7 @@ namespace Commander.Core.Cards
             {
                 var number = Array.IndexOf(new[] { "", "I", "II", "III", "IV", "V", "VI", "VII" }, numeral);
                 if (number < 1) return false;
-                _behavior.Triggers.Add(new TriggeredAbility(match.Value, new TriggerCondition(TriggerType.ChapterReached, TriggerSubject.Source) { Chapter = number }, modes.ToArray())
-                {
-                    MinimumModes = minimum,
-                    MaximumModes = maximum
-                });
+                _behavior.Triggers.Add(WithModes(new TriggeredAbility(match.Value, new TriggerCondition(TriggerType.ChapterReached, TriggerSubject.Source) { Chapter = number }, modes.ToArray()), minimum, maximum));
                 _behavior.LastChapter = Math.Max(_behavior.LastChapter, number);
             }
             return true;
@@ -483,7 +493,7 @@ namespace Commander.Core.Cards
             var cost = text == "-X" ? new Cost { IsLoyaltyX = true } : new Cost { Loyalty = int.Parse(text) };
             var modes = ParseModes(match.Groups["text"].Value, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.IsLoyaltyX && _scope.X == null)) return false;
-            _behavior.Activated.Add(new ActivatedAbility(line, cost, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum });
+            _behavior.Activated.Add(WithModes(new ActivatedAbility(line, cost, modes.ToArray()), minimum, maximum));
             return true;
         }
 
@@ -522,6 +532,8 @@ namespace Commander.Core.Cards
                 if (condition == null) return false;
             }
 
+            // "This ability can't be copied and X can't be 0."
+            var cannotBeCopied = Take(NoCopies, out _);
             var cannotBeZero = Take(NoZero, out _);
             var cost = ParseCost(costText);
             if (cost == null || (cannotBeZero && !cost.HasX)) return false;
@@ -542,10 +554,8 @@ namespace Commander.Core.Cards
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
-            var ability = new ActivatedAbility(line, cost, modes.ToArray())
+            var ability = WithModes(new ActivatedAbility(line, cost, modes.ToArray())
             {
-                MinimumModes = minimum,
-                MaximumModes = maximum,
                 IsSorcerySpeed = isSorcerySpeed,
                 IsOncePerTurn = isOnce,
                 IsOnlyOnceEver = isOnlyOnce,
@@ -555,8 +565,9 @@ namespace Commander.Core.Cards
                 Condition = condition,
                 CostsLess = less,
                 MinimumX = cannotBeZero ? 1 : 0,
+                CannotBeCopied = cannotBeCopied,
                 Zone = only != null && OnlyInExile.IsMatch(only.Groups["condition"].Value) ? ZoneType.Exile : FindZoneOfEffect(text) ?? FindZone(cost, costText)
-            };
+            }, minimum, maximum);
             _behavior.Activated.Add(ability);
             _scope.KeepsThisAbility?.Abilities.Activated.Add(ability);
             return true;
@@ -564,13 +575,13 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Modes
 
-        private static readonly Regex Choose = new Regex(@"^Choose (?<count>one|two|three|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Choose = new Regex(@"^(?<may>You may )?Choose (?<count>one|two|three|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)(?<own> Each mode must target a different player\.)?|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
         {
             minimum = maximum = 1;
-            (_moreModesIf, _onlyNewModes, _onlyNewModesForGood) = (null, false, false);
+            (_moreModesIf, _onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode) = (null, false, false, false, false);
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
@@ -593,10 +604,12 @@ namespace Commander.Core.Cards
                 var optionText = Regex.Replace(option, @"^[A-Z][^.]{1,40}? — ", "");
                 var effect = ParseEffect(optionText);
                 if (effect == null) return null;
-                usesX |= _scope.UsesX;
+                usesX |= _scope.UsesX && _scope.X == null;
+                if (choose.Groups["own"].Success && _scope.Targets.Count(t => t.Players != null) != 1) return null;
+                foreach (var target in choose.Groups["own"].Success ? _scope.Targets.Where(t => t.Players != null) : Array.Empty<TargetSpec>()) target.IsDistinct = true;
                 modes.Add(new Mode(option, effect, _scope.Targets.ToArray()));
             }
-            _scope.UsesX = usesX;
+            (_scope.UsesX, _scope.X) = (usesX, usesX ? null : _scope.X);
             switch (choose.Groups["count"].Value.ToLowerInvariant())
             {
                 case "two": minimum = maximum = 2; break;
@@ -611,6 +624,7 @@ namespace Commander.Core.Cards
                 if (maximum != 1) return null;
                 maximum = choose.Groups["more"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase) || choose.Groups["more"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase) ? modes.Count : 2;
             }
+            (_hasOwnPlayers, _mayChooseNoMode) = (choose.Groups["own"].Success, choose.Groups["may"].Success);
             (_moreModesIf, _onlyNewModes, _onlyNewModesForGood) = (moreIf, choose.Groups["new"].Success, choose.Groups["new"].Success && !choose.Groups["turn"].Success);
             return modes;
         }

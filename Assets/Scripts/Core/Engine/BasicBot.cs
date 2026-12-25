@@ -262,7 +262,7 @@ namespace Commander.Core.Engine
             var attackers = possible.Select(a => a.AttackerId).Distinct().Select(state.GetCard).ToList();
             // Whoever has the most life comes first, and then the next in turn order, so that the bots do not gang up on one player.
             // An attack that costs mana comes last.
-            int GetTax(PlayerState p) => ActionRules.GetAttackTax(state, new[] { new AttackDeclaration(attackers[0].InstanceId, GameTarget.Player(p.PlayerId)) });
+            int GetTax(PlayerState p) => ActionRules.GetAttackTax(state, new[] { new AttackDeclaration(attackers[0].InstanceId, GameTarget.Player(p.PlayerId)) })?.ManaValue ?? 0;
             var opponents = state.TurnOrderFrom(_playerId).Where(p => possible.Any(a => a.Target.PlayerId == p.PlayerId))
                 .OrderBy(GetTax).ThenByDescending(p => p.Life).ToList();
             bool CanAttack(CardInstance attacker, PlayerState opponent) => possible.Any(a => a.AttackerId == attacker.InstanceId && a.Target.PlayerId == opponent.PlayerId);
@@ -439,6 +439,9 @@ namespace Commander.Core.Engine
                     return options.FirstOrDefault(o => BetterWay.IsMatch(o.Label)) ?? options.FirstOrDefault(o => !o.Label.Contains(Keyword.Evoke));
 
                 case ChoiceType.X:
+                    // Everybody takes damage who has the highest number, so a small one is enough for new cards.
+                    if (choice.Prompt.Contains("secretly")) return options.OrderBy(o => o.Value).ElementAt(Math.Min(options.Count - 1, player.Life > 2 * LowLife ? 2 : 1));
+
                     // Life is the one thing it must not spend all of.
                     var isLife = choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
                     return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);

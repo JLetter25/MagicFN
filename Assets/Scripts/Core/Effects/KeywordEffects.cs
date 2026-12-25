@@ -98,7 +98,7 @@ namespace Commander.Core.Effects
                     discarded.Add(context.State.GetCard(ask.CardId.Value));
                 }
                 var nonlands = discarded.Count(c => !c.Effective.HasType("Land"));
-                context.Game.Discard(player.PlayerId, discarded.Select(c => c.InstanceId).ToList());
+                foreach (var request in context.Game.DiscardByEffect(player.PlayerId, discarded.Select(c => c.InstanceId).ToList())) yield return request;
                 if (nonlands > 0 && card.Zone == ZoneType.Battlefield) context.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, nonlands);
                 context.Game.Report(new TriggerEvent(TriggerType.Connives) { Card = card, Snapshot = context.Remember(card), PlayerId = player.PlayerId });
             }

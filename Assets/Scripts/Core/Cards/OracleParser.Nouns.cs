@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"(?<you>(?:that )?you control)|(?<own>(?:that )?you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
-            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|(?:other than the permanent named (?<giver>.+)$)|" +
+            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that (?:player|opponent) controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|(?:other than the permanent named (?<giver>.+)$)|" +
             @"(?<chosencolor>of the chosen color|that(?:'s| is| are) the chosen color)|of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
             @"(?:each )?with power (?<above>greater than its base power)|" +
             @"with (?<basic>a basic land type)|" +
@@ -427,6 +427,7 @@ namespace Commander.Core.Cards
             if (ParseMoreCards(text) is CardSet more) return more;
             if (text == "~") return _scope.It = _scope.This;
             if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
+            if (lower == "that spell") return _scope.It = ThatSpell;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;
             if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return _scope.Mention(CardSet.Attached);
@@ -638,7 +639,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var what = match.Groups["what"].Value.ToLowerInvariant();
-                var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what == "~'s" ? _scope.This : what == "its" ? _scope.It : _scope.That;
+                var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what == "~'s" ? _scope.This : what == "its" ? _scope.It : what == "that spell's" ? ThatSpell : _scope.That;
                 if (cards == null) return null;
                 return match.Groups["stat"].Value == "power" ? Amount.PowerOf(cards)
                     : match.Groups["stat"].Value == "toughness" ? Amount.ToughnessOf(cards) : Amount.ManaValueOf(cards);
@@ -755,6 +756,8 @@ namespace Commander.Core.Cards
         private Condition ParseCondition(string text)
         {
             text = text.Trim();
+            // The first half of "if it's a creature or if ...".
+            if (text.EndsWith(" or", StringComparison.OrdinalIgnoreCase)) return null;
             if (TooFew.IsMatch(text)) return ParseTailCondition(text);
             if (ParseKnownCondition(text) is Condition known) return known;
             return ParseFamilyCondition(text);

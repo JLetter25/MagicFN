@@ -80,7 +80,7 @@ namespace Commander.Core.Cards
                 if (!TryLine(match.Groups["rest"].Value) || _behavior.Activated.Count != before + 1) return false;
                 var boast = _behavior.Activated[before];
                 boast.IsOncePerTurn = boast.IsBoast = true;
-                boast.Condition = And(new Condition("it attacked this turn", c => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == c.Source)), boast.Condition);
+                boast.Condition = And(new Condition("it attacked this turn", c => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == c.Source && e.Snapshot.ZoneChangeCount == c.Source.ZoneChangeCount)), boast.Condition);
                 return true;
             }
             match = EscapesWith.Match(line);
@@ -290,7 +290,7 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(match.Groups["what"].Value);
                 if (filter == null) return null;
                 var who = AddPlayerTarget(match.Groups["who"].Value.Equals("player", StringComparison.OrdinalIgnoreCase) ? TargetSpec.Player : TargetSpec.Opponent);
-                return new CardSet(text, c => who.Find(c).SelectMany(o => o.Battlefield.Where(card => filter.Matches(card, c))).ToList());
+                return _scope.Mention(new CardSet(text, c => who.Find(c).SelectMany(o => o.Battlefield.Where(card => filter.Matches(card, c))).ToList()));
             }
             return null;
         }

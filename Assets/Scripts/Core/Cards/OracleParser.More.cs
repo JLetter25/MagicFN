@@ -248,8 +248,14 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^it doesn't have the same name as another creature you control or a creature card in your graveyard$", Options))
             {
                 var it = _scope.It;
-                return it == null ? null : new Condition(text, c => it.Recall(c).FirstOrDefault() is CardInstance one &&
-                    !c.Controller.Battlefield.Any(o => o != one && o.IsCreature && o.Name == c.Remember(one).Name) && !c.Controller.Graveyard.Any(o => o != one && o.Face.HasType("Creature") && o.Name == c.Remember(one).Name));
+                return it == null ? null : new Condition(text, c =>
+                {
+                    if (!(it.Recall(c).FirstOrDefault() is CardInstance one)) return false;
+                    // The same card is another object once it has moved, such as into the graveyard.
+                    var then = c.Remember(one);
+                    bool HasItsName(CardInstance o) => !then.IsFaceDown && !o.IsFaceDown && (o != one || then.ZoneChangeCount != one.ZoneChangeCount) && o.Name == then.Name;
+                    return !c.Controller.Battlefield.Any(o => o.IsCreature && HasItsName(o)) && !c.Controller.Graveyard.Any(o => o.Face.HasType("Creature") && HasItsName(o));
+                });
             }
             var match = Regex.Match(text, "^you control the (?<what>[a-z]+) with the greatest (?<stat>mana value|power) or tied for the greatest (?:mana value|power)$", Options);
             if (match.Success)

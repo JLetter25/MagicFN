@@ -144,7 +144,7 @@ namespace Commander.Table3D
             _wordHelp.style.display = text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             if (text.Length == 0) return;
             _wordHelp.BringToFront();
-            if (_pointedLabel != null && (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.SeatId == TableGame.You)))
+            if (_pointedLabel != null && (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.SeatId == _game.NearSeat)))
             {
                 // Right above your own cards, where you are looking.
                 var table = _tableArea.worldBound;

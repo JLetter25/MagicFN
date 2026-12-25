@@ -194,7 +194,7 @@ namespace Commander.Core.Cards
                 if (!((_scope.That ?? _scope.It) is CardSet other)) return false;
                 conditions.Add((card, c) => other.Recall(c).Any(o => TypesOfPermanents.Any(t => card.Effective.HasType(t) && c.Remember(o).Looks.HasType(t))));
             }
-            else if (match.Groups["own"].Success) conditions.Add((card, c) => !c.Controller.Battlefield.Any(o => o != card && o.Name == card.Name));
+            else if (match.Groups["own"].Success) conditions.Add((card, c) => !c.Controller.Battlefield.Any(o => o != card && o.HasNameOf(card)));
             // Its blocker may have been sacrificed for the ability, so the fight itself is asked and not the table.
             else conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId) == true && c.State.History.Any(e => e.Type == TriggerType.IsBlockedBy && e.Card == card && e.Source == c.Source));
             text = match.Groups["noun"].Value;

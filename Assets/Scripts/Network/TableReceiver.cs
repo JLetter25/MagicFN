@@ -89,6 +89,9 @@ namespace Commander.Network
             news.View = new TableView(seats, stack, items);
             news.InPiles = new Dictionary<int, TableCard>();
             foreach (var card in _reader.ReadList(ReadCard).Where(c => c.IsFaceUp)) news.InPiles[card.CardIds[0]] = card;
+            var near = _reader.ReadInt32();
+            if (near < 0 || near >= count) throw new InvalidDataException("There is no such player.");
+            news.View.NearSeat = near;
         }
 
         private SeatView ReadSeat(int playerId) => new SeatView(playerId)

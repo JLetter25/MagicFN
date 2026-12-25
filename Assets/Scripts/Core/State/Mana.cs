@@ -507,6 +507,17 @@ namespace Commander.Core.State
         /// <summary>The game does not use it by itself, because it does more than make mana.</summary>
         internal bool IsCareful { get; set; }
 
+        /// <summary>For "A player of your choice adds {C}": this one is for another player, who is chosen while it is used.</summary>
+        internal bool IsForAnother { get; set; }
+
+        /// <summary>The same for another player.</summary>
+        internal ManaOption ForAnother()
+        {
+            var copy = (ManaOption)MemberwiseClone();
+            copy.IsForAnother = copy.IsCareful = true;
+            return copy;
+        }
+
         /// <summary>For "Activate only once each turn": the ability, which may have an option for each color. Null without a limit.</summary>
         internal string OnceFor { get; set; }
 

@@ -18,6 +18,9 @@ namespace Commander.Table3D
 
         public abstract TableView GetView();
 
+        /// <summary>The player whose cards lie in front of you: your own seat, or that of a player that you control.</summary>
+        public abstract int NearSeat { get; }
+
         /// <summary>The game so far in words.</summary>
         public abstract IReadOnlyList<string> Log { get; }
 
@@ -110,7 +113,7 @@ namespace Commander.Table3D
         /// <summary>Why you cannot play the card from your hand or the command zone now. Null when you can, and for all other cards.</summary>
         public string ExplainWhyNotPlay(TableCard card)
         {
-            if (!card.IsFaceUp || card.SeatId != TableGame.You || (card.Zone != ZoneType.Hand && card.Zone != ZoneType.Command) || IsOver || GetActions(card).Count > 0) return null;
+            if (!card.IsFaceUp || card.SeatId != NearSeat || (card.Zone != ZoneType.Hand && card.Zone != ZoneType.Command) || IsOver || GetActions(card).Count > 0) return null;
             return YourDecision == DecisionType.Priority ? FindPlayProblem(card.CardIds[0]) : $"{card.Name} cannot be played at this moment.";
         }
 
@@ -177,6 +180,6 @@ namespace Commander.Table3D
 
         /// <summary>Why your creature cannot attack or block now, or null when it can or when that is not the question.</summary>
         public string ExplainWhyNot(TableCard card) =>
-            card.IsFaceUp && card.SeatId == TableGame.You && card.Zone == ZoneType.Battlefield ? Combat?.ExplainWhyNot(card.CardIds[0]) : null;
+            card.IsFaceUp && card.SeatId == NearSeat && card.Zone == ZoneType.Battlefield ? Combat?.ExplainWhyNot(card.CardIds[0]) : null;
     }
 }

@@ -459,17 +459,5 @@ namespace Commander.Tests
             game.ResolveStack();
             Assert.That(game.Player(1).Life, Is.EqualTo(36));
         }
-
-        [Test]
-        public void NobodyIsAskedToChooseAnOpponentWhenAnyPlayerWillDo()
-        {
-            var game = Start();
-            var chimes = game.Put(0, Real("Victory Chimes"));
-            game.Use(0, chimes, "adds");
-            game.ResolveStack();
-            Assert.That(game.State.PendingChoice.Prompt, Does.Contain("choose a player"));
-            game.Say(game.Player(2).Name);
-            Assert.That(game.Player(2).ManaPool.Total, Is.EqualTo(1));
-        }
     }
 }

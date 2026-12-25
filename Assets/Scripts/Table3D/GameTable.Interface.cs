@@ -289,7 +289,7 @@ namespace Commander.Table3D
                 _areaLabels[i].style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!isShown) continue;
                 var area = _layout.Areas[i];
-                var isSmall = area.PlayerId != _layout.Seats[0].PlayerId && area.PlayerId != TableGame.You;
+                var isSmall = area.PlayerId != _layout.Seats[0].PlayerId && area.PlayerId != _shownView.NearSeat;
                 _areaLabels[i].text = isSmall && area.Area == MatArea.CommandZone ? "Command" : GetAreaName(area.Area);
                 _areaLabels[i].EnableInClassList("area-name--small", isSmall);
                 _areaLabels[i].EnableInClassList("area-name--row", area.Area == MatArea.Creatures || area.Area == MatArea.Lands);
@@ -335,7 +335,7 @@ namespace Commander.Table3D
             var pick = _game.DescribePick(card);
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
             label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
-            var isAcross = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
+            var isAcross = _view.Mode != TableCameraMode.Free && card.SeatId != _shownView.NearSeat && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
             var place = _layout.Cards.FirstOrDefault(c => c.Card == card);
             // A card on its way has no place yet.
             var isPlaced = place.Card != null;

@@ -218,6 +218,8 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.PaysLife) { PlayerId = player.PlayerId, Amount = life });
         }
 
+        bool IGameEffects.CanGetCounters(int cardId, string counterType) => !CannotGetCounters(State.GetCard(cardId), counterType);
+
         private bool CannotGetCounters(CardInstance card, string type) => State.FindRules(RuleType.CannotGetCounters).Any(r =>
             r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
 
@@ -699,7 +701,7 @@ namespace Commander.Core.Engine
             {
                 foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
             }
-            foreach (var card in entered) AnnounceEntering(card);
+            foreach (var card in entered) AnnounceEntering(card, entered);
         }
 
         void IGameEffects.Destroy(IReadOnlyList<int> cardIds, bool canRegenerate) => DestroyCards(FindCards(cardIds), canRegenerate);
@@ -839,6 +841,13 @@ namespace Commander.Core.Engine
         {
             State.MutableExtraTurns.Add(playerId);
             WriteLog($"{State.GetPlayer(playerId).Name} takes an extra turn after this one.");
+        }
+
+        void IGameEffects.ControlNextTurn(int playerId, TurnControl control)
+        {
+            State.GetPlayer(playerId).TurnControls.Add(control);
+            var when = $"{State.GetPlayer(playerId).Name}'s next {(control.IsOnlyForCombat ? "combat" : "turn")}";
+            WriteLog($"{State.GetPlayer(control.ControllerId).Name} makes the decisions during {when}.");
         }
 
         void IGameEffects.Shuffle(int playerId) => Shuffle(State.GetPlayer(playerId));

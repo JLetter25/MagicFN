@@ -88,8 +88,8 @@ namespace Commander.Core.Engine
                     break;
                 }
                 var less = rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId));
-                // X is not chosen yet. Whatever it will be, at least one mana has to be left.
-                if (rule.Ability.Rule.LeavesOneMana) less = Math.Min(less, Math.Max(0, used.Mana.ManaValue + used.ExtraGeneric - 1));
+                // One mana has to be left, but not necessarily a generic one. With X, that is only known once X is.
+                if (rule.Ability.Rule.LeavesOneMana) used._leavesOneMana = true;
                 used._extraGeneric -= less;
             }
             used.Context.IsXOpen = used.HasX;
@@ -217,6 +217,16 @@ namespace Commander.Core.Engine
         private int ExtraGeneric => _extraGeneric - TargetReduction;
         private int _extraGeneric;
 
+        /// <summary>For reductions that "can't reduce the mana in that cost to less than one mana".</summary>
+        private bool _leavesOneMana;
+
+        /// <summary>What is added to the generic mana, or taken off it, with this value of X.</summary>
+        private int FindExtra(int x)
+        {
+            var generic = Mana.Generic + x * Mana.XCount;
+            return _leavesOneMana && generic > 0 && Mana.ManaValue == Mana.Generic ? Math.Max(ExtraGeneric, 1 - generic) : ExtraGeneric;
+        }
+
         // What has been chosen so far.
         public List<int> Modes { get; set; } = new List<int>();
         public int X
@@ -280,8 +290,15 @@ namespace Commander.Core.Engine
             return helpers;
         }
 
+        /// <summary>
+        /// How many permanents can help to pay. Those that are tapped for a waterbend cost pay for that cost only, and not for
+        /// the rest of the spell. Null without a limit, as for convoke.
+        /// </summary>
+        public int? FindMostTapHelpers(int x) => HasKeyword(Keyword.Convoke) || HasKeyword(Keyword.Improvise) || !Costs.Any(c => c.IsWaterbend) ? (int?)null
+            : Costs.Where(c => c.IsWaterbend).Sum(c => c.Mana.Generic + x * c.Mana.XCount);
+
         /// <summary>The generic mana in the cost with the choices so far.</summary>
-        public int GenericMana => Math.Max(0, Mana.Generic + X * Mana.XCount + ExtraGeneric);
+        public int GenericMana => Math.Max(0, Mana.Generic + X * Mana.XCount + FindExtra(X));
 
         /// <summary>Whether the mana can be paid with the choices so far.</summary>
         public bool CanPayNow => CanPayMana(GetTerms(X, PhyrexianPaidWithLife));
@@ -332,7 +349,7 @@ namespace Commander.Core.Engine
         private string DescribeMissingMana(string name)
         {
             if (!TapsForMana) return $"There is not enough mana in your pool for {name}.";
-            var price = Mana.ManaValue + ExtraGeneric;
+            var price = Mana.ManaValue + FindExtra(0);
             var available = ManaPlanner.CountAvailable(State, Player);
             return available < price ? $"{name} costs {price} mana, and you have {available} left." : $"Your mana is not of the right kind for {name}.";
         }
@@ -503,7 +520,7 @@ namespace Commander.Core.Engine
         public IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps() => Mana != null && (TapsForMana || FindHelpers().Count > 0) ? FindTaps(GetTerms(X, PhyrexianPaidWithLife)) : null;
 
         private IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps(PaymentTerms terms) => ManaPlanner.FindTaps(State, Player, Mana, terms,
-            FindReserved(), canSacrifice: Costs.All(c => c.Sacrifice == null), helpers: FindHelpers(), onlyHelpers: !TapsForMana);
+            FindReserved(), canSacrifice: Costs.All(c => c.Sacrifice == null), helpers: FindHelpers(), onlyHelpers: !TapsForMana, mostTapped: FindMostTapHelpers(terms.X));
 
         /// <summary>What must not be tapped for mana, because the rest of the cost needs it.</summary>
         private IReadOnlyCollection<CardInstance> FindReserved()
@@ -525,11 +542,13 @@ namespace Commander.Core.Engine
         /// <summary>"Each spell that would cost less than three mana to cast costs three mana to cast": what is missing is generic mana.</summary>
         private int FindExtraGeneric(int x, int phyrexianPaidWithLife)
         {
-            if (Face == null || IsOnlyPayment || Mana == null) return ExtraGeneric;
+            if (Mana == null) return ExtraGeneric;
+            var extra = FindExtra(x);
+            if (Face == null || IsOnlyPayment) return extra;
             var least = State.FindRules(RuleType.LeastSpellCost, Player).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(0).Max();
-            var generic = Mana.Generic + x * Mana.XCount + ExtraGeneric;
+            var generic = Mana.Generic + x * Mana.XCount + extra;
             var missing = least - (Mana.ManaValue - Mana.Generic - phyrexianPaidWithLife + Math.Max(0, generic));
-            return missing <= 0 ? ExtraGeneric : ExtraGeneric + missing + Math.Max(0, -generic);
+            return missing <= 0 ? extra : extra + missing + Math.Max(0, -generic);
         }
 
         private PaymentTerms GetTerms(int x, int phyrexianPaidWithLife) => new PaymentTerms

@@ -538,7 +538,10 @@ namespace Commander.Tests
             game.AssertRejected(new CastSpell(0, spell.InstanceId, targets: new[] { On(artifact) }, option: CastSpell.Normally), "");
             var option = spell.Face.Behavior.CastingOptions.Single().Name;
             game.Submit(new CastSpell(0, spell.InstanceId, targets: new[] { On(artifact) }, option: option));
-            game.ResolveStack(game.Player(2).Name);
+            Assert.That(game.State.Stack, Is.Empty, "Who gets the gift is a part of casting the spell.");
+            game.Say(game.Player(2).Name);
+            Assert.That(game.State.Stack.Single().GiftedPlayerId.Value, Is.EqualTo(2));
+            game.ResolveStack();
             Assert.That(artifact.Zone, Is.EqualTo(ZoneType.Hand));
             Assert.That(game.Named(2, "Fish").Single().IsTapped, Is.True);
         }

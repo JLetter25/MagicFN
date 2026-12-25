@@ -206,8 +206,8 @@ namespace Commander.Table3D
         {
             Width = Math.Max(MinimumWidth, width);
             var edge = Width / 2;
-            var you = view.Seats[TableGame.You];
-            var large = view.Seats[closeSeat ?? TableGame.You];
+            var you = view.Seats[view.NearSeat];
+            var large = view.Seats[closeSeat ?? view.NearSeat];
             var isClose = closeSeat != null;
             var others = view.Seats.Where(s => s != large).ToList();
             var rows = others.Count == 1 ? OneOpponent : ManyOpponents;
@@ -215,7 +215,7 @@ namespace Commander.Table3D
             var stackLeft = edge - (view.Stack.Count > 0 ? StackWidth : 0);
             if (isClose)
             {
-                AddCloseSeat(large, -edge, edge, hasBox ? -edge / 2 - Gap : -Gap);
+                AddCloseSeat(large, large == you, -edge, edge, hasBox ? -edge / 2 - Gap : -Gap);
                 AddRow(view.Stack, -edge / 2, edge / 2, CloseStack);
                 (CalloutLeft, CalloutRight) = (_cards.Where(c => view.Stack.Contains(c.Card)).Select(c => c.X + c.Width / 2 + Gap).Append(-CalloutWidth / 2).Max(), edge);
                 CalloutRight = Math.Min(CalloutRight, CalloutLeft + CloseCalloutWidth);
@@ -264,11 +264,11 @@ namespace Commander.Table3D
         }
 
         /// <summary>The label of the player who is looked at closely shares a row with the stack.</summary>
-        private void AddCloseSeat(SeatView seat, float left, float right, float labelRight)
+        private void AddCloseSeat(SeatView seat, bool isYours, float left, float right, float labelRight)
         {
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, labelRight, CloseStack.Z, CloseLabelHeight));
             AddCreatures(seat, left, right, right, CloseCreatures);
-            AddLands(seat, seat.PlayerId == TableGame.You ? left : AddCommandZone(seat, left, CloseLands), right, CloseLands);
+            AddLands(seat, isYours ? left : AddCommandZone(seat, left, CloseLands), right, CloseLands);
         }
 
         private void AddCreatures(SeatView seat, float left, float right, float freeRight, Row row)

@@ -195,7 +195,8 @@ namespace Commander.Core.Effects
         public static CardSet Source => new CardSet("this", c => c.IsSourceStillThere ? new[] { c.Source } : Array.Empty<CardInstance>(), c => new[] { c.Source });
 
         public static CardSet Target(int index = 0) => new CardSet("target " + (index + 1), c =>
-            index < c.Targets.Count && c.Targets[index].CardId is int id ? new[] { c.State.GetCard(id) } : Array.Empty<CardInstance>());
+            index < c.Targets.Count && c.Targets[index].CardId is int id ? new[] { c.State.GetCard(id) } : Array.Empty<CardInstance>(),
+            c => (c.TargetsThen ?? c.Targets) is var targets && index < targets.Count && targets[index].CardId is int id ? new[] { c.State.GetCard(id) } : Array.Empty<CardInstance>());
 
         /// <summary>The card that set off the trigger.</summary>
         public static CardSet TriggerCard => new CardSet("that card",

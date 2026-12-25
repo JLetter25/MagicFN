@@ -69,7 +69,7 @@ namespace Commander.Table3D
             var need = (_game.IsResponding, _game.IsWaitingForYou ? _game.YourDecision : DecisionType.None);
             var isNew = need != _lastNeed && (need.IsResponding || need.Item2 == DecisionType.DeclareAttackers || need.Item2 == DecisionType.DeclareBlockers);
             _lastNeed = need;
-            if (isNew && _view.Seat != TableGame.You) _view.ShowBoard();
+            if (isNew && _view.Seat != _game.NearSeat) _view.ShowBoard();
         }
 
         private void ShowView()

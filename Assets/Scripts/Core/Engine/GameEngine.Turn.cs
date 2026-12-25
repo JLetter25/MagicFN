@@ -113,6 +113,8 @@ namespace Commander.Core.Engine
             State.TurnNumber++;
             player.TurnsTaken++;
             State.ActivePlayerId = player.PlayerId;
+            foreach (var other in State.Players) other.TurnControls.RemoveAll(c => c.IsRunning);
+            StartControl(player, isCombat: false);
             State.IsExtraTurn = isExtraTurn;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
@@ -125,6 +127,17 @@ namespace Commander.Core.Engine
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(d => d.IsUntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
+        }
+
+        /// <summary>From now on somebody else makes the decisions of the player, if an effect has said so. The last one counts (724.1a).</summary>
+        private void StartControl(PlayerState player, bool isCombat)
+        {
+            foreach (var control in player.TurnControls.Where(c => !c.IsRunning && c.IsOnlyForCombat == isCombat))
+            {
+                control.IsRunning = true;
+                if (control.GivesExtraTurn) State.MutableExtraTurns.Add(player.PlayerId);
+            }
+            if (player.ControlledById is int other) WriteLog($"{State.GetPlayer(other).Name} controls {player.Name} during this {(isCombat ? "combat" : "turn")}.");
         }
 
         /// <summary>
@@ -173,6 +186,7 @@ namespace Commander.Core.Engine
         private void EnterStep(TurnStep step, string text = null)
         {
             State.Step = step;
+            if (State.Phase != TurnPhase.Combat) foreach (var player in State.Players) player.TurnControls.RemoveAll(c => c.IsRunning && c.IsOnlyForCombat);
             if (IsStepSkipped(step))
             {
                 WriteLog(text ?? $"[{step}]");
@@ -181,7 +195,11 @@ namespace Commander.Core.Engine
                 AdvanceStep();
                 return;
             }
-            if (step == TurnStep.BeginningOfCombat) State.CombatsThisTurn++;
+            if (step == TurnStep.BeginningOfCombat)
+            {
+                State.CombatsThisTurn++;
+                StartControl(State.GetPlayer(State.ActivePlayerId), isCombat: true);
+            }
             if (step == TurnStep.EndStep) EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextEndStep && controllerId == State.ActivePlayerId);
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;

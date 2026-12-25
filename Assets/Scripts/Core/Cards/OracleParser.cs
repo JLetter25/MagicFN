@@ -70,6 +70,9 @@ namespace Commander.Core.Cards
             /// <summary>Things to do before the current effect, such as choosing a card.</summary>
             /// <summary>What players have just voted for, such as "time" and "money".</summary>
             public string[] Votes = new string[0];
+
+            /// <summary>Whether players have voted for players.</summary>
+            public bool IsVoteForPlayer;
             public List<Effect> Before = new List<Effect>();
             public CardSet This = CardSet.Source;
 
@@ -102,6 +105,9 @@ namespace Commander.Core.Cards
 
             /// <summary>A die was rolled, so that "the result" means something.</summary>
             public bool HasRolled;
+
+            /// <summary>Cards were milled, so that "those cards" can be them.</summary>
+            public bool HasMilled;
 
             /// <summary>The player tapped any number of permanents, so that "tapped this way" means something.</summary>
             public bool HasTappedSome;

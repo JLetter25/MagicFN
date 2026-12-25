@@ -27,6 +27,7 @@ namespace Commander.Core.Engine
         private readonly List<Source> _sources;
         private readonly List<ManaUnit> _spare;
         private readonly List<Tap> _taps = new List<Tap>();
+        private readonly int _mostTapped;
         private int _steps;
 
         private sealed class Source
@@ -61,8 +62,9 @@ namespace Commander.Core.Engine
             public bool IsForSymbol { get; }
         }
 
-        private ManaPlanner(GameState state, PlayerState player, ManaCost cost, PaymentTerms terms, List<Source> sources)
+        private ManaPlanner(GameState state, PlayerState player, ManaCost cost, PaymentTerms terms, List<Source> sources, int mostTapped)
         {
+            _mostTapped = mostTapped;
             _state = state;
             _player = player;
             _cost = cost;
@@ -79,10 +81,11 @@ namespace Commander.Core.Engine
         /// <param name="canSacrifice">False when permanents such as Treasures have to stay for the rest of the cost.</param>
         /// <param name="helpers">What could be tapped or exiled for convoke, improvise and delve, or null.</param>
         /// <param name="onlyHelpers">True to leave out mana abilities.</param>
+        /// <param name="mostTapped">How many of the helpers can be tapped at most, or null without a limit.</param>
         /// <returns>The mana abilities to use, in order. Empty when the pool is enough, and null when nothing is.</returns>
         public static IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps(GameState state, PlayerState player, ManaCost cost,
             PaymentTerms terms, IReadOnlyCollection<CardInstance> reserved = null, bool canSacrifice = true,
-            IReadOnlyList<(CardInstance Card, ManaOption Option)> helpers = null, bool onlyHelpers = false)
+            IReadOnlyList<(CardInstance Card, ManaOption Option)> helpers = null, bool onlyHelpers = false, int? mostTapped = null)
         {
             if (cost.TryPay(player.ManaPool, terms, out _)) return Array.Empty<(CardInstance, ManaOption)>();
             if (!cost.IsSupported || terms.PhyrexianPaidWithLife > cost.PhyrexianCount) return null;
@@ -91,8 +94,9 @@ namespace Commander.Core.Engine
             if (helpers != null) AddHelpers(state, player, sources, helpers, reserved);
             // Permanents that need mana themselves make the search longer, so they only come in when they are needed.
             var plain = sources.Where(s => s.Uses.All(u => u.Price == 0)).ToList();
-            return new ManaPlanner(state, player, cost, terms, plain).Find() ??
-                   (plain.Count == sources.Count ? null : new ManaPlanner(state, player, cost, terms, sources).Find());
+            var limit = mostTapped ?? int.MaxValue;
+            return new ManaPlanner(state, player, cost, terms, plain, limit).Find() ??
+                   (plain.Count == sources.Count ? null : new ManaPlanner(state, player, cost, terms, sources, limit).Find());
         }
 
         /// <summary>The most mana the player could have now. No cost above this can be paid.</summary>
@@ -235,6 +239,8 @@ namespace Commander.Core.Engine
             return symbol.GenericAlternative > 0 && Cover(index + 1, generic + symbol.GenericAlternative, lifeLeft);
         }
 
+        private static bool IsTapped(Use use) => use.Option.Help != null && use.Option.Help != Keyword.Delve;
+
         private bool CoverGeneric(int generic)
         {
             var missing = generic - _spare.Count;
@@ -242,7 +248,9 @@ namespace Commander.Core.Engine
             foreach (var source in _sources.Where(s => !s.IsTapped))
             {
                 if (missing <= 0) break;
-                var use = source.Uses.OrderByDescending(u => u.Mana.Count - u.Price).First();
+                var isFull = added.Count(a => IsTapped(a.Use)) >= _mostTapped;
+                var use = source.Uses.Where(u => !isFull || !IsTapped(u)).OrderByDescending(u => u.Mana.Count - u.Price).FirstOrDefault();
+                if (use == null) continue;
                 added.Add((source, use));
                 missing -= use.Mana.Count - use.Price;
             }

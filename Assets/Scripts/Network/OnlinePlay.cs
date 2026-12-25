@@ -17,6 +17,7 @@ namespace Commander.Network
     {
         private readonly GameSetup _setup;
         private readonly string _version;
+        private bool _stopsEverywhere;
         private readonly Func<DeckList, CancellationToken, Task<IReadOnlyDictionary<string, CardDefinition>>> _findCards;
         private readonly string _usualName;
         private CancellationTokenSource _closing;
@@ -112,6 +113,7 @@ namespace Commander.Network
             Problem = null;
             _setup.SelectPlayer(TableGame.You);
             _guest = new GuestSession(token => Start(() => service.JoinAsync(code, token)), name, key, _version, responseSeconds);
+            _guest.SetStopsEverywhere(_stopsEverywhere);
             if (_setup.GetDeck(TableGame.You) is DeckList deck) _guest.ChooseDeck(deck);
             _isChanged = true;
         }
@@ -127,6 +129,13 @@ namespace Commander.Network
         }
 
         public void SetResponseSeconds(int seconds) => _guest?.SetResponseSeconds(seconds);
+
+        /// <summary>The same for stopping at every step. It is remembered for the next game you join.</summary>
+        public void SetStopsEverywhere(bool value)
+        {
+            _stopsEverywhere = value;
+            _guest?.SetStopsEverywhere(value);
+        }
 
         /// <summary>See <see cref="HostSession.Start"/>.</summary>
         public bool StartGame(int seed, IReadOnlyDictionary<string, CardDefinition> practiceCards, TablePace pace) =>

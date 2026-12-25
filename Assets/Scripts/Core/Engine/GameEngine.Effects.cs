@@ -165,9 +165,13 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change) });
         }
 
+        private bool CannotGetCounters(CardInstance card, string type) => State.FindRules(RuleType.CannotGetCounters).Any(r =>
+            r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
+
         /// <summary>Adds or, with a negative amount, removes counters, exactly as many as given.</summary>
         private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
         {
+            if (amount > 0 && CannotGetCounters(card, type)) return;
             var before = card.GetCounters(type);
             card.AddCounters(type, amount);
             var after = card.GetCounters(type);
@@ -193,17 +197,7 @@ namespace Commander.Core.Engine
         {
             if (amount <= 0 || (target.CardId is int harmedId && (!State.TryGetCard(harmedId, out var victim) || victim.Zone != ZoneType.Battlefield))) return 0;
             if (target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost) return 0;
-            var harmedCard = target.CardId is int id ? State.GetCard(id) : null;
-            var harmed = State.GetPlayer(target.PlayerId ?? harmedCard.ControllerId);
-            var rules = State.FindRules(RuleType.Damage).Where(r =>
-            {
-                var rule = r.Ability.Rule;
-                if ((rule.OnlyCombat && !isCombatDamage) || (rule.OnlyNoncombat && isCombatDamage)) return false;
-                if ((rule.OnlyToPlayers && harmedCard != null) || (rule.OnlyToPermanents && harmedCard == null)) return false;
-                if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
-                if (rule.HarmedCards != null && (harmedCard == null || !r.Fits(rule.HarmedCards, harmedCard))) return false;
-                return r.Fits(rule.Cards, source);
-            }).ToList();
+            var rules = FindDamageRules(source, target, isCombatDamage);
             if (rules.FirstOrDefault(r => r.Ability.Rule.Prevents) is ActiveStatic shield && shield.Source != null &&
                 !State.FindRules(RuleType.DamageCannotBePrevented).Any(r => !r.Ability.Rule.OnlyCombat || isCombatDamage))
             {
@@ -214,6 +208,40 @@ namespace Commander.Core.Engine
             // Whoever is dealt the damage may choose the order, and adding last is best for them.
             foreach (var rule in rules) amount *= rule.Ability.Rule.Times;
             return amount + rules.Sum(r => r.Ability.Rule.Number);
+        }
+
+        /// <summary>
+        /// Who is dealt the damage in the end, for "all damage that would be dealt to you is dealt to this creature instead". Each
+        /// such effect works once, and not at all when the other permanent cannot be dealt damage any more (614.9).
+        /// </summary>
+        private GameTarget Redirect(CardInstance source, GameTarget target, bool isCombatDamage)
+        {
+            var used = new List<StaticAbility>();
+            while (true)
+            {
+                if (target.CardId is int id && !State.TryGetCard(id, out _)) return target;
+                var found = FindDamageRules(source, target, isCombatDamage).Where(r => r.Ability.Rule.RedirectsTo != null && !used.Contains(r.Ability))
+                    .Select(r => (r.Ability, Card: r.Ability.Rule.RedirectsTo.Find(new EffectContext(State, r.Source, r.ControllerId)).FirstOrDefault()))
+                    .FirstOrDefault(r => r.Card != null && r.Card.InstanceId != target.CardId && (r.Card.IsCreature || r.Card.IsPlaneswalker || r.Card.IsBattle));
+                if (found.Card == null) return target;
+                used.Add(found.Ability);
+                target = GameTarget.Card(found.Card.InstanceId);
+            }
+        }
+
+        private List<ActiveStatic> FindDamageRules(CardInstance source, GameTarget target, bool isCombatDamage)
+        {
+            var harmedCard = target.CardId is int id ? State.GetCard(id) : null;
+            var harmed = State.GetPlayer(target.PlayerId ?? harmedCard.ControllerId);
+            return State.FindRules(RuleType.Damage).Where(r =>
+            {
+                var rule = r.Ability.Rule;
+                if ((rule.OnlyCombat && !isCombatDamage) || (rule.OnlyNoncombat && isCombatDamage)) return false;
+                if ((rule.OnlyToPlayers && harmedCard != null) || (rule.OnlyToPermanents && harmedCard == null)) return false;
+                if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
+                if (rule.HarmedCards != null && (harmedCard == null || !r.Fits(rule.HarmedCards, harmedCard))) return false;
+                return r.Fits(rule.Cards, source);
+            }).ToList();
         }
 
         private void DealDamage(CardInstance source, GameTarget target, int amount, bool isCombatDamage) =>
@@ -228,7 +256,7 @@ namespace Commander.Core.Engine
         /// <param name="lastKnown">The only source as it last was, if it has left the battlefield since. Its keywords still count.</param>
         private void DealDamageTogether(IEnumerable<(CardInstance Source, GameTarget Target, int Amount)> hits, bool isCombatDamage, CardSnapshot lastKnown = null)
         {
-            var all = hits.Select(h => (h.Source, h.Target, Amount: ChangeDamage(h.Source, h.Target, h.Amount, isCombatDamage))).ToList();
+            var all = hits.Select(h => (h.Source, Target: Redirect(h.Source, h.Target, isCombatDamage), h.Amount)).ToList().Select(h => (h.Source, h.Target, Amount: ChangeDamage(h.Source, h.Target, h.Amount, isCombatDamage))).ToList();
             var moment = new object();
             // One shield counter stops everything that is dealt at the same time.
             var shielded = all.Where(h => h.Amount > 0 && h.Target.CardId != null).Select(h => (h.Source, Card: State.GetCard(h.Target.CardId.Value)))
@@ -312,20 +340,22 @@ namespace Commander.Core.Engine
 
         private void AddPoison(PlayerState player, int amount)
         {
-            amount = ChangePlayerCounters(player, amount);
+            amount = ChangePlayerCounters(player, amount, "poison");
             if (amount <= 0) return;
             player.PoisonCounters += amount;
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
         }
 
         /// <summary>What other effects make of the number of counters that a player gets.</summary>
-        private int ChangePlayerCounters(PlayerState player, int amount)
+        private int ChangePlayerCounters(PlayerState player, int amount, string type)
         {
+            if (State.FindRules(RuleType.CannotGetCounters, player).Any(r => r.Ability.Rule.Cards == null && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type))) return 0;
             // The same as for counters on permanents, but only for abilities that say "or player".
             foreach (var active in State.FindStatics(s => s.Replacement?.IncludesPlayers == true).OrderBy(s => s.Ability.Replacement.IsHalved ? int.MaxValue : s.Ability.Replacement.Times))
             {
                 var replacement = active.Ability.Replacement;
-                if ((replacement.Player == Side.You) != (active.ControllerId == ActingPlayerId) || (replacement.Cards != null && active.ControllerId != player.PlayerId)) continue;
+                var playerId = replacement.IsAboutWhoPuts ? ActingPlayerId : player.PlayerId;
+                if ((replacement.Player == Side.You) != (active.ControllerId == playerId) || (replacement.Cards != null && active.ControllerId != player.PlayerId)) continue;
                 amount = replacement.IsHalved ? amount / 2 : amount * replacement.Times + replacement.Plus;
             }
             return amount;
@@ -342,6 +372,7 @@ namespace Commander.Core.Engine
         /// </summary>
         private void UpdateControl()
         {
+            if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
             var abandoned = new List<CardInstance>();
             foreach (var card in State.Battlefield.ToList())
             {
@@ -520,6 +551,42 @@ namespace Commander.Core.Engine
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();
+        }
+
+        void IGameEffects.SkipNext(int playerId, TurnStep? step, int count)
+        {
+            var player = State.GetPlayer(playerId);
+            if (step == null) player.TurnsToSkip += count;
+            else player.StepsToSkip.AddRange(Enumerable.Repeat(step.Value, count));
+        }
+
+        /// <summary>In the order of rule 725.1. State-based actions are checked next, and then <see cref="GoToCleanup"/> goes on.</summary>
+        void IGameEffects.EndTurn()
+        {
+            WriteLog("The turn ends.");
+            State.PendingTriggers.Clear();
+            foreach (var item in State.Stack.ToList())
+            {
+                var card = State.GetCard(item.SourceCardId);
+                if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack)
+                {
+                    if (card.IsToken) RemoveCopy(card);
+                    else MoveCard(card, ZoneType.Exile);
+                }
+                State.MutableStack.Remove(item);
+            }
+            State.Combat = null;
+            State.ExtraPhases.Clear();
+            State.StepAfterExtraPhases = null;
+            State.IsTurnEnding = true;
+            State.Touch();
+        }
+
+        private void GoToCleanup()
+        {
+            State.IsTurnEnding = false;
+            foreach (var player in State.Players) player.ManaPool.EndStep(isEndOfTurn: true, isEndOfCombat: true);
+            EnterStep(TurnStep.Cleanup);
         }
 
         void IGameEffects.AddExtraTurn(int playerId)

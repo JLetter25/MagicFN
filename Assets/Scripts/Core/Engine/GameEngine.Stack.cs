@@ -106,7 +106,7 @@ namespace Commander.Core.Engine
                 return false;
             }
             if (when.Fits?.Invoke(happened, context) == false) return false;
-            return FitsHistory(when, source, happened, context) && ability.Condition?.IsMet(EffectContext.ForEvent(State, source, happened)) != false &&
+            return FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
                    (!when.IsOncePerMoment || IsNewMoment(ability, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability));
         }
 
@@ -214,7 +214,7 @@ namespace Commander.Core.Engine
                 RemoveFromStack(item, isCountered: false, $"{item.Name} has no legal target left and does nothing.", hasLostTargets: true);
                 yield break;
             }
-            if (item.Ability is TriggeredAbility triggered && triggered.Condition?.IsMet(new EffectContext(this, item, item.LegalTargets)) == false)
+            if (item.Ability is TriggeredAbility triggered && !new EffectContext(this, item, item.LegalTargets).Allows(triggered))
             {
                 RemoveFromStack(item, isCountered: false, $"{item.Name}'s ability no longer applies.");
                 yield break;

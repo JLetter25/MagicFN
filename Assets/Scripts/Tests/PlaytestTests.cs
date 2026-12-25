@@ -56,6 +56,18 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void AnOlderMarchOfTheWorldOozeReachesWhatBelloMakes([Values(true, false)] bool marchIsFirst)
+        {
+            var game = new TestGame(2).Main();
+            game.Put(0, Real(marchIsFirst ? "March of the World Ooze" : "Bello, Bard of the Brambles"));
+            var relic = game.Put(0, Artifact(4));
+            game.Put(0, Real(marchIsFirst ? "Bello, Bard of the Brambles" : "March of the World Ooze"));
+            Assert.That((relic.IsCreature, relic.Effective.HasType("Ooze"), relic.Effective.HasType("Elemental")), Is.EqualTo((true, true, true)));
+            // Both set the size, so the newer one counts.
+            Assert.That(relic.Power, Is.EqualTo(marchIsFirst ? 4 : 6));
+        }
+
+        [Test]
         public void LandsCanBeCreaturesAndStayLands()
         {
             var game = new TestGame(2).Main();

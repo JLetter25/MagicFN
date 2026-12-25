@@ -79,7 +79,6 @@ namespace Commander.Core.Cards
             new StaticRule(Players + @" can't gain life", (p, m) => Only(m, new RuleChange(RuleType.CannotGainLife) { Player = ParseSide(m.Groups["who"].Value) })),
             new StaticRule(@"Your life total can't change", (p, m) => Only(m, new RuleChange(RuleType.LifeCannotChange) { Player = Side.You })),
             new StaticRule(@"You can't lose the game and your opponents can't win the game", (p, m) => Only(m, new RuleChange(RuleType.CannotLoseTheGame) { Player = Side.You })),
-            new StaticRule(@"Skip your draw step", (p, m) => Only(m, new RuleChange(RuleType.SkipsDrawStep) { Player = Side.You })),
             new StaticRule(@"(?<what>.+? cards) in graveyards and libraries can't enter", (p, m) =>
             {
                 var noun = p.ParseNoun(m.Groups["what"].Value);
@@ -283,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules))
+            foreach (var rule in StaticRules.Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -322,6 +321,7 @@ namespace Commander.Core.Cards
             // What permanents look like is only changed for those that are there now, which other effects do.
             if (rules == null) return null;
             var looks = rules.Where(r => r.Change != null).ToList();
+            if (looks.Any(l => l.AppliesTo != TriggerSubject.Matching)) return null;
             var duration = times[0] == "until your next turn" ? Duration.UntilYourNextTurn : Duration.EndOfTurn;
             var steps = new List<Effect> { new ChangeRules(rules.Except(looks).ToList(), duration) };
             steps.AddRange(looks.Select(l => new ChangeUntilEot(CardSet.All(l.Cards), _ => l.Change) { Duration = duration }));

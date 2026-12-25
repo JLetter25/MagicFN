@@ -60,6 +60,12 @@ namespace Commander.Core.Cards
                     _behavior.Alternate = new AlternateFace(AlternateFace.Bestow) { Cost = cost.Mana, Extra = WithoutMana(cost) };
                     return true;
 
+                case "mutate":
+                    if (_isSpell || cost.Mana == null) return false;
+                    _behavior.Alternate = new AlternateFace(AlternateFace.Mutate) { Cost = cost.Mana, Extra = WithoutMana(cost) };
+                    _behavior.Keywords.Add(AlternateFace.Mutate);
+                    return true;
+
                 case "cleave":
                     if (!_isSpell || !isOnlyMana) return false;
                     _behavior.Alternate = new AlternateFace(AlternateFace.Cleave) { Cost = cost.Mana };

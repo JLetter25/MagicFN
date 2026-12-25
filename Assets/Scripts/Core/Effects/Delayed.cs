@@ -51,6 +51,9 @@ namespace Commander.Core.Effects
 
         private bool IsSame(EffectContext now, int cardId) => now.State.GetCard(cardId).ZoneChangeCount == _zoneChanges[cardId];
 
+        /// <summary>What is known already while the targets are chosen: "when you do, ... with mana value X or less, where X is the result".</summary>
+        internal void RestoreAmounts(EffectContext now) => (now.LastAmount, now.DieResults) = (LastAmount, DieResults);
+
         internal void Restore(EffectContext now)
         {
             foreach (var snapshot in Snapshots.Values) if (!now.Snapshots.ContainsKey(snapshot.CardId)) now.Snapshots[snapshot.CardId] = snapshot;

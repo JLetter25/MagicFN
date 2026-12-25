@@ -22,7 +22,8 @@ namespace Commander.Core.State
             lines.AddRange(card.Face.Behavior.UnimplementedLines.Select(l => $"Does nothing in this game yet: \"{Wording.Shorten(l.Replace("\n", " "), MostText)}\""));
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return lines;
 
-            if (card.CopiedFace != null && !card.IsToken) lines.Add($"A copy. The card itself is {card.GetFace(card.CurrentFaceIndex).Name}.");
+            if (card.MergedCards.Count > 0) lines.Add($"Several cards in one, because of mutate: {string.Join(", ", card.MergedCards.Select(c => c.GetFace(0).Name))}. It has the abilities of all of them.");
+            else if (card.CopiedFace != null && !card.IsToken) lines.Add($"A copy. The card itself is {card.GetFace(card.CurrentFaceIndex).Name}.");
             AddControl(lines, state, card, viewerId);
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
             if (card.IsCreature && HasOtherStats(card)) lines.Add($"{card.Power}/{card.Toughness} now, {DescribeOwnStats(card)}:");

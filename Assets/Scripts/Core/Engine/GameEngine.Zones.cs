@@ -114,6 +114,7 @@ namespace Commander.Core.Engine
             State.Moves.Add((before, from, destination));
             var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? before : null;
             RevealFaceDown(card, destination);
+            var parts = card.MergedCards.ToList();
             RemoveFromZone(card);
             card.ResetForZoneChange();
             card.ZoneChangeCount++;
@@ -126,7 +127,10 @@ namespace Commander.Core.Engine
             else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
             if (snapshot != null) Trigger(new TriggerEvent(TriggerType.LeavesGraveyard) { Card = card, Snapshot = snapshot, PlayerId = card.OwnerId, Moment = moment });
             if (destination == ZoneType.Exile && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoExile) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? _resolving, CameFrom = from });
-            if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
+            if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield || from == ZoneType.Merged });
+            // All cards of a merged permanent go where it goes (731.3).
+            foreach (var part in parts) Relocate(part, destination, toBottom, 0, part.OwnerId, moment: moment);
+            if (destination == ZoneType.Exile) card.ExiledWith = parts.Where(p => !p.IsToken).Select(p => (p, p.ZoneChangeCount)).ToList();
         }
 
         /// <summary>Cards that were exiled until this permanent leaves will return.</summary>
@@ -142,7 +146,7 @@ namespace Commander.Core.Engine
         {
             var ownerId = State.GetCard(State.CardsToReturn[0].CardId).OwnerId;
             bool IsNext(LinkedExile link) => State.GetCard(link.CardId).OwnerId == ownerId;
-            var cards = State.CardsToReturn.Where(IsNext).Select(l => l.Find(State)).Where(c => c != null && !c.IsToken).ToList();
+            var cards = State.CardsToReturn.Where(IsNext).Select(l => l.Find(State)).Where(c => c != null && !c.IsToken).SelectMany(WithExiledParts).Distinct().ToList();
             State.CardsToReturn.RemoveAll(IsNext);
             StartProcess(State.GetPlayer(ownerId), ReturnToBattlefield(cards));
         }
@@ -449,9 +453,9 @@ namespace Commander.Core.Engine
             while (rule?.Devours > 0)
             {
                 // Creatures that enter at the same time cannot be devoured, because they are not there yet.
-                var prey = player.Battlefield.Where(c => c.IsCreature && !devoured.Contains(c) && entered?.Contains(c) != true && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+                var prey = player.Battlefield.Where(c => (rule.DevoursOnly == null ? c.IsCreature : rule.DevoursOnly.Matches(c, enterContext)) && !devoured.Contains(c) && entered?.Contains(c) != true && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
                 if (prey.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: sacrifice a creature to devour it? It gets {rule.Devours} +1/+1 counter(s) for each.", prey, "Devour {0}", "Devour nothing more");
+                var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: sacrifice {(rule.DevoursOnly == null ? "a creature" : Wording.One(rule.DevoursOnly.Text))} to devour it? It gets {rule.Devours} +1/+1 counter(s) for each.", prey, "Devour {0}", "Devour nothing more");
                 yield return ask;
                 if (ask.CardId == null) break;
                 devoured.Add(State.GetCard(ask.CardId.Value));
@@ -675,14 +679,17 @@ namespace Commander.Core.Engine
         private void MoveOrAsk(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom)
         {
             var isAsked = destination == ZoneType.Hand || destination == ZoneType.Library;
-            foreach (var card in cards.Where(c => isAsked && c.IsCommander && !c.HasLeftGame && !IsAwaitingMove(c)))
+            foreach (var card in cards.Where(c => isAsked && c.IsCommander && c.MergedCards.Count == 0 && !c.HasLeftGame && !IsAwaitingMove(c)))
             {
                 State.CommanderMoves.Add(new CommanderMove(card.InstanceId, destination, toBottom));
             }
             var others = cards.Where(c => !IsAwaitingMove(c)).ToList();
             // Cards that go on top of a library are put there from the last to the first, so that they keep their order.
             if (destination == ZoneType.Library && !toBottom) others.Reverse();
+            // The cards of a merged permanent move together. The question is only about the commander among them.
+            var commanders = others.Where(c => isAsked && c.MergedCards.Count > 0 && c.IsCommander).Select(c => c.CommanderPart).ToList();
             MoveTogether(others, destination, toBottom);
+            State.CommanderMoves.AddRange(commanders.Where(c => c.Zone == destination).Select(c => new CommanderMove(c.InstanceId, destination, toBottom)));
         }
 
         private bool IsAwaitingMove(CardInstance card) => State.CommanderMoves.Any(m => m.CardId == card.InstanceId);

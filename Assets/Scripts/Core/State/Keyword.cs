@@ -60,6 +60,9 @@ namespace Commander.Core.State
         // These are sentences on cards and not keywords, but they work the same way.
         public const string CannotBeBlocked = "Can't be blocked";
         public const string CannotBlock = "Can't block";
+        internal const string CannotAttackAlone = "Can't attack alone";
+        internal const string CannotBlockAlone = "Can't block alone";
+        internal const string OnlyAttacksAlone = "Can only attack alone";
         public const string CannotAttack = "Can't attack";
         public const string UmbraArmor = "Umbra armor";
         public const string MustAttack = "Attacks each combat if able";
@@ -108,7 +111,7 @@ namespace Commander.Core.State
 
         private static readonly string[] Restrictions =
         {
-            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, BlocksAnyNumber, DoesNotUntap, MayStayTapped,
+            CannotBeBlocked, CannotBlock, CannotAttack, CannotAttackAlone, CannotBlockAlone, OnlyAttacksAlone, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, BlocksAnyNumber, DoesNotUntap, MayStayTapped,
             DamageByToughness, CannotBeSacrificed
         };
 

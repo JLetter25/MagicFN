@@ -247,7 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
-            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text)) is Effect small) return small;
+            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text)) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
@@ -658,7 +658,7 @@ namespace Commander.Core.Cards
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var match = MoreQualifier.Match(text);
-            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions) || AddMoreQualifiers(ref text, conditions) || AddOtherQualifier(ref text, conditions);
+            if (!match.Success) return AddFamilyQualifiers(ref text, noun, conditions) || AddMoreQualifiers(ref text, conditions) || AddOtherQualifier(ref text, conditions) || AddWiderQualifier(ref text, conditions);
             if (match.Groups["without"].Success)
             {
                 var type = match.Groups["type"].Value;
@@ -769,7 +769,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreExpression(string text)
         {
-            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text) ?? ParseTailExpression(text) ?? ParseLateAmount(text) ?? ParseOtherAmount(text) ?? ParsePileAmount(text)) is Amount popular) return popular;
+            if ((ParsePopularExpression(text) ?? ParseSumAmount(text) ?? ParsePlaytestExpression(text) ?? ParseThisWayAmount(text) ?? ParseTailExpression(text) ?? ParseLateAmount(text) ?? ParseOtherAmount(text) ?? ParseWiderAmount(text) ?? ParsePileAmount(text)) is Amount popular) return popular;
             if (Regex.IsMatch(text, "^(?:the amount of )?excess damage dealt (?:to (?:that creature|it) )?this way$", Options)) return Excess;
             if (_scope.HasRolled && Regex.IsMatch(text, "^the (?:total |)result(?:s)?$", Options)) return new Amount(text, c => c.DieResult);
             var match = Regex.Match(text, "^(?<rest>1|one) plus (?<what>.+)$", Options);
@@ -787,7 +787,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -1180,7 +1180,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
-            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line) || TryTailLine(line) || TryLateLine(line) || TryLateMechanicLine(line) || TryOtherLine(line)) return true;
+            if (TryCastOnly(line) || TryMechanicLines(line) || TryPopularLines(line) || TryExhaust(line) || TryDesignationLine(line) || TryFaceDownLine(line) || TryAlternateLine(line) || TryFamilyLine(line) || TryStapleLine(line) || TryTailLine(line) || TryLateLine(line) || TryLateMechanicLine(line) || TryOtherLine(line) || TryWiderLine(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

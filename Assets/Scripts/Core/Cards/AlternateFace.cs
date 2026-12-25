@@ -6,12 +6,13 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>
-    /// What a card can be cast as besides what is printed at its top: an Aura with bestow, a smaller creature with prototype,
-    /// or a spell without the words in brackets with cleave. It is used like one more face of the card.
+    /// What a card can be cast as besides what is printed at its top: an Aura with bestow, a part of another creature
+    /// with mutate, a smaller creature with prototype, or a spell without the words in brackets with cleave. It is used like one more face of the card.
     /// </summary>
     internal sealed class AlternateFace
     {
         public const string Bestow = "Bestow";
+        public const string Mutate = "Mutate";
         public const string Prototype = "Prototype";
         public const string Cleave = "Cleave";
 
@@ -26,7 +27,7 @@ namespace Commander.Core.Cards
         public string Power { get; set; }
         public string Toughness { get; set; }
 
-        /// <summary>"You may cast this card from your graveyard using its bestow ability."</summary>
+        /// <summary>"You may cast this card from your graveyard using its bestow ability." Also for mutate.</summary>
         public bool IsFromGraveyardToo { get; set; }
 
         /// <summary>For cleave: the text without the words in brackets. Null means the same text.</summary>
@@ -42,6 +43,15 @@ namespace Commander.Core.Cards
         {
             var behavior = (Meaning ?? front.Behavior).With(new CardBehavior());
             if (Name == Bestow) behavior.Enchant = new TargetSpec("something to enchant", CardFilter.Creature);
+            if (Name == Mutate)
+            {
+                behavior.IsMutating = true;
+                // It has to belong to whoever owns the card, which need not be who casts it (702.140a).
+                behavior.Enchant = new TargetSpec("target non-Human creature you own", new CardFilter("non-Human creature you own")
+                {
+                    Where = (card, context) => card.IsCreature && !card.Effective.HasType("Human") && card.OwnerId == (context.Source?.OwnerId ?? context.ControllerId)
+                });
+            }
             if (Cost == null) return behavior;
             behavior.NeedsOption = true;
             behavior.CastingOptions.Clear();

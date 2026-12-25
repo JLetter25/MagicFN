@@ -141,7 +141,7 @@ namespace Commander.Core.Cards
                 }
                 return both;
             }
-            return ParseThreeEvents(text) ?? ParseTailEvent(text) ?? ParseLateEvent(text) ?? ParseManaEvent(text);
+            return ParseThreeEvents(text) ?? ParseTailEvent(text) ?? ParseLateEvent(text) ?? ParseManaEvent(text) ?? ParseWiderEvent(text);
         }
 
         private List<TriggerCondition> ParseBoth(string one, string two)
@@ -204,7 +204,7 @@ namespace Commander.Core.Cards
             {
                 return new Condition(text, c => !c.State.Battlefield.Any(card => card.ControllerId != c.ControllerId && filter.Matches(card, c)));
             }
-            return ParseStapleCondition(text) ?? ParseTailCondition(text) ?? ParseTailWordingCondition(text) ?? ParseLateCondition(text) ?? ParseOtherCondition(text);
+            return ParseStapleCondition(text) ?? ParseTailCondition(text) ?? ParseTailWordingCondition(text) ?? ParseLateCondition(text) ?? ParseOtherCondition(text) ?? ParseWiderCondition(text);
         }
     }
 }

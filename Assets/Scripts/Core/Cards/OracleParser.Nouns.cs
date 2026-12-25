@@ -190,7 +190,7 @@ namespace Commander.Core.Cards
             }
             else if (match.Groups["keyword"].Success || match.Groups["without"].Success)
             {
-                var keywords = ParseKeywords(match.Groups["keyword"].Success ? match.Groups["keyword"].Value : match.Groups["without"].Value);
+                var keywords = Keyword.Is(match.Groups["keyword"].Value, AlternateFace.Mutate) ? new[] { AlternateFace.Mutate } : ParseKeywords(match.Groups["keyword"].Success ? match.Groups["keyword"].Value : match.Groups["without"].Value);
                 if (keywords == null || keywords.Length != 1) return false;
                 if (match.Groups["keyword"].Success) filter.WithKeyword = keywords[0];
                 else filter.WithoutKeyword = keywords[0];
@@ -321,6 +321,10 @@ namespace Commander.Core.Cards
                     case "goaded":
                         var state = IsState(lastWord);
                         conditions.Add((card, _) => state(card));
+                        continue;
+                    case "suspected": conditions.Add((card, _) => card.IsSuspected); continue;
+                    case "non-outlaw":
+                        conditions.Add((card, _) => !new[] { "Assassin", "Mercenary", "Pirate", "Rogue", "Warlock" }.Any(card.Effective.HasType));
                         continue;
                     case "outlaw":
                     case "outlaws":
@@ -466,7 +470,9 @@ namespace Commander.Core.Cards
 
         private CardSet AddCardTargets(Match target)
         {
-            var noun = ParseNoun(target.Groups["noun"].Value);
+            var total = Regex.Match(target.Groups["noun"].Value, @"^(?<what>.+?) with total (?<stat>power|mana value) (?<n>X|\d+) or less(?<rest>.*)$", Options);
+            if (total.Success && !target.Groups["count"].Success) return null;
+            var noun = ParseNoun(total.Success ? total.Groups["what"].Value + total.Groups["rest"].Value : target.Groups["noun"].Value);
             if (noun == null || (noun.IsCard && !noun.HasZone) || (noun.HasOpenLimit && !noun.IsLimitKnownEarly)) return null;
             if (noun.HasOpenLimit && !noun.LimitIsX) _scope.TargetsNeedX = true;
             // Targets are chosen before the spell or ability asks for a type.
@@ -481,6 +487,8 @@ namespace Commander.Core.Cards
             var isSome = number.StartsWith("one or", StringComparison.OrdinalIgnoreCase) || number.StartsWith("one,", StringComparison.OrdinalIgnoreCase);
             var count = isX || isAnyNumber ? MaximumTargets : isSome ? number.EndsWith("two", StringComparison.OrdinalIgnoreCase) ? 2 : 3 : target.Groups["count"].Success ? ParseWord(number.ToLowerInvariant()) : 1;
             var first = _scope.Targets.Count;
+            if (total.Success && total.Groups["n"].Value == "X" && _scope.X != null) _scope.TargetsNeedX = true;
+            var limit = !total.Success ? null : new TargetTotal(first, ParseNumber(total.Groups["n"].Value), total.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase));
             for (var i = 0; i < count; i++)
             {
                 _scope.Targets.Add(new TargetSpec("target " + target.Groups["noun"].Value, noun.Filter, noun.Zone)
@@ -488,7 +496,8 @@ namespace Commander.Core.Cards
                     IsOptional = target.Groups["upto"].Success || isX || isAnyNumber || (isSome && i > 0),
                     NeedsX = isX ? i + 1 : 0,
                     Number = isX ? _scope.X : null,
-                    DependsOnX = noun.LimitIsX,
+                    DependsOnX = noun.LimitIsX || (total.Success && total.Groups["n"].Value == "X"),
+                    Total = limit,
                     CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),
                     IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0)
                 });

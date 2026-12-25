@@ -20,8 +20,17 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **1,551 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 8,168 are Full now (6,617 before), and of the first 3,500 it is 3,232 (2,839 before).
+- **1,671 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 8,288 are Full now (6,617 before), and of the first 3,500 it is 3,248 (2,839 before).
+- **Mutate** works: a creature spell goes over or under one of your creatures, and the two are one creature from then on. The table shows the card on
+  top and says which cards are in it.
+- **More kinds of sentences are understood:** "for each opponent, ... target ... that player controls", "all other permanents with the same name"
+  (Maelstrom Pulse), copies "except ..." in many forms (Lazav, Irma), villainous choices, suspected creatures, targets "with total power 10 or
+  less", "each player puts ... from their hand or graveyard" (Exhume, Show and Tell), excess damage, graft, devour for lands and Food,
+  more overloaded spells, and creatures that can't attack or block alone.
+- **Fixes:** with fewer than four players, "for each opponent" no longer offers a player twice. A card that finds a land for the controller of an
+  exiled creature finds it. After "when you do", a limit that comes from a die roll is known when the targets are chosen. "Put a counter on it" after
+  "becomes a copy" is about the copy.
 - **Cards from the top of a library:** whatever is looked at, revealed or exiled there is now understood sentence by sentence, so that new
   combinations work without anybody adding them (Genesis Ultimatum, Atraxa, Chaos Wand, Primal Surge). Nobody is asked to take a card when none fits.
 - **Other things that work now:** drawing something else instead (Underrealm Lich, Abundance), casting a card from exile (Squee), abilities

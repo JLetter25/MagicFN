@@ -265,8 +265,10 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            // Found first, because it may be the controller of the card that was selected before.
+            var who = Who.Find(context).ToList();
             context.Selected.Clear();
-            foreach (var player in Who.Find(context))
+            foreach (var player in who)
             {
                 var searcher = IsByYou ? context.Controller : player;
                 if (!Searching.IsPossible(context, searcher))

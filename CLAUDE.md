@@ -152,6 +152,8 @@ cards that need something of their own.
 | Soulbond, strive, Cases, Seasons, tables of die rolls | Done, in `LateFamilyTests`. Pairs are in `CardInstance.FindPartner`. |
 | Cards from the top of a library, in any combination of sentences | Done, in `LibraryPileTests`. `LibraryPile` is what the sentences are about, and `OracleParser.LibraryPiles.cs` reads them. |
 | Drawing something else, casting from exile, borrowed abilities, where mana came from | Done, in `OtherWordsTests`. `Draws` asks what happens instead of a draw. |
+| Mutate | Done, in `MutateTests`. The host has the merged `CopiedFace`, and the other cards lie in `ZoneType.Merged`. See `GameEngine.Merge.cs`. |
+| "For each player, ... target", same names, exceptions of copies, villainous choices, suspect, total power | Done, in `WiderWordsTests`. `OracleParser.WiderWords.cs` reads them. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -161,13 +163,13 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
-| First 2,000 | 1,678 | 1,948 | 44 | 8 |
-| First 3,500 | 2,531 | 3,232 | 194 | 74 |
-| First 10,500 | not measured | 8,168 | 1,610 | 722 |
+| First 2,000 | 1,678 | 1,951 | 42 | 7 |
+| First 3,500 | 2,531 | 3,248 | 182 | 70 |
+| First 10,500 | not measured | 8,288 | 1,536 | 676 |
 
-What each of the last 1,370 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+What each of the last 1,490 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That found about twenty errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
-cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are mutate and craft.
+cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are craft and meld.
 
 ### How the card table (PR 3) fits step 4
 
@@ -178,7 +180,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 49 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 50 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -196,8 +198,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Not in a version yet, listed under Unreleased in `CHANGELOG.md`: pull requests 41 (812 cards, dungeons, votes, face-down cards), 43 (blocking
   several attackers), 44 (sentences about "this way", eminence and card names), 45 (more events, paradigm),
   46 (the last of the 1,050 most played cards), 47 (sentences that stopped many of the first 3,500),
-  48 (soulbond, strive, Cases, Seasons, tables of die rolls), and
-  49 (cards from the top of a library, drawing something else, borrowed abilities). `Protocol.Version` is 6.
+  48 (soulbond, strive, Cases, Seasons, tables of die rolls),
+  49 (cards from the top of a library, drawing something else, borrowed abilities), and
+  50 (mutate, and sentences about several players or things at once). `Protocol.Version` is 6.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

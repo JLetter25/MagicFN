@@ -34,6 +34,9 @@ namespace Commander.Core.Cards
         /// <summary>For devour: how many +1/+1 counters it gets for each creature that is sacrificed as it enters.</summary>
         internal int Devours { get; set; }
 
+        /// <summary>For "devour land 3" and "devour Food 3". Null for creatures.</summary>
+        internal Effects.CardFilter DevoursOnly { get; set; }
+
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
         internal List<(string Type, Amount Count)> MoreCounters { get; } = new List<(string Type, Amount Count)>();
     }
@@ -63,6 +66,9 @@ namespace Commander.Core.Cards
         /// <summary>For "except it's a 4/4 black Zombie": it loses the creature types that it had.</summary>
         internal bool ReplacesCreatureTypes { get; set; }
 
+        /// <summary>For "except it's an artifact": it loses the card types that it had, and what belongs to them.</summary>
+        internal bool ReplacesCardTypes { get; set; }
+
         /// <summary>For "in addition to its other colors".</summary>
         internal bool AddsColors { get; set; }
 
@@ -71,6 +77,9 @@ namespace Commander.Core.Cards
 
         /// <summary>The kind of counter for "except it enters with X additional +1/+1 counters on it".</summary>
         internal string CountersOfX { get; set; }
+
+        /// <summary>For mutate: the text of the cards under it, which also counts. Null for all others.</summary>
+        internal string MoreText { get; set; }
 
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();
@@ -201,13 +210,16 @@ namespace Commander.Core.Cards
 
         /// <summary>For Auras: what they can enchant.</summary>
         public TargetSpec Enchant { get; internal set; }
+
+        /// <summary>For a spell cast for its mutate cost: <see cref="Enchant"/> is the creature that it becomes a part of.</summary>
+        internal bool IsMutating { get; set; }
         public Cost AdditionalCost { get; internal set; }
         public List<CastingOption> CastingOptions { get; } = new List<CastingOption>();
 
         /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
         internal CastingOption Madness { get; set; }
 
-        /// <summary>For bestow, prototype and cleave: what else the card can be cast as. Null for cards without them.</summary>
+        /// <summary>For bestow, mutate, prototype and cleave: what else the card can be cast as. Null for cards without them.</summary>
         internal AlternateFace Alternate { get; set; }
 
         /// <summary>For morph, megamorph and disguise. Null for cards without them.</summary>
@@ -276,6 +288,7 @@ namespace Commander.Core.Cards
                 ChoosesPlayer = ChoosesPlayer,
                 Strive = Strive,
                 Enchant = Enchant,
+                IsMutating = IsMutating,
                 AdditionalCost = AdditionalCost,
                 CostsLess = CostsLess,
                 CostsLessForTarget = CostsLessForTarget,

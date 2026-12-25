@@ -35,6 +35,9 @@ namespace Commander.Core.Effects
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
 
+        /// <summary>For "for each player, target creature that player controls": it is only left out when there is none.</summary>
+        internal bool IsNeededIfPossible { get; set; }
+
         /// <summary>For "X target creatures": the third of them is chosen when X is at least 3. 0 when X does not matter.</summary>
         internal int NeedsX { get; set; }
 
@@ -59,8 +62,13 @@ namespace Commander.Core.Effects
         /// <summary>For "controlled by different players": none of the other targets may have the same controller.</summary>
         internal bool HasOwnController { get; set; }
 
+        /// <summary>For "with total power 10 or less".</summary>
+        internal TargetTotal Total { get; set; }
+
         /// <summary>Whether this target goes together with the ones that were chosen before it.</summary>
-        internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
+        internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, EffectContext context) => GoesWith(target, before, context.State) && (Total == null || Total.Allows(target, before, context));
+
+        private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
             (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId));
 
@@ -143,7 +151,7 @@ namespace Commander.Core.Effects
                 : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
             if (spec.AlsoSpells != null) cards = cards.Concat(spec.AlsoSpells.FindIn(ZoneType.Stack, context).Select(c => GameTarget.Card(c.InstanceId)));
             return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
-                                                    (chosen == null || spec.GoesWith(t, chosen, context.State)));
+                                                    (chosen == null || spec.GoesWith(t, chosen, context)));
         }
 
         /// <summary>True when every target that is not optional can be chosen.</summary>
@@ -174,10 +182,34 @@ namespace Commander.Core.Effects
             for (var i = 0; i < specs.Count; i++)
             {
                 var error = GetError(specs[i], targets[i], context);
+                if (targets[i].IsNone && specs[i].IsNeededIfPossible && GetLegalTargets(specs[i], context, targets.Take(i).ToList()).Any()) error = $"It needs {specs[i].Text}.";
                 if (error != null) return error;
-                if (!targets[i].IsNone && !specs[i].GoesWith(targets[i], targets.Take(i), context.State)) return specs[i].HasOwnManaValue ? "Choose targets with different mana values." : specs[i].HasOwnController ? "Choose targets of different players." : "Choose different targets.";
+                if (!targets[i].IsNone && !specs[i].GoesWith(targets[i], targets.Take(i), context)) return specs[i].Total != null ? $"Choose {specs[i].Text}." : specs[i].HasOwnManaValue ? "Choose targets with different mana values." : specs[i].HasOwnController ? "Choose targets of different players." : "Choose different targets.";
             }
             return null;
         }
+    }
+
+    /// <summary>What the targets of one group may have together: "any number of target creature cards with total power 10 or less".</summary>
+    internal sealed class TargetTotal
+    {
+        private readonly int _first;
+        private readonly Amount _most;
+        private readonly bool _isPower;
+
+        /// <param name="first">The number of the first target of the group.</param>
+        /// <param name="most">What they may have together.</param>
+        /// <param name="isPower">Whether it is about power, and not about mana value.</param>
+        public TargetTotal(int first, Amount most, bool isPower)
+        {
+            _first = first;
+            _most = most;
+            _isPower = isPower;
+        }
+
+        public bool Allows(GameTarget target, IEnumerable<GameTarget> before, EffectContext context) =>
+            before.Skip(_first).Append(target).Where(t => t.CardId != null).Sum(t => Find(context.State.GetCard(t.CardId.Value))) <= _most.Evaluate(context);
+
+        private int Find(CardInstance card) => !_isPower ? card.ManaValue : card.Zone == ZoneType.Battlefield ? card.Power : card.Face.Power;
     }
 }

@@ -30,6 +30,11 @@ namespace Commander.Table3D
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.ChosenPlayerId is int chosen) notes.Add($"chose {state.GetPlayer(chosen).Name}");
             if (card.FindPartner() is CardInstance partner) notes.Add($"paired with {partner.Name}");
+            if (card.MergedCards.Count > 0 && !card.IsFaceDown)
+            {
+                notes.Add($"merged with {string.Join(" and ", new[] { card }.Concat(card.MergedCards).Where(c => c != card.TopPart).Select(c => c.GetFace(0).Name))}");
+            }
+            if (card.IsSuspected) notes.Add("suspected");
             if (card.IsSolved) notes.Add("solved");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
             AddCounters(notes, card);

@@ -245,6 +245,9 @@ namespace Commander.Core.Cards
         Fights,
         Transforms,
 
+        /// <summary>A creature spell became a part of the creature.</summary>
+        Mutates,
+
         /// <summary>All blocks were declared, and none of them for this attacker.</summary>
         IsUnblocked,
 

@@ -147,6 +147,9 @@ namespace Commander.Core.State
         /// <summary>The card it happened to, or the source of damage.</summary>
         public CardInstance Card { get; internal set; }
 
+        /// <summary>How much of the damage was more than it took to destroy the card.</summary>
+        internal int Excess { get; set; }
+
         /// <summary>The card as it was at that moment, because it may have left the battlefield.</summary>
         public CardSnapshot Snapshot { get; internal set; }
 

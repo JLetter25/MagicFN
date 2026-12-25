@@ -14,6 +14,10 @@ namespace Commander.Tests
     /// </summary>
     internal static class GameChecks
     {
+        /// <summary>Whether it is under or over another card because of mutate, and so has no place of its own.</summary>
+        private static bool IsPart(GameState state, CardInstance card) => card.Zone == ZoneType.Merged &&
+            state.Cards.Any(h => h.MergedCards.Contains(card) && (h.Zone == ZoneType.Battlefield || h.Zone == ZoneType.PhasedOut));
+
         /// <summary>What has to be true whenever a player decides something. Null when everything is in order.</summary>
         /// <param name="state">The game.</param>
         /// <param name="isDraw">True when the loop guard has ended the game. Then several players may be left.</param>
@@ -39,7 +43,7 @@ namespace Commander.Tests
                 }
             }
             // A token does not count, because it is nowhere yet while its player chooses something "as it enters".
-            var lost = state.Cards.FirstOrDefault(c => !c.HasLeftGame && !c.IsToken && c.Zone != ZoneType.PhasedOut && !seen.Contains(c.InstanceId));
+            var lost = state.Cards.FirstOrDefault(c => !c.HasLeftGame && !c.IsToken && c.Zone != ZoneType.PhasedOut && !IsPart(state, c) && !seen.Contains(c.InstanceId));
             if (lost != null) return $"{lost} is in no zone at all.";
             if (state.Stack.Any(i => state.GetPlayer(i.ControllerId).HasLost)) return "Something of a player who left is on the stack.";
 

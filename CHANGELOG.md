@@ -27,6 +27,11 @@ Changes are first listed under Unreleased. To make a version:
 - **From the graveyard:** escape, retrace, jump-start, unearth, embalm, and abilities that work there.
 - **Extra mana** from lands, such as with Mirari's Wake and Wild Growth, also counts when lands are tapped automatically.
 - **Table:** a card that is exiled face down stays hidden, and a seat shows how many of its permanents are phased out.
+- **Match settings:** mulligan rules, commander damage and poison on or off with their amounts, a turn timer with time-outs,
+  and banned cards. The official rules stay the default. A deck with a banned card cannot start unless you allow it.
+- **Your own settings:** 3, 6 or 10 seconds or no limit to respond, volumes, sounds, frame rate, and in the finished app
+  resolution and full screen. They are remembered. Escape or the Settings button opens them, and the game waits meanwhile.
+- **First sounds and music.** They are simple ones that the game works out itself, until there are better ones.
 - **Tests** with the official text of 354 cards.
 - **One look for all screens:** new colors, rounder buttons and the Barlow font.
 

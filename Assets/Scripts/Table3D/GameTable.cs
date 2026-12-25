@@ -32,9 +32,6 @@ namespace Commander.Table3D
         [SerializeField, Tooltip("Leave empty for the main camera. The table moves it so that everything is in view.")]
         private Camera tableCamera;
 
-        [SerializeField, Range(1, 15), Tooltip("How many seconds your cards glow for a response before the game goes on.")]
-        private float responseSeconds = 3;
-
         [SerializeField, Range(0.1f, 5), Tooltip("How many seconds a bot waits before each thing it does.")]
         private float botSeconds = 0.8f;
 
@@ -66,6 +63,7 @@ namespace Commander.Table3D
             _images = new CardImages(_services.Scryfall, () => _needsRefresh = true);
             _cardObjects = new CardObjects(cardPrefab, transform);
             CreateSurface();
+            LoadSettings();
             BuildInterface(GetComponent<UIDocument>().OpenScreen(StyleSheetResource));
             OpenMenu();
         }
@@ -73,6 +71,7 @@ namespace Commander.Table3D
         private void OnDisable()
         {
             _isAtTable = false;
+            UnloadSettings();
             _menu?.Dispose();
             _menu = null;
             _game = null;
@@ -90,10 +89,13 @@ namespace Commander.Table3D
 
         private void Update()
         {
-            if (_game == null || !_isAtTable) return;
+            ToggleSettingsWithEscape();
+            if (_game == null || !_isAtTable || _settings.IsOpen) return;
             if (_game.Tick(Mathf.Min(Time.deltaTime, LongestFrame))) _needsRefresh = true;
             if (_needsRefresh) Refresh();
             ShowTime();
+            ShowTurnTime();
+            PlaySounds();
         }
 
         private void CreateSurface()
@@ -129,7 +131,7 @@ namespace Commander.Table3D
         private void StartGame(IReadOnlyList<PlayerSeat> seats, string note)
         {
             var seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, 1000000);
-            _game = new TableGame(seed, seats, new TablePace { Response = responseSeconds, BotAction = botSeconds });
+            _game = new TableGame(seed, seats, CreatePace(), new GameOptions { Rules = _setup.Match.CreateRules() });
             _logTitle.text = $"Log (newest first), you are Player 1, seed {seed}";
             _selected = null;
             _lastPreviewed = null;

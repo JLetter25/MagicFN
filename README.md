@@ -17,6 +17,8 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | Rules | Turns, priority, the stack, mana, combat, state-based actions, commander tax and commander damage. [RULES.md](RULES.md) says which official rules are tested and which are missing. |
 | Main menu | Saved decks, a look through each deck, and who plays which deck. |
 | Card table | A full game against bots, with card images, automatic mana, and a few seconds to respond to what a bot does. |
+| Settings | The rules of a match, such as mulligans, a turn timer, commander damage and poison, and your own volume, picture and time to respond. |
+| Sound | Simple sounds and music that the game works out itself. |
 | Bots | They play lands, cast spells, attack and block. They never respond and never use activated abilities. |
 | Cards | **Partly.** See below. |
 | Online play | Not built. |

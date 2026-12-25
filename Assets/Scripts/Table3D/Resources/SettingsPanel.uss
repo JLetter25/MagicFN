@@ -1,0 +1,116 @@
+/* The settings window. Colors, buttons and fields come from Look.uss. */
+
+.settings {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(5, 8, 15, 0.7);
+}
+
+.settings-window {
+    width: 820px;
+    height: 90%;
+    max-height: 760px;
+    padding: 24px;
+}
+
+.settings-top {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.settings-top > .choice {
+    margin-right: 8px;
+}
+
+.settings-space {
+    flex-grow: 1;
+}
+
+.settings-rows {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-top: 10px;
+}
+
+.settings-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin: 0 16px 16px 0;
+}
+
+.settings-name {
+    flex-shrink: 0;
+    width: 180px;
+    margin: 0;
+    padding: 8px 12px 0 0;
+}
+
+.settings-value {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.settings-controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 38px;
+}
+
+.settings-choice {
+    margin: 0 8px 4px 0;
+}
+
+.settings-sound {
+    width: 200px;
+    margin: 6px 0;
+}
+
+.settings-slider {
+    flex-grow: 1;
+    margin: 0;
+}
+
+.settings-number {
+    width: 48px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-right;
+}
+
+.text-field.settings-names > .unity-base-text-field__input {
+    height: 84px;
+    padding: 8px 12px;
+    -unity-text-align: upper-left;
+}
+
+.settings-reset {
+    align-self: flex-start;
+    margin-left: 180px;
+}
+
+/* The time that is left in your turn, in the bar at the top of the table. */
+.turn-time {
+    flex-shrink: 0;
+    min-width: 50px;
+    margin: 0 10px 0 0;
+    padding: 0;
+    font-size: 18px;
+    color: var(--text);
+    -unity-text-align: middle-right;
+}
+
+.turn-time--short {
+    color: var(--danger);
+}

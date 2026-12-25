@@ -214,3 +214,8 @@
     color: var(--muted);
     white-space: normal;
 }
+
+/* Next to the title, at the right end of the top bar. */
+.menu-settings {
+    margin: 0 12px 0 auto;
+}

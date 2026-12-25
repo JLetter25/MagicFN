@@ -418,6 +418,7 @@ namespace Commander.Table3D
             var left = _columns.Add(new VisualElement(), "table-main");
             _turnBar = left.Add(new VisualElement { name = "turn-bar" }, "turn-bar");
             _turn = _turnBar.Add(new Label { name = "turn" }, "turn-name");
+            AddTurnTime(_turnBar);
             foreach (var part in TurnParts) _turnParts.Add(_turnBar.Add(new Label(part.Name), "turn-part"));
             _tableArea = left.Add(new VisualElement { name = "table-area" }, "table-area");
             _tableArea.RegisterCallback<GeometryChangedEvent>(_ => FrameTable());
@@ -425,6 +426,7 @@ namespace Commander.Table3D
             var side = _columns.Add(new VisualElement(), "table-side");
             var top = side.Add(new VisualElement(), "side-row");
             top.Add(new Button(OpenMenu) { text = "Back to Menu", name = "back-to-menu" }, "action-button");
+            top.Add(new Button(OpenSettings) { text = "Settings", name = "table-settings" }, "action-button");
             _giveUp = top.Add(new Button(GiveUp) { name = "give-up" }, "action-button");
             _giveUp.AddToClassList("action-button--quiet");
 
@@ -446,8 +448,9 @@ namespace Commander.Table3D
             _mainButton = side.Add(new Button(() => Do(() => _game.MainButton?.Press() ?? default)) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
-            _menu = new MainMenu(_services, _setup, StartGame, ShowTable);
+            _menu = new MainMenu(_services, _setup, StartGame, ShowTable, OpenSettings);
             root.Add(_menu);
+            AddSettingsPanel(root);
         }
     }
 }

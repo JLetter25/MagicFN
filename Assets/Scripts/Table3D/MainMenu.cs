@@ -49,7 +49,8 @@ namespace Commander.Table3D
         /// <param name="setup">What has been chosen so far. It stays when the table is shown.</param>
         /// <param name="onStart">Gets everyone's name and deck, and something to know about the game or nothing.</param>
         /// <param name="onContinue">Goes back to the game that is waiting.</param>
-        public MainMenu(DeckServices services, GameSetup setup, Action<IReadOnlyList<PlayerSeat>, string> onStart, Action onContinue)
+        /// <param name="onSettings">Opens the settings.</param>
+        public MainMenu(DeckServices services, GameSetup setup, Action<IReadOnlyList<PlayerSeat>, string> onStart, Action onContinue, Action onSettings)
         {
             _services = services;
             _setup = setup;
@@ -59,6 +60,7 @@ namespace Commander.Table3D
 
             var top = this.Add(new VisualElement(), "menu-top");
             top.Add(new Label("Commander"), "menu-title");
+            top.Add(new Button(onSettings) { text = "Settings", name = "open-settings" }, "plain-button").AddToClassList("menu-settings");
             _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
 
             var middle = this.Add(new VisualElement(), "menu-middle");
@@ -309,7 +311,8 @@ namespace Commander.Table3D
                 : "The bots' decks could not be downloaded, so the bots play simpler ones without pictures.");
         }
 
-        private void ShowSetup()
+        /// <summary>Shows what has been chosen. Also needed after the settings of the match have changed.</summary>
+        public void ShowSetup()
         {
             var choosing = _setup.ChoosingPlayer;
             _chooseButton.text = choosing == TableGame.You ? "Play This Deck" : $"Give This Deck to {GameSetup.GetPlayerName(choosing)}";
@@ -336,7 +339,8 @@ namespace Commander.Table3D
                 seat.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");
             }
             _startButton.SetEnabled(_setup.CanStart && !_isStarting);
-            _hint.text = _setup.Hint;
+            var rules = _setup.Match.Describe();
+            _hint.text = _setup.Hint + (rules.Count == 0 ? "" : $" Match: {string.Join(", ", rules)}.");
         }
     }
 }

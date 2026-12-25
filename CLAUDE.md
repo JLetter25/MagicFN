@@ -42,6 +42,11 @@ Until then there are bots to test against. They only have to play simply, not we
 - **Cards you can play glow**, and one click plays them. Lands are tapped for mana automatically.
 - **The board is seen straight from above.** Your own cards are large enough to read, opponents are small at the top, and
   the card you point at is shown large at the side.
+- **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
+  the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
+- **A time-out gives 30 more seconds** when your turn time runs out, by itself. After the last one the turn ends, and
+  `BasicBot` answers open questions. This meaning was chosen by Claude, so it may change.
+- **No controls that do nothing.** Chat settings wait for online play, and Two-Headed Giant for its rules.
 - **Scryfall limits:** at least 500 ms between API requests, 75 cards per batch, a 30-second pause after HTTP 429, and
   its required headers. Data is cached on disk. Do not crop or cover the artist and copyright lines on card images.
 - **Damage to several blockers** is divided freely, as in the current rules. There is no blocker order.
@@ -114,8 +119,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - `Assets/Scenes/GameTable.unity` is the game: press Play for the main menu, open a deck, press Play This Deck, choose 1, 2
   or 3 bots, then Start Game. The first start downloads the bots' cards. Back to Menu keeps the game, and Continue Game goes
   back to it. This scene is not in the build settings.
-- Response Seconds, Bot Seconds and Fixed Seed on the Game Table object change the time to respond, the speed of the bots
-  and the shuffle. They count from the next Start Game.
+- The Settings button or Escape opens the settings: the rules of the next match, and your time to respond, sound and display.
+- Bot Seconds and Fixed Seed on the Game Table object change the speed of the bots and the shuffle. They count from the next
+  Start Game.
 - `Assets/Scenes/SampleScene.unity` is for testing: press Play for the deck import screen, then Play Game for the rules
   screen, where all cards are face up. It works without loading a deck, because empty seats get mock decks.
 - Decks come from public Archidekt links.
@@ -137,7 +143,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`ManaPlanner`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView` and `CardPreview`. Screens build their interface in code. |
-| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `TableGame` is the flow of the game: what waits for you, what goes by itself and when bots act. `GameSetup` is who plays which deck. No Unity code. |
+| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `TableGame` is the flow of the game: what waits for you, what goes by itself and when bots act. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
 | `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. |
 | `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
 

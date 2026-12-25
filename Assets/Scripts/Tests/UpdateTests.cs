@@ -102,6 +102,22 @@ namespace Commander.Tests
             Assert.That(Directory.Exists(Path.Combine(_folder, "Update")), Is.False);
         }
 
+        [Test]
+        public void ABetaThatIsReadyIsDroppedWithoutAConnection()
+        {
+            MakeWindowsApp();
+            var zip = MakeZip(("MagicFN/MagicFN.exe", "new"));
+            var github = new TestPage(Describe("v0.7.0", zip), new MemoryStream(zip), "[" + Describe("v0.8.0", zip, isBeta: true) + "]");
+            var updater = new Updater(new ReleasePage(new HttpClient(github)), AppPlace.Find(Path.Combine(_folder, "MagicFN_Data"), isMac: false), Current, _log.Add);
+            Task.Run(() => updater.LookAsync(true, CancellationToken.None)).GetAwaiter().GetResult();
+            Assert.That(updater.State, Is.EqualTo(UpdateState.Ready), string.Join("\n", _log));
+            github.IsDown = true;
+            Task.Run(() => updater.LookAsync(true, CancellationToken.None)).GetAwaiter().GetResult();
+            Assert.That(updater.State, Is.EqualTo(UpdateState.Ready), "Nothing else was chosen.");
+            Task.Run(() => updater.LookAsync(false, CancellationToken.None)).GetAwaiter().GetResult();
+            Assert.That(updater.State, Is.EqualTo(UpdateState.None));
+        }
+
         // ---------------------------------------------------------------- Getting ready
 
         [Test]
@@ -291,8 +307,11 @@ namespace Commander.Tests
                 _list = list;
             }
 
+            public bool IsDown { get; set; }
+
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
             {
+                if (IsDown) throw new HttpRequestException("No connection.");
                 var isFile = request.RequestUri.Host == "github.com";
                 if (request.RequestUri.Query != "") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(_list) });
                 if (!isFile && _release == null) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));

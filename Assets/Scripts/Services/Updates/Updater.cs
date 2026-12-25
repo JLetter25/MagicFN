@@ -20,6 +20,7 @@ namespace Commander.Services
         private volatile Version _version;
         private volatile float _progress;
         private volatile bool _isBeta;
+        private bool? _wantedBetas;
 
         /// <param name="log">Gets what went wrong. Players are not bothered with it, because they can go on playing.</param>
         public Updater(ReleasePage page, AppPlace place, Version current, Action<string> log)
@@ -51,6 +52,9 @@ namespace Commander.Services
         public async Task LookAsync(bool? wantsBetas, CancellationToken token)
         {
             if (Interlocked.Exchange(ref _isLooking, 1) == 1) return;
+            // What is ready belongs to the choice before, and must not be installed even when the page does not answer now.
+            if (wantsBetas != _wantedBetas) Show(UpdateState.None, null);
+            _wantedBetas = wantsBetas;
             try
             {
                 var news = await _page.FindAsync(_current, _place.SystemName, wantsBetas, token).ConfigureAwait(false);

@@ -182,6 +182,10 @@ namespace Commander.Core.Engine
             {
                 Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId });
             }
+            else
+            {
+                Trigger(new TriggerEvent(TriggerType.CounterRemoved) { Card = card, PlayerId = card.ControllerId, Amount = before - after, CounterType = type });
+            }
             if (type == CounterType.Lore)
             {
                 for (var chapter = before + 1; chapter <= after; chapter++)
@@ -384,7 +388,8 @@ namespace Commander.Core.Engine
         /// <returns>False when no damage is dealt.</returns>
         private bool TryDealDamage(CardInstance source, IReadOnlyList<string> keywords, GameTarget target, int amount, bool isCombatDamage)
         {
-            bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
+            bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword)) ||
+                State.FindRules(RuleType.DamageHasKeyword).Any(r => r.Ability.Rule.Keyword == keyword && (!r.Ability.Rule.OnlyToPlayers || (target.PlayerId is int id && RuleChange.IsAbout(r.Ability.Rule.Harmed, r.ControllerId, id))));
             if (amount <= 0) return false;
             if (target.PlayerId is int playerId)
             {

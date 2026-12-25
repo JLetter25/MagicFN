@@ -78,6 +78,12 @@ namespace Commander.Core.Cards
         /// <summary>"Combat damage can't be prevented."</summary>
         DamageCannotBePrevented,
 
+        /// <summary>"All damage is dealt as though its source had wither."</summary>
+        DamageHasKeyword,
+
+        /// <summary>"You don't lose the game for having 0 or less life."</summary>
+        SurvivesWithoutLife,
+
         /// <summary>"If an opponent would draw a card ..., instead you draw a card."</summary>
         StealsDraws,
 

@@ -159,6 +159,9 @@ namespace Commander.Core.Cards
         TokenCreated,
         IsDealtDamage,
 
+        /// <summary>Counters are removed from a permanent.</summary>
+        CounterRemoved,
+
         /// <summary>Damage that would have been dealt to a player.</summary>
         DamagePrevented,
         /// <summary>A Class reached the level in <see cref="TriggerCondition.Chapter"/>.</summary>

@@ -22,7 +22,7 @@ namespace Commander.Core.Cards
 
         private static readonly StaticRule[] DamageStaticRules =
         {
-            new StaticRule($@"Prevent all {DamageKind} that would be dealt(?:(?: to (?<to>.+?))?(?: by (?<by>.+?))?|(?<both> to and dealt by) (?<cards>.+?))(?<turn> during your turn)?", (p, m) =>
+            new StaticRule($@"Prevent all {DamageKind} that would be dealt(?:(?<both> to and dealt by) (?<cards>.+?)|(?: to (?<to>.+?))?(?: by (?<by>.+?))?)(?<turn> during your turn)?", (p, m) =>
             {
                 var who = m.Groups[m.Groups["both"].Success ? "cards" : "to"];
                 var to = p.PreventAll(m);
@@ -32,7 +32,7 @@ namespace Commander.Core.Cards
                 var by = p.PreventAll(m);
                 return p.SetDealer(by, who.Value) ? DuringYourTurn(m, Rules(m, to), Rules(m, by)) : null;
             }),
-            new StaticRule($"Prevent all {DamageKind} (?<by>.+?) would deal(?: to (?<to>.+?))?", (p, m) =>
+            new StaticRule($"Prevent all {DamageKind} (?:that )?(?<by>.+?) would deal(?: to (?<to>.+?))?", (p, m) =>
             {
                 var rule = p.PreventAll(m);
                 return p.SetDealer(rule, m.Groups["by"].Value) && (!m.Groups["to"].Success || p.SetHarmed(rule, m.Groups["to"].Value)) ? Only(m, rule) : null;
@@ -60,12 +60,23 @@ namespace Commander.Core.Cards
             {
                 var rule = new RuleChange(RuleType.DamageCannotBePrevented) { OnlyCombat = m.Groups["combat"].Success };
                 return !m.Groups["by"].Success || p.SetDealer(rule, m.Groups["by"].Value) ? Only(m, rule) : null;
-            })
+            }),
+            new StaticRule($"If (?<by>an? .+?) would deal {DamageKind}(?: to (?<to>.+?))?, (?:it|that source) deals (?<times>double|triple) that damage(?: to that (?:player or permanent|permanent or player|player|permanent))? instead", (p, m) =>
+            {
+                var rule = p.PreventAll(m);
+                (rule.Prevents, rule.Times) = (false, m.Groups["times"].Value.Equals("double", StringComparison.OrdinalIgnoreCase) ? 2 : 3);
+                return p.SetDealer(rule, m.Groups["by"].Value) && (!m.Groups["to"].Success || p.SetHarmed(rule, m.Groups["to"].Value)) ? Only(m, rule) : null;
+            }),
+            new StaticRule("All damage is dealt(?<you> to you)? as though its source had (?<keyword>wither|infect)", (p, m) => Only(m, new RuleChange(RuleType.DamageHasKeyword)
+            {
+                Keyword = Capitalize(m.Groups["keyword"].Value.ToLowerInvariant()), OnlyToPlayers = m.Groups["you"].Success, Harmed = m.Groups["you"].Success ? Side.You : Side.Any
+            })),
+            new StaticRule("You don't lose the game for having 0 or less life", (p, m) => Only(m, new RuleChange(RuleType.SurvivesWithoutLife) { Player = Side.You }))
         };
 
         private static readonly Rule[] DamageCardRules =
         {
-            new Rule($"until your next turn, prevent all {DamageKind} (?:that would be dealt (?:(?<both>to and dealt by)|(?<to>to)|by) (?<cards>target .+?)|(?<cards>target .+?) would deal)", (p, m) => p.On(m, c => new PreventDamage(c)
+            new Rule($"prevent all {DamageKind} (?:that would be dealt (?:(?<both>to and dealt by)|(?<to>to)|by) (?<cards>target .+?)|(?<cards>target .+?) would deal) until your next turn", (p, m) => p.On(m, c => new PreventDamage(c)
             {
                 OnlyCombat = m.Groups["kind"].Value.StartsWith("combat", StringComparison.OrdinalIgnoreCase), DealtBy = !m.Groups["to"].Success, DealtTo = m.Groups["to"].Success || m.Groups["both"].Success, Duration = Duration.UntilYourNextTurn
             })),
@@ -101,6 +112,7 @@ namespace Commander.Core.Cards
             switch (text.ToLowerInvariant())
             {
                 case "you": (rule.Harmed, rule.OnlyToPlayers) = (Side.You, true); return true;
+                case "a permanent or player": case "a player or permanent": return true;
                 case "a player": case "players": rule.OnlyToPlayers = true; return true;
                 case "an opponent": (rule.Harmed, rule.OnlyToPlayers) = (Side.Opponent, true); return true;
                 case "an opponent or a permanent an opponent controls": rule.Harmed = Side.Opponent; return true;

@@ -258,11 +258,11 @@ namespace Commander.Core.Cards
                 // "That creature's power" often means the target, so the main part is read first.
                 Amount x = null;
                 _scope.X = new Amount("X, " + where.Groups["what"].Value, c => x.Evaluate(c));
-                var before = _scope.It;
+                var (before, beforeThat) = (_scope.It, _scope.That);
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
-                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) _scope.It = before;
+                if (before != null && where.Groups["rest"].Value.StartsWith("create ", StringComparison.OrdinalIgnoreCase)) (_scope.It, _scope.That) = (before, beforeThat);
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 x = ParseExpression(where.Groups["what"].Value);
                 return x == null ? null : effect;

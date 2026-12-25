@@ -8,7 +8,9 @@
     flex-grow: 1;
 }
 
+/* Text on cards must not reach over the bar when the view is close. */
 .table-columns {
+    overflow: hidden;
     flex-direction: row;
     flex-grow: 1;
     flex-shrink: 1;
@@ -157,6 +159,11 @@
     flex-shrink: 0;
     white-space: normal;
     text-shadow: 1px 1px 1px rgb(0, 0, 0);
+}
+
+.table-card--small > .table-card-text > .table-card-name {
+    overflow: hidden;
+    white-space: nowrap;
 }
 
 .table-card--commander .table-card-name {

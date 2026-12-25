@@ -27,7 +27,7 @@ namespace Commander.Table3D
         /// <summary>Opponents' cards are too small for these. Pointing at the card still shows them.</summary>
         private static readonly string[] MinorNotes = { "summoning sick", "token" };
 
-        /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place.</summary>
+        /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place, and only an arrow means you.</summary>
         private const string AttackNote = "attacks ";
 
         /// <summary>How long a change of a life total is shown, in seconds.</summary>
@@ -277,7 +277,7 @@ namespace Commander.Table3D
             var isSmall = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
             var notes = pick ?? string.Join(", ", isSmall ? card.Notes.Except(MinorNotes) : card.Notes);
             var isAttacking = notes.StartsWith(AttackNote, StringComparison.Ordinal);
-            ShowTag(label.Notes, isSmall && isAttacking ? "\u00BB " + notes.Substring(AttackNote.Length) : notes);
+            ShowTag(label.Notes, isSmall && isAttacking ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");

@@ -102,6 +102,13 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] SmallPassages =
         {
+            // X is chosen together with the target, so it is what the target is worth.
+            new Rule(@"You may pay \{X\}\. If you do, (?<then>[^.]*\btarget [^.]*?) with mana value X(?<rest>[^.]*)\.", (p, m) =>
+            {
+                var index = p._scope.Targets.Count;
+                var then = p.ParseSentence(m.Groups["then"].Value + m.Groups["rest"].Value);
+                return then == null || p._scope.Targets.Count != index + 1 ? null : new Script(c => SeldomPlays.PayWhatItIsWorth(c, CardSet.Target(index), then));
+            }),
             new Rule(@"You may pay (?<cost>\{X\}(?:\{[WUBRGC\d]\})*)\. (?<how>If|When) you do, (?<then>.+)", (p, m) =>
             {
                 var before = (p._scope.X, p._scope.UsesX);

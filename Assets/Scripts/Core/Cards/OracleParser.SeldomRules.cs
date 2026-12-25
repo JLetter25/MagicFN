@@ -138,7 +138,7 @@ namespace Commander.Core.Cards
             var effect = ParseEffect(Wording.Capitalize(does));
             if (effect == null || _scope.Targets.Count > 0) return false;
             var when = upkeep.Success ? new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You }
-                : new TriggerCondition(TriggerType.CastSpell) { Player = Side.Opponent, Fits = (e, c) => c.State.SpellsCast.Count(s => s.PlayerId == e.PlayerId) == 1 };
+                : new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, new CardFilter("spells")) { Player = Side.Opponent, Fits = (e, c) => c.State.SpellsCast.Count(s => s.PlayerId == e.PlayerId) == 1 };
             _behavior.OpeningReveal = new SetUpTrigger(Wording.Capitalize(does), when, effect) { IsRepeated = spells.Success };
             return true;
         }

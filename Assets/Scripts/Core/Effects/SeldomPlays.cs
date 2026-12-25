@@ -539,5 +539,16 @@ namespace Commander.Core.Effects
             foreach (var request in PickAny(c, c.ControllerId, "which ones phase out", "Phase out {0}", _ => cards.Recall(c).Where(o => o.Zone == ZoneType.Battlefield), chosen)) yield return request;
             c.Game.PhaseOut(chosen.Select(o => o.InstanceId).ToList());
         }
+
+        /// <summary>"You may pay {X}. If you do, return target Zombie creature card with mana value X": pays as much as the target is worth.</summary>
+        public static IEnumerable<ChoiceRequest> PayWhatItIsWorth(EffectContext c, CardSet target, Effect then)
+        {
+            var card = target.Find(c).FirstOrDefault();
+            if (card == null) yield break;
+            var payment = new Outcome();
+            foreach (var request in c.Game.Pay(c.ControllerId, Cost.OfMana($"{{{card.ManaValue}}}"), $"Pay {{{card.ManaValue}}} for {card.Name}?", c.Source, payment)) yield return request;
+            if (!payment.IsSuccess) yield break;
+            foreach (var request in then.Run(c)) yield return request;
+        }
     }
 }

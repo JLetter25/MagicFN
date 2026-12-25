@@ -329,6 +329,9 @@ namespace Commander.Tests
                 "+1: Each opponent discards a card and loses 2 life.\n−3: Gain control of target creature until end of turn. Untap it. It gains haste " +
                 "until end of turn. Sacrifice it at the beginning of the next end step if it has mana value 3 or less.\n−8: Each opponent loses life equal " +
                 "to the number of cards in their graveyard.", loyalty: 4),
+            Card("Animal Friend", "{1}{G}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature has \"Whenever this creature attacks, create a 1/1 green Squirrel creature token. Put a +1/+1 " +
+                "counter on that token for each Aura and Equipment attached to this creature other than Animal Friend.\""),
             Card("Animate Dead", "{1}{B}", "Enchantment — Aura",
                 "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and " +
                 "gains \"enchant creature put onto the battlefield with this Aura.\" Return enchanted creature card to the battlefield under your control and " +

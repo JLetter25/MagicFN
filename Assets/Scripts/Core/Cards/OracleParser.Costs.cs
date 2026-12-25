@@ -155,6 +155,13 @@ namespace Commander.Core.Cards
         /// <summary>"Sacrifice an artifact or discard a card": two costs of which the player pays one. Null if it is not such a list.</summary>
         private List<Cost> ParseEitherCost(string text)
         {
+            // "Exile three cards from your graveyard, sacrifice a Food, or pay {B}": with a comma before "or", the commas stand for "or" too.
+            var list = Regex.Match(text, @"^(?<first>[^,]+(?:, [^,]+)+), or (?<last>(?:pay|sacrifice|discard|exile|tap|return) [^,]+)$", Options);
+            if (list.Success)
+            {
+                var ways = list.Groups["first"].Value.Split(new[] { ", " }, StringSplitOptions.None).Append(list.Groups["last"].Value).Select(ParseCost).ToList();
+                return ways.All(w => w != null && !w.HasX) ? ways : null;
+            }
             foreach (Match split in Regex.Matches(text, @",? or (?=(?:pay|sacrifice|discard|exile|tap|return) )", Options))
             {
                 var first = ParseCost(text.Substring(0, split.Index));

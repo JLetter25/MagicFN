@@ -24,6 +24,7 @@ Everything here is about the official rules, which every game has unless the pla
 
 These situations can come up with cards that count as Full, and the engine then does not do exactly what the rules say:
 
+- Face-down cards are only shown to everybody when they leave the battlefield, and not when their owner loses or the game ends.
 - Dredge replaces normal draws, but not a draw that is part of an effect written for one single card.
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
 - Creatures and artifacts tapped for waterbending can also pay the generic mana in the cost of the spell itself.
@@ -68,7 +69,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 114 | Emblems | Tested | `RealEffectTests.AnEmblemKeepsWorking` |
 | 115 | Targets | Tested | `TriggerTests.OnlyWhatTheTextAllowsCanBeTargeted`, `RulesSpellTests.TwoTargetsHaveToBeDifferent` |
 | 115.7 | Changing targets | Tested | `SpellCopyTests.DeflectingSwatChangesTheTarget`, `RealEffectTests.SpellskiteTakesTheSpell` |
-| 116 | Special actions | Partly: playing a land, suspending, foretelling, plotting and unlocking the door of a Room work. Turning cards face up does not exist | `RulesSpellTests.PlayingALandDoesNotUseTheStack`, `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked` |
+| 116 | Special actions | Tested | `RulesSpellTests.PlayingALandDoesNotUseTheStack`, `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `FaceDownTests.TurningItFaceUpUsesNoStackAndTriggers` |
 | 117 | Priority | Tested | `TurnAndPriorityTests.PriorityGoesAroundFromTheActivePlayerAndThenTheStepEnds`, `TurnAndPriorityTests.ActingMeansThatEveryoneHasToPassAgain`, `TurnAndPriorityTests.OnlyTheHolderOfPriorityCanAct`, `RulesSpellTests.TheActivePlayerGetsPriorityAfterEachResolution` |
 | 118 | Costs | Tested | `RulesSpellTests.CostsArePaidBeforeAnyoneCanRespond`, `RulesInteractionTests.OnePermanentCannotPayTwoCosts`, `CostTests.ReductionsOnlyLowerTheGenericPart` |
 | 119.4 | Paying life | Tested | `RulesSpellTests.LifeCanBePaidDownToZeroAndThenYouLose`, `RulesSpellTests.YouCannotPayMoreLifeThanYouHave` |
@@ -206,7 +207,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
 | 701.37 | Monstrosity | Tested | `MechanicFamilyTests.ACreatureBecomesMonstrousOnlyOnce`, `MechanicFamilyTests.MonstrosityXCreatesXTokensOfThatSize` |
-| 701 | All other keyword actions, such as manifesting and venturing | Partly: investigate, mill, amass, adapt, connive, support and waterbending work, without tests in this list | |
+| 701.40, 701.58, 701.62 | Manifest, cloak and manifest dread | Tested, cloak only through the same code | `FaceDownTests.AManifestedCreatureCanBeTurnedUpForItsManaCostAndALandCannot`, `FaceDownTests.ManifestDreadPutsOneCardDownAndTheOtherIntoTheGraveyard` |
+| 701 | All other keyword actions, such as venturing | Partly: investigate, mill, amass, adapt, connive, support and waterbending work, without tests in this list | |
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
 | 702.9, 702.13, 702.14, 702.17, 702.28, 702.31, 702.36, 702.118 | Flying, intimidate, landwalk, reach, shadow, horsemanship, fear, skulk | Tested | `RulesCombatTests.EvasionDecidesWhoCanBlock` |
@@ -248,6 +250,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.189 | Firebending | Tested | `RulesMechanicTests.FirebendingManaLastsUntilEndOfCombat` |
 | 702.33 | Multikicker, and kicker with X | Tested | `MechanicFamilyTests.MultikickerCanBePaidSeveralTimes`, `MechanicFamilyTests.KickerWithXCostsAsMuchAsYouChoose` |
 | 702.35 | Madness | Tested | `MechanicFamilyTests.AMadCardCanBeCastWhenItIsDiscarded`, `MechanicFamilyTests.AMadCardThatIsNotCastGoesToTheGraveyard` |
+| 702.37, 702.168 | Morph, megamorph and disguise | Tested | `FaceDownTests.MegamorphAddsACounter`, `FaceDownTests.ADisguisedCreatureHasWardUntilItIsTurned` |
 | 702.42, 702.56 | Entwine and replicate | Tested | `MechanicFamilyTests.EntwineChoosesBothModes`, `MechanicFamilyTests.ReplicateCopiesTheSpellWithNewTargets` |
 | 702.44 | Sunburst | Tested | `MechanicFamilyTests.SunburstCountsTheColorsOfTheManaSpent` |
 | 702.52 | Dredge | Tested, see "Known differences" | `MechanicFamilyTests.DredgeReplacesADraw`, `MechanicFamilyTests.DredgeNeedsEnoughCardsInTheLibrary` |
@@ -259,7 +262,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.155, 702.156 | Read ahead and ravenous | Tested | `MechanicFamilyTests.ReadAheadStartsWithTheChosenChapterAndSkipsTheOthers`, `MechanicFamilyTests.RavenousDrawsACardFromFiveOn` |
 | 702.171 | Saddle | Tested | `MechanicFamilyTests.AMountHasToBeSaddledForItsBonus` |
 | 702.180, 702.187 | Harmonize and mayhem | Tested | `MechanicFamilyTests.HarmonizeIsCheaperByThePowerOfATappedCreature`, `MechanicFamilyTests.MayhemNeedsACardThatWasDiscardedThisTurn` |
-| 702 | All other keywords, such as morph, bestow, prototype, backup and cipher | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
+| 702 | All other keywords, such as bestow, prototype, backup and cipher | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
@@ -273,7 +276,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 705, 706 | Flipping coins and rolling dice | Tested | `MechanicFamilyTests.EachWonFlipCounts`, `MechanicFamilyTests.EachDieGivesATokenOrACounter` |
 | 707 | Copies of permanents, when they enter or are tokens | Tested | `CopyTests.CloneBecomesTheCreatureWithItsAbilities`, `CopyTests.ACopyOfACopyKeepsTheExceptions`, `CopyTests.ATokenCanBeACopy` |
 | 707.4, 707.10 | Becoming a copy later, and copies of spells and abilities | Tested | `RealEffectTests.ThespiansStageStaysACopyAndMirageMirrorDoesNot`, `SpellCopyTests.ReverberateCopiesWithANewTarget`, `SpellCopyTests.StrionicResonatorCopiesATrigger` |
-| 708 | Face-down spells and permanents | Missing | |
+| 708 | Face-down spells and permanents | Tested, see "Known differences" | `FaceDownTests.AMorphIsCastFaceDownAsATwoTwoWithoutAnything`, `FaceDownTests.TurningItFaceUpUsesNoStackAndTriggers`, `FaceDownTests.ItCanBeTurnedUpEvenWhenItHasLostAllAbilities`, `FaceDownTests.AFaceDownCreatureThatDiesIsShownAndItsOwnAbilityDoesNothing`, `FaceDownTests.OnlyItsControllerSeesWhichCardItIs`, `FaceDownTests.HoodedHydraGetsItsCountersWhenTurnedUp`, `FaceDownTests.ALandWithMorphIsACreatureOnlyWhileItIsFaceDown` |
 | 709 | Split cards and fuse | Tested | `PermanentTests.SplitCardsWithFuseCanDoBoth` |
 | 709.5 | Rooms | Tested | `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `MechanicFamilyTests.ALockedDoorDoesNothing` |
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |

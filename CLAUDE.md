@@ -146,6 +146,7 @@ cards that need something of their own.
 | Suspend, foretell, plot, miracle, impending, ninjutsu, encore, gift, spree, tiered, escalate | Done. Gift only on instants and sorceries. |
 | Station, explore, divided damage, Roles, reconfigure, earthbend, airbend, firebending | Done |
 | Rooms, preparation cards, day and night, Mounts, monstrosity, madness, dredge, multikicker, squad, casualty, emerge, Curses, coins, dice, radiation | Done, in `MechanicFamilyTests` |
+| Morph, disguise, manifest, cloak | Done, in `FaceDownTests`. A face-down card is a `SpecialFace`, so everything that works with faces works with it. |
 | Choosing a color as a card enters | Done. Choosing a card name is missing. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -154,15 +155,14 @@ cards that need something of their own.
 
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 984 | 1,024 | 18 | 8 |
-| First 2,000 | 1,678 | 1,873 | 94 | 33 |
-| First 3,500 | 2,531 | 2,966 | 383 | 151 |
-| First 10,500 | not measured | 7,319 | 2,125 | 1,056 |
+| First 1,050 | 984 | 1,025 | 18 | 7 |
+| First 2,000 | 1,678 | 1,875 | 93 | 32 |
+| First 3,500 | 2,531 | 2,968 | 382 | 150 |
+| First 10,500 | not measured | 7,360 | 2,109 | 1,031 |
 
 What each of the last 574 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That found five errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
-cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are morph,
-disguise, manifest, bestow, mutate, dungeons and the initiative, voting, and choosing a card name as a card enters.
+cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are bestow, mutate, dungeons and the initiative, voting, and choosing a card name as a card enters.
 
 ### How the card table (PR 3) fits step 4
 
@@ -262,6 +262,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 ## Known gaps
 
 - **Cards:** see step 3B above. "As this enters, choose a card name / card type / land type" is still missing.
+- **Face-down cards:** a changed app of a guest could compare the number of a face-down card with one it was shown before. The game itself shows nothing.
 - **Rooftop Storm and Dracogenesis** make spells free only from the hand and the command zone.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.

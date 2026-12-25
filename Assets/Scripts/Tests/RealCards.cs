@@ -2530,6 +2530,9 @@ namespace Commander.Tests
             Card("Scroll Rack", "{2}", "Artifact",
                 "{1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the " +
                 "exiled cards and put them on top of your library in any order."),
+            Card("Scroll of Fate", "{3}", "Artifact",
+                "{T}: Manifest a card from your hand. (Put that card onto the battlefield face down as a 2/2 creature. Turn it face up any time for its mana cost " +
+                "if it's a creature card.)"),
             Card("Scytheclaw Raptor", "{2}{R}", "Creature — Dinosaur",
                 "Whenever a player casts a spell, if it's not their turn, this creature deals 4 damage to them.", "4", "3"),
             Card("Seat of the Synod", "", "Artifact Land",
@@ -3300,6 +3303,9 @@ namespace Commander.Tests
             Card("Vanguard Suppressor", "{3}{U}", "Creature — Astartes Warrior",
                 "Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that " +
                 "are copies of it.)\nFlying\nSuppressing Fire — Whenever this creature deals combat damage to a player, draw a card.", "3", "2"),
+            Card("Vannifar, Evolved Enigma", "{2}{G}{U}", "Legendary Creature — Elf Ooze Wizard",
+                "At the beginning of combat on your turn, choose one —\n• Cloak a card from your hand. (Put it onto the battlefield face down as a 2/2 creature " +
+                "with ward {2}. Turn it face up any time for its mana cost if it's a creature card.)\n• Put a +1/+1 counter on each colorless creature you control.", "3", "4"),
             Card("Vedalken Humiliator", "{3}{U}", "Creature — Vedalken Wizard",
                 "Metalcraft — Whenever this creature attacks, if you control three or more artifacts, creatures your opponents control lose all abilities and have " +
                 "base power and toughness 1/1 until end of turn.", "3", "4"),

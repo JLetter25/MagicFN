@@ -51,7 +51,7 @@ namespace Commander.Core.Engine
                 if (CountCardsOwed(undecided.MulligansTaken + 1) <= OpeningHandSize) options.Add(new ChoiceOption("Mulligan"));
                 var owed = CountCardsOwed(undecided.MulligansTaken);
                 Ask(ChoiceType.Mulligan, undecided, "Keep your opening hand?" +
-                    (owed == 0 ? "" : $" Keeping puts {owed} card(s) on the bottom."), options);
+                    (owed == 0 ? "" : $" Keeping puts {Wording.Count(owed, "card")} on the bottom."), options);
                 return;
             }
 
@@ -167,9 +167,20 @@ namespace Commander.Core.Engine
             Raise(new PhaseChanged(State.TurnNumber, State.ActivePlayerId, step), text ?? $"[{step}]");
         }
 
+        /// <summary>Unspent mana is lost as a step ends, except for what cards let a player keep.</summary>
+        private void LoseMana(bool isEndOfTurn, bool isEndOfCombat)
+        {
+            foreach (var player in State.Players.Where(p => p.ManaPool.Total > 0))
+            {
+                var kept = State.FindRules(RuleType.KeepsMana, player).Select(r => r.Ability.Rule).ToList();
+                player.ManaPool.EndStep(isEndOfTurn, isEndOfCombat, type =>
+                    kept.Any(k => k.BecomesMana == null && (k.OnlyFor == null || k.OnlyFor == type)) ? type : kept.FirstOrDefault(k => k.BecomesMana != null)?.BecomesMana);
+            }
+        }
+
         private void AdvanceStep()
         {
-            foreach (var player in State.Players) player.ManaPool.EndStep(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat);
+            LoseMana(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat);
 
             switch (State.Step)
             {
@@ -270,6 +281,10 @@ namespace Commander.Core.Engine
                             return;
                         }
                         defenders.RemoveAt(0);
+                    }
+                    foreach (var attack in State.Combat.Attackers.Where(a => !a.IsBlocked).ToList())
+                    {
+                        Trigger(new TriggerEvent(TriggerType.IsUnblocked) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = State.Combat });
                     }
                     break;
 

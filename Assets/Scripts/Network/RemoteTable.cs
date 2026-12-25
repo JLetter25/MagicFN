@@ -82,6 +82,8 @@ namespace Commander.Network
         public override TurnPart? Part => _news.Part;
         public override bool IsOver => _news.IsOver;
         public override string Prompt => !_isConnected ? LossText : Combat != null && _news.Decision != DecisionType.None ? Combat.Prompt : _news.Prompt;
+        public override string Explanation => _isConnected ? _news.Explanation : "";
+        public override string WaitingFor => _isConnected && _news.WaitingFor.Length > 0 ? _news.WaitingFor : null;
         public override TableCard GetTopOfStack() => _news.TopOfStack;
         public override IReadOnlyList<TableCard> GetCards(TableCard pile) => pile.CardIds.Where(_news.InPiles.ContainsKey).Select(id => _news.InPiles[id]).ToList();
         public override TableCard GetCard(TableAction action) => _news.AnswerCards.TryGetValue(action, out var card) ? card : null;

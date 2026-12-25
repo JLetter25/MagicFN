@@ -80,7 +80,7 @@ namespace Commander.Core.Engine
 
         private void SacrificeCards(IReadOnlyList<CardInstance> cards)
         {
-            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame).ToList();
+            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
             foreach (var card in sacrificed)
             {
                 WriteLog($"{State.GetPlayer(card.ControllerId).Name} sacrifices {card.Name}.");
@@ -176,11 +176,15 @@ namespace Commander.Core.Engine
             card.AddCounters(type, amount);
             var after = card.GetCounters(type);
             if (after == before) return;
-            Raise(new CountersChanged(card.InstanceId, type, after));
+            Raise(new CountersChanged(card.InstanceId, type, after, after - before));
 
             if (after > before)
             {
                 Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId });
+            }
+            else
+            {
+                Trigger(new TriggerEvent(TriggerType.CounterRemoved) { Card = card, PlayerId = card.ControllerId, Amount = before - after, CounterType = type, DoneBy = ActingPlayerId });
             }
             if (type == CounterType.Lore)
             {
@@ -199,7 +203,7 @@ namespace Commander.Core.Engine
             if (target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost) return 0;
             var rules = FindDamageRules(source, target, isCombatDamage);
             if (rules.FirstOrDefault(r => r.Ability.Rule.Prevents) is ActiveStatic shield && shield.Source != null &&
-                !State.FindRules(RuleType.DamageCannotBePrevented).Any(r => !r.Ability.Rule.OnlyCombat || isCombatDamage))
+                !State.FindRules(RuleType.DamageCannotBePrevented).Any(r => (!r.Ability.Rule.OnlyCombat || isCombatDamage) && r.Fits(r.Ability.Rule.Cards, source)))
             {
                 WriteLog($"The damage from {source.Name} is prevented.");
                 shield.Ability.Rule.WhenPrevented?.Invoke(this, new EffectContext(State, shield.Source, shield.ControllerId), source, target, amount);
@@ -207,7 +211,7 @@ namespace Commander.Core.Engine
             }
             // Whoever is dealt the damage may choose the order, and adding last is best for them.
             foreach (var rule in rules) amount *= rule.Ability.Rule.Times;
-            return amount + rules.Sum(r => r.Ability.Rule.Number);
+            return amount + rules.Sum(r => r.Ability.Rule.Number + (r.Ability.Rule.Amount?.Evaluate(new EffectContext(State, r.Source, r.ControllerId)) ?? 0));
         }
 
         /// <summary>
@@ -266,6 +270,7 @@ namespace Commander.Core.Engine
             foreach (var card in shielded) UseShieldCounter(card);
 
             // Looked up first, because the damage itself may change them.
+            var dealtToPlayers = new Dictionary<int, int>();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
             foreach (var (card, keywords, dealtBySource) in sources)
@@ -273,6 +278,11 @@ namespace Commander.Core.Engine
                 bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword));
                 var dealt = dealtBySource.Where(h => TryDealDamage(card, keywords, h.Target, h.Amount, isCombatDamage)).ToList();
                 if (dealt.Count == 0) continue;
+                foreach (var hit in dealt.Where(h => h.Target.PlayerId != null))
+                {
+                    dealtToPlayers.TryGetValue(hit.Target.PlayerId.Value, out var already);
+                    dealtToPlayers[hit.Target.PlayerId.Value] = already + hit.Amount;
+                }
 
                 // Lifelink is part of the damage itself and does not use the stack.
                 var total = dealt.Sum(h => h.Amount);
@@ -292,6 +302,7 @@ namespace Commander.Core.Engine
                     Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment, Source = card, IsCombatDamage = isCombatDamage });
                 }
             }
+            foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
         }
 
         /// <returns>False when no damage is dealt.</returns>
@@ -585,7 +596,7 @@ namespace Commander.Core.Engine
         private void GoToCleanup()
         {
             State.IsTurnEnding = false;
-            foreach (var player in State.Players) player.ManaPool.EndStep(isEndOfTurn: true, isEndOfCombat: true);
+            LoseMana(isEndOfTurn: true, isEndOfCombat: true);
             EnterStep(TurnStep.Cleanup);
         }
 
@@ -608,6 +619,7 @@ namespace Commander.Core.Engine
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             card.Timestamp = State.NextId++;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");
+            Trigger(new TriggerEvent(TriggerType.Transforms) { Card = card, PlayerId = card.ControllerId });
         }
 
         void IGameEffects.Write(string text) => WriteLog(text);

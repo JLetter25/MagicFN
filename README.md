@@ -36,7 +36,7 @@ Full means that the game understood the text. It does not mean that somebody tes
 The main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
 **Coverage** button on the rules test screen described below. It is always up to date.
 
-Of the 1,050 most played Commander cards, 1,015 were Full on December 25, 2026. Among the things that do not work yet are morph
+Of the 1,050 most played Commander cards, 1,016 were Full on December 25, 2026. Among the things that do not work yet are morph
 and other face-down creatures, choosing a card name as a card enters, dungeons, coins and most dice, player Curses,
 multikicker, bestow, madness and dredge.
 [CLAUDE.md](CLAUDE.md) has the detailed list, the other known gaps and the roadmap.
@@ -62,6 +62,9 @@ To attack, click a creature and then the player it should attack, or click the p
 work the same way. Arrows show who goes where, and nothing happens before you press the large button.
 
 The side panel tells what everybody did since your last turn. Point at a line to see its card.
+
+Under the large card you read why its numbers, types or abilities are not what is printed, and which of its lines do nothing in
+this game yet. When the game waits for another player, it says who that is and what they are deciding.
 
 Bots play ready-made decks unless you give them another deck. There are eight, each with a style of its own. The first game needs a connection to download cards.
 
@@ -137,10 +140,12 @@ run downloads the most played Commander cards from Scryfall.
 cd DotNet/Commander.Tools
 dotnet run -c Release -- coverage 1050 2000 3500      how many of the most played cards are Full
 dotnet run -c Release -- lines 3500 lines.txt         every line of those cards that does nothing yet
+dotnet run -c Release -- why 3500 why.txt             which part of those lines is not understood, and how often
 dotnet run -c Release -- play 40 1                    40 games with random legal moves, starting with seed 1
 dotnet run -c Release -- bots 40 1                    40 games of the bots with their own decks
 dotnet run -c Release -- ignored 3500                 words of Full cards that made no difference to what the game does
 dotnet run -c Release -- watch 100 0                  what each of those Full cards does in a small test game
+dotnet run -c Release -- watch decks                  the same for every card in the ready-made decks
 dotnet run -c Release -- explain 3500 0 "Sol Ring"    what the game understood of one card
 ```
 

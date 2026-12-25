@@ -51,5 +51,7 @@ namespace Commander.Core.State
 
         public static bool IsMainPhase(this TurnStep step) =>
             step == TurnStep.PrecombatMain || step == TurnStep.PostcombatMain;
+
+        public static bool IsCombat(this TurnStep step) => step >= TurnStep.BeginningOfCombat && step <= TurnStep.EndOfCombat;
     }
 }

@@ -20,6 +20,11 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The game understands card text in a more general way.** It now puts together when something happens (who does what, to whom,
+  from where, how often and in whose turn) and what is always true (costs by zone or by number of spells, how creatures fight and
+  block, what happens instead) from parts, instead of knowing each sentence. That made 316 of the 10,500 most played cards Full,
+  such as Doran, Edric, Norin the Wary, Torpor Orb, Primal Vigor, Maelstrom Nexus, Questing Beast and the Vivid lands. Of the
+  first 3,500, 2,839 are Full now (2,769 before).
 - **More room for the cards:** the empty row in the middle of the table is gone, so the creatures of your opponents are larger.
   When a player has too many for one row, they lie in two or three, so that every power and toughness can be read.
   Spells appear next to your creatures while they wait to happen. Your own label is next to your lands and shows everything,
@@ -40,7 +45,14 @@ Changes are first listed under Unreleased. To make a version:
   exhaust, mana that may only be spent on some things, and "the mana value of the sacrificed artifact". With all of this, 56 more
   cards work fully, most of them rarely played.
 - "Deals 4 damage to them", after a player cast a spell, means that player. It did nothing before.
-- Guests need the same version again: the online version is 4.
+- **You can see why a card has changed.** Under the large card is what changed its numbers, types and abilities, and until when,
+  such as "+1/+1 from Glorious Anthem". Numbers are green or red when they are higher or lower than what is printed.
+- **A card says which of its lines do nothing in this game yet,** when you point at it.
+- **The game always says whom it waits for and what they decide,** in the middle of the table, beside it, and on the panel of
+  that player.
+- **Questions explain themselves:** which ability asks, in its own words, and what the answers lead to.
+- What happened tells more: what a triggered ability does, why a creature died, counters, and who takes control of what.
+- Both players need the new version for an online game.
 - **Cards that change other cards work together as the official rules say,** whatever order they came into play in. The engine
   now works out which effect depends on which. Examples are Blood Moon with Urborg, Ashaya or Dryad of the Ilysian Grove, and
   lords with cards that change creature types.
@@ -53,13 +65,22 @@ Changes are first listed under Unreleased. To make a version:
   creature dies (Angelic Destiny), Gleeful Arsonist, counters that count a number the counters themselves change (Ouroboroid),
   tokens whose number or size is a spell's mana value (Shark Typhoon, Endrek Sahr, Spell Swindle), and Harsh Mentor.
 - Damage that you divide no longer takes more targets than there is damage (Fury, Fire Covenant).
-- Questions say the right thing: a search that puts a card into your graveyard no longer says "on top of your library".
+- Questions say the right thing: a search that puts a card into your graveyard no longer says "on top of your library", and when
+  you have to sacrifice something, you read what it may be and how many are left.
+- All 438 cards of the ready-made decks were compared with their official text in a test game, with every mode, kicker, flashback
+  and planeswalker ability. New tests keep it that way.
 - **New rules:** creatures that must be blocked or have to block (Lure), damage that is dealt to something else (Pariah), skipped
   turns, steps and combat phases (Stasis, Meditate), ending the turn (Time Stop), switching power and toughness (Inside Out), and
   combat damage equal to toughness (Doran). Blocks that have to be made are chosen for you from the start.
 - Effects that last "for as long as you control" something (Sower of Temptation), permanents that you may leave tapped, and counters
   that can't be put on something (Solemnity, Melira).
 - "If you control five other Mountains" (Valakut) no longer counts the Mountain that has just entered.
+- **Only your own hand:** Smuggler's Surprise, Anticausal Vestige and Brass's Tunnel-Grinder offered the cards in your opponents'
+  hands too, and Fable of the Mirror-Breaker did when you discarded for it. Silent-Blade Oni now casts from the hand of the player it hit.
+- "Discard up to two cards, then draw that many cards" works (Daretti, Scrap Savant).
+- What a token can do is no longer told as if the card that makes it did it, and the reason why an ability cannot be used names the card.
+- New tests play the same game with the ready-made decks twice, once on one computer and once online as host and guests. Every
+  line of the log has to be the same.
 
 ## 0.5.0 - 2026-12-25
 

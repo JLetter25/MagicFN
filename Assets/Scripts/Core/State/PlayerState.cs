@@ -83,7 +83,7 @@ namespace Commander.Core.State
         public bool HasNoMaximumHandSize => HasNoMaximumHandSizeForever || Game.FindStatics(this, s => s.RemovesMaximumHandSize).Any() || Game.FindStatics(s => s.RemovesMaximumHandSize && s.IsForEveryone).Any();
 
         /// <summary>Seven, unless something changes it.</summary>
-        public int HandSizeLimit => Math.Max(0, MaximumHandSize + Game.FindStatics(s => s.MaximumHandSize != 0).Where(s => Cards.RuleChange.IsAbout(s.Ability.HandSizeOf, s.ControllerId, PlayerId)).Sum(s => s.Ability.MaximumHandSize));
+        public int HandSizeLimit => Math.Max(0, (Game.FindStatics(this, s => s.SetsHandSize != null).LastOrDefault()?.SetsHandSize ?? MaximumHandSize) + Game.FindStatics(s => s.MaximumHandSize != 0).Where(s => Cards.RuleChange.IsAbout(s.Ability.HandSizeOf, s.ControllerId, PlayerId)).Sum(s => s.Ability.MaximumHandSize));
 
         /// <summary>For "for the rest of the game".</summary>
         internal bool HasNoMaximumHandSizeForever { get; set; }

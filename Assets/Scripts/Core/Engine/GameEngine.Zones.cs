@@ -111,6 +111,7 @@ namespace Commander.Core.Engine
             RemoveFromZone(card);
             card.ResetForZoneChange();
             card.ZoneChangeCount++;
+            card.CameFrom = card.IsToken ? (ZoneType?)null : from;
             card.CopiedFace = copiedFace;
             PutIntoZone(card, destination, toBottom, faceIndex, controllerId);
             card.AwaitsCommandZoneChoice = card.IsCommander && (destination == ZoneType.Graveyard || destination == ZoneType.Exile);
@@ -156,8 +157,10 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
             if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
-            if (FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any(r => !card.IsToken || !r.OnlyCards)) return ZoneType.Exile;
-            return (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior.ShufflesInsteadOfGraveyard ? ZoneType.Library : destination;
+            if (FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any(r => (!card.IsToken || !r.OnlyCards) && (!r.OnlyFromBattlefield || card.Zone == ZoneType.Battlefield))) return ZoneType.Exile;
+            var behavior = (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior;
+            if (behavior.ExiledInsteadOfGraveyard || (behavior.ExiledInsteadOfDying && card.Zone == ZoneType.Battlefield && card.IsCreature)) return ZoneType.Exile;
+            return behavior.ShufflesInsteadOfGraveyard ? ZoneType.Library : destination;
         }
 
         /// <param name="type">What is about to happen.</param>
@@ -194,6 +197,13 @@ namespace Commander.Core.Engine
                 if (replacement.CounterType == null || replacement.CounterType == counterType) amount = amount * replacement.Times + replacement.Plus;
             }
             return amount;
+        }
+
+        void IGameEffects.Mill(int playerId, IReadOnlyList<int> cardIds)
+        {
+            ((IGameEffects)this).MoveCards(cardIds, ZoneType.Graveyard);
+            var moment = new object();
+            foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = playerId, Moment = moment });
         }
 
         int IGameEffects.FindMillCount(int playerId, int count) => count <= 0 ? 0 : ReplaceAmount(ReplacementType.Mill, playerId, null, count);
@@ -384,7 +394,7 @@ namespace Commander.Core.Engine
             card.ChosenType = chosenType;
             if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
             // Only now does the card have the controller that other permanents look at.
-            card.IsTapped = isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any();
+            card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card).Any();
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
             card.WasCast = spell != null && !card.IsToken;
@@ -456,7 +466,7 @@ namespace Commander.Core.Engine
         /// <param name="card">Has just entered.</param>
         /// <param name="moment">The same for everything that entered together, or null.</param>
         private void AnnounceEntering(CardInstance card, object moment = null) =>
-            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment });
+            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
 
         private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
         {
@@ -485,7 +495,7 @@ namespace Commander.Core.Engine
             for (var i = 0; i < count; i++)
             {
                 var token = CreateCard(player.PlayerId, definition, ZoneType.Battlefield, isToken: true);
-                token.IsTapped = isTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any();
+                token.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
                 Raise(new TokenCreated(token.InstanceId, player.PlayerId));
                 AddCountersForEntering(token, tokens);
                 tokens.Add(token);

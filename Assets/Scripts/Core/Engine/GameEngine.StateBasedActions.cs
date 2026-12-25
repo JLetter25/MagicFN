@@ -171,11 +171,12 @@ namespace Commander.Core.Engine
         {
             foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
             {
-                var legends = player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).FirstOrDefault(g => g.Count() > 1);
-                if (legends != null && !State.FindRules(RuleType.IgnoresLegendRule, player).Any())
+                var legends = player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).Where(g => g.Count() > 1)
+                    .Select(g => g.Where(c => !State.FindRules(RuleType.IgnoresLegendRule, player).Any(r => r.Fits(r.Ability.Rule.Cards, c))).GroupBy(c => c.Name).FirstOrDefault()).FirstOrDefault(g => g?.Count() > 1);
+                if (legends != null)
                 {
                     Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",
-                        legends.Select(c => new ChoiceOption($"Keep {c}", c.InstanceId)));
+                        legends.Select(c => new ChoiceOption($"Keep {c.Name}", c.InstanceId)));
                     return true;
                 }
 
@@ -211,6 +212,7 @@ namespace Commander.Core.Engine
                 Raise(new PlayerLost(player.PlayerId, reason), $"{player.Name} loses the game: {reason}.");
             }
             State.Touch();
+            foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
             foreach (var (player, _) in losers) RemoveFromGame(player);
             PassOnMonarchy();
 

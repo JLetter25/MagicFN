@@ -51,7 +51,7 @@ namespace Commander.Core.Engine
 
             if (option.Cost != null && option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out var payment))
             {
-                player.ManaPool.Spend(payment);
+                SpendMana(player, payment);
             }
             var isRich = option.TapsSource ? State.FindRules(RuleType.ExtraMana, player).Count(r => r.Ability.Rule.AddsAnyColor && r.Fits(r.Ability.Rule.Cards, card)) : 0;
             if (option.TapsSource) SetTapped(card, true);
@@ -132,7 +132,7 @@ namespace Commander.Core.Engine
 
             // Something that resolves is still in the middle of its effect, and the active player gets priority after it.
             if (action != null) KeepPriority(player);
-            player.ManaPool.Spend(payment);
+            SpendMana(player, payment);
             if (spell.Permission != null) UsePermission(spell.Permission);
             var castFrom = card.Zone;
             var isFromCommandZone = castFrom == ZoneType.Command;
@@ -198,7 +198,7 @@ namespace Commander.Core.Engine
             if (payment == null) yield break;
 
             KeepPriority(player);
-            player.ManaPool.Spend(payment);
+            SpendMana(player, payment);
             if (ability.IsSpecialAction)
             {
                 if (ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
@@ -276,7 +276,8 @@ namespace Commander.Core.Engine
                 var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
                 if (a.Modes.Count >= a.Ability.MinimumModes) options.Add(new ChoiceOption("No more modes", value: -1));
-                var ask = Request(ChoiceType.Mode, "choose a mode.", options);
+                var number = a.Ability.MinimumModes > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.MinimumModes})" : "";
+                var ask = Request(ChoiceType.Mode, $"choose what it does{number}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 if (ask.Value < 0) break;
@@ -333,7 +334,7 @@ namespace Commander.Core.Engine
             if (phyrexianPaidWithLife == null && lifeChoices.Count > 1)
             {
                 var ask = Request(ChoiceType.PhyrexianPayment, "how do you want to pay for the Phyrexian mana?", lifeChoices.Select(n =>
-                    new ChoiceOption(n == 0 ? "Pay all of it with mana" : $"Pay {n * ManaCost.LifePerPhyrexianSymbol} life for {n} symbol(s)", value: n)));
+                    new ChoiceOption(n == 0 ? "Pay all of it with mana" : $"Pay {n * ManaCost.LifePerPhyrexianSymbol} life for {Wording.Count(n, "symbol")}", value: n)));
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 a.PhyrexianPaidWithLife = ask.Value;
@@ -526,6 +527,9 @@ namespace Commander.Core.Engine
             if (sacrificed.Count > 0) SacrificeCards(sacrificed);
         }
 
+        /// <summary>"Pay {2}" and "Pay 2 life", but "Sacrifice 1 creature".</summary>
+        private static string DescribePayment(string cost) => cost[0] == '{' || char.IsDigit(cost[0]) ? "Pay " + cost : Wording.Capitalize(cost);
+
         /// <summary>The player can tap permanents one by one, or pay right away and leave the tapping to the game.</summary>
         public IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome)
         {
@@ -539,7 +543,7 @@ namespace Commander.Core.Engine
                 if (!canPay && (payment.FindCostProblem() != null || !CouldPay(player, payment.Mana, manaAbilities))) yield break;
 
                 var options = new List<ChoiceOption>();
-                if (canPay) options.Add(new ChoiceOption("Pay " + cost.Text, value: -1));
+                if (canPay) options.Add(new ChoiceOption(DescribePayment(cost.Text), value: -1));
                 options.AddRange(manaAbilities.Select((m, i) => new ChoiceOption(TapForMana.Describe(m.Card, m.Option), m.Card.InstanceId, i + 1)));
                 options.Add(new ChoiceOption("Don't pay"));
                 var ask = new ChoiceRequest(ChoiceType.Payment, playerId, $"{source.Name}: {question}", options, source.InstanceId);
@@ -558,7 +562,7 @@ namespace Commander.Core.Engine
                 var mana = payment.FindPayment();
                 outcome.IsSuccess = mana != null;
                 if (mana == null) yield break;
-                player.ManaPool.Spend(mana);
+                SpendMana(player, mana);
                 PayCosts(payment, outcome: outcome);
                 WriteLog($"{player.Name} pays {cost.Text} for {source.Name}.");
                 yield break;

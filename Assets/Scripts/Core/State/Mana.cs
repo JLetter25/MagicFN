@@ -130,7 +130,19 @@ namespace Commander.Core.State
         internal void Clear() => _units.Clear();
 
         /// <summary>Mana is lost as each step ends, unless an effect keeps it until the turn does.</summary>
-        internal void EndStep(bool isEndOfTurn, bool isEndOfCombat) => _units.RemoveAll(u => isEndOfTurn || !(u.IsKept || (u.IsForCombat && !isEndOfCombat)));
+        /// <param name="isEndOfTurn">Whether the turn ends with it.</param>
+        /// <param name="isEndOfCombat">Whether combat ends with it.</param>
+        /// <param name="keep">What mana becomes that a permanent keeps from being lost, or null when it is lost.</param>
+        internal void EndStep(bool isEndOfTurn, bool isEndOfCombat, Func<ManaType, ManaType?> keep)
+        {
+            for (var i = _units.Count - 1; i >= 0; i--)
+            {
+                var unit = _units[i];
+                if (!isEndOfTurn && (unit.IsKept || (unit.IsForCombat && !isEndOfCombat))) continue;
+                if (keep(unit.Type) is ManaType type) _units[i] = new ManaUnit(type, unit.IsSnow, unit.Restriction);
+                else _units.RemoveAt(i);
+            }
+        }
 
         internal void Spend(IEnumerable<ManaUnit> mana)
         {

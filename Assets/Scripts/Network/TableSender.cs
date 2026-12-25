@@ -113,6 +113,8 @@ namespace Commander.Network
             WriteFace(card);
             _writer.Write(card.Stats);
             _writer.WriteList(card.Notes, _writer.Write);
+            _writer.WriteList(card.Reasons, _writer.Write);
+            _writer.Write((byte)(card.StatsTrend + 1));
             _writer.WriteList(card.Colors, c => _writer.Write((byte)c));
             _writer.Write(card.IsTapped);
             _writer.Write(card.IsCommander);
@@ -139,6 +141,8 @@ namespace Commander.Network
             _writer.WriteOptional((int?)_game.Part);
             _writer.Write(_game.IsOver);
             _writer.Write(_game.Prompt);
+            _writer.Write(_game.Explanation);
+            _writer.Write(_game.WaitingFor ?? "");
             WriteOptionalCard(_game.GetTopOfStack());
             _writer.WriteList(_game.GameArrows.ToList(), arrow =>
             {

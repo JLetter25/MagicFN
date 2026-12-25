@@ -35,6 +35,16 @@ namespace Commander.Core.State
             return changes;
         }
 
+        /// <summary>The same for all permanents at once, by card, which is much faster than one after the other.</summary>
+        public static ILookup<int, AppliedChange> ExplainAll(GameState state)
+        {
+            var changes = new List<(int CardId, AppliedChange Change)>();
+            state.RefreshBattlefield();
+            Recalculate(state, (one, source, effect, layer, before) =>
+                changes.Add((one.InstanceId, new AppliedChange(source, effect, before, one.Effective.Copy(), layer == Layer.SetStats))));
+            return changes.ToLookup(c => c.CardId, c => c.Change);
+        }
+
         private delegate void Recorder(CardInstance card, CardInstance source, ContinuousEffect effect, Layer layer, Characteristics before);
 
         /// <summary>The last one is not a layer of the rules: "can't block" is no ability, so it comes after everything that decides whom it is about.</summary>
@@ -109,7 +119,7 @@ namespace Commander.Core.State
             Apply(Layer.SetStats);
             foreach (var card in permanents)
             {
-                card.Effective.BasePower = card.Effective.Power;
+                (card.Effective.BasePower, card.Effective.BaseToughness) = (card.Effective.Power, card.Effective.Toughness);
                 var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
                 card.Effective.Power += bonus;
                 card.Effective.Toughness += bonus;

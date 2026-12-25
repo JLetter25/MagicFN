@@ -88,6 +88,11 @@ namespace Commander.Core.Engine
             {
                 return $"{card.Name} can't attack {target.Name}.";
             }
+            if (attack.Target.CardId is int walkerId && state.TryGetCard(walkerId, out var walker) && walker.IsPlaneswalker &&
+                state.FindRules(RuleType.AttackLimit, state.GetPlayer(walker.ControllerId)).Any(r => r.Ability.Rule.IncludesPlaneswalkers && r.Fits(r.Ability.Rule.Cards, card)))
+            {
+                return $"{card.Name} can't attack {walker.Name}.";
+            }
             return GetDefendingPlayer(state, attack.Target) is int defender && defender != playerId
                 ? null
                 : "Only an opponent, an opponent's planeswalker or a battle that an opponent protects can be attacked.";
@@ -171,15 +176,18 @@ namespace Commander.Core.Engine
             if (HasDuplicates(action.Attacks.Select(a => a.AttackerId))) return "A creature can only attack once.";
             var error = action.Attacks.Select(a => GetAttackerError(state, action.PlayerId, a)).FirstOrDefault(e => e != null);
             if (error != null) return error;
+            var most = GetCombatLimit(state, "attack");
+            if (action.Attacks.Count > most) return $"No more than {most} creature(s) can attack.";
 
             foreach (var group in action.Attacks.Where(a => a.Target.PlayerId != null).GroupBy(a => state.GetPlayer(a.Target.PlayerId.Value)))
             {
                 var limit = state.FindRules(RuleType.AttackLimit, group.Key).Where(r => r.Ability.Rule.Cards == null).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
-                if (group.Count() > limit) return $"Only {limit} creature(s) can attack {group.Key.Name}.";
+                if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
             }
             var tax = GetAttackTax(state, action.Attacks);
             if (tax > 0 && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {{{tax}}} for these attacks.";
 
+            if (action.Attacks.Count == most) return null;
             var missing = GetForcedAttackers(state, action.PlayerId).FirstOrDefault(c => action.Attacks.All(a => a.AttackerId != c.InstanceId));
             return missing == null ? null : $"{missing.Name} has to attack.";
         }
@@ -220,7 +228,7 @@ namespace Commander.Core.Engine
 
         /// <summary>How much combat damage a creature deals: its power, or its toughness with cards such as Doran.</summary>
         public static int GetCombatDamage(GameState state, CardInstance creature) =>
-            state.FindRules(RuleType.DamageByToughness).Any(r => r.Fits(r.Ability.Rule.Cards, creature)) ? creature.Toughness : creature.Power;
+            creature.HasKeyword(Keyword.DamageByToughness) || state.FindRules(RuleType.DamageByToughness).Any(r => r.Fits(r.Ability.Rule.Cards, creature)) ? creature.Toughness : creature.Power;
 
         private static string GetBlockError(GameState state, DeclareBlockers action)
         {
@@ -281,6 +289,8 @@ namespace Commander.Core.Engine
             if (HasDuplicates(action.Blocks.Select(b => b.BlockerId))) return "A creature can only block one attacker.";
             var error = action.Blocks.Select(b => GetBlockerError(state, action.PlayerId, b)).FirstOrDefault(e => e != null);
             if (error != null) return error;
+            var most = GetCombatLimit(state, "block") - state.Combat.Attackers.Sum(a => a.BlockerIds.Count);
+            if (action.Blocks.Count > most) return $"No more than {GetCombatLimit(state, "block")} creature(s) can block.";
 
             foreach (var group in action.Blocks.GroupBy(b => b.AttackerId))
             {
@@ -313,6 +323,10 @@ namespace Commander.Core.Engine
                 ? null
                 : "Every blocker needs lethal damage before the rest can trample over.";
         }
+
+        /// <summary>For "no more than one creature can attack each combat".</summary>
+        public static int GetCombatLimit(GameState state, string what) =>
+            state.FindRules(RuleType.CombatLimit).Where(r => r.Ability.Rule.Keyword == what).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
 
         /// <summary>How much damage from this source kills a creature, given the damage it already has.</summary>
         public static int GetLethalDamage(CardInstance source, CardInstance creature)
@@ -464,6 +478,10 @@ namespace Commander.Core.Engine
             {
                 foreach (var timing in state.FindRules(RuleType.OnlySorceryTiming, player)) return $"You can cast spells only when you could cast a sorcery because of {timing.Source.Name}.";
             }
+            if (state.ActivePlayerId != player.PlayerId)
+            {
+                foreach (var own in state.FindRules(RuleType.OnlyOwnTurn, player)) return $"You can cast spells only during your own turn because of {own.Source.Name}.";
+            }
             foreach (var rule in state.FindRules(RuleType.SpellLimit, player).Where(r => FitsSpell(state, player, r, card, faceIndex)))
             {
                 var context = new EffectContext(state, rule.Source, player.PlayerId);
@@ -582,7 +600,7 @@ namespace Commander.Core.Engine
             if (action.AbilityIndex < 0 || action.AbilityIndex >= abilities.Count) return $"{card.Name} has no such ability.";
 
             var ability = abilities[action.AbilityIndex];
-            if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is in the {ability.Zone.ToString().ToLowerInvariant()}.";
+            if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
             if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player))
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
@@ -590,7 +608,7 @@ namespace Commander.Core.Engine
             if (state.FindRules(RuleType.CannotActivate, player).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return "Each exhaust ability can only be used once.";
             if (card.WasUsedThisTurn(GetLimitKey(ability))) return $"That can only be used once each turn.";
-            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability needs {ability.Condition.Text}.";
+            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
 
             var announcement = Announcement.ForActivated(state, player, card, ability, action.TapsForMana);
             return announcement.FindProblem() ?? GetGivenChoicesError(announcement, action.Targets, action.Modes, action.X, null);
@@ -599,7 +617,8 @@ namespace Commander.Core.Engine
         /// <summary>What is used up by a "once each turn" ability. All loyalty abilities of a planeswalker share it.</summary>
         private const string SplitSecondError = "Nobody can cast spells or use abilities while a spell with split second is on the stack.";
 
-        private static bool IsFrozen(GameState state) => state.Stack.Any(i => i.Kind == StackItemKind.Spell && state.GetCard(i.SourceCardId).HasKeyword(Keyword.SplitSecond));
+        private static bool IsFrozen(GameState state) => state.Stack.Any(i => i.Kind == StackItemKind.Spell && (state.GetCard(i.SourceCardId).HasKeyword(Keyword.SplitSecond) ||
+            state.FindRules(RuleType.SpellsHaveKeyword, state.GetPlayer(i.ControllerId)).Any(r => Keyword.Is(r.Ability.Rule.Keyword, Keyword.SplitSecond) && r.Fits(r.Ability.Rule.Cards, state.GetCard(i.SourceCardId)) && (r.Ability.Rule.IsFrom == null || (i.CastFrom is ZoneType zone && r.Ability.Rule.IsFrom(zone))))));
 
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;
 

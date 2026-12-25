@@ -11,7 +11,7 @@ namespace Commander.Table3D
         public const int FastestFrameRate = 240;
 
         private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
-        private int _responseSeconds = 3;
+        private int _responseSeconds = 6;
         private int _frameRate = 60;
         private int _animationSpeed = 1;
         private int _volume = 80;
@@ -20,6 +20,12 @@ namespace Commander.Table3D
 
         /// <summary>How long you have to respond to a bot, or 0 for as long as you like.</summary>
         public int ResponseSeconds { get => _responseSeconds; set => _responseSeconds = Math.Max(0, Math.Min(60, value)); }
+
+        /// <summary>See <see cref="TablePace.StopsEverywhere"/>.</summary>
+        public bool StopsEverywhere { get; set; }
+
+        /// <summary>Explains the words on a card below its picture.</summary>
+        public bool ExplainsWords { get; set; } = true;
 
         /// <summary>1 is normal, 2 is twice as fast, and 0 shows cards at their new places at once.</summary>
         public int AnimationSpeed { get => _animationSpeed; set => _animationSpeed = Math.Max(0, Math.Min(2, value)); }
@@ -61,7 +67,9 @@ namespace Commander.Table3D
         public string ToText()
         {
             var text = new SettingsText();
-            text.Set("response-seconds", ResponseSeconds);
+            text.Set("response-time", ResponseSeconds); // "response-seconds" was from when 3 was the usual time, which was too short.
+            text.Set("stops-everywhere", StopsEverywhere);
+            text.Set("explains-words", ExplainsWords);
             text.Set("animation-speed", AnimationSpeed);
             text.Set("width", Width);
             text.Set("height", Height);
@@ -78,7 +86,9 @@ namespace Commander.Table3D
         {
             var text = new SettingsText(saved);
             var settings = new LocalSettings();
-            settings.ResponseSeconds = text.Get("response-seconds", settings.ResponseSeconds);
+            settings.ResponseSeconds = text.Get("response-time", settings.ResponseSeconds);
+            settings.StopsEverywhere = text.Get("stops-everywhere", settings.StopsEverywhere);
+            settings.ExplainsWords = text.Get("explains-words", settings.ExplainsWords);
             settings.AnimationSpeed = text.Get("animation-speed", settings.AnimationSpeed);
             settings.SetResolution(text.Get("width", 0), text.Get("height", 0));
             settings.IsFullscreen = text.Get("fullscreen", settings.IsFullscreen);

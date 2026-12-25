@@ -79,7 +79,7 @@ namespace Commander.Core.Engine
             if (!ActionRules.IsSorceryTime(state, player)) return null;
 
             var plays = LegalActionGenerator.GetPlays(state, _playerId);
-            var land = plays.OfType<PlayLand>().OrderByDescending(p => GetLandValue(player, state.GetCard(p.CardId).GetFace(p.FaceIndex))).FirstOrDefault();
+            var land = plays.OfType<PlayLand>().Where(p => !WouldReturnItself(player, state.GetCard(p.CardId).GetFace(p.FaceIndex))).OrderByDescending(p => GetLandValue(player, state.GetCard(p.CardId).GetFace(p.FaceIndex))).FirstOrDefault();
             if (land != null && _tried.Add(KeyOf(state.GetCard(land.CardId)))) return land;
 
             // Instants wait for somebody else's turn, where they can do more. What is left of the mana is still there then.
@@ -87,6 +87,10 @@ namespace Commander.Core.Engine
             return CastBest(state, player, plays.OfType<CastSpell>().Where(s => !IsFast(state, s) && (state.GetCard(s.CardId).IsCommander || (state.GetCard(s.CardId).GetFace(s.FaceIndex).ManaCost?.ManaValue ?? 0) <= spare)))
                 ?? UseAbility(state, player, plays, Moment.MainPhase);
         }
+
+        /// <summary>"When this land enters, return a land you control to its owner's hand" needs another land.</summary>
+        private static bool WouldReturnItself(PlayerState player, CardCharacteristics land) =>
+            land.OracleText.Contains("return a land you control") && !player.Battlefield.Any(c => c.Effective.HasType("Land"));
 
         /// <summary>With enough lands, it leaves the mana for one instant untapped. Otherwise it would hardly ever cast any.</summary>
         private static int GetReserve(PlayerState player)
@@ -453,7 +457,12 @@ namespace Commander.Core.Engine
             if (IsAbout("Discard") || IsAbout("Exile")) return cards.OrderBy(o => GetHandValue(CardOf(o), player)).First();
             // Convoke and the like: the mana comes from elsewhere when that is enough. Crew: those who do the least tap.
             if (IsAbout("Tap")) return none ?? cards.OrderBy(o => GetValue(CardOf(o))).First();
-            if (IsAbout("Return") && none == null) return cards.OrderBy(o => GetValue(CardOf(o))).First();
+            // Of several lands, the one that makes the least mana goes back, and rather a tapped one.
+            if (IsAbout("Return") && none == null)
+            {
+                return cards.OrderBy(o => GetValue(CardOf(o))).ThenBy(o => CardOf(o).Effective.ManaOptions.Select(m => m.Produces.Count).DefaultIfEmpty(0).Max())
+                    .ThenByDescending(o => CardOf(o).IsTapped).First();
+            }
             if (IsAbout("Cast")) return cards.OrderByDescending(o => GetValue(CardOf(o))).First();
             if (IsAbout("Sacrifice")) return cards.OrderBy(o => GetValue(CardOf(o))).First();
             if (IsAbout("Copy")) return cards.OrderByDescending(o => GetValue(CardOf(o))).First();

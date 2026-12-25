@@ -16,7 +16,7 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | Deck import | Public Archidekt decks, with a check against the Commander rules. Decks and cards are saved, so they can be opened without a connection later. |
 | Rules | Turns, priority, the stack, mana, combat, state-based actions, commander tax and commander damage. [RULES.md](RULES.md) says which official rules are tested and which are missing. |
 | Main menu | Saved decks, a look through each deck, and who plays which deck. |
-| Card table | A full game against bots, with card images, automatic mana, and a few seconds to respond to what a bot does. |
+| Card table | A full game against bots, with card images, automatic mana, a moment to respond when an answer makes sense, and explanations for new players. |
 | Bots | They play lands and spells, attack and block, use abilities, equipment and vehicles, and respond with instants and counterspells. They play simply, but they finish their games. |
 | Settings | The rules of a match, such as mulligans, a turn timer, commander damage and poison, and your own volume, picture and time to respond. |
 | Sound | Simple sounds and music that the game works out itself. |
@@ -53,7 +53,10 @@ There is no finished app to download. The game runs inside the Unity editor, whi
 5. Select **Play This Deck**, choose the number of bots, and select **Start Game**.
 
 At the table, **B** shows the full board, **1** to **4** one player, and **F** a free view: scroll to zoom, and drag to move.
-**L** shows the full log, and **Escape** opens the settings.
+**L** shows the full log, **H** how to play, and **Escape** opens the settings. **Space** presses the large button.
+
+When somebody does something that you can answer, your cards glow for a moment. **W** stops the time. For full control, **E** makes
+the game stop at every step in which you can do something, also after your own spells.
 
 To attack, click a creature and then the player it should attack, or click the player first and then your creatures. Blocks
 work the same way. Arrows show who goes where, and nothing happens before you press the large button.

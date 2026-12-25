@@ -43,6 +43,22 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ItDoesNotPlayALandThatOnlyReturnsItself()
+        {
+            var game = CreateMain();
+            game.Player(0).LandsPlayedThisTurn = 0;
+            foreach (var card in game.Player(0).Hand.ToList()) game.Engine.MoveCard(card, ZoneType.Library);
+            var karoo = MockDecks.Card("Boilerworks", "", "Land", "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {U}{R}.");
+            game.Put(0, karoo, ZoneType.Hand);
+            Assert.That(Choose(game), Is.InstanceOf<PassPriority>());
+
+            var mountain = game.Put(0, Mountain);
+            for (var i = 0; i < 20 && mountain.Zone == ZoneType.Battlefield; i++) game.Submit(new BasicBot(game.State.DecisionPlayerId).Choose(game.State));
+            Assert.That(mountain.Zone, Is.EqualTo(ZoneType.Hand));
+            Assert.That(game.Player(0).Battlefield.Single().Name, Is.EqualTo("Boilerworks"));
+        }
+
+        [Test]
         public void ItDoesNothingInTheMiddleOfAnotherPlayersTurn()
         {
             var game = CreateMain();

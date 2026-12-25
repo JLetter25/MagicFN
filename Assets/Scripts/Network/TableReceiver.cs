@@ -42,6 +42,9 @@ namespace Commander.Network
         /// <summary>The number of each offer, for telling the host which one was chosen.</summary>
         public Dictionary<TableAction, int> Offers;
         public CombatChoice Combat;
+
+        /// <summary>Why cards cannot be played, by card.</summary>
+        public Dictionary<int, string> PlayProblems;
     }
 
     /// <summary>Understands what a <see cref="TableSender"/> has written. Each connection needs a new one.</summary>
@@ -187,6 +190,7 @@ namespace Commander.Network
             news.Plays = offers.Skip(answers).Take(plays).ToList();
             news.Mana = offers.Skip(answers + plays).ToList();
             news.AnswerCards = news.Answers.ToDictionary(a => a, _ => ReadOptionalCard());
+            news.PlayProblems = ReadReasons();
         }
 
         private void ReadCombat(TableNews news)
@@ -199,9 +203,15 @@ namespace Commander.Network
             {
                 Note = _reader.ReadString(), Damage = _reader.ReadInt32(), IsYoursToBlock = _reader.ReadBoolean(), IsAttackingYou = _reader.ReadBoolean()
             });
+            var reasons = ReadReasons();
+            news.Combat = new CombatChoice(new CombatPicks(isAttack, possible, start), facts, id => reasons.TryGetValue(id, out var reason) ? reason : null);
+        }
+
+        private Dictionary<int, string> ReadReasons()
+        {
             var reasons = new Dictionary<int, string>();
             foreach (var (id, reason) in _reader.ReadList(() => (_reader.ReadInt32(), _reader.ReadString()))) reasons[id] = reason;
-            news.Combat = new CombatChoice(new CombatPicks(isAttack, possible, start), facts, id => reasons.TryGetValue(id, out var reason) ? reason : null);
+            return reasons;
         }
 
         private (int, GameTarget) ReadPair() => (_reader.ReadInt32(), TableSender.ReadTarget(_reader));

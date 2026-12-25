@@ -201,6 +201,7 @@ namespace Commander.Network
             });
             // Only questions can be about cards that are not on the table, such as those in the guest's library.
             foreach (var answer in answers) WriteOptionalCard(_game.GetCard(answer));
+            _writer.WriteList(_game.GetPlayProblems(), WriteReason);
         }
 
         private void WriteCombat()
@@ -223,11 +224,13 @@ namespace Commander.Network
             });
             var you = _game.GetView().Seats[_seat];
             var idle = you.FrontRow.Concat(you.BackRow).Select(c => (Id: c.CardIds[0], Reason: combat.ExplainWhyNot(c.CardIds[0]))).Where(c => c.Reason != null).ToList();
-            _writer.WriteList(idle, c =>
-            {
-                _writer.Write(c.Id);
-                _writer.Write(c.Reason);
-            });
+            _writer.WriteList(idle, WriteReason);
+        }
+
+        private void WriteReason((int CardId, string Reason) problem)
+        {
+            _writer.Write(problem.CardId);
+            _writer.Write(problem.Reason);
         }
 
         private void WritePair((int CreatureId, GameTarget Target) pair)

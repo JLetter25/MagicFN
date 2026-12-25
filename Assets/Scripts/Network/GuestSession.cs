@@ -23,6 +23,7 @@ namespace Commander.Network
         private readonly int _protocol;
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
         private int _responseSeconds;
+        private bool _stopsEverywhere;
         private Task<IConnection> _connecting;
         private PeerLine _line;
         private float _untilRetry;
@@ -113,6 +114,21 @@ namespace Commander.Network
             if (!IsConnected) return;
             var writer = new MessageWriter(GuestMessage.Response);
             writer.Write(seconds);
+            _line.Send(writer.ToMessage());
+        }
+
+        /// <summary>See <see cref="TablePace.StopsEverywhere"/>. It may change during a game.</summary>
+        public void SetStopsEverywhere(bool value)
+        {
+            if (_stopsEverywhere == value) return;
+            _stopsEverywhere = value;
+            if (IsConnected) SendStops();
+        }
+
+        private void SendStops()
+        {
+            var writer = new MessageWriter(GuestMessage.Stops);
+            writer.Write(_stopsEverywhere);
             _line.Send(writer.ToMessage());
         }
 
@@ -219,6 +235,7 @@ namespace Commander.Network
                     _isChanged = true;
                     if (Table != null) Table.IsConnected = true;
                     SendDeck();
+                    if (_stopsEverywhere) SendStops();
                     break;
                 case HostMessage.Lobby:
                     Lobby = Lobby.Read(message);

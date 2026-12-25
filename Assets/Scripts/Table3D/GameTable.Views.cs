@@ -83,10 +83,13 @@ namespace Commander.Table3D
             _columns.focusable = true;
             _columns.RegisterCallback<KeyDownEvent>(e =>
             {
-                if (_game == null || _settings.IsOpen || e.commandKey || e.ctrlKey || e.altKey) return;
+                if (_game == null || IsWindowOpen || e.commandKey || e.ctrlKey || e.altKey) return;
                 if (e.keyCode == KeyCode.B) ShowBoard();
                 else if (e.keyCode == KeyCode.F) ShowFree();
                 else if (e.keyCode == KeyCode.L) ToggleLog();
+                else if (e.keyCode == KeyCode.H) _help.Open();
+                else if (e.keyCode == KeyCode.E) ToggleEveryStep();
+                else if (e.keyCode == KeyCode.W) StopTime();
                 else if (e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha4) LookAt(e.keyCode - KeyCode.Alpha1);
                 else return;
                 e.StopPropagation();

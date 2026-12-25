@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The app updates itself.** It looks for a new version on the project's download page, gets it while you play, and installs it when you quit.
+  **Restart Now** in the main menu does it right away. "Update by itself" in the settings turns it off. The version is shown at the bottom of the menu.
 - The label of a player shows the sizes of the hand and library beside the name, so that poison and the damage of several commanders
   have room of their own.
 - The tags of attackers can be read when one player has many small creatures.

@@ -81,8 +81,9 @@ namespace Commander.Table3D
         /// <param name="onContinue">Goes back to that game.</param>
         /// <param name="onSettings">Opens the settings.</param>
         /// <param name="onOnline">Opens the window for hosting and joining.</param>
+        /// <param name="updates">Tells about a new version, or null.</param>
         public MainMenu(DeckServices services, GameSetup setup, OnlinePlay online, CardArt art, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
-            Func<bool> canContinue, Action onContinue, Action onSettings, Action onOnline)
+            Func<bool> canContinue, Action onContinue, Action onSettings, Action onOnline, UpdateBar updates)
         {
             _services = services;
             _setup = setup;
@@ -102,6 +103,8 @@ namespace Commander.Table3D
             top.Add(new Button(onSettings) { text = "Settings", name = "open-settings" }, "plain-button");
             if (!Application.isEditor) top.Add(new Button(Application.Quit) { text = "Quit", name = "quit" }, "plain-button");
             _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
+
+            if (updates != null) Add(updates);
 
             _onlineBar = this.Add(new VisualElement(), "menu-online");
             _onlineBar.AddToClassList("panel");
@@ -167,7 +170,7 @@ namespace Commander.Table3D
             _startButton.AddToClassList("menu-start");
             _hint = this.Add(new Label { name = "menu-hint" }, "note");
             _hint.AddToClassList("menu-hint");
-            this.Add(new Label("An unofficial fan project. Card images and art are © Wizards of the Coast and come from Scryfall."), "menu-credit");
+            this.Add(new Label($"Version {Application.version}. An unofficial fan project. Card images and art are © Wizards of the Coast and come from Scryfall."), "menu-credit");
 
             ShowSetup();
             ShowSavedDecks(openFirst: true);

@@ -39,6 +39,9 @@ namespace Commander.Table3D
         /// <summary>Explains the words on a card below its picture.</summary>
         public bool ExplainsWords { get; set; } = true;
 
+        /// <summary>Looks for new versions of the app, and installs them.</summary>
+        public bool UpdatesItself { get; set; } = true;
+
         /// <summary>1 is normal, 2 is twice as fast, and 0 shows cards at their new places at once.</summary>
         public int AnimationSpeed { get => _animationSpeed; set => _animationSpeed = Math.Max(0, Math.Min(2, value)); }
 
@@ -114,6 +117,7 @@ namespace Commander.Table3D
             text.Set("stops-everywhere", StopsEverywhere);
             text.Set("explains-words", ExplainsWords);
             text.Set("animation-speed", AnimationSpeed);
+            text.Set("updates", UpdatesItself);
             text.Set("width", Width);
             text.Set("height", Height);
             text.Set("fullscreen", IsFullscreen);
@@ -134,6 +138,7 @@ namespace Commander.Table3D
             settings.StopsEverywhere = text.Get("stops-everywhere", settings.StopsEverywhere);
             settings.ExplainsWords = text.Get("explains-words", settings.ExplainsWords);
             settings.AnimationSpeed = text.Get("animation-speed", settings.AnimationSpeed);
+            settings.UpdatesItself = text.Get("updates", settings.UpdatesItself);
             settings.SetResolution(text.Get("width", 0), text.Get("height", 0));
             settings.IsFullscreen = text.Get("fullscreen", settings.IsFullscreen);
             settings.FrameRate = text.Get("frame-rate", settings.FrameRate);

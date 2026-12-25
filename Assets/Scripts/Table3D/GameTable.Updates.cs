@@ -1,0 +1,78 @@
+using System;
+using System.Net.Http;
+using System.Threading;
+using Commander.Services;
+using UnityEngine;
+
+namespace Commander.Table3D
+{
+    // New versions of the app. In the editor there are none, because there the project itself is changed.
+    public sealed partial class GameTable
+    {
+        /// <summary>In seconds, between two looks for a new version. GitHub answers 60 times per hour.</summary>
+        private const float UpdateInterval = 600;
+
+        /// <summary>In seconds. Sooner than this, the same answer would come again.</summary>
+        private const float ShortestUpdateInterval = 60;
+
+        private HttpClient _updateHttp;
+        private CancellationTokenSource _updateEnd;
+        private Updater _updater;
+        private UpdateBar _updateBar;
+        private float _lastUpdateLook = float.NegativeInfinity;
+        private bool _restartsAfterUpdate;
+
+        private void LoadUpdates()
+        {
+            var isMac = Application.platform == RuntimePlatform.OSXPlayer;
+            if (!isMac && Application.platform != RuntimePlatform.WindowsPlayer) return;
+            if (!Version.TryParse(Application.version, out var version) || !(AppPlace.Find(Application.dataPath, isMac) is AppPlace place)) return;
+            _updateHttp = ServiceHttp.CreateClient();
+            _updateEnd = new CancellationTokenSource();
+            _updater = new Updater(new ReleasePage(_updateHttp), place, version, Debug.LogWarning);
+            Application.quitting += InstallUpdate;
+        }
+
+        private void UnloadUpdates()
+        {
+            Application.quitting -= InstallUpdate;
+            _updateEnd?.Cancel();
+            _updateEnd?.Dispose();
+            _updateEnd = null;
+            _updateHttp?.Dispose();
+            _updateHttp = null;
+            _updater = null;
+            _updateBar = null;
+        }
+
+        /// <summary>The menu shows it. Null when this app does not update itself.</summary>
+        private UpdateBar CreateUpdateBar() => _updateBar = _updater == null ? null : new UpdateBar(_updater, () => CanContinue || _online.IsGameRunning, RestartForUpdate);
+
+        private void TickUpdates()
+        {
+            if (_updater == null) return;
+            LookForUpdate(UpdateInterval);
+            if (!_isAtTable) _updateBar.Show(_local.UpdatesItself);
+        }
+
+        /// <param name="interval">How long ago the last look has to be, in seconds.</param>
+        private void LookForUpdate(float interval)
+        {
+            if (_updater == null || !_local.UpdatesItself || Time.realtimeSinceStartup - _lastUpdateLook < interval) return;
+            _lastUpdateLook = Time.realtimeSinceStartup;
+            _ = _updater.LookAsync(_updateEnd.Token);
+        }
+
+        private void RestartForUpdate()
+        {
+            _restartsAfterUpdate = true;
+            _askedToQuitAt = Time.realtimeSinceStartup; // The button has asked already.
+            Application.Quit();
+        }
+
+        private void InstallUpdate()
+        {
+            if (_local.UpdatesItself) _updater.Install(_restartsAfterUpdate);
+        }
+    }
+}

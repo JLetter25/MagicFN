@@ -283,8 +283,9 @@
     margin-right: 10px;
 }
 
-/* Playing with friends: the code for them, or whose game it is. */
-.menu-online {
+/* Playing with friends: the code for them, or whose game it is. A new version of the app has a line like it. */
+.menu-online,
+.menu-update {
     flex-direction: row;
     flex-shrink: 0;
     align-items: center;
@@ -292,7 +293,8 @@
     padding: 10px 16px;
 }
 
-.menu-online > .unity-label {
+.menu-online > .unity-label,
+.menu-update > .unity-label {
     flex-shrink: 0;
     margin: 0 12px 0 0;
     padding: 0;
@@ -304,7 +306,8 @@
     color: var(--accent);
 }
 
-.menu-online > .menu-notice {
+.menu-online > .menu-notice,
+.menu-update > .menu-notice {
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;

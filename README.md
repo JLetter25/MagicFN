@@ -42,8 +42,11 @@ things that do not work yet are craft and meld.
 
 ## Play it
 
-There is no finished app to download. The game runs inside the Unity editor, which can also
-[make an app](#make-an-app-for-friends) for people who do not have Unity.
+Finished apps for Mac and Windows are on the [Releases](https://github.com/JLetter25/MagicFN/releases) page, from version 0.8.0 on. `Read me
+first.txt` in the zip file says how to open them. After that the app updates itself: it gets a new version while you play, and installs it when
+you quit. When it cannot change its own folder, the main menu links to the download instead.
+
+To run the game inside the Unity editor, which can also [make the app](#make-an-app-for-friends):
 
 1. Install Unity **6000.7.1f1** through Unity Hub.
 2. Clone the repository, and add its folder to Unity Hub as a project.
@@ -97,6 +100,17 @@ in the zip file says what to do:
 - **Mac:** open the app once, then go to System Settings > Privacy & Security and select Open Anyway.
 - **Windows:** extract the zip file, open `MagicFN.exe`, then select More info and Run anyway. With Smart App Control on,
   Windows does not allow it at all.
+
+### Publish a new version
+
+An app only finds versions that are on the Releases page, with both zip files. After the steps for a new version in [CHANGELOG.md](CHANGELOG.md),
+with that commit on `main` and the apps made from it, run this with the [GitHub CLI](https://cli.github.com) signed in:
+
+```
+Tools/publish.sh
+```
+
+It checks that everything fits together, and shows what it publishes before it asks. Everybody's app then updates itself.
 
 Think before you share it widely. The [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy) of Wizards of
 the Coast does not allow their cards and pictures in other games, not even in free ones.

@@ -36,7 +36,7 @@ Full means that the game understood the text. It does not mean that somebody tes
 **Decks** in the main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
 **Coverage** button on the rules test screen described below. It is always up to date.
 
-Of the 1,050 most played Commander cards, all were Full on December 25, 2026, and of the first 10,500 it was 8,829. What is
+Of the 1,050 most played Commander cards, all were Full on December 25, 2026, and of the first 10,500 it was 8,882. What is
 left are mostly cards with a wording of their own.
 [CLAUDE.md](CLAUDE.md) has the detailed list, the other known gaps and the roadmap.
 

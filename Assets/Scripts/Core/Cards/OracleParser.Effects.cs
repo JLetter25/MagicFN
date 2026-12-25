@@ -307,7 +307,7 @@ namespace Commander.Core.Cards
         private static readonly Regex ForEach = new Regex(@"^(?:for each (?<noun>[^,]+), (?<rest>.+)|(?<rest>.+) for each (?<noun>[^,]+?)(?<tail> until end of turn)?)$", Options);
         private static readonly Regex May = new Regex(@"^(?<who>.+?) may (?<rest>.+)$", Options);
         private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
-            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
+            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
 
         /// <summary>A sentence or a part of one. Longer ones are taken apart until every part is known.</summary>
         private Effect ParseClause(string text)
@@ -712,6 +712,8 @@ namespace Commander.Core.Cards
                 return artifact == null ? null : new Func<EffectContext, CardDefinition>(_ => artifact);
             }
 
+            // "With "{T}: Add {G}" and "{2}: Draw a card."": both are abilities of the token.
+            what = Regex.Replace(what, "( with \"[^\"]+)\" and \"([^\"]+\")$", "$1\n$2", RegexOptions.CultureInvariant);
             if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
             var quoted = Regex.Match(what, "^(?<rest>[^\"]+?),? (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;

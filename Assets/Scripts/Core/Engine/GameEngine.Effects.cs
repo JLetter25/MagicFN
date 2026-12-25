@@ -623,7 +623,7 @@ namespace Commander.Core.Engine
 
         void IGameEffects.Unattach(int cardId)
         {
-            State.GetCard(cardId).AttachedToId = null;
+            TakeOff(State.GetCard(cardId));
             State.Touch();
         }
 

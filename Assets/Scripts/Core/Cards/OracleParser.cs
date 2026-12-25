@@ -285,6 +285,17 @@ namespace Commander.Core.Cards
                 _behavior.UnimplementedLines.Add(original);
                 return;
             }
+            if (UpkeepOtherwise.Match(line) is { Success: true } upkeep && !_isSpell && AddUnusualUpkeep(line, upkeep.Groups["what"].Value))
+            {
+                _behavior.ImplementedLines.Add(original);
+                return;
+            }
+            _scope = new Scope();
+            if (Reinforces.IsMatch(line) && TrySharedLine(line))
+            {
+                _behavior.ImplementedLines.Add(original);
+                return;
+            }
             if (TryKeywordLine(line, original)) return;
 
             _scope = new Scope();

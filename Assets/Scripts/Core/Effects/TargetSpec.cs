@@ -180,7 +180,8 @@ namespace Commander.Core.Effects
                 if (card.HasKeyword(Keyword.Hexproof)) return $"{card.Name} has hexproof.";
                 if (card.HasQualityKeyword(Keyword.HexproofFrom, source)) return $"{card.Name} has hexproof from {source.Name}.";
             }
-            var ban = context.State.FindRules(RuleType.CannotBeTargeted).FirstOrDefault(r => RuleChange.IsAbout(r.Ability.Rule.Player, r.ControllerId, context.ControllerId) && r.Fits(r.Ability.Rule.Cards, card) && r.Fits(r.Ability.Rule.OtherCards, source));
+            var ban = context.State.FindRules(RuleType.CannotBeTargeted).FirstOrDefault(r => RuleChange.IsAbout(r.Ability.Rule.Player, r.ControllerId, context.ControllerId) && r.Fits(r.Ability.Rule.Cards, card) && r.Fits(r.Ability.Rule.OtherCards, source) &&
+                (!r.Ability.Rule.OnlyBySpells || (context.Item?.Kind == StackItemKind.Spell || (context.Item == null && context.IsAnnouncing))));
             if (ban.Source != null) return $"{card.Name} can't be the target of {source.Name}.";
             return card.IsProtectedFrom(source) ? $"{card.Name} has protection from {source.Name}." : null;
         }

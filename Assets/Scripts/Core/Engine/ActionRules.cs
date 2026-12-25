@@ -345,6 +345,10 @@ namespace Commander.Core.Engine
             var most = GetCombatLimit(state, "block") - state.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Count();
             if (action.Blocks.Select(b => b.BlockerId).Distinct().Count() > most) return $"No more than {GetCombatLimit(state, "block")} creature(s) can block.";
 
+            // "Each opponent can't block with more than one creature."
+            var each = state.FindRules(RuleType.CombatLimit, state.GetPlayer(action.PlayerId)).Where(r => r.Ability.Rule.Keyword == "block each").Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
+            if (action.Blocks.Select(b => b.BlockerId).Distinct().Count() > each) return $"You can block with no more than {each} creature(s).";
+
             if (action.Blocks.Count > 0 && action.Blocks.Select(b => b.BlockerId).Concat(state.Combat.Attackers.SelectMany(a => a.BlockerIds)).Distinct().Count() == 1 &&
                 state.GetCard(action.Blocks[0].BlockerId) is CardInstance lonely && lonely.HasKeyword(Keyword.CannotBlockAlone)) return $"{lonely.Name} can't block alone.";
 

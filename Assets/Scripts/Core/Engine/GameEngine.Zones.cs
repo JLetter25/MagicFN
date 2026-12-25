@@ -549,9 +549,11 @@ namespace Commander.Core.Engine
                 foreach (var request in new SetUpTrigger("At the beginning of the next cleanup step, ~'s controller sacrifices it.", new TriggerCondition(TriggerType.CleanupStep), new Sacrifice(itself)).Run(enterContext)) yield return request;
             }
             ReportMissingRules(card);
+            // It enters attacking, so it does already when something looks at it as it enters.
+            if (_entersAttacking is (int attackerId, GameTarget attacked) && attackerId == card.InstanceId) ((IGameEffects)this).PutIntoAttack(attackerId, attacked);
+            if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
-            if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
             if (HasChapters(card))
             {
                 var chapter = 1;
@@ -694,6 +696,7 @@ namespace Commander.Core.Engine
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
             if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature)) return;
             if (card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
+            TakeOff(card);
             card.AttachedToId = to.InstanceId;
             card.Timestamp = State.NextId++;
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");

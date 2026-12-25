@@ -27,6 +27,9 @@ These situations can come up with cards that count as Full, and the engine then 
 - Face-down cards are only shown to everybody when they leave the battlefield, and not when their owner loses or the game ends.
 - **Naming a card** (201.4): you choose from the cards that lie open and those of your own deck, not from all cards that exist. The names in
   other decks would tell you what is in them.
+- **Mana for X counters or X tapped tokens** (Molten Slagheap, Hazel of the Rootbloom) is made without the stack, but only while you have priority and not
+  in the middle of paying a cost. Automatic payment does not use it.
+- When an Aura gives protection and "doesn't remove" some Auras, those also stay if another card gives the same protection.
 - Dredge and other things that happen instead of a draw replace normal draws, but not a draw that is part of an effect written for one single card.
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
 - Creatures and artifacts tapped for waterbending can also pay the generic mana in the cost of the spell itself.
@@ -215,6 +218,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | --- | --- | --- | --- |
 | 700.2 | Modes, also with a cost or more than once | Tested | `TriggerTests.ModesAreChosenWhileCasting`, `TriggerTests.ModesWithoutATargetAreNotOffered`, `RulesMechanicTests.AConfluenceCanUseOneModeThreeTimes`, `LateFamilyTests.ASeasonHasFivePawprints`, `LateFamilyTests.AModeThatWasChosenIsGoneForGood` |
 | 701.3 | Attaching | Tested | `RulesObjectTests.AttachingToTheSameCreatureAgainDoesNothing` |
+| 701.3d | What becomes unattached, also by leaving the battlefield | Tested | `ThirdSharedWordsTests.GraftedWargearSacrificesTheCreatureItComesOff`, `ThirdSharedWordsTests.GraftedExoskeletonAlsoDoesThatWhenItIsDestroyed` |
+| 701.35 | Detain | Tested | `ThirdSharedWordsTests.LaviniaDetainsUntilYourNextTurnAlsoWhenSheLeaves` |
 | 701.6 | Countering | Tested | `StapleCardTests.CounterspellStopsASpell` |
 | 701.4 | Behold | Tested | `NearWordsTests.ThePassageLooksForAnElf` |
 | 701.8 | Destroying | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible` |
@@ -250,6 +255,9 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.12 | Indestructible | Tested | `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesCombatTests.DamageStaysWhenIndestructibleEnds` |
 | 702.15 | Lifelink | Tested | `CombatKeywordTests.LifelinkSavesAPlayerWhoWouldDieFromTheSameCombat`, `RulesCombatTests.SeveralInstancesOfLifelinkCountOnce` |
 | 702.16 | Protection of permanents | Tested | `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets`, `PermanentTests.ProtectionMakesAnAuraFallOff` |
+| 702.16 | Protection that does not remove some Auras | Tested, see "Known differences" | `ThirdSharedWordsTests.FlickeringWardStillRemovesOtherWhiteAuras`, `ThirdSharedWordsTests.BenevolentBlessingKeepsOnlyYourAuras`, `ThirdSharedWordsTests.SpectraWardKeepsAurasButNoColoredEquipment` |
+| 702.24 | Cumulative upkeep that is something to do | Tested | `ThirdSharedWordsTests.BraidOfFireGivesOneManaMoreEachTurn`, `ThirdSharedWordsTests.PhyrexianSoulgorgerEatsAsManyCreaturesAsItHasAge` |
+| 702.77 | Reinforce | Tested | `ThirdSharedWordsTests.ReinforceXPutsXCountersFromTheHand` |
 | 702.19 | Trample | Tested, see "Known differences" | `CombatKeywordTests.TrampleSendsOnlyTheExcessThrough`, `CombatKeywordTests.TrampleGoesOnToTheAttackedPlaneswalker`, `RulesCombatTests.TrampleAndDeathtouchNeedOnlyOneDamagePerBlocker`, `RulesCombatTests.TrampleCountsDamageThatTheBlockerAlreadyHas`, `RulesCombatTests.TrampleIgnoresThatTheBlockerIsProtectedOrIndestructible`, `RulesCombatTests.ATramplerWhoseBlockerIsGoneDealsAllItsDamage` |
 | 702.20 | Vigilance | Tested | `RulesCombatTests.VigilanceLostAfterAttackingDoesNotTap` |
 | 702.21 | Ward | Tested | `CombatKeywordTests.WardCountersUnlessItsCostIsPaid`, `CombatKeywordTests.WardCanCostLifeAndIgnoresItsOwnController`, `RulesSpellTests.EachInstanceOfWardTriggers` |
@@ -268,7 +276,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.75 | Hideaway | Tested | `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
 | 702.81, 702.133, 702.138 | Retrace, jump-start and escape | Tested | `RealZoneTests.EveryWayToCastFromTheGraveyardIsOffered` |
 | 702.89 | Umbra armor | Tested | `RealZoneTests.UmbraArmorSavesTheCreatureFromDamageAndDestruction` |
-| 702.49 | Ninjutsu and commander ninjutsu | Tested | `RulesMechanicTests.ANinjaTakesThePlaceOfAnUnblockedAttacker`, `RulesMechanicTests.ABlockedAttackerCannotBeReturnedForNinjutsu` |
+| 702.49 | Ninjutsu and commander ninjutsu | Tested | `RulesMechanicTests.ANinjaTakesThePlaceOfAnUnblockedAttacker`, `RulesMechanicTests.ABlockedAttackerCannotBeReturnedForNinjutsu`, `ThirdSharedWordsTests.ThousandFacedShadowCopiesAnotherAttackerAfterNinjutsu` |
 | 702.62 | Suspend | Tested, see "Known differences" | `RulesMechanicTests.ASuspendedSpellIsCastWhenTheLastCounterIsGone`, `RulesMechanicTests.ASuspendedCreatureHasHaste` |
 | 702.94 | Miracle | Tested, see "Known differences" | `RulesMechanicTests.MiracleWorksForTheFirstCardOfATurnOnly` |
 | 702.120, 702.172, 702.183 | Escalate, spree and tiered | Tested | `RulesMechanicTests.EscalateCostsMoreForEachFurtherMode`, `RulesMechanicTests.EachSpreeModeCostsItsOwnMana`, `RulesMechanicTests.TieredChoosesExactlyOneCost` |
@@ -319,7 +327,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 704.5z | Roles | Tested | `RulesMechanicTests.ANewerRoleReplacesTheOlderOne` |
 | 704.5r, 704.5u | Counter limits, sectors | Missing | |
 | 704.5t | A dungeon leaves after its last room | Tested | `DungeonTests.TheLastRoomCompletesTheDungeon` |
-| 705, 706 | Flipping coins and rolling dice | Tested | `MechanicFamilyTests.EachWonFlipCounts`, `MechanicFamilyTests.EachDieGivesATokenOrACounter`, `PlainWordsTests.KrarksThumbWinsMoreFlips`, `PlainWordsTests.PlanarChaosAsksTheCoinOfWhoeverCasts` |
+| 705, 706 | Flipping coins and rolling dice | Tested | `MechanicFamilyTests.EachWonFlipCounts`, `MechanicFamilyTests.EachDieGivesATokenOrACounter`, `PlainWordsTests.KrarksThumbWinsMoreFlips`, `PlainWordsTests.PlanarChaosAsksTheCoinOfWhoeverCasts`, `ThirdSharedWordsTests.WyllIgnoresTheLowestDie` |
 | 707 | Copies of permanents, when they enter or are tokens | Tested | `CopyTests.CloneBecomesTheCreatureWithItsAbilities`, `CopyTests.ACopyOfACopyKeepsTheExceptions`, `CopyTests.ATokenCanBeACopy` |
 | 707.4, 707.10 | Becoming a copy later, and copies of spells and abilities | Tested | `RealEffectTests.ThespiansStageStaysACopyAndMirageMirrorDoesNot`, `SpellCopyTests.ReverberateCopiesWithANewTarget`, `SpellCopyTests.StrionicResonatorCopiesATrigger` |
 | 708 | Face-down spells and permanents | Tested, see "Known differences" | `FaceDownTests.AMorphIsCastFaceDownAsATwoTwoWithoutAnything`, `FaceDownTests.TurningItFaceUpUsesNoStackAndTriggers`, `FaceDownTests.ItCanBeTurnedUpEvenWhenItHasLostAllAbilities`, `FaceDownTests.AFaceDownCreatureThatDiesIsShownAndItsOwnAbilityDoesNothing`, `FaceDownTests.OnlyItsControllerSeesWhichCardItIs`, `FaceDownTests.HoodedHydraGetsItsCountersWhenTurnedUp`, `FaceDownTests.ALandWithMorphIsACreatureOnlyWhileItIsFaceDown` |

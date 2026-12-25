@@ -66,7 +66,7 @@ namespace Commander.Core.Engine
             }
             foreach (var card in detached)
             {
-                card.AttachedToId = null;
+                TakeOff(card);
                 ReportStateBasedAction(StateBasedAction.IllegalEquipment, State.GetPlayer(card.ControllerId), card, $"{card.Name} comes off.");
                 Raise(new PermanentAttached(card.InstanceId, null));
             }
@@ -155,7 +155,7 @@ namespace Commander.Core.Engine
         private bool HasLegalHost(CardInstance aura) => aura.EnchantsOnly == null && aura.Face.Behavior.Enchant.Cards == null
             ? !aura.IsCreature && aura.AttachedToPlayerId is int playerId && !State.GetPlayer(playerId).HasLost && !State.GetPlayer(playerId).IsProtectedFrom(aura) &&
                 (aura.Face.Behavior.Enchant.Players != Side.Opponent || playerId != aura.ControllerId)
-            : !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && (host.Zone != ZoneType.Battlefield || !host.IsProtectedFrom(aura)) &&
+            : !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && (host.Zone != ZoneType.Battlefield || StaysOn(host, aura)) &&
             CanEnchant(aura, host);
 
         /// <summary>Animate Dead enchants a card in a graveyard, until it has put that card onto the battlefield.</summary>
@@ -163,12 +163,23 @@ namespace Commander.Core.Engine
             ? host.InstanceId == cardId && host.ZoneChangeCount == zoneChanges && host.Zone == ZoneType.Battlefield && host.IsCreature
             : host.Zone == aura.Face.Behavior.Enchant.Zone && aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
 
+        /// <summary>Nothing stays on a permanent with protection from it, unless the one that gives the protection makes an exception.</summary>
+        private bool StaysOn(CardInstance host, CardInstance card) => !host.IsProtectedFrom(card) ||
+            State.Battlefield.Any(o => o.AttachedToId == host.InstanceId && o.Face.Behavior.KeepsAttached?.Invoke(card, o) == true);
+
+        private void TakeOff(CardInstance card)
+        {
+            if (!(card.AttachedToId is int hostId)) return;
+            card.AttachedToId = null;
+            Trigger(new TriggerEvent(TriggerType.BecomesUnattached) { Card = card, PlayerId = card.ControllerId, Amount = hostId });
+        }
+
         /// <summary>
         /// Equipment only stays on creatures and while it is not one itself, and nothing stays on a permanent with protection from it.
         /// What is neither an Aura nor Equipment any more comes off, such as Dowsing Dagger as a land (rule 704.5p).
         /// </summary>
         private bool IsOnIllegalHost(CardInstance card) =>
-            card.AttachedToId is int id && (card.IsEquipment ? State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || host.IsProtectedFrom(card)) : !card.Effective.HasType("Aura"));
+            card.AttachedToId is int id && (card.IsEquipment ? State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || !StaysOn(host, card)) : !card.Effective.HasType("Aura"));
 
         private void RemoveStrayTokens()
         {

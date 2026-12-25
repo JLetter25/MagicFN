@@ -39,6 +39,15 @@ namespace Commander.Table3D
         /// <summary>Cards of opponents have the larger text from this size on.</summary>
         private const float LargeText = 1.8f;
 
+        /// <summary>Your own cards have the smaller text up to this size.</summary>
+        private const float SmallText = 1.4f;
+
+        /// <summary>What "attacks Bot 1" needs on a card.</summary>
+        private const float AttackNoteWidth = 110;
+
+        /// <summary>A name has only one line on cards that show less than this.</summary>
+        private const float NarrowCard = 90;
+
         /// <summary>The part of a card's height with its name.</summary>
         private const float NameLine = 0.11f;
 
@@ -228,7 +237,8 @@ namespace Commander.Table3D
             if (last.Life != seat.Life)
             {
                 var change = seat.Life - last.Life + (now < last.Until ? last.Change : 0);
-                last = (seat.Life, change, now + LifeChangeTime);
+                var isTold = seat.Life < last.Life && _damageShownUntil.TryGetValue(seat.PlayerId, out var until) && now < until;
+                last = isTold ? (seat.Life, 0, 0) : (seat.Life, change, now + LifeChangeTime);
             }
             _shownLife[seat.PlayerId] = last;
             label.Life.text = seat.HasLost ? "out" : seat.Life.ToString();
@@ -305,10 +315,13 @@ namespace Commander.Table3D
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
             label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
             var isAcross = _view.Mode != TableCameraMode.Free && card.SeatId != TableGame.You && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
-            var isSmall = isAcross && _layout.Cards.Where(c => c.Card == card).Select(c => c.Scale).FirstOrDefault() < LargeText;
-            var notes = pick ?? string.Join(", ", isAcross ? card.Notes.Except(MinorNotes) : card.Notes);
-            var isAttacking = notes.StartsWith(AttackNote, StringComparison.Ordinal);
-            ShowTag(label.Notes, isSmall && isAttacking ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
+            var place = _layout.Cards.FirstOrDefault(c => c.Card == card);
+            // A card on its way has no place yet.
+            var isPlaced = place.Card != null;
+            var isSmall = isAcross ? place.Scale < LargeText : isOnBattlefield && isPlaced && place.Scale < SmallText;
+            var isAttacking = (pick ?? card.Notes.FirstOrDefault())?.StartsWith(AttackNote, StringComparison.Ordinal) == true;
+            var notes = pick ?? string.Join(", ", isAcross || isAttacking ? card.Notes.Except(MinorNotes) : card.Notes);
+            ShowTag(label.Notes, isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth)) ? ("\u00BB " + notes.Substring(AttackNote.Length)).Replace(" you", "") : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
             ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
@@ -323,6 +336,8 @@ namespace Commander.Table3D
             label.Root.EnableInClassList("table-card--commander", card.IsCommander);
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
             label.Root.EnableInClassList("table-card--small", isSmall);
+            // Otherwise a long name would be broken into single letters.
+            label.Root.EnableInClassList("table-card--narrow", isPlaced && place.VisibleWidth * _pixelsPerUnit < NarrowCard);
         }
 
         /// <summary>These have a dark box behind them, which must not be there without a text.</summary>

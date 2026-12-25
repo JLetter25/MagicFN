@@ -50,6 +50,9 @@ namespace Commander.Table3D
         /// <summary>The rules of the next game.</summary>
         public MatchSettings Match { get; set; } = new MatchSettings();
 
+        /// <summary>Of the tokens that the cards of the next game can make, or null.</summary>
+        public TokenPictures TokenPictures { get; set; }
+
         /// <summary>What others call you in an online game.</summary>
         public string YourName { get; set; } = "Player 1";
 
@@ -176,6 +179,14 @@ namespace Commander.Table3D
         {
             if (ChoosingPlayer != TableGame.You) _picks[ChoosingPlayer] = null;
         }
+
+        /// <summary>The cards of everybody who plays in the next game.</summary>
+        /// <param name="practiceCards">See <see cref="CreateSeats"/>.</param>
+        public IEnumerable<CardDefinition> FindAllCards(IReadOnlyDictionary<string, CardDefinition> practiceCards) =>
+            Enumerable.Range(0, PlayerCount).Select(GetPick).Where(p => p != null).SelectMany(p => p.Cards.Values).Concat(practiceCards.Values);
+
+        /// <summary>What the engine needs to know about the next game, apart from who plays.</summary>
+        public GameOptions CreateOptions() => new GameOptions { Rules = Match.CreateRules(), TokenPictures = TokenPictures, SkipsFaults = true };
 
         /// <summary>One seat per player, with you in the first one.</summary>
         /// <param name="practiceCards">

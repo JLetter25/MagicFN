@@ -875,7 +875,8 @@ namespace Commander.Tests
             game.AdvanceTo(TurnStep.Upkeep, 1);
             game.AdvanceTo(TurnStep.Upkeep);
             game.ResolveStack();
-            Assert.That((remora.Zone, remora.GetCounters("age"), game.State.PendingChoice), Is.EqualTo((ZoneType.Battlefield, 0, (ChoiceRequest)null)));
+            Assert.That((remora.Zone, remora.GetCounters("age")), Is.EqualTo((ZoneType.Battlefield, 0)));
+            Assert.That(game.State.PendingChoice, Is.Null);
         }
 
         [Test]

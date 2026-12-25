@@ -18,6 +18,13 @@ namespace Commander.Table3D
         /// <summary>More answers than this stay in the side panel when cards on the table are chosen.</summary>
         private const int MostCalloutAnswers = 4;
 
+        // The box with pictures. The widths fit .question-card and .question in GameQuestion.uss.
+        private const int FewestColumns = 3;
+        private const int MostColumns = 7;
+        private const float PictureWidth = 188;
+        private const float BoxFrame = 60;
+        private const float WidestBox = 0.9f;
+
         private VisualElement _questionPlace;
         private VisualElement _questionBox;
         private Image _questionPicture;
@@ -39,6 +46,12 @@ namespace Commander.Table3D
 
         /// <summary>True while a question of yours is in the box.</summary>
         private bool IsAsking { get; set; }
+
+        /// <summary>You choose attacks or blocks.</summary>
+        private bool IsFighting => _game.Picks != null && _game.IsWaitingForYou;
+
+        /// <summary>The callout asks you something, so it needs its place.</summary>
+        private bool IsAskingOnTable => IsFighting || (_game.GetQuestion() is TableQuestion question && (question.Look == QuestionLook.OnTable || IsQuestionHidden));
 
         private void BuildQuestion()
         {
@@ -86,6 +99,7 @@ namespace Commander.Table3D
             PutOnTop(_questionPlace);
             if (pile != null) ShowPile(pile);
             else ShowQuestion(question);
+            FitBox(pile != null || question.Look == QuestionLook.Pictures);
             foreach (var (card, picture, label) in _questionPictures)
             {
                 var image = _images.Get(card);
@@ -146,6 +160,19 @@ namespace Commander.Table3D
                     Refresh();
                 }) { text = "Look at the Table", name = "hide-question" }, "quiet-button");
             }
+        }
+
+        /// <summary>The box is as wide as its cards need, but leaves room for the text above them.</summary>
+        private void FitBox(bool hasPictures)
+        {
+            if (!hasPictures)
+            {
+                _questionBox.style.width = StyleKeyword.Null;
+                return;
+            }
+            var width = _tableArea.layout.width;
+            var most = float.IsNaN(width) || width <= 0 ? MostColumns : Mathf.Clamp(Mathf.FloorToInt((width * WidestBox - BoxFrame) / PictureWidth), FewestColumns, MostColumns);
+            _questionBox.style.width = Mathf.Clamp(_questionPictures.Count, FewestColumns, most) * PictureWidth + BoxFrame;
         }
 
         private static bool IsLand(TableCard card) => card.TypeLine.Contains("Land");
@@ -227,13 +254,19 @@ namespace Commander.Table3D
         private bool ShowQuestionInCallout()
         {
             var question = _game.GetQuestion();
-            var isFight = _game.Picks != null && _game.IsWaitingForYou;
-            var isShown = isFight || (question != null && !IsAsking);
+            var isFight = IsFighting;
+            var isShown = IsAskingOnTable;
             var offers = new List<(string Text, System.Action Click, bool IsQuiet)>();
             if (isShown && question != null)
             {
                 if (question.Look != QuestionLook.OnTable) offers.Add((question.Look == QuestionLook.Pictures ? "Show the Cards" : "Show the Answers", ShowHiddenQuestion, false));
-                else if (question.Others.Count <= MostCalloutAnswers) offers.AddRange(question.Others.Select(a => (a.Text, (System.Action)(() => Submit(a)), a.IsQuiet)));
+                else
+                {
+                    // Players are selected on the table. Taking it back always has to be at hand.
+                    var answers = question.Others.Where(a => a.PlayerId == null).ToList();
+                    if (answers.Count > MostCalloutAnswers) answers.RemoveAll(a => !a.IsQuiet);
+                    offers.AddRange(answers.Select(a => (a.Text, (System.Action)(() => Submit(a)), a.IsQuiet)));
+                }
             }
             var key = $"{_game.QuestionId}|{string.Join("|", offers.Select(o => o.Text))}";
             if (key != _shownCalloutAnswers)

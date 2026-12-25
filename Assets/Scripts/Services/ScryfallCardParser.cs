@@ -40,6 +40,8 @@ namespace Commander.Services
                 Loyalty = Text(RootOrFront("loyalty")),
                 Defense = Text(RootOrFront("defense")),
                 Artist = Text(RootOrFront("artist")) ?? "",
+                TokenIds = (json["all_parts"] as JArray)?.OfType<JObject>().Where(p => Text(p["component"]) == "token").Select(p => Text(p["id"]))
+                    .Where(id => id != null).ToArray() ?? Array.Empty<string>(),
                 Legalities = ParseLegalities(json["legalities"] as JObject),
                 ImageUris = ParseImages(json["image_uris"] as JObject),
                 CardFaces = faceObjects.Select(ParseFace).ToArray()

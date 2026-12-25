@@ -102,7 +102,9 @@ namespace Commander.Table3D
                 .Distinct().OrderByDescending(s => (long)s.Width * s.Height).ToList();
             // Another shape than the screen has would leave black bars.
             var fitting = sizes.Where(s => Math.Abs((float)s.Width / s.Height * screenHeight / screenWidth - 1) < SameShape).ToList();
-            return new[] { (0, 0), chosen }.Concat((fitting.Count > 1 ? fitting : sizes).Take(MostSizes)).Distinct().ToList();
+            var listed = (fitting.Count > 1 ? fitting : sizes).Take(MostSizes);
+            // Each keeps its place whichever is chosen, so that the buttons do not move under the mouse.
+            return new[] { (0, 0) }.Concat(listed.Append(chosen).Where(s => s.Item1 > 0).Distinct().OrderByDescending(s => (long)s.Item1 * s.Item2)).ToList();
         }
 
         public string ToText()

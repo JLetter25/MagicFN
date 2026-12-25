@@ -23,8 +23,7 @@
 }
 
 .question--cards {
-    width: 88%;
-    max-width: 1320px;
+    max-width: 96%;
     align-items: stretch;
 }
 

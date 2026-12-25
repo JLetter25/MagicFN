@@ -41,6 +41,9 @@ namespace Commander.Core.Models
         /// <summary>Who painted the front, for the credit that art without its frame needs.</summary>
         public string Artist { get; set; } = "";
 
+        /// <summary>Scryfall's numbers of the tokens that this card can make.</summary>
+        public IReadOnlyList<string> TokenIds { get; set; } = Array.Empty<string>();
+
         /// <summary>Format name to status, e.g. "commander" to "legal", "not_legal", "banned" or "restricted".</summary>
         public IReadOnlyDictionary<string, string> Legalities { get; set; } = new Dictionary<string, string>();
 

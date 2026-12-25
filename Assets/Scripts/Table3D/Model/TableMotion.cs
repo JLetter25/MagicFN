@@ -124,7 +124,7 @@ namespace Commander.Table3D
 
         /// <summary>How long a card of your hand takes to come up, and how much larger it is then.</summary>
         private const float RaiseTime = 0.1f;
-        private const float RaisedScale = 1.3f;
+        private const float RaisedScale = 3.3f;
 
         private int? _raised;
         private List<MovingCard> _cards = new List<MovingCard>();
@@ -228,7 +228,7 @@ namespace Commander.Table3D
         {
             if (card.Raised <= 0 || _layout == null) return card.Now;
             var now = card.Now;
-            var scale = now.Scale * RaisedScale;
+            var scale = Math.Max(now.Scale, RaisedScale);
             var room = Math.Max(0, _layout.Width / 2 - TableLayout.CardWidth * scale / 2);
             var x = Math.Max(-room, Math.Min(room, now.X));
             return CardPose.Between(now, new CardPose(x, now.Z + TableLayout.CardDepth * (scale - now.Scale) / 2, scale, 0), card.Raised);

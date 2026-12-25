@@ -693,20 +693,32 @@ namespace Commander.Tests
             var row = layout.Cards.Where(c => c.Card.SeatId == 0 && c.Card.Zone == ZoneType.Battlefield).ToList();
             Assert.That(row, Has.Count.EqualTo(creatures));
             Assert.That(row.Max(c => c.X + c.Width / 2), Is.LessThan(layout.CalloutLeft + 0.001f));
-            Assert.That(free.Cards.Where(c => c.Card.Zone == ZoneType.Battlefield).Min(c => c.Scale), Is.GreaterThanOrEqualTo(2));
+            foreach (var card in row.Concat(free.Cards)) Assert.That(card.VisibleWidth, Is.GreaterThan(card.Width / 2));
+            if (creatures <= 8) Assert.That(free.Cards.Where(c => c.Card.Zone == ZoneType.Battlefield).Min(c => c.Scale), Is.GreaterThanOrEqualTo(2));
+            CheckRows(layout);
         }
 
         [Test]
-        public void FifteenCreaturesOfEveryOpponentCanBeReadInFull([Range(2, 4)] int players)
+        public void EveryCreatureOfAnOpponentCanBeReadInFull([Range(2, 4)] int players, [Values(5, 15, 24)] int creatures)
         {
             var test = new TestGame(players);
             for (var player = 1; player < players; player++)
             {
-                for (var i = 0; i < 15; i++) test.Put(player, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1, 1));
+                for (var i = 0; i < creatures; i++) test.Put(player, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1, 1));
             }
             var layout = new TableLayout(new TableView(test.State, TableGame.You), 17.5f);
             foreach (var card in layout.Cards.Where(c => c.Card.SeatId > 0 && c.Card.Zone == ZoneType.Battlefield)) Assert.That(card.VisibleWidth, Is.EqualTo(card.Width).Within(0.01f));
             CheckRows(layout);
+        }
+
+        [TestCase(7)]
+        [TestCase(12)]
+        public void TheCostsInYourHandCanBeSeen(int cards)
+        {
+            var test = CreateMain();
+            for (var i = 0; i < cards; i++) test.Put(0, TestGame.Bear, ZoneType.Hand);
+            var hand = new TableLayout(new TableView(test.State, TableGame.You), 15).Cards.Where(c => c.Card.Zone == ZoneType.Hand).ToList();
+            foreach (var card in hand) Assert.That(card.VisibleWidth, Is.EqualTo(card.Width).Within(0.01f));
         }
 
         [Test]
@@ -795,10 +807,17 @@ namespace Commander.Tests
         private static void CheckRows(TableLayout layout)
         {
             // Rows must not cover each other. The depth of a tapped card is smaller, so this looks at the untapped size.
-            // Opponents are next to each other, so their rows are not compared.
+            // Opponents are next to each other, so their rows are not compared. Spells on the stack can lie next to a row.
+            foreach (var spell in layout.Cards.Where(c => c.Card.Zone == ZoneType.Stack))
+            foreach (var card in layout.Cards.Where(c => c.Card.Zone != ZoneType.Stack))
+            {
+                var isBeside = Math.Abs(spell.X - card.X) >= (spell.Width + card.Width) / 2 - 0.001f;
+                var isAbove = Math.Abs(spell.Z - card.Z) >= (spell.Scale + card.Scale) * TableLayout.CardDepth / 2 - 0.001f;
+                Assert.That(isBeside || isAbove, $"{spell.Card.Name} covers {card.Card.Name}.");
+            }
             foreach (var other in layout.Seats.Where(s => s.PlayerId != TableGame.You))
             {
-                var rows = layout.Cards.Where(c => c.Card.SeatId == TableGame.You || c.Card.SeatId == other.PlayerId || c.Card.Zone == ZoneType.Stack)
+                var rows = layout.Cards.Where(c => c.Card.Zone != ZoneType.Stack && (c.Card.SeatId == TableGame.You || c.Card.SeatId == other.PlayerId))
                     .GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
                 for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));
             }

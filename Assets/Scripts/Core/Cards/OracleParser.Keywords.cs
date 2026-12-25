@@ -33,8 +33,9 @@ namespace Commander.Core.Cards
                         return Expand($"Whenever ~ attacks, create {number} tapped and attacking 1/1 red Warrior creature token{(number == 1 ? "" : "s")}. Sacrifice {(number == 1 ? "it" : "them")} at the beginning of the next end step.");
                     case "afflict": return Expand($"Whenever ~ becomes blocked, defending player loses {number} life.");
                     case "vanishing":
-                    case "fading":
-                        return AddVanishing(text, name == "fading" ? "fade" : "time", number, name == "fading");
+                        Suspend.AddVanishing(_behavior, number, text);
+                        return true;
+                    case "fading": return AddFading(text, number);
                     case "modular": return AddModular(text, number);
                     case "bushido": return Expand($"Whenever ~ blocks or becomes blocked, it gets +{number}/+{number} until end of turn.");
                     case "fabricate":
@@ -227,17 +228,15 @@ namespace Commander.Core.Cards
             AppliesTo = TriggerSubject.Source, Change = new Modification { Keywords = new[] { Keyword.Haste } }, Condition = new Condition("cast with " + option, c => c.Source.CastingOption == option)
         });
 
-        private bool AddVanishing(string text, string counter, int number, bool isFading)
+        /// <summary>Lasts one turn longer than vanishing: it is only sacrificed when there is nothing left to remove.</summary>
+        private bool AddFading(string text, int number)
         {
+            const string counter = "fade";
             if (_behavior.Enters?.CounterType != null) return false;
             _behavior.Enters = _behavior.Enters ?? new EntersRule();
             (_behavior.Enters.CounterType, _behavior.Enters.CounterCount) = (counter, number);
-            // Fading lasts one turn longer: it is only sacrificed when there is nothing left to remove.
             var isEmpty = new Condition("it has no counters left", c => c.Source.GetCounters(counter) == 0);
-            var remove = new RemoveCounters(CardSet.Source, counter, 1);
-            var sacrifice = new Sacrifice(CardSet.Source);
-            AddTrigger(text, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You },
-                isFading ? (Effect)new Conditional(isEmpty, sacrifice, remove) : new Conditional(isEmpty, new Nothing(), new Sequence(remove, new Conditional(isEmpty, sacrifice))));
+            AddTrigger(text, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You }, new Conditional(isEmpty, new Sacrifice(CardSet.Source), new RemoveCounters(CardSet.Source, counter, 1)));
             return true;
         }
 

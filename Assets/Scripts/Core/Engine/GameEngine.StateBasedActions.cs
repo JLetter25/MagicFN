@@ -307,6 +307,7 @@ namespace Commander.Core.Engine
             }
             MoveTogether(player.Battlefield.Concat(State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);
+            State.Miracles.RemoveAll(m => m.Card.HasLeftGame);
             player.ManaPool.Clear();
 
             // Somebody else has to protect their battles.

@@ -199,6 +199,7 @@ namespace Commander.Core.Cards
                 // Nobody can target more creatures than there are counters.
                 for (var i = 0; i < MaximumTargets; i++) _scope.Targets.Add(new TargetSpec("target " + match.Groups["what"].Value, filter) { IsOptional = true, CanStop = true, IsDistinct = true, NeedsX = i + 1, Number = count });
                 var cards = _scope.Mention(TargetRange(first, MaximumTargets));
+                ShareAmongTargets(first, new Division(count, match.Groups["type"].Value + " counters"));
                 return new DistributeCounters(cards, match.Groups["type"].Value, count);
             }
             match = IfItCosts.Match(text);

@@ -620,10 +620,8 @@ namespace Commander.Core.Effects
             var (from, to) = (CardSet.Target(0).Find(c).FirstOrDefault(), CardSet.Target(1).Find(c).FirstOrDefault());
             if (from == null || to == null) return;
             var power = Math.Max(0, from.Power);
-            var enough = from.HasKeyword(Keyword.Trample) ? Math.Min(power, ActionRules.GetLethalDamage(from, to)) : power;
-            var owner = to.ControllerId;
-            c.Game.DealDamage(from.InstanceId, GameTarget.Card(to.InstanceId), enough);
-            if (power > enough) c.Game.DealDamage(from.InstanceId, GameTarget.Player(owner), power - enough);
+            if (from.HasKeyword(Keyword.Trample)) c.Game.DealDamage(from.InstanceId, DealDamage.Spill(from, to, power).ToList());
+            else c.Game.DealDamage(from.InstanceId, GameTarget.Card(to.InstanceId), power);
         }
 
         /// <summary>"For each creature your opponents control, create a 4/4 ... Each of those tokens fights a different one of those creatures."</summary>

@@ -247,7 +247,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
-            if ((ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text) ?? ParseNearClause(text)) is Effect small) return small;
+            if ((ParseGapClause(text) ?? ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text) ?? ParseNearClause(text)) is Effect small) return small;
             if (ParsePopularClause(text) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
@@ -617,7 +617,7 @@ namespace Commander.Core.Cards
 
         private CardSet ParseMoreCards(string text)
         {
-            if (ParsePopularCards(text) is CardSet popular) return popular;
+            if ((ParsePopularCards(text) ?? ParseGapCards(text)) is CardSet popular) return popular;
             if (Regex.IsMatch(text, "^your Ring-bearer$", Options)) return RingBearer;
             if (Regex.IsMatch(text, "^each (?:of )?(?:them|those creatures|those permanents)$", Options)) return _scope.Those ?? _scope.That;
             var lower = text.ToLowerInvariant();

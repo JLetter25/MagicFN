@@ -427,6 +427,13 @@ namespace Commander.Core.Engine
                     var isLife = choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
                     return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);
 
+                case ChoiceType.Miracle: return options[0];
+
+                case ChoiceType.Division:
+                    // Just enough damage for this one, and the rest goes to the others.
+                    var harmed = choice.CardId is int shareId && state.TryGetCard(shareId, out var sharing) && !IsMine(sharing) && sharing.IsCreature ? sharing : null;
+                    return options.FirstOrDefault(o => o.Value >= harmed?.Toughness - harmed?.DamageMarked) ?? options[(options.Count - 1) / 2];
+
                 case ChoiceType.Target:
                     var source = choice.CardId is int id && state.TryGetCard(id, out var found) ? found : null;
                     var spec = choice.Prompt.Substring(choice.Prompt.IndexOf("choose ", StringComparison.Ordinal) + "choose ".Length).TrimEnd('.');

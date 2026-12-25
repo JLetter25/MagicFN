@@ -124,7 +124,7 @@ cards that need something of their own.
 | Changeling, and "choose a creature type" | Done |
 | Vehicles and crew, hideaway, Classes | Done |
 | Regeneration, phasing out, goad, emblems, extra phases, attack costs | Done |
-| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table does not show them in a place of their own yet. |
+| Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table lists them in the player's details, without a place of their own. |
 | Suspend, foretell, plot, miracle, impending, ninjutsu, encore, gift, spree, tiered, escalate | Done. Gift only on instants and sorceries. |
 | Station, explore, divided damage, Roles, reconfigure, earthbend, airbend, firebending | Done |
 | Choosing a color as a card enters | Done. Choosing a card name is missing. |
@@ -152,11 +152,11 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 6 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 15 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
-- What came after version 0.2.0 is listed under Unreleased in `CHANGELOG.md`: many cards, better bots, the settings and the
-  new look. Pull request 10 has the last three together.
+- Version 0.3.0 has everything up to pull request 15: online play, the app for friends, choosing attacks, animations, many more
+  cards, better bots, the settings and the new look. `CHANGELOG.md` lists it.
 - On 2026-12-25 that pull request compiled in Unity 6000.7.1f1, and all its tests passed there. The menu, the board, its
   three views and the settings were looked at in pictures from a scripted game. Nobody has tried the mouse, the keys, the
   sound or the resolution by hand yet. Unity's analyzer gives 44 warnings about static fields (UAL0010 and UAL0013).
@@ -231,7 +231,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Responding:** you cannot respond to your own spells, and there is no pause to act in your own draw step or end step, in a
   bot's upkeep or draw step, or while a bot attacks another bot.
 - **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
-  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring have no place of their own.
+  tokens have no pictures, and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
 - **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as

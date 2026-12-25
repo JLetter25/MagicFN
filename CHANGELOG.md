@@ -20,6 +20,19 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Playing with friends, made clearer:** when somebody loses the connection, everybody reads why the game stands still. If you
+  cannot get back to the host for a while, the table says what you can do. The host is told when the code has changed, and when
+  somebody comes too late for a running game. Quitting or removing a friend in a running online game takes a second try.
+- **Back to Menu** is on the main button once a game is over.
+- **More to see:** energy, experience and other counters of players, the monarch, the city's blessing, speed and the Ring are listed
+  with the player, and suspended cards show their time counters.
+- Fixed: you could not see or cast your own foretold cards. Everybody else still only sees a face-down card.
+- An online game keeps real time while the window is hidden or drawn slowly.
+
+## 0.3.0 - 2026-12-25
+
+The first version to play with friends, each on their own computer.
+
 - **Playing with friends on other computers:** Play Online in the main menu hosts a game for up to three friends, or joins
   one with a code. It works over the internet through Unity's relay servers, or directly between computers in the same
   network. Everybody chooses their own deck, the host sets the rules of the match, and bots take the places you give them.
@@ -46,7 +59,6 @@ Changes are first listed under Unreleased. To make a version:
 - **Your own settings:** 3, 6 or 10 seconds or no limit to respond, volumes, sounds, frame rate, and in the finished app
   resolution and full screen. They are remembered. Escape or the Settings button opens them, and the game waits meanwhile.
 - **First sounds and music.** They are simple ones that the game works out itself, until there are better ones.
-- **Tests** with the official text of 354 cards.
 - **A tool for measuring** (`DotNet/Commander.Tools`): how many cards are Full, which lines are missing, and random games and
   bot games that are checked after every action.
 - **A modern look** for all screens: new colors, rounder buttons, the Barlow font, and a tidier main menu.

@@ -52,6 +52,14 @@ one app.
 
         private const string SharedNote =
 @"
+Joining a friend
+
+1. Select Play Online and enter your name.
+2. Enter the code that your friend has sent you, and select Join.
+3. Select a deck on the left, and then Play This Deck. Your friend starts the game.
+
+Everybody needs the same version of MagicFN.
+
 The first game needs an internet connection, to download the cards.
 To close the game, select Quit in the main menu.
 

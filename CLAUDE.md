@@ -73,7 +73,8 @@ Bots take the free places, and are there to test against. They only have to play
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
 - **The app updates itself from GitHub Releases.** Javon chose on 2026-12-25 that finished versions go on that public page. `Updater` in
   `Services/Updates` does it, `ReleasePage` finds and checks the download, and `AppPlace` exchanges the apps with a script after quitting. `Tools/publish.sh`
-  publishes. The tag (`v0.8.0`) and the names of the zip files must stay as they are, or older apps no longer find new ones.
+  publishes. Betas are GitHub's pre-releases, with ordinary numbers, and `--stable` turns one into the stable version without building it again. Everything
+  still goes into `main`. Betas and stable versions can play together as long as `Protocol.Version` is the same. The tag (`v0.8.0`) and the names of the zip files must stay as they are, or older apps no longer find new ones.
 - **The app contacts Unity only for online play** over the internet: signing in without a name, Relay, and the message channel
   of the multiplayer package. It must not report how it is used. Its analytics are off in the settings, and `NoReports` in
   `AppBuilder.cs` turns off, in every build, the diagnostics that Unity 6.7 turns on by itself for a project that is linked to

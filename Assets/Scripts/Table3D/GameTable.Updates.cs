@@ -22,6 +22,10 @@ namespace Commander.Table3D
         private float _lastUpdateLook = float.NegativeInfinity;
         private bool _restartsAfterUpdate;
 
+        /// <summary>The choice between stable and beta versions that the last look was made with.</summary>
+        private bool? _lookedForBetas;
+        private bool _hasLooked;
+
         private void LoadUpdates()
         {
             var isMac = Application.platform == RuntimePlatform.OSXPlayer;
@@ -51,16 +55,23 @@ namespace Commander.Table3D
         private void TickUpdates()
         {
             if (_updater == null) return;
-            LookForUpdate(UpdateInterval);
-            if (!_isAtTable) _updateBar.Show(_local.UpdatesItself);
+            LookForUpdate(IsUpdateWanted ? UpdateInterval : 0);
+            if (_isAtTable) return;
+            _updateBar.Show(IsUpdateWanted);
+            _menu.ShowVersion(_updater.IsBeta);
         }
+
+        /// <summary>What was found belongs to what is chosen in the settings now.</summary>
+        private bool IsUpdateWanted => _local.UpdatesItself && _hasLooked && _lookedForBetas == _local.GetsBetas;
 
         /// <param name="interval">How long ago the last look has to be, in seconds.</param>
         private void LookForUpdate(float interval)
         {
-            if (_updater == null || !_local.UpdatesItself || Time.realtimeSinceStartup - _lastUpdateLook < interval) return;
+            if (_updater == null || !_local.UpdatesItself || _updater.IsLooking || Time.realtimeSinceStartup - _lastUpdateLook < interval) return;
             _lastUpdateLook = Time.realtimeSinceStartup;
-            _ = _updater.LookAsync(_updateEnd.Token);
+            _hasLooked = true;
+            _lookedForBetas = _local.GetsBetas;
+            _ = _updater.LookAsync(_lookedForBetas, _updateEnd.Token);
         }
 
         private void RestartForUpdate()
@@ -72,7 +83,7 @@ namespace Commander.Table3D
 
         private void InstallUpdate()
         {
-            if (_local.UpdatesItself) _updater.Install(_restartsAfterUpdate);
+            if (IsUpdateWanted) _updater.Install(_restartsAfterUpdate);
         }
     }
 }

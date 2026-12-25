@@ -143,6 +143,7 @@ namespace Commander.Tests
             game.ResolveStack("Yes");
             Assert.That((bear.IsTapped, celebrant.IsTapped), Is.EqualTo((false, true)));
             game.Engine.MoveCard(celebrant, ZoneType.Graveyard);
+            game.AdvanceTo(TurnStep.EndOfCombat);
             game.AdvanceTo(TurnStep.DeclareAttackers);
             Assert.That(game.State.ActivePlayerId, Is.EqualTo(0));
             game.Attack((bear, At(1)));
@@ -184,7 +185,7 @@ namespace Commander.Tests
             game.Say(game.Player(1).Name);
             game.Engine.MoveCard(dragon, ZoneType.Graveyard);
             game.ResolveStack();
-            Assert.That(game.Player(1).Life, Is.EqualTo(38);
+            Assert.That(game.Player(1).Life, Is.EqualTo(38));
         }
 
         [Test]
@@ -505,8 +506,8 @@ namespace Commander.Tests
             var spell = game.Cast(0, Sorcery("Target player loses 3 life."), "G", At(2));
             game.Pass();
             game.GiveMana(1, "U");
-            game.Submit(new ActivateAbility(1, skite.InstanceId, 0, new[] { On(spell) }, phyrexianPaidWithLife: 0));
-            game.ResolveStack();
+            game.Submit(new ActivateAbility(1, skite.InstanceId, 0, new[] { On(spell) }));
+            game.ResolveStack("with mana");
             Assert.That(game.Player(2).Life, Is.EqualTo(37));
         }
 

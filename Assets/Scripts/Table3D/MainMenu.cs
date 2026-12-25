@@ -1,11 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Commander.Client;
-using Commander.Core.Engine;
-using Commander.Core.Models;
 using Commander.Network;
 using Commander.Services;
 using UnityEngine;
@@ -14,634 +10,186 @@ using UnityEngine.UIElements;
 namespace Commander.Table3D
 {
     /// <summary>
-    /// The first screen: the saved and the ready-made decks, a look into each of them, which one you play, and how many
-    /// bots there are. No cards are dealt before Start Game is selected. While you host a game or have joined one, it also
-    /// shows who is there.
+    /// The first screen: what you can do, your deck with the art of its commander, and which version this is. Decks and
+    /// players are chosen in <see cref="MatchMenu"/>, which comes after it.
     /// </summary>
     internal sealed class MainMenu : VisualElement, IDisposable
     {
         private const string StyleSheetResource = "MainMenu";
+        private const string ShownClass = "home--shown";
+        private const string FirstClass = "home-entry--first";
 
-        /// <summary>How long a button waits for the second click, in milliseconds.</summary>
-        private const long SureTime = 3000;
-
-        /// <summary>A game does not wait longer than this for the pictures of its tokens, in milliseconds.</summary>
-        private const int TokenTime = 6000;
-
-        private readonly DeckServices _services;
-        private readonly GameSetup _setup;
-        private readonly OnlinePlay _online;
-        private readonly Action<IReadOnlyDictionary<string, CardDefinition>, string> _onStart;
-        private readonly Func<bool> _canContinue;
-        private readonly CancellationTokenSource _closing = new CancellationTokenSource();
-        private CancellationTokenSource _loading;
-
-        /// <summary>The deck that is open, once all of it is loaded.</summary>
-        private LoadedDeck _openDeck;
-        private string _openDeckId;
-        private bool _isStarting;
-        private bool _isSureToLeave;
-        private bool _isSureToStart;
-        private string _shownSetup;
-
-        private readonly CardArt _art;
-
-        /// <summary>The commanders of all decks in the menu that have been looked up, by <see cref="CardEntry.LookupKey"/>.</summary>
-        private readonly Dictionary<string, CardDefinition> _commanders = new Dictionary<string, CardDefinition>();
-        private Texture2D _background;
-        private string _backgroundColors;
-        private readonly ScrollView _savedDecks;
-        private readonly TextField _deckField;
-        private readonly Button _addButton;
-        private readonly Label _status;
-        private readonly Button _chooseButton;
-        private readonly Button _practiceButton;
-        private readonly Toggle _includeSideboard;
-        private readonly DeckView _deckView;
-        private readonly List<Button> _playerCounts = new List<Button>();
-        private readonly VisualElement _bots;
-        private readonly VisualElement _seats;
-        private readonly Button _onlineButton;
-        private readonly VisualElement _onlineBar;
-        private readonly Label _onlineStatus;
-        private readonly Label _code;
-        private readonly Button _copyButton;
-        private readonly Label _notice;
-        private readonly Button _leaveButton;
-        private readonly Label _hint;
-        private readonly Label _credit;
-        private readonly Button _continueButton;
-        private readonly Button _startButton;
-
-        /// <param name="services">For the decks and their cards.</param>
-        /// <param name="setup">What has been chosen so far. It stays when the table is shown.</param>
-        /// <param name="online">The friends who play along.</param>
-        /// <param name="art">For the pictures of the commanders.</param>
-        /// <param name="onStart">Gets the cards for the bots' practice decks, and something to know about the game or nothing.</param>
-        /// <param name="canContinue">Tells whether a game is waiting at the table.</param>
-        /// <param name="onContinue">Goes back to that game.</param>
-        /// <param name="onSettings">Opens the settings.</param>
-        /// <param name="onOnline">Opens the window for hosting and joining.</param>
-        /// <param name="updates">Tells about a new version, or null.</param>
-        public MainMenu(DeckServices services, GameSetup setup, OnlinePlay online, CardArt art, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
-            Func<bool> canContinue, Action onContinue, Action onSettings, Action onOnline, UpdateBar updates)
+        /// <summary>What the entries do.</summary>
+        public sealed class Actions
         {
-            _services = services;
-            _setup = setup;
+            public Action Continue;
+
+            /// <summary>Opens the menu for the match, which is also where friends meet.</summary>
+            public Action Play;
+            public Action Online;
+            public Action Decks;
+            public Action Settings;
+            public Action Help;
+
+            /// <summary>Null when this app does not update itself.</summary>
+            public Action LookForUpdate;
+        }
+
+        private readonly MatchMenu _match;
+        private readonly OnlinePlay _online;
+        private readonly CardArt _art;
+        private readonly Func<bool> _canContinue;
+        private readonly BackdropImage _background;
+        private readonly List<Button> _entries = new List<Button>();
+        private readonly Button _continue;
+        private readonly Button _lobby;
+        private readonly Button _play;
+        private readonly Button _playOnline;
+        private readonly Label _notice;
+        private readonly Button _deck;
+        private readonly VisualElement _deckArt;
+        private readonly Label _deckName;
+        private readonly Label _deckCommanders;
+        private readonly ManaCostView _deckColors;
+        private readonly Label _deckCredit;
+        private readonly Label _version;
+        private readonly Label _updateStatus;
+        private readonly Button _look;
+
+        /// <param name="match">Knows your deck.</param>
+        /// <param name="online">The friends who play along.</param>
+        /// <param name="art">For the picture of your commander.</param>
+        /// <param name="canContinue">Tells whether a game is waiting at the table.</param>
+        /// <param name="actions">What the entries do.</param>
+        /// <param name="updates">Tells about a new version, or null.</param>
+        public MainMenu(MatchMenu match, OnlinePlay online, CardArt art, Func<bool> canContinue, Actions actions, UpdateBar updates)
+        {
+            _match = match;
             _online = online;
             _art = art;
-            _onStart = onStart;
             _canContinue = canContinue;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
-            AddToClassList("menu");
-            ShowBackground(null);
+            AddToClassList("home");
+            name = "main-menu";
+            _background = new BackdropImage(this);
 
-            var top = this.Add(new VisualElement(), "menu-top");
-            top.Add(new Label("MagicFN"), "title");
-            top.Add(new Label("Commander"), "menu-format");
-            _onlineButton = top.Add(new Button(onOnline) { text = "Play Online", name = "play-online" }, "plain-button");
-            _onlineButton.AddToClassList("menu-play-online");
-            top.Add(new Button(onSettings) { text = "Settings", name = "open-settings" }, "plain-button");
-            if (!Application.isEditor) top.Add(new Button(Application.Quit) { text = "Quit", name = "quit" }, "plain-button");
-            _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
+            var middle = this.Add(new VisualElement(), "home-middle");
+            var left = middle.Add(new VisualElement(), "home-left");
+            left.Add(new Label("MagicFN"), "home-title");
+            left.Add(new Label("Commander"), "home-format");
+            _continue = AddEntry(left, "continue-game", "Continue Game", "Back to the table", actions.Continue);
+            _lobby = AddEntry(left, "open-lobby", "Back to the Lobby", "Your friends are there", actions.Play);
+            _play = AddEntry(left, "play", "Play", "Against one to three bots", actions.Play);
+            _playOnline = AddEntry(left, "play-online", "Play Online", "Host a game, or join a friend with a code", actions.Online);
+            AddEntry(left, "open-decks", "Decks", "Look through your decks, or add one from Archidekt", actions.Decks);
+            var small = left.Add(new VisualElement(), "home-small");
+            small.Add(new Button(actions.Settings) { text = "Settings", name = "open-settings" }, "plain-button");
+            small.Add(new Button(actions.Help) { text = "How to Play", name = "how-to-play" }, "plain-button");
+            if (!Application.isEditor) small.Add(new Button(Application.Quit) { text = "Quit", name = "quit" }, "plain-button");
+            _notice = left.Add(new Label { name = "home-notice" }, "home-notice");
+
+            // The art stays free of text, as Scryfall asks. What it shows is told below it.
+            _deck = middle.Add(new Button(actions.Decks) { name = "home-deck", tooltip = "Open your decks" }, "home-deck");
+            _deckArt = _deck.Add(new VisualElement(), "art");
+            _deckArt.AddToClassList("home-deck-art");
+            _deckCredit = _deck.Add(new Label(), "home-deck-credit");
+            var title = _deck.Add(new VisualElement(), "home-deck-title");
+            _deckName = title.Add(new Label(), "home-deck-name");
+            _deckColors = title.Add(new ManaCostView(), "home-deck-colors");
+            _deckCommanders = _deck.Add(new Label(), "home-deck-commanders");
 
             if (updates != null) Add(updates);
 
-            _onlineBar = this.Add(new VisualElement(), "menu-online");
-            _onlineBar.AddToClassList("panel");
-            _onlineStatus = _onlineBar.Add(new Label { name = "online-status" }, "strong");
-            _code = _onlineBar.Add(new Label { name = "online-code" }, "menu-code");
-            _copyButton = _onlineBar.Add(new Button(() =>
-            {
-                GUIUtility.systemCopyBuffer = _online.Code;
-                Tell("Copied. Send it to your friends.");
-            }) { text = "Copy", name = "copy-code" }, "plain-button");
-            _notice = _onlineBar.Add(new Label { name = "online-notice" }, "note");
-            _notice.AddToClassList("menu-notice");
-            _leaveButton = _onlineBar.Add(new Button(Leave) { name = "leave-online" }, "quiet-button");
-            _leaveButton.AddToClassList("danger");
+            var bottom = this.Add(new VisualElement(), "home-bottom");
+            _version = bottom.Add(new Label { name = "version" }, "strong");
+            _updateStatus = bottom.Add(new Label { name = "update-status" }, "note");
+            _look = bottom.Add(new Button(actions.LookForUpdate) { text = "Check for Updates", name = "look-for-update" }, "quiet-button");
+            _look.style.display = actions.LookForUpdate == null ? DisplayStyle.None : DisplayStyle.Flex;
+            bottom.Add(new Button(() => Application.OpenURL(ReleasePage.Address)) { text = "What's New", name = "whats-new", tooltip = "Opens the page with all versions in your browser" }, "quiet-button");
+            bottom.Add(new Label("An unofficial fan project. Card images and art are © Wizards of the Coast and come from Scryfall."), "home-credit");
+            ShowVersion(isBeta: false, "", canLook: true);
 
-            var middle = this.Add(new VisualElement(), "menu-middle");
-            var left = middle.Add(new VisualElement(), "menu-decks");
-            left.AddToClassList("panel");
-            left.Add(new Label("Saved decks"), "heading");
-            _savedDecks = left.Add(new ScrollView { name = "saved-decks" }, "saved-decks");
-            var add = left.Add(new VisualElement(), "menu-add");
-            _deckField = add.Add(new TextField { name = "deck-link", tooltip = "A public Archidekt deck link, or just its number." }, "text-field");
-            _deckField.SetHint("Paste an Archidekt link");
-            _deckField.RegisterCallback<KeyDownEvent>(e =>
-            {
-                if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) AddDeck();
-            }, TrickleDown.TrickleDown);
-            _addButton = add.Add(new Button(AddDeck) { text = "Add", name = "add-deck" }, "plain-button");
-            _status = left.Add(new Label { name = "menu-status" }, "status");
-
-            var right = middle.Add(new VisualElement(), "menu-deck");
-            right.AddToClassList("panel");
-            var choose = right.Add(new VisualElement(), "menu-choose");
-            _chooseButton = choose.Add(new Button(ChooseDeck) { name = "choose-deck" }, "primary-button");
-            _practiceButton = choose.Add(new Button(() =>
-            {
-                _setup.TakeBack();
-                ShowSetup();
-            }) { text = "Back to Practice Deck", name = "practice-deck" }, "plain-button");
-            _includeSideboard = choose.Add(new Toggle { text = "Include sideboard", name = "include-sideboard" }, "option");
-            _includeSideboard.RegisterValueChangedCallback(_ =>
-            {
-                if (_openDeckId != null) LoadDeck(_openDeckId, isDownload: false);
-            });
-            _deckView = new DeckView(services.Scryfall);
-            right.Add(_deckView);
-
-            var bottom = this.Add(new VisualElement(), "menu-bottom");
-            bottom.AddToClassList("panel");
-            var players = _bots = bottom.Add(new VisualElement(), "menu-players");
-            players.Add(new Label("Bots"), "heading");
-            for (var count = 0; count < GameEngine.MaximumPlayers; count++)
-            {
-                var number = count;
-                _playerCounts.Add(players.Add(new Button(() =>
-                {
-                    _setup.SetPlayerCount(1 + _setup.Guests.Count + number);
-                    ShowSetup();
-                }) { text = number.ToString(), name = "bots-" + number }, "choice"));
-            }
-            _seats = bottom.Add(new VisualElement(), "menu-seats");
-            _startButton = bottom.Add(new Button(PressStart) { name = "start-game" }, "primary-button");
-            _startButton.AddToClassList("menu-start");
-            _hint = this.Add(new Label { name = "menu-hint" }, "note");
-            _hint.AddToClassList("menu-hint");
-            _credit = this.Add(new Label(), "menu-credit");
-            ShowVersion(isBeta: false);
-
-            ShowSetup();
-            ShowSavedDecks(openFirst: true);
+            _match.DeckChanged += ShowDeck;
+            Close();
         }
 
         public void Open()
         {
-            _isSureToLeave = false;
-            _isSureToStart = false;
-            ShowSetup();
+            Tell("");
+            ShowState();
+            ShowDeck();
             style.display = DisplayStyle.Flex;
+            // Added after the first layout, so that it fades in.
+            schedule.Execute(() => AddToClassList(ShownClass)).StartingIn(20);
         }
 
-        public void ShowVersion(bool isBeta) =>
-            _credit.text = $"Version {Application.version}{(isBeta ? " (beta)" : "")}. An unofficial fan project. Card images and art are © Wizards of the Coast and come from Scryfall.";
-
-        public void Close() => style.display = DisplayStyle.None;
+        public void Close()
+        {
+            style.display = DisplayStyle.None;
+            RemoveFromClassList(ShownClass);
+        }
 
         public void Dispose()
         {
-            _closing.Cancel();
-            _closing.Dispose();
-            CancelLoading();
-            _deckView.Dispose();
-            UnityEngine.Object.Destroy(_background);
+            _match.DeckChanged -= ShowDeck;
+            _art.Forget(_deckArt);
+            _background.Dispose();
         }
 
-        // ---------------------------------------------------------------- Saved decks
-
-        private async void ShowSavedDecks(bool openFirst)
+        /// <summary>Something to know now, for example before you quit while others are playing.</summary>
+        public void Tell(string notice)
         {
-            var token = _closing.Token;
-            try
-            {
-                var importer = _services.Importer;
-                var decks = await Task.Run(importer.GetSavedDecks, token);
-                if (token.IsCancellationRequested) return;
-
-                foreach (var art in _savedDecks.Query(className: "saved-deck-art").ToList()) _art.Forget(art);
-                _savedDecks.Clear();
-                if (decks.Count == 0) _savedDecks.Add(new Label("None yet. Add your first deck below, or try a ready-made one."), "note");
-                foreach (var deck in decks) _savedDecks.Add(CreateDeckButton(deck));
-                var readyMade = PracticeDecks.CreateAll();
-                _savedDecks.Add(new Label("Ready-made decks"), "heading").AddToClassList("menu-ready-made");
-                foreach (var deck in readyMade) _savedDecks.Add(CreateDeckButton(deck));
-                ShowCommanders(decks.Concat(readyMade));
-                if (openFirst && _openDeckId == null) OpenSavedDeck((decks.Count > 0 ? decks : readyMade)[0].SourceId);
-                ShowOpenDeck();
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                // The menu was closed.
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-                SetStatus("The saved decks could not be listed. See the Console for details.", isError: true);
-            }
+            _notice.text = notice;
+            _notice.style.display = notice.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
-        private Button CreateDeckButton(DeckList deck)
+        /// <summary>Which entries there are. The first one is what you most likely want.</summary>
+        public void ShowState()
         {
-            var button = new Button(() => OpenSavedDeck(deck.SourceId)) { userData = deck.SourceId };
-            button.AddToClassList("choice");
-            button.AddToClassList("saved-deck");
-            button.Add(new VisualElement(), "art").AddToClassList("saved-deck-art");
-            var text = button.Add(new VisualElement(), "saved-deck-text");
-            text.Add(new Label(deck.Name), "saved-deck-name");
-            var commanders = deck.Commanders.Count == 0 ? "No commander" : string.Join(" + ", deck.Commanders.Select(c => c.Name));
-            text.Add(new Label(commanders), "saved-deck-details");
-            var bottom = text.Add(new VisualElement(), "saved-deck-bottom");
-            bottom.Add(new ManaCostView(), "saved-deck-colors");
-            bottom.Add(new Label(), "saved-deck-credit");
-            if (deck.SavedAt != null)
-            {
-                var remove = button.Add(new Button { text = "\u00D7", tooltip = "Remove this deck from the list" }, "quiet-button");
-                remove.AddToClassList("saved-deck-remove");
-                remove.clicked += () => RemoveDeck(deck, remove);
-            }
-            button.tooltip = $"{deck.TotalCards} cards{(deck.SavedAt == null ? "" : $", saved on {deck.SavedAt:d}")}";
-            return button;
+            ShowEntry(_continue, _canContinue());
+            ShowEntry(_lobby, _online.IsReady);
+            ShowEntry(_play, !_online.IsReady);
+            ShowEntry(_playOnline, !_online.IsReady);
+            var first = _entries.First(e => e.style.display == DisplayStyle.Flex);
+            foreach (var entry in _entries) entry.EnableInClassList(FirstClass, entry == first);
         }
 
-        /// <summary>Takes a second click. The deck stays on Archidekt, and whoever plays it keeps it for the next game.</summary>
-        private void RemoveDeck(DeckList deck, Button button)
+        /// <param name="isBeta">This version is still being tried.</param>
+        /// <param name="updateStatus">Whether it is the newest one, in a few words, or nothing.</param>
+        /// <param name="canLook">False while somebody is looking for a new version, or one has been found.</param>
+        public void ShowVersion(bool isBeta, string updateStatus, bool canLook)
         {
-            if (!button.ClassListContains("danger"))
-            {
-                button.AddToClassList("danger");
-                button.text = "Remove";
-                button.schedule.Execute(() =>
-                {
-                    button.RemoveFromClassList("danger");
-                    button.text = "\u00D7";
-                }).ExecuteLater(SureTime);
-                return;
-            }
-            if (!_services.Importer.RemoveSavedCopy(deck.SourceId))
-            {
-                SetStatus("The deck could not be removed.", isError: true);
-                return;
-            }
-            var wasOpen = Equals(_openDeckId, deck.SourceId);
-            if (wasOpen)
-            {
-                CancelLoading();
-                _openDeck = null;
-                _openDeckId = null;
-                _deckView.ShowNothing();
-                ShowSetup();
-            }
-            SetStatus($"Removed: {deck.Name}. Its link still works.");
-            ShowSavedDecks(openFirst: wasOpen);
+            _version.text = $"Version {Application.version}{(isBeta ? " (beta)" : "")}";
+            _updateStatus.text = updateStatus;
+            _look.SetEnabled(canLook);
         }
 
-        /// <summary>
-        /// Looks up all commanders at once and then shows their art and colors. The menu can be used without them, so nothing
-        /// is said when that fails.
-        /// </summary>
-        private async void ShowCommanders(IEnumerable<DeckList> decks)
+        private Button AddEntry(VisualElement parent, string entryName, string text, string note, Action action)
         {
-            var token = _closing.Token;
-            var list = decks.ToList();
-            try
-            {
-                var missing = list.SelectMany(d => d.Commanders).Where(c => !_commanders.ContainsKey(c.LookupKey)).ToList();
-                if (missing.Count > 0)
-                {
-                    foreach (var card in (await _services.Scryfall.ResolveAsync(missing, null, token)).Cards) _commanders[card.Key] = card.Value;
-                }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (ServiceException)
-            {
-                // No connection.
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-            }
-            if (token.IsCancellationRequested) return;
-            foreach (var button in _savedDecks.Children().OfType<Button>())
-            {
-                var cards = FindCommanders(list.FirstOrDefault(d => Equals(d.SourceId, button.userData)));
-                _art.Show(button.Q(className: "saved-deck-art"), cards.FirstOrDefault());
-                button.Q<ManaCostView>().Show(DeckView.GetColors(cards));
-                button.Q<Label>(className: "saved-deck-credit").text = DeckView.GetCredit(cards.FirstOrDefault());
-            }
-            _shownSetup = null; // The pictures of the players are here now, too.
-            ShowSetup();
+            var entry = parent.Add(new Button(action) { name = entryName }, "home-entry");
+            entry.Add(new Label(text), "home-entry-name");
+            entry.Add(new Label(note), "home-entry-note");
+            entry.style.display = DisplayStyle.Flex;
+            _entries.Add(entry);
+            return entry;
         }
 
-        private IReadOnlyList<CardDefinition> FindCommanders(DeckList deck) => deck == null ? new List<CardDefinition>()
-            : deck.Commanders.Select(c => _commanders.TryGetValue(c.LookupKey, out var card) ? card : null).Where(c => c != null).ToList();
+        private static void ShowEntry(Button entry, bool isShown) => entry.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
 
-        /// <summary>The colors of the open deck light the menu.</summary>
-        private void ShowBackground(IReadOnlyList<string> colors)
+        /// <summary>Nothing is shown until its cards are known, which takes a moment after the start.</summary>
+        private void ShowDeck()
         {
-            var key = Backdrop.GetKey(colors);
-            if (key == _backgroundColors) return;
-            _backgroundColors = key;
-            if (_background != null) UnityEngine.Object.Destroy(_background);
-            _background = Backdrop.Create(colors);
-            style.backgroundImage = new StyleBackground(_background);
-        }
-
-        private void ShowOpenDeck()
-        {
-            foreach (var button in _savedDecks.Children().OfType<Button>()) button.EnableInClassList("choice--on", _openDeckId != null && Equals(button.userData, _openDeckId));
-        }
-
-        // ---------------------------------------------------------------- Loading
-
-        private void OpenSavedDeck(string deckId)
-        {
-            _includeSideboard.SetValueWithoutNotify(false);
-            LoadDeck(deckId, isDownload: false);
-        }
-
-        /// <summary>Downloading a deck also saves it. A link that was added before gets the current version.</summary>
-        private void AddDeck()
-        {
-            if (!_addButton.enabledSelf) return;
-            _includeSideboard.SetValueWithoutNotify(false);
-            LoadDeck(_deckField.value, isDownload: true);
-        }
-
-        private async void LoadDeck(string deck, bool isDownload)
-        {
-            CancelLoading();
-            var source = _loading = new CancellationTokenSource();
-            var token = source.Token;
-            _openDeck = null;
-            _openDeckId = isDownload ? null : deck;
-            _deckView.ShowNothing();
-            _addButton.SetEnabled(!isDownload);
-            ShowOpenDeck();
-            ShowSetup();
-            try
-            {
-                SetStatus(isDownload ? "Getting the deck from Archidekt..." : "Opening the deck...");
-                var options = new ArchidektImportOptions { UseSavedCopy = !isDownload, IncludeSideboard = _includeSideboard.value };
-                var list = (isDownload ? null : PracticeDecks.Find(deck)) ?? await _services.Importer.ImportAsync(deck, options, token);
-                token.ThrowIfCancellationRequested();
-
-                // Created here so that progress is reported on the main thread. Late reports are dropped.
-                var progress = new Progress<string>(message =>
-                {
-                    if (_loading == source) SetStatus(message);
-                });
-                var cards = await _services.Scryfall.ResolveAsync(list.AllEntries, progress, token);
-                token.ThrowIfCancellationRequested();
-
-                _deckView.Show(list, cards);
-                _openDeck = new LoadedDeck(list, cards.Cards);
-                _openDeckId = list.SourceId;
-                foreach (var commander in list.Commanders.Where(c => cards.Cards.ContainsKey(c.LookupKey))) _commanders[commander.LookupKey] = cards.Cards[commander.LookupKey];
-                ShowBackground(FindCommanders(list).SelectMany(c => c.ColorIdentity).Distinct().ToList());
-                SetStatus(isDownload && list.SavedAt == null ? $"Saved: {list.Name}" : "");
-                if (isDownload)
-                {
-                    _deckField.value = "";
-                    ShowSavedDecks(openFirst: false);
-                }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                // The menu was closed, or another deck was opened.
-            }
-            catch (ServiceException e)
-            {
-                SetStatus(e.Message, isError: true);
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-                SetStatus("The deck could not be opened. See the Console for details.", isError: true);
-            }
-            finally
-            {
-                if (_loading == source)
-                {
-                    CancelLoading();
-                    _addButton.SetEnabled(true);
-                    ShowSetup();
-                }
-            }
-        }
-
-        private void CancelLoading()
-        {
-            _loading?.Cancel();
-            _loading?.Dispose();
-            _loading = null;
-        }
-
-        private void SetStatus(string message, bool isError = false)
-        {
-            _status.text = message;
-            _status.EnableInClassList("status--error", isError);
-        }
-
-        // ---------------------------------------------------------------- Who plays what
-
-        /// <summary>Another game with the same decks.</summary>
-        public void PlayAgain() => StartGame();
-
-        /// <summary>It takes a second click while another game is waiting, because that one is gone then.</summary>
-        private void PressStart()
-        {
-            if (!_isSureToStart && _canContinue())
-            {
-                _isSureToStart = true;
-                ShowSetup();
-                return;
-            }
-            _isSureToStart = false;
-            StartGame();
-        }
-
-        private void ChooseDeck()
-        {
-            _setup.Choose(_openDeck.Deck, _openDeck.Cards);
-            if (_setup.ChoosingPlayer == TableGame.You) _online.ChooseDeck(_openDeck.Deck);
-            ShowSetup();
-        }
-
-        /// <summary>
-        /// Looks up the cards of the bots' practice decks first. That takes a few seconds the first time, and works without a
-        /// connection afterwards.
-        /// </summary>
-        private async void StartGame()
-        {
-            if (_isStarting || !_setup.CanStart) return;
-            var token = _closing.Token;
-            var entries = _setup.PracticeDecks.SelectMany(d => d.AllEntries).ToList();
-            IReadOnlyDictionary<string, CardDefinition> cards = new Dictionary<string, CardDefinition>();
-            _isStarting = true;
-            ShowSetup();
-            try
-            {
-                if (entries.Count > 0)
-                {
-                    _hint.text = "Getting the bots' decks ready...";
-                    cards = (await _services.Scryfall.ResolveAsync(entries, null, token)).Cards;
-                }
-                _hint.text = "Getting the pictures of tokens...";
-                var tokens = _services.Scryfall.ResolveTokensAsync(_setup.FindAllCards(cards).ToList(), token);
-                _setup.TokenPictures = await Task.WhenAny(tokens, Task.Delay(TokenTime, token)) == tokens ? new TokenPictures(await tokens) : null;
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                return; // The menu was closed.
-            }
-            catch (Exception e)
-            {
-                if (!(e is ServiceException)) Debug.LogException(e);
-            }
-            finally
-            {
-                _isStarting = false;
-            }
-            if (token.IsCancellationRequested) return;
-            ShowSetup();
-            _onStart(cards, entries.All(e => cards.ContainsKey(e.LookupKey)) ? ""
-                : "The bots' decks could not be downloaded, so the bots play simpler ones without pictures.");
-        }
-
-        /// <summary>Shows what has been chosen. Also needed after the settings of the match have changed.</summary>
-        public void ShowSetup()
-        {
-            _continueButton.style.display = _canContinue() ? DisplayStyle.Flex : DisplayStyle.None;
-            ShowOnline();
-            var choosing = _setup.ChoosingPlayer;
-            _chooseButton.text = choosing == TableGame.You ? "Play This Deck" : $"Give This Deck to {GameSetup.GetPlayerName(choosing)}";
-            _chooseButton.SetEnabled(_openDeck != null && _openDeck.Cards.Count > 0);
-            _practiceButton.style.display = choosing != TableGame.You && _setup.HasDeck(choosing) ? DisplayStyle.Flex : DisplayStyle.None;
-            _includeSideboard.SetEnabled(_openDeck != null);
-            for (var i = 0; i < _playerCounts.Count; i++)
-            {
-                // Guests take places, too. Without any there has to be a bot.
-                var count = 1 + _setup.Guests.Count + i;
-                _playerCounts[i].style.display = count >= GameEngine.MinimumPlayers && count <= GameEngine.MaximumPlayers ? DisplayStyle.Flex : DisplayStyle.None;
-                _playerCounts[i].EnableInClassList("choice--on", count == _setup.PlayerCount);
-            }
-
-            ShowSeats(choosing);
-            _bots.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
-            _startButton.style.display = _online.IsGuest ? DisplayStyle.None : DisplayStyle.Flex;
-            _startButton.text = _isSureToStart && _canContinue() ? "End the Other Game?" : "Start Game";
-            _startButton.SetEnabled(_setup.CanStart && !_isStarting && !_online.IsGameRunning);
-            var rules = _online.IsGuest ? _online.Lobby?.Rules ?? new string[0] : _setup.Match.Describe();
-            _hint.text = (_online.Hint ?? _setup.Hint) + (rules.Count == 0 ? "" : $" Match: {string.Join(", ", rules)}.");
-        }
-
-        /// <summary>They are only made anew when they differ, because news about the others must not take a click away.</summary>
-        private void ShowSeats(int choosing)
-        {
-            var lobby = _online.IsGuest ? _online.Lobby?.Players : null;
-            var shown = lobby != null ? string.Join("|", lobby.Select(p => $"{p.Name}/{p.DeckName}/{p.IsBot}/{p.IsYou}"))
-                : _online.IsGuest ? "" : $"{choosing}|{_online.IsHost}|{string.Join("|", Enumerable.Range(0, _setup.PlayerCount).Select(p => $"{_setup.NameOf(p)}/{_setup.GetDeckName(p)}/{_setup.HasDeck(p)}/{_setup.IsBot(p)}"))}";
-            if (shown == _shownSetup) return;
-            _shownSetup = shown;
-            foreach (var picture in _seats.Query<Label>(className: "player-picture").ToList()) _art.Forget(picture);
-            _seats.Clear();
-            if (lobby != null)
-            {
-                for (var i = 0; i < lobby.Count; i++)
-                {
-                    var place = AddOtherSeat(i, lobby[i].IsYou ? "You" : lobby[i].Name, lobby[i].DeckName ?? (lobby[i].IsYou ? "No deck yet" : "Choosing a deck..."));
-                    // Of the others, the host only tells the name of the deck.
-                    if (lobby[i].IsYou && lobby[i].DeckName != null) _art.Show(place.Q<Label>(className: "player-picture"), FindCommanders(_setup.FindDeck(TableGame.You)).FirstOrDefault());
-                }
-                return;
-            }
-            if (_online.IsGuest) return;
-            for (var i = 0; i < _setup.PlayerCount; i++)
-            {
-                var player = i;
-                if (_setup.FindGuest(player) is GameSetup.Guest guest)
-                {
-                    var place = AddOtherSeat(player, guest.Name, guest.Deck?.Name ?? "Choosing a deck...");
-                    var card = guest.Deck?.Commanders.Select(c => guest.Cards != null && guest.Cards.TryGetValue(c.LookupKey, out var found) ? found : null).FirstOrDefault(c => c != null);
-                    _art.Show(place.Q<Label>(className: "player-picture"), card);
-                    place.Add(CreateRemoveButton(guest, "remove-" + (player + 1)), "quiet-button").AddToClassList("danger");
-                    continue;
-                }
-                var seat = _seats.Add(new Button(() =>
-                {
-                    _setup.SelectPlayer(player);
-                    ShowSetup();
-                }) { name = "seat-" + (player + 1) }, "choice");
-                seat.AddToClassList("menu-seat");
-                seat.EnableInClassList("choice--on", player == choosing);
-                var picture = seat.Add(new Label(player == TableGame.You ? "Y" : "B" + player), "player-picture");
-                picture.AddToClassList("player-color-" + player);
-                _art.Show(picture, FindCommanders(_setup.FindDeck(player)).FirstOrDefault());
-                var text = seat.Add(new VisualElement(), "seat-text");
-                text.Add(new Label(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player) + (_setup.HasDeck(player) ? "" : ", practice deck")), "menu-seat-name");
-                text.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");
-            }
-        }
-
-        /// <summary>A seat that cannot be selected.</summary>
-        private VisualElement AddOtherSeat(int player, string playerName, string deckName)
-        {
-            var seat = _seats.Add(new VisualElement { name = "seat-" + (player + 1) }, "menu-seat");
-            seat.AddToClassList("menu-seat--guest");
-            seat.Add(new Label(playerName == "You" ? "Y" : GameSetup.GetInitials(playerName)), "player-picture").AddToClassList("player-color-" + player);
-            var text = seat.Add(new VisualElement(), "seat-text");
-            text.Add(new Label(playerName) { tooltip = playerName }, "menu-seat-name");
-            text.Add(new Label(deckName), "menu-seat-deck");
-            return seat;
-        }
-
-        // ---------------------------------------------------------------- Playing with friends
-
-        /// <summary>It takes a second click while the guest is playing.</summary>
-        private Button CreateRemoveButton(GameSetup.Guest guest, string buttonName)
-        {
-            var button = new Button { text = "Remove", name = buttonName };
-            var isSure = false;
-            button.clicked += () =>
-            {
-                if (isSure || !_online.IsGameRunning)
-                {
-                    _online.Remove(guest);
-                    return;
-                }
-                isSure = true;
-                button.text = "Really?";
-            };
-            return button;
-        }
-
-        /// <summary>Something about the others.</summary>
-        public void Tell(string notice) => _notice.text = notice;
-
-        private void ShowOnline()
-        {
-            _onlineButton.style.display = _online.IsReady ? DisplayStyle.None : DisplayStyle.Flex;
-            _onlineBar.style.display = _online.IsReady ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!_online.IsReady)
-            {
-                _isSureToLeave = false;
-                _notice.text = "";
-                return;
-            }
-            _onlineStatus.text = _online.Status;
-            _code.style.display = _copyButton.style.display = _online.IsHost ? DisplayStyle.Flex : DisplayStyle.None;
-            _code.text = _online.Code ?? "";
-            _leaveButton.text = _isSureToLeave ? "Really?" : _online.IsHost ? "Stop Hosting" : "Leave Game";
-        }
-
-        /// <summary>It takes a second click when others are in the game.</summary>
-        private void Leave()
-        {
-            if (!_isSureToLeave && (_online.IsGameRunning || _setup.Guests.Count > 0))
-            {
-                _isSureToLeave = true;
-                ShowOnline();
-                return;
-            }
-            _isSureToLeave = false;
-            _online.Stop();
-            ShowSetup();
+            var deck = _match.YourDeck;
+            var commanders = _match.FindCommanders(deck);
+            _deck.EnableInClassList("home-deck--shown", commanders.Count > 0);
+            _deck.SetEnabled(commanders.Count > 0);
+            if (commanders.Count == 0) return;
+            _background.Show(commanders);
+            _art.Show(_deckArt, commanders[0]);
+            _deckCredit.text = DeckView.GetCredit(commanders[0]);
+            _deckName.text = deck.Name;
+            _deckCommanders.text = string.Join(" + ", commanders.Select(c => c.Name));
+            _deckColors.Show(DeckView.GetColors(commanders));
         }
     }
 }

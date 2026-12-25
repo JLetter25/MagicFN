@@ -50,6 +50,7 @@ namespace Commander.Table3D
         private readonly GameSetup _setup = new GameSetup();
         private DeckServices _services;
         private MainMenu _menu;
+        private MatchMenu _match;
         private CardImages _images;
         private CardObjects _cardObjects;
         private PlayMat _playMat;
@@ -93,6 +94,8 @@ namespace Commander.Table3D
             UnloadSettings();
             _menu?.Dispose();
             _menu = null;
+            _match?.Dispose();
+            _match = null;
             _art?.Dispose();
             _art = null;
             _game = null;
@@ -144,21 +147,43 @@ namespace Commander.Table3D
             if (_reportedFault != null) Debug.LogException(_reportedFault);
         }
 
-        // ---------------------------------------------------------------- The menu
+        // ---------------------------------------------------------------- The menus
 
-        /// <summary>A game that is not over waits at the table, and can be continued from the menu.</summary>
+        /// <summary>Leaves the table. With friends, that leads to where they are.</summary>
         private void OpenMenu()
+        {
+            if (_online.IsReady) OpenMatch();
+            else OpenMainMenu();
+        }
+
+        /// <summary>A game that is not over waits at the table, and can be continued from both menus.</summary>
+        private void OpenMainMenu()
+        {
+            HideTable();
+            _match.Close();
+            _menu.Open();
+        }
+
+        /// <param name="isForDecks">See <see cref="MatchMenu.Open"/>.</param>
+        private void OpenMatch(bool isForDecks = false)
+        {
+            HideTable();
+            _menu.Close();
+            _match.Open(isForDecks);
+        }
+
+        private void HideTable()
         {
             _isAtTable = false;
             _columns.style.display = DisplayStyle.None;
             _endPanel.Close();
-            _menu.Open();
         }
 
         private void ShowTable()
         {
             _isAtTable = true;
             _menu.Close();
+            _match.Close();
             _columns.style.display = DisplayStyle.Flex;
             _columns.Focus(); // For the keys.
         }
@@ -169,7 +194,7 @@ namespace Commander.Table3D
         {
             if (_online.IsOn)
             {
-                if (!StartOnlineGame(practiceCards, note)) _menu.ShowSetup(); // Somebody has just come or gone.
+                if (!StartOnlineGame(practiceCards, note)) _match.ShowSetup(); // Somebody has just come or gone.
                 return;
             }
             var seed = fixedSeed != 0 ? fixedSeed : new System.Random().Next(1, 1000000);
@@ -189,7 +214,7 @@ namespace Commander.Table3D
             StartStory();
             _view.ShowBoard();
             SetStatus(note);
-            _menu.Tell(""); // What was said about the others belongs to the game before.
+            _match.Tell(""); // What was said about the others belongs to the game before.
             ShowTable();
             Refresh();
             ShowHelpOnce();

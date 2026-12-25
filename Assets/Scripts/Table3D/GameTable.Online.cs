@@ -52,6 +52,7 @@ namespace Commander.Table3D
         {
             SetStatus(notice);
             _menu.Tell(notice);
+            _match.Tell(notice);
         }
 
         private void UnloadOnline()
@@ -66,7 +67,10 @@ namespace Commander.Table3D
 
         private void AddOnlinePanel(VisualElement root)
         {
-            _onlinePanel = new OnlinePanel(_online, () => _local.ResponseSeconds);
+            _onlinePanel = new OnlinePanel(_online, () => _local.ResponseSeconds, () =>
+            {
+                if (!_isAtTable) OpenMatch();
+            });
             root.Add(_onlinePanel);
         }
 
@@ -98,7 +102,9 @@ namespace Commander.Table3D
             else if (game == null && _onlineGame != null) EndOnlineGame();
             else if (!_online.IsOn && _online.Problem != null && !_isAtTable) _onlinePanel.Open();
             _onlinePanel.ShowState();
-            if (!_isAtTable) _menu.ShowSetup();
+            if (_isAtTable) return;
+            _match.ShowSetup();
+            _menu.ShowState();
         }
 
         private void ShowOnlineGame(Table game, string note)

@@ -244,6 +244,9 @@ namespace Commander.Core.Cards
         /// <summary>For PlayFromZone: what several rules share when only one of them can be used each turn.</summary>
         internal object SharedLimit { get; set; }
 
+        /// <summary>For "a permanent spell of each permanent type": the player chooses which type a card counts as.</summary>
+        internal bool IsOneOfEachType { get; set; }
+
         /// <summary>For spells: only the next one that is cast, and then it is used up.</summary>
         public bool IsOnlyNext { get; internal set; }
 

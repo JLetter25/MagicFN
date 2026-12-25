@@ -619,8 +619,13 @@ namespace Commander.Core.Engine
 
         /// <param name="card">Has just entered.</param>
         /// <param name="moment">The same for everything that entered together, or null.</param>
-        private void AnnounceEntering(CardInstance card, object moment = null) =>
+        private void AnnounceEntering(CardInstance card, object moment = null)
+        {
+            // 702.131b: ascend works at once, also in the middle of an effect that asks about the blessing next.
+            var player = State.GetPlayer(card.ControllerId);
+            if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
             Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
+        }
 
         private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
         {
@@ -664,8 +669,20 @@ namespace Commander.Core.Engine
         {
             if (player.HasLost) yield break;
             var entered = new List<CardInstance>();
+            var others = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
+            var instead = others.LastOrDefault(r => r.InsteadToken != null)?.InsteadToken;
+            var joining = new List<(CardDefinition Token, int Count)>();
             foreach (var original in originals)
             {
+                var typeLine = original.Face.With(changes).TypeLine;
+                foreach (var name in others.Where(r => r.OneOfEach?.Contains(original.Name) == true).SelectMany(r => r.OneOfEach).Where(n => n != original.Name).Distinct()) joining.Add((Tokens.FindArtifact(name), each));
+                foreach (var more in others.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || typeLine.Contains(r.OnlyWithTokensOf)))) joining.Add((more.ExtraToken, more.IsExtraForEach ? each : 1));
+                if (instead != null && typeLine.Contains("Creature"))
+                {
+                    joining.Add((instead, each));
+                    continue;
+                }
+
                 // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
                 var definition = State.GetCard(original.CardId).Definition;
                 var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, each, token: definition);
@@ -688,6 +705,7 @@ namespace Commander.Core.Engine
             created.AddRange(entered.Select(c => c.InstanceId));
             foreach (var token in entered) AnnounceEntering(token, entered);
             foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });
+            foreach (var kind in joining.GroupBy(j => j.Token.Name)) created.AddRange(CreateSameTokens(player, kind.First().Token, kind.Sum(j => j.Count), isTapped).Select(c => c.InstanceId));
         }
 
         /// <summary>

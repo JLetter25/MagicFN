@@ -198,7 +198,7 @@ namespace Commander.Core.Engine
         }
 
         private static string DescribeWay(Announcement way) =>
-            way.Permission != null ? $"{way.Option?.Name ?? way.Permission.Name ?? (way.Permission.IsFree ? "Without paying its mana cost" : CastSpell.Normally)} for {string.Join(", ", new[] { way.Mana.Text }.Concat(way.Costs.Select(c => c.Text)))}"
+            way.Permission != null ? $"{way.Option?.Name ?? way.Permission.Name ?? (way.Permission.IsFree ? "Without paying its mana cost" : CastSpell.Normally)}{(way.Permission.As == null ? "" : $" as {Wording.AddArticle(way.Permission.As)} spell")} for {string.Join(", ", new[] { way.Mana.Text }.Concat(way.Costs.Select(c => c.Text)))}"
             : way.Option == null ? $"{CastSpell.Normally} for {way.Mana.Text}"
             : way.Option.InsteadOfMana != null || way.Option.IsWithoutMana
                 ? $"{way.Option.Name} {way.Option.InsteadOfMana?.Text}{(way.Option.Extra == null ? "" : " " + way.Option.Extra.Text)}"
@@ -345,7 +345,7 @@ namespace Commander.Core.Engine
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
-                var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Select(CreateTargetOption).ToList();
+                var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Where(t => Targeting.CanChooseRest(a.TargetSpecs, a.Targets.Append(t).ToList(), a.Context)).Select(CreateTargetOption).ToList();
                 // Strive: nobody is asked for a target that could not be paid for.
                 if (a.Face?.Behavior.Strive != null && options.Count > 0 && a.Targets.Any(t => !t.IsNone))
                 {

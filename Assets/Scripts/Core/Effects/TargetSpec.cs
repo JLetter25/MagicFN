@@ -100,6 +100,9 @@ namespace Commander.Core.Effects
         /// <summary>For "that share a creature type".</summary>
         internal bool SharesCreatureType { get; set; }
 
+        /// <summary>Whether it depends on the other targets which ones can be chosen.</summary>
+        internal bool HasToFit => HasOwnManaValue || HasOwnController || SharesCardType || SharesCreatureType;
+
         /// <summary>For "with total power 10 or less".</summary>
         internal TargetTotal Total { get; set; }
 
@@ -216,7 +219,19 @@ namespace Commander.Core.Effects
                 var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text) : 1;
                 if (GetLegalTargets(specs[i], context).Take(needed).Count() < needed) return false;
             }
-            return true;
+            return CanChooseRest(specs, new List<GameTarget>(), context);
+        }
+
+        /// <summary>
+        /// Whether what is left can still be chosen: "two target creatures that share a creature type" needs a pair, so that
+        /// a creature that shares its types with no other is never offered.
+        /// </summary>
+        internal static bool CanChooseRest(IReadOnlyList<TargetSpec> specs, IReadOnlyList<GameTarget> chosen, EffectContext context)
+        {
+            if (!specs.Skip(chosen.Count).Any(s => s.HasToFit && !s.IsOptional)) return true;
+            var spec = specs[chosen.Count];
+            if (spec.IsOptional) return CanChooseRest(specs, chosen.Append(GameTarget.None).ToList(), context);
+            return GetLegalTargets(spec, context, chosen).ToList().Any(t => CanChooseRest(specs, chosen.Append(t).ToList(), context));
         }
 
         /// <summary>Whoever names fewer targets than "any number of" or "X" allows does not have to spell out the rest.</summary>

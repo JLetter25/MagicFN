@@ -576,7 +576,7 @@ namespace Commander.Core.Cards
             {
                 RuleChange FromGraveyard(string type) => new RuleChange(RuleType.PlayFromZone)
                 {
-                    Player = Side.You, Zone = ZoneType.Graveyard, ForLands = type == "Land", ForSpells = type != "Land", Cards = new CardFilter(type.ToLowerInvariant(), type), IsOncePerTurn = true
+                    Player = Side.You, Zone = ZoneType.Graveyard, ForLands = type == "Land", ForSpells = type != "Land", Cards = new CardFilter(type.ToLowerInvariant(), type), IsOncePerTurn = true, IsOneOfEachType = true
                 };
                 foreach (var type in new[] { "Land", "Artifact", "Battle", "Creature", "Enchantment", "Planeswalker" }) p.Always(line, FromGraveyard(type), Condition.YourTurn);
             },

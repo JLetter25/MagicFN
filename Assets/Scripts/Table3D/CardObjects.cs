@@ -70,30 +70,40 @@ namespace Commander.Table3D
             _shadowMesh = shadow.ToMesh();
         }
 
-        public void Show(IReadOnlyList<CardPlacement> placements, CardImages images)
+        /// <param name="cards">With the lowest one first.</param>
+        public void Show(IReadOnlyList<MovingCard> cards, CardImages images)
         {
-            while (_cards.Count < placements.Count) _cards.Add(CreateCard());
+            while (_cards.Count < cards.Count) _cards.Add(CreateCard());
             var used = new HashSet<Texture2D>();
             for (var i = 0; i < _cards.Count; i++)
             {
-                var (card, face) = _cards[i];
-                card.gameObject.SetActive(i < placements.Count);
-                if (i >= placements.Count) continue;
-
-                var place = placements[i];
-                card.localPosition = new Vector3(place.X, place.Y + TableLayout.CardThickness / 2, place.Z);
-                // The thickness stays, so that rows with cards of different sizes lie equally flat.
-                card.localScale = new Vector3(_size.x * place.Scale, _size.y, _size.z * place.Scale);
-                card.localRotation = Quaternion.Euler(0, place.Card.IsTapped ? 90 : 0, 0);
-                var image = images.Get(place.Card);
+                if (i >= cards.Count) continue;
+                var (face, card) = (_cards[i].Face, cards[i].Card);
+                var image = images.Get(card);
                 if (image != null) used.Add(image);
-                face.sharedMaterial = GetFaceMaterial(place.Card, image);
-                face.GetComponent<MeshFilter>().sharedMesh = place.Card.IsFaceUp ? _faceMesh : _backMesh;
+                face.sharedMaterial = GetFaceMaterial(card, image);
+                face.GetComponent<MeshFilter>().sharedMesh = card.IsFaceUp ? _faceMesh : _backMesh;
             }
+            Place(cards);
             foreach (var old in _imageMaterials.Keys.Where(t => !used.Contains(t)).ToList())
             {
                 Object.Destroy(_imageMaterials[old]);
                 _imageMaterials.Remove(old);
+            }
+        }
+
+        /// <summary>Puts the cards of the last <see cref="Show"/>, or the first of them, where they are now.</summary>
+        public void Place(IReadOnlyList<MovingCard> cards)
+        {
+            for (var i = 0; i < _cards.Count; i++)
+            {
+                var card = _cards[i].Card;
+                if (card.gameObject.activeSelf != i < cards.Count) card.gameObject.SetActive(i < cards.Count);
+                if (i >= cards.Count) continue;
+                var pose = cards[i].Now;
+                card.localPosition = new Vector3(pose.X, TableLayout.CardThickness / 2, pose.Z);
+                card.localScale = new Vector3(_size.x * pose.Scale, _size.y, _size.z * pose.Scale);
+                card.localRotation = Quaternion.Euler(0, pose.Turn * 90, 0);
             }
         }
 

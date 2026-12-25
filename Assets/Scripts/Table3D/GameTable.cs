@@ -99,8 +99,11 @@ namespace Commander.Table3D
         {
             ToggleSettingsWithEscape();
             if (_game == null || !_isAtTable || _settings.IsOpen) return;
-            if (_game.Tick(Mathf.Min(Time.deltaTime, LongestFrame))) _needsRefresh = true;
+            var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
+            // Nothing new happens before you have seen the last thing. A game elsewhere still has to be listened to.
+            if (_game.Tick(_motion.IsBusy ? 0 : seconds)) _needsRefresh = true;
             if (_needsRefresh) Refresh();
+            Animate(seconds);
             if (_view.Tick(Time.unscaledDeltaTime)) PlaceCamera();
             ShowTime();
             ShowTurnTime();
@@ -135,6 +138,7 @@ namespace Commander.Table3D
             _selected = null;
             _lastPreviewed = null;
             _shownLife.Clear();
+            StartStory();
             _view.ShowBoard();
             SetStatus(note);
             ShowTable();
@@ -191,7 +195,7 @@ namespace Commander.Table3D
             ReturnToOwnCards();
             var view = _shownView = _game.GetView();
             _layout = new TableLayout(view, _tableWidth, _view.Seat);
-            _cardObjects.Show(_layout.Cards, _images);
+            ShowEvents();
             _playMat.Show(_layout.Areas);
             ShowTurn(view);
             ShowView();

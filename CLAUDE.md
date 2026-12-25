@@ -43,6 +43,9 @@ Until then there are bots to test against. They only have to play simply, not we
   expect the timing to change.
 - **Attacks and blocks work both ways around:** creatures first and then whom, or first whom and then creatures. Any permanent
   of an opponent stands for that player. Nothing is sent before you confirm it, and arrows show it. See `CombatPicks`.
+- **Animations explain the game and never decide it.** `TableMotion` compares two layouts and gets what happened between them as
+  `TableEvent`s, which name no card that the viewer may not know. The game waits while cards move. The settings can turn it off.
+- **The side panel tells what everybody did** since your last turn (`TableStory`). The full log is behind L.
 - **Cards you can play glow**, and one click plays them. Lands are tapped for mana automatically.
 - **The board is seen straight from above.** Your own cards are large enough to read, opponents are small at the top, and
   the card you point at is shown large at the side. B is the full board, 1 to 4 one player, and F a free view with zoom.
@@ -125,7 +128,7 @@ manifest, dredge, and choosing a card name.
 
 It is a step towards the client, not a manual tabletop: every move goes through the rules engine and only legal actions
 are offered. It already has card images, all zones, spells on the stack, and a preview when pointing at a card. Still
-missing from step 4: animations, a hand fan, and cards for abilities on the stack. Its first look, a
+missing from step 4: a hand fan, and cards for abilities on the stack. Its first look, a
 table seen at an angle and shared by all players, was replaced on request by one seen from your own seat.
 
 ## Where things stand (2026-12-25, check before relying on it)
@@ -171,8 +174,8 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`ManaPlanner`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView` and `CardPreview`. Screens build their interface in code. |
-| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `TableGame` is the flow of the game: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, and `TableArrow` what the arrows show. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. |
+| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, and `MainMenu`, which comes before it. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened. |
 | `Tests` | NUnit tests. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of 354 cards, which all have to stay Full. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
@@ -200,7 +203,7 @@ screen. `Core`, `Services` and `Table3D/Model` must stay free of `UnityEngine`.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Responding:** you cannot respond to your own spells, and there is no pause to act in your own draw step or end step, in a
   bot's upkeep or draw step, or while a bot attacks another bot.
-- **Table:** cards move without animation, combat damage can only be divided in the usual way or all to one blocker,
+- **Table:** combat damage can only be divided in the usual way or all to one blocker,
   the stack shows only its top ability, and tokens have no pictures.
 - **Main menu:** saved decks cannot be removed or sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.

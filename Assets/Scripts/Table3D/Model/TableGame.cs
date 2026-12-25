@@ -135,6 +135,7 @@ namespace Commander.Table3D
         private int _timeOutsLeft;
 
         private readonly SoundCues _sounds = new SoundCues();
+        private readonly TableEventRecorder _events;
 
         // What there was to see before the last action.
         private float _lookTime;
@@ -159,12 +160,14 @@ namespace Commander.Table3D
             _table = table;
             _table.Add(this);
             _standIn = new BasicBot(seat);
+            _events = new TableEventRecorder(seat);
             _timeOutsLeft = _pace.TimeOuts;
             _bots = bots.ToDictionary(id => id, id => new BasicBot(id));
             _engine.EventRaised += e =>
             {
                 if (e is LoopGuardTripped stop) _loopStop = stop.Diagnostics;
                 _sounds.Listen(e, State);
+                _events.Listen(e, State);
             };
         }
 
@@ -270,6 +273,7 @@ namespace Commander.Table3D
         public override int TimeOutsLeft => _timeOutsLeft;
 
         public override IReadOnlyList<SoundType> TakeSounds() => _sounds.Take();
+        public override IReadOnlyList<TableEvent> TakeEvents() => _events.Take();
 
         public override bool Tick(float seconds)
         {

@@ -48,6 +48,9 @@ namespace Commander.Table3D
         /// <summary>What there is to hear since the last time this was asked.</summary>
         public abstract IReadOnlyList<SoundType> TakeSounds();
 
+        /// <summary>What happened since the last time this was asked, as far as you may know it.</summary>
+        public abstract IReadOnlyList<TableEvent> TakeEvents();
+
         /// <summary>Something you should know that is not a part of the game, or null. It is only said once.</summary>
         public virtual string TakeNotice() => null;
 

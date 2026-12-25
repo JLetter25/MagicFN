@@ -68,13 +68,18 @@ namespace Commander.Core.Cards
                     AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Myriad());
                     return true;
                 case "training":
-                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1),
-                        new Condition("another attacker has greater power", c => c.State.Combat?.Attackers.Any(a => a.CardId != c.Source.InstanceId && c.State.GetCard(a.CardId).Power > c.Source.Power) == true));
+                    // What is part of the event is only looked at when it happens, and not again when the ability resolves.
+                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source)
+                    {
+                        Fits = (e, c) => c.State.Combat?.Attackers.Any(a => a.CardId != c.Source.InstanceId && c.State.GetCard(a.CardId).Power > c.Source.Power) == true
+                    }, new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1));
                     return true;
                 case "dethrone":
-                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1),
-                        new Condition("it attacks the player with the most life", c => c.State.Combat?.Attackers.Any(a => a.CardId == c.Source.InstanceId && a.Target.PlayerId is int id &&
-                            c.State.LivingPlayers.All(p => p.Life <= c.State.GetPlayer(id).Life)) == true));
+                    AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source)
+                    {
+                        Fits = (e, c) => c.State.Combat?.Attackers.Any(a => a.CardId == c.Source.InstanceId && a.Target.PlayerId is int id &&
+                            c.State.LivingPlayers.All(p => p.Life <= c.State.GetPlayer(id).Life)) == true
+                    }, new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1));
                     return true;
                 case "melee":
                     AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new ModifyStatsUntilEot(CardSet.Source, AttackedOpponents, AttackedOpponents));

@@ -45,6 +45,9 @@ namespace Commander.Table3D
         /// <summary>What "attacks Bot 1" needs on a card.</summary>
         private const float AttackNoteWidth = 110;
 
+        /// <summary>A name has only one line on cards that show less than this.</summary>
+        private const float NarrowCard = 90;
+
         /// <summary>The part of a card's height with its name.</summary>
         private const float NameLine = 0.11f;
 
@@ -330,6 +333,8 @@ namespace Commander.Table3D
             label.Root.EnableInClassList("table-card--commander", card.IsCommander);
             label.Root.EnableInClassList("table-card--pile", !isOnBattlefield && card.Count > 1);
             label.Root.EnableInClassList("table-card--small", isSmall);
+            // Otherwise a long name would be broken into single letters.
+            label.Root.EnableInClassList("table-card--narrow", isPlaced && place.VisibleWidth * _pixelsPerUnit < NarrowCard);
         }
 
         /// <summary>These have a dark box behind them, which must not be there without a text.</summary>

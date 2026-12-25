@@ -189,6 +189,7 @@
     text-shadow: 1px 1px 1px rgb(0, 0, 0);
 }
 
+.table-card--narrow > .table-card-face > .table-card-text > .table-card-name,
 .table-card--small > .table-card-face > .table-card-text > .table-card-name {
     overflow: hidden;
     white-space: nowrap;

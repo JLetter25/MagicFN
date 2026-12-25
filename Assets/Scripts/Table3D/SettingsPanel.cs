@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Client;
-using Commander.Core.Engine;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,14 +18,6 @@ namespace Commander.Table3D
         private enum Tab { Match, Play, Sound, Display }
 
         private static readonly (Tab Value, string Name)[] Tabs = { (Tab.Match, "Match Rules"), (Tab.Play, "Your Game"), (Tab.Sound, "Sound"), (Tab.Display, "Display") };
-
-        private static readonly (MulliganRule Value, string Name)[] MulliganRules =
-        {
-            (MulliganRule.Official, "Official"), (MulliganRule.FirstIsFree, "First one free"), (MulliganRule.AllAreFree, "All free"), (MulliganRule.None, "None")
-        };
-
-        private static readonly (int Value, string Name)[] TurnTimes = { (0, "Off"), (60, "1 min"), (120, "2 min"), (180, "3 min"), (300, "5 min") };
-        private static readonly (int Value, string Name)[] ResponseTimes = { (3, "3 s"), (6, "6 s"), (10, "10 s"), (0, "No limit") };
 
         private static readonly (int Value, string Name)[] InterfaceSizes = { (85, "Small"), (100, "Normal"), (120, "Large") };
 
@@ -52,7 +43,7 @@ namespace Commander.Table3D
 
         /// <param name="setup">Has the settings of the next match.</param>
         /// <param name="local">What only concerns you.</param>
-        /// <param name="onLocalChange">After a change of volume, speed or time.</param>
+        /// <param name="onLocalChange">After a change of volume, speed or time to respond.</param>
         /// <param name="onDisplayChange">After a change of the resolution or of full screen.</param>
         /// <param name="onListen">Plays a sound that was turned on.</param>
         /// <param name="onClose">After the window is closed.</param>
@@ -106,7 +97,7 @@ namespace Commander.Table3D
             _tab = tab;
             foreach (var button in _tabs) button.Value.EnableInClassList("choice--on", button.Key == tab);
             _rows.scrollOffset = Vector2.zero;
-            _note.text = tab == Tab.Match ? _isGuest ? "Your own rules count when you host or play alone. In this game the host's rules count." : _isGameRunning ? "These count from the next game." : "The rules of the next game." : "Only for you, and right away.";
+            _note.text = tab == Tab.Match ? _isGuest ? "Your own rules count when you host or play alone. In this game the host's rules count." : _isGameRunning ? "These count from the next game. Only the time to respond counts at once." : "The rules of the next game." : "Only for you, and right away.";
             Rebuild();
         }
 
@@ -124,7 +115,12 @@ namespace Commander.Table3D
 
         private void BuildMatch(MatchSettings match)
         {
-            AddChoices("Mulligans", MulliganRules, () => match.Mulligans, value => match.Mulligans = value, "Official: the first one is free with three or more players.");
+            AddSlider("Starting life", 1, MatchSettings.MostStartingLife, match.StartingLife, value => match.StartingLife = value);
+            AddChoices("Time to respond", MatchChoices.ResponseTimes, () => match.ResponseSeconds, value => ChangeLocal(() => match.ResponseSeconds = value),
+                "How long cards glow when somebody can answer. The same for everybody.");
+            AddChoices("Highest bracket", MatchChoices.Brackets, () => match.HighestBracket, value => match.HighestBracket = value, MatchChoices.ExplainBrackets(match.HighestBracket));
+            AddSwitch("Allow banned cards", match.AllowsBannedCards, value => match.AllowsBannedCards = value, "Cards on the official Commander ban list.");
+            AddChoices("Mulligans", MatchChoices.Mulligans, () => match.Mulligans, value => match.Mulligans = value, "Official: the first one is free with three or more players.");
 
             AddSwitch("Commander damage", match.HasCommanderDamage, value => match.HasCommanderDamage = value);
             if (match.HasCommanderDamage) AddSlider("Damage to lose", 1, MatchSettings.MostCommanderDamage, match.CommanderDamage, value => match.CommanderDamage = value);
@@ -132,14 +128,13 @@ namespace Commander.Table3D
             AddSwitch("Poison counters", match.HasPoison, value => match.HasPoison = value, "When off, nobody loses to poison.");
             if (match.HasPoison) AddSlider("Counters to lose", 1, MatchSettings.MostPoison, match.Poison, value => match.Poison = value);
 
-            AddChoices("Turn timer", TurnTimes, () => match.TurnSeconds, value => match.TurnSeconds = value, "Runs only while the game waits for you.");
+            AddChoices("Turn timer", MatchChoices.TurnTimes, () => match.TurnSeconds, value => match.TurnSeconds = value, "Runs only while the game waits for you.");
             if (match.TurnSeconds > 0)
             {
                 var counts = Enumerable.Range(0, MatchSettings.MostTimeOuts + 1).Select(i => (i, i.ToString())).ToArray();
                 AddChoices("Time-outs", counts, () => match.TimeOuts, value => match.TimeOuts = value, "Each adds 30 seconds when your time runs out. After the last one your turn ends.");
             }
 
-            AddSwitch("Allow banned cards", match.AllowsBannedCards, value => match.AllowsBannedCards = value, "Cards on the official Commander ban list.");
             var names = AddRow("Also ban", "One card name per line.").Add(new TextField { multiline = true, name = "banned-cards" }, "text-field");
             names.AddToClassList("settings-names");
             names.SetValueWithoutNotify(string.Join("\n", match.BannedCards));
@@ -150,15 +145,13 @@ namespace Commander.Table3D
 
             _rows.Add(new Button(() =>
             {
-                _setup.Match = new MatchSettings();
+                ChangeLocal(() => _setup.Match = new MatchSettings());
                 Rebuild();
             }) { text = "Back to Official Rules", name = "official-rules" }, "plain-button").AddToClassList("settings-reset");
         }
 
         private void BuildPlay()
         {
-            AddChoices("Time to respond", ResponseTimes, () => _local.ResponseSeconds, value => ChangeLocal(() => _local.ResponseSeconds = value),
-                "How long your cards glow when you can answer somebody else.");
             AddSwitch("Stop at every step", _local.StopsEverywhere, value => ChangeLocal(() => _local.StopsEverywhere = value), "Also in quiet steps and after your own spells. E switches it at the table.");
             AddSwitch("Explain words", _local.ExplainsWords, value => ChangeLocal(() => _local.ExplainsWords = value), "What the words on the card you point at mean.");
             AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),

@@ -62,7 +62,7 @@ namespace Commander.Core.Engine
             _effects = effects ?? new CardEffectResolver();
             _guard = new LoopGuard(_options.Limits);
 
-            State = new GameState(seed, seats.Select((seat, i) => new PlayerState(i, seat.Name)).ToList(), _options.Rules);
+            State = new GameState(seed, seats.Select((seat, i) => new PlayerState(i, seat.Name, _options.Rules.StartingLife)).ToList(), _options.Rules);
             State.Recalculating = () =>
             {
                 // Only what the engine does itself can loop. Anyone may read the state as often as they like.

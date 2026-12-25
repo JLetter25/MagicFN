@@ -67,7 +67,7 @@ namespace Commander.Table3D
 
         private void AddOnlinePanel(VisualElement root)
         {
-            _onlinePanel = new OnlinePanel(_online, () => _local.ResponseSeconds, () =>
+            _onlinePanel = new OnlinePanel(_online, () =>
             {
                 if (!_isAtTable) OpenMatch();
             });

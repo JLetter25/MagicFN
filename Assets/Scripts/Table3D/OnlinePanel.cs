@@ -24,7 +24,6 @@ namespace Commander.Table3D
         private const double KeyHours = 12;
 
         private readonly OnlinePlay _online;
-        private readonly Func<int> _getResponseSeconds;
         private readonly TextField _name;
         private readonly TextField _code;
         private readonly List<Button> _hostButtons = new List<Button>();
@@ -35,13 +34,11 @@ namespace Commander.Table3D
         private bool _wasReady;
 
         /// <param name="online">Hosts and joins.</param>
-        /// <param name="getResponseSeconds">Your time to respond.</param>
         /// <param name="onReady">Called once your game is open or you have joined one.</param>
-        public OnlinePanel(OnlinePlay online, Func<int> getResponseSeconds, Action onReady)
+        public OnlinePanel(OnlinePlay online, Action onReady)
         {
             _onReady = onReady;
             _online = online;
-            _getResponseSeconds = getResponseSeconds;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
             AddToClassList("window-back");
             name = "online";
@@ -137,7 +134,7 @@ namespace Commander.Table3D
             PlayerPrefs.SetString(TimeKey, DateTime.UtcNow.Ticks.ToString());
             PlayerPrefs.SetString(CodeKey, code);
             Save();
-            _online.Join(OnlineWays.Find(code), code, _name.value.Trim(), PlayerPrefs.GetString(PlayerKey), _getResponseSeconds());
+            _online.Join(OnlineWays.Find(code), code, _name.value.Trim(), PlayerPrefs.GetString(PlayerKey));
             ShowState();
         }
 

@@ -6,6 +6,48 @@ using Commander.Core.Models;
 
 namespace Commander.Table3D
 {
+    /// <summary>One thing that was agreed on for a match, in words.</summary>
+    public sealed class MatchFact
+    {
+        public MatchFact(string name, string value, bool isChanged)
+        {
+            Name = name;
+            Value = value;
+            IsChanged = isChanged;
+        }
+
+        public string Name { get; }
+        public string Value { get; }
+
+        /// <summary>True when it differs from a normal game.</summary>
+        public bool IsChanged { get; }
+    }
+
+    /// <summary>What the buttons for the match offer, in the lobby and in the settings.</summary>
+    public static class MatchChoices
+    {
+        public static readonly IReadOnlyList<(MulliganRule Value, string Name)> Mulligans = new[]
+        {
+            (MulliganRule.Official, "Official"), (MulliganRule.FirstIsFree, "First one free"), (MulliganRule.AllAreFree, "All free"), (MulliganRule.None, "None")
+        };
+
+        public static readonly IReadOnlyList<(int Value, string Name)> TurnTimes = new[] { (0, "Off"), (60, "1 min"), (120, "2 min"), (180, "3 min"), (300, "5 min") };
+        public static readonly IReadOnlyList<(int Value, string Name)> ResponseTimes = new[] { (3, "3 s"), (6, "6 s"), (10, "10 s"), (0, "No limit") };
+        public static readonly IReadOnlyList<(bool Value, string Name)> BannedCards = new[] { (false, "Not allowed"), (true, "Allowed") };
+
+        public static readonly IReadOnlyList<(int Value, string Name)> Brackets = new[] { CommanderBrackets.Highest, 4, 3, 2, CommanderBrackets.Lowest }
+            .Select(b => (b, b == CommanderBrackets.Highest ? "All" : b.ToString())).ToArray();
+
+        /// <summary>Says below the choice that lower brackets are welcome, too.</summary>
+        public static string ExplainBrackets(int highest) => highest == CommanderBrackets.Highest ? "Every deck can play."
+            : highest == CommanderBrackets.Lowest ? "Only decks of bracket 1 can play."
+            : $"Decks of brackets {MatchSettings.DescribeBrackets(highest)} can play. Lower ones are always fine.";
+
+        /// <summary>The usual amounts, and the chosen one if it is another.</summary>
+        public static IReadOnlyList<(int Value, string Name)> GetLives(int chosen) =>
+            new[] { 20, 30, 40, 60, chosen }.Distinct().OrderBy(l => l).Select(l => (l, l.ToString())).ToArray();
+    }
+
     /// <summary>What you agree on before a game. A new one has the official rules and no turn timer.</summary>
     public sealed class MatchSettings
     {
@@ -17,11 +59,30 @@ namespace Commander.Table3D
         public const int ShortestTurn = 15;
         public const int LongestTurn = 3600;
 
+        public const int MostStartingLife = 120;
+
+        /// <summary>In seconds.</summary>
+        public const int LongestResponse = 60;
+
+        /// <summary>In <see cref="ToText"/>. Before it was agreed on for a match, it was saved with the same name in <see cref="LocalSettings"/>.</summary>
+        private const string ResponseName = "response-time";
+
+        private int _startingLife = MatchRules.OfficialStartingLife;
+        private int _responseSeconds = 6;
+        private int _highestBracket = CommanderBrackets.Highest;
         private int _commanderDamage = MatchRules.OfficialCommanderDamage;
         private int _poison = MatchRules.OfficialPoison;
         private int _turnSeconds;
         private int _timeOuts = 2;
         private IReadOnlyList<string> _bannedCards = Array.Empty<string>();
+
+        public int StartingLife { get => _startingLife; set => _startingLife = Clamp(value, 1, MostStartingLife); }
+
+        /// <summary>How long everybody has to respond to somebody else, or 0 for as long as they like.</summary>
+        public int ResponseSeconds { get => _responseSeconds; set => _responseSeconds = Clamp(value, 0, LongestResponse); }
+
+        /// <summary>Decks up to this one of the official brackets may play. <see cref="CommanderBrackets.Highest"/> allows all.</summary>
+        public int HighestBracket { get => _highestBracket; set => _highestBracket = Clamp(value, CommanderBrackets.Lowest, CommanderBrackets.Highest); }
 
         public MulliganRule Mulligans { get; set; }
 
@@ -49,24 +110,29 @@ namespace Commander.Table3D
             set => _bannedCards = value.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        public MatchRules CreateRules() => new MatchRules(Mulligans, HasPoison ? Poison : (int?)null, HasCommanderDamage ? CommanderDamage : (int?)null);
+        public MatchRules CreateRules() => new MatchRules(Mulligans, HasPoison ? Poison : (int?)null, HasCommanderDamage ? CommanderDamage : (int?)null, StartingLife);
 
-        /// <summary>What differs from a normal game, in a few words each.</summary>
-        public IReadOnlyList<string> Describe()
+        /// <summary>Everything that was agreed on, for a list that all players see. The first ones matter most.</summary>
+        public IReadOnlyList<MatchFact> Describe()
         {
-            var changes = new List<string>();
-            if (Mulligans == MulliganRule.FirstIsFree) changes.Add("first mulligan free");
-            if (Mulligans == MulliganRule.AllAreFree) changes.Add("free mulligans");
-            if (Mulligans == MulliganRule.None) changes.Add("no mulligans");
-            if (!HasCommanderDamage) changes.Add("no commander damage");
-            else if (CommanderDamage != MatchRules.OfficialCommanderDamage) changes.Add($"{CommanderDamage} commander damage");
-            if (!HasPoison) changes.Add("no poison");
-            else if (Poison != MatchRules.OfficialPoison) changes.Add($"{Poison} poison");
-            if (TurnSeconds > 0) changes.Add($"{FormatTime(TurnSeconds)} per turn");
-            if (AllowsBannedCards) changes.Add("banned cards allowed");
-            if (BannedCards.Count > 0) changes.Add($"{BannedCards.Count} more banned");
-            return changes;
+            var official = new MatchSettings();
+            return new[]
+            {
+                new MatchFact("Starting life", StartingLife.ToString(), StartingLife != official.StartingLife),
+                new MatchFact("Time to respond", ResponseSeconds == 0 ? "No limit" : $"{ResponseSeconds} seconds", ResponseSeconds != official.ResponseSeconds),
+                new MatchFact("Brackets", DescribeBrackets(HighestBracket), HighestBracket != official.HighestBracket),
+                new MatchFact("Banned cards", AllowsBannedCards ? "Allowed" : "Not allowed", AllowsBannedCards),
+                new MatchFact("Also banned", BannedCards.Count == 0 ? "Nothing" : string.Join(", ", BannedCards), BannedCards.Count > 0),
+                new MatchFact("Turn timer", TurnSeconds == 0 ? "Off" : $"{FormatTime(TurnSeconds)}, {TimeOuts} time-out{(TimeOuts == 1 ? "" : "s")}", TurnSeconds > 0),
+                new MatchFact("Mulligans", MatchChoices.Mulligans.First(m => m.Value == Mulligans).Name, Mulligans != official.Mulligans),
+                new MatchFact("Commander damage", HasCommanderDamage ? $"{CommanderDamage} to lose" : "Off", !HasCommanderDamage || CommanderDamage != official.CommanderDamage),
+                new MatchFact("Poison", HasPoison ? $"{Poison} to lose" : "Off", !HasPoison || Poison != official.Poison)
+            };
         }
+
+        /// <summary>Which decks may play. It names the lower brackets, so that nobody has to ask whether they are welcome.</summary>
+        public static string DescribeBrackets(int highest) => highest >= CommanderBrackets.Highest ? "All"
+            : highest == CommanderBrackets.Lowest ? "Only 1" : highest == 2 ? "1 and 2" : $"1 to {highest}";
 
         /// <summary>For example "1:30".</summary>
         public static string FormatTime(float seconds)
@@ -93,6 +159,9 @@ namespace Commander.Table3D
         public string ToText()
         {
             var text = new SettingsText();
+            text.Set("starting-life", StartingLife);
+            text.Set(ResponseName, ResponseSeconds);
+            text.Set("highest-bracket", HighestBracket);
             text.Set("mulligans", (int)Mulligans);
             text.Set("has-commander-damage", HasCommanderDamage);
             text.Set("commander-damage", CommanderDamage);
@@ -105,10 +174,15 @@ namespace Commander.Table3D
             return text.ToString();
         }
 
-        public static MatchSettings FromText(string saved)
+        /// <param name="saved">From <see cref="ToText"/>.</param>
+        /// <param name="savedLocal">The saved <see cref="LocalSettings"/>, which had the time to respond in older versions.</param>
+        public static MatchSettings FromText(string saved, string savedLocal = null)
         {
             var text = new SettingsText(saved);
             var settings = new MatchSettings();
+            settings.StartingLife = text.Get("starting-life", settings.StartingLife);
+            settings.ResponseSeconds = text.Get(ResponseName, new SettingsText(savedLocal).Get(ResponseName, settings.ResponseSeconds));
+            settings.HighestBracket = text.Get("highest-bracket", settings.HighestBracket);
             var mulligans = (MulliganRule)text.Get("mulligans", 0);
             if (Enum.IsDefined(typeof(MulliganRule), mulligans)) settings.Mulligans = mulligans;
             settings.HasCommanderDamage = text.Get("has-commander-damage", settings.HasCommanderDamage);

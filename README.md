@@ -18,7 +18,7 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | Main menu | Play, play online, decks, settings, help, the version and updates. A screen for the match follows, with saved decks, a look through each deck, and who plays which deck. |
 | Card table | A full game against bots, with card images, automatic mana, a moment to respond when an answer makes sense, and explanations for new players. |
 | Bots | They play lands and spells, attack and block, use abilities, equipment and vehicles, and respond with instants and counterspells. They play simply, but they finish their games. |
-| Settings | The rules of a match, such as mulligans, a turn timer, commander damage and poison, and your own volume, picture and time to respond. |
+| Settings | The rules of a match, such as starting life, time to respond, a bracket limit, banned cards, mulligans, a turn timer, commander damage and poison, and your own volume and picture. The lobby shows the rules next to the deck. |
 | Sound | Simple sounds and music that the game works out itself. |
 | Cards | **Partly.** See below. |
 | Online play | **New.** Host a game for up to three friends, or join one with a code. A lost connection can come back. See below for its limits. |

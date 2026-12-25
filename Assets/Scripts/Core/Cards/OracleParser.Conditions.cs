@@ -162,7 +162,7 @@ namespace Commander.Core.Cards
             switch (text.ToLowerInvariant())
             {
                 case "you have a full party": return new Condition(text, c => CountParty(c.Controller) == 4);
-                case "your life total is less than your starting life total": return new Condition(text, c => c.Controller.Life < PlayerState.StartingLife);
+                case "your life total is less than your starting life total": return new Condition(text, c => c.Controller.Life < c.State.Rules.StartingLife);
                 case "two or more players have lost the game": return new Condition(text, c => c.State.Players.Count(p => p.HasLost) >= 2);
                 case "defending player is poisoned":
                 case "that player is poisoned":

@@ -164,7 +164,7 @@ namespace Commander.Core.Cards
                 return new Condition(text, c => c.Trigger?.Snapshot?.Counters.TryGetValue(type, out var n) == true && n > 0);
             }
             var ahead = Regex.Match(text, "^you have at least (?<n>\\d+) life more than your starting life total$", Options);
-            if (ahead.Success) return new Condition(text, c => c.Controller.Life >= PlayerState.StartingLife + int.Parse(ahead.Groups["n"].Value));
+            if (ahead.Success) return new Condition(text, c => c.Controller.Life >= c.State.Rules.StartingLife + int.Parse(ahead.Groups["n"].Value));
             return null;
         }
 

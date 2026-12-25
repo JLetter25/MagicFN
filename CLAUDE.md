@@ -87,6 +87,11 @@ Bots take the free places, and are there to test against. They only have to play
 - **Fonts and the app icon are not in Git LFS**, unlike other binary files, because they must arrive on computers without it.
 - **The official rules are the default.** `MatchRules` has what players may change before a game. The engine has no clock:
   the turn timer and the time to respond are in `TableGame`, so the same actions still give the same game.
+- **The lobby shows what counts.** `MatchPanel` is always in sight in `MatchMenu`, because Javon could not see what was set (2026-12-25). `MatchSettings.Describe` lists
+  every rule for hosts and guests, so a new one needs a line there. The time to respond belongs to the match and is the same for everybody.
+- **Brackets are an agreement and not a proof.** `CommanderBrackets` has the official rules and Game Changers of December 14, 2026, which change a few times a year.
+  `BracketReport` finds only the lowest bracket that the cards allow, and the owner says the rest. Never claim more than that on the screen. Wizards names no list
+  for mass land denial and extra turns, so those two were chosen by Claude. A deck above the limit cannot start, and lower brackets are always allowed.
 - **A time-out gives 30 more seconds** when your turn time runs out, by itself. After the last one the turn ends, and
   `BasicBot` answers open questions. This meaning was chosen by Claude, so it may change.
 - **No controls that do nothing.** Chat settings wait for a chat, and Two-Headed Giant for its rules.
@@ -194,7 +199,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-25, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 64 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 64, 66 and 67 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -221,7 +226,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.10.0 has pull requests 60 (the Mac app updates itself where it was downloaded: macOS runs such an app from a hidden read-only place, and `MacPlace` finds the real
   one), 61 (the main menu) and 62 (113 more cards, with passages that are read as a whole). `Protocol.Version` is still 8. There was no 0.9.1 on the Releases page.
 - Version 0.11.0 has pull request 64 (`Protocol.Version` is still 8): 36 more cards with wordings that less played cards share, among them all of two decks that are really played.
-- After 0.11.0: 53 more cards with more such wordings.
+- After 0.11.0 comes pull request 66, the lobby with the rules of the match and the brackets. `Protocol.Version` is 9. It was looked at in Unity at 1080p and 1440p with scripted clicks.
+- Pull request 67, also after 0.11.0: 53 more cards with more such wordings.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
@@ -232,7 +238,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - `Assets/Scenes/GameTable.unity` is the game: press Play for the main menu, choose Play, open a deck, press Play This Deck, choose 1, 2
   or 3 bots, then Start Game. The first start downloads the bots' cards. Menu keeps the game, and Continue Game goes
   back to it from both menus. This is the only scene in the build settings.
-- The Settings button or Escape opens the settings: the rules of the next match, and your time to respond, sound and display.
+- The Settings button or Escape opens the settings: the rules of the next match, and sound and display.
 - Bot Seconds and Fixed Seed on the Game Table object change the speed of the bots and the shuffle. They count from the next
   Start Game.
 - `Assets/Scenes/SampleScene.unity` is for testing: press Play for the deck import screen, then Play Game for the rules
@@ -262,7 +268,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, where decks and players are chosen. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, the lobby, where decks and players are chosen, with `MatchPanel` for the rules of the match. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
@@ -298,6 +304,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 
 - **Cards:** see step 3B above. "As this enters, choose a land type", with all land types, is still missing.
 - **Face-down cards:** a changed app of a guest could compare the number of a face-down card with one it was shown before. The game itself shows nothing.
+- **Brackets:** combos of two cards are not found, and the bracket on Archidekt is not read.
 - **Rooftop Storm and Dracogenesis** make spells free only from the hand and the command zone.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.

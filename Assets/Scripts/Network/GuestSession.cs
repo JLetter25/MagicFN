@@ -25,7 +25,6 @@ namespace Commander.Network
         private readonly string _version;
         private readonly int _protocol;
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
-        private int _responseSeconds;
         private bool _stopsEverywhere;
         private Task<IConnection> _connecting;
         private PeerLine _line;
@@ -43,17 +42,15 @@ namespace Commander.Network
         /// <param name="name">What the others should call you.</param>
         /// <param name="key">A secret of this player, from <see cref="CreateKey"/>. With the same one you get your place back, even after a restart.</param>
         /// <param name="version">The version of this app.</param>
-        /// <param name="responseSeconds">How long you want to have to respond, or 0 for as long as you like.</param>
-        public GuestSession(Func<CancellationToken, Task<IConnection>> connect, string name, string key, string version, int responseSeconds)
-            : this(connect, name, key, version, responseSeconds, Protocol.Version) { }
+        public GuestSession(Func<CancellationToken, Task<IConnection>> connect, string name, string key, string version)
+            : this(connect, name, key, version, Protocol.Version) { }
 
-        internal GuestSession(Func<CancellationToken, Task<IConnection>> connect, string name, string key, string version, int responseSeconds, int protocol)
+        internal GuestSession(Func<CancellationToken, Task<IConnection>> connect, string name, string key, string version, int protocol)
         {
             _connect = connect;
             _name = name;
             _key = key;
             _version = version;
-            _responseSeconds = responseSeconds;
             _protocol = protocol;
             Connect();
         }
@@ -111,17 +108,6 @@ namespace Commander.Network
             if (_deck == null || !IsConnected) return;
             var writer = new MessageWriter(GuestMessage.Deck);
             Visitors.WriteDeck(writer, _deck);
-            _line.Send(writer.ToMessage());
-        }
-
-        /// <summary>It may change during a game.</summary>
-        public void SetResponseSeconds(int seconds)
-        {
-            if (_responseSeconds == seconds) return;
-            _responseSeconds = seconds;
-            if (!IsConnected) return;
-            var writer = new MessageWriter(GuestMessage.Response);
-            writer.Write(seconds);
             _line.Send(writer.ToMessage());
         }
 
@@ -187,7 +173,6 @@ namespace Commander.Network
                 hello.Write(_version);
                 hello.Write(_name);
                 hello.Write(_key);
-                hello.Write(_responseSeconds);
                 _line.Send(hello.ToMessage());
                 return;
             }

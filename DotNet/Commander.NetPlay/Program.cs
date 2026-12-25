@@ -72,7 +72,7 @@ namespace Commander.NetPlay
             ChooseDeck(setup, deck);
             using var online = new OnlinePlay(setup, "test", (_, __) => throw new InvalidOperationException("Only the host looks up cards."));
             var service = new TcpService();
-            online.Join(service, address, name, key, 3);
+            online.Join(service, address, name, key);
             return Run(online, new TableClicker(deck * 100), () => { });
         }
 

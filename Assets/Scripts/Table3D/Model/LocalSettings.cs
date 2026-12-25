@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Models;
 
 namespace Commander.Table3D
 {
-    /// <summary>What only concerns you: your time to respond, the picture and the sound. Volumes go from 0 to 100.</summary>
+    /// <summary>What only concerns you: the flow of your game, the picture and the sound. Volumes go from 0 to 100.</summary>
     public sealed class LocalSettings
     {
         public const int SlowestFrameRate = 30;
@@ -21,17 +22,14 @@ namespace Commander.Table3D
         private const int MostSizes = 11;
         private const float SameShape = 0.02f;
 
+        private readonly Dictionary<string, int> _deckBrackets = new Dictionary<string, int>();
         private readonly HashSet<SoundType> _silent = new HashSet<SoundType>();
-        private int _responseSeconds = 6;
         private int _frameRate = 60;
         private int _interfaceSize = 100;
         private int _animationSpeed = 1;
         private int _volume = 80;
         private int _musicVolume = 30;
         private int _effectsVolume = 80;
-
-        /// <summary>How long you have to respond to a bot, or 0 for as long as you like.</summary>
-        public int ResponseSeconds { get => _responseSeconds; set => _responseSeconds = Math.Max(0, Math.Min(60, value)); }
 
         /// <summary>See <see cref="TablePace.StopsEverywhere"/>.</summary>
         public bool StopsEverywhere { get; set; }
@@ -81,6 +79,16 @@ namespace Commander.Table3D
             else _silent.Add(type);
         }
 
+        /// <summary>The bracket that you gave one of your decks, or null.</summary>
+        /// <param name="deckId">See <see cref="DeckList.SourceId"/>.</param>
+        public int? GetDeckBracket(string deckId) => _deckBrackets.TryGetValue(deckId, out var bracket) ? bracket : (int?)null;
+
+        public void SetDeckBracket(string deckId, int? bracket)
+        {
+            if (bracket >= CommanderBrackets.Lowest && bracket <= CommanderBrackets.Highest) _deckBrackets[deckId] = bracket.Value;
+            else _deckBrackets.Remove(deckId);
+        }
+
         public void SetResolution(int width, int height)
         {
             var isSize = width > 0 && height > 0;
@@ -119,7 +127,6 @@ namespace Commander.Table3D
         public string ToText()
         {
             var text = new SettingsText();
-            text.Set("response-time", ResponseSeconds); // "response-seconds" was from when 3 was the usual time, which was too short.
             text.Set("stops-everywhere", StopsEverywhere);
             text.Set("explains-words", ExplainsWords);
             text.Set("animation-speed", AnimationSpeed);
@@ -133,6 +140,7 @@ namespace Commander.Table3D
             text.Set("volume", Volume);
             text.Set("music", MusicVolume);
             text.Set("effects", EffectsVolume);
+            text.Set("deck-brackets", _deckBrackets.Select(d => $"{d.Value} {d.Key}"));
             text.Set("silent", _silent.Select(s => s.ToString()));
             return text.ToString();
         }
@@ -141,7 +149,6 @@ namespace Commander.Table3D
         {
             var text = new SettingsText(saved);
             var settings = new LocalSettings();
-            settings.ResponseSeconds = text.Get("response-time", settings.ResponseSeconds);
             settings.StopsEverywhere = text.Get("stops-everywhere", settings.StopsEverywhere);
             settings.ExplainsWords = text.Get("explains-words", settings.ExplainsWords);
             settings.AnimationSpeed = text.Get("animation-speed", settings.AnimationSpeed);
@@ -155,6 +162,10 @@ namespace Commander.Table3D
             settings.Volume = text.Get("volume", settings.Volume);
             settings.MusicVolume = text.Get("music", settings.MusicVolume);
             settings.EffectsVolume = text.Get("effects", settings.EffectsVolume);
+            foreach (var line in text.GetLines("deck-brackets"))
+            {
+                if (line.Length > 2 && line[1] == ' ' && char.IsDigit(line[0])) settings.SetDeckBracket(line.Substring(2), line[0] - '0');
+            }
             foreach (var name in text.GetLines("silent"))
             {
                 if (Enum.TryParse(name, out SoundType type)) settings.Turn(type, false);

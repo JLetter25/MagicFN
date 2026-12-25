@@ -51,7 +51,6 @@ namespace Commander.Network
 
             /// <summary>Null while the connection is lost.</summary>
             public PeerLine Line;
-            public float ResponseSeconds;
             public bool StopsEverywhere;
             public byte[] SentLobby;
             public DeckList NewDeck;
@@ -215,14 +214,13 @@ namespace Commander.Network
             }
             var name = message.ReadString();
             var key = message.ReadString();
-            var response = Math.Max(0, Math.Min(60, message.ReadInt32()));
             if (key.Length < 16) return false;
 
             var known = _players.FirstOrDefault(p => p.Key == key);
             if (known != null)
             {
                 if (known.Line != null) Close(known.Line, "You have joined this game from another window.");
-                Return(known, line, response);
+                Return(known, line);
                 return true;
             }
             if (IsGameRunning)
@@ -238,7 +236,7 @@ namespace Commander.Network
                 Refuse(line, "This game is full.");
                 return true;
             }
-            var player = new Player { Key = key, Guest = guest, Line = line, ResponseSeconds = response };
+            var player = new Player { Key = key, Guest = guest, Line = line };
             _players.Add(player);
             Welcome(player);
             Tell($"{guest.Name} has joined.", player);
@@ -254,11 +252,10 @@ namespace Commander.Network
             _isChanged = true;
         }
 
-        private void Return(Player player, PeerLine line, float response)
+        private void Return(Player player, PeerLine line)
         {
             var wasGone = player.Line == null;
             player.Line = line;
-            player.ResponseSeconds = response;
             Welcome(player);
             if (player.Game == null) return;
             SetResponse(player);
@@ -343,10 +340,6 @@ namespace Commander.Network
                     player.NewDeck = Visitors.ReadDeck(message);
                     player.Cards = _findCards(player.NewDeck, _closing.Token);
                     break;
-                case GuestMessage.Response:
-                    player.ResponseSeconds = Math.Max(0, Math.Min(60, message.ReadInt32()));
-                    SetResponse(player);
-                    break;
                 case GuestMessage.Stops:
                     player.StopsEverywhere = message.ReadBoolean();
                     SetResponse(player);
@@ -360,11 +353,12 @@ namespace Commander.Network
             }
         }
 
-        private static void SetResponse(Player player)
+        /// <summary>Everybody has the time of the match. A guest gets a little more, for the way there and back.</summary>
+        private void SetResponse(Player player)
         {
             if (player.Pace == null) return;
             player.Pace.StopsEverywhere = player.StopsEverywhere;
-            player.Pace.Response = player.ResponseSeconds <= 0 ? 0 : player.ResponseSeconds + TableSender.ResponseGrace;
+            player.Pace.Response = _setup.Match.ResponseSeconds <= 0 ? 0 : _setup.Match.ResponseSeconds + TableSender.ResponseGrace;
         }
 
         private void FinishDeck(Player player)
@@ -377,9 +371,7 @@ namespace Commander.Network
             else
             {
                 var missing = deck.AllEntries.Where(e => !task.Result.ContainsKey(e.LookupKey)).Select(e => e.Name).ToList();
-                var banned = _setup.Match.FindBannedCards(deck, task.Result);
                 if (deck.Mainboard.Count == 0 || missing.Count == deck.AllEntries.Count()) problem = "The host does not know the cards of this deck. Choose another one.";
-                else if (banned.Count > 0) problem = $"Your deck has cards that are banned in this game: {string.Join(", ", banned.Take(3))}. Choose another one.";
                 else if (missing.Count > 0) problem = $"These cards were not found and are left out: {string.Join(", ", missing.Take(3))}{(missing.Count > 3 ? "..." : "")}.";
                 if (missing.Count < deck.AllEntries.Count() && deck.Mainboard.Count > 0) player.Guest.Choose(deck, task.Result);
             }
@@ -463,6 +455,7 @@ namespace Commander.Network
                 player.Game.IsAway = true;
                 if (!player.Game.IsOver) Tell($"{player.Name} is still away. A bot plays for them until they are back.", player);
             }
+            SetResponse(player); // The host may change it during a game.
             player.Game.Tick(seconds);
         }
 
@@ -496,7 +489,8 @@ namespace Commander.Network
             {
                 var you = 1 + _setup.Guests.ToList().IndexOf(player.Guest);
                 var writer = new MessageWriter(HostMessage.Lobby);
-                new Lobby(Enumerable.Range(0, _setup.PlayerCount).Select(i => new LobbyPlayer(_setup.NameOf(i), _setup.GetDeckName(i), _setup.IsBot(i), i == you)).ToList(),
+                new Lobby(Enumerable.Range(0, _setup.PlayerCount).Select(i => new LobbyPlayer(_setup.NameOf(i), _setup.GetDeckName(i), _setup.IsBot(i), i == you,
+                        _setup.GetBracketLabel(i), _setup.FindProblem(i, isYours: i == you))).ToList(),
                     _setup.Match.Describe()).Write(writer);
                 var lobby = writer.ToMessage();
                 if (player.SentLobby != null && player.SentLobby.SequenceEqual(lobby)) continue;

@@ -42,7 +42,7 @@ namespace Commander.Core.Effects
             {
                 for (var i = _count.Evaluate(context); i > 0; i--)
                 {
-                    var options = _filter.FindIn(_zone, context).Where(c => !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
+                    var options = _filter.FindIn(_zone, context).Where(c => (_zone != ZoneType.Hand || c.OwnerId == player.PlayerId) && !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {_filter.Text}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);

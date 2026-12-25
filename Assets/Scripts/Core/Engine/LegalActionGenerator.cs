@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -60,6 +61,53 @@ namespace Commander.Core.Engine
             var player = state.GetPlayer(playerId);
             var plays = GetCardPlays(state, player, tapsForMana: true).Concat(GetAbilities(player, tapsForMana: true));
             return plays.Where(a => ActionRules.GetError(state, a) == null).ToList();
+        }
+
+        /// <summary>
+        /// Whether most people would think of using this in answer to what is about to happen: because it can counter it, or
+        /// because it is about the player's own things or about everybody.
+        /// </summary>
+        public static bool IsUsefulAnswer(GameState state, GameAction play)
+        {
+            var top = state.Stack.LastOrDefault();
+            if (top == null || top.ControllerId == play.PlayerId) return false;
+            Ability ability = null;
+            var isFromHand = false;
+            if (play is CastSpell cast) ability = state.GetCard(cast.CardId).GetFace(cast.FaceIndex).Behavior.Spell;
+            if (play is ActivateAbility use)
+            {
+                var card = state.GetCard(use.CardId);
+                ability = card.Effective.Activated[use.AbilityIndex];
+                isFromHand = card.Zone == ZoneType.Hand;
+            }
+            if (ability?.Modes.SelectMany(m => m.Targets).Any(t => t.Zone == ZoneType.Stack || t.Abilities != null || t.AlsoSpells != null) == true) return true;
+            return !isFromHand && Concerns(state, top, play.PlayerId); // Cycling and the like can wait.
+        }
+
+        private static bool Concerns(GameState state, StackItem item, int playerId)
+        {
+            var targets = item.Targets.Where(t => !t.IsNone).ToList();
+            if (targets.Count > 0) return targets.Any(t => t.PlayerId == playerId || (t.CardId is int id && state.TryGetCard(id, out var card) && card.ControllerId == playerId));
+            var isSpell = item.Kind == StackItemKind.Spell && state.TryGetCard(item.SourceCardId, out _);
+            if (isSpell && state.GetCard(item.SourceCardId).Face.IsPermanent) return false;
+            var text = isSpell ? state.GetCard(item.SourceCardId).Face.OracleText : item.Ability?.Text;
+            return item.CastingOption == "Overload" || AboutEverybody.IsMatch(text ?? "");
+        }
+
+        private static readonly Regex AboutEverybody = new Regex(@"\b(each|all|opponents?|players?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>Why the player cannot play the card from their hand or the command zone now, or null when they can.</summary>
+        public static string ExplainNoPlay(GameState state, int playerId, int cardId)
+        {
+            string reason = null;
+            foreach (var face in state.GetCard(cardId).PlayableFaces)
+            {
+                var action = state.GetCard(cardId).GetFace(face).IsLand ? new PlayLand(playerId, cardId, face) : (GameAction)new CastSpell(playerId, cardId, face) { TapsForMana = true };
+                var error = ActionRules.GetError(state, action);
+                if (error == null) return null;
+                reason = reason ?? error;
+            }
+            return reason;
         }
 
         /// <summary>Every legal pair of an attacker and something it can attack.</summary>

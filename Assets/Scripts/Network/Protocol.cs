@@ -29,7 +29,7 @@ namespace Commander.Network
     }
 
     /// <summary>From a guest to the host. The first one never changes, so that all versions understand it.</summary>
-    internal enum GuestMessage : byte { Hello = 1, Deck, Response, Act, Ping, Leave }
+    internal enum GuestMessage : byte { Hello = 1, Deck, Response, Act, Ping, Leave, Stops }
 
     /// <summary>From the host to a guest. The first one never changes, so that all versions understand it.</summary>
     internal enum HostMessage : byte { Refused = 1, Welcome, Lobby, DeckProblem, Started, Table, Answer, Notice, Ping, Closed }

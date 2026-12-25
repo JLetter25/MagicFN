@@ -51,6 +51,7 @@ namespace Commander.Network
             /// <summary>Null while the connection is lost.</summary>
             public PeerLine Line;
             public float ResponseSeconds;
+            public bool StopsEverywhere;
             public byte[] SentLobby;
             public DeckList NewDeck;
             public Task<IReadOnlyDictionary<string, CardDefinition>> Cards;
@@ -330,6 +331,10 @@ namespace Commander.Network
                     player.ResponseSeconds = Math.Max(0, Math.Min(60, message.ReadInt32()));
                     SetResponse(player);
                     break;
+                case GuestMessage.Stops:
+                    player.StopsEverywhere = message.ReadBoolean();
+                    SetResponse(player);
+                    break;
                 case GuestMessage.Act:
                     if (player.Game != null && player.Sender != null) Act(player, message);
                     break;
@@ -341,7 +346,9 @@ namespace Commander.Network
 
         private static void SetResponse(Player player)
         {
-            if (player.Pace != null) player.Pace.Response = player.ResponseSeconds <= 0 ? 0 : player.ResponseSeconds + TableSender.ResponseGrace;
+            if (player.Pace == null) return;
+            player.Pace.StopsEverywhere = player.StopsEverywhere;
+            player.Pace.Response = player.ResponseSeconds <= 0 ? 0 : player.ResponseSeconds + TableSender.ResponseGrace;
         }
 
         private void FinishDeck(Player player)

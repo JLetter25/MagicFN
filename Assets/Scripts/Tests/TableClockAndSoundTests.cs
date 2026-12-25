@@ -74,8 +74,8 @@ namespace Commander.Tests
         {
             var test = new TestGame(2).Main(1);
             foreach (var card in test.Player(0).Hand.ToList()) test.Engine.MoveCard(card, ZoneType.Library);
-            test.Put(0, MockDecks.BasicLand('R'));
-            test.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+            for (var i = 0; i < 2; i++) test.Put(0, MockDecks.BasicLand('U'));
+            test.Put(0, TestCards.Counterspell, ZoneType.Hand);
             test.GiveMana(1, "GG");
             var bear = test.Put(1, TestGame.Bear, ZoneType.Hand);
             test.Submit(new CastSpell(1, bear.InstanceId));

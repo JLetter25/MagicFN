@@ -27,7 +27,11 @@ namespace Commander.Table3D
         /// <summary>There is something to go back to at the table.</summary>
         private bool CanContinue => _game != null && (!_game.IsOver || (IsOnlineGame && _online.IsGameRunning));
 
-        private void LoadOnline() => _online = new OnlinePlay(_setup, Application.version, FindCards);
+        private void LoadOnline()
+        {
+            _online = new OnlinePlay(_setup, Application.version, FindCards);
+            _online.SetStopsEverywhere(_local.StopsEverywhere);
+        }
 
         private void UnloadOnline()
         {
@@ -59,7 +63,7 @@ namespace Commander.Table3D
         private void TickOnline(float seconds)
         {
             // Your own view waits until the cards have arrived. Nobody else has to wait for that, or for your settings.
-            var isWatching = _isAtTable && !_settings.IsOpen && _motion.IsBusy;
+            var isWatching = _isAtTable && !IsWindowOpen && _motion.IsBusy;
             var isChanged = _online.Tick(seconds, isWatching ? 0 : seconds);
             StayAwake(_online.IsOn);
             while (_online.TakeNotice() is string notice)

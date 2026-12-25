@@ -238,7 +238,7 @@ namespace Commander.Tests
             var game = new TableGame(CreateMain().Engine);
             Assert.That(game.MainButton.Text, Is.EqualTo("End Turn"));
             Assert.That(game.SecondButton, Is.Null);
-            Assert.That(game.Prompt, Does.Contain("nothing you can play"));
+            Assert.That(game.Prompt, Does.Contain("nothing left to do"));
         }
 
         [Test]
@@ -336,15 +336,15 @@ namespace Commander.Tests
             {
                 var test = CreateMain(you: 1);
                 for (var i = 0; i < 2; i++) test.Put(1, TestGame.Forest);
-                test.Put(0, MockDecks.BasicLand('R'));
+                for (var i = 0; i < 2; i++) test.Put(0, MockDecks.BasicLand('U'));
                 test.Put(1, TestGame.Bear, ZoneType.Hand);
-                test.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+                test.Put(0, TestCards.Counterspell, ZoneType.Hand);
                 return WaitForAChance(new TableGame(test.Engine));
             }
 
             var game = Create();
             Assert.That(game.State.Stack, Has.Count.EqualTo(1));
-            game.Tick(2.9f);
+            game.Tick(5.9f);
             Assert.That(game.State.Stack, Has.Count.EqualTo(1));
             game.Tick(0.2f);
             Assert.That(game.State.Stack, Is.Empty);
@@ -367,10 +367,7 @@ namespace Commander.Tests
             test.Put(0, MockDecks.BasicLand('R'));
             test.Put(0, TestCards.LightningBolt, ZoneType.Hand);
             var game = WaitForAChance(new TableGame(test.Engine));
-            Assert.That(game.Prompt, Does.StartWith("P1 attacks you."));
-            Press(game.MainButton, "Don't Respond");
-
-            WaitForYou(game);
+            Assert.That(game.IsResponding, Is.False, "There is a better moment after the blocks.");
             Assert.That(test.State.Decision, Is.EqualTo(DecisionType.DeclareBlockers));
             Assert.That(game.MainButton.Text, Is.EqualTo("Don't Block"));
             Assert.That(game.Prompt, Is.EqualTo("1 creature attacks you. Without blocks you take 5 damage. Click each creature that should block Giant."));
@@ -386,6 +383,105 @@ namespace Commander.Tests
             WaitForAChance(game);
             Assert.That(game.Prompt, Does.StartWith("The blocks are set"));
             Assert.That(attacker.Zone, Is.EqualTo(ZoneType.Battlefield));
+        }
+
+        /// <summary>A bot's turn with a Lightning Bolt and a Mountain in your hands, and what the bot casts.</summary>
+        private static TableGame CreateAnswer(TestGame test, CardDefinition spell, TablePace pace = null)
+        {
+            for (var i = 0; i < 2; i++) test.Put(1, TestGame.Forest);
+            test.Put(0, MockDecks.BasicLand('R'));
+            test.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+            test.Put(1, spell, ZoneType.Hand);
+            return new TableGame(test.Engine, pace);
+        }
+
+        [Test]
+        public void YouAreNotAskedWhenNoAnswerMakesSense()
+        {
+            var test = CreateMain(you: 1);
+            var game = CreateAnswer(test, TestGame.Bear);
+            for (var i = 0; i < 1000 && test.State.Step != TurnStep.EndStep; i++)
+            {
+                game.Tick(0.1f);
+                if (test.State.Step != TurnStep.EndStep) Assert.That(game.IsResponding, Is.False, game.Prompt);
+            }
+            Assert.That(test.Player(1).Battlefield.Count(c => c.IsCreature), Is.EqualTo(1));
+            WaitForAChance(game);
+            Assert.That((game.IsResponding, test.State.Step), Is.EqualTo((true, TurnStep.EndStep)), "The last chance before your own turn.");
+        }
+
+        [Test]
+        public void OnlyTheTurnBeforeYoursEndsWithAQuestion()
+        {
+            var test = CreateMain(3, you: 1);
+            var game = CreateAnswer(test, MockDecks.BasicLand('G'));
+            WaitForAChance(game);
+            Assert.That((game.IsResponding, test.State.ActivePlayerId, test.State.Step), Is.EqualTo((true, 2, TurnStep.EndStep)));
+        }
+
+        [Test]
+        public void TheGameCanStopAtEveryStep()
+        {
+            var test = CreateMain(you: 1);
+            var game = CreateAnswer(test, TestGame.Bear, new TablePace { StopsEverywhere = true });
+            WaitForAChance(game);
+            Assert.That((game.IsResponding, game.IsWaitingForYou, test.State.Stack.Count, game.SecondButton), Is.EqualTo((true, true, 1, (TableButton)null)));
+            Assert.That(game.Tick(1000), Is.False, "Without a time.");
+            Press(game.MainButton, "Don't Respond");
+        }
+
+        [Test]
+        public void AtEveryStepYouCanAnswerYourOwnSpell()
+        {
+            TableGame Cast(bool stops)
+            {
+                var test = CreateMain();
+                for (var i = 0; i < 2; i++) test.Put(0, TestGame.Forest);
+                var bear = test.Put(0, TestGame.Bear, ZoneType.Hand);
+                var game = CreateAnswer(test, TestGame.Bear, new TablePace { StopsEverywhere = stops });
+                game.Submit(game.GetActions(Find(game, bear)).Single());
+                return game;
+            }
+
+            Assert.That(Cast(false).IsWaitingForYou, Is.False);
+            var stopped = Cast(true);
+            Assert.That(stopped.IsWaitingForYou, Is.True);
+            Press(stopped.MainButton, "Let It Happen");
+            WaitForYou(stopped);
+            Assert.That(stopped.State.Stack, Is.Empty);
+        }
+
+        [Test]
+        public void TheOrderOfYourAbilitiesCanBeLeftToTheGame()
+        {
+            var test = CreateMain();
+            CardDefinition Watcher(string name, string effect) => MockDecks.Creature(name, "{1}", "Bear", 1, 1, "Whenever another creature enters, " + effect);
+            test.Put(0, Watcher("First", "you gain 1 life."));
+            test.Put(0, Watcher("Second", "you gain 2 life."));
+            test.Put(0, Watcher("Third", "you gain 4 life."));
+            for (var i = 0; i < 2; i++) test.Put(0, TestGame.Forest);
+            var bear = test.Put(0, TestGame.Bear, ZoneType.Hand);
+            var life = test.Player(0).Life;
+            var game = WaitForYou(new TableGame(test.Engine));
+            game.Submit(game.GetActions(Find(game, bear)).Single());
+            WaitForYou(game);
+            Assert.That(test.State.PendingChoice?.Type, Is.EqualTo(ChoiceType.TriggerOrder));
+            Press(game.MainButton, "Any Order");
+            WaitForYou(game);
+            Assert.That((test.State.Decision, test.Player(0).Life), Is.EqualTo((DecisionType.Priority, life + 7)));
+        }
+
+        [Test]
+        public void ACardThatCannotBePlayedSaysWhy()
+        {
+            var test = CreateMain();
+            var bear = test.Put(0, TestGame.Bear, ZoneType.Hand);
+            test.Put(0, TestGame.Forest);
+            var game = WaitForYou(new TableGame(test.Engine));
+            Assert.That(game.ExplainWhyNotPlay(Find(game, bear)), Is.EqualTo("Bear costs 2 mana, and you have 1 left."));
+            test.Put(0, TestGame.Forest);
+            game = new TableGame(test.Engine);
+            Assert.That(game.ExplainWhyNotPlay(Find(game, bear)), Is.Null);
         }
 
         [Test]

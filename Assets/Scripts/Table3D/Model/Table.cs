@@ -30,7 +30,7 @@ namespace Commander.Table3D
         /// <summary>What is going on, or what the game wants from you.</summary>
         public abstract string Prompt { get; }
 
-        /// <summary>The card that the next thing to resolve comes from, or null.</summary>
+        /// <summary>The card that asks you something, or else the one that the next thing to resolve comes from. Null when there is none.</summary>
         public abstract TableCard GetTopOfStack();
 
         /// <summary>The cards of a pile one by one, with the top one first.</summary>
@@ -94,6 +94,16 @@ namespace Commander.Table3D
 
         /// <summary>What selecting a card can do. Actions that read the same, like playing one of two Forests, count once.</summary>
         public abstract IReadOnlyList<TableAction> GetActions(TableCard card);
+
+        /// <summary>Why you cannot play the card from your hand or the command zone now. Null when you can, and for all other cards.</summary>
+        public string ExplainWhyNotPlay(TableCard card)
+        {
+            if (!card.IsFaceUp || card.SeatId != TableGame.You || (card.Zone != ZoneType.Hand && card.Zone != ZoneType.Command) || IsOver || GetActions(card).Count > 0) return null;
+            return YourDecision == DecisionType.Priority ? FindPlayProblem(card.CardIds[0]) : $"{card.Name} cannot be played at this moment.";
+        }
+
+        /// <summary>The same while you may play something.</summary>
+        protected abstract string FindPlayProblem(int cardId);
 
         /// <summary>What selecting a player can do, which is choosing them as a target.</summary>
         public IReadOnlyList<TableAction> GetActions(int playerId) => GetActions().Where(a => a.PlayerId == playerId).ToList();

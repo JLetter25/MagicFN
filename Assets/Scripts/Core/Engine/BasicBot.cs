@@ -66,8 +66,8 @@ namespace Commander.Core.Engine
                 case DecisionType.DeclareAttackers: return Attack(state);
                 case DecisionType.DeclareBlockers: return Block(state);
                 case DecisionType.AssignDamage:
-                    var attack = state.Combat.Attackers.First(a => a.CardId == state.AssigningCardId);
-                    return new AssignDamage(_playerId, attack.CardId, LegalActionGenerator.GetDefaultAssignment(state, attack).ToArray());
+                    var creature = state.AssigningCardId.Value;
+                    return new AssignDamage(_playerId, creature, LegalActionGenerator.GetDefaultAssignment(state, creature).ToArray());
                 default: return Play(state) ?? Respond(state) ?? new PassPriority(_playerId);
             }
         }
@@ -340,8 +340,11 @@ namespace Commander.Core.Engine
             var attackers = state.Combat.Attackers.Where(a => a.DefendingPlayerId == _playerId).Select(a => state.GetCard(a.CardId))
                 .OrderByDescending(a => a.Power).ToList();
             var blocks = new List<BlockDeclaration>();
+            // Creatures that can block several attackers only do so when it is about staying alive.
+            var isAboutLife = false;
+            bool IsFree(int blocker) => blocks.Count(taken => taken.BlockerId == blocker) < (isAboutLife ? ActionRules.GetMostBlocks(state.GetCard(blocker)) : 1);
             IEnumerable<CardInstance> FreeBlockers(CardInstance attacker) => possible
-                .Where(b => b.AttackerId == attacker.InstanceId && blocks.All(taken => taken.BlockerId != b.BlockerId)).Select(b => state.GetCard(b.BlockerId)).OrderBy(GetValue);
+                .Where(b => b.AttackerId == attacker.InstanceId && IsFree(b.BlockerId)).Select(b => state.GetCard(b.BlockerId)).OrderBy(GetValue);
 
             bool IsUnblocked(CardInstance attacker) => blocks.All(b => b.AttackerId != attacker.InstanceId);
             bool IsDeadly() => attackers.Where(IsUnblocked).Sum(a => a.Power) >= player.Life || attackers.Where(IsUnblocked).Any(a => a.IsCommander && a.Power +
@@ -361,6 +364,7 @@ namespace Commander.Core.Engine
             {
                 // Staying alive comes first: anything that can stands in the way of the strongest attackers.
                 blocks.Clear();
+                isAboutLife = true;
                 foreach (var attacker in attackers)
                 {
                     if (!IsDeadly()) break;
@@ -375,6 +379,7 @@ namespace Commander.Core.Engine
                         blocks.Add(new BlockDeclaration(blocker.InstanceId, attacker.InstanceId));
                     }
                 }
+                isAboutLife = false;
                 AddGoodBlocks();
             }
             var action = new DeclareBlockers(_playerId, ActionRules.CompleteBlocks(state, _playerId, blocks));

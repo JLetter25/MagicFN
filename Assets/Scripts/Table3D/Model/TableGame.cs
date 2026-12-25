@@ -525,8 +525,9 @@ namespace Commander.Table3D
                     case DecisionType.DeclareAttackers:
                     case DecisionType.DeclareBlockers: return Combat.Prompt;
                     case DecisionType.AssignDamage:
-                        var attacker = State.GetCard(State.AssigningCardId.Value);
-                        return $"{attacker.Name} is blocked by several creatures. Who gets its {attacker.Power} damage?";
+                        var fighter = State.GetCard(State.AssigningCardId.Value);
+                        var isAttacker = State.Combat.Attackers.Any(a => a.CardId == fighter.InstanceId);
+                        return $"{fighter.Name} {(isAttacker ? "is blocked by" : "blocks")} several creatures. Who gets its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage?";
                 }
                 if (State.Step == TurnStep.DeclareBlockers) return $"{DescribeBlocks()} Use a glowing card now, or go on to the damage.";
                 if (Plays.Any(p => p is PlayLand)) return "Your turn. You can still play a land. Click a glowing card to play it.";
@@ -541,7 +542,7 @@ namespace Commander.Table3D
             {
                 if (IsOver) return "";
                 if (YourDecision == DecisionType.Choice) return QuestionHelp.Explain(State);
-                if (YourDecision == DecisionType.AssignDamage) return "Deal Damage gives each blocker enough to die, one after the other.";
+                if (YourDecision == DecisionType.AssignDamage) return "Deal Damage gives each creature enough to die, one after the other.";
                 if (!_isResponse) return "";
                 var what = State.Stack.Count > 0 ? "it happens" : "the game goes on";
                 return _isHeld ? $"Press \"{ResponseText}\" when you are done, and {what}." : $"If you do nothing, {what} when the time is up.";
@@ -707,8 +708,8 @@ namespace Commander.Table3D
         protected internal override IEnumerable<TableArrow> GameArrows => TableArrow.Find(State);
 
         private ActionResult ConfirmPicks() => Submit(Picks.IsAttack
-            ? new DeclareAttackers(_seat, Picks.Targets.Select(p => new AttackDeclaration(p.Key, p.Value)).ToArray())
-            : (GameAction)new DeclareBlockers(_seat, Picks.Targets.Select(p => new BlockDeclaration(p.Key, p.Value.CardId.Value)).ToArray()));
+            ? new DeclareAttackers(_seat, Picks.Pairs.Select(p => new AttackDeclaration(p.CreatureId, p.Target)).ToArray())
+            : (GameAction)new DeclareBlockers(_seat, Picks.Pairs.Select(p => new BlockDeclaration(p.CreatureId, p.Target.CardId.Value)).ToArray()));
 
         private CombatChoice CreateCombatChoice()
         {
@@ -745,8 +746,10 @@ namespace Commander.Table3D
                     return new CombatPicks(true, LegalActionGenerator.GetPossibleAttacks(State, _seat).Select(a => (a.AttackerId, a.Target)),
                         GetSmallestAttack().Attacks.Select(a => (a.AttackerId, a.Target)));
                 case DecisionType.DeclareBlockers:
-                    return new CombatPicks(false, LegalActionGenerator.GetPossibleBlocks(State, _seat).Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))),
-                        LegalActionGenerator.GetSmallestBlock(State, _seat).Blocks.Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))));
+                    var possible = LegalActionGenerator.GetPossibleBlocks(State, _seat);
+                    return new CombatPicks(false, possible.Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))),
+                        LegalActionGenerator.GetSmallestBlock(State, _seat).Blocks.Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))),
+                        possible.Select(b => b.BlockerId).Distinct().ToDictionary(id => id, id => LegalActionGenerator.GetMostBlocks(State.GetCard(id))));
                 default: return null;
             }
         }

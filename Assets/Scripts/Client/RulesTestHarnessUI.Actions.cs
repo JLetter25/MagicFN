@@ -116,23 +116,23 @@ namespace Commander.Client
         /// <summary>A row per creature or player that can get damage. It starts with the usual division.</summary>
         private void ShowDamagePicks(int player)
         {
-            var attack = State.Combat.Attackers.First(a => a.CardId == State.AssigningCardId);
-            var attacker = State.GetCard(attack.CardId);
-            var suggestion = LegalActionGenerator.GetDefaultAssignment(State, attack);
+            var creature = State.GetCard(State.AssigningCardId.Value);
+            var attack = State.Combat.Attackers.FirstOrDefault(a => a.CardId == creature.InstanceId); // Null for a creature that blocks several attackers.
+            var suggestion = LegalActionGenerator.GetDefaultAssignment(State, creature.InstanceId);
             if (_damagePicks.Count == 0)
             {
                 foreach (var part in suggestion) _damagePicks[part.Target] = part.Amount;
             }
 
-            _actions.Add(new Button(() => Submit(new AssignDamage(player, attack.CardId, suggestion.ToArray()))) { text = "Auto-Assign", name = "auto-assign" }, "primary-button");
-            _actions.Add(new Button(() => Submit(new AssignDamage(player, attack.CardId, _damagePicks.Select(p => new DamageAssignment(p.Key, p.Value)).ToArray())))
+            _actions.Add(new Button(() => Submit(new AssignDamage(player, creature.InstanceId, suggestion.ToArray()))) { text = "Auto-Assign", name = "auto-assign" }, "primary-button");
+            _actions.Add(new Button(() => Submit(new AssignDamage(player, creature.InstanceId, _damagePicks.Select(p => new DamageAssignment(p.Key, p.Value)).ToArray())))
             {
-                text = $"Assign Damage ({_damagePicks.Values.Sum()} of {attacker.Power})",
+                text = $"Assign Damage ({_damagePicks.Values.Sum()} of {creature.Power})",
                 name = "confirm-damage"
             }, "primary-button");
 
-            var targets = attack.BlockerIds.Select(GameTarget.Card).ToList();
-            if (attacker.HasKeyword(Keyword.Trample)) targets.Add(attack.Target);
+            var targets = (attack?.BlockerIds ?? State.Combat.FindBlockedBy(creature.InstanceId).Select(a => a.CardId)).Select(GameTarget.Card).ToList();
+            if (attack != null && creature.HasKeyword(Keyword.Trample)) targets.Add(attack.Target);
             foreach (var target in targets)
             {
                 _damagePicks.TryGetValue(target, out var amount);

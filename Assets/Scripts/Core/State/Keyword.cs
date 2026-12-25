@@ -73,6 +73,10 @@ namespace Commander.Core.State
         public const string NeedsThreeBlockers = "Can't be blocked except by three or more creatures";
         public const string OnlyOneBlocker = "Can't be blocked by more than one creature";
         public const string BlocksOnlyFlying = "Can block only creatures with flying";
+        public const string BlocksAnyNumber = "Can block any number of creatures";
+
+        /// <summary>Followed by how many more attackers than one. Several of them count together.</summary>
+        internal const string BlocksMore = "Can block more than one creature, additional: ";
         public const string DamageByToughness = "Assigns combat damage equal to its toughness";
         public const string CannotBeSacrificed = "Can't be sacrificed";
         public const string Ascend = "Ascend";
@@ -99,11 +103,11 @@ namespace Commander.Core.State
         /// take it away, and it is only decided at the end whom it is about.
         /// </summary>
         internal static bool IsRestriction(string keyword) => Restrictions.Contains(keyword) ||
-            keyword.StartsWith(GoadedBy, StringComparison.Ordinal) || keyword.StartsWith(MustAttackPlayer, StringComparison.Ordinal);
+            keyword.StartsWith(BlocksMore, StringComparison.Ordinal) || keyword.StartsWith(GoadedBy, StringComparison.Ordinal) || keyword.StartsWith(MustAttackPlayer, StringComparison.Ordinal);
 
         private static readonly string[] Restrictions =
         {
-            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, DoesNotUntap, MayStayTapped,
+            CannotBeBlocked, CannotBlock, CannotAttack, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, BlocksAnyNumber, DoesNotUntap, MayStayTapped,
             DamageByToughness, CannotBeSacrificed
         };
 

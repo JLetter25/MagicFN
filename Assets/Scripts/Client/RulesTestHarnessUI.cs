@@ -375,8 +375,8 @@ namespace Commander.Client
 
             var attack = State.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
             if (attack != null) notes.Add($"attacks {NameOf(attack.Target)}");
-            var blocked = State.Combat?.Attackers.FirstOrDefault(a => a.BlockerIds.Contains(card.InstanceId));
-            if (blocked != null) notes.Add($"blocks {State.GetCard(blocked.CardId).Name}");
+            var blocked = State.Combat?.FindBlockedBy(card.InstanceId).Select(a => State.GetCard(a.CardId).Name).ToList();
+            if (blocked?.Count > 0) notes.Add($"blocks {string.Join(" and ", blocked)}");
             return notes;
         }
 

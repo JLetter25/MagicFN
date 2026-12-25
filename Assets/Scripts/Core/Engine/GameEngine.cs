@@ -186,7 +186,8 @@ namespace Commander.Core.Engine
                     ExecuteDeclareBlockers(player, block);
                     break;
                 case AssignDamage assign:
-                    State.Combat.Attackers.First(a => a.CardId == assign.AttackerId).Assignment = assign.Parts;
+                    if (State.Combat.Attackers.FirstOrDefault(a => a.CardId == assign.CreatureId) is AttackingCreature attacking) attacking.Assignment = assign.Parts;
+                    else State.Combat.BlockerAssignments[assign.CreatureId] = assign.Parts;
                     break;
                 case ResolveChoice answer:
                     ExecuteChoice(player, choice, answer.OptionIndex);

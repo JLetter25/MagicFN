@@ -158,9 +158,9 @@ cards that need something of their own.
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,026 | 17 | 7 |
-| First 2,000 | 1,678 | 1,876 | 92 | 32 |
-| First 3,500 | 2,531 | 2,974 | 380 | 146 |
-| First 10,500 | not measured | 7,426 | 2,072 | 1,002 |
+| First 2,000 | 1,678 | 1,877 | 91 | 32 |
+| First 3,500 | 2,531 | 2,975 | 379 | 146 |
+| First 10,500 | not measured | 7,429 | 2,069 | 1,002 |
 
 What each of the last 574 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That found five errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
@@ -233,7 +233,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 1,190 cards and `RealTwoFacedCards.cs` that of 62 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 1,300 cards and `RealTwoFacedCards.cs` that of 62 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -271,6 +271,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
 - **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
   a token without a printed one that looks the same has no picture (`TokenPictures`), and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
+- **Rules screen:** a creature that can block several attackers can only be given one there. The card table can do it.
 - **Main menu:** saved decks cannot be sorted, and you have no name of your own. Saved decks are the files in the
   deck cache, so decks loaded on the test screens are listed too. Adding a link again fetches the deck's current version.
 - **Shuffles** at the table differ in every game. The seed is shown above the log. To repeat a game, enter it as

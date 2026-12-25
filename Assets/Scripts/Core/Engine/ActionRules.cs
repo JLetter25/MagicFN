@@ -260,37 +260,60 @@ namespace Commander.Core.Engine
             var eager = state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature && c.HasKeyword(Keyword.MustBlock)).Select(c => c.InstanceId).ToList();
             if (wantAll.Count + wantOne.Count + eager.Count == 0) return null;
 
-            int Count(IReadOnlyCollection<BlockDeclaration> tried) => tried.Count(b => wantAll.Contains(b.AttackerId)) + tried.Count(b => eager.Contains(b.BlockerId)) +
+            int Count(IReadOnlyCollection<BlockDeclaration> tried) => tried.Count(b => wantAll.Contains(b.AttackerId)) + tried.Select(b => b.BlockerId).Distinct().Count(eager.Contains) +
                 wantOne.Count(id => tried.Any(b => b.AttackerId == id));
             var possible = LegalActionGenerator.GetPossibleBlocks(state, playerId);
             var now = Count(blocks);
+
+            // A creature that can block no more attackers gives up others, but the ones that it has to block last.
+            List<BlockDeclaration> Add(IReadOnlyCollection<BlockDeclaration> chosen)
+            {
+                var attackerByBlocker = chosen.ToDictionary(b => b.BlockerId, b => b.AttackerId);
+                var kept = blocks.GroupBy(b => b.BlockerId).SelectMany(own => !attackerByBlocker.TryGetValue(own.Key, out var added) ? own
+                    : own.Where(b => b.AttackerId != added).OrderBy(b => wantAll.Contains(b.AttackerId) || wantOne.Contains(b.AttackerId) ? 0 : 1)
+                        .Take(GetMostBlocks(state.GetCard(own.Key)) - 1));
+                return kept.Concat(chosen).ToList();
+            }
+
             bool IsBetter(List<BlockDeclaration> tried) => Count(tried) > now && GetBlockProblem(state, new DeclareBlockers(playerId, tried.ToArray())) == null;
 
             foreach (var block in possible)
             {
-                var tried = blocks.Where(b => b.BlockerId != block.BlockerId).Append(block).ToList();
+                var tried = Add(new[] { block });
                 if (IsBetter(tried)) return tried;
             }
             foreach (var group in possible.GroupBy(b => b.AttackerId))
             {
                 for (var count = 2; count <= group.Count(); count++)
                 {
-                    // Those that do nothing yet go first.
-                    var chosen = group.OrderBy(b => blocks.Any(o => o.BlockerId == b.BlockerId) ? 1 : 0).Take(count).ToList();
-                    var tried = blocks.Where(b => chosen.All(c => c.BlockerId != b.BlockerId)).Concat(chosen).ToList();
+                    // Those that can still do it without giving up another block go first.
+                    var tried = Add(group.OrderBy(b => blocks.Count(o => o.BlockerId == b.BlockerId) < GetMostBlocks(state.GetCard(b.BlockerId)) ? 0 : 1).Take(count).ToList());
                     if (IsBetter(tried)) return tried;
                 }
             }
             return null;
         }
 
+        /// <summary>How many attackers a creature can block at once. That is one, unless a card says otherwise.</summary>
+        public static int GetMostBlocks(CardInstance creature)
+        {
+            if (creature.HasKeyword(Keyword.BlocksAnyNumber)) return int.MaxValue;
+            return 1 + creature.Effective.Keywords.Where(k => k.StartsWith(Keyword.BlocksMore, StringComparison.Ordinal)).Sum(k => int.Parse(k.Substring(Keyword.BlocksMore.Length)));
+        }
+
         private static string GetBlockProblem(GameState state, DeclareBlockers action)
         {
-            if (HasDuplicates(action.Blocks.Select(b => b.BlockerId))) return "A creature can only block one attacker.";
+            foreach (var own in action.Blocks.GroupBy(b => b.BlockerId))
+            {
+                if (HasDuplicates(own.Select(b => b.AttackerId))) return "A creature can block the same attacker only once.";
+                if (own.Count() == 1 || !state.TryGetCard(own.Key, out var blocker)) continue;
+                var limit = GetMostBlocks(blocker);
+                if (own.Count() > limit) return limit == 1 ? "A creature can only block one attacker." : $"{blocker.Name} can block no more than {limit} attackers.";
+            }
             var error = action.Blocks.Select(b => GetBlockerError(state, action.PlayerId, b)).FirstOrDefault(e => e != null);
             if (error != null) return error;
-            var most = GetCombatLimit(state, "block") - state.Combat.Attackers.Sum(a => a.BlockerIds.Count);
-            if (action.Blocks.Count > most) return $"No more than {GetCombatLimit(state, "block")} creature(s) can block.";
+            var most = GetCombatLimit(state, "block") - state.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Count();
+            if (action.Blocks.Select(b => b.BlockerId).Distinct().Count() > most) return $"No more than {GetCombatLimit(state, "block")} creature(s) can block.";
 
             foreach (var group in action.Blocks.GroupBy(b => b.AttackerId))
             {
@@ -304,17 +327,22 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
-        /// The attacking player may divide the damage among the blockers in any way. Only trample is stricter:
+        /// A player may divide the damage of a creature among those it fights in any way. Only trample is stricter:
         /// every blocker has to get lethal damage before the rest may go to whatever is being attacked.
         /// </summary>
         private static string GetAssignmentError(GameState state, AssignDamage action)
         {
-            if (action.AttackerId != state.AssigningCardId) return "That creature's damage is not being assigned.";
-            var attacker = state.GetCard(action.AttackerId);
-            var attack = state.Combat.Attackers.First(a => a.CardId == action.AttackerId);
+            if (action.CreatureId != state.AssigningCardId) return "That creature's damage is not being assigned.";
+            var attacker = state.GetCard(action.CreatureId);
+            var attack = state.Combat.Attackers.FirstOrDefault(a => a.CardId == action.CreatureId);
             if (action.Parts.Any(p => p.Amount < 0) || action.Parts.Sum(p => p.Amount) != GetCombatDamage(state, attacker)) return $"Assign exactly {GetCombatDamage(state, attacker)} damage.";
             if (action.Parts.GroupBy(p => p.Target).Any(g => g.Count() > 1)) return "Name each creature once.";
 
+            if (attack == null)
+            {
+                var blocked = state.Combat.FindBlockedBy(action.CreatureId).Select(a => GameTarget.Card(a.CardId)).ToList();
+                return action.Parts.All(p => blocked.Contains(p.Target) || p.Amount == 0) ? null : "Damage can only go to creatures that it blocks.";
+            }
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
             var beyond = action.Parts.Where(p => !blockers.Contains(p.Target) && p.Amount > 0).ToList();
             if (beyond.Count == 0) return null;

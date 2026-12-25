@@ -415,6 +415,8 @@ namespace Commander.Tests
                 "{T}: Attach target Equipment you control to target creature you control.", "1", "3"),
             Card("Brazen Dwarf", "{1}{R}", "Creature — Dwarf Shaman",
                 "Whenever you roll one or more dice, this creature deals 1 damage to each opponent.", "1", "3"),
+            Card("Brave the Sands", "{1}{W}", "Enchantment",
+                "Creatures you control have vigilance.\nEach creature you control can block an additional creature each combat."),
             Card("Breach the Multiverse", "{5}{B}{B}", "Sorcery",
                 "Each player mills ten cards. For each player, choose a creature or planeswalker card in that player's graveyard. Put those cards onto the " +
                 "battlefield under your control. Then each creature you control becomes a Phyrexian in addition to its other types."),
@@ -1028,6 +1030,8 @@ namespace Commander.Tests
                 "Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact " +
                 "creature at 8+.)\n1+ | Whenever an opponent discards a card, they lose 3 life.\n8+ | Flying, deathtouch\nWhenever this Spacecraft attacks, each " +
                 "opponent discards a card. Each opponent who can't loses 3 life.", "3", "10"),
+            Card("Entangler", "{2}{W}{W}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature can block any number of creatures."),
             Card("Eon Hub", "{5}", "Artifact",
                 "Players skip their upkeep steps."),
             Card("Ephemerate", "{W}", "Instant",
@@ -1479,6 +1483,8 @@ namespace Commander.Tests
                 "they didn't have defender.\n{2}{W}{U}: Untap target creature."),
             Card("High Fae Trickster", "{3}{U}", "Creature — Faerie Wizard",
                 "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nYou may cast spells as though they had flash.", "4", "2"),
+            Card("High Ground", "{W}", "Enchantment",
+                "Each creature you control can block an additional creature each combat."),
             Card("High Tide", "{U}", "Instant",
                 "Until end of turn, whenever a player taps an Island for mana, that player adds an additional {U}."),
             Card("Hissing Miasma", "{1}{B}{B}", "Enchantment",
@@ -2241,6 +2247,8 @@ namespace Commander.Tests
                 "Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.)\nEquipped creature gets +2/+1, has " +
                 "ward {1}, and is a Knight in addition to its other types.\nLightbringer and Hero's Shield — Equip {4} ({4}: Attach to target creature you " +
                 "control. Equip only as a sorcery.)"),
+            Card("Palace Guard", "{2}{W}", "Creature — Human Soldier",
+                "This creature can block any number of creatures.", "1", "4"),
             Card("Palantír of Orthanc", "{3}", "Legendary Artifact",
                 "At the beginning of your end step, put an influence counter on Palantír of Orthanc and scry 2. Then target opponent may have you draw a card. If " +
                 "that player doesn't, you mill X cards, where X is the number of influence counters on Palantír of Orthanc, and that player loses life equal to " +
@@ -3392,6 +3400,8 @@ namespace Commander.Tests
                 "Whenever you cast a colorless creature spell, manifest the top card of your library. (Put it onto the battlefield face down as a 2/2 creature. " +
                 "Turn it face up any time for its mana cost if it's a creature card.)\nWhenever you attack with creatures with total power 6 or greater, you may " +
                 "turn a face-down creature you control face up."),
+            Card("Two-Headed Giant of Foriys", "{4}{R}", "Creature — Giant",
+                "Trample\nThis creature can block an additional creature each combat.", "4", "4"),
             Card("Ugin, the Ineffable", "{6}", "Legendary Planeswalker — Ugin",
                 "Colorless spells you cast cost {2} less to cast.\n+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit " +
                 "creature token. When that token leaves the battlefield, put the exiled card into your hand.\n−3: Destroy target permanent that's one or more " +
@@ -3495,6 +3505,8 @@ namespace Commander.Tests
             Card("Valor's Flagship", "{4}{W}{W}{W}", "Legendary Artifact — Vehicle",
                 "Flying, first strike, lifelink\nCrew 3\nCycling {X}{2}{W} ({X}{2}{W}, Discard this card: Draw a card.)\nWhen you cycle this card, create X 1/1 " +
                 "colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\"", "7", "7"),
+            Card("Valor Made Real", "{W}", "Instant",
+                "Target creature can block any number of creatures this turn."),
             Card("Vanguard Seraph", "{3}{W}", "Creature — Angel Warrior",
                 "Flying\nWhenever you gain life for the first time each turn, surveil 1. (Look at the top card of your library. You may put it into your " +
                 "graveyard.)", "3", "3"),
@@ -3582,6 +3594,8 @@ namespace Commander.Tests
             Card("Wandering Fumarole", "", "Land",
                 "This land enters tapped.\n{T}: Add {U} or {R}.\n{2}{U}{R}: Until end of turn, this land becomes a 1/4 blue and red Elemental creature with \"{0}: " +
                 "Switch this creature's power and toughness until end of turn.\" It's still a land."),
+            Card("Wall of Glare", "{1}{W}", "Creature — Wall",
+                "Defender (This creature can't attack.)\nThis creature can block any number of creatures.", "0", "5"),
             Card("War Room", "", "Land",
                 "{T}: Add {C}.\n{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card."),
             Card("Warkite Marauder", "{1}{U}", "Creature — Human Pirate",
@@ -3599,6 +3613,8 @@ namespace Commander.Tests
                 "Trample\nWhen this creature dies, if it dealt combat damage to a player this turn, return it to the battlefield under its owner's control.\nBlitz " +
                 "{4}{B} (If you cast this spell for its blitz cost, it gains haste and \"When this creature dies, draw a card.\" Sacrifice it at the beginning of " +
                 "the next end step.)", "4", "2"),
+            Card("Watcher in the Web", "{4}{G}", "Creature — Spider",
+                "Reach (This creature can block creatures with flying.)\nThis creature can block an additional seven creatures each combat.", "2", "5"),
             Card("Wavebreak Hippocamp", "{2}{U}", "Enchantment Creature — Horse Fish",
                 "Whenever you cast your first spell during each opponent's turn, draw a card.", "2", "2"),
             Card("Wayward Swordtooth", "{2}{G}", "Creature — Dinosaur",

@@ -216,7 +216,12 @@ namespace Commander.Network
             var picks = combat.Picks;
             _writer.Write(picks.IsAttack);
             _writer.WriteList(picks.Creatures.SelectMany(c => picks.GetPossibleTargets(c), (creature, target) => (creature, target)).ToList(), WritePair);
-            _writer.WriteList(picks.Start.Select(p => (p.Key, p.Value)).ToList(), WritePair);
+            _writer.WriteList(picks.Start, WritePair);
+            _writer.WriteList(picks.Creatures.Where(c => picks.GetMost(c) > 1).ToList(), creature =>
+            {
+                _writer.Write(creature);
+                _writer.Write(picks.GetMost(creature));
+            });
             _writer.WriteList(combat.Facts, fact =>
             {
                 WriteTarget(fact.Target);

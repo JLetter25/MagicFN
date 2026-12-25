@@ -219,19 +219,22 @@ namespace Commander.Core.Engine
                 $"{state.GetCard(b.BlockerId).Name} blocks {state.GetCard(b.AttackerId).Name}"));
     }
 
-    /// <summary>Divides an attacker's combat damage among several blockers and, with trample, what it attacks.</summary>
+    /// <summary>
+    /// Divides an attacker's combat damage among several blockers and, with trample, what it attacks. Or a blocker's among several
+    /// attackers.
+    /// </summary>
     public sealed class AssignDamage : GameAction
     {
-        public AssignDamage(int playerId, int attackerId, params DamageAssignment[] parts) : base(playerId)
+        public AssignDamage(int playerId, int creatureId, params DamageAssignment[] parts) : base(playerId)
         {
-            AttackerId = attackerId;
+            CreatureId = creatureId;
             Parts = parts;
         }
 
-        public int AttackerId { get; }
+        public int CreatureId { get; }
         public IReadOnlyList<DamageAssignment> Parts { get; }
 
-        public override string Describe(GameState state) => $"{state.GetCard(AttackerId).Name} deals " +
+        public override string Describe(GameState state) => $"{state.GetCard(CreatureId).Name} deals " +
             string.Join(", ", Parts.Select(p => $"{p.Amount} to {DeclareAttackers.NameOf(state, p.Target)}"));
     }
 

@@ -137,6 +137,9 @@ namespace Commander.Core.Engine
         /// <summary>How much combat damage a creature deals, which is not its power with cards such as Doran.</summary>
         public static int GetCombatDamage(GameState state, CardInstance creature) => ActionRules.GetCombatDamage(state, creature);
 
+        /// <summary>How many attackers a creature can block at once.</summary>
+        public static int GetMostBlocks(CardInstance creature) => ActionRules.GetMostBlocks(creature);
+
         /// <summary>Only the blocks that have to be made. Usually there are none.</summary>
         public static DeclareBlockers GetSmallestBlock(GameState state, int playerId) =>
             new DeclareBlockers(playerId, ActionRules.CompleteBlocks(state, playerId, Array.Empty<BlockDeclaration>()));
@@ -164,18 +167,32 @@ namespace Commander.Core.Engine
         public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, AttackingCreature attack)
         {
             var attacker = state.GetCard(attack.CardId);
-            var left = Math.Max(0, ActionRules.GetCombatDamage(state, attacker));
-            var parts = new List<DamageAssignment>();
-            foreach (var blocker in attack.BlockerIds.Select(state.GetCard))
-            {
-                var amount = Math.Min(left, ActionRules.GetLethalDamage(attacker, blocker));
-                parts.Add(new DamageAssignment(GameTarget.Card(blocker.InstanceId), amount));
-                left -= amount;
-            }
 
             // An attacker with trample whose blockers are all gone deals its damage to what it attacks.
             var tramples = attacker.HasKeyword(Keyword.Trample) && ActionRules.CanDamageTarget(state, attack);
-            if (tramples && left > 0) parts.Add(new DamageAssignment(attack.Target, left));
+            return DivideInOrder(state, attacker, attack.BlockerIds, tramples ? attack.Target : (GameTarget?)null);
+        }
+
+        /// <summary>The same for a creature that either attacks or blocks.</summary>
+        public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, int creatureId)
+        {
+            if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creatureId) is AttackingCreature attack) return GetDefaultAssignment(state, attack);
+            var blocker = state.GetCard(creatureId);
+            return DivideInOrder(state, blocker, state.Combat.FindBlockedBy(creatureId).Select(a => a.CardId), null);
+        }
+
+        /// <summary>Lethal damage to each in turn, and the rest beyond them, or to the last one when there is nothing.</summary>
+        private static List<DamageAssignment> DivideInOrder(GameState state, CardInstance creature, IEnumerable<int> victims, GameTarget? beyond)
+        {
+            var left = Math.Max(0, ActionRules.GetCombatDamage(state, creature));
+            var parts = new List<DamageAssignment>();
+            foreach (var victim in victims.Select(state.GetCard))
+            {
+                var amount = Math.Min(left, ActionRules.GetLethalDamage(creature, victim));
+                parts.Add(new DamageAssignment(GameTarget.Card(victim.InstanceId), amount));
+                left -= amount;
+            }
+            if (beyond != null && left > 0) parts.Add(new DamageAssignment(beyond.Value, left));
             else if (parts.Count > 0) parts[parts.Count - 1] = new DamageAssignment(parts[parts.Count - 1].Target, parts[parts.Count - 1].Amount + left);
             return parts;
         }
@@ -201,10 +218,11 @@ namespace Commander.Core.Engine
 
         private static void AddAssignments(GameState state, int playerId, List<GameAction> candidates)
         {
-            var attack = state.Combat.Attackers.First(a => a.CardId == state.AssigningCardId);
-            candidates.Add(new AssignDamage(playerId, attack.CardId, GetDefaultAssignment(state, attack).ToArray()));
-            var power = ActionRules.GetCombatDamage(state, state.GetCard(attack.CardId));
-            candidates.AddRange(attack.BlockerIds.Select(id => new AssignDamage(playerId, attack.CardId, new DamageAssignment(GameTarget.Card(id), power))));
+            var creature = state.AssigningCardId.Value;
+            candidates.Add(new AssignDamage(playerId, creature, GetDefaultAssignment(state, creature).ToArray()));
+            var damage = ActionRules.GetCombatDamage(state, state.GetCard(creature));
+            var victims = state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature)?.BlockerIds ?? state.Combat.FindBlockedBy(creature).Select(a => a.CardId);
+            candidates.AddRange(victims.Select(id => new AssignDamage(playerId, creature, new DamageAssignment(GameTarget.Card(id), damage))));
         }
 
         private static void AddPriorityActions(GameState state, int playerId, List<GameAction> candidates)

@@ -20,8 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **809 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
-  by itself. Of the 10,500 most played cards 7,426 are Full now (6,617 before), and of the first 3,500 it is 2,974 (2,839 before).
+- **812 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 7,429 are Full now (6,617 before), and of the first 3,500 it is 2,975 (2,839 before).
 - **New mechanics:** Rooms, preparation cards, day and night, Mounts and saddle, monstrosity, exploit, devour, ravenous, madness,
   dredge, multikicker, squad, replicate, casualty, entwine, demonstrate, emerge, disturb, aftermath, mayhem, harmonize, sunburst,
   read ahead, bargain, sneak, radiation, Curses, flipping coins and rolling dice.
@@ -34,6 +34,11 @@ Changes are first listed under Unreleased. To make a version:
   you may play from another player's library. The words on these cards are explained when you point at them.
 - Prossh makes Kobolds for all the mana spent on it, and cards that ask what happens "if you don't" take the right card.
 - Guests of an online game need this version too, because they are shown more than before.
+- **Some creatures can block several attackers at once**, as with Brave the Sands, High Ground, Palace Guard or Valor Made Real.
+  Click the creature again to give it another attacker, or first the attackers and then the creature. You divide its damage. For
+  online games everybody needs this version.
+- The label of a player shows the numbers of commander damage before the names, so that they are never cut off, also with several
+  commanders and poison. Small attackers only say whom they attack.
 
 ## 0.6.0 - 2026-12-25
 

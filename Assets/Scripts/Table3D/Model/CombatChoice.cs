@@ -63,6 +63,7 @@ namespace Commander.Table3D
             {
                 var waiting = Picks.Undecided.Select(id => NameOf(GameTarget.Card(id))).ToList();
                 var verb = Picks.IsAttack ? "attack" : "block";
+                if (waiting.Count == 1 && Picks.Targets.Contains(Picks.Undecided[0])) return $"Now click whom else {waiting[0]} should block.";
                 if (waiting.Count > 0) return $"Now click whom {(waiting.Count == 1 ? waiting[0] : $"these {waiting.Count} creatures")} should {verb}.";
 
                 var single = Picks.Options.Count == 1 ? NameOf(Picks.Options[0]) : null;
@@ -74,10 +75,17 @@ namespace Commander.Table3D
                 if (Picks.IsAttack) return how;
 
                 var attackers = _facts.Values.Where(f => f.IsYoursToBlock).ToList();
-                var damage = attackers.Where(a => a.IsAttackingYou && !Picks.Targets.Values.Contains(a.Target)).Sum(a => a.Damage);
+                var damage = attackers.Where(a => a.IsAttackingYou && Picks.Pairs.All(p => p.Target != a.Target)).Sum(a => a.Damage);
                 var threat = $"{Count(attackers.Count, "creature")} attack{(attackers.Count == 1 ? "s" : "")} you.";
-                return $"{threat} {(damage == 0 ? "" : $"Without {(Picks.Targets.Count == 0 ? "" : "more ")}blocks you take {damage} damage. ")}{DescribeUnblockable(attackers)}{how}";
+                return $"{threat} {(damage == 0 ? "" : $"Without {(Picks.Targets.Count == 0 ? "" : "more ")}blocks you take {damage} damage. ")}{DescribeUnblockable(attackers)}{how}{DescribeRoom()}";
             }
+        }
+
+        /// <summary>Nobody would try to let a creature block twice.</summary>
+        private string DescribeRoom()
+        {
+            var creature = Picks.Targets.Select(p => p.Key).Where(Picks.CanTakeMore).Take(1).ToList();
+            return creature.Count == 0 ? "" : $" {NameOf(GameTarget.Card(creature[0]))} can block another attacker too: click it again.";
         }
 
         /// <summary>Otherwise it looks as if the game had forgotten an attacker.</summary>
@@ -120,7 +128,7 @@ namespace Commander.Table3D
 
         private string DescribeOption(GameTarget option)
         {
-            var creatures = Picks.Targets.Where(p => p.Value == option).Select(p => _facts[GameTarget.Card(p.Key)]).ToList();
+            var creatures = Picks.Pairs.Where(p => p.Target == option).Select(p => _facts[GameTarget.Card(p.CreatureId)]).ToList();
             var name = $"{NameOf(option)} ({_facts[option].Note})";
             if (creatures.Count == 0) return name;
             return Picks.IsAttack ? $"{name}: {Count(creatures.Count, "attacker")}, {creatures.Sum(c => c.Damage)} damage" : $"{name}: {Count(creatures.Count, "blocker")}";
@@ -129,8 +137,9 @@ namespace Commander.Table3D
         public string DescribePick(int creatureId)
         {
             var verb = Picks.IsAttack ? "attacks" : "blocks";
-            if (Picks.Undecided.Contains(creatureId)) return verb + " whom?";
-            return Picks.Targets.TryGetValue(creatureId, out var target) ? $"{verb} {NameOf(target)}" : null;
+            var names = Picks.Targets[creatureId].Select(NameOf).ToList();
+            if (Picks.Undecided.Contains(creatureId)) names.Add("whom?");
+            return names.Count == 0 ? null : $"{verb} {string.Join(" and ", names)}";
         }
 
         public string ExplainWhyNot(int cardId) => Picks.CanPick(cardId) ? null : _explainWhyNot(cardId);

@@ -130,12 +130,13 @@ These situations can come up with cards that count as Full, and the engine then 
 | 508.1m, 508.3a | Attack triggers | Tested | `RulesInteractionTests.AttackingTriggersOnceForEachCreatureAndOnceForThePlayer`, `WordingFamilyTests.HissingMiasmaOnlyHurtsWhoeverAttacksItsController`, `WordingFamilyTests.BattalionNeedsTwoOtherAttackers` |
 | 508.8 | No blocks and no damage without attackers | Tested | `TurnAndPriorityTests.WithoutAttackersThereAreNoBlocksAndNoDamage` |
 | 509.1 | Blocks, declared by each attacked player in turn order | Tested | `CombatTests.EachAttackedPlayerDeclaresTheirOwnBlocksInTurnOrder` |
-| 509.1a | A creature that can block more than one attacker | Missing | |
+| 509.1a | A creature that can block more than one attacker | Tested | `BlockSeveralTests.BraveTheSandsLetsEachCreatureBlockTwo`, `BlockSeveralTests.SeveralOfTheseCardsCountTogether`, `BlockSeveralTests.TwoLuredAttackersHaveToBeBlockedByOneThatCan`, `OnlineTests.AGuestCanBlockSeveralAttackersWithOneCreature` |
 | 509.1b | Evasion only matters while blocks are declared | Tested | `RulesCombatTests.EvasionGainedAfterBlocksComesTooLate`, `RulesCombatTests.ACreatureWithMenaceStaysBlockedByOneOfTwoBlockers`, `WordingFamilyTests.TrollOfKhazadDumNeedsThreeBlockers`, `WordingFamilyTests.HungeringHydraTakesOnlyOneBlocker` |
 | 509.1c | "Must be blocked", "blocks if able" | Tested | `CardInteractionTests.EverybodyWhoCanHasToBlockACreatureWithLure`, `CardInteractionTests.LureWithMenaceNeedsTwoBlockers`, `CardInteractionTests.OneBlockerIsEnoughForACreatureThatMustBeBlocked` |
 | 509.1h | A blocked creature stays blocked | Tested | `CombatTests.AnAttackerStaysBlockedWhenItsBlockerIsGone` |
-| 509.3 | Block triggers | Tested | `TriggerTests.BlockingTriggers` |
+| 509.3 | Block triggers | Tested | `TriggerTests.BlockingTriggers`, `BlockSeveralTests.WheneverThisBlocksHappensOnceButPerCreatureForACreature` |
 | 510.1 | Damage is divided freely among several blockers | Tested | `CombatTests.DamageIsSplitAmongSeveralBlockers`, `CombatKeywordTests.TheAttackingPlayerDividesDamageAmongSeveralBlockers`, `CombatKeywordTests.TheSuggestedDivisionIsAlwaysLegal` |
+| 510.1d | The defending player divides the damage of a creature that blocks several | Tested | `BlockSeveralTests.TheDefendingPlayerDividesTheDamageOfTheBlocker`, `BlockSeveralTests.AnAttackerWithSeveralBlockersIsDividedBeforeTheBlocker` |
 | 510.2 | Combat damage is dealt at the same time | Tested | `RulesCombatTests.CombatDamageIsDealtAtTheSameTime` |
 | 510.4 | The step for first strike | Tested | `CombatKeywordTests.TheExtraDamageStepOnlyExistsWhenItMatters`, `RulesCombatTests.LosingFirstStrikeAfterTheFirstStepDoesNotGiveASecondHit`, `RulesCombatTests.GainingFirstStrikeAfterTheFirstStepStillAllowsTheNormalHit`, `RulesCombatTests.DoubleStrikeGainedAfterTheFirstStepStillHitsOnce` |
 | 513.2 | An end step ability that arrives too late waits a turn | Tested | `RulesInteractionTests.AnEndStepAbilityThatArrivesInTheEndStepWaitsForTheNextOne` |

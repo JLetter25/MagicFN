@@ -30,7 +30,7 @@ namespace Commander.Tests
             picks.Pick(Wolf);
             Assert.That(picks.Undecided, Is.EqualTo(new[] { Wolf }), "Each creature may attack somebody else.");
             Assert.That(picks.Choose(P1), Is.True);
-            Assert.That((picks.Targets[Bear], picks.Targets[Wolf], picks.Aim), Is.EqualTo((P3, P1, (GameTarget?)null)));
+            Assert.That((picks.Targets[Bear].Single(), picks.Targets[Wolf].Single(), picks.Aim), Is.EqualTo((P3, P1, (GameTarget?)null)));
         }
 
         [Test]
@@ -40,13 +40,13 @@ namespace Commander.Tests
             picks.Choose(P1);
             picks.Pick(Bear);
             picks.Pick(Wolf);
-            Assert.That((picks.Targets[Bear], picks.Targets[Wolf], picks.Undecided.Count), Is.EqualTo((P1, P1, 0)));
+            Assert.That((picks.Targets[Bear].Single(), picks.Targets[Wolf].Single(), picks.Undecided.Count), Is.EqualTo((P1, P1, 0)));
             picks.Choose(P2);
-            Assert.That(picks.Targets[Bear], Is.EqualTo(P1), "Those that were sent before stay there.");
+            Assert.That(picks.Targets[Bear].Single(), Is.EqualTo(P1), "Those that were sent before stay there.");
             picks.Pick(Bear);
-            Assert.That(picks.Targets[Bear], Is.EqualTo(P2), "Selecting it again sends it to the new one.");
+            Assert.That(picks.Targets[Bear].Single(), Is.EqualTo(P2), "Selecting it again sends it to the new one.");
             picks.Pick(Bear);
-            Assert.That(picks.Targets.ContainsKey(Bear), Is.False, "And once more calls it back.");
+            Assert.That(picks.Targets.Contains(Bear), Is.False, "And once more calls it back.");
         }
 
         [Test]
@@ -56,7 +56,7 @@ namespace Commander.Tests
             picks.Pick(Bear);
             picks.Choose(P1);
             picks.Pick(Bear);
-            Assert.That((picks.Undecided.Single(), picks.Targets.ContainsKey(Bear)), Is.EqualTo((Bear, false)));
+            Assert.That((picks.Undecided.Single(), picks.Targets.Contains(Bear)), Is.EqualTo((Bear, false)));
             picks.Pick(Bear);
             Assert.That(picks.Undecided, Is.Empty);
             Assert.That(picks.IsChanged, Is.False);
@@ -69,9 +69,9 @@ namespace Commander.Tests
             picks.Pick(Goaded); // It had a target from the start.
             picks.Pick(Bear);
             Assert.That(picks.Choose(P1), Is.False);
-            Assert.That((picks.Targets[Bear], picks.Undecided.Single()), Is.EqualTo((P1, Goaded)));
+            Assert.That((picks.Targets[Bear].Single(), picks.Undecided.Single()), Is.EqualTo((P1, Goaded)));
             Assert.That(picks.Choose(P3), Is.True);
-            Assert.That(picks.Targets[Goaded], Is.EqualTo(P3));
+            Assert.That(picks.Targets[Goaded].Single(), Is.EqualTo(P3));
         }
 
         [Test]
@@ -82,14 +82,14 @@ namespace Commander.Tests
             Assert.That(picks.Undecided, Is.EquivalentTo(new[] { Bear, Wolf }));
             Assert.That(picks.HasIdleCreatures, Is.False);
             picks.Choose(P3);
-            Assert.That((picks.Targets[Bear], picks.Targets[Wolf], picks.Targets[Goaded]), Is.EqualTo((P3, P3, P2)));
+            Assert.That((picks.Targets[Bear].Single(), picks.Targets[Wolf].Single(), picks.Targets[Goaded].Single()), Is.EqualTo((P3, P3, P2)));
 
             picks.StartOver();
-            Assert.That(picks.Targets.Keys, Is.EqualTo(new[] { Goaded }));
+            Assert.That(picks.Targets.Select(t => t.Key), Is.EqualTo(new[] { Goaded }));
             picks.Pick(Bear);
             picks.Choose(P1);
             picks.PickAll();
-            Assert.That(picks.Targets[Wolf], Is.EqualTo(P1));
+            Assert.That(picks.Targets[Wolf].Single(), Is.EqualTo(P1));
         }
 
         [Test]
@@ -97,7 +97,7 @@ namespace Commander.Tests
         {
             var picks = new CombatPicks(true, new[] { (Bear, P1), (Wolf, P1) });
             picks.Pick(Bear);
-            Assert.That(picks.Targets[Bear], Is.EqualTo(P1));
+            Assert.That(picks.Targets[Bear].Single(), Is.EqualTo(P1));
             picks.Pick(Bear);
             Assert.That((picks.Targets.Count, picks.Undecided.Count), Is.EqualTo((0, 0)));
         }

@@ -207,12 +207,14 @@ namespace Commander.Network
             var isAttack = _reader.ReadBoolean();
             var possible = _reader.ReadList(ReadPair);
             var start = _reader.ReadList(ReadPair);
+            var most = new Dictionary<int, int>();
+            foreach (var (creature, number) in _reader.ReadList(() => (_reader.ReadInt32(), _reader.ReadInt32()))) most[creature] = number;
             var facts = _reader.ReadList(() => new CombatFact(TableSender.ReadTarget(_reader), _reader.ReadString())
             {
                 Note = _reader.ReadString(), Damage = _reader.ReadInt32(), IsYoursToBlock = _reader.ReadBoolean(), IsAttackingYou = _reader.ReadBoolean()
             });
             var reasons = ReadReasons();
-            news.Combat = new CombatChoice(new CombatPicks(isAttack, possible, start), facts, id => reasons.TryGetValue(id, out var reason) ? reason : null);
+            news.Combat = new CombatChoice(new CombatPicks(isAttack, possible, start, most), facts, id => reasons.TryGetValue(id, out var reason) ? reason : null);
         }
 
         private Dictionary<int, string> ReadReasons()

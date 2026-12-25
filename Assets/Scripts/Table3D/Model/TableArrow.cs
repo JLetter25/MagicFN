@@ -50,7 +50,7 @@ namespace Commander.Table3D
         internal static IEnumerable<TableArrow> Find(CombatPicks picks)
         {
             var kind = picks.IsAttack ? TableArrowKind.Attack : TableArrowKind.Block;
-            return picks.Targets.Select(p => new TableArrow(kind, p.Key, p.Value.CardId, p.Value.PlayerId, isPlanned: true))
+            return picks.Pairs.Select(p => new TableArrow(kind, p.CreatureId, p.Target.CardId, p.Target.PlayerId, isPlanned: true))
                 .Concat(picks.Undecided.Select(id => new TableArrow(kind, id, null, null, isPlanned: true)));
         }
     }

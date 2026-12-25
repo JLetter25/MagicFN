@@ -542,6 +542,59 @@ namespace Commander.Tests
             }
         }
 
+        /// <summary>Everybody's creatures cost nothing and can block any number, so that a guest soon has the chance.</summary>
+        [Test]
+        public void AGuestCanBlockSeveralAttackersWithOneCreature()
+        {
+            var network = new TestNetwork();
+            var setup = new GameSetup();
+            var wall = MockDecks.Creature("Wide Wall", "{0}", "Wall", 1, 1, "This creature can block any number of creatures.");
+            var (deck, cards) = CreateDeck(0);
+            var walls = cards.ToDictionary(c => c.Key, c => c.Value.TypeLine.Contains("Legendary") || c.Value.TypeLine.Contains("Land") ? c.Value : wall);
+            setup.Choose(deck, walls);
+            using (var host = new HostSession(network.HostAsync(default).Result, setup, "1", (_, __) => Task.FromResult<IReadOnlyDictionary<string, CardDefinition>>(walls)))
+            using (var guest = new GuestSession(c => network.JoinAsync("TEST", c), "Anna", GuestSession.CreateKey(), "1", 3))
+            {
+                void Pass(float seconds)
+                {
+                    for (var time = 0f; time < seconds; time += Frame)
+                    {
+                        network.Pass(Frame);
+                        host.Tick(Frame, Frame);
+                        guest.Tick(Frame);
+                    }
+                }
+                Pass(1);
+                guest.ChooseDeck(deck);
+                Pass(1);
+                Assert.That(host.Start(1, new Dictionary<string, CardDefinition>(), new TablePace()), Is.True, setup.Hint);
+                var clickers = new[] { new TableClicker(1), new TableClicker(2) };
+                for (var i = 0; i < 4000 && host.IsGameRunning; i++)
+                {
+                    var picks = guest.Table?.Picks;
+                    var blocker = picks?.IsAttack == false && picks.Options.Count > 1 && guest.Table.IsWaitingForYou && guest.Table.MainButton != null
+                        ? guest.Table.GetView().Seats[0].FrontRow.FirstOrDefault(guest.Table.CanPick) : null;
+                    if (blocker != null)
+                    {
+                        foreach (var attacker in picks.Options.Take(2))
+                        {
+                            guest.Table.Pick(blocker);
+                            if (picks.Undecided.Count > 0) picks.Choose(attacker);
+                        }
+                        Assert.That(guest.Table.DescribePick(blocker), Does.Contain(" and "));
+                        guest.Table.MainButton.Press();
+                        Pass(0.5f);
+                        Assert.That(host.Table.State.Combat.FindBlockedBy(blocker.CardIds[0]).Count(), Is.EqualTo(2));
+                        return;
+                    }
+                    clickers[0].Act(host.Table);
+                    if (guest.Table != null) clickers[1].Act(guest.Table);
+                    Pass(Frame);
+                }
+                Assert.Fail("There was never a chance to block two.");
+            }
+        }
+
         /// <summary>A guest knows this number from the last message.</summary>
         private static int FindRevision(HostSession host) => host.Table.Revision;
 

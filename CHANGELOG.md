@@ -20,6 +20,9 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Some creatures can block several attackers at once**, as with Brave the Sands, High Ground, Palace Guard or Valor Made Real.
+  Click the creature again to give it another attacker, or first the attackers and then the creature. You divide its damage. For
+  online games everybody needs this version.
 - The label of a player shows the numbers of commander damage before the names, so that they are never cut off, also with several
   commanders and poison. Small attackers only say whom they attack.
 

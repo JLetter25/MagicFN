@@ -18,6 +18,11 @@ namespace Commander.Core.Cards
 
         private static TurnStep ParseStepName(string name) => (TurnStep)Enum.Parse(typeof(TurnStep), name, ignoreCase: true);
 
+        private const string MoreAttackers = "an additional (?:creature|(?<more>two|three|four|five|six|seven|eight|nine|ten|ninety-nine) creatures)";
+
+        /// <summary>For "can block an additional seven creatures".</summary>
+        private static string NameMoreAttackers(Match m) => Keyword.BlocksMore +  (m.Groups["more"].Success ? ParseWord(m.Groups["more"].Value) : 1);
+
         private static readonly StaticRule[] InteractionStaticRules =
         {
             // Blocks that have to be made.
@@ -25,6 +30,10 @@ namespace Commander.Core.Cards
             new StaticRule(@"(?<who>.+?) must be blocked if able", (p, m) => p.GiveKeyword(m, Keyword.MustBeBlocked)),
             new StaticRule(@"(?<who>.+?) blocks? each combat if able", (p, m) => p.GiveKeyword(m, Keyword.MustBlock)),
             new StaticRule(@"(?<who>.+?) attacks? or blocks? each combat if able", (p, m) => p.GiveKeyword(m, Keyword.MustAttack, Keyword.MustBlock)),
+
+            // Blocking more than one attacker.
+            new StaticRule($"(?<who>.+?) can block {MoreAttackers} each combat", (p, m) => p.GiveKeyword(m, NameMoreAttackers(m))),
+            new StaticRule("(?<who>.+?) can block any number of creatures(?: each combat)?", (p, m) => p.GiveKeyword(m, Keyword.BlocksAnyNumber)),
 
             new StaticRule(@"(?<who>.+?) can attack as though (?:it|they) didn't have defender", (p, m) => p.GiveKeyword(m, Keyword.AttacksDespiteDefender)),
 
@@ -90,6 +99,8 @@ namespace Commander.Core.Cards
             new Rule("all creatures able to block (?<cards>.+?) this turn do so", (p, m) => p.On(m, c => Give(c, Keyword.MustBeBlockedByAll))),
             new Rule("(?<cards>.+?) must be blocked this (?:turn|combat) if able", (p, m) => p.On(m, c => Give(c, Keyword.MustBeBlocked))),
             new Rule("(?<cards>.+?) blocks? this (?:turn|combat) if able", (p, m) => p.On(m, c => Give(c, Keyword.MustBlock), allowGroups: true)),
+            new Rule($"(?<cards>.+?) can block {MoreAttackers} this (?:turn|combat)", (p, m) => p.On(m, c => Give(c, NameMoreAttackers(m)), allowGroups: true)),
+            new Rule("(?<cards>.+?) can block any number of creatures this (?:turn|combat)", (p, m) => p.On(m, c => Give(c, Keyword.BlocksAnyNumber), allowGroups: true)),
             new Rule("(?<cards>.+?) can attack this turn as though (?:it|they) didn't have defender", (p, m) => p.On(m, c => Give(c, Keyword.AttacksDespiteDefender), allowGroups: true)),
             new Rule("(?<rest>.+?) for as long as (?<while>you control ~|~ remains on the battlefield|(?:you control ~ and (?:~|it) remains|~ remains) tapped)", (p, m) =>
             {

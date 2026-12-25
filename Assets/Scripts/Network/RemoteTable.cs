@@ -202,10 +202,10 @@ namespace Commander.Network
 
         public override ActionResult Concede() => Act(GuestAct.Concede);
 
-        private ActionResult ConfirmCombat() => Act(GuestAct.Combat, writer => writer.WriteList(Picks.Targets.ToList(), pick =>
+        private ActionResult ConfirmCombat() => Act(GuestAct.Combat, writer => writer.WriteList(Picks.Pairs.ToList(), pick =>
         {
-            writer.Write(pick.Key);
-            TableSender.WriteTarget(writer, pick.Value);
+            writer.Write(pick.CreatureId);
+            TableSender.WriteTarget(writer, pick.Target);
         }));
 
         private ActionResult Act(GuestAct act, Action<MessageWriter> write = null)

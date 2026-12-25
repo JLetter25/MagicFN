@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Commander.Services
@@ -34,6 +36,20 @@ namespace Commander.Services
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 return false;
+            }
+        }
+
+        /// <summary>The IDs of all saved decks, the last one saved first.</summary>
+        public IReadOnlyList<string> GetDeckIds()
+        {
+            try
+            {
+                return new DirectoryInfo(_folder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc)
+                    .Select(f => Path.GetFileNameWithoutExtension(f.Name)).ToList();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return Array.Empty<string>();
             }
         }
 

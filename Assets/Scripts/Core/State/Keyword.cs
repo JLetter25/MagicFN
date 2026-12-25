@@ -37,6 +37,11 @@ namespace Commander.Core.State
         public const string Ward = "Ward";
         public const string Fuse = "Fuse";
         public const string Kicker = "Kicker";
+        public const string Flashback = "Flashback";
+        public const string Evoke = "Evoke";
+
+        /// <summary>"This card is every creature type", in every zone.</summary>
+        public const string Changeling = "Changeling";
 
         // These are sentences on cards and not keywords, but they work the same way.
         public const string CannotBeBlocked = "Can't be blocked";
@@ -50,7 +55,7 @@ namespace Commander.Core.State
         internal static readonly string[] Simple =
         {
             Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
-            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship,
+            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling,
             "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };
 

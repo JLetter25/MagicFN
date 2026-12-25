@@ -1,0 +1,220 @@
+/* The main menu. The look into a deck has its own style sheet, DeckView.uss. */
+
+.menu {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding: 20px 28px;
+    background-color: rgb(24, 26, 31);
+}
+
+.menu-top {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.menu-title {
+    margin: 0;
+    padding: 0;
+    font-size: 32px;
+    -unity-font-style: bold;
+    color: rgb(232, 186, 96);
+}
+
+.menu-middle {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.menu-decks {
+    flex-shrink: 0;
+    width: 330px;
+    margin-right: 28px;
+}
+
+.menu-heading {
+    flex-shrink: 0;
+    margin: 0 0 6px 0;
+    padding: 0;
+    font-size: 18px;
+    -unity-font-style: bold;
+}
+
+.menu-note {
+    white-space: normal;
+    color: rgb(170, 175, 186);
+}
+
+.saved-decks {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-bottom: 14px;
+}
+
+.menu-field {
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin: 0 0 8px 0;
+}
+
+.menu-decks > .primary-button {
+    flex-shrink: 0;
+}
+
+.menu-decks > .status {
+    min-height: 38px;
+    margin: 8px 0 0 0;
+}
+
+/* Anything of which one is chosen: a saved deck, the number of bots, a player. */
+.menu-choice {
+    margin: 0;
+    padding: 8px 12px;
+    border-width: 2px;
+    border-radius: 6px;
+    border-color: rgb(52, 56, 66);
+    background-color: rgb(36, 39, 46);
+    color: rgb(226, 228, 233);
+}
+
+.menu-choice:hover {
+    background-color: rgb(46, 50, 60);
+}
+
+.menu-choice.menu-choice--on,
+.menu-choice.menu-choice--on:hover,
+.menu-choice.menu-choice--on:focus {
+    border-color: rgb(232, 186, 96);
+}
+
+.menu-choice > .unity-label {
+    margin: 0;
+    padding: 0;
+    -unity-text-align: upper-left;
+}
+
+.saved-deck {
+    align-items: stretch;
+    margin: 0 4px 8px 0;
+}
+
+.saved-deck-name {
+    font-size: 16px;
+    -unity-font-style: bold;
+    white-space: normal;
+}
+
+.saved-deck > .saved-deck-details {
+    margin-top: 2px;
+    font-size: 13px;
+    white-space: normal;
+    color: rgb(170, 175, 186);
+}
+
+.menu-deck {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.menu-choose {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.menu-choose > .primary-button {
+    margin-right: 20px;
+}
+
+.menu-choose > .menu-choice {
+    height: 34px;
+    margin-right: 20px;
+    padding: 0 14px;
+}
+
+.primary-button:disabled {
+    opacity: 0.4;
+}
+
+.menu-bottom {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin-top: 16px;
+}
+
+.menu-players {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    width: 358px;
+}
+
+.menu-players-label {
+    margin: 0 12px 0 0;
+    padding: 0;
+    font-size: 18px;
+    -unity-font-style: bold;
+}
+
+.menu-players > .menu-choice {
+    width: 44px;
+    margin-right: 6px;
+    -unity-text-align: middle-center;
+}
+
+.menu-seats {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.menu-seat {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    align-items: stretch;
+    margin-right: 8px;
+}
+
+.menu-seat-name {
+    font-size: 13px;
+    color: rgb(170, 175, 186);
+}
+
+.menu-seat-deck {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.menu-start {
+    flex-shrink: 0;
+    height: 52px;
+    margin-left: 12px;
+    padding: 0 34px;
+    font-size: 19px;
+}
+
+.menu-hint {
+    flex-shrink: 0;
+    margin: 10px 0 0 0;
+    padding: 0;
+    color: rgb(170, 175, 186);
+    white-space: normal;
+}

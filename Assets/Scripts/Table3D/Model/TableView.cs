@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+using Commander.Core.State;
+
+namespace Commander.Table3D
+{
+    /// <summary>One card, or one pile of cards, as it lies on the table.</summary>
+    /// <remarks>
+    /// A face-down card says nothing about which card it is, so whatever draws the table cannot give it away.
+    /// </remarks>
+    public sealed class TableCard
+    {
+        private TableCard(int seatId, ZoneType zone, int count, IReadOnlyList<int> cardIds)
+        {
+            SeatId = seatId;
+            Zone = zone;
+            Count = count;
+            CardIds = cardIds;
+        }
+
+        public int SeatId { get; }
+        public ZoneType Zone { get; }
+
+        /// <summary>More than one for piles and for lands and the like that look the same.</summary>
+        public int Count { get; }
+
+        /// <summary>The cards it stands for, with the visible one first. Empty when face down.</summary>
+        public IReadOnlyList<int> CardIds { get; }
+        public bool IsFaceUp => CardIds.Count > 0;
+
+        public string Name { get; private set; } = "";
+        public string TypeLine { get; private set; } = "";
+        public string Text { get; private set; } = "";
+        public string ManaCost { get; private set; } = "";
+
+        /// <summary>Power and toughness, loyalty or defense, or nothing.</summary>
+        public string Stats { get; private set; } = "";
+
+        /// <summary>What is special about it now, such as "summoning sick" or "2 damage".</summary>
+        public IReadOnlyList<string> Notes { get; private set; } = Array.Empty<string>();
+
+        /// <summary>For lands, the colors of mana they make.</summary>
+        public IReadOnlyCollection<ManaType> Colors { get; private set; } = Array.Empty<ManaType>();
+        public bool IsTapped { get; private set; }
+        public bool IsCommander { get; private set; }
+
+        /// <summary>For finding the card's image. Null when face down.</summary>
+        public CardDefinition Definition { get; private set; }
+        public int ImageIndex { get; private set; }
+
+        internal static TableCard FaceDown(int seatId, ZoneType zone, int count = 1) =>
+            new TableCard(seatId, zone, count, Array.Empty<int>());
+
+        internal static TableCard FaceUp(GameState state, int seatId, IReadOnlyList<CardInstance> cards)
+        {
+            var card = cards[0];
+            return new TableCard(seatId, card.Zone, cards.Count, cards.Select(c => c.InstanceId).ToList())
+            {
+                Name = card.Name,
+                TypeLine = card.Face.TypeLine,
+                Text = card.Face.OracleText,
+                ManaCost = card.Face.ManaCost?.Text ?? "",
+                Stats = CardNotes.GetStats(card),
+                Notes = CardNotes.Get(state, card),
+                Colors = GetColors(card),
+                IsTapped = card.IsTapped,
+                IsCommander = card.IsCommander,
+                Definition = card.Definition,
+                ImageIndex = card.CurrentFaceIndex < card.Definition.ImageCount ? card.CurrentFaceIndex : 0
+            };
+        }
+
+        private static IReadOnlyCollection<ManaType> GetColors(CardInstance card) => !card.Effective.HasType("Land") ? card.Effective.Colors
+            : card.Effective.ManaOptions.SelectMany(o => o.Produces).Where(m => m != ManaType.C).Distinct().ToList();
+    }
+
+    /// <summary>What everyone can see of one player, and their hand if it is open.</summary>
+    public sealed class SeatView
+    {
+        internal SeatView(GameState state, PlayerState player, bool isHandOpen)
+        {
+            var id = player.PlayerId;
+            PlayerId = id;
+            Name = player.Name;
+            Life = player.Life;
+            HasLost = player.HasLost;
+            IsActive = state.TurnNumber > 0 && !state.IsGameOver && state.ActivePlayerId == id;
+            IsDeciding = !state.IsGameOver && state.DecisionPlayerId == id;
+            Details = GetDetails(state, player);
+
+            TableCard Single(CardInstance card) => TableCard.FaceUp(state, id, new[] { card });
+            CommandZone = player.CommandZone.Select(Single).ToList();
+            Hand = player.Hand.Select(c => isHandOpen ? Single(c) : TableCard.FaceDown(id, ZoneType.Hand)).ToList();
+            Library = player.Library.Count == 0 ? null : TableCard.FaceDown(id, ZoneType.Library, player.Library.Count);
+            Graveyard = Pile(state, id, player.Graveyard);
+            Exile = Pile(state, id, player.Exile);
+
+            var isForMana = player.Battlefield.ToLookup(c => !c.IsCreature && (c.Effective.HasType("Land") || c.Effective.ManaOptions.Count > 0));
+            FrontRow = WithAttachments(isForMana[false]).Select(Single).ToList();
+            // Those that look exactly the same share a place, because late in a game there are too many to show.
+            BackRow = WithAttachments(isForMana[true])
+                .GroupBy(c => (c.Name, c.IsTapped, Notes: string.Join("|", CardNotes.Get(state, c)),
+                    Unique: player.Battlefield.Any(a => a.AttachedToId == c.InstanceId) ? c.InstanceId : 0))
+                .Select(g => TableCard.FaceUp(state, id, g.ToList())).ToList();
+        }
+
+        public int PlayerId { get; }
+        public string Name { get; }
+        public int Life { get; }
+        public bool HasLost { get; }
+        public bool IsActive { get; }
+        public bool IsDeciding { get; }
+
+        /// <summary>The number of cards in the hand and library, and any mana, poison, commander damage and tax.</summary>
+        public string Details { get; }
+
+        public IReadOnlyList<TableCard> CommandZone { get; }
+        public IReadOnlyList<TableCard> Hand { get; }
+
+        /// <summary>The battlefield without the back row. Auras and Equipment follow what they are attached to.</summary>
+        public IReadOnlyList<TableCard> FrontRow { get; }
+
+        /// <summary>Lands, and artifacts and the like that make mana.</summary>
+        public IReadOnlyList<TableCard> BackRow { get; }
+
+        /// <summary>These are piles, and null when empty.</summary>
+        public TableCard Library { get; }
+        public TableCard Graveyard { get; }
+        public TableCard Exile { get; }
+
+        private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards) =>
+            cards.Count == 0 ? null : TableCard.FaceUp(state, seatId, cards.Reverse().ToList());
+
+        private static IEnumerable<CardInstance> WithAttachments(IEnumerable<CardInstance> cards)
+        {
+            var row = cards.ToList();
+            var hosts = row.Where(c => !(c.AttachedToId is int host) || row.All(other => other.InstanceId != host)).ToList();
+            return hosts.SelectMany(host => new[] { host }.Concat(row.Where(c => c.AttachedToId == host.InstanceId)));
+        }
+
+        private static string GetDetails(GameState state, PlayerState player)
+        {
+            var details = new List<string> { $"Hand {player.Hand.Count}", $"Library {player.Library.Count}" };
+            if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
+            if (player.PoisonCounters > 0) details.Add($"Poison {player.PoisonCounters}");
+            details.AddRange(player.CommanderDamageReceivedByCardId.Select(d => $"{d.Value} damage from {state.GetCard(d.Key).Name}"));
+            details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
+                .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {state.GetCard(t.Key).Name}"));
+            return string.Join(", ", details);
+        }
+    }
+
+    /// <summary>The whole table as one player may see it.</summary>
+    public sealed class TableView
+    {
+        /// <param name="state">The game.</param>
+        /// <param name="viewerId">Who looks at it. Only their hand is open.</param>
+        public TableView(GameState state, int viewerId)
+        {
+            Seats = state.Players.Select(p => new SeatView(state, p, p.PlayerId == viewerId)).ToList();
+            Stack = state.Stack.Where(i => i.Kind == StackItemKind.Spell && state.TryGetCard(i.SourceCardId, out _))
+                .Select(i => TableCard.FaceUp(state, i.ControllerId, new[] { state.GetCard(i.SourceCardId) })).ToList();
+        }
+
+        /// <summary>By player ID.</summary>
+        public IReadOnlyList<SeatView> Seats { get; }
+
+        /// <summary>The spells on the stack. The last one resolves first. Abilities have no card to show.</summary>
+        public IReadOnlyList<TableCard> Stack { get; }
+    }
+}

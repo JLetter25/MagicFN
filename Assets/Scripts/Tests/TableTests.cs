@@ -1,0 +1,482 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Core.State;
+using Commander.Table3D;
+using NUnit.Framework;
+
+namespace Commander.Tests
+{
+    /// <summary>What the game table shows, to whom, and where.</summary>
+    public sealed class TableTests
+    {
+        private static IEnumerable<TableCard> AllCards(TableView view) => view.Stack.Concat(view.Seats.SelectMany(s =>
+            s.CommandZone.Concat(s.Hand).Concat(s.FrontRow).Concat(s.BackRow).Concat(new[] { s.Library, s.Graveyard, s.Exile }.Where(p => p != null))));
+
+        /// <summary>Lets time pass until it is up to the person at the screen.</summary>
+        private static TableGame WaitForYou(TableGame game)
+        {
+            for (var i = 0; i < 2000 && !game.IsWaitingForYou && !game.IsOver; i++) game.Tick(1);
+            Assert.That(game.IsWaitingForYou || game.IsOver, Is.True, game.Prompt);
+            return game;
+        }
+
+        /// <summary>Lets time pass in small steps until it is up to the person at the screen, or they can respond.</summary>
+        private static TableGame WaitForAChance(TableGame game)
+        {
+            for (var i = 0; i < 2000 && !game.IsWaitingForYou && !game.IsResponding && !game.IsOver; i++) game.Tick(0.1f);
+            return game;
+        }
+
+        private static void Press(TableButton button, string text)
+        {
+            Assert.That(button?.Text, Is.EqualTo(text));
+            Assert.That(button.Press().Error, Is.Null);
+        }
+
+        private static TableCard Find(TableGame game, CardInstance card) => AllCards(game.GetView()).Single(c => c.CardIds.Contains(card.InstanceId));
+
+        /// <summary>Your first main phase with nothing in anybody's hand.</summary>
+        private static TestGame CreateMain(int players = 2, int you = TableGame.You)
+        {
+            var test = new TestGame(players);
+            foreach (var player in test.State.Players) Empty(player);
+            test.Main(you);
+            foreach (var player in test.State.Players) Empty(player);
+            return test;
+        }
+
+        private static void Empty(PlayerState player)
+        {
+            foreach (var card in player.Hand.ToList())
+            {
+                player.MutableZone(ZoneType.Hand).Remove(card);
+                player.MutableZone(ZoneType.Library).Add(card);
+                card.Zone = ZoneType.Library;
+            }
+        }
+
+        // ---------------------------------------------------------------- Hidden cards
+
+        [Test]
+        public void OnlyYourOwnHandIsOpen()
+        {
+            var game = new TableGame(5, MockDecks.CreateSeats(4), options: new GameOptions { StartingPlayerId = 2 });
+            var seats = game.GetView().Seats;
+            Assert.That(seats[0].Hand.Select(c => c.Name), Is.EqualTo(game.State.GetPlayer(0).Hand.Select(c => c.Name)));
+            Assert.That(seats.Skip(1).SelectMany(s => s.Hand).Any(c => c.IsFaceUp), Is.False);
+            Assert.That(seats[1].Details, Does.Contain("Hand 7").And.Contain("Library 92"));
+        }
+
+        [Test]
+        public void AFaceDownCardSaysNothingAboutItself()
+        {
+            var view = new TableView(new TestGame().State, 0);
+            var hidden = AllCards(view).Where(c => !c.IsFaceUp).ToList();
+            Assert.That(hidden, Has.Count.EqualTo(3 * 7 + 4), "Three closed hands and four libraries.");
+            foreach (var card in hidden)
+            {
+                Assert.That(card.CardIds, Is.Empty);
+                Assert.That(card.Definition, Is.Null);
+                Assert.That(card.Name + card.TypeLine + card.Text + card.ManaCost + card.Stats, Is.Empty);
+                Assert.That(card.Colors, Is.Empty);
+            }
+        }
+
+        /// <summary>A bot's question can name cards from its hand.</summary>
+        [Test]
+        public void NothingShowsWhatABotIsAskedAbout()
+        {
+            var game = new TableGame(5, MockDecks.CreateSeats(2), options: new GameOptions { StartingPlayerId = 1 });
+            Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(1));
+            Assert.That(game.Prompt, Is.EqualTo("The others look at their opening hands."));
+            Assert.That(game.GetActions(), Is.Empty);
+            Assert.That(game.MainButton, Is.Null);
+        }
+
+        // ---------------------------------------------------------------- Zones
+
+        [Test]
+        public void EveryZoneIsShown()
+        {
+            var test = new TestGame();
+            test.Main();
+            var host = test.Put(1, TestGame.Bear);
+            test.Put(1, TestGame.Bear);
+            var clamp = test.Put(1, TestCards.Skullclamp);
+            clamp.AttachedToId = host.InstanceId;
+            for (var i = 0; i < 3; i++) test.Put(1, TestGame.Forest);
+            test.Put(1, TestGame.Forest).IsTapped = true;
+            test.Put(1, TestCards.MindStone);
+            test.Put(1, TestCards.LightningBolt, ZoneType.Graveyard);
+            test.Put(1, TestCards.WrathOfGod, ZoneType.Graveyard);
+            test.Put(1, TestCards.Counterspell, ZoneType.Exile);
+            test.Put(1, TestCards.SolemnSimulacrum, ZoneType.Command, isCommander: true);
+            test.Cast(0, TestCards.NightsWhisper, "BB");
+
+            var view = new TableView(test.State, 0);
+            var seat = view.Seats[1];
+            Assert.That(seat.FrontRow.Select(c => c.Name), Is.EqualTo(new[] { "Bear", "Skullclamp", "Bear" }), "Equipment lies next to its creature.");
+            Assert.That(seat.FrontRow[0].Stats, Is.EqualTo("3/1"));
+            Assert.That(seat.BackRow.Select(c => (c.Name, c.Count, c.IsTapped)), Is.EqualTo(new[] { ("Forest", 3, false), ("Forest", 1, true), ("Mind Stone", 1, false) }));
+            Assert.That((seat.Graveyard.Name, seat.Graveyard.Count), Is.EqualTo(("Wrath of God", 2)), "The newest card is on top.");
+            Assert.That(seat.Exile.Name, Is.EqualTo("Counterspell"));
+            Assert.That(seat.Library.IsFaceUp, Is.False);
+            Assert.That(seat.CommandZone.Single().IsCommander, Is.True);
+            Assert.That(view.Stack.Single().Name, Is.EqualTo("Night's Whisper"));
+            Assert.That(view.Seats[0].Graveyard, Is.Null);
+        }
+
+        // ---------------------------------------------------------------- Your turn
+
+        [Test]
+        public void EmptyPartsGoByAndYourMainPhaseWaits()
+        {
+            var game = new TableGame(5, MockDecks.CreateSeats(2), options: new GameOptions { StartingPlayerId = 0 });
+            Assert.That(game.IsWaitingForYou, Is.True, "The opening hand is up to you.");
+            Assert.That(game.GetActions().Select(a => a.Text), Is.EqualTo(new[] { "Keep this hand", "Mulligan" }));
+            game.Submit(game.GetActions()[0].Action);
+
+            WaitForYou(game);
+            Assert.That((game.State.TurnNumber, game.Part), Is.EqualTo((1, (TurnPart?)TurnPart.Main1)));
+            Assert.That(game.Tick(1000), Is.False, "It waits as long as it takes.");
+            Assert.That(game.Part, Is.EqualTo(TurnPart.Main1));
+        }
+
+        [Test]
+        public void EachPartOfATurnCanBeSeen()
+        {
+            var game = new TableGame(CreateMain(you: 1).Engine);
+            var parts = new List<TurnPart>();
+            for (var i = 0; i < 400 && !(game.IsWaitingForYou && game.State.ActivePlayerId == 0); i++)
+            {
+                if (parts.LastOrDefault() != game.Part || parts.Count == 0) parts.Add(game.Part.Value);
+                game.Tick(0.05f);
+            }
+            Assert.That(parts, Is.EqualTo(new[] { TurnPart.Main1, TurnPart.Combat, TurnPart.Main2, TurnPart.End, TurnPart.Upkeep, TurnPart.Draw }));
+        }
+
+        [Test]
+        public void OneButtonLeadsThroughTheTurn()
+        {
+            var test = CreateMain(3);
+            var bear = test.Put(0, TestGame.Bear);
+            var other = test.Put(0, TestGame.Bear);
+            var game = new TableGame(test.Engine);
+            Assert.That(game.SecondButton.Text, Is.EqualTo("End Turn"));
+            Press(game.MainButton, "Go to Combat");
+
+            WaitForYou(game);
+            Assert.That(test.State.Decision, Is.EqualTo(DecisionType.DeclareAttackers));
+            Assert.That(game.MainButton.Text, Is.EqualTo("Don't Attack"));
+            var picks = new List<string>();
+            for (var i = 0; i < 4; i++)
+            {
+                game.Pick(Find(game, bear));
+                picks.Add(game.DescribePick(Find(game, bear)));
+            }
+            Assert.That(picks, Is.EqualTo(new[] { "attacks P1", "attacks P2", null, "attacks P1" }));
+            game.Pick(Find(game, bear));
+            Press(game.SecondButton, "Attack with Everything");
+            Assert.That(game.DescribePick(Find(game, other)), Is.EqualTo("attacks P2"), "Everything goes where the first one goes.");
+            Assert.That(game.SecondButton, Is.Null);
+            Press(game.MainButton, "Attack with 2");
+
+            WaitForYou(game);
+            Assert.That(test.Player(2).Life, Is.EqualTo(36));
+            Assert.That(test.State.TurnNumber, Is.GreaterThan(1), "With nothing left to play, the turn ends by itself.");
+        }
+
+        [Test]
+        public void TheSecondMainPhaseWaitsOnlyIfYouCanDoSomething()
+        {
+            var test = CreateMain();
+            test.Put(0, TestGame.Bear);
+            test.Put(0, TestGame.Forest, ZoneType.Hand);
+            var game = new TableGame(test.Engine);
+            Press(game.MainButton, "Go to Combat");
+            WaitForYou(game);
+            Press(game.MainButton, "Don't Attack");
+            WaitForYou(game);
+            Assert.That(game.Part, Is.EqualTo(TurnPart.Main2));
+            var turn = test.State.TurnNumber;
+            Press(game.MainButton, "End Turn");
+            WaitForYou(game);
+            Assert.That(test.State.TurnNumber, Is.EqualTo(turn + 2), "The bot had its turn in between.");
+        }
+
+        [Test]
+        public void EndingTheTurnSkipsTheRestOfIt()
+        {
+            var test = CreateMain();
+            test.Put(0, TestGame.Bear);
+            test.Put(0, TestGame.Forest, ZoneType.Hand);
+            var game = new TableGame(test.Engine);
+            Press(game.SecondButton, "End Turn");
+            while (test.State.ActivePlayerId == 0)
+            {
+                Assert.That(game.IsWaitingForYou, Is.False, game.Prompt);
+                game.Tick(1);
+            }
+            Assert.That(test.Player(1).Life, Is.EqualTo(40));
+            WaitForYou(game);
+            Assert.That((test.State.ActivePlayerId, game.Part), Is.EqualTo((0, (TurnPart?)TurnPart.Main1)), "Your next turn waits again.");
+        }
+
+        [Test]
+        public void WithoutAttackersTheTurnGoesStraightToItsEnd()
+        {
+            var game = new TableGame(CreateMain().Engine);
+            Assert.That(game.MainButton.Text, Is.EqualTo("End Turn"));
+            Assert.That(game.SecondButton, Is.Null);
+            Assert.That(game.Prompt, Does.Contain("nothing you can play"));
+        }
+
+        [Test]
+        public void APlayableCardGlowsAndPaysForItself()
+        {
+            var test = CreateMain();
+            for (var i = 0; i < 2; i++) test.Put(0, TestGame.Forest);
+            var land = test.Put(0, TestGame.Forest, ZoneType.Hand);
+            var bear = test.Put(0, TestGame.Bear, ZoneType.Hand);
+            var giant = test.Put(0, MockDecks.Creature("Giant", "{5}{G}", "Giant", 6, 6), ZoneType.Hand);
+            var game = new TableGame(test.Engine);
+
+            Assert.That(game.GetActions(Find(game, land)).Single().Action, Is.TypeOf<PlayLand>());
+            Assert.That(game.GetActions(Find(game, giant)), Is.Empty, "It costs too much.");
+            var lands = game.GetView().Seats[0].BackRow.Single();
+            Assert.That(lands.Count, Is.EqualTo(2));
+            Assert.That(game.GetActions(lands), Is.Empty, "Lands do not glow just because they make mana.");
+            Assert.That(game.GetManaActions(lands).Single().Text, Does.StartWith("Tap Forest"));
+
+            Assert.That(game.Submit(game.GetActions(Find(game, bear)).Single().Action).IsAccepted, Is.True);
+            Assert.That(test.Player(0).Battlefield.Count(c => c.IsTapped), Is.EqualTo(2));
+            Assert.That(game.GetView().Stack.Single().Name, Is.EqualTo("Bear"));
+            WaitForYou(game);
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Battlefield), "Your own spell resolves without another click.");
+            Assert.That(game.Part, Is.EqualTo(TurnPart.Main1));
+        }
+
+        [Test]
+        public void CardsAndPlayersCanBeClickedAsTargets()
+        {
+            var test = CreateMain(3);
+            test.Put(0, MockDecks.BasicLand('R'));
+            var bolt = test.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+            var bear = test.Put(2, TestGame.Bear);
+            var game = new TableGame(test.Engine);
+            game.Submit(game.GetActions(Find(game, bolt)).Single().Action);
+
+            Assert.That(game.IsWaitingForYou, Is.True);
+            Assert.That(game.GetActions(Find(game, bear)), Has.Count.EqualTo(1));
+            Assert.That(game.GetActions().Any(a => a.IsQuiet), Is.True, "It can still be taken back.");
+            game.Submit(game.GetActions(1).Single().Action);
+            WaitForYou(game);
+            Assert.That(test.Player(1).Life, Is.EqualTo(37));
+        }
+
+        // ---------------------------------------------------------------- A bot's turn
+
+        [Test]
+        public void TheGameDoesNotStopWhenYouCannotRespond()
+        {
+            var test = CreateMain(you: 1);
+            test.Put(1, MockDecks.BasicLand('G'));
+            test.Put(1, MockDecks.BasicLand('G'));
+            var bear = test.Put(1, TestGame.Bear, ZoneType.Hand);
+            var game = new TableGame(test.Engine);
+            while (test.State.ActivePlayerId == 1)
+            {
+                Assert.That(game.IsWaitingForYou || game.IsResponding, Is.False, game.Prompt);
+                game.Tick(0.1f);
+            }
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Battlefield));
+        }
+
+        [Test]
+        public void YouGetAMomentToRespondToASpell()
+        {
+            var test = CreateMain(you: 1);
+            for (var i = 0; i < 2; i++) test.Put(1, TestGame.Forest);
+            for (var i = 0; i < 2; i++) test.Put(0, MockDecks.BasicLand('U'));
+            var bear = test.Put(1, TestGame.Bear, ZoneType.Hand);
+            var counter = test.Put(0, TestCards.Counterspell, ZoneType.Hand);
+            var game = WaitForAChance(new TableGame(test.Engine, new TablePace { Response = 2 }));
+
+            Assert.That(game.Prompt, Does.StartWith("P1: Bear."));
+            Assert.That(game.ResponseLeft, Is.EqualTo(1).Within(0.01));
+            Assert.That(game.GetActions(Find(game, counter)), Has.Count.EqualTo(1), "The card glows.");
+            Assert.That(game.IsWaitingForYou, Is.False);
+            game.Tick(1);
+            Assert.That(game.ResponseLeft, Is.EqualTo(0.5).Within(0.01));
+
+            game.Submit(game.GetActions(Find(game, counter)).Single().Action);
+            if (test.State.Decision == DecisionType.Choice)
+            {
+                Assert.That(game.IsWaitingForYou, Is.True, "The time stops while you choose.");
+                game.Submit(game.GetActions(Find(game, bear)).Single().Action);
+            }
+            WaitForAChance(game);
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        [Test]
+        public void TheMomentToRespondPassesUnlessYouStopTheTime()
+        {
+            TableGame Create()
+            {
+                var test = CreateMain(you: 1);
+                for (var i = 0; i < 2; i++) test.Put(1, TestGame.Forest);
+                test.Put(0, MockDecks.BasicLand('R'));
+                test.Put(1, TestGame.Bear, ZoneType.Hand);
+                test.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+                return WaitForAChance(new TableGame(test.Engine));
+            }
+
+            var game = Create();
+            Assert.That(game.State.Stack, Has.Count.EqualTo(1));
+            game.Tick(2.9f);
+            Assert.That(game.State.Stack, Has.Count.EqualTo(1));
+            game.Tick(0.2f);
+            Assert.That(game.State.Stack, Is.Empty);
+
+            game = Create();
+            Press(game.SecondButton, "Wait");
+            Assert.That(game.Tick(1000), Is.False);
+            Assert.That((game.IsWaitingForYou, game.ResponseLeft, game.SecondButton), Is.EqualTo((true, (float?)null, (TableButton)null)));
+            Press(game.MainButton, "Don't Respond");
+            Assert.That(game.State.Stack, Is.Empty);
+        }
+
+        [Test]
+        public void YouAreAskedToBlockAndToRespondWhenABotAttacksYou()
+        {
+            var test = CreateMain(3, you: 1);
+            var attacker = test.Put(1, MockDecks.Creature("Giant", "{4}", "Giant", 5, 5));
+            var blocker = test.Put(0, TestGame.Bear);
+            test.Player(2).Life = 30; // The bot goes for whoever has more.
+            test.Put(0, MockDecks.BasicLand('R'));
+            test.Put(0, TestCards.LightningBolt, ZoneType.Hand);
+            var game = WaitForAChance(new TableGame(test.Engine));
+            Assert.That(game.Prompt, Does.StartWith("P1 attacks you."));
+            Press(game.MainButton, "Don't Respond");
+
+            WaitForYou(game);
+            Assert.That(test.State.Decision, Is.EqualTo(DecisionType.DeclareBlockers));
+            Assert.That(game.MainButton.Text, Is.EqualTo("Don't Block"));
+            game.Pick(Find(game, blocker));
+            Assert.That(game.DescribePick(Find(game, blocker)), Is.EqualTo("blocks Giant"));
+            Press(game.MainButton, "Block with 1");
+            Assert.That(test.State.Combat.Attackers.Single().BlockerIds, Is.EqualTo(new[] { blocker.InstanceId }));
+            WaitForAChance(game);
+            Assert.That(game.Prompt, Does.StartWith("The blocks are set"));
+            Assert.That(attacker.Zone, Is.EqualTo(ZoneType.Battlefield));
+        }
+
+        [Test]
+        public void TheTableStopsWhenYouAreOut()
+        {
+            var test = CreateMain(3);
+            var game = new TableGame(test.Engine);
+            Assert.That(game.Concede().IsAccepted, Is.True);
+            Assert.That((game.IsOver, game.State.IsGameOver), Is.EqualTo((true, false)));
+            Assert.That(game.Tick(100), Is.False);
+            Assert.That(game.Prompt, Is.EqualTo("You are out of the game."));
+            Assert.That((game.MainButton, game.SecondButton), Is.EqualTo(((TableButton)null, (TableButton)null)));
+        }
+
+        // ---------------------------------------------------------------- Layout
+
+        [Test]
+        public void TheOpponentsAreAcrossTheTopInTurnOrder([Range(2, 4)] int players)
+        {
+            var layout = new TableLayout(new TableView(new TestGame(players).State, TableGame.You), 15);
+            Assert.That(layout.Seats.Select(s => s.PlayerId), Is.EqualTo(Enumerable.Range(0, players)));
+            for (var i = 2; i < players; i++) Assert.That(layout.Seats[i].Left, Is.GreaterThan(layout.Seats[i - 1].Right));
+            Assert.That(layout.Seats.Skip(1).Select(s => s.LabelZ), Is.All.GreaterThan(layout.Seats[0].LabelZ));
+        }
+
+        [Test]
+        public void YourOwnCardsAreTheLargest()
+        {
+            var test = CreateMain();
+            test.Put(0, TestGame.Bear, ZoneType.Hand);
+            test.Put(0, TestGame.Bear);
+            test.Put(1, TestGame.Bear);
+            var layout = new TableLayout(new TableView(test.State, TableGame.You), 15);
+            float ScaleOf(int seat, ZoneType zone) => layout.Cards.Single(c => c.Card.SeatId == seat && c.Card.Zone == zone).Scale;
+            Assert.That(ScaleOf(0, ZoneType.Hand), Is.GreaterThan(ScaleOf(0, ZoneType.Battlefield)));
+            Assert.That(ScaleOf(0, ZoneType.Battlefield), Is.GreaterThan(ScaleOf(1, ZoneType.Battlefield)));
+        }
+
+        /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>
+        [Test]
+        public void AWholeGameCanBePlayedAtTheTable([Range(2, 4)] int players)
+        {
+            var game = new TableGame(players, MockDecks.CreateSeats(players));
+            var random = new Random(players);
+            var most = 0;
+            var decisions = 0;
+            for (var i = 0; i < 6000 && !game.IsOver; i++)
+            {
+                if (i % 5 == 0) CheckTable(game, 11 + random.Next(10));
+                most = Math.Max(most, game.State.Battlefield.Count());
+                if (!game.IsWaitingForYou && (!game.IsResponding || random.Next(4) > 0))
+                {
+                    game.Tick(1);
+                    continue;
+                }
+
+                decisions++;
+                var cards = AllCards(game.GetView()).ToList();
+                foreach (var card in cards.Where(game.CanPick).Where(_ => random.Next(2) == 0)) game.Pick(card);
+                var actions = game.GetActions().Concat(cards.SelectMany(game.GetActions)).Where(a => !a.IsQuiet).ToList();
+                if (game.IsWaitingForYou) Assert.That(actions.Count > 0 || game.MainButton != null, Is.True, "There is no way on: " + game.Prompt);
+                var button = random.Next(6) == 0 ? game.SecondButton ?? game.MainButton : game.MainButton;
+                if (actions.Count > 0 && (button == null || random.Next(3) > 0)) Assert.That(game.Submit(actions[random.Next(actions.Count)].Action).Error, Is.Null);
+                else if (button != null && !button.Press().IsAccepted)
+                {
+                    // Picked blocks can be wrong together, for example a single creature against menace.
+                    foreach (var card in cards.Where(c => game.DescribePick(c) != null)) while (game.DescribePick(card) != null) game.Pick(card);
+                    Assert.That(game.MainButton.Press().Error, Is.Null);
+                }
+            }
+            Assert.That(decisions, Is.GreaterThan(20));
+            Assert.That(most, Is.GreaterThan(players * 3), "The game should get far enough to fill the table.");
+        }
+
+        private static void CheckTable(TableGame game, float width)
+        {
+            var view = game.GetView();
+            var state = game.State;
+            Assert.That(view.Seats.Skip(1).SelectMany(s => s.Hand).Any(c => c.IsFaceUp), Is.False);
+
+            var hidden = new HashSet<int>(state.Players.SelectMany(p => p.PlayerId == TableGame.You ? p.Library : p.Library.Concat(p.Hand)).Select(c => c.InstanceId));
+            var shown = AllCards(view).SelectMany(c => c.CardIds).ToList();
+            Assert.That(shown.Any(hidden.Contains), Is.False, "A hidden card is on show.");
+            Assert.That(shown, Is.Unique);
+            var stackCards = state.Stack.Where(i => i.Kind == StackItemKind.Spell).Count(i => state.TryGetCard(i.SourceCardId, out _));
+            Assert.That(shown, Has.Count.EqualTo(stackCards + state.Players.Sum(p => p.Battlefield.Count + p.Graveyard.Count + p.Exile.Count + p.CommandZone.Count +
+                (p.PlayerId == TableGame.You ? p.Hand.Count : 0))), "Every open card is on the table once.");
+
+            var layout = new TableLayout(view, width);
+            Assert.That(layout.Cards.Select(c => c.Card), Is.EquivalentTo(AllCards(view).Where(c => c.IsFaceUp || c.SeatId == TableGame.You)));
+            foreach (var place in layout.Cards)
+            {
+                if (Math.Abs(place.X) + place.Width / 2 > layout.Width / 2 + 0.001f) Assert.Fail($"{place.Card.Name} hangs over the side.");
+                if (Math.Abs(place.Z) + place.Depth / 2 > TableLayout.TableDepth / 2) Assert.Fail($"{place.Card.Name} hangs over the edge.");
+                if (view.Stack.Contains(place.Card)) continue;
+                var seat = layout.Seats.Single(s => s.PlayerId == place.Card.SeatId);
+                if (place.X - place.Width / 2 < seat.Left - 0.001f || place.X + place.Width / 2 > seat.Right + 0.001f)
+                {
+                    Assert.Fail($"{place.Card.Name} lies with the wrong player.");
+                }
+            }
+            // Rows must not cover each other. The depth of a tapped card is smaller, so this looks at the untapped size.
+            var rows = layout.Cards.GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
+            for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));
+        }
+    }
+}

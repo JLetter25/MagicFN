@@ -17,11 +17,13 @@ namespace Commander.Core.Engine
         {
             var rounds = 0;
             UpdateControl();
+            RemoveNoncreaturesFromCombat();
             while (ApplyStateBasedActions())
             {
                 if (State.IsGameOver) return false;
                 LoopGuard.Check(nameof(GameLimits.StateBasedActionRounds), ++rounds, _guard.Limits.StateBasedActionRounds, DescribeSituation);
                 UpdateControl();
+                RemoveNoncreaturesFromCombat();
             }
             return !AskStateBasedChoice();
         }
@@ -32,6 +34,14 @@ namespace Commander.Core.Engine
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
+            var newestWorld = permanents.Where(c => c.Effective.HasType("World")).OrderByDescending(c => c.Timestamp).FirstOrDefault();
+            if (newestWorld != null)
+            {
+                leaving.AddRange(permanents.Where(c => c != newestWorld && c.Effective.HasType("World") && leaving.All(l => l.Card != c))
+                    .Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.WorldRule)));
+            }
+            // Deathtouch only matters for damage since the last check.
+            foreach (var card in permanents) card.HasDeathtouchDamage = false;
             var detached = permanents.Where(IsOnIllegalHost).ToList();
             var cancelling = permanents.Where(c => c.GetCounters(CounterType.PlusOnePlusOne) > 0 && c.GetCounters(CounterType.MinusOneMinusOne) > 0).ToList();
             if (losers.Count + leaving.Count + detached.Count + cancelling.Count + State.StrayTokens.Count == 0) return false;
@@ -81,13 +91,14 @@ namespace Commander.Core.Engine
             {
                 // A "*" that the engine cannot work out does not kill the creature.
                 if (card.Toughness <= 0 && !card.Effective.HasUnknownToughness) return StateBasedAction.ZeroToughness;
-                var isLethal = card.DamageMarked > 0 && (card.DamageMarked >= card.Toughness || card.HasDeathtouchDamage);
+                // Damage from a source with infect or wither is not marked, but deathtouch counts for it all the same.
+                var isLethal = card.HasDeathtouchDamage || (card.DamageMarked > 0 && card.DamageMarked >= card.Toughness);
                 if (isLethal && !card.HasKeyword(Keyword.Indestructible)) return StateBasedAction.LethalDamage;
             }
             if (card.IsPlaneswalker && card.Loyalty <= 0) return StateBasedAction.ZeroLoyalty;
             // The "when defeated" ability still needs the battle, and the last chapter still needs the Saga.
             if (card.IsBattle && card.Defense <= 0 && !HasOpenTrigger(card, TriggerType.Defeated)) return StateBasedAction.ZeroDefense;
-            if (card.Face.Behavior.LastChapter > 0 && card.GetCounters(CounterType.Lore) >= card.Face.Behavior.LastChapter &&
+            if (HasChapters(card) && card.GetCounters(CounterType.Lore) >= card.Face.Behavior.LastChapter &&
                 !HasOpenTrigger(card, TriggerType.ChapterReached))
             {
                 return StateBasedAction.SagaFinished;
@@ -99,13 +110,20 @@ namespace Commander.Core.Engine
             State.PendingTriggers.Any(t => t.Source == card && t.Event.Type == type) ||
             State.Stack.Any(i => i.SourceCardId == card.InstanceId && i.Trigger?.Type == type);
 
+        /// <summary>False for a Saga that has lost its abilities. It gets no more lore counters and stays.</summary>
+        private static bool HasChapters(CardInstance card) =>
+            card.Face.Behavior.LastChapter > 0 && card.Effective.Triggers.Any(t => t.When.Type == TriggerType.ChapterReached);
+
         private bool HasLegalHost(CardInstance aura) =>
-            aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
+            !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
+            CanEnchant(aura, host);
+
+        private bool CanEnchant(CardInstance aura, CardInstance host) =>
             aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
 
-        /// <summary>Equipment only stays on creatures, and nothing stays on a permanent with protection from it.</summary>
+        /// <summary>Equipment only stays on creatures and while it is not one itself, and nothing stays on a permanent with protection from it.</summary>
         private bool IsOnIllegalHost(CardInstance card) =>
-            card.IsEquipment && card.AttachedToId is int id && State.TryGetCard(id, out var host) && (!host.IsCreature || host.IsProtectedFrom(card));
+            card.IsEquipment && card.AttachedToId is int id && State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || host.IsProtectedFrom(card));
 
         private void RemoveStrayTokens()
         {
@@ -127,6 +145,7 @@ namespace Commander.Core.Engine
                 case StateBasedAction.ZeroDefense: return $"{card.Name} has no defense left.";
                 case StateBasedAction.IllegalAura: return $"{card.Name} has nothing to enchant.";
                 case StateBasedAction.SagaFinished: return $"{card.Name} is finished.";
+                case StateBasedAction.WorldRule: return $"{card.Name} gives way to a newer world.";
                 default: return $"{card.Name} is destroyed.";
             }
         }
@@ -198,8 +217,14 @@ namespace Commander.Core.Engine
         /// </summary>
         private void RemoveFromGame(PlayerState player)
         {
+            // Other players' abilities notice that these permanents leave the battlefield, although they do not die.
+            foreach (var card in State.Battlefield.Where(c => c.OwnerId == player.PlayerId).ToList())
+            {
+                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId });
+            }
             foreach (var card in State.Cards.Where(c => c.OwnerId == player.PlayerId && !c.HasLeftGame).ToList())
             {
+                if (card.Zone == ZoneType.Battlefield) EndLinkedExiles(card);
                 RemoveFromZone(card);
                 card.ResetForZoneChange();
                 card.HasLeftGame = true;

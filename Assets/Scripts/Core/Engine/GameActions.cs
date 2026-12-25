@@ -73,7 +73,7 @@ namespace Commander.Core.Engine
         internal static string Describe(CardInstance card, ManaOption option) =>
             $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {ManaCost.Format(option.Produces)}" +
             (option.CountOf == null ? "" : $" x {option.CountOf.Text}") +
-            (option.Restriction == null ? "" : " " + option.Restriction.Text) +
+            (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
             (option.Cost == null ? "" : $" (pay {option.Cost.Text})") +
             (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
             (option.SacrificesSource ? " (sacrifice it)" : "") +
@@ -120,11 +120,21 @@ namespace Commander.Core.Engine
         public int? X { get; }
         public int? PhyrexianPaidWithLife { get; }
 
+        /// <summary>
+        /// The game taps permanents for the mana that is not in the pool, once everything else is settled. Taking the
+        /// spell back until then costs nothing.
+        /// </summary>
+        public bool TapsForMana { get; set; }
+
         public override string Describe(GameState state)
         {
             var face = state.GetCard(CardId).GetFace(FaceIndex);
             var tax = ActionRules.GetCommanderTax(state, PlayerId, CardId);
-            return $"Cast {face.Name} {face.ManaCost?.Text}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (Option == null ? "" : $" ({Option})");
+            // With another cost, the mana cost in the corner would be misleading.
+            var option = face.Behavior.CastingOptions.FirstOrDefault(o => o.Name == Option);
+            var cost = option?.InsteadOfMana == null && option?.IsWithoutMana != true ? face.ManaCost?.Text
+                : string.Join(", ", new[] { option.InsteadOfMana?.Text, option.Extra?.Text }.Where(t => t != null));
+            return $"Cast {face.Name} {cost}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (Option == null ? "" : $" ({Option})");
         }
     }
 
@@ -155,6 +165,9 @@ namespace Commander.Core.Engine
         public IReadOnlyList<GameTarget> Targets { get; }
         public IReadOnlyList<int> Modes { get; }
         public int? X { get; }
+
+        /// <inheritdoc cref="CastSpell.TapsForMana"/>
+        public bool TapsForMana { get; set; }
 
         public override string Describe(GameState state)
         {

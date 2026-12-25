@@ -39,6 +39,9 @@ namespace Commander.Core.Engine
         private int _processOwnerId;
         private ChoiceRequest _request;
 
+        // The spell or ability that resolves, or the last one that did.
+        private StackItem _resolving;
+
         /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
         /// <param name="seats">2 to 4 players in turn order.</param>
         /// <param name="options">Leave out for the default rules.</param>
@@ -197,6 +200,7 @@ namespace Commander.Core.Engine
                 CountStep();
                 if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
                 else if (_process != null) ContinueProcess();
+                else if (State.CardsToReturn.Count > 0) ReturnNextExiledCards();
                 else if (State.Step == TurnStep.Setup) AdvanceSetup();
                 else if (!State.HasTakenTurnBasedActions) TakeTurnBasedActions();
                 else if (State.Step == TurnStep.Untap) AdvanceStep();
@@ -260,7 +264,7 @@ namespace Commander.Core.Engine
             if (options.Count == 0) throw new InvalidOperationException($"\"{_request.Prompt}\" has no possible answer.");
 
             var player = State.GetPlayer(_request.PlayerId);
-            if (player.HasLost || (options.Count == 1 && !options[0].IsCancel))
+            if (player.HasLost || (options.Count == 1 && !options[0].IsCancel && !_request.IsAlwaysAsked))
             {
                 // Options for doing nothing always come last.
                 Answer(options[options.Count - 1]);

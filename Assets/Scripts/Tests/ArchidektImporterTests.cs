@@ -211,6 +211,35 @@ namespace Commander.Tests
             Assert.That(_server.Requests, Is.EqualTo(1));
         }
 
+        [Test]
+        public void SavedDecksAreListedWithoutAnyRequest()
+        {
+            Assert.That(_importer.GetSavedDecks(), Is.Empty);
+            _server.Reply = Deck(Card("Krenko, Mob Boss", new[] { "Commander" }), Card("Mountain", new[] { "Land" }, 2)).ToString();
+            Import("7");
+            Import("8");
+            File.SetLastWriteTimeUtc(Path.Combine(_folder, "7.json"), DateTime.UtcNow.AddMinutes(1));
+
+            var decks = _importer.GetSavedDecks();
+            Assert.That(decks.Select(d => d.SourceId), Is.EqualTo(new[] { "7", "8" }), "The last one saved comes first.");
+            Assert.That(decks[0].Commanders.Single().Name, Is.EqualTo("Krenko, Mob Boss"));
+            Assert.That(decks[0].TotalCards, Is.EqualTo(3));
+            Assert.That(decks[0].SavedAt, Is.Not.Null);
+            Assert.That(_server.Requests, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ADamagedSavedDeckIsLeftOutOfTheListAndLogged()
+        {
+            _server.Reply = Deck(Card("Sol Ring", new[] { "Ramp" })).ToString();
+            Import("7");
+            File.WriteAllText(Path.Combine(_folder, "8.json"), "{ \"name\": ");
+            File.WriteAllText(Path.Combine(_folder, "9.json"), "{}");
+
+            Assert.That(_importer.GetSavedDecks().Select(d => d.SourceId), Is.EqualTo(new[] { "7" }));
+            Assert.That(_log, Has.Some.Contains("deck 8 cannot be used").And.Some.Contains("deck 9 cannot be used"));
+        }
+
         private DeckList Import(string id, ArchidektImportOptions options = null) =>
             Task.Run(() => _importer.ImportAsync(id, options)).GetAwaiter().GetResult();
 

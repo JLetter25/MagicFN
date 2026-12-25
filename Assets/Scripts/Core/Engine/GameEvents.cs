@@ -310,14 +310,16 @@ namespace Commander.Core.Engine
         ZeroDefense,
         /// <summary>An Aura that is not attached to anything it can enchant goes to the graveyard.</summary>
         IllegalAura,
-        /// <summary>An Equipment on something that is not a creature comes off and stays on the battlefield.</summary>
+        /// <summary>An Equipment on something that is not a creature, or one that has become a creature itself, comes off and stays on the battlefield.</summary>
         IllegalEquipment,
         /// <summary>+1/+1 and -1/-1 counters remove each other in pairs.</summary>
         CounterCancellation,
         /// <summary>A token outside the battlefield ceases to exist.</summary>
         TokenCeased,
         /// <summary>A Saga is sacrificed after its last chapter.</summary>
-        SagaFinished
+        SagaFinished,
+        /// <summary>Only the newest permanent with the supertype "World" stays.</summary>
+        WorldRule
     }
 
     public sealed class SbaTriggered : GameEvent

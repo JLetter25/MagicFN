@@ -112,3 +112,8 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# The projects in DotNet/ are written by hand, and run the tests without Unity
+!/DotNet/**/*.csproj
+/DotNet/**/bin/
+/DotNet/**/obj/

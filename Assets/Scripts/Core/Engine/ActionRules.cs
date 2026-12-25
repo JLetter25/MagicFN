@@ -89,6 +89,9 @@ namespace Commander.Core.Engine
             return card.IsPlaneswalker ? card.ControllerId : (int?)null;
         }
 
+        /// <summary>False when the player, planeswalker or battle that this creature attacks is no longer there to be damaged.</summary>
+        public static bool CanDamageTarget(GameState state, AttackingCreature attack) => !attack.HasLostTarget && GetDefendingPlayer(state, attack.Target) != null;
+
         /// <summary>Checks one blocker by itself. Menace also depends on the other blocks.</summary>
         public static string GetBlockerError(GameState state, int playerId, BlockDeclaration block)
         {
@@ -105,7 +108,8 @@ namespace Commander.Core.Engine
             return GetEvasionError(state, state.GetCard(block.AttackerId), blocker);
         }
 
-        private static string GetEvasionError(GameState state, CardInstance attacker, CardInstance blocker)
+        /// <summary>Why a creature can never block another one, whoever is attacking now, or null when it can.</summary>
+        public static string GetEvasionError(GameState state, CardInstance attacker, CardInstance blocker)
         {
             if (attacker.HasKeyword(Keyword.CannotBeBlocked)) return $"{attacker.Name} can't be blocked.";
             if (attacker.IsProtectedFrom(blocker)) return $"{attacker.Name} has protection from {blocker.Name}.";
@@ -170,7 +174,7 @@ namespace Commander.Core.Engine
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
             var beyond = action.Parts.Where(p => !blockers.Contains(p.Target) && p.Amount > 0).ToList();
             if (beyond.Count == 0) return null;
-            if (!attacker.HasKeyword(Keyword.Trample) || beyond.Any(p => p.Target != attack.Target)) return "Damage can only go to creatures that block this attacker.";
+            if (!attacker.HasKeyword(Keyword.Trample) || beyond.Any(p => p.Target != attack.Target) || !CanDamageTarget(state, attack)) return "Damage can only go to creatures that block this attacker.";
             return blockers.All(b => action.Parts.Where(p => p.Target == b).Sum(p => p.Amount) >= GetLethalDamage(attacker, state.GetCard(b.CardId.Value)))
                 ? null
                 : "Every blocker needs lethal damage before the rest can trample over.";
@@ -218,7 +222,12 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>Why a mana ability cannot be used now, or null when it can.</summary>
-        public static string GetManaError(GameState state, PlayerState player, CardInstance card, ManaOption option)
+        /// <param name="state">The game.</param>
+        /// <param name="player">Who would use it.</param>
+        /// <param name="card">The permanent.</param>
+        /// <param name="option">The mana ability.</param>
+        /// <param name="ignoresMana">True to leave out whether the mana that the ability itself costs is there.</param>
+        public static string GetManaError(GameState state, PlayerState player, CardInstance card, ManaOption option, bool ignoresMana = false)
         {
             if (option.TapsSource)
             {
@@ -238,7 +247,7 @@ namespace Commander.Core.Engine
             var context = new EffectContext(state, card, player.PlayerId);
             if (option.Condition?.IsMet(context) == false) return $"{card.Name} can only be tapped for that with {option.Condition.Text}.";
             if (option.CountOf?.Evaluate(context) <= 0) return $"{card.Name} would not produce any mana.";
-            return option.Cost == null || option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out _)
+            return option.Cost == null || ignoresMana || option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out _)
                 ? null
                 : "You cannot pay for that ability.";
         }
@@ -258,9 +267,10 @@ namespace Commander.Core.Engine
         private static string GetCastError(GameState state, PlayerState player, CastSpell action)
         {
             if (!state.TryGetCard(action.CardId, out var card) || card.OwnerId != player.PlayerId ||
-                !(card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && card.IsOnAdventure)))
+                !(card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && card.IsOnAdventure) ||
+                  (card.Zone == ZoneType.Graveyard && card.HasFlashback)))
             {
-                return "You can only cast cards from your hand and your commanders from the command zone.";
+                return "You can only cast cards from your hand and your commanders from the command zone, and cards with flashback from your graveyard.";
             }
             if (!card.PlayableFaces.Contains(action.FaceIndex)) return "That side of the card cannot be cast.";
             if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && card.Zone != ZoneType.Hand) return "Only cards in your hand can be fused.";
@@ -270,6 +280,11 @@ namespace Commander.Core.Engine
             if (!face.HasType("Instant") && !face.HasKeyword(Keyword.Flash) && !IsSorceryTime(state, player))
             {
                 return $"{face.Name} can only be cast in your main phase while the stack is empty.";
+            }
+
+            if (face.IsLegendary && !face.IsPermanent && !player.Battlefield.Any(c => c.Effective.HasType("Legendary") && (c.IsCreature || c.IsPlaneswalker)))
+            {
+                return $"{face.Name} can only be cast while you control a legendary creature or planeswalker.";
             }
 
             string firstProblem = null;
@@ -288,8 +303,9 @@ namespace Commander.Core.Engine
             var behavior = card.GetFace(action.FaceIndex).Behavior;
             return new CastingOption[] { null }.Concat(behavior.CastingOptions)
                 .Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
+                .Where(o => (o?.IsFromGraveyard == true) == (card.Zone == ZoneType.Graveyard))
                 .Where(o => o?.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) != false)
-                .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o));
+                .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, action.TapsForMana));
         }
 
         /// <summary>Checks the choices that came along with an action. The game asks for the others.</summary>
@@ -337,7 +353,7 @@ namespace Commander.Core.Engine
             if (card.WasUsedThisTurn(GetLimitKey(ability))) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability needs {ability.Condition.Text}.";
 
-            var announcement = Announcement.ForActivated(state, player, card, ability);
+            var announcement = Announcement.ForActivated(state, player, card, ability, action.TapsForMana);
             return announcement.FindProblem() ?? GetGivenChoicesError(announcement, action.Targets, action.Modes, action.X, null);
         }
 

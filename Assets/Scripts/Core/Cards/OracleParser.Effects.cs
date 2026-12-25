@@ -40,6 +40,11 @@ namespace Commander.Core.Cards
         /// <summary>Wordings that reach over several sentences. They are tried at the beginning of the text.</summary>
         private static readonly Rule[] Passages =
         {
+            new Rule(@"Choose a creature type(?: other than (?<except>[A-Z][a-z]+))?\.(?<rest> .+)", (p, m) =>
+            {
+                p._scope.ChoosesType = true;
+                return p.Then(m, new ChooseCreatureType { Except = m.Groups["except"].Success ? m.Groups["except"].Value : null });
+            }),
             new Rule(@"You may (?<cost>(?:pay|sacrifice|discard) [^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) => p.Then(m, p.Paid(PlayerSet.You, m))),
             new Rule(@"You may (?!pay |sacrifice |discard )(?<first>[^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
@@ -63,10 +68,30 @@ namespace Commander.Core.Cards
                 // A second set of targets would have to be chosen before anyone knows which half happens.
                 return then == null || p._scope.Targets.Count != targets ? null : p.Then(m, new Conditional(condition, then, first));
             }),
-            new Rule(@"(?:Look at|Reveal) the top (?<count>#) cards of your library\. (?<may>You may )?(?:reveal |put )(?<what>[^.]+?) from among them (?:and put (?:it|that card|them) )?(?<to>into your hand|onto the battlefield(?: tapped)?)\. (?:Then )?put the rest (?<rest1>on the bottom of your library in (?:any|a random) order|into your graveyard)\.(?<rest>.*)",
+            new Rule(@"(?:Look at|Reveal) the top (?<count>#) cards of your library\. (?<may>You may )?(?:reveal |put )(?<what>[^.]+?) from among them (?:and put (?:it|that card|them|the revealed cards) )?(?<to>into your hand|onto the battlefield(?: tapped)?)\. (?:Then )?put the rest (?<rest1>on the bottom of your library in (?:any|a random) order|into your graveyard)\.(?<rest>.*)",
                 (p, m) => p.TakeFromTop(m, m.Groups["what"].Value)),
             new Rule(@"(?:Look at|Reveal) the top (?<count>#) cards of your library(?:\. Put|, then put) (?<what>one|two|three) of them (?<to>into your hand) and the (?:rest|others?) (?<rest1>on the bottom of your library(?: in (?:any|a random) order)?|into your graveyard)\.(?<rest>.*)",
-                (p, m) => p.TakeFromTop(m, m.Groups["what"].Value + " card"))
+                (p, m) => p.TakeFromTop(m, m.Groups["what"].Value + " card")),
+            new Rule(@"Reveal the top (?<count>#) cards of your library\. Put all (?<what>[^.]*?cards[^.]*?) revealed this way (?<to>into your hand) and the rest (?<rest1>on the bottom of your library in (?:any|a random) order|into your graveyard)\.(?<rest>.*)",
+                (p, m) => p.TakeFromTop(m, "any number of " + m.Groups["what"].Value, takesAll: true)),
+            new Rule(@"Look at the top card of your library\. If it's an? (?<what>[^,.]+), you may reveal it and put it into your hand\.(?<rest>.*)", (p, m) =>
+            {
+                var noun = p.ParseNoun(m.Groups["what"].Value);
+                return noun == null || !noun.IsCard || noun.HasZone ? null : p.Then(m, new TakeTopCard(noun.Filter));
+            }),
+            new Rule(@"Reveal cards from the top of your library until you reveal (?<count>an?|X) (?<what>[^,.]+)(?:, where X is (?<x>[^.]+))?\. Put (?:that card|those cards) (?<to>into your hand|onto the battlefield)" +
+                @"(?:(?:,| and|, then) shuffle the rest(?: of the revealed cards)? into your library|(?<bottom> and the rest on the bottom of your library in a random order))\.(?<rest>.*)", (p, m) =>
+            {
+                if (m.Groups["x"].Success != (m.Groups["count"].Value == "X")) return null;
+                var noun = p.ParseNoun(m.Groups["what"].Value);
+                var count = m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : 1;
+                if (noun == null || !noun.IsCard || noun.HasZone || count == null) return null;
+                return p.Then(m, new RevealUntil(noun.Filter, count)
+                {
+                    Destination = m.Groups["to"].Value.Contains("hand") ? ZoneType.Hand : ZoneType.Battlefield,
+                    PutsRestOnBottom = m.Groups["bottom"].Success
+                });
+            })
         };
 
         private Effect Paid(PlayerSet who, Match m)
@@ -78,15 +103,16 @@ namespace Commander.Core.Cards
             return then == null ? null : new OptionalMay(Capitalize(m.Groups["cost"].Value) + "?", then) { Who = who, Cost = cost };
         }
 
-        private Effect TakeFromTop(Match m, string what)
+        private Effect TakeFromTop(Match m, string what, bool takesAll = false)
         {
-            var match = Regex.Match(what, $@"^(?<upto>up to )?(?<count>{Number}) (?<noun>.+)$", Options);
+            var match = Regex.Match(what, $@"^(?:(?<any>any number of)|(?<upto>up to )?(?<count>{Number})) (?<noun>.+)$", Options);
             var noun = match.Success ? ParseNoun(match.Groups["noun"].Value) : null;
             var count = ParseNumber(m.Groups["count"].Value);
             if (noun == null || !noun.IsCard || noun.HasZone || count == null) return null;
-            return Then(m, new TakeFromTop(count, noun.Filter, ParseWord(match.Groups["count"].Value.ToLowerInvariant()))
+            return Then(m, new TakeFromTop(count, noun.Filter, match.Groups["any"].Success ? int.MaxValue : ParseWord(match.Groups["count"].Value.ToLowerInvariant()))
             {
-                IsOptional = m.Groups["may"].Success || match.Groups["upto"].Success,
+                IsOptional = m.Groups["may"].Success || match.Groups["upto"].Success || match.Groups["any"].Success,
+                TakesAll = takesAll,
                 Destination = m.Groups["to"].Value.Contains("hand") ? ZoneType.Hand : ZoneType.Battlefield,
                 IsTapped = m.Groups["to"].Value.EndsWith("tapped", StringComparison.Ordinal),
                 Rest = m.Groups["rest1"].Value.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library
@@ -239,7 +265,9 @@ namespace Commander.Core.Cards
 
         private Effect ParseSimple(string text)
         {
+            _scope.CanAsk = true;
             var effect = ParseSimpleParts(text);
+            _scope.CanAsk = false;
             if (effect == null || _scope.Before.Count == 0) return effect;
             var steps = _scope.Before.Concat(new[] { effect }).ToArray();
             _scope.Before.Clear();
@@ -318,6 +346,9 @@ namespace Commander.Core.Cards
                 p._scope.Mention(null);
                 return filter == null || count == null ? null : new Sacrifice(p._who, count, filter);
             }),
+            new Rule("look at the top (?<n>#) cards of your library, then put them back in any order", (p, m) => p.IsYou ? p.With(m, n => new ArrangeTop(n)) : null),
+            new Rule("proliferate", (p, m) => p.IsYou ? new Proliferate() : null),
+            new Rule("populate", (p, m) => p.ParseTokenCopy("a token that's a copy of a creature token you control")),
             new Rule("create (?<what>.+)", (p, m) => p.ParseToken(m.Groups["what"].Value)),
             new Rule("search (?:your|their) library for (?<what>[^,]+|an? (?:[A-Z][a-z]+, )+or [A-Z][a-z]+ card), (?:(?:reveal|reveals) (?:it|that card|those cards|them), )?put (?:it|that card|them|those cards) (?<to>into (?:your|their) hand|onto the battlefield|into (?:your|their) graveyard)(?<tapped> tapped)?, then shuffle",
                 (p, m) => p.ParseSearch(m)),
@@ -385,8 +416,30 @@ namespace Commander.Core.Cards
         private static readonly Regex TokenText = new Regex($@"^(?<tapped>tapped )?(?<power>\d+|X)/(?<toughness>\d+|X) (?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) " +
             @"(?<types>[A-Z][A-Za-z' ]*?(?:artifact |enchantment )?)(?<creature>creature )tokens?(?: with (?<keywords>[^""]+))?$", RegexOptions.CultureInvariant);
 
+        /// <summary>"A token that's a copy of target creature" and, after that, "five of those tokens".</summary>
+        private Effect ParseTokenCopy(string text)
+        {
+            var more = Regex.Match(text, $"^(?<n>{Number}) of those tokens$", Options);
+            if (more.Success)
+            {
+                var number = _scope.ThoseTokens == null ? null : ParseNumber(more.Groups["n"].Value);
+                return number == null ? null : _scope.ThoseTokens(number);
+            }
+            var match = Regex.Match(text, $"^(?<n>{Number}) (?<tapped>tapped )?tokens? (?:that's a copy|that are copies) of (?<cards>.+?)(?:, except (?<except>.+))?$", Options);
+            if (!match.Success) return null;
+            var count = ParseNumber(match.Groups["n"].Value);
+            var changes = match.Groups["except"].Success ? ParseCopyChanges(match.Groups["except"].Value) : null;
+            var cards = count == null || (match.Groups["except"].Success && changes == null) ? null : ParseCards(match.Groups["cards"].Value);
+            if (cards == null) return null;
+            var who = _who;
+            _scope.ThoseTokens = n => new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success };
+            _scope.Mention(CardSet.Selected);
+            return _scope.ThoseTokens(count);
+        }
+
         private Effect ParseToken(string text)
         {
+            if (ParseTokenCopy(text) is Effect copy) return copy;
             var match = Regex.Match(text, $@"^(?<n>{Number}) (?<what>.+?)(?<attack> that's tapped and attacking| that are tapped and attacking)?$", Options);
             if (!match.Success || match.Groups["attack"].Success) return null;
             var count = ParseNumber(match.Groups["n"].Value);
@@ -431,6 +484,7 @@ namespace Commander.Core.Cards
                 p._scope.It = CardSet.Selected;
                 return new ExilePermanent(p._scope.This) { SelectsCards = true };
             }),
+            new Rule("exile (?<cards>.+) until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, c => new ExilePermanent(c) { UntilSourceLeaves = true })),
             new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c => new ExilePermanent(c))),
             new Rule("return (?<cards>.+) to (?:its owner's hand|their owner's hand|their owners' hands|your hand|its owner's hands)", (p, m) => p.On(m, c => new ReturnToHand(c))),
             new Rule("return (?<cards>.+) to the battlefield(?<tapped> tapped)?(?: under (?:(?<your>your)|its owner's|their owners') control)?(?<tapped2> tapped)?", (p, m) => p.On(m, c =>
@@ -493,6 +547,33 @@ namespace Commander.Core.Cards
                 var keywords = ParseKeywords(m.Groups["keywords"].Value);
                 return keywords == null ? null : p.On(m, c => new GrantKeywordUntilEot(c, keywords), allowGroups: true);
             }),
+            new Rule(@"(?<cards>.+?)(?: each)? (?:gets? (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X)) and )?(?:(?<gain>gains?)|loses?) all creature types until end of turn", (p, m) => p.On(m, c =>
+            {
+                var power = m.Groups["p"].Success ? p.ParseBonus(m.Groups["p"].Value) : null;
+                var toughness = m.Groups["t"].Success ? p.ParseBonus(m.Groups["t"].Value) : null;
+                var gains = m.Groups["gain"].Success;
+                return new ChangeUntilEot(c, x => new Modification
+                {
+                    Power = power?.Evaluate(x), Toughness = toughness?.Evaluate(x), AddsEveryCreatureType = gains, RemovesCreatureTypes = !gains
+                });
+            }, allowGroups: true)),
+            new Rule(@"(?<cards>.+?) (?:has|have) base power and toughness (?<p>\d+|X)/(?<t>\d+|X)(?<more>(?:(?:,|,? and) gains? [a-z ]+?)*) until end of turn", (p, m) => p.On(m, c =>
+            {
+                var (power, toughness) = (p.ParseNumber(m.Groups["p"].Value), p.ParseNumber(m.Groups["t"].Value));
+                var gained = Regex.Split(m.Groups["more"].Value, "(?:,|,? and) gains? ", Options).Where(g => g.Length > 0).ToList();
+                var gainsTypes = gained.RemoveAll(g => g == "all creature types") > 0;
+                var keywords = gained.Select(ParseKeywords).ToList();
+                if (keywords.Contains(null)) return null;
+                return new ChangeUntilEot(c, x => new Modification
+                {
+                    SetPower = power.Evaluate(x), SetToughness = toughness.Evaluate(x), AddsEveryCreatureType = gainsTypes, Keywords = keywords.SelectMany(k => k).ToArray()
+                });
+            }, allowGroups: true)),
+            new Rule("(?<cards>.+?) becomes? (?<type>the creature type of your choice|that type|the chosen type)(?<also> in addition to its other(?: creature)? types)? until end of turn", (p, m) =>
+                !p.FindChosenType(m.Groups["type"].Value.ToLowerInvariant()) ? null : p.On(m, c => new ChangeUntilEot(c, x => new Modification
+                {
+                    AddTypes = new[] { x.ChosenType }, RemovesCreatureTypes = !m.Groups["also"].Success
+                }), allowGroups: true)),
             new Rule("(?<cards>.+?) can't (?<what>be blocked|block) this turn", (p, m) => p.On(m, c =>
                 new GrantKeywordUntilEot(c, m.Groups["what"].Value == "block" ? Keyword.CannotBlock : Keyword.CannotBeBlocked), allowGroups: true))
         };

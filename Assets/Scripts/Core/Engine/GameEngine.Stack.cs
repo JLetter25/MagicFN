@@ -33,9 +33,15 @@ namespace Commander.Core.Engine
 
         private void AddTrigger(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
         {
-            _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
-            State.PendingTriggers.Add(new PendingTrigger(ability, source, source.ControllerId, happened));
+            // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
+            var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count());
+            for (var i = 0; i < times; i++)
+            {
+                _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
+                State.PendingTriggers.Add(new PendingTrigger(ability, source, source.ControllerId, happened));
+            }
         }
 
         private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
@@ -47,6 +53,8 @@ namespace Commander.Core.Engine
 
             var side = when.Type == TriggerType.OpponentCastsSpell ? Side.Opponent : when.Player;
             if (side != Side.Any && (happened.PlayerId == null || (happened.PlayerId == source.ControllerId) != (side == Side.You))) return false;
+            // Damage to several players and permanents at once is one event, except for abilities that ask who was dealt it.
+            if ((type == TriggerType.DealsDamage || type == TriggerType.DealsCombatDamage) && when.OnlyToPlayers == happened.IsAllDamage) return false;
             if (when.OnlyToPlayers && happened.PlayerId == null && !(when.OrToBattles && happened.IsToBattle)) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
             if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;
@@ -84,13 +92,19 @@ namespace Commander.Core.Engine
         {
             State.PendingTriggers.RemoveAll(t => State.GetPlayer(t.ControllerId).HasLost);
             if (State.Step == TurnStep.Cleanup) State.CleanupNeedsPriority = true;
-            var player = State.TurnOrderFrom(State.ActivePlayerId).FirstOrDefault(p => State.PendingTriggers.Any(t => t.ControllerId == p.PlayerId));
+            // What triggers while these are put on the stack, such as ward, has to wait until all of them are there.
+            if (!State.PendingTriggers.Any(t => t.IsBeingPutOnStack))
+            {
+                foreach (var trigger in State.PendingTriggers) trigger.IsBeingPutOnStack = true;
+            }
+            var player = State.TurnOrderFrom(State.ActivePlayerId)
+                .FirstOrDefault(p => State.PendingTriggers.Any(t => t.IsBeingPutOnStack && t.ControllerId == p.PlayerId));
             if (player != null) StartProcess(player, PutTriggerOnStack(player));
         }
 
         private IEnumerable<ChoiceRequest> PutTriggerOnStack(PlayerState player)
         {
-            var own = State.PendingTriggers.Where(t => t.ControllerId == player.PlayerId).ToList();
+            var own = State.PendingTriggers.Where(t => t.IsBeingPutOnStack && t.ControllerId == player.PlayerId).ToList();
             var trigger = own[0];
             // The order of several copies of the same ability makes no difference.
             var different = own.GroupBy(t => (t.Ability, t.Source.Name)).Select(g => g.First()).ToList();
@@ -104,7 +118,7 @@ namespace Commander.Core.Engine
             }
             State.PendingTriggers.Remove(trigger);
 
-            var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability);
+            var announcement = Announcement.ForTriggered(State, player, trigger.Source, trigger.Ability, trigger.SourceSnapshot);
             var choices = new Outcome();
             foreach (var request in MakeChoices(announcement, Array.Empty<int>(), null, Array.Empty<GameTarget>(), null, false, choices)) yield return request;
             if (!choices.IsSuccess)
@@ -139,6 +153,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> Resolve(StackItem item)
         {
             var card = State.GetCard(item.SourceCardId);
+            _resolving = item;
             item.LegalTargets = FindLegalTargets(item, card);
             if (item.Targets.Any(t => !t.IsNone) && item.LegalTargets.All(t => t.IsNone))
             {
@@ -188,7 +203,7 @@ namespace Commander.Core.Engine
         /// <summary>The targets again, with None in place of those that are gone or not legal any more.</summary>
         private IReadOnlyList<GameTarget> FindLegalTargets(StackItem item, CardInstance source)
         {
-            var context = new EffectContext(State, source, item.ControllerId);
+            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot);
             return item.Targets.Select((target, i) =>
             {
                 if (target.CardId is int id && (!State.TryGetCard(id, out var card) || card.ZoneChangeCount != item.TargetZoneChanges[i])) return GameTarget.None;
@@ -210,7 +225,7 @@ namespace Commander.Core.Engine
         private void Counter(StackItem item)
         {
             if (item == null) return;
-            if (item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered))
+            if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered)))
             {
                 WriteLog($"{item.Name} can't be countered.");
                 return;

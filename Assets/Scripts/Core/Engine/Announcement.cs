@@ -14,13 +14,13 @@ namespace Commander.Core.Engine
     /// </summary>
     internal sealed class Announcement
     {
-        private Announcement(GameState state, PlayerState player, CardInstance card, Ability ability)
+        private Announcement(GameState state, PlayerState player, CardInstance card, Ability ability, CardSnapshot snapshot = null)
         {
             State = state;
             Player = player;
             Card = card;
             Ability = ability;
-            Context = new EffectContext(state, card, player.PlayerId);
+            Context = new EffectContext(state, card, player.PlayerId, snapshot);
         }
 
         /// <param name="state">The game.</param>
@@ -28,7 +28,8 @@ namespace Commander.Core.Engine
         /// <param name="card">Wherever it is now.</param>
         /// <param name="faceIndex">The face to cast.</param>
         /// <param name="option">An alternative or optional cost, or null for just the mana cost.</param>
-        public static Announcement ForSpell(GameState state, PlayerState player, CardInstance card, int faceIndex, CastingOption option)
+        /// <param name="tapsForMana">Whether permanents are tapped for mana that is not in the pool.</param>
+        public static Announcement ForSpell(GameState state, PlayerState player, CardInstance card, int faceIndex, CastingOption option, bool tapsForMana)
         {
             var face = card.GetFace(faceIndex);
             var behavior = face.Behavior;
@@ -38,31 +39,39 @@ namespace Commander.Core.Engine
                 FaceIndex = faceIndex,
                 Option = option,
                 Costs = new[] { behavior.AdditionalCost, option?.Extra }.Where(c => c != null).ToList(),
-                Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId)
+                Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId),
+                TapsForMana = tapsForMana
             };
             var mana = option?.IsWithoutMana == true ? ManaCost.Parse("{0}") : option?.InsteadOfMana ?? face.ManaCost;
             if (mana != null) spell.ApplyCostChanges(mana);
             return spell;
         }
 
-        public static Announcement ForActivated(GameState state, PlayerState player, CardInstance card, ActivatedAbility ability) =>
+        public static Announcement ForActivated(GameState state, PlayerState player, CardInstance card, ActivatedAbility ability, bool tapsForMana) =>
             new Announcement(state, player, card, ability)
             {
                 Costs = new[] { ability.Cost },
-                Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}")
+                Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}"),
+                TapsForMana = tapsForMana
             };
 
         /// <summary>For a cost that a player may pay while something resolves.</summary>
-        public static Announcement ForPayment(GameState state, PlayerState player, CardInstance source, Cost cost) =>
+        public static Announcement ForPayment(GameState state, PlayerState player, CardInstance source, Cost cost, bool tapsForMana = false) =>
             new Announcement(state, player, source, null)
             {
                 Costs = new[] { cost },
                 Mana = cost.Mana ?? ManaCost.Parse("{0}"),
-                IsOnlyPayment = true
+                IsOnlyPayment = true,
+                TapsForMana = tapsForMana
             };
 
-        public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability) =>
-            new Announcement(state, player, card, ability);
+        /// <param name="state">The game.</param>
+        /// <param name="player">Who controls it.</param>
+        /// <param name="card">The card with the ability.</param>
+        /// <param name="ability">What triggered.</param>
+        /// <param name="snapshot">The card as it was at that moment, because it may have left since.</param>
+        public static Announcement ForTriggered(GameState state, PlayerState player, CardInstance card, TriggeredAbility ability, CardSnapshot snapshot) =>
+            new Announcement(state, player, card, ability, snapshot);
 
         public GameState State { get; }
         public PlayerState Player { get; }
@@ -86,6 +95,9 @@ namespace Commander.Core.Engine
 
         private bool IsOnlyPayment { get; set; }
 
+        /// <summary>True when mana that is not in the pool yet counts too, because permanents are tapped for it in the end.</summary>
+        private bool TapsForMana { get; set; }
+
         /// <summary>Commander tax plus cost increases minus reductions.</summary>
         private int ExtraGeneric { get; set; }
 
@@ -96,6 +108,7 @@ namespace Commander.Core.Engine
         public List<GameTarget> Targets { get; set; } = new List<GameTarget>();
         public List<int> CardsToSacrifice { get; } = new List<int>();
         public List<int> CardsToDiscard { get; } = new List<int>();
+        public List<int> CardsToExile { get; } = new List<int>();
 
         /// <summary>False when the engine does not know what the spell does. It then accepts any targets.</summary>
         public bool IsKnown => Ability != null || Face == null || Face.IsPermanent;
@@ -152,6 +165,7 @@ namespace Commander.Core.Engine
                 }
                 if (cost.Sacrifice != null && GetSacrificeOptions(cost).Count() < cost.SacrificeCount) return "There is nothing you could sacrifice.";
                 if (GetDiscardOptions(cost).Count() < cost.DiscardCount) return "You do not have enough cards to discard.";
+                if (cost.ExileCount > 0 && GetExileOptions(cost).Count() < cost.ExileCount) return "You do not have the cards to exile from your hand.";
             }
             return null;
         }
@@ -160,13 +174,17 @@ namespace Commander.Core.Engine
             !CardsToSacrifice.Contains(c.InstanceId) && !(cost.SacrificesSource && c == Card) && cost.Sacrifice.Matches(c, Context));
 
         public IEnumerable<CardInstance> GetDiscardOptions(Cost cost) => Player.Hand.Where(c =>
-            c != Card && !CardsToDiscard.Contains(c.InstanceId) && cost.Discard?.Matches(c, Context) != false);
+            c != Card && !CardsToDiscard.Contains(c.InstanceId) && !CardsToExile.Contains(c.InstanceId) && cost.Discard?.Matches(c, Context) != false);
+
+        public IEnumerable<CardInstance> GetExileOptions(Cost cost) => Player.Hand.Where(c =>
+            c != Card && !CardsToDiscard.Contains(c.InstanceId) && !CardsToExile.Contains(c.InstanceId) && cost.Exile.Matches(c, Context));
 
         /// <summary>The largest X that can be paid.</summary>
         public int GetMaximumX()
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
-            var x = Mana.XCount == 0 ? 0 : Player.ManaPool.Total / Mana.XCount + Math.Max(0, -ExtraGeneric);
+            var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;
+            var x = Mana.XCount == 0 ? 0 : available / Mana.XCount + Math.Max(0, -ExtraGeneric);
             while (x > 0 && !GetPhyrexianChoices(x).Any()) x--;
             return x;
         }
@@ -175,7 +193,15 @@ namespace Commander.Core.Engine
         public IEnumerable<int> GetPhyrexianChoices(int x) => Mana == null
             ? Enumerable.Empty<int>()
             : Enumerable.Range(0, Mana.PhyrexianCount + 1).Where(count =>
-                Costs.Sum(c => c.Life) + count * ManaCost.LifePerPhyrexianSymbol <= Player.Life && Mana.TryPay(Player.ManaPool, GetTerms(x, count), out _));
+                Costs.Sum(c => c.Life) + count * ManaCost.LifePerPhyrexianSymbol <= Player.Life && CanPayMana(GetTerms(x, count)));
+
+        private bool CanPayMana(PaymentTerms terms) => TapsForMana ? FindTaps(terms) != null : Mana.TryPay(Player.ManaPool, terms, out _);
+
+        /// <summary>What to tap for the mana that is still missing with the current choices, or null when that is not possible.</summary>
+        public IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps() => TapsForMana && Mana != null ? FindTaps(GetTerms(X, PhyrexianPaidWithLife)) : null;
+
+        private IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps(PaymentTerms terms) => ManaPlanner.FindTaps(State, Player, Mana, terms,
+            Costs.Any(c => c.TapsSource || c.SacrificesSource) ? Card : null, canSacrifice: Costs.All(c => c.Sacrifice == null));
 
         /// <summary>The mana to spend with the current choices, or null.</summary>
         public IReadOnlyList<ManaUnit> FindPayment() =>
@@ -186,7 +212,7 @@ namespace Commander.Core.Engine
             X = x,
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
             ExtraGeneric = ExtraGeneric,
-            Purpose = IsOnlyPayment ? null : Face != null ? ManaPurpose.Cast(Face) : ManaPurpose.Activate(Card)
+            Purpose = IsOnlyPayment ? null : Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)
         };
 
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>
@@ -203,11 +229,11 @@ namespace Commander.Core.Engine
             }).Select(s => s.Ability.CostChange).ToList();
 
             foreach (var more in changes.Where(c => c.More != null)) mana = mana.Plus(more.More);
-            foreach (var less in changes.Where(c => c.Less != null).Select(c => c.Less))
+            foreach (var change in changes.Where(c => c.Less != null))
             {
                 // Generic reductions also count against commander tax and X, so they are kept apart.
-                if (less.Colors.Any()) mana = mana.Minus(less);
-                else ExtraGeneric -= less.Generic;
+                if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
+                else ExtraGeneric -= change.Less.Generic;
             }
             ExtraGeneric -= Face.Behavior.CostsLess?.Evaluate(Context) ?? 0;
             Mana = mana;
@@ -218,7 +244,8 @@ namespace Commander.Core.Engine
         {
             if (FaceIndex == Card.CurrentFaceIndex) return spells.Matches(Card, new EffectContext(State, source, Player.PlayerId));
             return (spells.AnyOf.Count == 0 || spells.AnyOf.Any(Face.HasType)) && spells.AllOf.All(Face.HasType) && !spells.NoneOf.Any(Face.HasType) &&
-                   (spells.Colors.Count == 0 || spells.Colors.Any(Face.Colors.Contains)) && !spells.NotColors.Any(Face.Colors.Contains);
+                   (spells.Colors.Count == 0 || spells.Colors.Any(Face.Colors.Contains)) && !spells.NotColors.Any(Face.Colors.Contains) &&
+                   spells.FitsChosenType(Face.HasType, source.ChosenType);
         }
     }
 }

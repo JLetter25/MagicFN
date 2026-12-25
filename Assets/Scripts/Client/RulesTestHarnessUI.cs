@@ -15,7 +15,8 @@ namespace Commander.Client
 {
     /// <summary>
     /// Test screen that plays a real game with the rules engine, with every player's cards face up. It only shows
-    /// the engine's state and submits its legal actions. Add it to an empty GameObject and press Play.
+    /// the engine's state and submits its legal actions. The deck import screen opens it, or add it to an empty
+    /// GameObject and press Play.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     [AddComponentMenu("Commander/Rules Test Harness UI")]
@@ -32,6 +33,12 @@ namespace Commander.Client
 
         [SerializeField, Tooltip("The same seed and decks always give the same shuffles.")]
         private int seed = 1;
+
+        /// <summary>Decks that need no download, by their link.</summary>
+        private readonly Dictionary<string, LoadedDeck> _loadedDecks = new Dictionary<string, LoadedDeck>();
+
+        /// <summary>Null when no other screen opened this one.</summary>
+        private Action _onClosed;
 
         private DeckServices _services;
         private CancellationTokenSource _loadCancellation;
@@ -67,6 +74,25 @@ namespace Commander.Client
             public Label Counts;
             public Label CommanderInfo;
             public ScrollView Cards;
+        }
+
+        /// <summary>Opens this screen in front and starts a game with the given decks.</summary>
+        /// <param name="onClosed">Called when the player leaves the game to go back.</param>
+        internal static void Open(IEnumerable<LoadedDeck> decks, Action onClosed)
+        {
+            // Inactive until it has its decks, because OnEnable starts the game.
+            var screen = new GameObject("Rules Test Harness");
+            screen.SetActive(false);
+            var harness = screen.AddComponent<RulesTestHarnessUI>();
+            foreach (var loaded in decks) harness._loadedDecks[loaded.Deck.SourceUrl] = loaded;
+            harness._onClosed = onClosed;
+            screen.SetActive(true);
+        }
+
+        private void Close()
+        {
+            Destroy(gameObject);
+            _onClosed();
         }
 
         private void OnEnable()
@@ -117,12 +143,13 @@ namespace Commander.Client
 
         private string[] ReadLinks() => _decksField.value.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
 
-        private async Task<(DeckList Deck, IReadOnlyDictionary<string, CardDefinition> Cards)> LoadDeckAsync(string link, CancellationToken token)
+        private async Task<LoadedDeck> LoadDeckAsync(string link, CancellationToken token)
         {
+            if (_loadedDecks.TryGetValue(link, out var loaded)) return loaded;
             var deck = await _services.Importer.ImportAsync(link, null, token);
             var cards = await _services.Scryfall.ResolveAsync(deck.AllEntries, null, token);
             token.ThrowIfCancellationRequested();
-            return (deck, cards.Cards);
+            return new LoadedDeck(deck, cards.Cards);
         }
 
         /// <summary>Runs one load at a time, and shows its result or what went wrong as the status.</summary>
@@ -337,6 +364,7 @@ namespace Commander.Client
             var notes = new List<string>();
             if (card.IsToken) notes.Add("token");
             if (card.IsCreature) notes.AddRange(card.Effective.Keywords.Distinct().Select(k => k.ToLowerInvariant()));
+            if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.IsTapped) notes.Add("tapped");
             if (card.IsCreature && card.SummoningSickness) notes.Add("new");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
@@ -365,12 +393,14 @@ namespace Commander.Client
         private void BuildInterface(VisualElement root)
         {
             var toolbar = root.Add(new VisualElement(), "toolbar");
+            if (_onClosed != null) toolbar.Add(new Button(Close) { text = "Back to Decks", name = "back-to-decks" }, "plain-button");
             _playerCount = toolbar.Add(new Button(ChangePlayerCount) { text = $"Players: {players}", name = "player-count" }, "plain-button");
             _seedField = toolbar.Add(new IntegerField("Seed") { value = seed, name = "seed" }, "text-field");
             _seedField.AddToClassList("seed-field");
             _decksField = toolbar.Add(new TextField("Archidekt decks (optional)")
             {
                 name = "decks",
+                value = string.Join(" ", _loadedDecks.Keys),
                 tooltip = "Up to one link or ID per player, separated by spaces. Everyone else gets a mock deck."
             }, "text-field");
             _newGameButton = toolbar.Add(new Button(NewGame) { text = "New Game", name = "new-game" }, "primary-button");

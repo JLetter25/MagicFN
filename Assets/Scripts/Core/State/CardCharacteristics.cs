@@ -22,8 +22,10 @@ namespace Commander.Core.State
             TypeLine = typeLine;
             OracleText = oracleText;
             // "Token" is written there as well, but it is not a type.
-            _types = typeLine.Split(new[] { ' ', '—' }, StringSplitOptions.RemoveEmptyEntries).Where(t => t != "Token").ToArray();
+            _types = typeLine.Replace(Subtypes.TimeLord, "").Split(new[] { ' ', '—' }, StringSplitOptions.RemoveEmptyEntries).Where(t => t != "Token")
+                .Concat(typeLine.Contains(Subtypes.TimeLord) ? new[] { Subtypes.TimeLord } : Array.Empty<string>()).ToArray();
             Behavior = behavior;
+            IsEveryCreatureType = HasKeyword(Keyword.Changeling);
             Colors = colors.Count > 0 ? colors.Select(c => (ManaType)"WUBRG".IndexOf(c, StringComparison.Ordinal)).ToArray()
                 : ManaCost == null || behavior.Keywords.Contains("Devoid") ? Array.Empty<ManaType>() : ManaCost.Colors.ToArray();
 
@@ -32,6 +34,24 @@ namespace Commander.Core.State
             HasVariableToughness = toughness != null && !int.TryParse(toughness, out _);
             Loyalty = ParseNumber(loyalty);
             Defense = ParseNumber(defense);
+        }
+
+        /// <summary>A copy of another face with exceptions.</summary>
+        private CardCharacteristics(CardCharacteristics original, CopyChanges changes)
+        {
+            Name = original.Name;
+            ManaCost = original.ManaCost;
+            OracleText = original.OracleText;
+            Colors = original.Colors;
+            Power = original.Power;
+            Toughness = original.Toughness;
+            Loyalty = original.Loyalty;
+            Defense = original.Defense;
+            HasVariableToughness = original.HasVariableToughness;
+            _types = original._types.Where(t => !changes.IsNotLegendary || t != "Legendary").Union(changes.AddTypes).ToArray();
+            TypeLine = WriteTypeLine(_types);
+            Behavior = original.Behavior.With(changes.Abilities);
+            IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
         public string Name { get; }
@@ -58,6 +78,9 @@ namespace Commander.Core.State
         public IReadOnlyList<ManaOption> ManaOptions => Behavior.ManaOptions;
         public IReadOnlyList<string> Types => _types;
 
+        /// <summary>For changeling. <see cref="Types"/> only has the printed ones.</summary>
+        public bool IsEveryCreatureType { get; }
+
         public bool IsLand => HasType("Land");
         public bool IsCreature => HasType("Creature");
         public bool IsPlaneswalker => HasType("Planeswalker");
@@ -67,7 +90,7 @@ namespace Commander.Core.State
         internal static bool IsPermanentType(string typeLine) => !typeLine.Contains("Instant") && !typeLine.Contains("Sorcery");
 
         /// <summary>Checks supertypes, card types and subtypes alike.</summary>
-        public bool HasType(string type) => _types.Contains(type);
+        public bool HasType(string type) => _types.Contains(type) || (IsEveryCreatureType && Subtypes.IsCreatureType(type));
 
         /// <summary>
         /// True when the card itself has the ability. Cards that merely mention or grant it do not count,
@@ -106,6 +129,21 @@ namespace Commander.Core.State
                 face.Power, face.Toughness, face.Loyalty, face.Defense, CardRegistry.GetBehavior(card, faceIndex));
         }
 
-        private static int ParseNumber(string text) => int.TryParse(text, out var number) ? number : 0;
+        /// <param name="changes">Null for no changes.</param>
+        internal CardCharacteristics With(CopyChanges changes) => changes == null ? this : new CardCharacteristics(this, changes);
+
+        private static readonly string[] SuperAndCardTypes =
+        {
+            "Basic", "Legendary", "Snow", "World", "Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery", "Tribal"
+        };
+
+        private static string WriteTypeLine(IReadOnlyCollection<string> types)
+        {
+            var subtypes = types.Except(SuperAndCardTypes).ToList();
+            return string.Join(" ", SuperAndCardTypes.Where(types.Contains)) + (subtypes.Count == 0 ? "" : " — " + string.Join(" ", subtypes));
+        }
+
+        /// <summary>A star counts as zero, so "1+*" is 1.</summary>
+        private static int ParseNumber(string text) => int.TryParse(text?.Replace("+*", ""), out var number) ? number : 0;
     }
 }

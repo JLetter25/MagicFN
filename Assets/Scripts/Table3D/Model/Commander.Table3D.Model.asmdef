@@ -1,0 +1,16 @@
+{
+    "name": "Commander.Table3D.Model",
+    "rootNamespace": "Commander.Table3D",
+    "references": [
+        "Commander.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

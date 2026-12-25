@@ -1,0 +1,19 @@
+{
+    "name": "Commander.Table3D",
+    "rootNamespace": "Commander.Table3D",
+    "references": [
+        "Commander.Core",
+        "Commander.Services",
+        "Commander.Client",
+        "Commander.Table3D.Model"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -10,37 +10,63 @@ namespace Commander.Core.State
     /// <summary>What mana is about to be spent on. Exactly one of the two is set.</summary>
     public sealed class ManaPurpose
     {
-        private ManaPurpose(CardCharacteristics spell, CardInstance abilitySource)
+        private readonly CardInstance _spellCard;
+
+        private ManaPurpose(CardCharacteristics spell, CardInstance spellCard, CardInstance abilitySource)
         {
             Spell = spell;
+            _spellCard = spellCard;
             AbilitySource = abilitySource;
         }
 
         public CardCharacteristics Spell { get; }
         public CardInstance AbilitySource { get; }
 
-        public static ManaPurpose Cast(CardCharacteristics spell) => new ManaPurpose(spell, null);
-        public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, source);
+        /// <param name="spell">The face that is cast.</param>
+        /// <param name="card">The card, if that face is the one that is up. Effects may have changed its types.</param>
+        public static ManaPurpose Cast(CardCharacteristics spell, CardInstance card = null) => new ManaPurpose(spell, card, null);
+        public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, null, source);
+
+        internal bool IsSpellOf(string type) => Spell != null && type != null && (_spellCard?.Effective.HasType(type) ?? Spell.HasType(type));
+        internal bool IsAbilityOf(string type) => AbilitySource != null && type != null && AbilitySource.Effective.HasType(type);
     }
 
     /// <summary>A limit on what mana may pay for, as in "Spend this mana only to cast creature spells."</summary>
     public sealed class ManaRestriction
     {
-        private readonly Func<ManaPurpose, bool> _allows;
+        /// <summary>How <see cref="Text"/> refers to a type that is only known once the source has entered.</summary>
+        internal const string ChosenType = "the chosen type";
 
-        public ManaRestriction(string text, Func<ManaPurpose, bool> allows)
+        private readonly Func<ManaPurpose, string, bool> _allows;
+        private readonly string _chosenType;
+
+        public ManaRestriction(string text, Func<ManaPurpose, bool> allows) : this(text, (purpose, _) => allows(purpose)) { }
+
+        /// <param name="text">What players read.</param>
+        /// <param name="allows">Gets the purpose and the creature type that was chosen for the source of the mana.</param>
+        internal ManaRestriction(string text, Func<ManaPurpose, string, bool> allows, string chosenType = null)
         {
             Text = text;
             _allows = allows;
+            _chosenType = chosenType;
         }
 
         public string Text { get; }
 
+        /// <summary>For "and that spell can't be countered".</summary>
+        public bool MakesUncounterable { get; internal set; }
+
+        /// <summary>The restriction for mana from one permanent, whose chosen type no longer changes.</summary>
+        internal ManaRestriction For(CardInstance source) => source.ChosenType == null || !Text.Contains(ChosenType) ? this
+            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable };
+
         /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
-        public bool Allows(ManaPurpose purpose) => purpose != null && _allows(purpose);
+        public bool Allows(ManaPurpose purpose) => purpose != null && _allows(purpose, _chosenType);
+
+        internal bool Allows(ManaPurpose purpose, string chosenType) => _allows(purpose, chosenType);
 
         public static ManaRestriction ToCast(string type) =>
-            new ManaRestriction($"only to cast {type.ToLowerInvariant()} spells", p => p.Spell != null && p.Spell.HasType(type));
+            new ManaRestriction($"only to cast {type.ToLowerInvariant()} spells", p => p.IsSpellOf(type));
     }
 
     /// <summary>One unit of mana together with what the rules still need to know about where it came from.</summary>
@@ -125,6 +151,9 @@ namespace Commander.Core.State
         public string Text { get; }
         public int Generic { get; private set; }
 
+        /// <summary>Everything but the generic part and {X}. Those with the fewest ways to pay come first.</summary>
+        internal IReadOnlyList<Symbol> Symbols => _symbols;
+
         /// <summary>How many {X} symbols the cost has.</summary>
         public int XCount { get; private set; }
         public int PhyrexianCount => _symbols.Count(s => s.IsPhyrexian);
@@ -146,13 +175,19 @@ namespace Commander.Core.State
         /// Takes a reduction off this cost. Colored mana that the cost does not contain reduces the generic part
         /// instead, and nothing goes below zero.
         /// </summary>
-        public ManaCost Minus(ManaCost reduction)
+        /// <param name="reduction">What to take off.</param>
+        /// <param name="onlyColored">
+        /// For "This effect reduces only the amount of colored mana you pay." Hybrid symbols count as either color.
+        /// </param>
+        public ManaCost Minus(ManaCost reduction, bool onlyColored = false)
         {
             var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
             var generic = Generic - reduction.Generic;
-            foreach (var symbol in reduction._symbols.Select(s => s.Types[0].ToString()))
+            var unused = reduction._symbols.Select(s => s.Types[0].ToString()).Where(s => !symbols.Remove(s)).ToList();
+            foreach (var symbol in unused)
             {
-                if (!symbols.Remove(symbol)) generic--;
+                if (!onlyColored) generic--;
+                else symbols.Remove(symbols.Find(s => s.Split('/').Contains(symbol)));
             }
             return new ManaCost((generic > 0 || symbols.Count == 0 ? "{" + Math.Max(0, generic) + "}" : "") +
                                 string.Concat(symbols.Select(s => "{" + s + "}")));
@@ -187,7 +222,7 @@ namespace Commander.Core.State
             var symbol = _symbols[index];
             foreach (var pile in piles)
             {
-                if (pile.Count == 0 || !(symbol.IsSnow ? pile.Unit.IsSnow : symbol.Types.Contains(pile.Unit.Type))) continue;
+                if (pile.Count == 0 || !symbol.Accepts(pile.Unit)) continue;
                 pile.Count--;
                 payment.Add(pile.Unit);
                 if (Pay(index + 1, piles, generic, lifeLeft, payment)) return true;
@@ -250,13 +285,15 @@ namespace Commander.Core.State
 
         public override string ToString() => Text;
 
-        private sealed class Symbol
+        internal sealed class Symbol
         {
             public readonly List<ManaType> Types = new List<ManaType>();
             /// <summary>For symbols such as {2/W}: how much generic mana pays for it instead.</summary>
             public int GenericAlternative;
             public bool IsPhyrexian;
             public bool IsSnow;
+
+            public bool Accepts(ManaUnit unit) => IsSnow ? unit.IsSnow : Types.Contains(unit.Type);
         }
 
         /// <summary>Interchangeable units of mana, so that the search does not try each one separately.</summary>

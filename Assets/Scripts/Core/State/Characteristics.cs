@@ -27,11 +27,15 @@ namespace Commander.Core.State
             _activated = new List<ActivatedAbility>(printed.Behavior.Activated);
             _statics = new List<StaticAbility>(printed.Behavior.Statics);
             _manaOptions = new List<ManaOption>(printed.Behavior.ManaOptions);
+            IsEveryCreatureType = printed.IsEveryCreatureType;
             Power = printed.Power;
             Toughness = printed.Toughness;
         }
 
         public IReadOnlyCollection<string> Types => _types;
+
+        /// <summary>For changeling and "is every creature type". <see cref="Types"/> does not list them.</summary>
+        public bool IsEveryCreatureType { get; private set; }
         public IReadOnlyCollection<ManaType> Colors => _colors;
         public IReadOnlyList<string> Keywords => _keywords;
         public IReadOnlyList<TriggeredAbility> Triggers => _triggers;
@@ -46,11 +50,25 @@ namespace Commander.Core.State
         internal bool HasLostAbilities { get; private set; }
 
         /// <summary>Checks supertypes, card types and subtypes alike.</summary>
-        public bool HasType(string type) => _types.Contains(type);
+        public bool HasType(string type) => _types.Contains(type) || (IsEveryCreatureType && Subtypes.IsCreatureType(type));
         public bool IsPermanent => !HasType("Instant") && !HasType("Sorcery");
         public bool HasKeyword(string keyword) => _keywords.Any(k => Keyword.Is(k, keyword));
 
-        internal void AddTypes(IEnumerable<string> types) => _types.UnionWith(types);
+        /// <param name="change">What to do.</param>
+        /// <param name="chosenType">The creature type that was chosen for the source of the change, if any.</param>
+        internal void ChangeTypes(Modification change, string chosenType)
+        {
+            // Without a choice, "are the chosen type" has nothing to put in the place of the types it would take away.
+            if (change.AddsChosenType && chosenType == null) return;
+            if (change.RemovesCreatureTypes)
+            {
+                _types.RemoveWhere(Subtypes.IsCreatureType);
+                IsEveryCreatureType = false;
+            }
+            _types.UnionWith(change.AddTypes);
+            if (change.AddsChosenType) _types.Add(chosenType);
+            IsEveryCreatureType |= change.MakesEveryCreatureType;
+        }
 
         internal void SetColors(IEnumerable<ManaType> colors)
         {

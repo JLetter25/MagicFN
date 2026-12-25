@@ -16,6 +16,15 @@ namespace Commander.Core.State
 
         /// <summary>For Sagas.</summary>
         public const string Lore = "lore";
+
+        /// <summary>Stays tapped: one of these is removed instead of untapping the permanent.</summary>
+        public const string Stun = "stun";
+
+        /// <summary>One of these is removed instead of damage, or instead of being destroyed by an effect.</summary>
+        public const string Shield = "shield";
+
+        /// <summary>The permanent is exiled instead of being put into a graveyard.</summary>
+        public const string Finality = "finality";
     }
 
     /// <summary>One physical card or token in a game. Two copies of the same card are two instances.</summary>
@@ -28,6 +37,7 @@ namespace Commander.Core.State
     {
         private readonly GameState _state;
         private readonly Dictionary<string, int> _counters = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> _keywordCounterTimestamps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<object> _usedThisTurn = new HashSet<object>();
         private Characteristics _effective;
@@ -37,6 +47,8 @@ namespace Commander.Core.State
         private bool _isTapped;
         private int _currentFaceIndex;
         private int? _attachedToId;
+        private CardCharacteristics _copiedFace;
+        private string _chosenType;
 
         internal CardInstance(GameState state, int instanceId, CardDefinition definition, int ownerId, bool isCommander, bool isToken)
         {
@@ -63,6 +75,9 @@ namespace Commander.Core.State
 
         /// <summary>For Auras and Equipment: the permanent it is attached to.</summary>
         public int? AttachedToId { get => _attachedToId; internal set => Change(ref _attachedToId, value); }
+
+        /// <summary>The creature type that was chosen as it entered, or null.</summary>
+        public string ChosenType { get => _chosenType; internal set => Change(ref _chosenType, value); }
 
         public int ZoneChangeCount { get; internal set; }
 
@@ -100,10 +115,25 @@ namespace Commander.Core.State
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
+
+        /// <summary>What it looked like when it last left the battlefield, or null.</summary>
+        internal Effects.CardSnapshot LastKnown { get; set; }
         internal IReadOnlyCollection<string> GrantedKeywords => _grantedKeywords;
 
-        /// <summary>The printed characteristics of the face that is currently up.</summary>
-        public CardCharacteristics Face => GetFace(CurrentFaceIndex);
+        /// <summary>Counters such as a flying counter, and when the last one of each kind was put on.</summary>
+        internal IReadOnlyDictionary<string, int> KeywordCounterTimestamps => _keywordCounterTimestamps;
+
+        /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
+        internal bool IsExiledFromStack { get; set; }
+
+        /// <summary>What it is a copy of, with any exceptions already applied. Null for a card that is only itself.</summary>
+        internal CardCharacteristics CopiedFace { get => _copiedFace; set => Change(ref _copiedFace, value); }
+
+        /// <summary>
+        /// The characteristics of the face that is currently up before any other effects apply: the printed ones,
+        /// or those of what it copies.
+        /// </summary>
+        public CardCharacteristics Face => CopiedFace ?? GetFace(CurrentFaceIndex);
 
         /// <summary>What the card looks like now, with all effects applied.</summary>
         public Characteristics Effective
@@ -134,6 +164,7 @@ namespace Commander.Core.State
         {
             get
             {
+                if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
                 if (Definition.Layout == "split" && Zone != ZoneType.Stack) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
                 var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
@@ -166,6 +197,10 @@ namespace Commander.Core.State
             }
         }
 
+        /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
+        internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard));
+
+        /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
         public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
 
         public int GetCounters(string type) => _counters.TryGetValue(type, out var count) ? count : 0;
@@ -195,6 +230,8 @@ namespace Commander.Core.State
             var count = GetCounters(type) + amount;
             if (count > 0) _counters[type] = count;
             else _counters.Remove(type);
+            if (count > 0 && amount > 0 && Keyword.Simple.Any(k => Keyword.Is(k, type))) _keywordCounterTimestamps[type] = _state.NextId++;
+            else if (count <= 0) _keywordCounterTimestamps.Remove(type);
             _state.Touch();
         }
 
@@ -225,7 +262,11 @@ namespace Commander.Core.State
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
             CastingOption = null;
+            IsExiledFromStack = false;
+            CopiedFace = null;
+            ChosenType = null;
             _counters.Clear();
+            _keywordCounterTimestamps.Clear();
             _grantedKeywords.Clear();
             _usedThisTurn.Clear();
             _state.Touch();

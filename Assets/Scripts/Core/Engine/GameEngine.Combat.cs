@@ -56,6 +56,19 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>
+        /// What stops being a creature stops fighting, and what stops being a planeswalker or battle is not attacked any
+        /// more. This is no state-based action, but permanents only change while something resolves or a step ends.
+        /// </summary>
+        private void RemoveNoncreaturesFromCombat()
+        {
+            if (State.Combat == null) return;
+            var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds)).Where(id => !State.GetCard(id).IsCreature);
+            var attacked = State.Combat.Attackers.Where(a => !a.HasLostTarget && a.Target.CardId != null).Select(a => a.Target.CardId.Value)
+                .Where(id => !State.GetCard(id).IsPlaneswalker && !State.GetCard(id).IsBattle);
+            foreach (var id in fighters.Concat(attacked).Distinct().ToList()) State.Combat.Remove(id);
+        }
+
         /// <summary>The first strike step is left out when it would make no difference.</summary>
         private bool NeedsFirstStrikeStep() =>
             State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds)).Select(State.GetCard).Any(HasFirstStrike);
@@ -102,7 +115,7 @@ namespace Commander.Core.Engine
                         var parts = attack.Assignment ?? LegalActionGenerator.GetDefaultAssignment(State, attack);
                         hits.AddRange(parts.Select(p => (attacker, p.Target, p.Amount)));
                     }
-                    else if (ActionRules.GetDefendingPlayer(State, attack.Target) != null)
+                    else if (ActionRules.CanDamageTarget(State, attack))
                     {
                         // Otherwise the attacked permanent or player is gone by now.
                         hits.Add((attacker, attack.Target, attacker.Power));
@@ -117,7 +130,7 @@ namespace Commander.Core.Engine
                 var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds));
                 State.Combat.FirstStrikers.UnionWith(fighters.Where(id => HasFirstStrike(State.GetCard(id))));
             }
-            foreach (var hit in hits) DealDamage(hit.Source, hit.Target, hit.Amount, isCombatDamage: true);
+            DealDamageTogether(hits, isCombatDamage: true);
         }
     }
 }

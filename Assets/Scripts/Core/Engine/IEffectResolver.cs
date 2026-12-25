@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -33,6 +34,9 @@ namespace Commander.Core.Engine
         GameState State { get; }
 
         void DealDamage(int sourceCardId, GameTarget target, int amount);
+
+        /// <summary>Deals this much to each of them at the same time.</summary>
+        void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
         void ChangeLife(int playerId, int change);
         void DrawCards(int playerId, int count);
         void Discard(int playerId, IReadOnlyList<int> cardIds);
@@ -40,6 +44,7 @@ namespace Commander.Core.Engine
 
         /// <summary>A negative amount removes counters.</summary>
         void AddCounters(int cardId, string counterType, int amount);
+        void AddPoison(int playerId, int amount);
 
         /// <summary>
         /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is
@@ -53,11 +58,29 @@ namespace Commander.Core.Engine
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
 
+        /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
+        IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
+
         void Destroy(IReadOnlyList<int> cardIds);
         void Sacrifice(IReadOnlyList<int> cardIds);
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
+
+        /// <summary>Creates tokens that are copies of a permanent. They enter together, but may have to ask something.</summary>
+        /// <param name="playerId">Who gets them.</param>
+        /// <param name="original">What to copy.</param>
+        /// <param name="count">How many.</param>
+        /// <param name="isTapped">Whether they enter tapped.</param>
+        /// <param name="changes">What is different about the copies, or null.</param>
+        /// <param name="created">Gets the new tokens.</param>
+        IEnumerable<ChoiceRequest> CreateTokenCopies(int playerId, CardSnapshot original, int count, bool isTapped, CopyChanges changes, List<int> created);
+
+        /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
+        void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves);
+
+        /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
+        void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
         void SetTapped(int cardId, bool isTapped);
         void Attach(int cardId, int toCardId);
         void AddContinuousEffect(ContinuousEffect effect);

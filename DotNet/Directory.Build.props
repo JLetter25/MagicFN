@@ -1,0 +1,11 @@
+<Project>
+  <!-- Builds the engine-free scripts without Unity. Unity itself ignores this folder and uses the .asmdef files. -->
+  <PropertyGroup>
+    <ScriptsPath>$(MSBuildThisFileDirectory)../Assets/Scripts/</ScriptsPath>
+    <!-- The same language version as Unity, so that newer syntax fails here too. -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+</Project>

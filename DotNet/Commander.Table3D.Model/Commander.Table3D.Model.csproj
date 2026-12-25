@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ScriptsPath)Table3D/Model/**/*.cs" />
+    <ProjectReference Include="../Commander.Core/Commander.Core.csproj" />
+  </ItemGroup>
+</Project>

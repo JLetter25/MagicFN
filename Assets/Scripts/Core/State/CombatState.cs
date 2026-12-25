@@ -59,6 +59,12 @@ namespace Commander.Core.State
         /// <summary>The attacked player, the controller of the attacked planeswalker, or the protector of the attacked battle.</summary>
         public int DefendingPlayerId { get; }
 
+        /// <summary>
+        /// True once the attacked planeswalker or battle has left the battlefield, changed controllers or stopped being
+        /// one. The attacker goes on attacking, but it does not deal damage to anything any more, even if the card comes back.
+        /// </summary>
+        public bool HasLostTarget { get; internal set; }
+
         /// <summary>Stays true when all blockers leave combat, because the attacker remains blocked.</summary>
         public bool IsBlocked { get; private set; }
         public IReadOnlyList<int> BlockerIds => _blockerIds;
@@ -94,8 +100,10 @@ namespace Commander.Core.State
         /// <summary>Creatures that had first strike or double strike when the first damage step began.</summary>
         internal HashSet<int> FirstStrikers { get; } = new HashSet<int>();
 
+        /// <summary>Takes a permanent out of combat, whether it attacks, blocks or is attacked.</summary>
         internal void Remove(int cardId)
         {
+            foreach (var attacker in _attackers.Where(a => a.Target.CardId == cardId)) attacker.HasLostTarget = true;
             _attackers.RemoveAll(a => a.CardId == cardId);
             foreach (var attacker in _attackers) attacker.RemoveBlocker(cardId);
         }

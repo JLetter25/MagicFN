@@ -675,6 +675,50 @@ namespace Commander.Tests
             Assert.That((1 - camera.Z) * camera.Zoom, Is.EqualTo(1).Within(0.001f));
         }
 
+        [Test]
+        public void NoCreatureLiesUnderWhatIsAboutToHappen([Range(2, 4)] int players, [Values(1, 8, 25)] int creatures)
+        {
+            var test = new TestGame(players);
+            test.Main(0);
+            for (var i = 0; i < creatures; i++) test.Put(0, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1, 1));
+            var free = new TableLayout(new TableView(test.State, TableGame.You), 16);
+            var giant = test.Put(0, MockDecks.Creature("Giant", "{4}", "Giant", 5, 5), ZoneType.Hand);
+            test.GiveMana(0, "CCCC");
+            Assert.That(test.Engine.SubmitAction(new CastSpell(TableGame.You, giant.InstanceId)).Error, Is.Null);
+
+            var view = new TableView(test.State, TableGame.You);
+            var layout = new TableLayout(view, 16);
+            var spell = layout.Cards.Single(c => view.Stack.Contains(c.Card));
+            Assert.That(spell.X - spell.Width / 2, Is.GreaterThanOrEqualTo(layout.CalloutRight));
+            var row = layout.Cards.Where(c => c.Card.SeatId == 0 && c.Card.Zone == ZoneType.Battlefield).ToList();
+            Assert.That(row, Has.Count.EqualTo(creatures));
+            Assert.That(row.Max(c => c.X + c.Width / 2), Is.LessThan(layout.CalloutLeft + 0.001f));
+            Assert.That(free.Cards.Where(c => c.Card.Zone == ZoneType.Battlefield).Min(c => c.Scale), Is.GreaterThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void FifteenCreaturesOfEveryOpponentCanBeReadInFull([Range(2, 4)] int players)
+        {
+            var test = new TestGame(players);
+            for (var player = 1; player < players; player++)
+            {
+                for (var i = 0; i < 15; i++) test.Put(player, MockDecks.Creature("Creature " + i, "{G}", "Bear", 1, 1));
+            }
+            var layout = new TableLayout(new TableView(test.State, TableGame.You), 17.5f);
+            foreach (var card in layout.Cards.Where(c => c.Card.SeatId > 0 && c.Card.Zone == ZoneType.Battlefield)) Assert.That(card.VisibleWidth, Is.EqualTo(card.Width).Within(0.01f));
+            CheckRows(layout);
+        }
+
+        [Test]
+        public void CommanderDamageIsNamedFirstAndShort()
+        {
+            var test = CreateMain();
+            var commander = test.Put(0, MockDecks.Creature("Krenko, Mob Boss", "{4}", "Goblin", 5, 5), isCommander: true);
+            test.Attack((commander, GameTarget.Player(1)));
+            test.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That(new TableView(test.State, TableGame.You).Seats[1].Details, Does.Match(@"^Hand \d+, Library \d+, 5 damage from Krenko(,|$)"));
+        }
+
         /// <summary>Plays whole games through the table, as an impatient person without a plan would.</summary>
         [Test]
         public void AWholeGameCanBePlayedAtTheTable([Range(2, 4)] int players)
@@ -751,8 +795,13 @@ namespace Commander.Tests
         private static void CheckRows(TableLayout layout)
         {
             // Rows must not cover each other. The depth of a tapped card is smaller, so this looks at the untapped size.
-            var rows = layout.Cards.GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
-            for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));
+            // Opponents are next to each other, so their rows are not compared.
+            foreach (var other in layout.Seats.Where(s => s.PlayerId != TableGame.You))
+            {
+                var rows = layout.Cards.Where(c => c.Card.SeatId == TableGame.You || c.Card.SeatId == other.PlayerId || c.Card.Zone == ZoneType.Stack)
+                    .GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
+                for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));
+            }
         }
     }
 }

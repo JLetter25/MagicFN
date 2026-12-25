@@ -168,7 +168,7 @@ namespace Commander.Table3D
         {
             for (var i = 0; i < _layout.Seats.Count; i++)
             {
-                if (_layout.Seats[i].PlayerId == playerId) return GetBounds(_layout.Seats[i], isLarge: i == 0);
+                if (_layout.Seats[i].PlayerId == playerId) return GetBounds(_layout.Seats[i]);
             }
             return null;
         }

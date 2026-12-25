@@ -132,7 +132,11 @@ namespace Commander.Table3D
                 case TableEventKind.Attack: return $"{Who(one.PlayerId, "attack")} {aim} with {names}";
                 case TableEventKind.Block: return $"{names} {(group.Count == 1 ? "blocks" : "block")} {aim}";
                 // Wounds of creatures matter only when they die.
-                case TableEventKind.Damage: return !IsWorthTelling(one) ? null : $"{names} {(group.Select(e => IdOf(e.Card)).Distinct().Count() == 1 ? "deals" : "deal")} {total} damage to {aim}";
+                case TableEventKind.Damage: 
+                    if (!IsWorthTelling(one)) return null;
+                    // A creature with double strike does it twice.
+                    var sources = group.GroupBy(e => IdOf(e.Card)).Select(g => g.First().Card?.Name).ToList();
+                    return $"{Join(sources)} {(sources.Count == 1 ? "deals" : "deal")} {total} damage to {aim}";
                 case TableEventKind.LifeChanged: return one.IsRoutine ? null : $"{Who(one.PlayerId, total > 0 ? "gain" : "lose")} {Math.Abs(total)} life";
                 case TableEventKind.PlayerOut: 
                     // "Bot 1 has no life left", but "You have no life left".

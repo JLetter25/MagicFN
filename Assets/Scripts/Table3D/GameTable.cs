@@ -78,7 +78,8 @@ namespace Commander.Table3D
             _art = new CardArt(_services.Scryfall);
             LoadSettings();
             LoadOnline();
-            BuildInterface(GetComponent<UIDocument>().OpenScreen(StyleSheetResource));
+            ApplyScale();
+            BuildInterface(GetComponent<UIDocument>().OpenScreen(StyleSheetResource, _panelSettings));
             OpenMenu();
         }
 
@@ -103,8 +104,14 @@ namespace Commander.Table3D
             _playMat = null;
         }
 
+        private void OnDestroy()
+        {
+            if (_panelSettings != null) Destroy(_panelSettings);
+        }
+
         private void Update()
         {
+            ApplyScale();
             ToggleSettingsWithEscape();
             var seconds = Mathf.Min(Time.deltaTime, LongestFrame);
             TickOnline(Mathf.Min(Time.unscaledDeltaTime, LongestOnlineFrame));
@@ -203,6 +210,11 @@ namespace Commander.Table3D
                 _selected = null;
                 SetStatus(reason);
                 Refresh();
+                return;
+            }
+            if (actions.Count == 0 && _game.GetQuestion() != null && card.Zone == ZoneType.Battlefield)
+            {
+                SetStatus($"{card.Name} is not one of the answers. Click a glowing card, or a button.");
                 return;
             }
             _selected = card.IsFaceUp ? card : null;

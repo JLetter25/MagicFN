@@ -3,11 +3,11 @@ using UnityEngine.UIElements;
 
 namespace Commander.Client
 {
-    /// <summary>What the test screens share for building their interface in code.</summary>
+    /// <summary>What the screens share for building their interface in code.</summary>
     internal static class VisualElementExtensions
     {
         private const string PanelSettingsResource = "CommanderPanelSettings";
-        private const string SharedStyleSheetResource = "TestScreen";
+        private const string SharedStyleSheetResource = "Look";
 
         /// <summary>Empties the document's screen and gives it the shared look plus the given style sheet.</summary>
         public static VisualElement OpenScreen(this UIDocument document, string styleSheetResource)

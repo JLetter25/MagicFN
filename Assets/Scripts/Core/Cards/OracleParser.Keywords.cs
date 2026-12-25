@@ -211,7 +211,7 @@ namespace Commander.Core.Cards
         });
 
         private void AddTrigger(string text, TriggerCondition when, Effect effect, Condition condition = null) =>
-            _behavior.Triggers.Add(new TriggeredAbility(text, when, new Mode(text, effect)) { Condition = condition });
+            _behavior.Triggers.Add(new TriggeredAbility(text, when, new Mode(text, effect)) { Condition = condition, IsForLater = effect is SetUpTrigger });
 
         private void AddFromGraveyard(string text, Cost cost, Effect effect) =>
             _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode(text, effect)) { Zone = ZoneType.Graveyard, IsSorcerySpeed = true });

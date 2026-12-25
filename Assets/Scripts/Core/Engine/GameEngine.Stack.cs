@@ -148,10 +148,10 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> PutTriggerOnStack(PlayerState player)
         {
             var own = State.PendingTriggers.Where(t => t.IsBeingPutOnStack && t.ControllerId == player.PlayerId).ToList();
-            var trigger = own[0];
+            var trigger = own.FirstOrDefault(t => t.Ability.IsForLater) ?? own[0];
             // The order of several copies of the same ability makes no difference.
             var different = own.GroupBy(t => (t.Ability, t.Source.Name)).Select(g => g.First()).ToList();
-            if (different.Count > 1)
+            if (different.Count > 1 && !trigger.Ability.IsForLater)
             {
                 var ask = new ChoiceRequest(ChoiceType.TriggerOrder, player.PlayerId,
                     $"{own.Count} of your abilities triggered. Which one goes on the stack next? The last one resolves first.",

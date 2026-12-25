@@ -20,6 +20,16 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **702 more cards work fully,** because the game understands more kinds of sentences and mechanics, not because each was added
+  by itself. Of the 10,500 most played cards 7,319 are Full now (6,617 before), and of the first 3,500 it is 2,966 (2,839 before).
+- **New mechanics:** Rooms, preparation cards, day and night, Mounts and saddle, monstrosity, exploit, devour, ravenous, madness,
+  dredge, multikicker, squad, replicate, casualty, entwine, demonstrate, emerge, disturb, aftermath, mayhem, harmonize, sunburst,
+  read ahead, bargain, sneak, radiation, Curses, flipping coins and rolling dice.
+- Costs that depend on the target, on the mana spent or on exiled cards work, and so do exchanges of control and cards that
+  you may play from another player's library. The words on these cards are explained when you point at them.
+- Prossh makes Kobolds for all the mana spent on it, and cards that ask what happens "if you don't" take the right card.
+- Guests of an online game need this version too, because they are shown more than before.
+
 - **Abilities that need something special were tried too.** More than 200 abilities of the 3,500 most played cards that no test
   game had set off before were played and compared with their text, and many of the rarest now have tests of their own. An
   Equipment that turns into a land (Dowsing Dagger) comes off, and creatures cast for their warp, dash or blitz cost no longer

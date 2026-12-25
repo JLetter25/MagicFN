@@ -145,6 +145,7 @@ cards that need something of their own.
 | Monarch, city's blessing, energy, experience, the Ring, speed | Done. The table lists them in the player's details, without a place of their own. |
 | Suspend, foretell, plot, miracle, impending, ninjutsu, encore, gift, spree, tiered, escalate | Done. Gift only on instants and sorceries. |
 | Station, explore, divided damage, Roles, reconfigure, earthbend, airbend, firebending | Done |
+| Rooms, preparation cards, day and night, Mounts, monstrosity, madness, dredge, multikicker, squad, casualty, emerge, Curses, coins, dice, radiation | Done, in `MechanicFamilyTests` |
 | Choosing a color as a card enters | Done. Choosing a card name is missing. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -153,14 +154,15 @@ cards that need something of their own.
 
 | Most played Commander cards | Full in 0.3.0 | Full now | Partial | Unimplemented |
 | --- | --- | --- | --- | --- |
-| First 1,050 | 984 | 1,016 | 24 | 10 |
-| First 2,000 | 1,678 | 1,849 | 111 | 40 |
-| First 3,500 | 2,531 | 2,839 | 476 | 185 |
-| First 10,500 | not measured | 6,617 | 2,583 | 1,300 |
+| First 1,050 | 984 | 1,024 | 18 | 8 |
+| First 2,000 | 1,678 | 1,873 | 94 | 33 |
+| First 3,500 | 2,531 | 2,966 | 383 | 151 |
+| First 10,500 | not measured | 7,319 | 2,125 | 1,056 |
 
-The new Full cards were also played in random games. They found one error, which is fixed, but not every card was cast. What is
-left are mostly cards with a wording of their own. The mechanics that would still help several cards are manifest, morph,
-dredge, multikicker, and choosing a card name as a card enters.
+What each of the last 574 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+in random games. That found five errors, which are fixed. "Full" alone only means that the text was understood, so do this for new
+cards. What is left are mostly cards with a wording of their own. The mechanics that would still help several cards are morph,
+disguise, manifest, bestow, mutate, dungeons and the initiative, voting, and choosing a card name as a card enters.
 
 ### How the card table (PR 3) fits step 4
 
@@ -226,7 +228,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of more than 550 cards, which all have to stay Full. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 1,190 cards and `RealTwoFacedCards.cs` that of 62 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

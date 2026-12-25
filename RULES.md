@@ -24,6 +24,9 @@ Everything here is about the official rules, which every game has unless the pla
 
 These situations can come up with cards that count as Full, and the engine then does not do exactly what the rules say:
 
+- Dredge replaces normal draws, but not a draw that is part of an effect written for one single card.
+- Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
+- Creatures and artifacts tapped for waterbending can also pay the generic mana in the cost of the spell itself.
 - **Order of replacement effects** (616.1): the affected player is not asked. The engine adds before it multiplies, which
   is almost always the better order.
 - **The legend rule** (704.5j) is asked after all other state-based actions of the same check, not together with them.
@@ -65,7 +68,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 114 | Emblems | Tested | `RealEffectTests.AnEmblemKeepsWorking` |
 | 115 | Targets | Tested | `TriggerTests.OnlyWhatTheTextAllowsCanBeTargeted`, `RulesSpellTests.TwoTargetsHaveToBeDifferent` |
 | 115.7 | Changing targets | Tested | `SpellCopyTests.DeflectingSwatChangesTheTarget`, `RealEffectTests.SpellskiteTakesTheSpell` |
-| 116 | Special actions | Partly: playing a land, suspending, foretelling and plotting work. Turning cards face up does not exist | `RulesSpellTests.PlayingALandDoesNotUseTheStack` |
+| 116 | Special actions | Partly: playing a land, suspending, foretelling, plotting and unlocking the door of a Room work. Turning cards face up does not exist | `RulesSpellTests.PlayingALandDoesNotUseTheStack`, `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked` |
 | 117 | Priority | Tested | `TurnAndPriorityTests.PriorityGoesAroundFromTheActivePlayerAndThenTheStepEnds`, `TurnAndPriorityTests.ActingMeansThatEveryoneHasToPassAgain`, `TurnAndPriorityTests.OnlyTheHolderOfPriorityCanAct`, `RulesSpellTests.TheActivePlayerGetsPriorityAfterEachResolution` |
 | 118 | Costs | Tested | `RulesSpellTests.CostsArePaidBeforeAnyoneCanRespond`, `RulesInteractionTests.OnePermanentCannotPayTwoCosts`, `CostTests.ReductionsOnlyLowerTheGenericPart` |
 | 119.4 | Paying life | Tested | `RulesSpellTests.LifeCanBePaidDownToZeroAndThenYouLose`, `RulesSpellTests.YouCannotPayMoreLifeThanYouHave` |
@@ -78,7 +81,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1c | Shield counters | Tested | `RulesInteractionTests.AShieldCounterStopsOneDestruction`, `RulesInteractionTests.OneShieldCounterStopsAllDamageDealtAtTheSameTime`, `RulesInteractionTests.AShieldCounterDoesNotSaveFromZeroToughnessOrASacrifice` |
 | 122.1d | Stun counters | Tested | `RulesInteractionTests.AStunCounterIsRemovedInsteadOfUntapping`, `RulesInteractionTests.AStunCounterStaysOnAnUntappedPermanent` |
 | 122.1h | Finality counters | Tested | `RulesInteractionTests.ACreatureWithAFinalityCounterIsExiledAndDoesNotDie` |
-| 122.1i, 122.1j | Rad counters, hone counters | Missing | |
+| 122.1i, 729 | Rad counters | Tested | `MechanicFamilyTests.RadiationMillsAndCostsLifeForNonlandCards` |
+| 122.1j | Hone counters | Missing | |
 | 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
 | 122.5 | Moving counters | Partly: only on single cards such as Forgotten Ancient | |
 | 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith`, `CardInteractionTests.WindingConstrictorAddsOneOfEachKindAlsoForPlayers` |
@@ -95,7 +99,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 301.7 | Vehicles and crew | Tested | `RealKeywordTests.ACrewedVehicleIsACreatureUntilTheEndOfTheTurn` |
 | 302.6 | Summoning sickness | Tested | `RulesSpellTests.SummoningSicknessStopsTapAbilitiesButNotOthers`, `CombatTests.OnlySuitableCreaturesCanAttack` |
 | 303.4 | Auras | Tested, on permanents | `PermanentTests.AnAuraEntersAttachedToItsTarget`, `PermanentTests.AnAuraWithoutItsTargetNeverEnters`, `RulesInteractionTests.AnAuraNoticesTheDeathOfItsCreature` |
-| 303.4 | Auras on players (Curses) | Missing | |
+| 303.4 | Auras on players (Curses) | Tested | `MechanicFamilyTests.ACurseGivesTheAttackersOfThatPlayerSomething`, `MechanicFamilyTests.CurseOfExhaustionAllowsOneSpellEachTurn` |
 | 305.2 | One land each turn, and more with effects | Tested | `TurnAndPriorityTests.OneLandPerTurnAndOnlyInYourOwnMainPhase`, `RulesSpellTests.AnExtraLandDropAddsToTheNormalOne` |
 | 305.6 | Basic land types make mana | Tested | `RulesInteractionTests.ALandWithAnotherBasicTypeAlsoMakesThatMana` |
 | 305.7 | Lands that become another basic land type (Blood Moon) | Tested | `CardInteractionTests.BloodMoonMakesNonbasicLandsMountainsAndNothingElse`, `CardInteractionTests.SongOfTheDryadsLeavesNothingOfACreature`, `RealEffectTests.ExtraLandTypesAlsoMakeMana` |
@@ -201,7 +205,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
-| 701 | All other keyword actions, such as manifesting, monstrosity, venturing and waterbending | Partly: investigate, mill, amass, adapt and connive work | |
+| 701.37 | Monstrosity | Tested | `MechanicFamilyTests.ACreatureBecomesMonstrousOnlyOnce`, `MechanicFamilyTests.MonstrosityXCreatesXTokensOfThatSize` |
+| 701 | All other keyword actions, such as manifesting and venturing | Partly: investigate, mill, amass, adapt, connive, support and waterbending work, without tests in this list | |
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
 | 702.9, 702.13, 702.14, 702.17, 702.28, 702.31, 702.36, 702.118 | Flying, intimidate, landwalk, reach, shadow, horsemanship, fear, skulk | Tested | `RulesCombatTests.EvasionDecidesWhoCanBlock` |
@@ -241,7 +246,20 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.177 | Exhaust, except on mana abilities | Tested | `PlaytestTests.ExhaustWorksOnceForEachObject` |
 | 702.178, 702.179 | Max speed and start your engines! | Tested | `RulesMechanicTests.SpeedGoesUpOncePerTurnOfYourOwn` |
 | 702.189 | Firebending | Tested | `RulesMechanicTests.FirebendingManaLastsUntilEndOfCombat` |
-| 702 | All other keywords, such as morph, multikicker, bestow, madness and dredge | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying and persist | |
+| 702.33 | Multikicker, and kicker with X | Tested | `MechanicFamilyTests.MultikickerCanBePaidSeveralTimes`, `MechanicFamilyTests.KickerWithXCostsAsMuchAsYouChoose` |
+| 702.35 | Madness | Tested | `MechanicFamilyTests.AMadCardCanBeCastWhenItIsDiscarded`, `MechanicFamilyTests.AMadCardThatIsNotCastGoesToTheGraveyard` |
+| 702.42, 702.56 | Entwine and replicate | Tested | `MechanicFamilyTests.EntwineChoosesBothModes`, `MechanicFamilyTests.ReplicateCopiesTheSpellWithNewTargets` |
+| 702.44 | Sunburst | Tested | `MechanicFamilyTests.SunburstCountsTheColorsOfTheManaSpent` |
+| 702.52 | Dredge | Tested, see "Known differences" | `MechanicFamilyTests.DredgeReplacesADraw`, `MechanicFamilyTests.DredgeNeedsEnoughCardsInTheLibrary` |
+| 702.82, 702.110 | Devour and exploit | Tested | `MechanicFamilyTests.DevourGivesCountersForEachCreatureAsItEnters`, `MechanicFamilyTests.ExploitIsAboutSacrificingAndDoesNothingWithoutIt` |
+| 702.119 | Emerge | Tested | `MechanicFamilyTests.EmergeCostsLessByTheManaValueOfTheSacrifice` |
+| 702.127, 702.146 | Aftermath and disturb | Tested | `MechanicFamilyTests.AftermathIsOnlyCastFromTheGraveyard`, `MechanicFamilyTests.DisturbReturnsTheOtherFaceAndExilesItAfterwards` |
+| 702.144, 702.153, 702.157 | Demonstrate, casualty and squad | Tested | `MechanicFamilyTests.DemonstrateGivesACopyToYouAndAnOpponent`, `MechanicFamilyTests.CasualtyCopiesTheSpellForASacrifice`, `MechanicFamilyTests.SquadCreatesATokenForEachPayment` |
+| 702.145, 732 | Daybound, nightbound, and day and night | Tested | `MechanicFamilyTests.ItBecomesNightWhenNobodyCastASpellAndDayAfterTwoSpells`, `MechanicFamilyTests.AWerewolfThatEntersAtNightShowsItsOtherSide` |
+| 702.155, 702.156 | Read ahead and ravenous | Tested | `MechanicFamilyTests.ReadAheadStartsWithTheChosenChapterAndSkipsTheOthers`, `MechanicFamilyTests.RavenousDrawsACardFromFiveOn` |
+| 702.171 | Saddle | Tested | `MechanicFamilyTests.AMountHasToBeSaddledForItsBonus` |
+| 702.180, 702.187 | Harmonize and mayhem | Tested | `MechanicFamilyTests.HarmonizeIsCheaperByThePowerOfATappedCreature`, `MechanicFamilyTests.MayhemNeedsACardThatWasDiscardedThisTurn` |
+| 702 | All other keywords, such as morph, bestow, prototype, backup and cipher | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
@@ -252,13 +270,15 @@ These situations can come up with cards that count as Full, and the engine then 
 | 704.5q | +1/+1 and -1/-1 counters cancel | Tested | `PermanentTests.OppositeCountersCancelInPairs` |
 | 704.5z | Roles | Tested | `RulesMechanicTests.ANewerRoleReplacesTheOlderOne` |
 | 704.5r, 704.5t, 704.5u | Counter limits, dungeons, sectors | Missing | |
-| 705, 706 | Flipping coins and rolling dice | Partly: only "create tokens equal to the result" of a die, without a test | |
+| 705, 706 | Flipping coins and rolling dice | Tested | `MechanicFamilyTests.EachWonFlipCounts`, `MechanicFamilyTests.EachDieGivesATokenOrACounter` |
 | 707 | Copies of permanents, when they enter or are tokens | Tested | `CopyTests.CloneBecomesTheCreatureWithItsAbilities`, `CopyTests.ACopyOfACopyKeepsTheExceptions`, `CopyTests.ATokenCanBeACopy` |
 | 707.4, 707.10 | Becoming a copy later, and copies of spells and abilities | Tested | `RealEffectTests.ThespiansStageStaysACopyAndMirageMirrorDoesNot`, `SpellCopyTests.ReverberateCopiesWithANewTarget`, `SpellCopyTests.StrionicResonatorCopiesATrigger` |
 | 708 | Face-down spells and permanents | Missing | |
 | 709 | Split cards and fuse | Tested | `PermanentTests.SplitCardsWithFuseCanDoBoth` |
+| 709.5 | Rooms | Tested | `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `MechanicFamilyTests.ALockedDoorDoesNothing` |
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
-| 710, 711, 713, 718 to 720, 723 | Flip, leveler, meld, Attraction, prototype, Case and preparation cards | Missing | |
+| 710, 711, 713, 718 to 720 | Flip, leveler, meld, Attraction, prototype and Case cards | Missing | |
+| 723 | Preparation cards | Tested | `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce` |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform` |
 | 715 | Sagas | Tested | `PermanentTests.ASagaTellsItsChaptersAndEnds`, `RulesObjectTests.ASagaWithoutItsChaptersIsNotSacrificed` |
 | 716 | Adventures | Tested | `PermanentTests.AnAdventurerGoesOnAnAdventureFirst` |
@@ -267,7 +287,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 724 | Controlling another player | Missing | |
 | 725 | Ending the turn | Tested | `CardInteractionTests.TimeStopExilesTheStackAndTheTurnIsOver`, `CardInteractionTests.ATurnThatEndsInCombatDealsNoDamage`, `CardInteractionTests.SundialPutsOffWhatHappensAtTheNextEndStep` |
 | 726 | The monarch | Tested | `RulesMechanicTests.TheMonarchDrawsACardInTheirEndStep`, `RulesMechanicTests.CombatDamageToTheMonarchTakesTheCrown`, `RulesMechanicTests.OtherDamageDoesNotTakeTheCrown`, `RulesMechanicTests.TheActivePlayerIsTheMonarchWhenTheMonarchLeaves`, `RulesMechanicTests.TheNextPlayerIsTheMonarchWhenTheActiveMonarchLeaves`, `RulesMechanicTests.QueenMarchesaMakesAssassinsWhenAnOpponentIsTheMonarch`, `RulesMechanicTests.CourtOfGraceMakesAnAngelInsteadForTheMonarch` |
-| 727, 729, 732 | The initiative, rad counters, day and night | Missing | |
+| 727 | The initiative | Missing | |
 | 728, 730 | Restarting the game, subgames | Missing | |
 | 731 | Mutate | Missing | |
 | 123, 714 | Stickers, substitute cards | Left out | |

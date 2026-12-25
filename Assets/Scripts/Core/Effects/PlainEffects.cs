@@ -72,7 +72,7 @@ namespace Commander.Core.Effects
         /// <summary>"Search your library for a card, then shuffle and put that card third from the top."</summary>
         public static IEnumerable<ChoiceRequest> SearchToThird(EffectContext c)
         {
-            if (c.State.FindRules(RuleType.CannotSearchLibraries, c.Controller).Any())
+            if (!Searching.IsPossible(c, c.Controller))
             {
                 c.Game.Shuffle(c.ControllerId);
                 yield break;

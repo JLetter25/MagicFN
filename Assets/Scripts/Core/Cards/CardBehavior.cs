@@ -231,6 +231,12 @@ namespace Commander.Core.Cards
         /// <summary>For madness: what the card costs when it is cast as it is discarded.</summary>
         internal CastingOption Madness { get; set; }
 
+        /// <summary>"This effect doesn't remove this Aura": what stays on the enchanted creature in spite of its protection.</summary>
+        internal Func<CardInstance, CardInstance, bool> KeepsAttached { get; set; }
+
+        /// <summary>"This spell can't be copied."</summary>
+        internal bool CannotBeCopied { get; set; }
+
         /// <summary>For bestow, mutate, prototype and cleave: what else the card can be cast as. Null for cards without them.</summary>
         internal AlternateFace Alternate { get; set; }
 
@@ -330,6 +336,8 @@ namespace Commander.Core.Cards
                 Splice = Splice,
                 IsReconfigurable = IsReconfigurable,
                 Madness = Madness,
+                CannotBeCopied = CannotBeCopied,
+                KeepsAttached = KeepsAttached,
                 BackOption = BackOption,
                 TurnUp = TurnUp,
                 CountersWhenTurnedUp = CountersWhenTurnedUp

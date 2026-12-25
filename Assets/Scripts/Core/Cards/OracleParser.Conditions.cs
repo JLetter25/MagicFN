@@ -97,6 +97,7 @@ namespace Commander.Core.Cards
             var isAboutThis = !isThatSpell && (_isSpell || _scope.It?.Text == CardSet.Source.Text || lower.Contains("~"));
             var isAboutThat = !isAboutThis && (isThatSpell ? _scope.That : _scope.It)?.Text == CardSet.TriggerCard.Text;
             if (!isAboutThis && !isAboutThat) return null;
+            if (isAboutThis) lower = Regex.Replace(lower, "^~ was cast\\b", "it was cast");
             CardSnapshot Find(EffectContext c) => isAboutThis ? c.Remember(c.Source) : c.Trigger?.Card == null ? null : c.Remember(c.Trigger.Card);
             StackItem Spell(EffectContext c) => isAboutThis ? (c.Item?.Kind == StackItemKind.Spell ? c.Item : null) : c.Trigger?.Item;
             bool WasCast(EffectContext c) => Spell(c) != null || Find(c)?.WasCast == true;
@@ -114,6 +115,7 @@ namespace Commander.Core.Cards
                 case "it was cast from your graveyard":
                 case "it was cast from a graveyard":
                 case "you cast it from your graveyard": return new Condition(text, c => WasCast(c) && From(c) == ZoneType.Graveyard);
+                case "it was cast from anywhere other than your hand": return new Condition(text, c => WasCast(c) && From(c) != ZoneType.Hand);
                 case "it was cast from exile":
                 case "you cast it from exile": return new Condition(text, c => WasCast(c) && From(c) == ZoneType.Exile);
                 case "it entered from your graveyard or you cast it from your graveyard":

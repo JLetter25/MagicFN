@@ -174,6 +174,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseNearCount(string text)
         {
+            if (CastFromElsewhere.IsMatch(text)) return new Amount(text, c => CountCastFromElsewhere(c));
             if (ParseSentenceCount(text) is Amount sum) return sum;
             var match = CommanderCasts.Match(text);
             if (match.Success)
@@ -207,7 +208,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseNearAmount(string text)
         {
-            if (ParseSentenceAmount(text) is Amount amount) return amount;
+            if ((ParseSentenceAmount(text) ?? ParseSharedAmount(text)) is Amount amount) return amount;
             if (Regex.IsMatch(text, "^the greatest number of creatures you control that have a creature type in common$", Options)) return MostOfOneType;
             return Regex.IsMatch(text, "^the number of times? .+ command zone this game$", Options) ? ParseNearCount(text.Substring("the number of ".Length)) : null;
         }

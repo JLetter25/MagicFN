@@ -20,14 +20,19 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **36 more cards work fully**, among them all that were unfinished in two decks that are really played. Of the 10,500 most played cards 8,829 are Full
-  now, of the first 3,500 it is 3,384, and of the first 2,000 it is 1,983.
+- **89 more cards work fully**, among them all that were unfinished in two decks that are really played. Of the 10,500 most played cards 8,882 are Full
+  now, of the first 3,500 it is 3,402, and of the first 2,000 it is 1,985.
 - **A blocked creature can hit the player** when a card says so (Indomitable Might, Siege Behemoth). The table asks who gets the damage.
 - **Abilities that any player may activate** (Feral Hydra) can be used on a card of an opponent, and so can effects that you pay to ignore (Leonin Arbiter).
 - **More kinds of sentences are understood:** spells that nobody can cast, protection from spells and abilities of some colors only, exiled cards that
   their owner may play, tables of die rolls that let you roll again, searches for one card of each color, abilities that work only once, and losing
   a third or half of something.
+- **And more of them:** spells that do more when they were not cast from your hand, creatures that fight after something else happened, detained permanents,
+  reinforce, protection that keeps your Auras, Equipment that takes its creature with it, one die more, and mana for as many counters as you like.
 - **Fixed:** "Create one of those tokens" now makes a token that attacks, if the first one did.
+- **Fixed:** cumulative upkeep that is something to do, such as "Add {R}" or "Sacrifice a creature", never worked.
+- **Fixed:** a creature that enters attacking with ninjutsu is attacking already when its own abilities look at it.
+- **Fixed:** some cards that roll a die did not count as rolling one for other cards.
 
 ## 0.10.0 - 2026-12-25
 

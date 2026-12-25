@@ -131,6 +131,11 @@ namespace Commander.Core.Engine
             if (State.GetPlayer(controllerId).HasLost) yield break;
             _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
             var card = State.GetCard(original.SourceCardId);
+            if (original.Kind == StackItemKind.Spell && card.Face.Behavior.CannotBeCopied)
+            {
+                WriteLog($"{card.Name} can't be copied.");
+                yield break;
+            }
             if (original.Kind == StackItemKind.Spell)
             {
                 var spell = card;

@@ -146,6 +146,8 @@ namespace Commander.Core.Cards
         /// <summary>One thing or another. Both have to need the same targets, because those are chosen before anybody knows which it is.</summary>
         private Effect OneOrOther(string usual, string condition, string other)
         {
+            // The other thing would be missing the cards that only the first one looks at.
+            if (Regex.IsMatch(usual, "^(?:Look at|Reveal) the top ", Options) && Regex.IsMatch(other, "\\b(?:those cards|them)\\b", Options)) return null;
             var first = ParseEffect(usual);
             var targets = _scope.Targets.Count;
             var isMet = first == null ? null : ParseCondition(condition);

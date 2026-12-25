@@ -64,7 +64,7 @@ namespace Commander.Core.Cards
             match = SacrificesAny.Match(line);
             if (match.Success && _isSpell && !_hasX)
             {
-                if (!TryLine($"As an additional cost to cast this spell, sacrifice X {match.Groups["what"].Value}.")) return false;
+                if (!TryLine($"As an additional cost to cast ~, sacrifice X {match.Groups["what"].Value}.")) return false;
                 AddTrigger(line, new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Source), new CopyOnStack(StackTargets.OfTrigger, new Amount("what was sacrificed", c => c.Trigger?.Item?.X ?? 0)));
                 return true;
             }

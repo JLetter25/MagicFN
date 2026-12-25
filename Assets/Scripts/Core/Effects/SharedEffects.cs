@@ -36,6 +36,13 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(returned, ZoneType.Hand);
         }
 
+        /// <summary>Something that begins after the second main phase of the turn, whenever it was cast.</summary>
+        public static IEnumerable<ChoiceRequest> AfterSecondMain(EffectContext c, string text, Effect then)
+        {
+            if (c.State.Step == TurnStep.PostcombatMain) return then.Run(c);
+            return c.State.Step > TurnStep.PostcombatMain ? Enumerable.Empty<ChoiceRequest>() : new SetUpTrigger(text, new TriggerCondition(TriggerType.PostcombatMain), then) { IsOnlyThisTurn = true }.Run(c);
+        }
+
         /// <summary>Rolls a die, and does what its table says. Some results allow another roll.</summary>
         /// <param name="plus">What is added to the result, or null.</param>
         /// <param name="again">The first number of each row that lets the player roll once more.</param>

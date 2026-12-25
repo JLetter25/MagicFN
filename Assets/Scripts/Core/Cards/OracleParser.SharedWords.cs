@@ -30,8 +30,21 @@ namespace Commander.Core.Cards
             (@"^(The first creature spell you cast each turn costs \{\d+\} less to cast) and can be cast as though it had flash\.$", "$1. You may cast your first creature spell each turn as though it had flash."),
             (@"\bhalf their life, then discards half the cards in their hand, then sacrifices half the (creatures|permanents) they control of their choice\. Round (up|down) each time\.",
                 "half their life, rounded $2. Each player discards half the cards in their hand, rounded $2. Each player sacrifices half the $1 they control, rounded $2."),
+            (@"\bput (?:her|him) into (?:her|his|its) owner's\b", "put it into its owner's"),
+            (@"^(As long as equipped creature is attacking, it) has ([a-z ]+) and must be blocked if able\.$", "$1 has $2. $1 must be blocked if able."),
+            (@"^(~ deals damage) (to each creature[^.]*?) equal to ((?![^.]*\b(?:they|its|their|that)\b)[^.]+)\.$", "$1 equal to $3 $2."),
+            (@"\benchanted player mills X cards, where X is the number of cards put into their graveyard\b", "enchanted player mills X cards, where X is the number of cards put into enchanted player's graveyard"),
+            (@"\bput that number of (\+1/\+1 counters)", "put that many $1"),
+            (@"\bcreate a token that's a copy of ([^.]+)\. The token enters tapped and attacking\.", "create a tapped and attacking token that's a copy of $1."),
+            (@"^Madness—Pay six \{C\}\.$", "Madness {C}{C}{C}{C}{C}{C}"),
+            (@"\bcan't be countered by (blue|black) or (blue|black) spells this turn, and (creatures you control) can't be the targets of", "can't be countered by $1 or $2 spells this turn. $3 can't be the targets of"),
             (@"\band put one onto the battlefield tapped and the rest into your hand\. Then shuffle\.", "put one onto the battlefield tapped and the other into your hand, then shuffle."),
             (@"^Until end of turn, (target creature [^,.]*?)(?: gets \+0/\+0 and)? assigns combat damage equal to its toughness rather than its power\.", "$1 assigns combat damage equal to its toughness rather than its power this turn."),
+            (@"\bYou may play up to two additional lands this turn\.", "You may play two additional lands this turn."),
+            (@"\bUntil end of turn, (lands you control become \d+/\d+ creatures) that are still lands\.", "All $1 until end of turn. They're still lands."),
+            (@"\bChoose (target creature you don't control)\. (Each creature you control[^,.]*?) deals damage equal to its power to that creature\.", "$2 deals damage equal to its power to $1."),
+            (@"^(Whenever one or more [^,.]+? deal combat damage to an opponent, .*?\btarget [a-z ]+?) that opponent controls\b", "$1 that player controls"),
+            (@"\bdeals combat damage to a player, you mill\b", "deals combat damage to a player, mill"),
             (@"\bSearch your library for (an? [^.,]+? card), (an? [^.,]+? card), and (an? [^.,]+? card)\. (Reveal|Put) those cards", "Search your library for $1, $2, $3. $4 those cards"),
             (@"\bSearch your library for (an? [^.,]+? card), (an? [^.,]+? card), (an? [^.,]+? card), (an? [^.,]+? card), and (an? [^.,]+? card)\. (Reveal|Put) those cards", "Search your library for $1, $2, $3, $4, $5. $6 those cards")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
@@ -43,9 +56,61 @@ namespace Commander.Core.Cards
 
         private static readonly Regex PaysToIgnore = new Regex(@"^(?<rule>Players can't .+)\. Any player may pay (?<cost>(?:\{[^}]+\})+) for that player to ignore this effect until end of turn\.$", Options);
 
+        private static readonly Regex Reinforces = new Regex(@"^Reinforce (?<n>X|\d+)—(?<cost>[^.]+)\.?$", Options);
+        private static readonly Regex Arrests = new Regex("^(?<what>Enchanted [a-z]+) can't attack or block, and its activated abilities can't be activated\\.$", Options);
+        private static readonly Regex KeepsAttached = new Regex("^(?<rule>Enchanted creature [^.]*?has protection from [^.]+)\\. This effect doesn't remove (?:this Aura|~|(?<all>Auras)|(?<yours>Auras and Equipment you control that are already attached to it))\\.$", Options);
+        private static readonly Regex Unattaches = new Regex("^Whenever ~ becomes unattached from a permanent, sacrifice that permanent\\.$", Options);
+        private static readonly Regex CannotCopy = new Regex("^~ can't be copied\\.$", Options);
+        private static readonly Regex ManaForCounters = new Regex(@"^(?<cost>[^:""]*\b(?:Remove X [a-z]+ counters from ~|Tap X untapped [a-z ]+ you control)): (?<add>Add X mana in any combination of (?:colors|(?:\{[WUBRG]\})(?: and/or \{[WUBRG]\})))\.$", Options);
+
         private bool TrySharedLine(string line)
         {
-            var match = PaysToIgnore.Match(line);
+            var match = Reinforces.Match(line);
+            if (match.Success)
+            {
+                var n = match.Groups["n"].Value;
+                return TryLine($"{match.Groups["cost"].Value}, Discard ~: Put {(n == "1" ? "a" : n)} +1/+1 counter{(n == "1" ? "" : "s")} on target creature.");
+            }
+            match = KeepsAttached.Match(line);
+            if (match.Success)
+            {
+                if (!TryLine(match.Groups["rule"].Value + ".")) return false;
+                var (isAll, isYours) = (match.Groups["all"].Success, match.Groups["yours"].Success);
+                _behavior.KeepsAttached = (kept, aura) => isAll ? kept.IsAura : isYours ? kept.ControllerId == aura.ControllerId : kept == aura;
+                return true;
+            }
+            if (Unattaches.IsMatch(line))
+            {
+                CardInstance FindHost(EffectContext c) => c.Trigger?.Type == TriggerType.BecomesUnattached ? c.State.GetCard(c.Trigger.Amount)
+                    : c.Trigger?.Snapshot?.Host is (CardInstance card, int zoneChanges) && card.ZoneChangeCount == zoneChanges ? card : null;
+                var sacrifice = new Mode(line, new Act(c =>
+                {
+                    if (FindHost(c) is CardInstance host && host.Zone == ZoneType.Battlefield && host.ControllerId == c.ControllerId) c.Game.Sacrifice(new[] { host.InstanceId });
+                }));
+                _behavior.Triggers.Add(new TriggeredAbility(line, new TriggerCondition(TriggerType.BecomesUnattached, TriggerSubject.Source), sacrifice));
+                _behavior.Triggers.Add(new TriggeredAbility(line, new TriggerCondition(TriggerType.LeavesBattlefield, TriggerSubject.Source) { Fits = (e, _) => e.Snapshot?.Host != null }, sacrifice));
+                return true;
+            }
+            match = Arrests.Match(line);
+            if (match.Success)
+            {
+                if (!TryLine(match.Groups["what"].Value + " can't attack or block.")) return false;
+                _behavior.Statics.Add(new StaticAbility(line) { Rule = new RuleChange(RuleType.CannotActivate) { Player = Side.Any, Cards = new CardFilter("the enchanted permanent") { Where = (card, c) => c.Source.AttachedToId == card.InstanceId } } });
+                return true;
+            }
+            if (CannotCopy.IsMatch(line)) return _isSpell && (_behavior.CannotBeCopied = true);
+            match = ManaForCounters.Match(line);
+            if (match.Success)
+            {
+                // The amount is only known once X is chosen, so it is no option of the automatic payment. It still does not use the stack. (605.3b)
+                var cost = ParseCost(match.Groups["cost"].Value);
+                _scope = new Scope();
+                var add = cost == null || !cost.HasX ? null : ParseSentence(match.Groups["add"].Value);
+                if (add == null) return false;
+                _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(line, add)) { IsSpecialAction = true });
+                return true;
+            }
+            match = PaysToIgnore.Match(line);
             if (!match.Success) return false;
             var start = _behavior.Statics.Count;
             if (!TryStatic(match.Groups["rule"].Value + ".")) return false;
@@ -86,6 +151,15 @@ namespace Commander.Core.Cards
                 var cards = m.Groups["each"].Success ? p.ParsePermanents(m.Groups["each"].Value) : p.ParseRuleCards(m.Groups["one"].Success ? "~" : "enchanted creature");
                 return cards == null ? null : Only(m, new RuleChange(RuleType.DamageAsUnblocked) { Cards = cards });
             }),
+            new StaticRule(@"spells and abilities your opponents control can't cause their controller to search their library", (p, m) =>
+                Only(m, new RuleChange(RuleType.CannotSearchLibraries) { Player = Side.Opponent, OnlyByOwnEffects = true })),
+            new StaticRule(@"enchanted creature has protection from the chosen color", (p, m) => !p._choosesColor ? null : new[]
+            {
+                new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Attached, Change = new Modification { KeywordsOf = c => c.Source.ChosenType == null ? Enumerable.Empty<string>() : new[] { Keyword.ProtectionFrom + c.Source.ChosenType.ToLowerInvariant() } } }
+            }),
+            new StaticRule(@"unlock costs you pay cost \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsUnlock })),
+            new StaticRule(@"plotting cards from your hand costs \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsPlot })),
+            new StaticRule(@"if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll", (p, m) => Only(m, new RuleChange(RuleType.RollsOneMore) { Player = Side.You })),
             new StaticRule(@"spells you cast but don't own cost \{(?<n>\d+)\} less to cast", (p, m) => new[]
             {
                 new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells you don't own") { Where = (card, c) => card.OwnerId != c.ControllerId }, Side.You, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) }
@@ -96,8 +170,17 @@ namespace Commander.Core.Cards
 
         private static readonly Regex WasBuried = new Regex("^(?<what>an? [^,]+?) was put into your graveyard from the battlefield this turn$", Options);
 
+        private static readonly Regex CastFromElsewhere = new Regex("^spells? you've cast (?:this turn from anywhere other than your hand|from anywhere other than your hand this turn)$", Options);
+        private static readonly Regex PlayedFromElsewhere = new Regex("^you've played a land or cast a spell this turn from anywhere other than your hand$", Options);
+
+        private static int CountCastFromElsewhere(EffectContext c) => c.State.History.Count(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && e.Item != null && e.Item.CastFrom != ZoneType.Hand);
+
         private Condition ParseSharedCondition(string text)
         {
+            if (PlayedFromElsewhere.IsMatch(text))
+            {
+                return new Condition(text, c => CountCastFromElsewhere(c) > 0 || c.State.History.Any(e => e.Type == TriggerType.PlaysLand && e.PlayerId == c.ControllerId && e.CameFrom != ZoneType.Hand));
+            }
             var match = WasBuried.Match(text);
             var filter = match.Success ? ParsePermanents(Regex.Replace(match.Groups["what"].Value, "^an? ", "", Options)) : null;
             return filter == null || filter.Side != Side.Any ? null : new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.LeavesBattlefield && e.MovesTo == ZoneType.Graveyard && e.Card.OwnerId == c.ControllerId && filter.MatchesSnapshot(e.Snapshot, c)));
@@ -114,6 +197,36 @@ namespace Commander.Core.Cards
             return true;
         }
 
+        private static readonly Regex TotalOfSpells = new Regex("^the total mana value of (?<other>other )?spells you've cast this turn$", Options);
+
+        /// <summary>For "if the mana spent was less than its mana value, ... equal to the difference". Null when no difference was mentioned.</summary>
+        private Amount _manaSaved;
+
+        /// <summary>What the condition of a trigger says can be meant again by "that many" or "the difference".</summary>
+        private void RememberFromCondition(string condition)
+        {
+            if (SpentLess.IsMatch(condition)) _manaSaved = new Amount("the difference", c => c.Trigger?.Card is CardInstance card ? Math.Max(0, card.ManaValue - card.ManaSpent.Count) : 0);
+            if (HadSome.IsMatch(condition) && _scope.ThatMuch == null) _scope.ThatMuch = new Amount("that many", c => c.Trigger?.Snapshot?.Counters.Values.Sum() ?? 0);
+        }
+
+        private static readonly Regex HadSome = new Regex("^it had (?:one or more )?counters on it$", Options);
+        private static readonly Regex PutThereThisTurn = new Regex("^the number of cards put into (?:their|enchanted player's) graveyard from anywhere this turn$", Options);
+
+        private Amount ParseSharedAmount(string text)
+        {
+            if (text.Equals("the difference", StringComparison.OrdinalIgnoreCase)) return _manaSaved;
+            if (PutThereThisTurn.IsMatch(text))
+            {
+                var whose = text.Contains("enchanted player's") ? ParsePlayers("enchanted player") : _who;
+                if (whose == null) return null;
+                return new Amount(text, c => whose.Find(c).Sum(p => c.State.History.Count(e => e.Type == TriggerType.PutIntoGraveyard && e.PlayerId == p.PlayerId)));
+            }
+            var match = TotalOfSpells.Match(text);
+            if (!match.Success) return null;
+            var isOther = match.Groups["other"].Success;
+            return new Amount(text, c => c.State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && !(isOther && e.Item?.Id == c.Item?.Id)).Sum(e => e.Snapshot?.ManaValue ?? 0));
+        }
+
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex LosesThird = new Regex("^(?<who>each player|each opponent|target player|target opponent) loses a third of their life, rounded up$", Options);
@@ -122,6 +235,14 @@ namespace Commander.Core.Cards
         private static readonly Regex DamageForThisTurn = new Regex(@"^if (?<source>.+?) would deal (?<kind>.*?)damage(?<to> to .+?)? this turn, (?<then>it deals .+? instead)$", Options);
         private static readonly Regex MayHaveFight = new Regex("^you may have (?<who>enchanted creature|equipped creature|~) fight (?<whom>.+)$", Options);
         private static readonly Regex OnlyManaAbilities = new Regex("^(?<who>target player|target opponent|that player) can't activate abilities that aren't mana abilities this turn$", Options);
+        private static readonly Regex CannotCastLonger = new Regex("^(?<who>target player|target opponent|that player)(?<hurt> who was dealt combat damage by ~ this turn)? can't cast (?<what>(?:[a-z]+ )*spells) until your next turn$", Options);
+        private static readonly Regex OneBlocker = new Regex("^each opponent can't block with more than one creature this combat$", Options);
+        private static readonly Regex NoTargetsOfColors = new Regex("^(?<cards>[a-z ]+ you control) can't be the targets of (?<one>[a-z]+) or (?<two>[a-z]+) spells this turn$", Options);
+        private static readonly Regex NoCounterOfColors = new Regex("^spells you control can't be countered by (?<one>[a-z]+) or (?<two>[a-z]+) spells this turn$", Options);
+        private static readonly Regex ReturnsTwoOfType = new Regex("^return two target creature cards that share a creature type from your graveyard to your hand$", Options);
+        private static readonly Regex EachDealsItsPower = new Regex("^(?<who>each [^,.]+?) deals damage equal to its power to (?<to>target [^,.]+)$", Options);
+        private static readonly Regex Detains = new Regex("^detain (?<cards>target .+|each .+)$", Options);
+        private static readonly Regex HeldUntilYourTurn = new Regex("^(?<cards>it|that permanent|that creature|target .+?) can't attack or block, and its activated abilities can't be activated until your next turn$", Options);
         private static readonly Regex OwnersCalls = new Regex("^~'s controller (?<does>.+)$", Options);
 
         private Effect ParseSharedSentence(string text)
@@ -169,6 +290,86 @@ namespace Commander.Core.Cards
                     if (ids.Count > 0) c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("A player can only activate mana abilities this turn.") { Rule = new RuleChange(RuleType.CannotActivate) { Player = Side.Any, OnlyPlayerIds = ids, AllowsMana = true } }, Duration.EndOfTurn);
                 });
             }
+            if (ReturnsTwoOfType.IsMatch(text))
+            {
+                var first = _scope.Targets.Count;
+                var back = ParseSentence("return two target creature cards from your graveyard to your hand");
+                if (back == null) return null;
+                foreach (var target in _scope.Targets.Skip(first)) target.SharesCreatureType = true;
+                return back;
+            }
+            match = EachDealsItsPower.Match(text);
+            if (match.Success)
+            {
+                var from = ParsePermanents(Regex.Replace(match.Groups["who"].Value, "^each ", "", Options));
+                var index = _scope.Targets.Count;
+                var to = from == null ? null : ParseCards(match.Groups["to"].Value);
+                return to == null || _scope.Targets.Count != index + 1 ? null : new Act(c =>
+                {
+                    foreach (var card in from.FindIn(ZoneType.Battlefield, c).ToList())
+                    {
+                        foreach (var hurt in to.Find(c).ToList()) c.Game.DealDamage(card.InstanceId, GameTarget.Card(hurt.InstanceId), card.Power);
+                    }
+                });
+            }
+            match = Detains.Match(text);
+            if (!match.Success) match = HeldUntilYourTurn.Match(text);
+            if (match.Success)
+            {
+                return On(match, cards => new Act(c =>
+                {
+                    var held = cards.Find(c).ToList();
+                    c.Game.AddContinuousEffect(new ContinuousEffect(held, new Modification { Keywords = new[] { Keyword.CannotAttack, Keyword.CannotBlock } }, Duration.UntilYourNextTurn, c.ControllerId));
+                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("Its activated abilities can't be activated.") { Rule = new RuleChange(RuleType.CannotActivate) { Player = Side.Any, Cards = Fixed(held, cards.Text) } }, Duration.UntilYourNextTurn);
+                }), allowGroups: true);
+            }
+            match = CannotCastLonger.Match(text);
+            if (match.Success)
+            {
+                var spells = ParseSpells(match.Groups["what"].Value);
+                PlayerSet who;
+                if (match.Groups["hurt"].Success)
+                {
+                    if (match.Groups["who"].Value.StartsWith("that", StringComparison.OrdinalIgnoreCase) || spells == null) return null;
+                    var isOpponent = match.Groups["who"].Value.EndsWith("opponent", StringComparison.OrdinalIgnoreCase);
+                    _scope.Targets.Add(new TargetSpec("target player who was dealt combat damage by it this turn", null)
+                    {
+                        Players = isOpponent ? Side.Opponent : Side.Any,
+                        PlayersWho = (o, c) => c.State.History.Any(e => e.Type == TriggerType.DealsCombatDamage && e.Card == c.Source && e.PlayerId == o.PlayerId)
+                    });
+                    who = PlayerSet.Target(_scope.Targets.Count - 1);
+                }
+                else who = ParsePlayers(match.Groups["who"].Value);
+                return who == null || spells == null ? null : new ForbidSpells(who, spells.Value.Filter) { Duration = Duration.UntilYourNextTurn };
+            }
+            if (OneBlocker.IsMatch(text))
+            {
+                return new Act(c =>
+                {
+                    var combat = c.State.Combat;
+                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text)
+                    {
+                        Rule = new RuleChange(RuleType.CombatLimit) { Player = Side.Opponent, Keyword = "block each", Number = 1, OnlyPlayersWho = (_, __) => c.State.Combat == combat }
+                    }, Duration.EndOfTurn);
+                });
+            }
+            match = NoTargetsOfColors.Match(text);
+            if (match.Success)
+            {
+                var cards = ParsePermanents(match.Groups["cards"].Value);
+                var isOfColor = OfColors(match);
+                return cards == null || isOfColor == null ? null : new Act(c =>
+                {
+                    var those = Fixed(c.State.Battlefield.Where(o => cards.Matches(o, c)).ToList(), cards.Text);
+                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text) { Rule = new RuleChange(RuleType.CannotBeTargeted) { Player = Side.Any, Cards = those, OtherCards = isOfColor, OnlyBySpells = true } }, Duration.EndOfTurn);
+                });
+            }
+            match = NoCounterOfColors.Match(text);
+            if (match.Success)
+            {
+                var isOfColor = OfColors(match);
+                return isOfColor == null ? null : new Act(c => c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text) { Rule = new RuleChange(RuleType.SpellsCannotBeCountered) { Player = Side.You, OtherCards = isOfColor, OnlyBySpells = true } }, Duration.EndOfTurn));
+            }
             match = OwnersCalls.Match(text);
             if (match.Success)
             {
@@ -179,6 +380,13 @@ namespace Commander.Core.Cards
                 return does;
             }
             return null;
+        }
+
+        /// <summary>Cards of one of two colors. Null if a color is unknown.</summary>
+        private static CardFilter OfColors(Match match)
+        {
+            var colors = new[] { ParseColor(match.Groups["one"].Value), ParseColor(match.Groups["two"].Value) };
+            return colors.Any(o => o == null) ? null : new CardFilter("spells of these colors") { Where = (card, _) => colors.Any(o => card.Effective.Colors.Contains(o.Value)) };
         }
 
         /// <summary>These cards, as long as they do not move.</summary>
@@ -225,6 +433,44 @@ namespace Commander.Core.Cards
                 }
                 var roll = new Script(c => SharedScripts.RollOnTable(c, m.Groups["six"].Success ? 6 : int.Parse(m.Groups["sides"].Value), plus, rows, again));
                 return before == null ? (Effect)roll : new Sequence(before, roll);
+            }),
+            new Rule(@"Choose target creature you control and target creature (?:you don't control|an opponent controls)\. (?<more>.+?\. )?Then those creatures fight each other\.", (p, m) =>
+            {
+                var index = p._scope.Targets.Count;
+                p._scope.Targets.Add(new TargetSpec("target creature you control", new CardFilter("creature you control", "Creature") { Side = Side.You }));
+                p._scope.Targets.Add(new TargetSpec("target creature you don't control", new CardFilter("creature you don't control", "Creature") { Side = Side.Opponent }));
+                var (yours, other) = (CardSet.Target(index), CardSet.Target(index + 1));
+                var fight = new Fight(yours, other);
+                if (!m.Groups["more"].Success) return fight;
+                p._scope.Mention(yours);
+                var more = p.ParseEffect(Regex.Replace(m.Groups["more"].Value.Trim(), "\\bthe creature you control\\b", "that creature", Options));
+                return more == null || p._scope.Targets.Count != index + 2 ? null : new Sequence(more, fight);
+            }),
+            new Rule(@"(?<first>Look at the top (?<n>[a-z]+) cards of your library\. [^.]+\.) If (?<if>[^.,]+), put each of those cards into your hand instead\.", (p, m) =>
+            {
+                var condition = p.ParseCondition(m.Groups["if"].Value);
+                var first = condition == null ? null : p.ParseEffect(m.Groups["first"].Value);
+                var count = ParseWord(m.Groups["n"].Value.ToLowerInvariant());
+                return first == null ? null : new Conditional(condition, new Act(c =>
+                {
+                    // They are put there and not drawn.
+                    foreach (var card in c.Controller.Library.Take(count).ToList()) c.Game.MoveCard(card.InstanceId, ZoneType.Hand);
+                }), first);
+            }),
+            new Rule(@"You may mill that many cards\. (?:If you do, )?(?<then>(?:you may )?put .+)", (p, m) =>
+            {
+                var all = p.ParseEffect("Mill that many cards. " + UpperFirst(m.Groups["then"].Value));
+                return all == null ? null : new OptionalMay("Mill that many cards?", all);
+            }),
+            new Rule(@"After the second main phase this turn, there's (?<what>an additional combat phase followed by an additional main phase\..*)", (p, m) =>
+            {
+                var then = p.ParseEffect("After this main phase, there's " + m.Groups["what"].Value);
+                return then == null || p._scope.Targets.Count > 0 ? null : new Script(c => SharedScripts.AfterSecondMain(c, m.Value, then));
+            }),
+            new Rule(@"After this main phase, there(?:'s| is) an additional combat phase followed by an additional main phase\. At the beginning of that combat, (?<then>.+)", (p, m) =>
+            {
+                var then = p.ParseEffect(m.Groups["then"].Value);
+                return then == null || p._scope.Targets.Count > 0 ? null : new AddCombatWith(m.Groups["then"].Value, then, TurnStep.PostcombatMain);
             }),
             new Rule(@"(?:You may )?cast (?<what>an? [a-z ]*?spell) from your hand with mana value (?:equal to (?<exact>[^.]+?)|less than or equal to (?<most>[^.]+?)) without paying its mana cost\.(?: If you don't, (?<else>[^.]+)\.)?", (p, m) =>
             {

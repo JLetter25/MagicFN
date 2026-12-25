@@ -881,7 +881,7 @@ namespace Commander.Core.Effects
             if (card != null && !card.IsTapped)
             {
                 var owner = c.State.GetPlayer(card.ControllerId);
-                var ask = YesOrNo(c, owner, $"tap {card.Name}? Otherwise {c.Controller.Name} creates a {token.Name}.", $"Tap {card.Name}", "Leave it untapped");
+                var ask = YesOrNo(c, owner, $"tap {card.Name}? Otherwise {c.Controller.Name} creates {Wording.AddArticle(token.Name)}.", $"Tap {card.Name}", "Leave it untapped");
                 yield return ask;
                 if (ask.IsYes)
                 {

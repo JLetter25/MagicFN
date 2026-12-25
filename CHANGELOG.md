@@ -45,6 +45,7 @@ Changes are first listed under Unreleased. To make a version:
 - When you are out of an online game and watch the others, the end of their game is told too, with who has won.
 - **A mistake in one card can no longer freeze a game.** What went wrong is left out, the table says so, and everybody plays on.
 - A game no longer stops with an error when Mystic Remora meets a card that forbids counters (Solemnity).
+- Start Game asks once more when another game is still waiting, because that one ends then.
 - Bots no longer put an Aura that helps its creature on a creature of yours.
 - **Artifacts, enchantments and lands that are creatures** because another card says so work now, such as with Bello, Opalescence,
   March of the Machines and Living Plane. So do abilities that turn a card into a creature for good.

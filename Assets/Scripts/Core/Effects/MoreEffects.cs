@@ -481,7 +481,7 @@ namespace Commander.Core.Effects
                     var kinds = card.Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList();
                     if (kinds.Count == 0) break;
                     var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: remove a counter from {card.Name} ({left} left)?",
-                        kinds.Select((k, i) => new ChoiceOption($"Remove a {k} counter", value: i)).Concat(new[] { new ChoiceOption("Done", value: -1) }), card.InstanceId);
+                        kinds.Select((k, i) => new ChoiceOption($"Remove {Wording.AddArticle(k)} counter", value: i)).Concat(new[] { new ChoiceOption("Done", value: -1) }), card.InstanceId);
                     yield return ask;
                     if (ask.Value < 0) break;
                     context.Game.AddCounters(card.InstanceId, kinds[ask.Value], -1);

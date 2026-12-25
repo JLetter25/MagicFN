@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **An app for people without Unity.** MagicFN > Build App for Friends in the Unity editor makes a zip file for Mac and one
+  for Windows, each with a note about opening it. The app has an icon, a window that can be resized, and a Quit button.
 - **Many more cards.** Of the 1,050 most played Commander cards, 971 are Full now, up from 629.
 - **New mechanics:** effects at the beginning of a later step, copies of spells and abilities, new targets, permanents that
   become copies, convoke, delve, improvise, storm, cascade, vehicles, hideaway, face-down exile, regeneration, phasing out,

@@ -43,7 +43,8 @@ Curses, multikicker, bestow, ninjutsu, madness, suspend and foretell.
 
 ## Play it
 
-There is no finished app to download. The game runs inside the Unity editor.
+There is no finished app to download. The game runs inside the Unity editor, which can also
+[make an app](#make-an-app-for-friends) for people who do not have Unity.
 
 1. Install Unity **6000.7.1f1** through Unity Hub.
 2. Clone the repository, and add its folder to Unity Hub as a project.
@@ -55,6 +56,23 @@ At the table, **B** shows the full board, **1** to **4** one player, and **F** a
 **L** shows the log, and **Escape** opens the settings.
 
 Bots play ready-made decks unless you give them another deck. There are eight, each with a style of its own. The first game needs a connection to download cards.
+
+### Make an app for friends
+
+1. In Unity, select **MagicFN > Build App for Friends** in the menu at the top. The first time takes a while.
+2. The folder `Builds` opens, with a zip file for Mac and one for Windows. Send your friend the one they need.
+
+The Windows one is only made when **Windows Build Support (Mono)** is installed: Unity Hub > Installs > Add modules.
+
+The app is not signed by a developer known to Apple or Microsoft, so your friend gets a warning the first time. `Read me first.txt`
+in the zip file says what to do:
+
+- **Mac:** open the app once, then go to System Settings > Privacy & Security and select Open Anyway.
+- **Windows:** extract the zip file, open `MagicFN.exe`, then select More info and Run anyway. With Smart App Control on,
+  Windows does not allow it at all.
+
+Think before you share it widely. The [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy) of Wizards of
+the Coast does not allow their cards and pictures in other games, not even in free ones.
 
 ### The test screens
 

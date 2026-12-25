@@ -29,7 +29,7 @@ namespace Commander.Core.Cards
         // are conditions, so they are left in and the line is not understood.
         private static readonly Regex AbilityWord = new Regex(@"^(?:(?:Adamant|Addendum|Alliance|Battalion|Celebration|Channel|Constellation|Converge|Corrupted|Coven|Delirium|Domain|Eerie|Eminence|Enrage|" +
             @"Fateful hour|Ferocious|Flurry|Formidable|Hellbent|Heroic|Inspired|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Radiance|Raid|Rally|Revolt|Spell mastery|" +
-            @"Survival|Threshold|Undergrowth|Valiant|Vivid|Void) — |(?!Solved|To solve|Max speed|Boast|Exhaust|Channel)[A-Z][\w'\-]*(?: [\w'\-]+){0,4} — (?=(?:When|Whenever|At) ))", RegexOptions.CultureInvariant);
+            @"Stagger|Survival|Tempting [Oo]ffer|Parley|Threshold|Unlock Ability|Undergrowth|Valiant|Vivid|Void) — |(?!Solved|To solve|Max speed|Boast|Exhaust|Channel)[A-Z][\w'\-]*(?: [\w'\-]+){0,4} — (?=(?:When|Whenever|At) ))", RegexOptions.CultureInvariant);
 
         // Below such a line, abilities only count once the permanent has reached that level.
         private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
@@ -320,7 +320,8 @@ namespace Commander.Core.Cards
 
         private bool TryChapter(Match match)
         {
-            var modes = ParseModes(match.Groups["text"].Value, out var minimum, out var maximum);
+            // Some chapters have a name.
+            var modes = ParseModes(Regex.Replace(match.Groups["text"].Value, @"^(?!Choose)[A-Z][^.\n]{1,40}? — ", ""), out var minimum, out var maximum);
             if (modes == null || _scope.UsesX) return false;
             foreach (var numeral in match.Groups["numbers"].Value.Split(new[] { ", " }, StringSplitOptions.None))
             {

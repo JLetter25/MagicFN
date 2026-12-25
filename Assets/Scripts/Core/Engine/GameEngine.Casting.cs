@@ -14,10 +14,11 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> ExecutePlayLand(PlayerState player, PlayLand action)
         {
             var card = State.GetCard(action.CardId);
+            var from = card.Zone;
             player.LandsPlayedThisTurn++;
             if (card.Zone != ZoneType.Hand) UsePermission(ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands));
             foreach (var request in EnterBattlefield(card, player.PlayerId, false, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
-            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId });
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = from });
         }
 
         private IEnumerable<ChoiceRequest> UseManaAbility(PlayerState player, CardInstance card, ManaOption option)
@@ -200,6 +201,7 @@ namespace Commander.Core.Engine
             player.ManaPool.Spend(payment);
             if (ability.IsSpecialAction)
             {
+                if (ability.IsOncePerTurn) card.UseOncePerTurn(ActionRules.GetLimitKey(ability));
                 PayCosts(announcement);
                 foreach (var request in _effects.Resolve(CreateItem(announcement, StackItemKind.Ability), this)) yield return request;
                 // Nobody else may learn which card was foretold.
@@ -315,6 +317,13 @@ namespace Commander.Core.Engine
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 a.Targets.Add(ask.Answer.Target);
+            }
+
+            if (a.Face != null)
+            {
+                var price = a.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct().Sum(id => Targeting.GetPrice(State.GetCard(id), a.Context));
+                if (price > 0) a.Costs = a.Costs.Concat(new[] { new Cost { Life = price } }).ToList();
+                if (!a.Player.CanPayLife(price)) yield break;
             }
 
             var lifeChoices = a.GetPhyrexianChoices(a.X).ToList();
@@ -552,6 +561,13 @@ namespace Commander.Core.Engine
                 WriteLog($"{player.Name} pays {cost.Text} for {source.Name}.");
                 yield break;
             }
+        }
+
+        public bool CouldPay(int playerId, Cost cost, CardInstance source)
+        {
+            var player = State.GetPlayer(playerId);
+            var payment = Announcement.ForPayment(State, player, source, cost, tapsForMana: true);
+            return payment.FindProblem() == null || (payment.FindCostProblem() == null && CouldPay(player, payment.Mana, FindManaAbilities(player)));
         }
 
         /// <summary>Every mana ability the player can use now. Permanents that do the same are listed once.</summary>

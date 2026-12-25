@@ -76,9 +76,10 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> IGameEffects.PlayLand(int playerId, int cardId)
         {
             var (player, card) = (State.GetPlayer(playerId), State.GetCard(cardId));
+            var from = card.Zone;
             player.LandsPlayedThisTurn++;
             foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.")) yield return request;
-            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId });
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = from });
         }
 
         void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo)

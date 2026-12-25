@@ -221,6 +221,9 @@ namespace Commander.Core.State
             return cost;
         }
 
+        /// <summary>For "For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
+        internal ManaCost WithPhyrexianBlack() => new ManaCost(Text.Replace("{B}", "{B/P}"));
+
         public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
 
         /// <summary>

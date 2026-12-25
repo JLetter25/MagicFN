@@ -20,6 +20,14 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **248 more cards work fully**, among the 4,200 most played in Commander. Of the 1,050 most played, 1,015 are Full now (984
+  before), and of the first 2,000, 1,837 (1,678 before). New are cards that ask you to choose one of two sides as they enter
+  (the Sieges), exert, boast, and many cards with a wording of their own, such as Demonic Consultation, Muldrotha, Genesis
+  Wave, K'rrik, Notion Thief, Vigor, Dark Depths and Terror of the Peaks.
+- **Scry and surveil show all the cards at once**, and you choose the order of those that stay on top.
+- **Every card exiled face down can be played from the table** by whoever may play it. In 0.4.0 that worked for foretold cards.
+- Abilities that trigger because something is so, damage that can't be prevented, and what happens for prevented damage.
+- Online games need the same version on all computers, because a guest is shown more than before.
 - **Apps for Windows** are always made for normal PCs (x64). A Mac could make one that only starts on ARM processors.
 
 ## 0.4.0 - 2026-12-25

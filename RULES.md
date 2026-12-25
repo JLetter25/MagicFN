@@ -31,7 +31,7 @@ These situations can come up with cards that count as Full, and the engine then 
   same layer goes by age.
 - **World permanents that enter together** (704.5k): one stays, although all of them should go.
 - **Trample over a single blocker** (702.19b): the blocker always gets just lethal damage. You cannot give it more.
-- **Scry and surveil** (701.22, 701.25): cards keep their order. You cannot rearrange them.
+- **Scry and surveil** (701.22, 701.25): you choose the order of the cards that stay on top, but not of those that go to the bottom.
 - **Searches by several players** (701.23i) happen one after another.
 - **A defeated Siege** (310.12b) returns with its other side up. It is not cast, so nothing sees a spell.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
@@ -82,7 +82,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1h | Finality counters | Tested | `RulesInteractionTests.ACreatureWithAFinalityCounterIsExiledAndDoesNotDie` |
 | 122.1i, 122.1j | Rad counters, hone counters | Missing | |
 | 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
-| 122.5 | Moving counters | Missing | |
+| 122.5 | Moving counters | Partly: only on single cards such as Forgotten Ancient | |
 | 122.6 | Counters that a permanent enters with | Tested | `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters` |
 
 ## 2 to 4. Cards and zones
@@ -103,7 +103,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 309 | Dungeons | Missing | |
 | 310 | Battles | Partly: see "Known differences" | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
 | 400.7 | A card that changes zones is a new object | Tested | `RulesInteractionTests.ATargetThatLeftAndCameBackIsNotTheSameObject`, `TriggerTests.ACreatureThatLeftAndCameBackIsANewTarget`, `RulesCombatTests.APlaneswalkerThatLeftAndCameBackIsNotAttackedAnyMore` |
-| 406.3 | Cards that are exiled face down | Tested | `RealZoneTests.NecropotenceHidesTheCardAndGivesItBackLater`, `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
+| 406.3 | Cards that are exiled face down | Tested | `RulesReplacementTests.OnlyWhoeverMayPlayAFaceDownCardMayLookAtIt`, `RealZoneTests.NecropotenceHidesTheCardAndGivesItBackLater`, `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
 | 407 | Ante | Left out | |
 
 ## 5. Turns and combat
@@ -153,7 +153,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 603.4 | "If" right after the trigger is checked twice | Tested | `TriggerTests.AConditionIsCheckedTwice` |
 | 603.6a | Permanents that enter together see each other | Tested | `RulesSpellTests.PermanentsThatEnterTogetherAllSeeEachOther`, `RulesSpellTests.APermanentSeesItselfAndOthersEnter` |
 | 603.7 | Delayed triggers ("at the beginning of the next end step") | Tested | `DelayedTriggerTests.FlickerwispReturnsTheCardAtTheNextEndStep`, `DelayedTriggerTests.PactOfNegationIsPaidInTheNextUpkeepOrTheGameIsLost`, `DelayedTriggerTests.ArcaneDenialDrawsInTheNextUpkeepOfAnyone` |
-| 603.8 | State triggers | Missing | |
+| 603.8 | State triggers | Partly: only "when this has no counters on it" | `RulesReplacementTests.AStateTriggerWaitsForItsLastOne` |
 | 603.10a | Creatures that die together see each other die | Tested | `TriggerTests.CreaturesThatDieTogetherSeeEachOther` |
 | 603.12 | "When you do" | Tested | `RealEffectTests.WhenYouDoOnlyTriggersAfterPaying` |
 | 605 | Mana abilities do not use the stack | Tested | `RulesSpellTests.ManaAbilitiesDoNotUseTheStack` |
@@ -171,11 +171,11 @@ These situations can come up with cards that count as Full, and the engine then 
 | 613.4 | Layer 7: power and toughness | Tested | `RulesObjectTests.ChangesOfPowerApplyAfterBasePowerIsSetWhateverTheirOrder`, `RulesObjectTests.CountersApplyOnTopOfASetBasePower`, `RulesObjectTests.TheLatestEffectThatSetsBasePowerWins`, `RulesObjectTests.ASetBasePowerReplacesAStar`, `RulesObjectTests.AStarIsZeroWhenItsAbilityIsLost` |
 | 613.4d | Switching power and toughness | Missing | |
 | 613.8 | Dependency | Partly: see "Known differences" | `RulesInteractionTests.ALordThatLosesItsAbilitiesGivesNothingAnyMore`, `RulesInteractionTests.OfTwoCreaturesThatTakeAwayEachOthersAbilitiesTheOlderOneWins` |
-| 614 | Replacement effects | Partly: cards drawn, life gained, tokens, counters, entering tapped, exile instead of a graveyard, and extra triggers | `PermanentTests.ReplacementEffectsChangeWhatHappens`, `RulesObjectTests.ACardThatIsExiledInsteadDoesNotDie` |
+| 614 | Replacement effects | Partly: cards drawn, life gained, tokens, counters, entering tapped, exile instead of a graveyard, extra triggers, and draws that go to another player | `RulesReplacementTests.TwoPlayersWhoTakeEachOthersDrawsDoNotGoOnForever`, `PermanentTests.ReplacementEffectsChangeWhatHappens`, `RulesObjectTests.ACardThatIsExiledInsteadDoesNotDie` |
 | 614.9 | Damage that is changed or dealt to something else | Missing | |
 | 614.10 | Skipping a turn, phase or step | Partly: only draw steps | `RealEffectTests.ASkippedDrawStepDrawsNothing` |
 | 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes` |
-| 615 | Preventing damage | Partly: protection, shield counters, and "prevent all combat damage" | `RealEffectTests.PreventedCombatDamageNeverHappens`, `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
+| 615 | Preventing damage | Partly: protection, shield counters, "prevent all combat damage", what happens for the prevented damage, and damage that can't be prevented | `RulesReplacementTests.PreventedDamageCanDoSomethingElse`, `RulesReplacementTests.DamageThatCannotBePreventedIsDealt`, `RealEffectTests.PreventedCombatDamageNeverHappens`, `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
 | 616.1 | Several replacement effects | Partly: see "Known differences" | `RulesObjectTests.TheAffectedPlayerGetsTheBetterOrderOfReplacements`, `RulesObjectTests.TwoDoublingsMultiply` |
 
 ## 7. Keywords, state-based actions and special cards
@@ -190,7 +190,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.15 | Goad | Tested | `RealKeywordTests.DisruptDecorumGoads`, `DelayedTriggerTests.KardurAlsoForcesCreaturesThatComeLater` |
 | 701.19 | Regenerating | Tested | `RealKeywordTests.RegenerationSavesACreatureOnce` |
 | 701.21 | Sacrificing | Tested | `RulesObjectTests.SacrificingIgnoresIndestructible` |
-| 701.22, 701.25 | Scry and surveil | Partly: see "Known differences" | `StapleCardTests.TemplesEnterTappedAndScry` |
+| 701.22, 701.25 | Scry and surveil | Partly: see "Known differences" | `StapleCardTests.TemplesEnterTappedAndScry`, `RulesReplacementTests.ScryShowsAllCardsAndTheKeptOnesCanBeOrdered` |
 | 701.23, 701.24 | Searching and shuffling | Tested, for one player | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing` |
 | 701.27 | Transforming | Tested | `PermanentTests.DoubleFacedCardsTransform`, `RulesInteractionTests.AnAbilityDoesNotTurnItsPermanentBackOver` |
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |

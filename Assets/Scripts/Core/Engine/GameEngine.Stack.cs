@@ -186,16 +186,25 @@ namespace Commander.Core.Engine
                 foreach (var request in _effects.Resolve(item, this)) yield return request;
             }
             // An effect may have moved the card already. A permanent that cannot enter goes to the graveyard, too.
-            if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card);
+            if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card, item);
             State.MutableStack.Remove(item);
             State.Touch();
         }
 
-        private void FinishSpell(CardInstance card)
+        private void FinishSpell(CardInstance card, StackItem item)
         {
             if (card.IsToken)
             {
                 RemoveCopy(card);
+            }
+            else if (item.CastingOption == Keyword.Buyback && !card.IsExiledFromStack)
+            {
+                MoveCard(card, ZoneType.Hand, text: $"{card.Name} returns to its owner's hand.");
+            }
+            else if (card.HasKeyword(Keyword.Rebound) && item.CastFrom == ZoneType.Hand)
+            {
+                MoveCard(card, ZoneType.Exile, text: $"{card.Name} rebounds.");
+                ReboundLater(card, item.ControllerId);
             }
             else if (card.Face.HasType("Adventure"))
             {
@@ -214,6 +223,18 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>A copy of a spell just ceases to exist.</summary>
+        /// <summary>"At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost."</summary>
+        private void ReboundLater(CardInstance card, int playerId)
+        {
+            if (card.Zone != ZoneType.Exile) return;
+            const string text = "Rebound";
+            State.DelayedTriggers.Add(new DelayedTrigger
+            {
+                Ability = new TriggeredAbility(text, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You }, new Mode(text, new CastNow(CardSet.Source))),
+                Source = card, SourceSnapshot = new CardSnapshot(card), ControllerId = playerId
+            });
+        }
+
         private void RemoveCopy(CardInstance card)
         {
             RemoveFromZone(card);

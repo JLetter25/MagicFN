@@ -61,7 +61,7 @@ namespace Commander.Core.Engine
         /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 
-        void Destroy(IReadOnlyList<int> cardIds);
+        void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
         void Sacrifice(IReadOnlyList<int> cardIds);
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);

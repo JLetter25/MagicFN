@@ -87,6 +87,15 @@ namespace Commander.Core.Cards
                 (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch) = meaning.Value;
                 return all;
             }
+            var alone = Regex.Match(text, "^(?<who>.+) attacks alone$", Options);
+            if (alone.Success)
+            {
+                var (who1, cards1) = ParseSubject(alone.Groups["who"].Value);
+                if (who1 == TriggerSubject.Anything) return null;
+                _scope.Mention(who1 == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
+                _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+                return One(new TriggerCondition(TriggerType.Attacks, who1, cards1) { IsAlone = true });
+            }
             var step = ParseStep(text);
             if (step != null) return One(step);
             var cast = ParsePlayerEvent(text);

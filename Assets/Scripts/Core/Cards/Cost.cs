@@ -52,6 +52,9 @@ namespace Commander.Core.Cards
         public CardFilter Tap { get; internal set; }
 
         /// <summary>For "return a land you control to its owner's hand".</summary>
+        /// <summary>For crew: tap any number of creatures with at least this much power together.</summary>
+        public int TapPower { get; internal set; }
+
         public int ReturnCount { get; internal set; }
         public CardFilter Return { get; internal set; }
 
@@ -123,6 +126,7 @@ namespace Commander.Core.Cards
                 if (ExileCount > 0) parts.Add($"exile {ExileCount} {Exile.Text}");
                 if (GraveyardExileCount > 0) parts.Add($"exile {GraveyardExileCount} {GraveyardExile.Text}");
                 if (TapCount > 0) parts.Add($"tap {TapCount} {Tap.Text}");
+                if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
                 if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");
                 if (DiscardsHand) parts.Add("discard your hand");
                 if (MillCount > 0) parts.Add($"mill {MillCount}");

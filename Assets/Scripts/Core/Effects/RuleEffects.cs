@@ -73,6 +73,9 @@ namespace Commander.Core.Effects
         /// <summary>For "cast": lands stay where they are.</summary>
         public bool OnlySpells { get; set; }
 
+        /// <summary>For warp: not in the turn in which it is given.</summary>
+        public bool IsForLaterTurns { get; set; }
+
         // Sentences after the permission can add these.
         public bool SpendsAnyMana { get; set; }
         public bool ExilesAfterwards { get; set; }
@@ -90,7 +93,8 @@ namespace Commander.Core.Effects
                     context.Game.AllowPlaying(new PlayPermission
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
-                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree
+                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree,
+                        FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
                 }
             }

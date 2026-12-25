@@ -58,7 +58,22 @@ namespace Commander.Core.Effects
     {
         private readonly CardSet _cards;
         public DestroyPermanent(CardSet cards) => _cards = cards;
-        protected override void Apply(EffectContext context) => context.Game.Destroy(_cards.Find(context).Select(c => c.InstanceId).ToList());
+
+        /// <summary>For "it can't be regenerated" in the next sentence.</summary>
+        public bool CannotRegenerate { get; internal set; }
+
+        /// <summary>Whether later effects find what was really destroyed as <see cref="CardSet.Selected"/>, and how many as "that many".</summary>
+        public bool SelectsCards { get; internal set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            var cards = _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
+            context.Game.Destroy(cards.Select(c => c.Card.InstanceId).ToList(), !CannotRegenerate);
+            if (!SelectsCards) return;
+            context.Selected.Clear();
+            context.Selected.AddRange(cards.Where(c => c.Card.ZoneChangeCount != c.Count).Select(c => c.Card.InstanceId));
+            context.LastAmount = context.Selected.Count;
+        }
     }
 
     public sealed class ExilePermanent : SimpleEffect
@@ -113,6 +128,9 @@ namespace Commander.Core.Effects
         /// <summary>Otherwise cards enter under their owner's control.</summary>
         public bool UnderYourControl { get; internal set; }
 
+        /// <summary>Whether later effects find the permanents as <see cref="CardSet.Selected"/>. They are new objects.</summary>
+        public bool SelectsCards { get; internal set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var cards = _cards.Find(context);
@@ -123,6 +141,9 @@ namespace Commander.Core.Effects
             }
             foreach (var request in context.Game.PutOntoBattlefieldTogether(cards.Select(c => c.InstanceId).ToList(),
                          card => UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped)) yield return request;
+            if (!SelectsCards) yield break;
+            context.Selected.Clear();
+            context.Selected.AddRange(cards.Where(c => c.Zone == ZoneType.Battlefield).Select(c => c.InstanceId));
         }
     }
 

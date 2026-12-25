@@ -183,6 +183,13 @@ namespace Commander.Core.Cards
                 // Only for the card itself, because only that has to remember it.
                 return _scope.It?.Text == CardSet.Source.Text || text.Contains("~") ? new Condition(text, c => c.Remember(c.Source).WasCast) : null;
             }
+            match = Regex.Match(text, "^(?<what>it|that creature) has greater power(?<or> or toughness)? than ~$", Options);
+            if (match.Success)
+            {
+                var other = Find(match.Groups["what"].Value);
+                var orToughness = match.Groups["or"].Success;
+                return other == null ? null : new Condition(text, c => other.Recall(c).Select(c.Remember).Any(s => s.Power > c.Remember(c.Source).Power || (orToughness && s.Toughness > c.Remember(c.Source).Toughness)));
+            }
             match = AboutIt.Match(text);
             if (!match.Success) return null;
             var about = Find(match.Groups["what"].Value);

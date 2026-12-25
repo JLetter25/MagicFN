@@ -240,6 +240,7 @@ namespace Commander.Core.Engine
                     var count = cost.GetCount(kind, 0);
                     if (count > 0 && GetCostOptions(cost, kind).Count() < count) return DescribeMissing(kind);
                 }
+                if (cost.TapPower > 0 && FindCrew().Sum(c => c.Power) < cost.TapPower) return "Your untapped creatures do not have enough power.";
                 if (Player.Library.Count < cost.MillCount) return "There are not enough cards in your library.";
                 if (cost.ExilesSource && Card.HasLeftGame) return $"{Card.Name} is gone.";
             }
@@ -263,6 +264,9 @@ namespace Commander.Core.Engine
                 default: return Player.Battlefield.Where(c => IsFree(c) && cost.Return.Matches(c, Context));
             }
         }
+
+        /// <summary>The creatures that can still be tapped for crew.</summary>
+        public IEnumerable<CardInstance> FindCrew() => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && c.Power > 0 && CostCards.All(p => p.CardId != c.InstanceId));
 
         private static string DescribeMissing(CostKind kind)
         {

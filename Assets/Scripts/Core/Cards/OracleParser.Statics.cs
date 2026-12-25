@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
         private bool TryKeywordLine(string line, string original)
         {
             // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
-            var parts = Regex.IsMatch(line, "^(?:flashback|evoke)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            var parts = Regex.IsMatch(line, "^(?:flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
             if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' ]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?—.+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 
@@ -81,7 +81,7 @@ namespace Commander.Core.Cards
             if (match.Success) return TryOverload(match.Groups["cost"].Value);
             match = Regex.Match(text, $"^(?<name>flashback|evoke)(?: (?<cost>{Mana})|—(?<cost>.+?)\\.?)$", Options);
             if (match.Success) return TryAlternativeCost(match.Groups["name"].Value, match.Groups["cost"].Value);
-            return TryTriggeredKeyword(text);
+            return TryTriggeredKeyword(text) || TryLongKeyword(text);
         }
 
         /// <summary>Flashback and evoke: another cost with a consequence.</summary>
@@ -591,9 +591,7 @@ namespace Commander.Core.Cards
                 if (_scope.UsesX && _scope.X == null) return null;
                 if (match.Groups["keywords"].Success)
                 {
-                    var keywords = ParseKeywords(match.Groups["keywords"].Value);
-                    if (keywords == null) return null;
-                    change.Keywords = keywords;
+                    if (!GrantKeywords(match.Groups["keywords"].Value, change)) return null;
                 }
                 return SetSubject(match.Groups["who"].Value) ? ability : null;
             }
@@ -616,9 +614,7 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, @"^(?<who>.+?) (?:has|have) (?<keywords>[^""]+)$", Options);
             if (match.Success)
             {
-                var keywords = ParseKeywords(match.Groups["keywords"].Value);
-                if (keywords == null) return null;
-                change.Keywords = keywords;
+                if (!GrantKeywords(match.Groups["keywords"].Value, change)) return null;
                 return SetSubject(match.Groups["who"].Value) ? ability : null;
             }
 

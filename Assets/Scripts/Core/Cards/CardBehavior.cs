@@ -29,6 +29,12 @@ namespace Commander.Core.Cards
         public List<string> AddTypes { get; } = new List<string>();
         public bool IsNotLegendary { get; internal set; }
 
+        // For embalm, offspring and "except it's 1/1". Null leaves what is printed.
+        public int? Power { get; internal set; }
+        public int? Toughness { get; internal set; }
+        public IReadOnlyList<ManaType> Colors { get; internal set; }
+        public bool HasNoManaCost { get; internal set; }
+
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();
 

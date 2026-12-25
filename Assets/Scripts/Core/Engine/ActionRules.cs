@@ -72,6 +72,12 @@ namespace Commander.Core.Engine
             if (card.IsHeldBySummoningSickness) return $"{card.Name} has summoning sickness.";
             if (card.HasKeyword(Keyword.Defender) && !card.HasKeyword(Keyword.AttacksDespiteDefender)) return $"{card.Name} has defender.";
             if (card.HasKeyword(Keyword.CannotAttack)) return $"{card.Name} can't attack.";
+            var goaders = FindGoaders(card);
+            if (goaders.Count > 0 && GetDefendingPlayer(state, attack.Target) is int goader && goaders.Contains(goader) && state.LivingPlayers.Any(p => p.PlayerId != playerId && !goaders.Contains(p.PlayerId) &&
+                !state.FindRules(RuleType.AttackLimit, p).Any() && GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == 0))
+            {
+                return $"{card.Name} is goaded, so it has to attack somebody else.";
+            }
             if (attack.Target.PlayerId is int attacked && state.GetPlayer(attacked) is PlayerState target && !target.HasLost &&
                 state.FindRules(RuleType.AttackLimit, target).Any(r => r.Ability.Rule.Number == 0 && r.Fits(r.Ability.Rule.Cards, card)))
             {
@@ -81,6 +87,10 @@ namespace Commander.Core.Engine
                 ? null
                 : "Only an opponent, an opponent's planeswalker or a battle that an opponent protects can be attacked.";
         }
+
+        /// <summary>The players who goaded a creature. It attacks somebody else if it can.</summary>
+        private static List<int> FindGoaders(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal))
+            .Select(k => int.Parse(k.Substring(Keyword.GoadedBy.Length))).ToList();
 
         /// <summary>The living player who defends against an attack on this target, or null if it cannot be attacked.</summary>
         public static int? GetDefendingPlayer(GameState state, GameTarget target)
@@ -128,6 +138,10 @@ namespace Commander.Core.Engine
             }
             var walk = attacker.Effective.Keywords.Select(Keyword.GetLandwalkType).FirstOrDefault(t => t != null &&
                 state.GetPlayer(blocker.ControllerId).Battlefield.Any(c => c.Effective.HasType(t)));
+            if (attacker.HasKeyword(Keyword.NonbasicLandwalk) && state.GetPlayer(blocker.ControllerId).Battlefield.Any(c => c.Effective.HasType("Land") && !c.Effective.HasType("Basic")))
+            {
+                return $"{attacker.Name} can't be blocked by somebody with a nonbasic land.";
+            }
             if (walk != null) return $"{attacker.Name} can't be blocked by somebody with a {walk}.";
             if (attacker.HasKeyword(Keyword.Shadow) != blocker.HasKeyword(Keyword.Shadow)) return "Creatures with shadow only fight among themselves.";
             if (attacker.HasKeyword(Keyword.Horsemanship) && !blocker.HasKeyword(Keyword.Horsemanship)) return $"{attacker.Name} has horsemanship.";
@@ -190,7 +204,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Creatures that attack each combat if able, and are able to. Nobody has to pay for that.</summary>
         public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId) =>
-            state.GetPlayer(playerId).Battlefield.Where(card => card.HasKeyword(Keyword.MustAttack) &&
+            state.GetPlayer(playerId).Battlefield.Where(card => (card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0) &&
                 state.LivingPlayers.Any(p => GetAttackerError(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId))) == null &&
                     GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == 0 && !state.FindRules(RuleType.AttackLimit, p).Any()));
 
@@ -364,6 +378,7 @@ namespace Commander.Core.Engine
         /// <summary>For "can't cast spells", whichever way a spell would be cast.</summary>
         public static string FindCastingBan(GameState state, PlayerState player, CardInstance card, int faceIndex)
         {
+            if (IsFrozen(state)) return SplitSecondError;
             foreach (var rule in state.FindRules(RuleType.CannotCast, player))
             {
                 var change = rule.Ability.Rule;
@@ -482,6 +497,7 @@ namespace Commander.Core.Engine
         private static string GetActivateError(GameState state, PlayerState player, ActivateAbility action)
         {
             if (!state.TryGetCard(action.CardId, out var card) || card.ControllerId != player.PlayerId) return "You do not control that card.";
+            if (IsFrozen(state)) return SplitSecondError;
             var abilities = card.Effective.Activated;
             if (action.AbilityIndex < 0 || action.AbilityIndex >= abilities.Count) return $"{card.Name} has no such ability.";
 
@@ -500,6 +516,10 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>What is used up by a "once each turn" ability. All loyalty abilities of a planeswalker share it.</summary>
+        private const string SplitSecondError = "Nobody can cast spells or use abilities while a spell with split second is on the stack.";
+
+        private static bool IsFrozen(GameState state) => state.Stack.Any(i => i.Kind == StackItemKind.Spell && state.GetCard(i.SourceCardId).HasKeyword(Keyword.SplitSecond));
+
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;
 
         public static bool IsSorceryTime(GameState state, PlayerState player) =>

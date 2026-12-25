@@ -656,6 +656,8 @@ namespace Commander.Core.Cards
                     return new Condition(text, c => c.Controller.Battlefield.Any(card => card.IsCommander && (text.Contains("a commander") || card.OwnerId == c.ControllerId)));
             }
 
+            var option = Regex.Match(text, "^(?:its|this creature's|~'s) (?<name>[a-z]+) cost was paid$", Options);
+            if (option.Success && _behavior.CastingOptions.Any(o => Keyword.Is(o.Name, option.Groups["name"].Value))) return Condition.CastWith(Capitalize(option.Groups["name"].Value));
             if ((ParseHistoryCondition(text) ?? ParseConditionAboutIt(text) ?? ParseCountCondition(text)) is Condition special) return special;
             foreach (Match split in Regex.Matches(text, " and (?=(?:you|~|it|that|an opponent|there) )", Options))
             {

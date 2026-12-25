@@ -94,6 +94,7 @@ namespace Commander.Core.Engine
         private ZoneType ReplaceDestination(CardInstance card, ZoneType destination)
         {
             if (card.IsExiledFromStack && card.Zone == ZoneType.Stack) return ZoneType.Exile;
+            if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
             if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
             return FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any() ? ZoneType.Exile : destination;
@@ -311,6 +312,13 @@ namespace Commander.Core.Engine
                 if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1));
             }
             AddCountersForEntering(card, entered);
+            if (card.HasKeyword(Keyword.Riot))
+            {
+                var ask = ChoiceRequest.YesOrNo(controllerId, $"{card.Name} has riot. How does it enter?", card.InstanceId, "With a +1/+1 counter", "With haste");
+                yield return ask;
+                if (ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1));
+                else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
+            }
             ReportMissingRules(card);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);

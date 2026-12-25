@@ -104,6 +104,9 @@ namespace Commander.Core.Cards
             /// <summary>"Those creatures" after "for each creature you control".</summary>
             public CardSet Those;
 
+            /// <summary>What "destroyed this way" and "it can't be regenerated" are about.</summary>
+            public DestroyPermanent Destroyed;
+
             public CardSet Mention(CardSet cards)
             {
                 Those = null;

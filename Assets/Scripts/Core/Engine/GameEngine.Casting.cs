@@ -343,6 +343,21 @@ namespace Commander.Core.Engine
                     a.CostCards.Add((kind.Kind, ask.CardId.Value));
                 }
             }
+            foreach (var cost in a.Costs.Where(c => c.TapPower > 0))
+            {
+                for (var power = 0; power < cost.TapPower;)
+                {
+                    var crew = a.FindCrew().ToList();
+                    if (crew.Count == 0) yield break;
+                    var options = crew.Select(c => new ChoiceOption($"Tap {c.Name} ({c.Power} power)", c.InstanceId)).ToList();
+                    if (canCancel) options.Add(CreateCancel());
+                    var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose who crews it ({cost.TapPower - power} more power needed).", options, a.Card.InstanceId);
+                    yield return ask;
+                    if (ask.Answer.IsCancel) yield break;
+                    a.CostCards.Add((CostKind.Tap, ask.CardId.Value));
+                    power += State.GetCard(ask.CardId.Value).Power;
+                }
+            }
             foreach (var request in ChooseHelp(a, canCancel)) yield return request;
             outcome.IsSuccess = !a.IsCancelled && (a.ChosenHelpers == null || a.CanPayNow);
         }

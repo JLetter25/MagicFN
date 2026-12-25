@@ -169,6 +169,7 @@ namespace Commander.Core.Engine
                 case TurnStep.Untap:
                     foreach (var card in active.Battlefield.ToList())
                     {
+                        card.IsNewThisTurn = card.SummoningSickness;
                         card.SummoningSickness = false;
                         if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap) SetTapped(card, false);
                         card.SkipsNextUntap = false;
@@ -229,6 +230,7 @@ namespace Commander.Core.Engine
                     {
                         card.DamageMarked = 0;
                         card.HasDeathtouchDamage = false;
+                        card.RegenerationShields = 0;
                     }
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));

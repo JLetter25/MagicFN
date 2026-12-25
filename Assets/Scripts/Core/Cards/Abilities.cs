@@ -193,6 +193,9 @@ namespace Commander.Core.Cards
         /// <summary>For "their second spell each turn". 0 for any.</summary>
         public int NumberThisTurn { get; internal set; }
 
+        /// <summary>For "attacks alone".</summary>
+        public bool IsAlone { get; internal set; }
+
         /// <summary>For "except the first one they draw in each of their draw steps".</summary>
         public bool ExceptFirstInDrawStep { get; internal set; }
     }

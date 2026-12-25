@@ -53,7 +53,7 @@ namespace Commander.Core.Engine
             MoveTogether(sacrificed, ZoneType.Graveyard);
         }
 
-        private void DestroyCards(IReadOnlyList<CardInstance> cards)
+        private void DestroyCards(IReadOnlyList<CardInstance> cards, bool canRegenerate = true)
         {
             var destroyed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.Indestructible)).ToList();
             foreach (var card in destroyed.Where(c => c.GetCounters(CounterType.Shield) > 0).ToList())
@@ -61,8 +61,23 @@ namespace Commander.Core.Engine
                 destroyed.Remove(card);
                 UseShieldCounter(card);
             }
+            if (canRegenerate) destroyed.RemoveAll(TryRegenerate);
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             MoveTogether(destroyed, ZoneType.Graveyard);
+        }
+
+        /// <summary>Uses up a regeneration shield instead of destroying the permanent: it is tapped, healed and out of combat.</summary>
+        private bool TryRegenerate(CardInstance card)
+        {
+            if (card.RegenerationShields == 0) return false;
+            card.RegenerationShields--;
+            WriteLog($"{card.Name} regenerates.");
+            card.DamageMarked = 0;
+            card.HasDeathtouchDamage = false;
+            State.Combat?.Remove(card.InstanceId);
+            SetTapped(card, true);
+            State.Touch();
+            return true;
         }
 
         private void UseShieldCounter(CardInstance card)
@@ -377,7 +392,7 @@ namespace Commander.Core.Engine
             foreach (var card in entered) AnnounceEntering(card);
         }
 
-        void IGameEffects.Destroy(IReadOnlyList<int> cardIds) => DestroyCards(FindCards(cardIds));
+        void IGameEffects.Destroy(IReadOnlyList<int> cardIds, bool canRegenerate) => DestroyCards(FindCards(cardIds), canRegenerate);
 
         void IGameEffects.Sacrifice(IReadOnlyList<int> cardIds) => SacrificeCards(FindCards(cardIds));
 

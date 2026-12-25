@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Effects;
@@ -27,6 +28,7 @@ namespace Commander.Core.Engine
         /// <summary>For "their second spell each turn": counts what fits the ability, including what has just happened.</summary>
         private bool FitsHistory(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)
         {
+            if (when.IsAlone && !(happened.Moment is List<AttackingCreature> attackers && attackers.Count == 1)) return false;
             if (when.ExceptFirstInDrawStep && happened.IsFirstInDrawStep) return false;
             return when.NumberThisTurn == 0 || when.NumberThisTurn == State.History.Count(e =>
                 e.Type == happened.Type && e.PlayerId == happened.PlayerId && (when.Cards == null || e == happened || when.Cards.MatchesSnapshot(e.Snapshot, context)));

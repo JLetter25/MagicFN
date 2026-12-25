@@ -92,6 +92,15 @@ namespace Commander.Core.State
         public bool SummoningSickness { get; internal set; }
         public int DamageMarked { get; internal set; }
 
+        /// <summary>For echo: whether it came under its controller's control since their last turn began.</summary>
+        internal bool IsNewThisTurn { get; set; }
+
+        /// <summary>How many times it can regenerate this turn.</summary>
+        internal int RegenerationShields { get; set; }
+
+        /// <summary>For unearth and similar: "if it would leave the battlefield, exile it instead".</summary>
+        internal bool IsExiledWhenLeaving { get; set; }
+
         /// <summary>For exert and "doesn't untap during its controller's next untap step".</summary>
         internal bool SkipsNextUntap { get; set; }
 
@@ -285,6 +294,9 @@ namespace Commander.Core.State
             WasCast = false;
             CastFrom = null;
             SkipsNextUntap = false;
+            IsNewThisTurn = false;
+            RegenerationShields = 0;
+            IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
             CopiedFace = null;
             ChosenType = null;

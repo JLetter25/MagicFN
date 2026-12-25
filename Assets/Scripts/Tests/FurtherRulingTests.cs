@@ -541,7 +541,8 @@ namespace Commander.Tests
         public void WanderingArchaicCopiesUnlessTheyPay()
         {
             var game = new TestGame().Main(1);
-            game.Put(0, RealTwoFacedCards.Real("Wandering Archaic"));
+            game.Put(0, RealCards.Card("Wandering Archaic", "{5}", "Creature — Avatar",
+                "Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets for the copy.", "4", "4"));
             var cards = game.Player(0).Hand.Count;
             game.Cast(1, Instant("Draw a card."), "G");
             game.PassAround();

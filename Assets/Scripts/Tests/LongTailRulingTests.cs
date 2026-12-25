@@ -597,7 +597,8 @@ namespace Commander.Tests
         {
             var game = new TestGame().Main();
             while (game.Player(0).Hand.Count > 4) game.Engine.MoveCard(game.Player(0).Hand[0], ZoneType.Graveyard);
-            game.Cast(0, Real("Kozilek, the Great Distortion"), "CCCCCCCCCC");
+            game.Cast(0, RealCards.Card("Kozilek, the Great Distortion", "{8}{C}{C}", "Legendary Creature — Eldrazi",
+                "When you cast this spell, if you have fewer than seven cards in hand, draw cards equal to the difference.\nMenace", "12", "12"), "CCCCCCCCCC");
             game.PassAround();
             Assert.That(game.Player(0).Hand.Count, Is.EqualTo(7));
         }

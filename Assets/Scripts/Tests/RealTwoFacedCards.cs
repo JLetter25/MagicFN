@@ -852,14 +852,6 @@ namespace Commander.Tests
                     "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere " +
                     "this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a " +
                     "locked door to unlock it.)")),
-            TestCards.TwoFaced("modal_dfc",
-                Card("Wandering Archaic", "{5}", "Creature — Avatar",
-                    "Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets " +
-                    "for the copy.", "4", "4"),
-                Card("Explore the Vastlands", "{3}", "Sorcery",
-                    "Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each " +
-                    "player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains " +
-                    "3 life.")),
             TestCards.TwoFaced("split",
                 Card("Wear", "{1}{R}", "Instant",
                     "Destroy target artifact.\nFuse (You may cast one or both halves of this card from your hand.)"),

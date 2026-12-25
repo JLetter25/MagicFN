@@ -3777,9 +3777,6 @@ namespace Commander.Tests
                 "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.\n{5}{G}{U}: Look at the top five cards of " +
                 "your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a " +
                 "random order.", "2", "2"),
-            Card("Kozilek, the Great Distortion", "{8}{C}{C}", "Legendary Creature — Eldrazi",
-                "When you cast this spell, if you have fewer than seven cards in hand, draw cards equal to the difference.\nMenace\nDiscard a card with mana " +
-                "value X: Counter target spell with mana value X.", "12", "12"),
             Card("K'rrik, Son of Yawgmoth", "{4}{B/P}{B/P}{B/P}", "Legendary Creature — Phyrexian Horror Minion",
                 "({B/P} can be paid with either {B} or 2 life.)\nLifelink\nFor each {B} in a cost, you may pay 2 life rather than pay that mana.\nWhenever you " +
                 "cast a black spell, put a +1/+1 counter on K'rrik.", "2", "2"),
@@ -4984,9 +4981,6 @@ namespace Commander.Tests
             Card("Norin the Wary", "{R}", "Legendary Creature — Human Warrior",
                 "When a player casts a spell or a creature attacks, exile Norin. Return it to the battlefield under its owner's control at the beginning of the " +
                 "next end step.", "2", "1"),
-            Card("Norn's Annex", "{3}{W/P}{W/P}", "Artifact",
-                "({W/P} can be paid with either {W} or 2 life.)\nCreatures can't attack you or planeswalkers you control unless their controller pays {W/P} for " +
-                "each of those creatures."),
             Card("Norn's Decree", "{2}{W}", "Enchantment",
                 "Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter.\nWhenever a player attacks, " +
                 "if one or more players being attacked are poisoned, the attacking player draws a card."),

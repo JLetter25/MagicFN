@@ -142,12 +142,13 @@ dotnet run -c Release -- play 40 1                    40 games with random legal
 dotnet run -c Release -- bots 40 1                    40 games of the bots with their own decks
 dotnet run -c Release -- ignored 3500                 words of Full cards that made no difference to what the game does
 dotnet run -c Release -- watch 100 0                  what each of those Full cards does in a small test game
+dotnet run -c Release -- watch more 1750 0            abilities that `watch` does not set off, in two longer games
 dotnet run -c Release -- watch decks                  the same for every card in the ready-made decks
 dotnet run -c Release -- explain 3500 0 "Sol Ring"    what the game understood of one card
 ```
 
 "Full" only means that the text was understood. `ignored`, `watch` and `explain` are there to compare it with what the card
-really does.
+really does. `watch more` ends with what it could not set off either (NEVER SEEN), which needs a test of its own.
 
 The games are checked after every action, and the same seed gives the same game again. `play 40 1 3500 names.txt` makes half
 of each deck out of the cards in a list, which is how new cards are tried out.

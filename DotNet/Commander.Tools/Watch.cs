@@ -49,6 +49,49 @@ namespace Commander.Tools
             return 0;
         }
 
+        /// <summary>
+        /// Only for the triggered abilities that nothing sets off in the usual test game: many more things happen, and it says
+        /// what each of them did, and which abilities were still never seen.
+        /// </summary>
+        public static int PrintMore(int count, int first, IReadOnlyCollection<string> names)
+        {
+            var cards = PopularCards.Get(count).Skip(first).Where(c => names.Count == 0 || names.Any(c.HasName))
+                .Where(c => DeckCoverageReport.Create("", new[] { c }).Cards[0].Level == CoverageLevel.Full).ToList();
+            foreach (var result in cards.AsParallel().AsOrdered().Select(More).Where(r => r != null)) Console.WriteLine(result);
+            return 0;
+        }
+
+        private static string More(CardDefinition card)
+        {
+            var text = $"## {card.Name} {card.ManaCost} ({card.TypeLine}) {card.Power}/{card.Toughness}\n{card.OracleText}";
+            try
+            {
+                var usual = new Watch(card);
+                if (!usual._card.Face.IsPermanent) return null;
+                var wanted = usual._card.Face.Behavior.Triggers.Select(t => t.Text).Distinct().ToList();
+                usual.Run();
+                wanted.RemoveAll(usual._fired.Contains);
+                if (wanted.Count == 0) return null;
+                foreach (var run in new Action<Watch>[] { w => w.RunMore(), w => w.RunStillMore() })
+                {
+                    if (wanted.Count == 0) break;
+                    var with = new Watch(card);
+                    run(with);
+                    var without = new Watch(Blank);
+                    run(without);
+                    // Only what set off one of those abilities.
+                    with._stages.RemoveAll(s => !with._firedIn.TryGetValue(s.Stage, out var fired) || !fired.Overlaps(wanted));
+                    text += with.Compare(without);
+                    wanted.RemoveAll(with._fired.Contains);
+                }
+                return text + string.Concat(wanted.Select(w => "\nNEVER SEEN: " + w));
+            }
+            catch (Exception e)
+            {
+                return $"{text}\n!! {e.GetType().Name}: {e.Message}";
+            }
+        }
+
         private static string Of(CardDefinition card)
         {
             var text = string.Join("\n", new[] { $"## {card.Name} {card.ManaCost} ({card.TypeLine}) {card.Power}/{card.Toughness}", card.OracleText });
@@ -129,12 +172,23 @@ namespace Commander.Tools
                 _atStart = Describe();
             }
             var result = _engine.SubmitAction(action);
+            Notice();
             if (result.Error != null) throw new InvalidOperationException($"{action.GetType().Name}: {result.Error}");
             if (_watched == null || State.Stack.Contains(_watched) || State.PendingChoice != null) return;
             var now = Describe();
             // A spell itself always moves.
             if (_watched.Kind != StackItemKind.Spell && now.Count == _atStart.Count && now.All(n => _atStart.TryGetValue(n.Key, out var count) && count == n.Value)) _choices.Add("NOTHING HAPPENS: " + _watched.Ability?.Text);
             _watched = null;
+        }
+
+        private readonly HashSet<string> _fired = new HashSet<string>();
+        private readonly HashSet<string> _firedNow = new HashSet<string>();
+        private readonly Dictionary<string, HashSet<string>> _firedIn = new Dictionary<string, HashSet<string>>();
+
+        private void Notice()
+        {
+            if (_card == null) return;
+            foreach (var item in State.Stack.Where(i => i.Kind != StackItemKind.Spell && i.SourceCardId == _card.InstanceId && i.Ability != null)) _firedNow.Add(item.Ability.Text);
         }
 
         private readonly int _way;
@@ -211,6 +265,112 @@ namespace Commander.Tools
             if (_card.Zone == ZoneType.Battlefield) Do("CARD DIES", () => Kill(_card));
         }
 
+        /// <summary>One kind of thing after the other, each caused by a spell of the first player.</summary>
+        private void RunMore()
+        {
+            Play(_card, "CAST");
+            Do("COMMANDER", () => Play(State.GetPlayer(0).GetZone(ZoneType.Command).FirstOrDefault(c => c.IsCommander), "COMMANDER"));
+            foreach (var (stage, text) in new[]
+            {
+                ("GAIN LIFE", "You gain 3 life."), ("P1 GAINS LIFE", "Each opponent gains 3 life."), ("LOSE LIFE", "Each player loses 1 life."),
+                ("DRAW 2", "Draw two cards."), ("P1 DRAWS 2", "Each opponent draws two cards."), ("SCRY", "Scry 2."), ("SURVEIL", "Surveil 2."),
+                ("MILL", "Each player mills five cards."), ("DISCARD", "Discard three cards."), ("P1 DISCARDS", "Each opponent discards three cards."),
+                ("TREASURE", "Create two Treasure tokens."), ("FOOD", "Create a Food token."), ("CLUE", "Investigate."), ("TOKEN", "Create a 1/1 green Elf creature token."), ("COUNTER", "Put a +1/+1 counter on target creature you control."),
+                ("MINUS COUNTER", "Put a -1/-1 counter on target creature you control."), ("PROLIFERATE", "Proliferate."), ("POISON", "Each opponent gets a poison counter."),
+                ("TARGET MINE", "Target creature you control gains trample until end of turn."), ("HURT", "This spell deals 1 damage to each creature and each player."),
+                ("BLINK", "Exile target creature you control, then return it to the battlefield under its owner's control."), ("BOUNCE", "Return target creature you control to its owner's hand."),
+                ("EXILE", "Exile target creature an opponent controls."), ("REGROW", "Return target card from your graveyard to your hand."), ("REANIMATE", "Return target creature card from your graveyard to the battlefield."),
+                ("EXILE GRAVEYARDS", "Exile all graveyards."), ("SACRIFICE", "Each player sacrifices a creature of their choice."), ("SACRIFICE ARTIFACT", "Each player sacrifices an artifact of their choice."),
+                ("SACRIFICE ENCHANTMENT", "Each player sacrifices an enchantment of their choice."), ("SACRIFICE LAND", "Each player sacrifices a land of their choice."),
+                ("SEARCH", "Each player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles."), ("MONARCH", "You become the monarch."), ("RING", "The Ring tempts you."), ("ENERGY", "You get {E}{E}{E}.")
+            }) Play(Put(0, MockDecks.Card("Event", "{2}{R}", "Sorcery", text), ZoneType.Hand), stage);
+            Play(Put(0, MockDecks.Card("Changer", "{4}{U}", "Creature — Shapeshifter", "Changeling\nHaste", 4, 4), ZoneType.Hand), "CHANGELING");
+            Play(Put(0, MockDecks.Card("Legend", "{5}{W}{B}", "Legendary Artifact Creature — Construct", "Haste\nFlying", 6, 6), ZoneType.Hand), "LEGEND");
+            Play(Put(0, MockDecks.Card("Sword", "{1}", "Artifact — Equipment", "Equipped creature gets +1/+1.\nEquip {0}"), ZoneType.Hand), "EQUIPMENT");
+            Play(Put(0, MockDecks.Card("Cloak", "{G}", "Enchantment — Aura", "Enchant creature you control\nEnchanted creature gets +1/+1."), ZoneType.Hand), "AURA");
+            Do("EQUIP", () => _engine.SubmitAction(new ActivateAbility(0, Find(0, ZoneType.Battlefield, "Sword").InstanceId, 0, targets: new[] { GameTarget.Card(Find(0, ZoneType.Battlefield, "Legend").InstanceId) })));
+            Do("SWORD DIES", () => Kill(0, "Sword"));
+            Do("CHANGELING DIES", () => Kill(0, "Changer"));
+            Play(Put(0, MockDecks.Card("Changer", "{4}{U}", "Creature — Shapeshifter", "Changeling\nHaste", 4, 4), ZoneType.Hand), "CHANGELING");
+            Do("ATTACKED CARD", () => { if (_card.Face.HasType("Aura")) return; if (_card.Face.HasType("Equipment")) Attach(); });
+            Fight(0, 1, "ALL ATTACK P1");
+            Do("MY END", () => GoTo(TurnStep.Upkeep, 1));
+            Do("P1 MAIN", () => GoTo(TurnStep.PrecombatMain, 1));
+            Fight(1, 0, "P1 ATTACKS ME, BLOCKED", blocks: true);
+            Do("TO MY TURN", () => GoTo(TurnStep.PrecombatMain, 0));
+            Fight(0, 1, "ALL ATTACK P1, BLOCKED", blocks: true);
+        }
+
+        /// <summary>What <see cref="RunMore"/> has no place for: mana, cycling, what opponents do, single attackers, and a lot of everything.</summary>
+        private void RunStillMore()
+        {
+            for (var i = 0; i < 3; i++) Put(1, MockDecks.BasicLand('R'));
+            foreach (var player in State.Players) player.Life = 100;
+            _before = Describe();
+            var second = Put(0, _card.Definition, ZoneType.Hand);
+            Do("CYCLE", () => Use(second, a => a.CardId == second.InstanceId));
+            Play(_card, "CAST");
+            Do("COMMANDER", () => Play(State.GetPlayer(0).GetZone(ZoneType.Command).FirstOrDefault(c => c.IsCommander), "COMMANDER"));
+            // An Aura or Equipment is worn by the one that attacks alone.
+            var hero = Put(0, MockDecks.Card("Hero", "{4}{W}", "Legendary Creature — Human", "Haste", 6, 9));
+            if (_card.Zone == ZoneType.Battlefield && (_card.Face.HasType("Aura") || _card.Face.HasType("Equipment"))) ((IGameEffects)_engine).Attach(_card.InstanceId, hero.InstanceId);
+            Do("COUNTERS", () => ((IGameEffects)_engine).AddCounters(hero.InstanceId, CounterType.PlusOnePlusOne, 1));
+            Do("TOKENS", () => { foreach (var token in new[] { "Treasure", "Food", "Clue" }) ((IGameEffects)_engine).CreateTokens(0, MockDecks.Card(token, "", "Token Artifact — " + token), 1, false); });
+            foreach (var token in new[] { "Treasure", "Food", "Clue" }) Do("SACRIFICE " + token.ToUpperInvariant(), () => { if (Find(0, ZoneType.Battlefield, token) is CardInstance t) ((IGameEffects)_engine).Sacrifice(new[] { t.InstanceId }); });
+            Do("TAP CARD", () => { if (_card.Zone == ZoneType.Battlefield) ((IGameEffects)_engine).SetTapped(_card.InstanceId, true); });
+            Do("UNTAP CARD", () => { if (_card.Zone == ZoneType.Battlefield) ((IGameEffects)_engine).SetTapped(_card.InstanceId, false); });
+            Do("MANA FROM CARD", () => Use(_card, a => a.CardId == _card.InstanceId && _card.Face.HasType("Land")));
+            Do("MANA FROM LAND", () => Use(Find(0, ZoneType.Battlefield, "Forest") ?? Put(0, MockDecks.BasicLand('G')), a => true));
+            Play(Find(0, ZoneType.Hand, "Swamp"), "MY LAND");
+            Play(Put(0, MockDecks.Card("Colossus", "{9}", "Artifact Creature — Construct", "", 9, 9), ZoneType.Hand), "COLOSSUS");
+            Play(Put(0, MockDecks.Card("Spree", "{W}{U}{B}{R}{G}", "Sorcery", "You gain 1 life."), ZoneType.Hand), "GOLD SPELL");
+            var free = Put(0, MockDecks.Card("Gift", "{0}", "Artifact"), ZoneType.Hand);
+            Play(free, "FREE SPELL");
+            Fight(0, 1, "ATTACK ALONE", only: hero);
+            Do("MY END", () => GoTo(TurnStep.Upkeep, 1));
+            Do("P1 MAIN", () => GoTo(TurnStep.PrecombatMain, 1));
+            Play(Find(1, ZoneType.Hand, "Swamp"), "P1 LAND");
+            Play(Put(1, MockDecks.Card("Tale", "{2}{R}", "Sorcery", "You gain 1 life."), ZoneType.Hand), "P1 SORCERY");
+            Play(Find(1, ZoneType.Hand, "Ring"), "P1 ARTIFACT");
+            Play(Find(1, ZoneType.Hand, "Fox"), "P1 CREATURE");
+            Play(Put(1, MockDecks.Card("Gift", "{0}", "Artifact"), ZoneType.Hand), "P1 FREE SPELL");
+            Play(Put(1, MockDecks.Card("Poke", "{R}", "Sorcery", "Target creature an opponent controls gets +0/+1 until end of turn."), ZoneType.Hand), "P1 CRIME");
+            Do("P1 MANA", () => Use(Put(1, MockDecks.BasicLand('R')), a => true));
+            Do("P1 ABILITY", () => Use(Put(1, MockDecks.Card("Gadget", "{1}", "Artifact Creature — Construct", "{0}: You gain 1 life.", 1, 1)), a => true));
+            Do("P1 END", () => GoTo(TurnStep.Upkeep, 2));
+            Do("TO MY TURN", () => GoTo(TurnStep.PrecombatMain, 0));
+            foreach (var small in State.GetPlayer(0).Battlefield.Where(c => c.IsCreature && c != _card).ToList()) ((IGameEffects)_engine).AddCounters(small.InstanceId, CounterType.PlusOnePlusOne, 1);
+            Put(0, MockDecks.Card("Scout", "{1}{R}", "Creature — Human Zombie Scout", "Haste\nFlying", 7, 7));
+            ((IGameEffects)_engine).CreateTokens(0, MockDecks.Card("Zombie", "", "Token Creature — Zombie", "Haste\nFlying", 7, 7), 1, false);
+            Do("GROW", () => { });
+            Fight(0, 1, "ALL ATTACK P1");
+            Do("PLAGUE", () => { foreach (var c in State.Players.SelectMany(p => p.Battlefield).Where(c => c.IsCreature && c.Name is "Bird" or "Elf").ToList()) ((IGameEffects)_engine).AddCounters(c.InstanceId, CounterType.MinusOneMinusOne, 9); });
+            // A lot of everything, for the conditions that count something.
+            foreach (var letter in "WUBRGWUBRGWUBRGWWWWUUUUBBBBRRRRGGGG") Put(0, MockDecks.BasicLand(letter));
+            foreach (var name in new[] { "Hill", "Lake", "Moor", "Wood", "Cave" }) Put(0, MockDecks.Card(name, "", "Land"));
+            for (var i = 0; i < 5; i++) Put(0, MockDecks.Creature("Ghoul", "{B}", "Zombie", 1, 1), ZoneType.Graveyard);
+            if (_card.Zone == ZoneType.Battlefield) foreach (var kind in new[] { "growth", "charge", "quest", "hour", "lore" }) if (_card.Definition.OracleText.Contains(kind + " counter")) ((IGameEffects)_engine).AddCounters(_card.InstanceId, kind, 20);
+            Do("LOTS", () => ((IGameEffects)_engine).CreateTokens(0, MockDecks.Card("Treasure", "", "Token Artifact — Treasure"), 30, false));
+            Play(Put(0, MockDecks.BasicLand('R'), ZoneType.Hand), "MY LAND WITH LOTS");
+            Do("MY END WITH LOTS", () => GoTo(TurnStep.Upkeep, 1));
+            Do("MY TURN WITH LOTS", () => GoTo(TurnStep.PrecombatMain, 0));
+        }
+
+        /// <summary>The first ability of a card that is allowed now and that matches.</summary>
+        private void Use(CardInstance card, Func<ActivateAbility, bool> which)
+        {
+            if (State.Decision != DecisionType.Priority) return;
+            Fill(card.OwnerId);
+            if (LegalActionGenerator.GetPlays(State, card.OwnerId).OfType<ActivateAbility>().FirstOrDefault(a => a.CardId == card.InstanceId && which(a)) is ActivateAbility use && _engine.SubmitAction(use).Error is string error) _choices.Add("cannot: " + error);
+        }
+
+        /// <summary>The card itself, if it is an Equipment, goes onto a creature that is large enough to survive.</summary>
+        private void Attach()
+        {
+            var on = Find(0, ZoneType.Battlefield, "Legend");
+            if (on != null && _card.Zone == ZoneType.Battlefield) ((IGameEffects)_engine).Attach(_card.InstanceId, on.InstanceId);
+        }
+
         private CardInstance Find(int player, ZoneType zone, string name) => State.GetPlayer(player).GetZone(zone).LastOrDefault(c => c.Name == name);
 
         private void Kill(int player, string name)
@@ -251,14 +411,27 @@ namespace Commander.Tools
             Close(stage);
         }
 
-        private void Fight(int attacker, int defender, string stage) => Do(stage, () =>
+        private void Fight(int attacker, int defender, string stage, bool blocks = false, CardInstance only = null) => Do(stage, () =>
         {
+            _blocks = blocks;
             GoTo(TurnStep.DeclareAttackers, attacker);
             if (State.Decision != DecisionType.DeclareAttackers) return;
-            var attacks = LegalActionGenerator.GetPossibleAttacks(State, attacker).Where(a => a.Target.PlayerId == defender).GroupBy(a => a.AttackerId).Select(g => g.First()).ToArray();
+            var attacks = LegalActionGenerator.GetPossibleAttacks(State, attacker).Where(a => a.Target.PlayerId == defender && (only == null || a.AttackerId == only.InstanceId)).GroupBy(a => a.AttackerId).Select(g => g.First()).ToArray();
             if (_engine.SubmitAction(new DeclareAttackers(attacker, attacks)).Error != null) AttackSomehow();
             GoTo(TurnStep.PostcombatMain, attacker);
+            _blocks = false;
         });
+
+        private bool _blocks;
+
+        /// <summary>With as many blockers as can block something, each a different attacker if possible.</summary>
+        private void Block()
+        {
+            var player = State.DecisionPlayerId;
+            var all = _blocks ? LegalActionGenerator.GetPossibleBlocks(State, player).GroupBy(b => b.BlockerId).Select((g, i) => g.ElementAt(i % g.Count())).ToArray() : Array.Empty<BlockDeclaration>();
+            if (all.Length > 0 && _engine.SubmitAction(new DeclareBlockers(player, all)).Error == null) return;
+            Submit(new DeclareBlockers(player));
+        }
 
         /// <summary>Passes until the stack is empty.</summary>
         private void Settle()
@@ -288,7 +461,7 @@ namespace Commander.Tools
                 {
                     case DecisionType.Choice: Answer(); break;
                     case DecisionType.DeclareAttackers: AttackSomehow(); break;
-                    case DecisionType.DeclareBlockers: Submit(new DeclareBlockers(State.DecisionPlayerId)); break;
+                    case DecisionType.DeclareBlockers: Block(); break;
                     default: Submit(new PassPriority(State.DecisionPlayerId)); break;
                 }
             }
@@ -327,7 +500,11 @@ namespace Commander.Tools
             var now = Describe();
             var changes = now.Keys.Union(_before.Keys).Select(key => (Key: key, Change: now.GetValueOrDefault(key) - _before.GetValueOrDefault(key)))
                 .Where(c => c.Change != 0).Select(c => $"{(c.Change > 0 ? "+" : "")}{c.Change} {c.Key}").ToList();
+            Notice();
             _stages.Add((stage, changes, _choices.ToList()));
+            _fired.UnionWith(_firedNow);
+            _firedIn[stage] = new HashSet<string>(_firedNow);
+            _firedNow.Clear();
             _choices.Clear();
             _before = now;
         }

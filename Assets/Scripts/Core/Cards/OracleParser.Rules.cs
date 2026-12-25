@@ -437,9 +437,10 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] StackRules =
         {
-            new Rule(@"counter (?<what>target .*abilit.*)", (p, m) =>
+            new Rule(@"counter (?<upto>up to one )?(?<what>target .*abilit.*)", (p, m) =>
             {
                 var target = p.AddStackTarget(m.Groups["what"].Value);
+                if (target >= 0 && m.Groups["upto"].Success) Optional(p._scope.Targets[target]);
                 return target < 0 ? null : new CounterOnStack(target);
             }),
             new Rule(@"you may choose new targets for (?<what>target .+)", (p, m) =>

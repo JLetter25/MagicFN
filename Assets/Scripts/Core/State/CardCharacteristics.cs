@@ -76,6 +76,11 @@ namespace Commander.Core.State
             _types = original._types.Where(t => (!changes.ReplacesCardTypes || t == "Legendary" || t == "Snow" || t == "Basic") && (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
+            if (changes.IfMissing is MissingKeyword missing && !original.HasKeyword(missing.Name) && !original.OracleText.Contains(missing.Name))
+            {
+                Behavior = Behavior.With(missing.Abilities);
+                Behavior.Enters = (Behavior.Enters ?? new EntersRule()).WithCounters(missing.Counter, missing.Count);
+            }
             if (changes.Power != null) Behavior.Power = null;
             if (changes.Toughness != null) Behavior.Toughness = null;
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);

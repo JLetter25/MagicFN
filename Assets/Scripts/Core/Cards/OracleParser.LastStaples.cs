@@ -230,7 +230,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?<exchange>Exchange control of [^.]+)\. If you do, (?<then>.+)", (p, m) =>
             {
                 var exchange = p.ParseExchange(m.Groups["exchange"].Value);
-                var then = exchange == null ? null : p.ParseEffect(Capitalize(m.Groups["then"].Value));
+                var then = exchange == null ? null : p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(exchange, new Conditional(HasExchanged, then));
             }),
             new Rule(@"(?<exchange>Exchange control of [^.]+)\. If you don't(?: or can't make an exchange)?, (?<then>[^.]+)\.(?<still> This ability still resolves if its target becomes illegal\.)?", (p, m) =>

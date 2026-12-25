@@ -66,7 +66,7 @@ namespace Commander.Core.Cards
 
         private static string RewordNear(string line)
         {
-            foreach (var (from, to) in NearRewords.Concat(NearSentenceRewords).Concat(PlainRewords).Concat(PlainFamilyRewords).Concat(BroadRewords).Concat(RemainingRewords).Concat(SceneRewords).Concat(SharedRewords).Concat(LastRewords)) line = from.Replace(line, to);
+            foreach (var (from, to) in NearRewords.Concat(NearSentenceRewords).Concat(PlainRewords).Concat(PlainFamilyRewords).Concat(BroadRewords).Concat(RemainingRewords).Concat(SceneRewords).Concat(SharedRewords).Concat(LastRewords).Concat(LastWordRewords)) line = from.Replace(line, to);
             return line;
         }
 

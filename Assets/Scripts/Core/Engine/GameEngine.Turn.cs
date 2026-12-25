@@ -315,6 +315,11 @@ namespace Commander.Core.Engine
                         var defender = State.GetPlayer(defenders[0]);
                         if (!defender.HasLost && LegalActionGenerator.GetPossibleBlocks(State, defender.PlayerId).Count > 0)
                         {
+                            if (State.Combat.BlocksChosenBy is int chooser && !State.GetPlayer(chooser).HasLost)
+                            {
+                                StartProcess(State.GetPlayer(chooser), ChooseBlocks(chooser, defender));
+                                return;
+                            }
                             WaitFor(DecisionType.DeclareBlockers, defender);
                             return;
                         }

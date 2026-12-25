@@ -80,6 +80,44 @@ namespace Commander.Core.Engine
             else AnnounceBlocks(player, action);
         }
 
+        /// <summary>
+        /// "You choose which creatures block this combat and how those creatures block", one creature after the other. Blocks that are not
+        /// legal together have to be chosen once more, and after three tries the game leaves out what is too much.
+        /// </summary>
+        private IEnumerable<ChoiceRequest> ChooseBlocks(int chooserId, PlayerState defender)
+        {
+            string problem = null;
+            for (var tries = 0; tries < 3; tries++)
+            {
+                var blocks = new List<BlockDeclaration>();
+                foreach (var own in LegalActionGenerator.GetPossibleBlocks(State, defender.PlayerId).GroupBy(b => b.BlockerId).ToList())
+                {
+                    var (blocker, left) = (State.GetCard(own.Key), own.Select(b => State.GetCard(b.AttackerId)).ToList());
+                    for (var i = 0; i < ActionRules.GetMostBlocks(blocker) && left.Count > 0; i++)
+                    {
+                        var ask = ChoiceRequest.ForCards(chooserId, $"{(problem == null ? "" : problem + " Choose again. ")}Which attacker does {blocker.Name} of {defender.Name} block?", left, "Block {0}", i == 0 ? "Don't block" : "Nothing more");
+                        yield return ask;
+                        if (ask.CardId == null) break;
+                        blocks.Add(new BlockDeclaration(blocker.InstanceId, ask.CardId.Value));
+                        left.Remove(State.GetCard(ask.CardId.Value));
+                    }
+                }
+                var action = new DeclareBlockers(defender.PlayerId, blocks.ToArray());
+                problem = ActionRules.GetBlockError(State, action);
+                if (problem != null) continue;
+                foreach (var request in FinishBlocks(defender, action)) yield return request;
+                yield break;
+            }
+            foreach (var request in FinishBlocks(defender, LegalActionGenerator.GetSmallestBlock(State, defender.PlayerId))) yield return request;
+        }
+
+        private IEnumerable<ChoiceRequest> FinishBlocks(PlayerState player, DeclareBlockers action)
+        {
+            State.Combat.DefendersToDeclare.Remove(player.PlayerId);
+            if (ActionRules.GetBlockTax(State, action.Blocks) is ManaCost tax) foreach (var request in PayToBlock(player, action, tax)) yield return request;
+            else AnnounceBlocks(player, action);
+        }
+
         private IEnumerable<ChoiceRequest> PayToBlock(PlayerState player, DeclareBlockers action, ManaCost tax)
         {
             foreach (var request in PayForCombat(player, ActionRules.CreateBlockPayment(State, action, tax), "to block")) yield return request;

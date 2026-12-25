@@ -44,7 +44,15 @@ namespace Commander.Core.Cards
         internal Effects.CardFilter DevoursOnly { get; set; }
 
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
-        internal List<(string Type, Amount Count)> MoreCounters { get; } = new List<(string Type, Amount Count)>();
+        internal List<(string Type, Amount Count)> MoreCounters { get; private set; } = new List<(string Type, Amount Count)>();
+
+        /// <summary>The same rule with more counters. The original stays as it is, because other cards share it.</summary>
+        internal EntersRule WithCounters(string type, Amount count)
+        {
+            var result = (EntersRule)MemberwiseClone();
+            result.MoreCounters = MoreCounters.Append((type, count)).ToList();
+            return result;
+        }
     }
 
     /// <summary>What has to be given up, or the permanent goes to its owner's graveyard instead of entering.</summary>
@@ -90,8 +98,28 @@ namespace Commander.Core.Cards
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();
 
+        /// <summary>For "except it has vanishing 3 if that creature doesn't have vanishing".</summary>
+        internal MissingKeyword IfMissing { get; set; }
+
         /// <summary>Counters it enters with. With a type, only if the copy has that type.</summary>
         public List<(string Counter, string OnlyIfType)> Counters { get; } = new List<(string Counter, string OnlyIfType)>();
+    }
+
+    /// <summary>A keyword that a copy only gets if what it copies does not have it, and the counters that belong to it.</summary>
+    internal sealed class MissingKeyword
+    {
+        public MissingKeyword(string name, CardBehavior abilities, string counter, int count)
+        {
+            Name = name;
+            Abilities = abilities;
+            Counter = counter;
+            Count = count;
+        }
+
+        public string Name { get; }
+        public CardBehavior Abilities { get; }
+        public string Counter { get; }
+        public int Count { get; }
     }
 
     /// <summary>"You may have this creature enter as a copy of any creature on the battlefield."</summary>

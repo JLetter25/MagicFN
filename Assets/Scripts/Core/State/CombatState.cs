@@ -97,6 +97,9 @@ namespace Commander.Core.State
         /// <summary>Attacked players who have not declared blockers yet, in turn order.</summary>
         internal List<int> DefendersToDeclare { get; }
 
+        /// <summary>For "you choose which creatures block this combat and how those creatures block": who does it for all players.</summary>
+        internal int? BlocksChosenBy { get; set; }
+
         /// <summary>The attackers that a creature blocks. Usually there is no more than one.</summary>
         public IEnumerable<AttackingCreature> FindBlockedBy(int cardId) => _attackers.Where(a => a.BlockerIds.Contains(cardId));
 

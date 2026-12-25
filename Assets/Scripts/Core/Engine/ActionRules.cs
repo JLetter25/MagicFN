@@ -275,7 +275,7 @@ namespace Commander.Core.Engine
         internal static bool DamagesAsUnblocked(GameState state, AttackingCreature attack) => attack.IsBlocked && CanDamageTarget(state, attack) &&
             state.FindRules(RuleType.DamageAsUnblocked).Any(r => r.Fits(r.Ability.Rule.Cards, state.GetCard(attack.CardId)));
 
-        private static string GetBlockError(GameState state, DeclareBlockers action)
+        internal static string GetBlockError(GameState state, DeclareBlockers action)
         {
             if (GetBlockProblem(state, action) is string problem) return problem;
             var tax = GetBlockTax(state, action.Blocks);

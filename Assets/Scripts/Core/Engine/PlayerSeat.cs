@@ -37,8 +37,11 @@ namespace Commander.Core.Engine
         /// <summary>Who takes the first turn. Null picks a random player, which depends only on the seed.</summary>
         public int? StartingPlayerId { get; set; }
 
-        /// <summary>When true, a player's first mulligan does not cost a card.</summary>
-        public bool HasFreeFirstMulligan { get; set; } = true;
+        /// <summary>
+        /// Whether a player's first mulligan does not cost a card. Null follows the rules, where it is free in a game
+        /// that begins with more than two players.
+        /// </summary>
+        public bool? HasFreeFirstMulligan { get; set; }
 
         /// <summary>
         /// Divides combat damage among several blockers without asking: lethal damage to each in turn, and the

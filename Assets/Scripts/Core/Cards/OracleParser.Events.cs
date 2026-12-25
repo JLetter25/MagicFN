@@ -140,13 +140,17 @@ namespace Commander.Core.Cards
             return null;
         }
 
+        /// <summary>"~" after two events, one of which may be its own death: only the event still knows a card that has left.</summary>
+        private static readonly CardSet SelfInTrigger = new CardSet("this",
+            c => (c.Trigger?.Card == c.Source ? CardSet.TriggerCard : CardSet.Source).Find(c), c => new[] { c.Source });
+
         /// <summary>Words such as "it" and "that player" can only be used when they mean the same after both events.</summary>
         private void KeepSharedMeaning(Scope other)
         {
             if (other.It?.Text != _scope.It?.Text) _scope.It = _scope.That = null;
             if (other.ThatPlayer?.Text != _scope.ThatPlayer?.Text) _scope.ThatPlayer = null;
             if (other.ThatMuch != _scope.ThatMuch) _scope.ThatMuch = null;
-            if (other.This != _scope.This) _scope.This = CardSet.TriggerCard;
+            if (other.This.Text != _scope.This.Text) _scope.This = SelfInTrigger;
             _scope.IsAboutCastSpell &= other.IsAboutCastSpell;
         }
 

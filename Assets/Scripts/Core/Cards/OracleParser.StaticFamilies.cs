@@ -19,7 +19,8 @@ namespace Commander.Core.Cards
         /// <summary>Lines that say two things at once, or that belong to the card itself.</summary>
         private bool TryFamilyLine(string line)
         {
-            if (Regex.IsMatch(line, @"^If ~ would (?:be put into a graveyard|die)(?: from anywhere)?, exile it instead\.$", Options)) return _behavior.ExiledInsteadOfGraveyard = true;
+            var exiled = Regex.Match(line, @"^If ~ would (?:be put into a graveyard(?: from anywhere)?|(?<dies>die)), exile it instead\.$", Options);
+            if (exiled.Success) return exiled.Groups["dies"].Success ? _behavior.ExiledInsteadOfDying = true : _behavior.ExiledInsteadOfGraveyard = true;
             if (Regex.IsMatch(line, @"^(?:A deck can have (?:any number of|up to [a-z]+) cards named ~|Compleated)\.?$", Options)) return true;
 
             // "~ enters tapped with two charge counters on it", "~ enters tapped. As it enters, choose a color."
@@ -350,7 +351,6 @@ namespace Commander.Core.Cards
                 return number < 0 ? null : new[] { new StaticAbility(m.Value) { SetsHandSize = number } };
             }),
             new StaticRule("players play with the top cards? of their libraries revealed", (p, m) => Only(m, new RuleChange(RuleType.SeesTopOfLibrary) { IsRevealed = true })),
-            new StaticRule("(?<who>enchanted player) can't gain life", (p, m) => null),
 
             // Entering.
             new StaticRule("(?<what>.+?) enter untapped", (p, m) =>

@@ -159,7 +159,7 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.GetCounters(CounterType.Finality) > 0) return ZoneType.Exile;
             if (FindReplacements(ReplacementType.ExileInsteadOfGraveyard, card.OwnerId, card).Any(r => (!card.IsToken || !r.OnlyCards) && (!r.OnlyFromBattlefield || card.Zone == ZoneType.Battlefield))) return ZoneType.Exile;
             var behavior = (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior;
-            if (behavior.ExiledInsteadOfGraveyard) return ZoneType.Exile;
+            if (behavior.ExiledInsteadOfGraveyard || (behavior.ExiledInsteadOfDying && card.Zone == ZoneType.Battlefield && card.IsCreature)) return ZoneType.Exile;
             return behavior.ShufflesInsteadOfGraveyard ? ZoneType.Library : destination;
         }
 

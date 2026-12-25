@@ -89,17 +89,20 @@ namespace Commander.Core.Cards
             {
                 var all = new List<TriggerCondition>();
                 (CardSet It, CardSet That, PlayerSet Player, Amount Much)? meaning = null;
+                CardSet self = null;
                 foreach (var one in several)
                 {
                     _scope = new Scope();
                     var found = ParseEvent(one);
                     if (found == null) return null;
                     all.AddRange(found);
+                    self = self == null || self.Text == _scope.This.Text ? _scope.This : SelfInTrigger;
                     var now = (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch);
                     // Words such as "it" can only be used when they mean the same after each event.
                     meaning = meaning == null || (meaning.Value.It?.Text == now.It?.Text && meaning.Value.Player?.Text == now.ThatPlayer?.Text) ? now : (null, null, null, null);
                 }
                 (_scope.It, _scope.That, _scope.ThatPlayer, _scope.ThatMuch) = meaning.Value;
+                _scope.This = self;
                 return all;
             }
             if (ParseRareEvent(text) is List<TriggerCondition> rare) return rare;

@@ -36,7 +36,7 @@ Full means that the game understood the text. It does not mean that somebody tes
 The main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
 **Coverage** button on the rules test screen described below. It is always up to date.
 
-Of the 1,050 most played Commander cards, 1,015 were Full on December 25, 2026. Among the things that do not work yet are morph
+Of the 1,050 most played Commander cards, 1,016 were Full on December 25, 2026. Among the things that do not work yet are morph
 and other face-down creatures, choosing a card name as a card enters, dungeons, coins and most dice, player Curses,
 multikicker, bestow, madness and dredge.
 [CLAUDE.md](CLAUDE.md) has the detailed list, the other known gaps and the roadmap.
@@ -137,6 +137,7 @@ run downloads the most played Commander cards from Scryfall.
 cd DotNet/Commander.Tools
 dotnet run -c Release -- coverage 1050 2000 3500      how many of the most played cards are Full
 dotnet run -c Release -- lines 3500 lines.txt         every line of those cards that does nothing yet
+dotnet run -c Release -- why 3500 why.txt             which part of those lines is not understood, and how often
 dotnet run -c Release -- play 40 1                    40 games with random legal moves, starting with seed 1
 dotnet run -c Release -- bots 40 1                    40 games of the bots with their own decks
 ```

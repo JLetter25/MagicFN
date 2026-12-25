@@ -38,9 +38,16 @@
     white-space: normal;
 }
 
+.help-keys {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
 .help-key {
     flex-direction: row;
     flex-shrink: 0;
+    width: 49%; /* Two of exactly half do not always fit, because of rounding. */
     margin-top: 6px;
 }
 
@@ -57,7 +64,7 @@
     width: 300px;
     padding: 10px 14px;
     border-radius: 12px;
-    background-color: rgba(12, 17, 29, 0.94);
+    background-color: rgb(12, 17, 29);
     white-space: normal;
     font-size: 15px;
 }

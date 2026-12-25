@@ -33,7 +33,7 @@ namespace Commander.Table3D
         {
             ("Space", "Press the large button"),
             ("W", "Wait: stop the time to respond"),
-            ("E", "Stop at every step, also after your own spells, for full control"),
+            ("E", "Stop at every step, for full control"),
             ("B, 1-4, F", "The full board, one player, or a free view"),
             ("L", "The full log"),
             ("H", "This page"),
@@ -58,9 +58,10 @@ namespace Commander.Table3D
                 foreach (var line in lines) text.Add(new Label(line), "help-line");
             }
             text.Add(new Label("Keys"), "heading").AddToClassList("help-part");
+            var keys = text.Add(new VisualElement(), "help-keys");
             foreach (var (key, meaning) in Keys)
             {
-                var row = text.Add(new VisualElement(), "help-key");
+                var row = keys.Add(new VisualElement(), "help-key");
                 row.Add(new Label(key), "strong");
                 row.Add(new Label(meaning));
             }

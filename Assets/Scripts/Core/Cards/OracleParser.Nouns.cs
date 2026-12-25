@@ -493,6 +493,7 @@ namespace Commander.Core.Cards
         private static int ParseWord(string text)
         {
             var words = new[] { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen" };
+            if (text == "thirty" || text == "forty" || text == "fifty") return text == "thirty" ? 30 : text == "forty" ? 40 : 50;
             if (int.TryParse(text, out var number)) return number;
             if (text == "a" || text == "an") return 1;
             return text == "twenty" ? 20 : Array.IndexOf(words, text);
@@ -565,7 +566,7 @@ namespace Commander.Core.Cards
                 var colors = new[] { "first", "second" }.Where(g => match.Groups[g].Success).Select(g => ParseColor(match.Groups[g].Value)).ToList();
                 return colors.Contains(null) ? null : Amount.Devotion(colors.Select(c => c.Value).ToArray());
             }
-            match = Regex.Match(text, @"^(?<what>its|~'s|that creature's|that card's|that permanent's|that spell's|the sacrificed (?:creature|permanent|artifact)'s) (?<stat>power|toughness|mana value)$", Options);
+            match = Regex.Match(text, @"^(?<what>its|~'s|that creature's|that card's|that permanent's|that spell's|that artifact's|that enchantment's|that land's|that token's|the sacrificed (?:creature|permanent|artifact)'s) (?<stat>power|toughness|mana value)$", Options);
             if (match.Success)
             {
                 var what = match.Groups["what"].Value.ToLowerInvariant();

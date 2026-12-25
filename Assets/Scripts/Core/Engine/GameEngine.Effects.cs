@@ -237,7 +237,7 @@ namespace Commander.Core.Engine
                 foreach (var hit in dealt.Where(h => h.Target.CardId != null))
                 {
                     var harmed = State.GetCard(hit.Target.CardId.Value);
-                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment });
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Moment = moment, Source = card, IsCombatDamage = isCombatDamage });
                 }
             }
         }
@@ -403,6 +403,18 @@ namespace Commander.Core.Engine
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return;
             if (amount > 0) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
             ChangeCounters(card, counterType, amount);
+        }
+
+        void IGameEffects.TakeFromStack(int cardId, ZoneType destination)
+        {
+            var item = State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId);
+            if (item != null) RemoveFromStack(item, isCountered: false, $"{item.Name} leaves the stack.", destination);
+        }
+
+        void IGameEffects.Unattach(int cardId)
+        {
+            State.GetCard(cardId).AttachedToId = null;
+            State.Touch();
         }
 
         void IGameEffects.AddPoison(int playerId, int amount) => AddPoison(State.GetPlayer(playerId), amount);

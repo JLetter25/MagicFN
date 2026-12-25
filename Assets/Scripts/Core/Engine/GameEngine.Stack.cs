@@ -43,6 +43,7 @@ namespace Commander.Core.Engine
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var times = 1 + (source.Zone != ZoneType.Battlefield || ability.IsOncePerTurn ? 0
                 : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => r.Cause == null || IsCausedBy(r, happened, source)));
+            if (ability.When.IsForEach && !ability.IsOncePerTurn) times *= Math.Max(1, happened.Amount);
             for (var i = 0; i < times; i++)
             {
                 _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
@@ -205,6 +206,7 @@ namespace Commander.Core.Engine
             }
 
             Raise(new StackResolved(item), $"{item.Describe()} resolves.");
+            if (item.Kind == StackItemKind.Ability) card.CountResolution(item.Ability);
             if (item.Kind == StackItemKind.Spell && card.Face.IsPermanent)
             {
                 foreach (var request in EnterBattlefield(card, item.ControllerId, false, card.CurrentFaceIndex, item, copiedFace: card.CopiedFace)) yield return request;

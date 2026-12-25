@@ -20,6 +20,9 @@ namespace Commander.Core.Cards
         public CardFilter RevealToEnterUntapped { get; internal set; }
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
+
+        /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
+        internal List<(string Type, Amount Count)> MoreCounters { get; } = new List<(string Type, Amount Count)>();
     }
 
     /// <summary>What is different about a copy: the part after "except". It belongs to what later copies copy.</summary>
@@ -34,6 +37,12 @@ namespace Commander.Core.Cards
         public int? Toughness { get; internal set; }
         public IReadOnlyList<ManaType> Colors { get; internal set; }
         public bool HasNoManaCost { get; internal set; }
+
+        /// <summary>For "except it's a 4/4 black Zombie": it loses the creature types that it had.</summary>
+        internal bool ReplacesCreatureTypes { get; set; }
+
+        /// <summary>For "in addition to its other colors".</summary>
+        internal bool AddsColors { get; set; }
 
         /// <summary>For "it has haste" and abilities in quotation marks.</summary>
         public CardBehavior Abilities { get; } = new CardBehavior();

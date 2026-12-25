@@ -45,7 +45,7 @@ namespace Commander.Core.Engine
             Raise(new AttackersDeclared(player.PlayerId, action.Attacks), $"{player.Name}: {action.Describe(State)}.");
 
             // Once for "whenever you attack", and once for each creature.
-            Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId });
+            Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId, Moment = attackers });
             foreach (var attack in attackers)
             {
                 Trigger(new TriggerEvent(TriggerType.Attacks) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = attackers });

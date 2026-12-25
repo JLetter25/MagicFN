@@ -63,6 +63,9 @@ namespace Commander.Core.State
         public const string MustAttack = "Attacks each combat if able";
         public const string CannotBeCountered = "Can't be countered";
         public const string AttacksDespiteDefender = "Can attack as though it didn't have defender";
+        public const string NeedsThreeBlockers = "Can't be blocked except by three or more creatures";
+        public const string OnlyOneBlocker = "Can't be blocked by more than one creature";
+        public const string BlocksOnlyFlying = "Can block only creatures with flying";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
@@ -122,7 +125,16 @@ namespace Commander.Core.State
                 case "vampires": return (c, _) => c.Effective.HasType("Vampire");
                 case "werewolves": return (c, _) => c.Effective.HasType("Werewolf");
                 case "zombies": return (c, _) => c.Effective.HasType("Zombie");
-                default: return null;
+                default:
+                    var number = System.Text.RegularExpressions.Regex.Match(quality, @"^mana value (\d+) or (less|greater)$");
+                    if (number.Success)
+                    {
+                        var limit = int.Parse(number.Groups[1].Value);
+                        return number.Groups[2].Value == "less" ? (Func<CardInstance, int, bool>)((c, _) => c.ManaValue <= limit) : (c, _) => c.ManaValue >= limit;
+                    }
+                    // "Protection from Wizards"
+                    var type = quality.Length > 0 && char.IsUpper(quality[0]) ? Cards.Subtypes.Find(quality) : null;
+                    return type == null ? (Func<CardInstance, int, bool>)null : (c, _) => c.Effective.HasType(type);
             }
         }
     }

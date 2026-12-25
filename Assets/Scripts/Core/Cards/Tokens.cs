@@ -35,9 +35,13 @@ namespace Commander.Core.Cards
                 case "Blood": return Create(name, "Token Artifact — Blood", "{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.");
                 case "Gold": return Create(name, "Token Artifact — Gold", "Sacrifice this artifact: Add one mana of any color.");
                 case "Lander": return Create(name, "Token Artifact — Lander", "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.");
+                case "Map": return Create(name, "Token Artifact — Map", "{1}, {T}, Sacrifice this artifact: Target creature you control explores. Activate only as a sorcery.");
                 default: return null;
             }
         }
+
+        /// <summary>A token that is no creature.</summary>
+        internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);
 
         private static CardDefinition Create(string name, string typeLine, string text) => new CardDefinition
         {

@@ -86,6 +86,10 @@ namespace Commander.Core.Engine
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
         void SetTapped(int cardId, bool isTapped);
         void Attach(int cardId, int toCardId);
+        void Unattach(int cardId);
+
+        /// <summary>Moves a spell somewhere else without countering it, so that it does not resolve.</summary>
+        void TakeFromStack(int cardId, ZoneType destination);
         void AddContinuousEffect(ContinuousEffect effect);
         void AddExtraTurn(int playerId);
 

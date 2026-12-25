@@ -127,6 +127,7 @@ namespace Commander.Core.Engine
         public static string GetEvasionError(GameState state, CardInstance attacker, CardInstance blocker)
         {
             if (attacker.HasKeyword(Keyword.CannotBeBlocked)) return $"{attacker.Name} can't be blocked.";
+            if (blocker.HasKeyword(Keyword.BlocksOnlyFlying) && !attacker.HasKeyword(Keyword.Flying)) return $"{blocker.Name} can block only creatures with flying.";
             if (attacker.IsProtectedFrom(blocker)) return $"{attacker.Name} has protection from {blocker.Name}.";
             if (attacker.HasKeyword(Keyword.Flying) && !blocker.HasKeyword(Keyword.Flying) && !blocker.HasKeyword(Keyword.Reach))
             {
@@ -214,6 +215,12 @@ namespace Commander.Core.Engine
             var error = action.Blocks.Select(b => GetBlockerError(state, action.PlayerId, b)).FirstOrDefault(e => e != null);
             if (error != null) return error;
 
+            foreach (var group in action.Blocks.GroupBy(b => b.AttackerId))
+            {
+                var attacker = state.GetCard(group.Key);
+                if (attacker.HasKeyword(Keyword.NeedsThreeBlockers) && group.Count() < 3) return $"It takes three or more creatures to block {attacker.Name}.";
+                if (attacker.HasKeyword(Keyword.OnlyOneBlocker) && group.Count() > 1) return $"{attacker.Name} can't be blocked by more than one creature.";
+            }
             var menace = action.Blocks.GroupBy(b => b.AttackerId).Where(g => g.Count() == 1)
                 .Select(g => state.GetCard(g.Key)).FirstOrDefault(c => c.HasKeyword(Keyword.Menace));
             return menace == null ? null : $"{menace.Name} has menace, so it takes two or more creatures to block it.";

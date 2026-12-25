@@ -277,7 +277,16 @@ namespace Commander.Core.State
         /// <returns>False when it had already been used.</returns>
         internal bool UseOncePerTurn(object what) => _usedThisTurn.Add(what);
         internal bool WasUsedThisTurn(object what) => _usedThisTurn.Contains(what);
-        internal void ForgetUses() => _usedThisTurn.Clear();
+        internal void ForgetUses()
+        {
+            _usedThisTurn.Clear();
+            _resolvedThisTurn.Clear();
+        }
+
+        // For "if this is the second time this ability has resolved this turn".
+        private readonly Dictionary<object, int> _resolvedThisTurn = new Dictionary<object, int>();
+        internal void CountResolution(object ability) => _resolvedThisTurn[ability] = GetResolutions(ability) + 1;
+        internal int GetResolutions(object ability) => _resolvedThisTurn.TryGetValue(ability, out var n) ? n : 0;
 
         internal void SetEffective(Characteristics characteristics, int version)
         {

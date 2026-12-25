@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
             if (TryStatic(line)) return true;
 
             var activated = ActivatedLine.Match(line);
-            return activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line);
+            return (activated.Success && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line)) || TryLineInParts(line);
         }
 
         // ---------------------------------------------------------------- Whole lines

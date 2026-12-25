@@ -237,6 +237,9 @@ namespace Commander.Core.Cards
         /// <summary>Together with <see cref="OnlyToPlayers"/>, for "to a player or planeswalker".</summary>
         public bool OrToPlaneswalkers { get; internal set; }
 
+        /// <summary>For "whenever a counter is put on": it triggers for each of them, even when they are put there together.</summary>
+        internal bool IsForEach { get; set; }
+
         /// <summary>For anything the other properties cannot say. It gets the event, and the source and its controller.</summary>
         internal Func<TriggerEvent, EffectContext, bool> Fits { get; set; }
 
@@ -298,6 +301,9 @@ namespace Commander.Core.Cards
         /// <summary>"Those tokens plus an additional Food token are created instead."</summary>
         public CardDefinition ExtraToken { get; internal set; }
 
+        /// <summary>The card type that the other tokens need for it, or null for any.</summary>
+        internal string OnlyWithTokensOf { get; set; }
+
         /// <summary>Whether there is an extra token for each of the others, and not only one.</summary>
         public bool IsExtraForEach { get; internal set; }
 
@@ -312,6 +318,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "a permanent or player": also for poison counters.</summary>
         internal bool IncludesPlayers { get; set; }
+
+        /// <summary>For permanents that enter with as many counters as something says, instead of <see cref="Plus"/>.</summary>
+        internal Amount Amount { get; set; }
 
         /// <summary>For "half that many ..., rounded down".</summary>
         internal bool IsHalved { get; set; }

@@ -20,6 +20,9 @@ namespace Commander.Core.Cards
         public string Text { get; internal set; }
         public Effect Effect { get; }
         public IReadOnlyList<TargetSpec> Targets { get; }
+
+        /// <summary>For spree and tiered: what choosing this mode costs in addition.</summary>
+        internal ManaCost Cost { get; set; }
     }
 
     /// <summary>
@@ -41,6 +44,12 @@ namespace Commander.Core.Cards
         public int MaximumModes { get; internal set; } = 1;
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
+
+        /// <summary>For "You may choose the same mode more than once."</summary>
+        internal bool MayRepeatModes { get; set; }
+
+        /// <summary>For escalate: the cost of each mode after the first.</summary>
+        internal ManaCost Escalate { get; set; }
 
         /// <summary>For "you may choose both instead": unless this is true, only one mode can be chosen.</summary>
         public Condition MoreModesIf { get; internal set; }
@@ -78,6 +87,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Also for landcycling and the like.</summary>
         internal bool IsCycling { get; set; }
+
+        /// <summary>For suspend, foretell and plot, which happen at once and do not use the stack.</summary>
+        internal bool IsSpecialAction { get; set; }
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -162,7 +174,10 @@ namespace Commander.Core.Cards
         ActivatesAbility,
         /// <summary>A spell or ability was aimed at an opponent, something of theirs, or a card in their graveyard.</summary>
         CommitsCrime,
-        BecomesMonarch
+        BecomesMonarch,
+
+        /// <summary>The Ring tempts a player. The card is the creature that carries it.</summary>
+        TemptedByRing
     }
 
     /// <summary>Which card a trigger watches.</summary>

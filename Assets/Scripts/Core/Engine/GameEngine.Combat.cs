@@ -44,6 +44,8 @@ namespace Commander.Core.Engine
         {
             Raise(new AttackersDeclared(player.PlayerId, action.Attacks), $"{player.Name}: {action.Describe(State)}.");
 
+            foreach (var card in attackers.Select(a => State.GetCard(a.CardId)).Where(c => c.HasKeyword(Keyword.Decayed))) SacrificeAfterCombat(card);
+
             // Once for "whenever you attack", and once for each creature.
             Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId, Moment = attackers });
             foreach (var attack in attackers)

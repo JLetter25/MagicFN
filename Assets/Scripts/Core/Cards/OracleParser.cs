@@ -152,6 +152,7 @@ namespace Commander.Core.Cards
 
         public static CardBehavior Parse(string name, string manaCost, string typeLine, string oracleText)
         {
+            if (oracleText?.Contains("Gift a") == true && ParseWithGift(name, manaCost, typeLine, oracleText) is CardBehavior gift) return gift;
             var parser = new OracleParser(name, manaCost ?? "", typeLine);
             parser.AddBasicLandTypes();
             if (typeLine.Contains("Siege"))
@@ -180,7 +181,7 @@ namespace Commander.Core.Cards
             var lines = new List<string>();
             foreach (var line in (oracleText ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()))
             {
-                if (line.StartsWith("•", StringComparison.Ordinal) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
+                if ((line.StartsWith("•", StringComparison.Ordinal) || line.StartsWith("+ {", StringComparison.Ordinal)) && lines.Count > 0) lines[lines.Count - 1] += "\n" + line;
                 else if (line.Length > 0) lines.Add(line);
             }
             return lines;
@@ -230,6 +231,11 @@ namespace Commander.Core.Cards
             var line = Normalize(original);
             if (line.Length == 0) return; // Nothing but reminder text.
             if (_typeLine.Contains("Class") && TryLevelLine(line, original)) return;
+            if (TryConditionalLine(original) is bool isConditional)
+            {
+                (isConditional ? _behavior.ImplementedLines : _behavior.UnimplementedLines).Add(original);
+                return;
+            }
             _isBelowLevelLine |= LevelLine.IsMatch(line);
             if (_isBelowLevelLine)
             {
@@ -305,7 +311,7 @@ namespace Commander.Core.Cards
             if (modes.Count > 1)
             {
                 if (_spellModes.Count > 0) return false;
-                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum, MoreModesIf = _moreModesIf };
+                _behavior.Spell = new SpellAbility(line, modes.ToArray()) { MinimumModes = minimum, MaximumModes = maximum, MoreModesIf = _moreModesIf, Escalate = _escalate };
                 return true;
             }
             _spellModes.Add(modes[0]);

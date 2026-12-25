@@ -26,6 +26,7 @@ namespace Commander.Core.Effects
             Looks = card.Effective;
             Face = card.Face;
             ChosenType = card.ChosenType;
+            Attacks = card.AttackTarget;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
         }
@@ -50,6 +51,9 @@ namespace Commander.Core.Effects
         /// <summary>What a copy of it looks like.</summary>
         internal CardCharacteristics Face { get; }
         internal string ChosenType { get; }
+
+        /// <summary>For ninjutsu: whom it was attacking, or None.</summary>
+        internal GameTarget Attacks { get; }
         internal IReadOnlyList<string> Keywords { get; }
         public IReadOnlyDictionary<string, int> Counters { get; }
     }

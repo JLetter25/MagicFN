@@ -96,7 +96,7 @@ namespace Commander.Core.Engine
             State.ActivePlayerId = player.PlayerId;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
-            foreach (var card in State.Battlefield) card.ForgetUses();
+            foreach (var card in State.Battlefield.Concat(State.Emblems)) card.ForgetUses();
             ForgetTurn();
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;
@@ -141,7 +141,7 @@ namespace Commander.Core.Engine
 
         private void AdvanceStep()
         {
-            foreach (var player in State.Players) player.ManaPool.EndStep(isEndOfTurn: State.Step == TurnStep.Cleanup);
+            foreach (var player in State.Players) player.ManaPool.EndStep(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat);
 
             switch (State.Step)
             {

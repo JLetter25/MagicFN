@@ -426,7 +426,7 @@ namespace Commander.Core.Cards
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text);
             _who = before;
             return effect;
         }

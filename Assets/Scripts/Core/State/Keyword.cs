@@ -66,6 +66,14 @@ namespace Commander.Core.State
         public const string NeedsThreeBlockers = "Can't be blocked except by three or more creatures";
         public const string OnlyOneBlocker = "Can't be blocked by more than one creature";
         public const string BlocksOnlyFlying = "Can block only creatures with flying";
+        public const string Ascend = "Ascend";
+        public const string StartYourEngines = "Start your engines!";
+
+        /// <summary>Can't block, and is sacrificed at end of combat when it attacks.</summary>
+        public const string Decayed = "Decayed";
+
+        /// <summary>For encore, with the number of the player that it has to attack.</summary>
+        internal const string MustAttackPlayer = "Attacks player ";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
@@ -73,7 +81,7 @@ namespace Commander.Core.State
         {
             Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
+            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
         };
 
         /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>

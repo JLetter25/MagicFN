@@ -132,6 +132,9 @@ namespace Commander.Core.Cards
         /// <summary>For "If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
         public bool MayBeginInPlay { get; internal set; }
 
+        /// <summary>For reconfigure: this Equipment is a creature while it is not attached to one.</summary>
+        internal bool IsReconfigurable { get; set; }
+
         /// <summary>For Auras: what they can enchant.</summary>
         public TargetSpec Enchant { get; internal set; }
         public Cost AdditionalCost { get; internal set; }
@@ -188,7 +191,8 @@ namespace Commander.Core.Cards
                 LastChapter = LastChapter,
                 IsRegistered = IsRegistered,
                 ShufflesInsteadOfGraveyard = ShufflesInsteadOfGraveyard,
-                MayBeginInPlay = MayBeginInPlay
+                MayBeginInPlay = MayBeginInPlay,
+                IsReconfigurable = IsReconfigurable
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

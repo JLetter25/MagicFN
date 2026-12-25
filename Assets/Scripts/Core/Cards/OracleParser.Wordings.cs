@@ -246,6 +246,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreClause(string text)
         {
+            if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
             if (unless.Success)
             {
@@ -620,6 +621,7 @@ namespace Commander.Core.Cards
 
         private CardSet ParseMoreCards(string text)
         {
+            if (Regex.IsMatch(text, "^your Ring-bearer$", Options)) return RingBearer;
             if (Regex.IsMatch(text, "^each (?:of )?(?:them|those creatures|those permanents)$", Options)) return _scope.Those ?? _scope.That;
             var lower = text.ToLowerInvariant();
             if (Regex.IsMatch(lower, "^(?:the token|the tokens|those tokens|the copy)$")) return _scope.That;
@@ -736,6 +738,12 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
+            var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
+            if (own.Success)
+            {
+                var type = own.Groups["e"].Success ? CounterType.Energy : own.Groups["type"].Value.ToLowerInvariant();
+                return new Amount(text, c => c.Controller.GetCounters(type));
+            }
             var match = Regex.Match(text, "^(?<kinds>Auras?(?: and Equipment)?|Equipment) attached to (?<what>it|~|that creature)$", Options);
             if (match.Success)
             {
@@ -754,6 +762,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseMoreCondition(string text)
         {
+            if (ParseMechanicCondition(text) is Condition mechanic) return mechanic;
             var match = Regex.Match(text, "^~ is attached to a creature$", Options);
             if (match.Success) return new Condition(text, c => CardSet.Attached.Find(c).Any(o => o.IsCreature));
             match = Regex.Match(text, "^you have exactly (?<n>[a-z]+) cards? in your hand$", Options);
@@ -797,6 +806,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseMoreEvent(string text)
         {
+            if (ParseMechanicEvent(text) is List<TriggerCondition> mechanic) return mechanic;
             var match = Regex.Match(text, "^you cycle ~$", Options);
             if (match.Success)
             {
@@ -1112,6 +1122,7 @@ namespace Commander.Core.Cards
 
         private bool TryMoreLines(string line)
         {
+            if (TryMechanicLines(line)) return true;
             // Spells whose text has "the sacrificed creature" for what they cost.
             if (_isSpell && _behavior.AdditionalCost?.Sacrifice != null && _behavior.AdditionalCost.SacrificeCount == 1) _scope.Sacrificed = CardSet.Sacrificed;
             return false;

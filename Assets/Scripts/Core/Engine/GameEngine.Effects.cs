@@ -42,7 +42,15 @@ namespace Commander.Core.Engine
                 }
                 MoveOrAsk(new[] { card }, ZoneType.Hand, toBottom: false);
                 card.DrawnOnTurn = State.TurnNumber;
-                if (State.Step != TurnStep.Setup) Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
+                if (State.Step == TurnStep.Setup) continue;
+                var isFirstThisTurn = !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId);
+                Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
+                // Miracle. Everybody sees which card it is once it can be cast this way.
+                if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;
+                foreach (var miracle in card.Face.Behavior.Triggers.Where(t => t.Zone == ZoneType.Hand))
+                {
+                    AddTrigger(miracle, card, new TriggerEvent(TriggerType.DrawsCard) { Card = card, PlayerId = player.PlayerId, Amount = 1 });
+                }
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
@@ -288,6 +296,15 @@ namespace Commander.Core.Engine
 
         private void AddPoison(PlayerState player, int amount)
         {
+            amount = ChangePlayerCounters(player, amount);
+            if (amount <= 0) return;
+            player.PoisonCounters += amount;
+            WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
+        }
+
+        /// <summary>What other effects make of the number of counters that a player gets.</summary>
+        private int ChangePlayerCounters(PlayerState player, int amount)
+        {
             // The same as for counters on permanents, but only for abilities that say "or player".
             foreach (var active in State.FindStatics(s => s.Replacement?.IncludesPlayers == true).OrderBy(s => s.Ability.Replacement.IsHalved ? int.MaxValue : s.Ability.Replacement.Times))
             {
@@ -295,9 +312,7 @@ namespace Commander.Core.Engine
                 if ((replacement.Player == Side.You) != (active.ControllerId == ActingPlayerId) || (replacement.Cards != null && active.ControllerId != player.PlayerId)) continue;
                 amount = replacement.IsHalved ? amount / 2 : amount * replacement.Times + replacement.Plus;
             }
-            if (amount <= 0) return;
-            player.PoisonCounters += amount;
-            WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
+            return amount;
         }
 
         private static int ParseToxic(string keyword) =>
@@ -400,8 +415,8 @@ namespace Commander.Core.Engine
         void IGameEffects.AddCounters(int cardId, string counterType, int amount)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame) return;
-            if (amount > 0) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
+            if ((card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) || card.HasLeftGame) return;
+            if (amount > 0 && card.Zone == ZoneType.Battlefield) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
             ChangeCounters(card, counterType, amount);
         }
 

@@ -46,6 +46,18 @@ namespace Commander.Core.Engine
         void AddCounters(int cardId, string counterType, int amount);
         void AddPoison(int playerId, int amount);
 
+        /// <summary>Energy, experience and the like.</summary>
+        void AddPlayerCounters(int playerId, string type, int amount);
+        void BecomeMonarch(int playerId);
+
+        /// <summary>One more ability for the Ring, before the player chooses who carries it.</summary>
+        void ImproveRing(int playerId);
+        void ChooseRingBearer(int playerId, int? cardId);
+        void IncreaseSpeed(int playerId);
+
+        /// <summary>Mana that lasts until the end of combat.</summary>
+        void AddCombatMana(int playerId, ManaType type, int count);
+
         /// <summary>How many cards a player really mills when they would mill this many.</summary>
         int FindMillCount(int playerId, int count);
 

@@ -501,7 +501,7 @@ namespace Commander.Core.Engine
         private void Attach(CardInstance card, CardInstance to)
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
-            if (to.IsProtectedFrom(card) || card.IsCreature || (card.IsEquipment && !to.IsCreature)) return;
+            if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature)) return;
             if (card.IsAura && card.Face.Behavior.Enchant != null && !CanEnchant(card, to)) return;
             card.AttachedToId = to.InstanceId;
             card.Timestamp = State.NextId++;

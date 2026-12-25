@@ -111,7 +111,32 @@ namespace Commander.Core.Engine
         public IReadOnlyList<Cost> Costs { get; private set; } = Array.Empty<Cost>();
 
         /// <summary>Null when there is no way to pay, as for a card without a mana cost.</summary>
-        public ManaCost Mana { get; private set; }
+        public ManaCost Mana
+        {
+            get => AddModeCosts(_mana, Modes);
+            private set => _mana = value;
+        }
+        private ManaCost _mana;
+
+        /// <summary>For spree, tiered and escalate, where the modes cost something themselves.</summary>
+        private ManaCost AddModeCosts(ManaCost mana, IReadOnlyList<int> modes)
+        {
+            if (mana == null || Ability == null || modes.Count == 0) return mana;
+            foreach (var mode in modes.Where(m => m >= 0 && m < Ability.Modes.Count && Ability.Modes[m].Cost != null)) mana = mana.Plus(Ability.Modes[mode].Cost);
+            if (Ability.Escalate != null) for (var i = 1; i < modes.Count; i++) mana = mana.Plus(Ability.Escalate);
+            return mana;
+        }
+
+        /// <summary>Whether the mana for the spell with these modes is there.</summary>
+        public bool CanPayFor(IReadOnlyList<int> modes)
+        {
+            if (Ability == null || Mana == null || (Ability.Escalate == null && Ability.Modes.All(m => m.Cost == null))) return true;
+            var before = Modes;
+            Modes = modes.ToList();
+            var isPossible = GetPhyrexianChoices(0).Any();
+            Modes = before;
+            return isPossible;
+        }
         public int Tax { get; private set; }
 
         private bool IsOnlyPayment { get; set; }
@@ -199,7 +224,7 @@ namespace Commander.Core.Engine
         /// <summary>Modes that could be chosen now, because there are targets for them.</summary>
         public IEnumerable<int> GetPossibleModes() => Ability == null
             ? Enumerable.Empty<int>()
-            : Enumerable.Range(0, Ability.Modes.Count).Where(m => Targeting.CanChooseAll(Ability.Modes[m].Targets, Context) && !(Ability.OnlyNewModes && Card.WasUsedThisTurn((Ability, m))));
+            : Enumerable.Range(0, Ability.Modes.Count).Where(m => Targeting.CanChooseAll(Ability.Modes[m].Targets, Context) && !(Ability.OnlyNewModes && Card.WasUsedThisTurn((Ability, m))) && CanPayFor(Modes.Append(m).ToList()));
 
         /// <summary>Everything can be chosen and paid in at least one way.</summary>
         /// <returns>Why not, or null.</returns>
@@ -214,7 +239,7 @@ namespace Commander.Core.Engine
             {
                 if (!Targeting.CanChooseAll(TargetSpecs, Context)) return $"There is no legal target for {name}.";
             }
-            else if (GetPossibleModes().Count() < Ability.MinimumModes)
+            else if (GetPossibleModes().Count() < (Ability.MayRepeatModes ? 1 : Ability.MinimumModes))
             {
                 return $"There is no legal target for {name}.";
             }
@@ -230,6 +255,7 @@ namespace Commander.Core.Engine
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (!Player.CanPayLife(GetLife(cost, 0))) return "You do not have enough life.";
+                if (cost.Energy > Player.GetCounters(CounterType.Energy)) return "You do not have enough energy.";
                 if (cost.Loyalty < 0 && !cost.IsLoyaltyX && Card.Loyalty < -cost.Loyalty) return $"{Card.Name} does not have enough loyalty.";
                 if (cost.RemovesCounterType != null && Card.GetCounters(cost.RemovesCounterType) < cost.RemovesCounterCount)
                 {
@@ -289,6 +315,7 @@ namespace Commander.Core.Engine
         {
             if (Costs.Any(c => c.IsLoyaltyX)) return Card.Loyalty;
             var limits = Costs.Where(c => c.IsSacrificeX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Count()).Concat(Costs.Where(c => c.IsLifeX).Select(_ => Player.CanPayLife(1) ? Player.Life : 0)).ToList();
+            limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => Player.GetCounters(CounterType.Energy)));
             limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => Card.GetCounters(c.RemovesCounterType)));
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();
             var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;

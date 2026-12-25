@@ -40,6 +40,25 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>Role tokens, which are Auras.</summary>
+        /// <returns>Null for a name that is not known.</returns>
+        internal static CardDefinition FindRole(string name)
+        {
+            string text;
+            switch (name)
+            {
+                case "Cursed": text = "Enchanted creature has base power and toughness 1/1."; break;
+                case "Monster": text = "Enchanted creature gets +1/+1 and has trample."; break;
+                case "Royal": text = "Enchanted creature gets +1/+1 and has ward {1}."; break;
+                case "Sorcerer": text = "Enchanted creature gets +1/+1 and has \"Whenever this creature attacks, scry 1.\""; break;
+                case "Virtuous": text = "Enchanted creature gets +1/+1 for each enchantment you control."; break;
+                case "Wicked": text = "Enchanted creature gets +1/+1.\nWhen this token is put into a graveyard from the battlefield, each opponent loses 1 life."; break;
+                case "Young Hero": text = "Enchanted creature has \"Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it.\""; break;
+                default: return null;
+            }
+            return Create(name + " Role", "Token Enchantment — Aura Role", "Enchant creature\n" + text);
+        }
+
         /// <summary>A token that is no creature.</summary>
         internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);
 

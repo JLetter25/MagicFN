@@ -20,6 +20,14 @@ namespace Commander.Core.State
         /// <summary>For Sagas.</summary>
         public const string Lore = "lore";
 
+        /// <summary>For suspend, impending and vanishing.</summary>
+        public const string Time = "time";
+        public const string Charge = "charge";
+
+        // For players.
+        public const string Energy = "energy";
+        public const string Experience = "experience";
+
         /// <summary>One of these is removed instead of damage, or instead of being destroyed by an effect.</summary>
         public const string Shield = "shield";
 
@@ -109,6 +117,9 @@ namespace Commander.Core.State
 
         /// <summary>For exert and "doesn't untap during its controller's next untap step".</summary>
         internal bool SkipsNextUntap { get; set; }
+
+        /// <summary>What it is attacking, or None.</summary>
+        internal GameTarget AttackTarget => _state.Combat?.Attackers.FirstOrDefault(a => a.CardId == InstanceId)?.Target ?? GameTarget.None;
 
         /// <summary>For battles: the player who defends it.</summary>
         public int? ProtectorId { get; internal set; }

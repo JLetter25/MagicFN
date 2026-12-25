@@ -23,6 +23,7 @@ namespace Commander.Core.Engine
             FireDelayedTriggers(happened);
             var sources = State.Battlefield.Concat(State.Emblems).ToList();
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
+            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Exile)));
             // A spell can trigger when it is cast itself, and a card when it is discarded.
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield) sources.Add(happened.Card);
             foreach (var source in sources)
@@ -31,6 +32,7 @@ namespace Commander.Core.Engine
                 {
                     // Abilities of cards in graveyards only work there, except for those on what has just happened to the card itself.
                     if ((ability.Zone == ZoneType.Graveyard) != (source.Zone == ZoneType.Graveyard) && (source != happened.Card || ability.Zone == ZoneType.Graveyard)) continue;
+                    if (ability.Zone == ZoneType.Hand || (ability.Zone == ZoneType.Exile ? source.Zone != ZoneType.Exile : source.Zone == ZoneType.Exile && source != happened.Card)) continue;
                     if (IsTriggered(ability, source, happened)) AddTrigger(ability, source, happened);
                 }
             }
@@ -79,7 +81,7 @@ namespace Commander.Core.Engine
             if (when.ExceptFromBattlefield && happened.IsFromBattlefield) return false;
             if (when.CounterType != null && when.CounterType != happened.CounterType) return false;
             if (when.Chapter != 0 && when.Chapter != happened.Chapter) return false;
-            if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source && !source.IsEmblem && ability.Zone != ZoneType.Graveyard) return false;
+            if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source && !source.IsEmblem && ability.Zone != ZoneType.Graveyard && ability.Zone != ZoneType.Exile) return false;
 
             var context = new EffectContext(State, source, source.ControllerId);
             if (when.Type == TriggerType.Landfall)
@@ -214,6 +216,7 @@ namespace Commander.Core.Engine
             else
             {
                 if (item.Kind == StackItemKind.Spell) ReportMissingRules(card);
+                if (item.Kind == StackItemKind.Spell && card.HasKeyword(Keyword.Ascend)) CheckCitysBlessing(State.GetPlayer(item.ControllerId));
                 foreach (var request in _effects.Resolve(item, this)) yield return request;
             }
             // An effect may have moved the card already. A permanent that cannot enter goes to the graveyard, too.

@@ -32,15 +32,19 @@ namespace Commander.Core.State
         private int _typeChangesVersion = -1;
         private IReadOnlyList<(CardInstance Source, Modification Change)> _typeChanges;
 
-        internal GameState(int seed, IReadOnlyList<PlayerState> players)
+        internal GameState(int seed, IReadOnlyList<PlayerState> players, Engine.MatchRules rules)
         {
             Seed = seed;
             Random = new DeterministicRandom(seed);
             Players = players;
+            Rules = rules;
             foreach (var player in players) player.Game = this;
         }
 
         public int Seed { get; }
+
+        /// <summary>What the players agreed on before the game.</summary>
+        public Engine.MatchRules Rules { get; }
 
         /// <summary>All players in turn order, including those who have lost.</summary>
         public IReadOnlyList<PlayerState> Players { get; }

@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Client;
+using Commander.Core.Engine;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Commander.Table3D
+{
+    /// <summary>
+    /// The settings, in one window over the menu or the table: the rules of the next match, and what only concerns you.
+    /// Everything counts as soon as it is changed, so there is nothing to confirm.
+    /// </summary>
+    internal sealed class SettingsPanel : VisualElement
+    {
+        private const string StyleSheetResource = "SettingsPanel";
+
+        private static readonly (MulliganRule Value, string Name)[] MulliganRules =
+        {
+            (MulliganRule.Official, "Official"), (MulliganRule.FirstIsFree, "First one free"), (MulliganRule.AllAreFree, "All free"), (MulliganRule.None, "None")
+        };
+
+        private static readonly (int Value, string Name)[] TurnTimes = { (0, "Off"), (60, "1 min"), (120, "2 min"), (180, "3 min"), (300, "5 min") };
+        private static readonly (int Value, string Name)[] ResponseTimes = { (3, "3 s"), (6, "6 s"), (10, "10 s"), (0, "No limit") };
+
+        private static readonly (SoundType Value, string Name)[] Sounds =
+        {
+            (SoundType.Creature, "Creatures"), (SoundType.CreatureDamage, "Damage to creatures"), (SoundType.PlayerDamage, "Damage to players"),
+            (SoundType.BoardWipe, "Board wipes"), (SoundType.Instant, "Instants"), (SoundType.Sorcery, "Sorceries")
+        };
+
+        private readonly GameSetup _setup;
+        private readonly LocalSettings _local;
+        private readonly Action _onLocalChange;
+        private readonly Action _onDisplayChange;
+        private readonly Action<SoundType> _onListen;
+        private readonly Action _onClose;
+        private readonly Button _matchTab;
+        private readonly Button _localTab;
+        private readonly Label _note;
+        private readonly ScrollView _rows;
+        private bool _isMatchShown = true;
+        private bool _isGameRunning;
+
+        /// <param name="setup">Has the settings of the next match.</param>
+        /// <param name="local">What only concerns you.</param>
+        /// <param name="onLocalChange">After a change of volume, speed or time.</param>
+        /// <param name="onDisplayChange">After a change of the resolution or of full screen.</param>
+        /// <param name="onListen">Plays a sound that was turned on.</param>
+        /// <param name="onClose">After the window is closed.</param>
+        public SettingsPanel(GameSetup setup, LocalSettings local, Action onLocalChange, Action onDisplayChange, Action<SoundType> onListen, Action onClose)
+        {
+            _setup = setup;
+            _local = local;
+            _onLocalChange = onLocalChange;
+            _onDisplayChange = onDisplayChange;
+            _onListen = onListen;
+            _onClose = onClose;
+            styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
+            AddToClassList("settings");
+            name = "settings";
+
+            var window = this.Add(new VisualElement(), "settings-window");
+            window.AddToClassList("panel");
+            var top = window.Add(new VisualElement(), "settings-top");
+            _matchTab = top.Add(new Button(() => ShowTab(true)) { text = "Match", name = "match-tab" }, "choice");
+            _localTab = top.Add(new Button(() => ShowTab(false)) { text = "Sound and Display", name = "local-tab" }, "choice");
+            top.Add(new VisualElement(), "settings-space");
+            top.Add(new Button(Close) { text = "Done", name = "close-settings" }, "primary-button");
+            _note = window.Add(new Label(), "note");
+            _rows = window.Add(new ScrollView(), "settings-rows");
+            style.display = DisplayStyle.None;
+        }
+
+        public bool IsOpen => style.display == DisplayStyle.Flex;
+
+        /// <param name="isGameRunning">True when the match settings come too late for the game at the table.</param>
+        public void Open(bool isGameRunning)
+        {
+            _isGameRunning = isGameRunning;
+            style.display = DisplayStyle.Flex;
+            // At the table, the match can no longer be changed.
+            ShowTab(!isGameRunning);
+        }
+
+        public void Close()
+        {
+            style.display = DisplayStyle.None;
+            _onClose();
+        }
+
+        private void ShowTab(bool isMatch)
+        {
+            _isMatchShown = isMatch;
+            _matchTab.EnableInClassList("choice--on", isMatch);
+            _localTab.EnableInClassList("choice--on", !isMatch);
+            _note.text = isMatch ? _isGameRunning ? "These count from the next game." : "The rules of the next game." : "Only for you, and right away.";
+            Rebuild();
+        }
+
+        /// <summary>Called when a change adds or removes a row, but not while a slider moves, because that would let go of it.</summary>
+        private void Rebuild()
+        {
+            _rows.Clear();
+            if (_isMatchShown) BuildMatch(_setup.Match);
+            else BuildLocal();
+        }
+
+        // ---------------------------------------------------------------- The two tabs
+
+        private void BuildMatch(MatchSettings match)
+        {
+            AddChoices("Mulligans", MulliganRules, () => match.Mulligans, value => match.Mulligans = value, "Official: the first one is free with three or more players.");
+
+            AddSwitch("Commander damage", match.HasCommanderDamage, value => match.HasCommanderDamage = value);
+            if (match.HasCommanderDamage) AddSlider("Damage to lose", 1, MatchSettings.MostCommanderDamage, match.CommanderDamage, value => match.CommanderDamage = value);
+
+            AddSwitch("Poison counters", match.HasPoison, value => match.HasPoison = value, "When off, nobody loses to poison.");
+            if (match.HasPoison) AddSlider("Counters to lose", 1, MatchSettings.MostPoison, match.Poison, value => match.Poison = value);
+
+            AddChoices("Turn timer", TurnTimes, () => match.TurnSeconds, value => match.TurnSeconds = value, "Runs only while the game waits for you.");
+            if (match.TurnSeconds > 0)
+            {
+                var counts = Enumerable.Range(0, MatchSettings.MostTimeOuts + 1).Select(i => (i, i.ToString())).ToArray();
+                AddChoices("Time-outs", counts, () => match.TimeOuts, value => match.TimeOuts = value, "Each adds 30 seconds when your time runs out. After the last one your turn ends.");
+            }
+
+            AddSwitch("Allow banned cards", match.AllowsBannedCards, value => match.AllowsBannedCards = value, "Cards on the official Commander ban list.");
+            var names = AddRow("Also ban", "One card name per line.").Add(new TextField { multiline = true, name = "banned-cards" }, "text-field");
+            names.AddToClassList("settings-names");
+            names.SetValueWithoutNotify(string.Join("\n", match.BannedCards));
+            names.RegisterValueChangedCallback(e =>
+            {
+                if (e.target == names) match.BannedCards = e.newValue.Split('\n');
+            });
+
+            _rows.Add(new Button(() =>
+            {
+                _setup.Match = new MatchSettings();
+                Rebuild();
+            }) { text = "Back to Official Rules", name = "official-rules" }, "plain-button").AddToClassList("settings-reset");
+        }
+
+        private void BuildLocal()
+        {
+            AddChoices("Time to respond", ResponseTimes, () => _local.ResponseSeconds, value => ChangeLocal(() => _local.ResponseSeconds = value),
+                "How long your cards glow when you can answer a bot.");
+            AddSlider("Volume", 0, 100, _local.Volume, value => ChangeLocal(() => _local.Volume = value));
+            AddSlider("Music", 0, 100, _local.MusicVolume, value => ChangeLocal(() => _local.MusicVolume = value));
+            AddSlider("Sound effects", 0, 100, _local.EffectsVolume, value => ChangeLocal(() => _local.EffectsVolume = value));
+
+            var sounds = AddRow("Sounds", null);
+            foreach (var sound in Sounds)
+            {
+                var toggle = sounds.Add(new Toggle { text = sound.Name, name = "sound-" + sound.Value }, "option");
+                toggle.AddToClassList("settings-sound");
+                toggle.SetValueWithoutNotify(_local.IsOn(sound.Value));
+                toggle.RegisterValueChangedCallback(e =>
+                {
+                    ChangeLocal(() => _local.Turn(sound.Value, e.newValue));
+                    if (e.newValue) _onListen(sound.Value);
+                });
+            }
+
+            AddSlider("Frame rate limit", LocalSettings.SlowestFrameRate, LocalSettings.FastestFrameRate, _local.FrameRate, value => ChangeLocal(() => _local.FrameRate = value));
+            if (Application.isEditor)
+            {
+                AddRow("Resolution", "The Unity editor decides the size of the game. This can be changed in the finished app.");
+                return;
+            }
+            AddSwitch("Full screen", _local.IsFullscreen, value =>
+            {
+                _local.IsFullscreen = value;
+                _onDisplayChange();
+            });
+            var sizes = Screen.resolutions.Select(r => (r.width, r.height)).Distinct().Reverse().ToList();
+            var current = _local.Width > 0 ? (_local.Width, _local.Height) : (Screen.width, Screen.height);
+            if (!sizes.Contains(current)) sizes.Insert(0, current);
+            var dropdown = AddRow("Resolution", null).Add(new DropdownField(sizes.Select(s => $"{s.Item1} x {s.Item2}").ToList(), sizes.IndexOf(current)) { name = "resolution" }, "dropdown");
+            dropdown.RegisterValueChangedCallback(_ =>
+            {
+                var (width, height) = sizes[dropdown.index];
+                _local.SetResolution(width, height);
+                _onDisplayChange();
+            });
+        }
+
+        private void ChangeLocal(Action change)
+        {
+            change();
+            _onLocalChange();
+        }
+
+        // ---------------------------------------------------------------- Rows
+
+        /// <returns>The place for the controls, to the right of the name.</returns>
+        private VisualElement AddRow(string text, string note)
+        {
+            var row = _rows.Add(new VisualElement(), "settings-row");
+            row.Add(new Label(text), "settings-name");
+            var right = row.Add(new VisualElement(), "settings-value");
+            var controls = right.Add(new VisualElement(), "settings-controls");
+            if (note != null) right.Add(new Label(note), "note");
+            return controls;
+        }
+
+        private void AddChoices<T>(string text, IReadOnlyList<(T Value, string Name)> choices, Func<T> get, Action<T> set, string note)
+        {
+            var row = AddRow(text, note);
+            foreach (var choice in choices)
+            {
+                var button = row.Add(new Button(() =>
+                {
+                    set(choice.Value);
+                    Rebuild();
+                }) { text = choice.Name }, "choice");
+                button.AddToClassList("settings-choice");
+                button.EnableInClassList("choice--on", EqualityComparer<T>.Default.Equals(get(), choice.Value));
+            }
+        }
+
+        private void AddSwitch(string text, bool value, Action<bool> set, string note = null)
+        {
+            var toggle = AddRow(text, note).Add(new Toggle { text = value ? "On" : "Off" }, "option");
+            toggle.SetValueWithoutNotify(value);
+            toggle.RegisterValueChangedCallback(e =>
+            {
+                set(e.newValue);
+                Rebuild();
+            });
+        }
+
+        private void AddSlider(string text, int least, int most, int value, Action<int> set)
+        {
+            var row = AddRow(text, null);
+            var slider = row.Add(new SliderInt(least, most), "slider");
+            slider.AddToClassList("settings-slider");
+            var number = row.Add(new Label(value.ToString()), "settings-number");
+            slider.SetValueWithoutNotify(value);
+            slider.RegisterValueChangedCallback(e =>
+            {
+                set(e.newValue);
+                number.text = e.newValue.ToString();
+            });
+        }
+    }
+}

@@ -23,13 +23,15 @@
 
 .deck-name {
     flex-shrink: 0;
-    font-size: 22px;
+    font-size: 25px;
     -unity-font-definition: resource("Fonts/Barlow-SemiBold");
     white-space: normal;
 }
 
 .deck-detail {
     flex-shrink: 0;
+    font-size: 15px;
+    color: var(--muted);
     margin-top: 3px;
     white-space: normal;
 }
@@ -74,8 +76,8 @@
     flex-grow: 1;
     flex-shrink: 1;
     min-height: 0;
-    border-radius: 4px;
-    background-color: var(--panel);
+    border-radius: 10px;
+    background-color: var(--ink);
 }
 
 .row {
@@ -122,7 +124,7 @@
 }
 
 .preview-column {
-    width: 420px;
+    width: 360px;
     flex-shrink: 0;
 }
 

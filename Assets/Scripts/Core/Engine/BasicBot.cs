@@ -338,7 +338,7 @@ namespace Commander.Core.Engine
 
             bool IsUnblocked(CardInstance attacker) => blocks.All(b => b.AttackerId != attacker.InstanceId);
             bool IsDeadly() => attackers.Where(IsUnblocked).Sum(a => a.Power) >= player.Life || attackers.Where(IsUnblocked).Any(a => a.IsCommander && a.Power +
-                (player.CommanderDamageReceivedByCardId.TryGetValue(a.InstanceId, out var taken) ? taken : 0) >= GameEngine.LethalCommanderDamage);
+                (player.CommanderDamageReceivedByCardId.TryGetValue(a.InstanceId, out var taken) ? taken : 0) >= state.Rules.LethalCommanderDamage);
 
             void AddGoodBlocks()
             {

@@ -5,7 +5,8 @@
         "Commander.Core",
         "Commander.Services",
         "Commander.Client",
-        "Commander.Table3D.Model"
+        "Commander.Table3D.Model",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

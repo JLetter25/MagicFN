@@ -173,7 +173,9 @@ namespace Commander.Table3D
                 ShowPicture(label.Picture, seat.PlayerId);
                 ShowLife(label, seat);
                 label.Details.text = seat.Details;
+                label.Root.tooltip = seat.Details;
                 label.Root.EnableInClassList("seat--large", i == 0);
+                label.Root.EnableInClassList("seat--yours", seat.PlayerId == TableGame.You);
                 label.Root.EnableInClassList("seat--active", seat.IsActive);
                 label.Root.EnableInClassList("seat--lost", seat.HasLost);
                 label.Root.EnableInClassList("seat--usable", _game.GetActions(seat.PlayerId).Count > 0);
@@ -219,8 +221,9 @@ namespace Commander.Table3D
                 _areaLabels[i].style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!isShown) continue;
                 var area = _layout.Areas[i];
-                _areaLabels[i].text = GetAreaName(area.Area);
-                _areaLabels[i].EnableInClassList("area-name--small", area.PlayerId != _layout.Seats[0].PlayerId && area.PlayerId != TableGame.You);
+                var isSmall = area.PlayerId != _layout.Seats[0].PlayerId && area.PlayerId != TableGame.You;
+                _areaLabels[i].text = isSmall && area.Area == MatArea.CommandZone ? "Command" : GetAreaName(area.Area);
+                _areaLabels[i].EnableInClassList("area-name--small", isSmall);
             }
         }
 
@@ -529,11 +532,13 @@ namespace Commander.Table3D
             _turnBar = _columns.Add(new VisualElement { name = "turn-bar" }, "bar");
             _turnBar.Add(new Button(OpenMenu) { text = "Menu", name = "back-to-menu" }, "plain-button");
             _turn = _turnBar.Add(new Label { name = "turn" }, "turn-name");
+            AddTurnTime(_turnBar);
             var parts = _turnBar.Add(new VisualElement(), "turn-parts");
             foreach (var part in TurnParts) _turnParts.Add(parts.Add(new Label(part.Name), "turn-part"));
             _turnBar.Add(new VisualElement(), "bar-space");
             BuildViewButtons(_turnBar);
             _logButton = _turnBar.Add(new Button(ToggleLog) { text = "Log (L)", name = "log-button" }, "quiet-button");
+            _turnBar.Add(new Button(OpenSettings) { text = "Settings", name = "table-settings" }, "quiet-button");
             _giveUp = _turnBar.Add(new Button(GiveUp) { name = "give-up" }, "quiet-button");
             _giveUp.AddToClassList("danger");
 
@@ -570,8 +575,9 @@ namespace Commander.Table3D
             _mainButton = side.Add(new Button(() => Do(() => _game.MainButton?.Press() ?? default)) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
-            _menu = new MainMenu(_services, _setup, StartGame, ShowTable);
+            _menu = new MainMenu(_services, _setup, StartGame, ShowTable, OpenSettings);
             root.Add(_menu);
+            AddSettingsPanel(root);
         }
     }
 }

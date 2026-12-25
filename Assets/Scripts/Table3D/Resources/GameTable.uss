@@ -279,7 +279,7 @@
     border-color: var(--others);
 }
 
-.seat--large.seat--active {
+.seat--yours.seat--active {
     border-color: var(--accent);
 }
 
@@ -383,6 +383,7 @@
     flex-basis: 0;
     min-width: 0;
     justify-content: center;
+    overflow: hidden;
 }
 
 .seat-text > .unity-label {
@@ -410,7 +411,8 @@
 }
 
 .seat--large .seat-text > .seat-details {
-    font-size: 14px;
+    max-height: 50px;
+    font-size: 13px;
     white-space: normal;
 }
 

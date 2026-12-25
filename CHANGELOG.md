@@ -27,8 +27,16 @@ Changes are first listed under Unreleased. To make a version:
 - **From the graveyard:** escape, retrace, jump-start, unearth, embalm, and abilities that work there.
 - **Extra mana** from lands, such as with Mirari's Wake and Wild Growth, also counts when lands are tapped automatically.
 - **Table:** a card that is exiled face down stays hidden, and a seat shows how many of its permanents are phased out.
+- **Match settings:** mulligan rules, commander damage and poison on or off with their amounts, a turn timer with time-outs,
+  and banned cards. The official rules stay the default. A deck with a banned card cannot start unless you allow it.
+- **Your own settings:** 3, 6 or 10 seconds or no limit to respond, volumes, sounds, frame rate, and in the finished app
+  resolution and full screen. They are remembered. Escape or the Settings button opens them, and the game waits meanwhile.
+- **First sounds and music.** They are simple ones that the game works out itself, until there are better ones.
 - **Tests** with the official text of 354 cards.
-- **One look for all screens:** new colors, rounder buttons and the Barlow font.
+- **A modern look** for all screens: new colors, rounder buttons, the Barlow font, and a tidier main menu.
+- **A new board:** a play mat with marked places for each kind of card, cards with round corners, large life totals that show
+  what changed, a place for each player's picture, and a note about the spell or ability that is about to happen.
+- **Three views:** the full board (B), one player (1 to 4, or select a player) and a free view with zoom (F). L shows the log.
 - **Better bots:** they keep instants for other players' turns, counter spells, help their creatures in fights, and use
   abilities, equipment, vehicles and planeswalkers. They also attack planeswalkers.
 - **Games between bots end.** Bots used to stay at home behind full boards. Now they risk more the longer a game lasts.

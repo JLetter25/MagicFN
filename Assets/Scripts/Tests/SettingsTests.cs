@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Engine;
+using Commander.Core.Models;
+using Commander.Table3D;
+using NUnit.Framework;
+
+namespace Commander.Tests
+{
+    /// <summary>The settings of a match and of this computer, and what they do before a game.</summary>
+    public sealed class SettingsTests
+    {
+        private static readonly CardDefinition Ring = MockDecks.Card("Sol Ring", "{1}", "Artifact");
+        private static readonly CardDefinition Lotus = Banned(MockDecks.Card("Black Lotus", "{0}", "Artifact"));
+
+        private static CardDefinition Banned(CardDefinition card)
+        {
+            card.Legalities = new Dictionary<string, string> { ["commander"] = "banned" };
+            return card;
+        }
+
+        private static GameSetup CreateSetup(params CardDefinition[] cards)
+        {
+            var deck = new DeckList { Name = "Mine" };
+            foreach (var card in cards) deck.Mainboard.Add(new CardEntry { Name = card.Name });
+            var setup = new GameSetup();
+            setup.Choose(deck, cards.ToDictionary(c => CardEntry.NameKey(c.Name)));
+            return setup;
+        }
+
+        [Test]
+        public void ANewMatchHasTheOfficialRules()
+        {
+            var match = new MatchSettings();
+            var rules = match.CreateRules();
+            Assert.That((rules.Mulligans, rules.LethalPoison, rules.LethalCommanderDamage), Is.EqualTo((MulliganRule.Official, (int?)10, (int?)21)));
+            Assert.That((match.TurnSeconds, match.AllowsBannedCards), Is.EqualTo((0, false)));
+            Assert.That(match.Describe(), Is.Empty);
+        }
+
+        [Test]
+        public void TurnedOffRulesHaveNoAmount()
+        {
+            var rules = new MatchSettings { HasPoison = false, HasCommanderDamage = false }.CreateRules();
+            Assert.That((rules.LethalPoison, rules.LethalCommanderDamage), Is.EqualTo(((int?)null, (int?)null)));
+        }
+
+        [Test]
+        public void MatchSettingsAreRemembered()
+        {
+            var match = new MatchSettings
+            {
+                Mulligans = MulliganRule.AllAreFree, HasCommanderDamage = false, CommanderDamage = 30, HasPoison = false, Poison = 15,
+                TurnSeconds = 90, TimeOuts = 4, AllowsBannedCards = true, BannedCards = new[] { " Krenko, Mob Boss", "Fire // Ice = 100%|", "", "krenko, mob boss" }
+            };
+            var copy = MatchSettings.FromText(match.ToText());
+            Assert.That(copy.ToText(), Is.EqualTo(match.ToText()));
+            Assert.That(copy.BannedCards, Is.EqualTo(new[] { "Krenko, Mob Boss", "Fire // Ice = 100%|" }));
+            Assert.That(copy.Describe(), Is.EqualTo(new[] { "free mulligans", "no commander damage", "no poison", "1:30 per turn", "banned cards allowed", "2 more banned" }));
+        }
+
+        [Test]
+        public void LocalSettingsAreRemembered()
+        {
+            var local = new LocalSettings { ResponseSeconds = 0, IsFullscreen = false, FrameRate = 144, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
+            local.SetResolution(1920, 1080);
+            local.Turn(SoundType.BoardWipe, false);
+            var copy = LocalSettings.FromText(local.ToText());
+            Assert.That(copy.ToText(), Is.EqualTo(local.ToText()));
+            Assert.That((copy.ResponseSeconds, copy.Width, copy.FrameRate, copy.IsOn(SoundType.BoardWipe), copy.IsOn(SoundType.Instant)), Is.EqualTo((0, 1920, 144, false, true)));
+        }
+
+        [TestCase(null)]
+        [TestCase("nonsense\n=\nvolume=loud\nmulligans=77\nturn-seconds=")]
+        public void DamagedSettingsCountAsNotSet(string saved)
+        {
+            Assert.That(MatchSettings.FromText(saved).ToText(), Is.EqualTo(new MatchSettings().ToText()));
+            Assert.That(LocalSettings.FromText(saved).ToText(), Is.EqualTo(new LocalSettings().ToText()));
+        }
+
+        [Test]
+        public void ImpossibleAmountsAreCorrected()
+        {
+            var match = MatchSettings.FromText("poison=0\ncommander-damage=9999\nturn-seconds=1\ntime-outs=-3");
+            Assert.That((match.Poison, match.CommanderDamage, match.TurnSeconds, match.TimeOuts),
+                Is.EqualTo((1, MatchSettings.MostCommanderDamage, MatchSettings.ShortestTurn, 0)));
+            var local = LocalSettings.FromText("volume=500\nframe-rate=1\nwidth=800");
+            Assert.That((local.Volume, local.FrameRate, local.Width), Is.EqualTo((100, LocalSettings.SlowestFrameRate, 0)));
+        }
+
+        [Test]
+        public void TheVolumesMultiply()
+        {
+            var local = new LocalSettings { Volume = 50, EffectsVolume = 50, MusicVolume = 100 };
+            local.Turn(SoundType.Creature, false);
+            Assert.That((local.MusicLoudness, local.GetLoudness(SoundType.Instant), local.GetLoudness(SoundType.Creature)), Is.EqualTo((0.5f, 0.25f, 0f)));
+        }
+
+        [Test]
+        public void ADeckWithABannedCardCannotStartUnlessThatIsAllowed()
+        {
+            var setup = CreateSetup(Ring, Lotus);
+            Assert.That(setup.CanStart, Is.False);
+            Assert.That(setup.Hint, Does.Contain("Your deck").And.Contain("Black Lotus").And.Not.Contain("Sol Ring"));
+            setup.Match.AllowsBannedCards = true;
+            Assert.That(setup.CanStart, Is.True);
+        }
+
+        [Test]
+        public void YouCanBanMoreCards()
+        {
+            var setup = CreateSetup(Ring);
+            Assert.That(setup.CanStart, Is.True);
+            setup.Match.BannedCards = new[] { "sol ring" };
+            setup.Match.AllowsBannedCards = true;
+            Assert.That(setup.CanStart, Is.False, "Your own list still counts.");
+
+            var bots = setup.PracticeDecks[0].Commanders[0].Name;
+            setup.Match.BannedCards = new[] { bots };
+            Assert.That(setup.Hint, Does.Contain("Bot 1").And.Contain(bots));
+        }
+
+        [Test]
+        public void EverySoundCanBeHeardAndNoneIsDistorted()
+        {
+            var sounds = Enum.GetValues(typeof(SoundType)).Cast<SoundType>().Select(SoundMaker.Create).Append(SoundMaker.CreateMusic());
+            foreach (var sound in sounds)
+            {
+                Assert.That(sound.Any(float.IsNaN), Is.False);
+                Assert.That(sound.Max(Math.Abs), Is.EqualTo(0.8f).Within(0.001f));
+                Assert.That(Math.Abs(sound[0] - sound[sound.Length - 1]), Is.LessThan(0.05f), "Ends without a click.");
+            }
+        }
+    }
+}

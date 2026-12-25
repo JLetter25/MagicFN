@@ -1,0 +1,105 @@
+using Commander.Client;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace Commander.Table3D
+{
+    // The settings window, what the settings change, the sounds, and the time that is left in your turn.
+    public sealed partial class GameTable
+    {
+        private const string MatchKey = "Commander.Match";
+        private const string LocalKey = "Commander.Local";
+
+        /// <summary>From here on the time is shown in red.</summary>
+        private const float ShortTime = 15;
+
+        private LocalSettings _local;
+        private GameAudio _audio;
+        private SettingsPanel _settings;
+        private TablePace _pace;
+        private Label _turnTime;
+
+        private void LoadSettings()
+        {
+            _setup.Match = MatchSettings.FromText(PlayerPrefs.GetString(MatchKey));
+            _local = LocalSettings.FromText(PlayerPrefs.GetString(LocalKey));
+            _audio = new GameAudio(_local, gameObject);
+            ApplyLocalSettings();
+            if (_local.Width > 0) ApplyDisplay();
+        }
+
+        private void UnloadSettings()
+        {
+            if (_local != null) SaveSettings();
+            _audio?.Dispose();
+            _audio = null;
+            _settings = null;
+        }
+
+        private void SaveSettings()
+        {
+            PlayerPrefs.SetString(MatchKey, _setup.Match.ToText());
+            PlayerPrefs.SetString(LocalKey, _local.ToText());
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Goes on top of everything else, so it is added last.</summary>
+        private void AddSettingsPanel(VisualElement root)
+        {
+            _settings = new SettingsPanel(_setup, _local, ApplyLocalSettings, ApplyDisplay, _audio.Play, () =>
+            {
+                SaveSettings();
+                _menu.ShowSetup(); // Another list of banned cards can decide whether a game may start.
+            });
+            root.Add(_settings);
+        }
+
+        private void AddTurnTime(VisualElement bar) => _turnTime = bar.Add(new Label { name = "turn-time" }, "turn-time");
+
+        private void OpenSettings() => _settings.Open(isGameRunning: _isAtTable && !_game.IsOver);
+
+        private void ToggleSettingsWithEscape()
+        {
+            if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
+            if (_settings.IsOpen) _settings.Close();
+            else OpenSettings();
+        }
+
+        private void ApplyLocalSettings()
+        {
+            // The limit does nothing while Unity waits for the screen.
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = _local.FrameRate;
+            _audio.ApplyVolume();
+            if (_pace != null) _pace.Response = _local.ResponseSeconds;
+        }
+
+        private void ApplyDisplay()
+        {
+            var isSet = _local.Width > 0;
+            Screen.SetResolution(isSet ? _local.Width : Screen.width, isSet ? _local.Height : Screen.height,
+                _local.IsFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+        }
+
+        private TablePace CreatePace() => _pace = new TablePace
+        {
+            Response = _local.ResponseSeconds, BotAction = botSeconds, Turn = _setup.Match.TurnSeconds, TimeOuts = _setup.Match.TimeOuts
+        };
+
+        private void PlaySounds()
+        {
+            foreach (var sound in _game.TakeSounds()) _audio.Play(sound);
+        }
+
+        private void ShowTurnTime()
+        {
+            var left = _game.TurnTimeLeft;
+            _turnTime.style.display = left == null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (left == null) return;
+            _turnTime.text = MatchSettings.FormatTime(left.Value) + (_game.TimeOutsLeft > 0 ? $" +{_game.TimeOutsLeft}" : "");
+            _turnTime.tooltip = $"Your time in this turn, and {_game.TimeOutsLeft} time-outs of 30 seconds";
+            _turnTime.EnableInClassList("turn-time--short", left < ShortTime && _game.IsWaitingForYou);
+        }
+    }
+}

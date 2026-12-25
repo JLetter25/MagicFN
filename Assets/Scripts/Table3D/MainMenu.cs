@@ -13,8 +13,8 @@ using UnityEngine.UIElements;
 namespace Commander.Table3D
 {
     /// <summary>
-    /// The first screen: the saved and the ready-made decks, a look into each of them, which one you play, and how many bots there are. No
-    /// cards are dealt before Start Game is selected.
+    /// The first screen: the saved and the ready-made decks, a look into each of them, which one you play, and how many
+    /// bots there are. No cards are dealt before Start Game is selected.
     /// </summary>
     internal sealed class MainMenu : VisualElement, IDisposable
     {
@@ -31,6 +31,7 @@ namespace Commander.Table3D
         private string _openDeckId;
         private bool _isStarting;
 
+        private readonly Texture2D _background;
         private readonly ScrollView _savedDecks;
         private readonly TextField _deckField;
         private readonly Button _addButton;
@@ -49,41 +50,47 @@ namespace Commander.Table3D
         /// <param name="setup">What has been chosen so far. It stays when the table is shown.</param>
         /// <param name="onStart">Gets everyone's name and deck, and something to know about the game or nothing.</param>
         /// <param name="onContinue">Goes back to the game that is waiting.</param>
-        public MainMenu(DeckServices services, GameSetup setup, Action<IReadOnlyList<PlayerSeat>, string> onStart, Action onContinue)
+        /// <param name="onSettings">Opens the settings.</param>
+        public MainMenu(DeckServices services, GameSetup setup, Action<IReadOnlyList<PlayerSeat>, string> onStart, Action onContinue, Action onSettings)
         {
             _services = services;
             _setup = setup;
             _onStart = onStart;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
             AddToClassList("menu");
+            _background = Backdrop.Create();
+            style.backgroundImage = new StyleBackground(_background);
 
             var top = this.Add(new VisualElement(), "menu-top");
-            top.Add(new Label("Commander"), "menu-title");
+            top.Add(new Label("MagicFN"), "title");
+            top.Add(new Label("Commander"), "menu-format");
+            top.Add(new Button(onSettings) { text = "Settings", name = "open-settings" }, "plain-button");
             _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
 
             var middle = this.Add(new VisualElement(), "menu-middle");
             var left = middle.Add(new VisualElement(), "menu-decks");
-            left.Add(new Label("Saved decks"), "menu-heading");
+            left.AddToClassList("panel");
+            left.Add(new Label("Saved decks"), "heading");
             _savedDecks = left.Add(new ScrollView { name = "saved-decks" }, "saved-decks");
-            left.Add(new Label("Add a deck"), "menu-heading");
-            _deckField = left.Add(new TextField { name = "deck-link", tooltip = "A public Archidekt deck link, or just its number." }, "text-field");
-            _deckField.AddToClassList("menu-field");
+            var add = left.Add(new VisualElement(), "menu-add");
+            _deckField = add.Add(new TextField { name = "deck-link", tooltip = "A public Archidekt deck link, or just its number." }, "text-field");
             _deckField.textEdition.placeholder = "Paste an Archidekt link";
             _deckField.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) AddDeck();
             }, TrickleDown.TrickleDown);
-            _addButton = left.Add(new Button(AddDeck) { text = "Add Deck", name = "add-deck" }, "primary-button");
+            _addButton = add.Add(new Button(AddDeck) { text = "Add", name = "add-deck" }, "plain-button");
             _status = left.Add(new Label { name = "menu-status" }, "status");
 
             var right = middle.Add(new VisualElement(), "menu-deck");
+            right.AddToClassList("panel");
             var choose = right.Add(new VisualElement(), "menu-choose");
             _chooseButton = choose.Add(new Button(ChooseDeck) { name = "choose-deck" }, "primary-button");
             _practiceButton = choose.Add(new Button(() =>
             {
                 _setup.TakeBack();
                 ShowSetup();
-            }) { text = "Back to Practice Deck", name = "practice-deck" }, "menu-choice");
+            }) { text = "Back to Practice Deck", name = "practice-deck" }, "plain-button");
             _includeSideboard = choose.Add(new Toggle { text = "Include sideboard", name = "include-sideboard" }, "option");
             _includeSideboard.RegisterValueChangedCallback(_ =>
             {
@@ -93,8 +100,9 @@ namespace Commander.Table3D
             right.Add(_deckView);
 
             var bottom = this.Add(new VisualElement(), "menu-bottom");
+            bottom.AddToClassList("panel");
             var players = bottom.Add(new VisualElement(), "menu-players");
-            players.Add(new Label("Bots"), "menu-players-label");
+            players.Add(new Label("Bots"), "heading");
             for (var count = GameEngine.MinimumPlayers; count <= GameEngine.MaximumPlayers; count++)
             {
                 var number = count;
@@ -102,12 +110,13 @@ namespace Commander.Table3D
                 {
                     _setup.SetPlayerCount(number);
                     ShowSetup();
-                }) { text = (number - 1).ToString(), name = "bots-" + (number - 1) }, "menu-choice"));
+                }) { text = (number - 1).ToString(), name = "bots-" + (number - 1) }, "choice"));
             }
             _seats = bottom.Add(new VisualElement(), "menu-seats");
             _startButton = bottom.Add(new Button(StartGame) { text = "Start Game", name = "start-game" }, "primary-button");
             _startButton.AddToClassList("menu-start");
-            _hint = this.Add(new Label { name = "menu-hint" }, "menu-hint");
+            _hint = this.Add(new Label { name = "menu-hint" }, "note");
+            _hint.AddToClassList("menu-hint");
 
             ShowSetup();
             ShowSavedDecks(openFirst: true);
@@ -128,6 +137,7 @@ namespace Commander.Table3D
             _closing.Dispose();
             CancelLoading();
             _deckView.Dispose();
+            UnityEngine.Object.Destroy(_background);
         }
 
         // ---------------------------------------------------------------- Saved decks
@@ -142,10 +152,10 @@ namespace Commander.Table3D
                 if (token.IsCancellationRequested) return;
 
                 _savedDecks.Clear();
-                if (decks.Count == 0) _savedDecks.Add(new Label("None yet. Add your first deck below, or try a ready-made one."), "menu-note");
+                if (decks.Count == 0) _savedDecks.Add(new Label("None yet. Add your first deck below, or try a ready-made one."), "note");
                 foreach (var deck in decks) _savedDecks.Add(CreateDeckButton(deck));
                 var readyMade = PracticeDecks.CreateAll();
-                _savedDecks.Add(new Label("Ready-made decks"), "menu-heading").AddToClassList("menu-ready-made");
+                _savedDecks.Add(new Label("Ready-made decks"), "heading").AddToClassList("menu-ready-made");
                 foreach (var deck in readyMade) _savedDecks.Add(CreateDeckButton(deck));
                 if (openFirst && _openDeckId == null) OpenSavedDeck((decks.Count > 0 ? decks : readyMade)[0].SourceId);
                 ShowOpenDeck();
@@ -164,7 +174,7 @@ namespace Commander.Table3D
         private Button CreateDeckButton(DeckList deck)
         {
             var button = new Button(() => OpenSavedDeck(deck.SourceId)) { userData = deck.SourceId };
-            button.AddToClassList("menu-choice");
+            button.AddToClassList("choice");
             button.AddToClassList("saved-deck");
             button.Add(new Label(deck.Name), "saved-deck-name");
             var commanders = deck.Commanders.Count == 0 ? "No commander" : string.Join(" + ", deck.Commanders.Select(c => c.Name));
@@ -174,7 +184,7 @@ namespace Commander.Table3D
 
         private void ShowOpenDeck()
         {
-            foreach (var button in _savedDecks.Children().OfType<Button>()) button.EnableInClassList("menu-choice--on", _openDeckId != null && Equals(button.userData, _openDeckId));
+            foreach (var button in _savedDecks.Children().OfType<Button>()) button.EnableInClassList("choice--on", _openDeckId != null && Equals(button.userData, _openDeckId));
         }
 
         // ---------------------------------------------------------------- Loading
@@ -312,7 +322,8 @@ namespace Commander.Table3D
                 : "The bots' decks could not be downloaded, so the bots play simpler ones without pictures.");
         }
 
-        private void ShowSetup()
+        /// <summary>Shows what has been chosen. Also needed after the settings of the match have changed.</summary>
+        public void ShowSetup()
         {
             var choosing = _setup.ChoosingPlayer;
             _chooseButton.text = choosing == TableGame.You ? "Play This Deck" : $"Give This Deck to {GameSetup.GetPlayerName(choosing)}";
@@ -321,7 +332,7 @@ namespace Commander.Table3D
             _includeSideboard.SetEnabled(_openDeck != null);
             for (var i = 0; i < _playerCounts.Count; i++)
             {
-                _playerCounts[i].EnableInClassList("menu-choice--on", GameEngine.MinimumPlayers + i == _setup.PlayerCount);
+                _playerCounts[i].EnableInClassList("choice--on", GameEngine.MinimumPlayers + i == _setup.PlayerCount);
             }
 
             _seats.Clear();
@@ -332,14 +343,17 @@ namespace Commander.Table3D
                 {
                     _setup.SelectPlayer(player);
                     ShowSetup();
-                }) { name = "seat-" + (player + 1) }, "menu-choice");
+                }) { name = "seat-" + (player + 1) }, "choice");
                 seat.AddToClassList("menu-seat");
-                seat.EnableInClassList("menu-choice--on", player == choosing);
-                seat.Add(new Label(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player) + (_setup.HasDeck(player) ? "" : ", practice deck")), "menu-seat-name");
-                seat.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");
+                seat.EnableInClassList("choice--on", player == choosing);
+                seat.Add(new Label(player == TableGame.You ? "Y" : "B" + player), "player-picture").AddToClassList("player-color-" + player);
+                var text = seat.Add(new VisualElement(), "seat-text");
+                text.Add(new Label(player == TableGame.You ? "You" : GameSetup.GetPlayerName(player) + (_setup.HasDeck(player) ? "" : ", practice deck")), "menu-seat-name");
+                text.Add(new Label(_setup.GetDeckName(player) ?? "No deck yet"), "menu-seat-deck");
             }
             _startButton.SetEnabled(_setup.CanStart && !_isStarting);
-            _hint.text = _setup.Hint;
+            var rules = _setup.Match.Describe();
+            _hint.text = _setup.Hint + (rules.Count == 0 ? "" : $" Match: {string.Join(", ", rules)}.");
         }
     }
 }

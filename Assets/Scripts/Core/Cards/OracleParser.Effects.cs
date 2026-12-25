@@ -185,7 +185,7 @@ namespace Commander.Core.Cards
         {
             text = text.Trim();
             if (SingleTexts.TryGetValue(text, out var single) && Try(() => single(this)) is Effect whole) return whole;
-            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(PlaytestPassages))
+            foreach (var passage in Passages.Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }

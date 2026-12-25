@@ -56,6 +56,7 @@ namespace Commander.Core.State
         private bool _isTapped;
         private int _currentFaceIndex;
         private int? _attachedToId;
+        private int? _attachedToPlayerId;
         private CardCharacteristics _copiedFace;
         private string _chosenType;
 
@@ -88,6 +89,9 @@ namespace Commander.Core.State
 
         /// <summary>For Auras and Equipment: the permanent it is attached to.</summary>
         public int? AttachedToId { get => _attachedToId; internal set => Change(ref _attachedToId, value); }
+
+        /// <summary>For Curses: the player it is attached to.</summary>
+        public int? AttachedToPlayerId { get => _attachedToPlayerId; internal set => Change(ref _attachedToPlayerId, value); }
 
         /// <summary>The creature type that was chosen as it entered, or null.</summary>
         public string ChosenType { get => _chosenType; internal set => Change(ref _chosenType, value); }
@@ -355,6 +359,7 @@ namespace Commander.Core.State
             HasDeathtouchDamage = false;
             CurrentFaceIndex = 0;
             AttachedToId = null;
+            AttachedToPlayerId = null;
             ProtectorId = null;
             IsOnAdventure = false;
             AwaitsCommandZoneChoice = false;

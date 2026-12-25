@@ -116,6 +116,9 @@ namespace Commander.Core.Cards
         /// <summary>Whom it is about, seen from the controller of the ability.</summary>
         public Side Player { get; internal set; }
 
+        /// <summary>For Curses: only the player that the Aura enchants.</summary>
+        internal bool IsOnlyForEnchanted { get; set; }
+
         /// <summary>Which cards it is about. Null for all.</summary>
         public CardFilter Cards { get; internal set; }
 
@@ -271,7 +274,7 @@ namespace Commander.Core.Cards
 
         public void Deconstruct(out CardInstance source, out StaticAbility ability) => (source, ability) = (Source, Ability);
 
-        public bool IsAbout(PlayerState player) => RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
+        public bool IsAbout(PlayerState player) => Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
 
         public bool Fits(CardFilter cards, CardInstance card) => cards == null || cards.Matches(card, new EffectContext(card.Game, Source, ControllerId));
     }

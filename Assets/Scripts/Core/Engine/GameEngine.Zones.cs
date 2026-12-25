@@ -326,12 +326,22 @@ namespace Commander.Core.Engine
             }
 
             int? attachTo = null;
+            int? enchantedPlayerId = null;
             if (face.HasType("Aura") && face.Behavior.Enchant != null)
             {
                 // A copy of an Aura was not cast as one, so its spell has no target.
                 if (spell != null && copiedFace == null)
                 {
                     attachTo = spell.LegalTargets[0].CardId;
+                    enchantedPlayerId = spell.LegalTargets[0].PlayerId;
+                }
+                else if (face.Behavior.Enchant.Cards == null)
+                {
+                    var players = State.TurnOrderFrom(controllerId).Where(p => face.Behavior.Enchant.Players != Side.Opponent || p != player).ToList();
+                    if (players.Count == 0) yield break;
+                    var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which player it enchants.", players.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+                    yield return ask;
+                    enchantedPlayerId = ask.Value;
                 }
                 else
                 {
@@ -422,6 +432,11 @@ namespace Commander.Core.Engine
             card.SpellX = spell?.X ?? 0;
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
             if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);
+            if (enchantedPlayerId is int enchantedId)
+            {
+                card.AttachedToPlayerId = enchantedId;
+                WriteLog($"{card.Name} is attached to {State.GetPlayer(enchantedId).Name}.");
+            }
             if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters), controllerId);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())

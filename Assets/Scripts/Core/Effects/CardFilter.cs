@@ -252,6 +252,10 @@ namespace Commander.Core.Effects
         public static PlayerSet TriggerPlayer => new PlayerSet("that player", c =>
             c.Trigger?.PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 
+        /// <summary>For Curses. When the Aura has left, it is the player it was on.</summary>
+        internal static PlayerSet Enchanted => new PlayerSet("enchanted player", c =>
+            (c.Source.AttachedToPlayerId ?? c.Remember(c.Source).EnchantedPlayerId) is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+
         public static PlayerSet ControllerOf(CardSet cards) =>
             new PlayerSet("controller of " + cards.Text, c => cards.Recall(c).Select(card => c.State.GetPlayer(c.Remember(card).ControllerId)).Distinct());
 

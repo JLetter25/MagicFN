@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
         {
             // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
             // "Enchant creature, land, or planeswalker" is one ability.
-            var parts = Regex.IsMatch(line, "^(?:enchant [a-z ,]+, or |flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            var parts = Regex.IsMatch(line, "^(?:partner with |enchant [a-z ,]+, or )|^(?:flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
             if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' -]*?(?: (?:\d+|MANA|from .+))?$|^[A-Z][a-z]+(?: [a-z]+)?(?: \d+)?—.+$|^Start your engines!$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 
@@ -53,6 +53,7 @@ namespace Commander.Core.Cards
 
             if (TryMechanicKeyword(text)) return true;
 
+            if (TryEnchantPlayer(text)) return true;
             var match = Regex.Match(text, "^enchant (?<what>.+)$", Options);
             if (match.Success)
             {
@@ -76,7 +77,8 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var cost = ParseCost(match.Groups["cost"].Value);
-                if (cost == null || cost.HasX) return false;
+                if (cost == null || (cost.HasX && !WithoutManaIsEmpty(cost))) return false;
+                _hasX |= cost.HasX;
                 _behavior.CastingOptions.Add(new CastingOption(Keyword.Kicker) { Extra = cost });
                 return true;
             }
@@ -371,7 +373,8 @@ namespace Commander.Core.Cards
                 return true;
             }
             match = Regex.Match(line, $@"^~ enters with (?<n>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it(?: for each (?<each>[^.]+)|, where X is (?<x>[^.]+))?\.$", Options);
-            if (!match.Success || _behavior.Enters?.CounterType != null) return false;
+            if (!match.Success) return TryEntersWithIf(line);
+            if (_behavior.Enters?.CounterType != null) return false;
             if (match.Groups["x"].Success) _scope.X = ParseExpression(match.Groups["x"].Value);
             if (match.Groups["each"].Success) _scope.Factor = ParseCount(match.Groups["each"].Value);
             if ((match.Groups["x"].Success && _scope.X == null) || (match.Groups["each"].Success && _scope.Factor == null)) return false;
@@ -380,6 +383,22 @@ namespace Commander.Core.Cards
             _behavior.Enters = _behavior.Enters ?? new EntersRule();
             _behavior.Enters.CounterType = match.Groups["type"].Value;
             _behavior.Enters.CounterCount = count;
+            return true;
+        }
+
+        /// <summary>"If ~ was kicked, it enters with two +1/+1 counters on it."</summary>
+        private bool TryEntersWithIf(string line)
+        {
+            var match = Regex.Match(line, $@"^If (?<if>[^,]+), (?:~|it|he|she|they) enters? with (?<n>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|him|her|them)(?:, where X is (?<x>[^.]+))?\.$", Options);
+            if (!match.Success) match = Regex.Match(line, $@"^~ enters with (?<n>{Number}) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it if (?<if>[^.]+)\.$", Options);
+            if (!match.Success) return false;
+            _scope.It = CardSet.Source;
+            var condition = ParseCondition(match.Groups["if"].Value);
+            if (match.Groups["x"].Success) _scope.X = ParseExpression(match.Groups["x"].Value);
+            var count = ParseNumber(match.Groups["n"].Value);
+            if (condition == null || count == null || (match.Groups["x"].Success && _scope.X == null) || (_scope.UsesX && _scope.X == null && !_hasX)) return false;
+            _behavior.Enters = _behavior.Enters ?? new EntersRule();
+            _behavior.Enters.MoreCounters.Add((match.Groups["type"].Value, new Amount(line, c => condition.IsMet(c) ? count.Evaluate(c) : 0)));
             return true;
         }
 
@@ -416,7 +435,7 @@ namespace Commander.Core.Cards
                 var about = Regex.Match(match.Groups["if"].Value, "^(?:equipped|enchanted) (?:creature|permanent)", Options);
                 text = Regex.Replace(text, "^it ", (about.Success ? Capitalize(about.Value) : "~") + " ", Options);
             }
-            if (condition == null && TryRuleChange(line)) return true;
+            if (condition == null && (TryRuleChange(line) || TryEnchantedPlayerRule(line))) return true;
             var during = Regex.Match(text, "^(?:During your turn, (?<rest>.+)|(?<rest>.+ (?:can't|has|have|gets?) .+) during your turn\\.)$", Options);
             if (during.Success && condition == null) (condition, text) = (Condition.YourTurn, during.Groups["rest"].Value.TrimEnd('.') + ".");
             if (ParseStaticRules(text) is List<StaticAbility> rules)

@@ -185,6 +185,7 @@ namespace Commander.Table3D
             if (state.MonarchId == player.PlayerId) details.Add("Monarch");
             if (player.HasCitysBlessing) details.Add("City's blessing");
             if (player.HasEnduringStory) details.Add("Enduring story");
+            details.AddRange(state.Battlefield.Where(c => c.AttachedToPlayerId == player.PlayerId).Select(c => $"Enchanted by {c.Name}"));
             if (player.Speed > 0) details.Add($"Speed {player.Speed}");
             if (player.TimesTempted > 0) details.Add($"Tempted by the Ring {player.TimesTempted}");
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)

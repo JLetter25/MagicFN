@@ -23,6 +23,7 @@ namespace Commander.Core.Effects
             CastingOption = card.CastingOption;
             TimesPaid = card.TimesPaid;
             WasCast = card.WasCast;
+            EnchantedPlayerId = card.AttachedToPlayerId;
             CastFrom = card.CastFrom;
             ManaSpent = card.ManaSpent;
             Looks = card.Effective;
@@ -46,6 +47,7 @@ namespace Commander.Core.Effects
         internal string CastingOption { get; }
         internal int TimesPaid { get; }
         internal bool WasCast { get; }
+        internal int? EnchantedPlayerId { get; }
         internal ZoneType? CastFrom { get; }
         internal IReadOnlyList<ManaType> ManaSpent { get; }
 

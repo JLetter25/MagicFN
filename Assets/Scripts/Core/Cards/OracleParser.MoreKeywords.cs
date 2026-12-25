@@ -27,6 +27,8 @@ namespace Commander.Core.Cards
             }
             match = Regex.Match(text, "^partner with (?<name>.+)$", Options);
             if (match.Success) return !_isSpell && AddPartnerSearch(match.Groups["name"].Value, text);
+            match = Regex.Match(text, $"^equip (?<cost>{Mana})\\. (?<more>.+)$", Options);
+            if (match.Success) return TryEquipWithMore(match.Groups["cost"].Value, match.Groups["more"].Value, text);
             if (Regex.IsMatch(text, "^partner—[A-Z].+$", Options)) return true; // It only matters when a deck is built.
             match = Regex.Match(text, "^ward—(?<cost>.+?)\\.?$", Options);
             if (match.Success)
@@ -54,7 +56,7 @@ namespace Commander.Core.Cards
                 case "multikicker":
                 case "replicate":
                 case "squad":
-                    if (!isOnlyMana || cost.HasX || (name == "squad") == _isSpell) return false;
+                    if (!isOnlyMana || cost.HasX || (name == "squad" && _isSpell)) return false;
                     _behavior.CastingOptions.Add(new CastingOption(name == "multikicker" ? Keyword.Kicker : Wording.Capitalize(name)) { Extra = cost, IsRepeatable = true });
                     if (name == "replicate")
                     {
@@ -226,6 +228,24 @@ namespace Commander.Core.Cards
                     };
                 }))
             });
+        }
+
+        /// <summary>"Equip {4}. This ability costs {3} less to activate if you're the monarch."</summary>
+        private bool TryEquipWithMore(string cost, string more, string text)
+        {
+            Amount less = null;
+            var isOnce = Regex.IsMatch(more, "^Activate only once each turn\\.?$", Options);
+            var match = Regex.Match(more, @"^This ability costs \{(?<n>\d+)\} less to activate (?:for each (?<each>[^.]+)|if (?<if>[^.]+))\.?$", Options);
+            if (match.Success && match.Groups["each"].Success) less = ParseCount(match.Groups["each"].Value)?.Times(int.Parse(match.Groups["n"].Value));
+            else if (match.Success && ParseCondition(match.Groups["if"].Value) is Condition condition)
+            {
+                var number = int.Parse(match.Groups["n"].Value);
+                less = new Amount(more, c => condition.IsMet(c) ? number : 0);
+            }
+            if ((less == null && !isOnce) || !TryEquip(cost, TargetSpec.YourCreature, text)) return false;
+            _behavior.Activated.Last().CostsLess = less;
+            _behavior.Activated.Last().IsOncePerTurn = isOnce;
+            return true;
         }
 
         /// <summary>"When this creature enters, target player may put Pir into their hand from their library, then shuffle."</summary>

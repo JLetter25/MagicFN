@@ -31,6 +31,7 @@ namespace Commander.Table3D
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
             AddCounters(notes, card);
             if (state.GetPlayer(card.ControllerId).RingBearer == card) notes.Add("carries the Ring");
+            if (card.AttachedToPlayerId is int enchanted) notes.Add($"on {state.GetPlayer(enchanted).Name}");
             if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");
             if (card.IsCreature && card.SummoningSickness && !card.HasKeyword(Keyword.Haste)) notes.Add("summoning sick");
             if (card.IsToken) notes.Add("token");

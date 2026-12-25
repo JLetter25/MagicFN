@@ -131,8 +131,10 @@ namespace Commander.Core.Engine
         private static bool HasChapters(CardInstance card) =>
             card.Face.Behavior.LastChapter > 0 && card.Effective.Triggers.Any(t => t.When.Type == TriggerType.ChapterReached);
 
-        private bool HasLegalHost(CardInstance aura) =>
-            !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
+        private bool HasLegalHost(CardInstance aura) => aura.Face.Behavior.Enchant.Cards == null
+            ? !aura.IsCreature && aura.AttachedToPlayerId is int playerId && !State.GetPlayer(playerId).HasLost && !State.GetPlayer(playerId).IsProtectedFrom(aura) &&
+                (aura.Face.Behavior.Enchant.Players != Side.Opponent || playerId != aura.ControllerId)
+            : !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && !host.IsProtectedFrom(aura) &&
             CanEnchant(aura, host);
 
         private bool CanEnchant(CardInstance aura, CardInstance host) =>

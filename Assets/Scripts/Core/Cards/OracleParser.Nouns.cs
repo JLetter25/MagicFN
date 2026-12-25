@@ -36,7 +36,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
             @"(?<you>(?:that )?you control)|(?<you>you own)|(?<notyou>you don't control|(?:that )?an opponent controls|(?:that )?your opponents control|you do not control|opponents control)|" +
-            @"(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
+            @"(?<cursed>enchanted (?:player|opponent) controls|attacking enchanted (?:player|opponent))|(?<player>that player controls|defending player controls|they control)|(?<nothing>on the battlefield)|(?<other>other than ~)|" +
             @"(?<chosencolor>of the chosen color|that(?:'s| is| are) the chosen color)|of (?<chosen>the chosen (?:creature )?type|that type|the creature type of your choice)|that (?:isn't|aren't) of (?<notchosen>the chosen (?:creature )?type|that type)|" +
             @"(?:each )?with power (?<above>greater than its base power)|" +
             @"with (?<basic>a basic land type)|" +
@@ -109,6 +109,11 @@ namespace Commander.Core.Cards
             else if (match.Groups["above"].Success) conditions.Add((card, _) => card.Power > card.Effective.BasePower);
             else if (match.Groups["basic"].Success) conditions.Add((card, _) => BasicLandTypes.Any(card.Effective.HasType));
             else if (match.Groups["notyou"].Success) filter.Side = Side.Opponent;
+            else if (match.Groups["cursed"].Success)
+            {
+                var isAttacking = match.Groups["cursed"].Value.StartsWith("attacking", StringComparison.OrdinalIgnoreCase);
+                conditions.Add((card, context) => IsEnchanted(context, isAttacking ? context.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId)?.Target.PlayerId : card.ControllerId));
+            }
             else if (match.Groups["player"].Success)
             {
                 var players = _scope.ThatPlayer;
@@ -490,6 +495,8 @@ namespace Commander.Core.Cards
                 case "its owner": return _scope.It == null ? null : PlayerSet.OwnerOf(_scope.It);
                 case "target player": return AddPlayerTarget(TargetSpec.Player);
                 case "target opponent": return AddPlayerTarget(TargetSpec.Opponent);
+                case "enchanted player":
+                case "enchanted opponent": return _scope.ThatPlayer = PlayerSet.Enchanted;
                 default: return ParseMorePlayers(text.Trim());
             }
         }
@@ -606,6 +613,7 @@ namespace Commander.Core.Cards
         /// <summary>What follows "for each" and "the number of".</summary>
         private Amount ParseCount(string text)
         {
+            if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid;
             text = text.Trim();
             switch (text.ToLowerInvariant())
             {

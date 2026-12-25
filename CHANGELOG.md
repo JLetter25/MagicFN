@@ -46,7 +46,7 @@ Changes are first listed under Unreleased. To make a version:
 - **Your own settings:** 3, 6 or 10 seconds or no limit to respond, volumes, sounds, frame rate, and in the finished app
   resolution and full screen. They are remembered. Escape or the Settings button opens them, and the game waits meanwhile.
 - **First sounds and music.** They are simple ones that the game works out itself, until there are better ones.
-- **Tests** with the official text of 406 cards.
+- **Tests** with the official text of 354 cards.
 - **A tool for measuring** (`DotNet/Commander.Tools`): how many cards are Full, which lines are missing, and random games and
   bot games that are checked after every action.
 - **A modern look** for all screens: new colors, rounder buttons, the Barlow font, and a tidier main menu.

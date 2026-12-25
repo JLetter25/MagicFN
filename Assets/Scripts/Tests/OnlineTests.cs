@@ -48,7 +48,7 @@ namespace Commander.Tests
                 for (var time = 0f; time < seconds; time += Frame)
                 {
                     Network.Pass(Frame);
-                    Host.Tick(Frame);
+                    Host.Tick(Frame, Frame);
                     foreach (var guest in Guests) guest.Tick(Frame);
                     while (Host.TakeNotice() is string notice) Notices.Add(notice);
                     each?.Invoke();
@@ -121,6 +121,7 @@ namespace Commander.Tests
                     if (b.Graveyard != null) Assert.That(meeting.Guests[i].Table.GetCards(b.Graveyard).Select(c => c.Name), Is.EqualTo(state.GetPlayer(a.PlayerId).Graveyard.Reverse().Select(c => c.Name)));
                 }
                 Assert.That(meeting.Guests[i].Table.Log, Is.EqualTo(meeting.Host.Table.Log));
+                Assert.That(meeting.Guests[i].Table.TakeEvents().Select(e => e.Card).Where(c => c != null && c.Zone == ZoneType.Battlefield).All(c => c.Definition != null), Is.True);
             }
         }
 
@@ -187,7 +188,8 @@ namespace Commander.Tests
                         var table = guest.Table;
                         var ids = TableClicker.AllCards(table.GetView()).SelectMany(c => c.CardIds)
                             .Concat(table.GetArrows().SelectMany(a => new[] { a.FromCardId, a.ToCardId ?? 0 }))
-                            .Concat(table.GetActions().Select(a => a.CardId ?? 0));
+                            .Concat(table.GetActions().Select(a => a.CardId ?? 0))
+                            .Concat(table.TakeEvents().SelectMany(e => new[] { e.Card, e.TargetCard }).Where(c => c != null).SelectMany(c => c.CardIds));
                         Assert.That(ids.Where(id => secrets.ContainsKey(id) && !seen.Contains(id)), Is.Empty);
                     }
                     clickers[0].Act(meeting.Host.Table);
@@ -216,7 +218,7 @@ namespace Commander.Tests
                 {
                     for (var i = 0; i < frames; i++)
                     {
-                        host.Tick(Frame);
+                        host.Tick(Frame, Frame);
                         guest.Tick(Frame);
                         if (host.Table?.IsWaitingForYou == true) new TableClicker(i).Act(host.Table);
                         if (guest.Table?.IsWaitingForYou == true) new TableClicker(i).Act(guest.Table);
@@ -452,7 +454,7 @@ namespace Commander.Tests
                     hello.Write(key);
                     hello.Write(3);
                     line.Send(hello.ToMessage());
-                    host.Tick(Frame);
+                    host.Tick(Frame, Frame);
                 }
                 Greet();
                 setup.Guests[0].Choose(deck, cards);
@@ -471,7 +473,7 @@ namespace Commander.Tests
                     act.Write(random.Next(-2, 200));
                     line.Send(act.ToMessage());
                     network.Pass(Frame);
-                    host.Tick(Frame);
+                    host.Tick(Frame, Frame);
                     clicker.Act(host.Table);
                 }
                 Assert.That(host.Table.State.TurnNumber, Is.GreaterThan(3), "The game goes on in spite of that.");

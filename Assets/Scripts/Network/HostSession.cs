@@ -141,15 +141,17 @@ namespace Commander.Network
         }
 
         /// <summary>Lets time pass, also while the host looks at a menu.</summary>
+        /// <param name="seconds">Since the last time.</param>
+        /// <param name="yourSeconds">The same for the host's own view and the bots, which wait while the host watches cards move.</param>
         /// <returns>True when something has changed that the host can see.</returns>
-        public bool Tick(float seconds)
+        public bool Tick(float seconds, float yourSeconds)
         {
             _listener.Poll();
             LetIn(seconds);
             foreach (var player in _players.ToList()) Serve(player, seconds);
             if (IsGameRunning)
             {
-                Table.Tick(seconds);
+                Table.Tick(yourSeconds);
                 foreach (var player in _players.Where(p => p.Game != null)) TickGame(player, seconds);
             }
             foreach (var player in _players.Where(p => p.Line != null && p.Sender != null))
@@ -260,13 +262,11 @@ namespace Commander.Network
             player.Line.Dispose();
             player.Line = null;
             player.Sender = null;
-            if (player.Game != null && IsGameRunning && !player.Game.IsOver)
-            {
-                Tell($"{player.Name} has lost the connection. The game waits up to {Patience:0} seconds for them.", player);
-                _isChanged = true;
-            }
-            else if (player.Game != null && !IsGameRunning) player.Gone = 0; // They may still want to see how it ended.
-            else Leave(player);
+            player.Gone = 0;
+            _isChanged = true;
+            if (player.Game == null) Leave(player);
+            // Whoever is out, or was there until the end, may still come back to look.
+            else if (IsGameRunning && !player.Game.IsOver) Tell($"{player.Name} has lost the connection. The game waits up to {Patience:0} seconds for them.", player);
         }
 
         /// <summary>For somebody who does not want to come back, or who is not needed any more.</summary>

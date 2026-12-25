@@ -17,8 +17,11 @@ namespace Commander.Network
     /// </remarks>
     internal sealed class TableSender
     {
-        /// <summary>The way to the host and back takes time, so a response gets a little more than the guest sees.</summary>
-        public const float ResponseGrace = 0.5f;
+        /// <summary>
+        /// The way to the host and back takes time, and so do the moving cards before it. So a response gets a little more than
+        /// the guest sees.
+        /// </summary>
+        public const float ResponseGrace = 1;
 
         private readonly TableGame _game;
         private readonly int _seat;
@@ -31,6 +34,9 @@ namespace Commander.Network
         {
             _game = game;
             _seat = seat;
+            // What happened before this connection has been missed.
+            game.TakeSounds();
+            game.TakeEvents();
         }
 
         /// <summary>What the guest was offered last, by number.</summary>
@@ -142,6 +148,7 @@ namespace Commander.Network
                 _writer.WriteOptional(arrow.ToPlayerId is int player ? Renumber(player) : (int?)null);
             });
             _writer.WriteList(_game.TakeSounds(), s => _writer.Write((byte)s));
+            _writer.WriteList(_game.TakeEvents(), WriteEvent);
             _writer.WriteList(_game.Log.Skip(_logLines).ToList(), _writer.Write);
             _logLines = _game.Log.Count;
 
@@ -152,6 +159,21 @@ namespace Commander.Network
             _writer.Write(time);
             _writer.Write(_game.TurnTimeLeft ?? -1);
             _writer.Write(_game.TimeOutsLeft);
+        }
+
+        private void WriteEvent(TableEvent happened)
+        {
+            _writer.Write((byte)happened.Kind);
+            _writer.Write((byte)Renumber(happened.PlayerId));
+            WriteOptionalCard(happened.Card);
+            WriteOptionalCard(happened.TargetCard);
+            _writer.WriteOptional(happened.TargetPlayerId is int player ? Renumber(player) : (int?)null);
+            _writer.Write((byte)happened.FromZone);
+            _writer.Write((byte)happened.ToZone);
+            _writer.Write(happened.Amount);
+            _writer.Write(happened.Text);
+            _writer.Write(happened.IsCombat);
+            _writer.Write(happened.IsRoutine);
         }
 
         // ---------------------------------------------------------------- What the guest can do

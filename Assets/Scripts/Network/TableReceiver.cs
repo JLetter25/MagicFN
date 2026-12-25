@@ -20,6 +20,7 @@ namespace Commander.Network
         public TableCard TopOfStack;
         public List<TableArrow> Arrows;
         public List<SoundType> Sounds;
+        public List<TableEvent> Events;
         public List<string> Log;
         public bool IsWaitingForYou;
         public bool IsResponding;
@@ -153,6 +154,7 @@ namespace Commander.Network
             news.TopOfStack = ReadOptionalCard();
             news.Arrows = _reader.ReadList(() => new TableArrow((TableArrowKind)_reader.ReadByte(), _reader.ReadInt32(), _reader.ReadOptional(), _reader.ReadOptional()));
             news.Sounds = _reader.ReadList(() => (SoundType)_reader.ReadByte());
+            news.Events = _reader.ReadList(ReadEvent);
             _log.AddRange(_reader.ReadList(_reader.ReadString));
             news.Log = _log;
             news.IsWaitingForYou = _reader.ReadBoolean();
@@ -162,6 +164,13 @@ namespace Commander.Network
             news.TurnTimeLeft = _reader.ReadSingle();
             news.TimeOutsLeft = _reader.ReadInt32();
         }
+
+        private TableEvent ReadEvent() => new TableEvent((TableEventKind)_reader.ReadByte(), _reader.ReadByte())
+        {
+            Card = ReadOptionalCard(), TargetCard = ReadOptionalCard(), TargetPlayerId = _reader.ReadOptional(),
+            FromZone = (ZoneType)_reader.ReadByte(), ToZone = (ZoneType)_reader.ReadByte(), Amount = _reader.ReadInt32(), Text = _reader.ReadString(),
+            IsCombat = _reader.ReadBoolean(), IsRoutine = _reader.ReadBoolean()
+        };
 
         private void ReadOffers(TableNews news)
         {

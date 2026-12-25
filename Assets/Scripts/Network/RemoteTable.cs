@@ -17,6 +17,7 @@ namespace Commander.Network
 
         private readonly Action<byte[]> _send;
         private readonly HashSet<SoundType> _sounds = new HashSet<SoundType>();
+        private readonly List<TableEvent> _events = new List<TableEvent>();
         private TableNews _news;
         private string _notice;
         private bool _isChanged;
@@ -37,6 +38,7 @@ namespace Commander.Network
             _news = news;
             if (!isSame) Combat = news.Combat;
             _sounds.UnionWith(news.Sounds);
+            _events.AddRange(news.Events);
             _isWaitingForHost = false;
             _isChanged = true;
         }
@@ -88,6 +90,14 @@ namespace Commander.Network
             var sounds = _sounds.OrderBy(s => s).ToList();
             _sounds.Clear();
             return sounds;
+        }
+
+        public override IReadOnlyList<TableEvent> TakeEvents()
+        {
+            if (_events.Count == 0) return Array.Empty<TableEvent>();
+            var events = _events.ToList();
+            _events.Clear();
+            return events;
         }
 
         public override string TakeNotice()

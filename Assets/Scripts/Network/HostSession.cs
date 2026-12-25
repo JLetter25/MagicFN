@@ -110,7 +110,7 @@ namespace Commander.Network
                 SetResponse(player);
                 paces[player.Seat] = player.Pace;
             }
-            var games = TableGame.CreateShared(seed, seats, paces, new GameOptions { Rules = _setup.Match.CreateRules() });
+            var games = TableGame.CreateShared(seed, seats, paces, _setup.CreateOptions());
             Table = games[TableGame.You];
             _gameNumber++;
             foreach (var player in _players)

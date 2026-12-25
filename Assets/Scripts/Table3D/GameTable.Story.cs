@@ -18,6 +18,8 @@ namespace Commander.Table3D
         /// <summary>How far a number rises, in parts of the table's depth of 10.</summary>
         private const float FlashRise = 0.5f;
 
+        private const float DamageTime = 2;
+
         private readonly TableMotion _motion = new TableMotion();
         private readonly List<Label> _flashLabels = new List<Label>();
         private TableStory _story;
@@ -26,6 +28,9 @@ namespace Commander.Table3D
         private bool _isStoryPointedAt;
         private Label _banner;
         private float _bannerUntil;
+
+        /// <summary>Until when a number shows how much damage a player took. The label does not say the same again.</summary>
+        private readonly Dictionary<int, float> _damageShownUntil = new Dictionary<int, float>();
 
         // What the last picture of the table looked like, to tell a card that moves from a table that is looked at in another way.
         private (float Width, int? Seat) _shownLook;
@@ -40,6 +45,11 @@ namespace Commander.Table3D
             // The newest line is at the bottom, and stays in view when the list or its lines change their size.
             _storyList.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
             _storyList.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => ScrollStory());
+            // Lines fade out at the top instead of being cut in half.
+            var shade = new VisualElement { pickingMode = PickingMode.Ignore };
+            shade.AddToClassList("story-shade");
+            _storyList.hierarchy.Add(shade);
+            _storyList.verticalScroller.valueChanged += value => shade.style.display = value > 1 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void StartStory()
@@ -48,6 +58,7 @@ namespace Commander.Table3D
             _story = new TableStory(TableGame.You, NameOf);
             _shownStory = -1;
             _bannerUntil = 0;
+            _damageShownUntil.Clear();
         }
 
         /// <summary>Takes in what happened, and starts moving the cards there.</summary>
@@ -57,6 +68,10 @@ namespace Commander.Table3D
             _story.Add(events);
             var look = (_tableWidth, _view.Seat);
             _motion.Speed = _local.AnimationSpeed;
+            if (_motion.Speed > 0)
+            {
+                foreach (var hit in events.Where(e => e.Kind == TableEventKind.Damage && e.TargetPlayerId != null)) _damageShownUntil[hit.TargetPlayerId.Value] = Time.unscaledTime + DamageTime;
+            }
             _motion.Show(_layout, events, look == _shownLook);
             _shownLook = look;
             _cardObjects.Show(_motion.DrawOrder, _images);

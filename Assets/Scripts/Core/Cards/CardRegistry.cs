@@ -63,6 +63,7 @@ namespace Commander.Core.Cards
             else
             {
                 behavior = OracleParser.Parse(name, manaCost, typeLine, text);
+                OracleParser.AddBodyOfStation(behavior, !string.IsNullOrEmpty(face != null ? face.Power : card.Power), typeLine, text);
             }
             if (typeLine.Contains("Room") && card.CardFaces.Length == 2)
             {

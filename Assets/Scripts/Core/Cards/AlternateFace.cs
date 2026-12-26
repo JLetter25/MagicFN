@@ -56,8 +56,8 @@ namespace Commander.Core.Cards
             if (Cost == null) return behavior;
             behavior.NeedsOption = true;
             behavior.CastingOptions.Clear();
-            behavior.CastingOptions.Add(new CastingOption(Name) { InsteadOfMana = Cost, Extra = Extra });
-            if (IsFromGraveyardToo) behavior.CastingOptions.Add(new CastingOption(Name + " from the graveyard") { InsteadOfMana = Cost, Extra = Extra, IsFromGraveyard = true, StaysAfterwards = true });
+            behavior.CastingOptions.Add(new CastingOption(Name) { InsteadOfMana = Cost, Extra = Extra, IsOneOf = true });
+            if (IsFromGraveyardToo) behavior.CastingOptions.Add(new CastingOption(Name + " from the graveyard") { InsteadOfMana = Cost, Extra = Extra, IsFromGraveyard = true, StaysAfterwards = true, IsOneOf = true });
             return behavior;
         }
     }

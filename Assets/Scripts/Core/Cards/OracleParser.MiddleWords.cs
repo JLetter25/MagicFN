@@ -59,7 +59,9 @@ namespace Commander.Core.Cards
         private static readonly Regex Poisons = new Regex(@"^Poisonous (?<n>\d+)\.?$", Options);
         private static readonly Regex Flanks = new Regex(@"^Flanking\.?$", Options);
         private const string GivenNames = "prowl|evoke|replicate|emerge|blitz|dash|spectacle|buyback|offspring|warp|flashback|mayhem|ninjutsu|foretell|miracle|encore|freerunning|sneak";
-        private static readonly Regex GivenToSpells = new Regex($@"^(?:Each )?(?<what>[A-Za-z ,-]*?spells?(?: with mana value \d+ or (?:greater|less))?) you cast(?<from> from your hand)? (?:has|have|gains?) (?<name>{GivenNames})(?: (?<cost>\{{[^. ]+\}}))?(?: as you cast (?:it|them))?\." +
+        private const string GivenWithoutCost = @"conspire|casualty \d+";
+        private static readonly Regex GivenToSpells = new Regex($@"^(?:Each )?(?<what>[A-Za-z ,-]*?spells?(?: with mana value \d+ or (?:greater|less))?) you cast(?<from> from (?:your hand|exile))?(?: that(?:'s|'re| are) exactly (?<colors>two|three|four) colors)?" +
+            $@" (?:has|have|gains?) (?<name>{GivenNames}|{GivenWithoutCost})(?: (?<cost>\{{[^. ]+\}}))?(?: as you cast (?:it|them))?\." +
             @"(?<equal> (?:The|Its) \k<name> cost is equal to (?:its|that card's) mana cost(?: reduced by \{(?<less>\d+)\})?\.)?$", Options);
         private static readonly Regex GivenToCards = new Regex($@"^(?<turn>During your turn, )?(?:each )?(?<what>[A-Za-z ,-]+? cards?)(?: and (?<other>[A-Za-z ,-]+? cards?))? in your (?<where>hand|graveyard)(?: without (?<without>[a-z]+))? (?:has|have) (?<name>{GivenNames})" +
             @"(?: (?<cost>\{[^., ]+\}))?(?<value>, where X is its mana value)?\.(?<equal> (?:The|Its) \k<name> cost is equal to (?:its|that card's) mana cost(?: reduced by \{(?<less>\d+)\})?\.)?$", Options);
@@ -114,8 +116,10 @@ namespace Commander.Core.Cards
             var match = GivenToSpells.Match(line);
             var isSpells = match.Success;
             if (!isSpells) match = GivenToCards.Match(line);
-            if (!match.Success || match.Groups["cost"].Success == match.Groups["equal"].Success) return false;
+            if (!match.Success) return false;
             var name = Capitalize(match.Groups["name"].Value);
+            var hasCost = !Regex.IsMatch(name, $"^(?:{GivenWithoutCost})$", Options);
+            if (hasCost ? match.Groups["cost"].Success == match.Groups["equal"].Success : match.Groups["cost"].Success || match.Groups["equal"].Success) return false;
             var filters = new List<CardFilter>();
             foreach (var what in new[] { match.Groups["what"], match.Groups["other"] }.Where(g => g.Success))
             {
@@ -125,6 +129,11 @@ namespace Commander.Core.Cards
             }
             if (filters.Contains(null)) return false;
             var filter = filters.Count == 1 ? filters[0] : new CardFilter(match.Groups["what"].Value) { Where = (card, c) => filters.Any(f => f.Matches(card, c)) };
+            if (match.Groups["colors"].Success)
+            {
+                var (such, colors) = (filter, ParseWord(match.Groups["colors"].Value.ToLowerInvariant()));
+                filter = new CardFilter($"{such.Text} of exactly {match.Groups["colors"].Value} colors") { Where = (card, c) => card.Effective.Colors.Count == colors && such.Matches(card, c) };
+            }
             var (cost, less, isValue) = (match.Groups["cost"].Value, match.Groups["less"].Success ? ManaCost.Parse($"{{{match.Groups["less"].Value}}}") : null, match.Groups["value"].Success);
             if (isValue != (cost == "{X}")) return false;
             var unless = match.Groups["without"].Success ? Capitalize(match.Groups["without"].Value) : null;
@@ -134,14 +143,17 @@ namespace Commander.Core.Cards
             {
                 var face = card.Face;
                 if (face.IsLand || (unless != null && face.Behavior.Activated.Any(a => a.Text.StartsWith(unless, StringComparison.OrdinalIgnoreCase)))) return null;
+                if (!hasCost) return GetGivenKeyword(name, face.HasType("Instant") || face.HasType("Sorcery"));
                 if (cost.Length == 0 && face.ManaCost == null) return null;
                 var price = isValue ? $"{{{card.ManaValue}}}" : cost.Length > 0 ? cost : (less == null ? face.ManaCost : face.ManaCost.Minus(less)).Text;
                 return GetGivenKeyword($"{name} {price}", face.HasType("Instant") || face.HasType("Sorcery"));
             }
 
-            var example = GetGivenKeyword(name + " {1}", false) ?? GetGivenKeyword(name + " {1}", true);
+            var text = hasCost ? name + " {1}" : name;
+            var example = GetGivenKeyword(text, false) ?? GetGivenKeyword(text, true);
             if (example == null) return false;
-            ZoneType? zone = isSpells ? (match.Groups["from"].Success ? ZoneType.Hand : (ZoneType?)null) : match.Groups["where"].Value == "hand" ? ZoneType.Hand : ZoneType.Graveyard;
+            ZoneType? zone = isSpells ? (!match.Groups["from"].Success ? (ZoneType?)null : match.Groups["from"].Value.EndsWith("exile", StringComparison.OrdinalIgnoreCase) ? ZoneType.Exile : ZoneType.Hand)
+                : match.Groups["where"].Value == "hand" ? ZoneType.Hand : ZoneType.Graveyard;
             var ability = example.CastingOptions.Count > 0
                 ? new StaticAbility(line) { Rule = new RuleChange(RuleType.SpellsHaveAbilities) { Player = Side.You, Cards = filter, Zone = zone, Gives = Give } }
                 : zone == null ? null : new StaticAbility(line) { GivesElsewhere = new GivenAbilities(filter, zone.Value, false, new CardBehavior()) { Of = Give } };

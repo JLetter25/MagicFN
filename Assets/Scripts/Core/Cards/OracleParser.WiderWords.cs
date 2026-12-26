@@ -257,7 +257,7 @@ namespace Commander.Core.Cards
         private Effect ParseWiderClause(string text)
         {
             var match = OfEachPlayer2.Match(text);
-            if (match.Success) return ParseTargetOfEach(match);
+            if (match.Success) return Try(() => ParseTargetOfEach(match));
             match = ChooseForEach.Match(text);
             if (match.Success)
             {

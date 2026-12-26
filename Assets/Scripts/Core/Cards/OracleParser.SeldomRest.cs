@@ -102,7 +102,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var name = match.Groups["name"].Value;
-                return new Condition(text, c => name.Equals(Condition.FindOption(c), StringComparison.OrdinalIgnoreCase));
+                return new Condition(text, c => CastingOption.Split(Condition.FindOption(c)).Contains(name, StringComparer.OrdinalIgnoreCase));
             }
             return null;
         }
@@ -165,14 +165,6 @@ namespace Commander.Core.Cards
             {
                 var (name, filter) = (m.Groups["name"].Value, p.ParsePileCards(m.Groups["what"].Value));
                 return filter == null ? null : new SearchLibrary(new CardFilter($"{filter.Text} or {name}") { Where = (card, c) => card.IsNamed(name) || filter.Matches(card, c) }, ZoneType.Hand);
-            }),
-            new Rule(@"the next spell you cast this turn has affinity for (?<what>[a-z]+)", (p, m) =>
-            {
-                var filter = p.ParsePermanents(m.Groups["what"].Value + " you control");
-                return filter == null ? null : new Act(c => c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value)
-                {
-                    CostChange = new CostChange(new CardFilter("spells"), Side.You, ManaCost.Parse("{1}")) { IsOnlyNext = true, Times = Amount.CountOf(filter) }
-                }, Duration.EndOfTurn));
             }),
             new Rule(@"creatures your opponents control attack each combat if able until your next turn", (p, m) =>
                 new ChangeEvenLater(new CardFilter("creatures your opponents control", "Creature") { Side = Side.Opponent }, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }, Duration.UntilYourNextTurn)),

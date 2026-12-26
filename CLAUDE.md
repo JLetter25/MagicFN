@@ -65,7 +65,8 @@ Bots take the free places, and are there to test against. They only have to play
   is on the screen, for its texts.
 - **The side panel tells what everybody did** since your last turn (`TableStory`). The full log is behind L.
 - **Cards you look at are shown and not only named.** An effect that lets a player look at cards passes them to its question with `ChoiceRequest.Showing`, with a note for what was decided about each.
-  `TableQuestion.Shown` has those that the viewer may see. `ShownCardTests` checks it. A new effect of this kind needs it too.
+  `TableQuestion.Shown` has those that the viewer may see. `ShownCardTests` checks it. A new effect of this kind needs it too. Where nothing is asked, because none of the cards can be taken,
+  `IGameEffects.LookAt` shows them, and only to the player who looks at them.
 - **Coins and dice are shown to everybody** (Javon's test game with a friend, 2026-12-26: the result and the target were not clear). `CoinFlips` asks for the call and raises `CoinFlipped`, `RollDice` raises `DiceRolled`, and
   both say what it is for (`ChanceSubject`). `TableChance` is what the table shows of it, and `TableMotion` lets everything that follows wait until it was seen. New effects that flip or roll have to go through these two.
 - **The board of a player who has lost stays on the table** (the same test game). With one player left nothing leaves the game (104.2a). Otherwise the cards are gone for the engine, and `TableGame` keeps the last
@@ -210,6 +211,10 @@ cards that need something of their own.
 | Words on cards that change (Mind Bend, Artificial Evolution, Exchange of Words), and the full text or all names of other cards (Volrath's Shapeshifter, Spy Kit) | Done, in `TextChangeTests`. `CardInstance.ChangeText` reads the changed text again. |
 | Mana that other cards add or change (Mirari's Wake, Fertile Ground, Mana Reflection, Contamination) | Done, in `ExtraManaTests`. `ManaUses.FindYield` is all that comes from tapping a permanent, for the player, for automatic payment and for Fellwar Stone. |
 | "This way" when a milled, discarded or destroyed card went somewhere else | Done, in `MovedElsewhereTests`. `CardSnapshot.Cause` says why a card has moved. |
+| Old keywords (unleash, tribute, amplify, landwalk, rampage, provoke, soulshift, ingest, surge, conspire, transfigure, absorb, frenzy, recover, ripple, epic, haunt, aura swap, fortify, fateseal, beam me up) and keywords that a card gives to spells | Done, in `RareKeywordTests`, `OldKeywordTests` and `GivenKeywordTests`. `OracleParser.RareKeywords.cs`, `OracleParser.OldFamilies.cs` and `OracleParser.GivenKeywords.cs` read them. |
+| Several extra costs for one spell (601.2b), such as kicker and casualty | Done, in `PaidTogetherTests`. `CastingOption.IsInsteadOfMana` says which ones exclude each other. |
+| Searching a graveyard, a hand and a library of somebody else | Done, in `ExtractionTests`, read by `OracleParser.Extractions.cs`. |
+| Ability words (kinship, radiance, chroma, grandeur, federation), crimes, dilemmas, casting times, what has entered earlier in the turn, power-up, assimilate, modes that an opponent chooses, rulebreaker commanders | Done, in `AbilityWordTests`, `EarlierThisTurnTests`, `DilemmaTests`, `CastingTimeTests`, `PowerUpTests`, `AssimilationTests`, `ModeChoiceTests` and `RulebreakerTests`. An ability word is dropped while a text is read, so a new keyword that looks like one ("Power-up —") has to be known to `OracleParser`, or a line counts as Full without what the keyword means. |
 | Hands and top cards of opponents that you may see | Done. They lie on the table as a pile or an open card (`TableCard.IsPile`, `SeatView.FindPile`). `CardNotes` writes on a card what it has noted. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
@@ -239,7 +244,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 103 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 104 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -336,7 +341,11 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   while something resolves and for attacks and blocks (`ManaByHandTests`). Automatic payment uses Vivi Ornitier, Pentad Prism and other cards that make mana without being tapped, and Treasures next to a
   sacrifice. The plays that need this are offered by `TableGame.PlaysByHand`. They were looked at with the skill `run-manafn`, and random games play them, too. Guests answer with the same offers and questions as
   before, so `Protocol.Version` stays 12.
-- After that, coins are called and shown, dice are shown, and the board of a player who has lost stays (`CoinAndDiceTests`, `LosingTests`). `Protocol.Version` is 13, because guests are sent the coins and dice, so
+- Pull request 104 builds official keywords that no card could use, several extra costs for one spell, searches in the zones of other players, and what cards ask about earlier in the turn, with a test for
+  nearly every one of its 479 new cards. It also corrects who sees cards that somebody looks at. On the screen only questions, labels and lines of `WordHelp` are new, and guests are sent nothing of a new
+  kind, so `Protocol.Version` stays 12. The table, the side panel and the log now say which modes were chosen for a spell (`StackItem.DescribeModes`). Looked at with the skill `run-manafn`, also peeking at a
+  hand, conspire, unleash and tribute.
+- Pull request 105 calls and shows coins, shows dice, and keeps the board of a player who has lost (`CoinAndDiceTests`, `LosingTests`). `Protocol.Version` is 13, because guests are sent the coins and dice, so
   `main` cannot play with 0.17.0. Looked at with the skill `run-manafn`, with the new styles put in by hand. The styles themselves have not been seen in Unity yet.
 - On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also

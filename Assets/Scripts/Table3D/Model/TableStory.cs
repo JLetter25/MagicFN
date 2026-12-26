@@ -125,7 +125,7 @@ namespace Commander.Table3D
             switch (one.Kind)
             {
                 case TableEventKind.TurnEnds: return $"{(one.PlayerId == _viewerId ? "Your turn" : _nameOf(one.PlayerId) + "'s turn")} in numbers: {one.Text}";
-                case TableEventKind.SpellCast: return $"{Who(one.PlayerId, "cast")} {names}{at}";
+                case TableEventKind.SpellCast: return $"{Who(one.PlayerId, "cast")} {names}{at}{Explain(Wording.Shorten(one.Text, MostText))}";
                 case TableEventKind.AbilityUsed: return $"{Who(one.PlayerId, "use")} {names}{at}{Explain(one.Text)}";
                 case TableEventKind.AbilityTriggered: 
                     if (one.Card == null) return null;

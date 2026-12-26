@@ -40,8 +40,8 @@ namespace Commander.Table3D
         private static string FindCause(GameState state, PendingChoice choice)
         {
             var top = FindAsking(state, choice);
-            if (top == null || top.Kind != StackItemKind.Ability) return null;
-            var text = top.Describe();
+            if (top == null) return null;
+            var text = top.Kind == StackItemKind.Ability ? top.Describe() : top.DescribeModes();
             if (text.StartsWith(top.Name + ": ", StringComparison.Ordinal)) text = text.Substring(top.Name.Length + 2);
             return text.Length == 0 || choice.Prompt.Contains(text) ? null : text;
         }

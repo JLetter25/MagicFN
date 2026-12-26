@@ -278,11 +278,15 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
-        /// Equipment only stays on creatures and while it is not one itself, and nothing stays on a permanent with protection from it.
-        /// What is neither an Aura nor Equipment any more comes off, such as Dowsing Dagger as a land (rule 704.5p).
+        /// Equipment only stays on creatures, a Fortification on lands, and both only while they are no creatures themselves. Nothing stays on a permanent with
+        /// protection from it. What is none of these any more comes off, such as Dowsing Dagger as a land (rules 704.5n and 704.5p).
         /// </summary>
-        private bool IsOnIllegalHost(CardInstance card) =>
-            card.AttachedToId is int id && (card.IsEquipment ? State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || !StaysOn(host, card) || !MayAttachTo(card, host)) : !card.Effective.HasType("Aura"));
+        private bool IsOnIllegalHost(CardInstance card)
+        {
+            if (!(card.AttachedToId is int id) || card.Effective.HasType("Aura") && !card.IsEquipment && !card.IsFortification) return false;
+            if (!card.IsEquipment && !card.IsFortification) return true;
+            return State.TryGetCard(id, out var host) && (card.IsEquipment && !host.IsCreature || card.IsFortification && !host.Effective.HasType("Land") || card.IsCreature || !StaysOn(host, card) || !MayAttachTo(card, host));
+        }
 
         private void RemoveStrayTokens()
         {
@@ -399,7 +403,7 @@ namespace Commander.Core.Engine
             State.PendingTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
             State.PlayPermissions.RemoveAll(p => p.PlayerId == player.PlayerId);
-            State.MutableExtraTurns.RemoveAll(id => id == player.PlayerId);
+            State.MutableExtraTurns.RemoveAll(t => t.PlayerId == player.PlayerId);
             foreach (var other in State.Players) other.TurnControls.RemoveAll(c => c.ControllerId == player.PlayerId);
             State.MutableContinuousEffects.RemoveAll(e => e.NewControllerId == player.PlayerId);
             State.Touch();

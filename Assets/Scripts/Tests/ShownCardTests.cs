@@ -73,6 +73,60 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ThePlayerLooksAtTheCardsEvenWhenNoneCanBeTaken()
+        {
+            var game = WithTop(LightningBolt, Forest);
+            game.Cast(0, RulesText.Instant("Look at the top two cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom of your library in a random order."), "{G}");
+            game.ResolveStack();
+            var tables = TableGame.CreateShared(game.Engine, new Dictionary<int, TablePace> { [0] = new TablePace(), [1] = new TablePace() });
+            Assert.That(string.Join(" ", game.Options), Is.EqualTo("OK"));
+            Assert.That(Shown(tables[0]), Is.EqualTo(new[] { "Lightning Bolt", "Forest" }));
+            Assert.That(tables[1].GetQuestion(), Is.Null);
+            game.Say("OK");
+            Assert.That(game.State.PendingChoice, Is.Null);
+        }
+
+        [Test]
+        public void AHandThatOnePlayerLooksAtIsShownToNobodyElse()
+        {
+            var game = new TestGame(2).Main();
+            foreach (var card in game.Player(1).Hand.ToList()) game.Engine.MoveCard(card, ZoneType.Exile);
+            game.Put(1, Counterspell, ZoneType.Hand);
+            game.Put(1, Bear, ZoneType.Hand);
+            var before = game.Engine.Log.Count;
+            game.Cast(0, Real("Peek"), "U", GameTarget.Player(1));
+            game.ResolveStack();
+            var tables = TableGame.CreateShared(game.Engine, new Dictionary<int, TablePace> { [0] = new TablePace(), [1] = new TablePace() });
+            Assert.That(Shown(tables[0]), Is.EqualTo(new[] { "Counterspell", "Bear" }));
+            Assert.That(tables[1].GetQuestion(), Is.Null);
+            game.Say("OK");
+            var log = string.Join("\n", game.Engine.Log.Skip(before));
+            Assert.That(log, Does.Contain("P0 looks at the hand of P1."));
+            Assert.That(log.Contains("Counterspell") || log.Contains("Bear"), Is.False, log);
+        }
+
+        [Test]
+        public void AHandWithoutCardsIsNoQuestion()
+        {
+            var game = new TestGame(2).Main();
+            foreach (var card in game.Player(1).Hand.ToList()) game.Engine.MoveCard(card, ZoneType.Exile);
+            game.Resolve(0, Real("Peek"), "U", GameTarget.Player(1));
+            Assert.That(game.State.PendingChoice, Is.Null);
+            Assert.That(game.Engine.Log, Does.Contain("P1 has no cards in hand."));
+        }
+
+        [Test]
+        public void RevealedCardsAreInTheLogForEverybody()
+        {
+            var game = WithTop(Bear, LightningBolt, Counterspell, Bear);
+            game.Resolve(0, Real("Satyr Wayfinder"), "GC");
+            game.ResolveStack();
+            Assert.That(game.State.PendingChoice, Is.Null, "There is no land among them.");
+            Assert.That(game.Engine.Log, Has.Some.Contains("reveals Bear, Lightning Bolt, Counterspell, Bear"));
+            Assert.That(game.Player(0).Graveyard.Count, Is.EqualTo(4));
+        }
+
+        [Test]
         public void ACardOnTheTableIsNotShownAgain()
         {
             var game = new TestGame(2).Main();

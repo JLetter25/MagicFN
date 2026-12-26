@@ -58,7 +58,7 @@ namespace Commander.Core.Cards
         private bool TryLateMechanicLine(string line)
         {
             var match = MayPayMore.Match(line);
-            if (match.Success && !_behavior.NeedsOption && ParseCost(match.Groups["cost"].Value) is Cost more && !more.HasX)
+            if (match.Success && ParseCost(match.Groups["cost"].Value) is Cost more && !more.HasX)
             {
                 _behavior.CastingOptions.Add(new CastingOption(MorePaid) { Extra = more });
                 return true;

@@ -102,6 +102,7 @@ namespace Commander.Core.State
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
             if (changes.LosesSoulbond) Behavior.Triggers.RemoveAll(t => t.Text.StartsWith("Soulbond", StringComparison.Ordinal));
+            if (changes.LosesEpic) Behavior.Keywords.RemoveAll(k => Keyword.Is(k, Keyword.Epic));
             if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);
             if (!_types.Contains("Land")) Behavior.ManaOptions.RemoveAll(o => o.IsOfLandType);
             if (changes.Power != null || size != null) Behavior.Power = null;
@@ -130,6 +131,7 @@ namespace Commander.Core.State
             // A land also makes other mana by another type, without a word in its text (305.6).
             if (OracleText == original.OracleText && (kind != WordKind.BasicLandType || _types.SequenceEqual(original._types))) return;
             var behavior = OracleParser.Parse(Name, ManaCost?.Text, TypeLine, OracleText);
+            OracleParser.AddBodyOfStation(behavior, Toughness > 0, TypeLine, OracleText);
             // The new word is one of the same kind, so what could be read before can be read now.
             if (behavior.UnimplementedLines.Count <= original.Behavior.UnimplementedLines.Count) Behavior = behavior;
         }

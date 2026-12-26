@@ -35,7 +35,7 @@ namespace Commander.Core.Cards
                 case "a permanent was put into your hand from the battlefield this turn":
                     return Happened((e, c) => e.Type == TriggerType.LeavesBattlefield && e.MovesTo == ZoneType.Hand && e.Card.OwnerId == c.ControllerId);
                 case "a nonland permanent left the battlefield this turn or a spell was warped this turn":
-                    return Happened((e, _) => (e.Type == TriggerType.LeavesBattlefield && !e.Snapshot.Looks.HasType("Land")) || (e.Type == TriggerType.CastSpell && e.Item?.CastingOption == "Warp"));
+                    return Happened((e, _) => (e.Type == TriggerType.LeavesBattlefield && !e.Snapshot.Looks.HasType("Land")) || (e.Type == TriggerType.CastSpell && CastingOption.Includes(e.Item?.CastingOption, "Warp")));
                 case "you didn't activate a loyalty ability of a planeswalker this turn":
                     return Happened((e, c) => e.Type == TriggerType.ActivatesAbility && e.PlayerId == c.ControllerId && e.Item?.Ability is ActivatedAbility used && used.IsLoyalty).Not;
                 case "you didn't play a card from exile this turn":

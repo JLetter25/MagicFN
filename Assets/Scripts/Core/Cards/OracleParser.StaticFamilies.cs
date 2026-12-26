@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
         {
             var exiled = Regex.Match(line, @"^If ~ would (?:be put into a graveyard(?: from anywhere)?|(?<dies>die)), exile it instead\.$", Options);
             if (exiled.Success) return exiled.Groups["dies"].Success ? _behavior.ExiledInsteadOfDying = true : _behavior.ExiledInsteadOfGraveyard = true;
-            if (Regex.IsMatch(line, @"^(?:A deck can have (?:any number of|up to [a-z]+) cards named ~|Compleated)\.?$", Options)) return true;
+            if (Regex.IsMatch(line, @"^(?:A deck can have (?:any number of|up to [a-z]+) cards named ~|Compleated)\.?$", Options) || (_isSeldom && Rulebreakers.IsUnderstood(line))) return true;
 
             // "~ enters tapped with two charge counters on it", "~ enters tapped. As it enters, choose a color."
             var match = Regex.Match(line, @"^~ enters tapped (?:and )?(?<with>with .+ counters? on it.*)$", Options);
@@ -430,6 +430,7 @@ namespace Commander.Core.Cards
                 text = match.Groups["rest"].Value;
                 return true;
             }
+            if (_isSeldom && AddExileZone(ref text, noun, conditions)) return true;
             match = FamilyQualifier.Match(text);
             if (!match.Success) return false;
             if (match.Groups["kinds"].Success)

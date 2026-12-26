@@ -364,7 +364,7 @@ namespace Commander.Table3D
         }
 
         internal TableStackItem(GameState state, StackItem item, int viewerId)
-            : this(item.ControllerId, item.Kind == StackItemKind.Spell, item.Describe() + DescribeTargets(state, item, viewerId)) { }
+            : this(item.ControllerId, item.Kind == StackItemKind.Spell, item.Describe() + DescribeTargets(state, item, viewerId) + (item.DescribeModes() is var modes && modes.Length > 0 ? ": " + modes : "")) { }
 
         public int PlayerId { get; }
 

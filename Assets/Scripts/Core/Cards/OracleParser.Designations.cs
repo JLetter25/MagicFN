@@ -29,7 +29,7 @@ namespace Commander.Core.Cards
                     if (!_hasX || _behavior.Enters?.CounterType != null) return false;
                     return Expand("~ enters with X +1/+1 counters on it.", "When ~ enters, if X is 5 or more, draw a card.");
                 case "living metal":
-                    _behavior.Statics.Add(new StaticAbility(text) { AppliesTo = TriggerSubject.Source, Condition = Condition.YourTurn, Change = new Modification { AddTypes = new[] { "Creature" } } });
+                    _behavior.Statics.Add(new StaticAbility(text) { AppliesTo = TriggerSubject.Source, Condition = Condition.YourTurn, Change = new Modification { AddTypes = new[] { "Artifact", "Creature" } } });
                     return true;
                 case "increment":
                     AddTrigger(text, new TriggerCondition(TriggerType.CastSpell) { Player = Side.You }, new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1), new Condition("more mana was spent than its power or toughness",

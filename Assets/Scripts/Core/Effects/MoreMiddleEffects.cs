@@ -627,7 +627,8 @@ namespace Commander.Core.Effects
         {
             var player = who.Find(c).FirstOrDefault();
             if (player == null) yield break;
-            foreach (var request in new LookAtCards(who, o => o.Hand).Run(c)) yield return request;
+            c.Game.Write($"{c.Controller.Name} looks at the hand of {player.Name}.");
+            c.Game.LookAt(c.ControllerId, player.Hand);
             var options = player.Hand.Where(o => o.Face.IsCreature).ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creature fights for you this turn?", options, "Take {0}", "None of them");

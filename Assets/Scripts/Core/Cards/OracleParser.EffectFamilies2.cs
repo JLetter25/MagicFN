@@ -168,6 +168,7 @@ namespace Commander.Core.Cards
         {
             if (Regex.IsMatch(text, "^(?:an ability|abilities)$", Options)) return p => p.AbilitySource != null;
             if (Regex.IsMatch(text, "^(?:an equip ability|equip abilities)$", Options)) return p => p.Ability?.IsEquip == true;
+            if (Regex.IsMatch(text, "^(?:a power-up ability|power-up abilities)$", Options)) return p => p.Ability?.IsPowerUp == true;
             var match = Regex.Match(text, "^(?:an ability|abilities) of (?:an? )?(?<source>.+?)(?: sources?)?$", Options);
             if (!match.Success) return null;
             var types = Regex.Split(match.Groups["source"].Value, ",? or |, ").Select(t => ParseType(t) ?? ParseType(Regex.Replace(t, "s$", ""))).ToList();

@@ -31,6 +31,7 @@ namespace Commander.Table3D
             var notes = new List<string>();
             if (card.IsHidden || (card.IsFaceDown && card.IsKnownTo(viewerId))) notes.Add(state.IsGameOver ? "face down" : "face down for others");
             if (card.Zone == ZoneType.Exile) AddCounters(notes, card); // Such as the time counters of a suspended card.
+            if (card.Zone == ZoneType.Exile && card.FindHaunted() is CardInstance haunted) notes.Add($"haunts {haunted.Name}");
             if (card.Zone != ZoneType.Battlefield) return notes;
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
@@ -42,6 +43,8 @@ namespace Commander.Table3D
             if (card.NotedWords.Count > 0) notes.Add($"{(card.HasNotedTypes ? "noted" : "already chose")} {string.Join(", ", card.NotedWords)}");
             if (card.ChosenPlayerId is int chosen) notes.Add($"chose {state.GetPlayer(chosen).Name}");
             if (card.FindPartner() is CardInstance partner) notes.Add($"paired with {partner.Name}");
+            var haunts = state.Cards.Where(c => c.Zone == ZoneType.Exile && c.FindHaunted() == card).Select(c => c.Name).ToList();
+            if (haunts.Count > 0) notes.Add($"haunted by {string.Join(" and ", haunts)}");
             if (card.MeldedAs != null) notes.Add($"melded from {string.Join(" and ", new[] { card }.Concat(card.MergedCards).Select(c => c.GetFace(0).Name))}");
             else if (card.MergedCards.Count > 0 && !card.IsFaceDown)
             {

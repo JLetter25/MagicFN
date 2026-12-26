@@ -188,12 +188,7 @@ namespace Commander.Core.Engine
 
         private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
         {
-            var entered = new List<CardInstance>();
-            foreach (var card in cards)
-            {
-                foreach (var request in EnterBattlefield(card, card.OwnerId, false, 0, text: $"{card.Name} returns to the battlefield.", entered: entered)) yield return request;
-            }
-            foreach (var card in entered) AnnounceEntering(card, entered);
+            foreach (var request in EnterTogether(cards, (card, entered) => EnterBattlefield(card, card.OwnerId, false, 0, text: $"{card.Name} returns to the battlefield.", entered: entered))) yield return request;
         }
 
         void IGameEffects.Mill(IReadOnlyList<int> cardIds) => MillCards(FindCards(cardIds));
@@ -495,7 +490,7 @@ namespace Commander.Core.Engine
             enterContext.ChosenType = chosenType;
             if (entered != null) enterContext.EntersWith = entered;
             foreach (var request in rule?.First?.Run(enterContext) ?? Enumerable.Empty<ChoiceRequest>()) yield return request;
-            isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true || spell?.CastingOption == "Sneak";
+            isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true || CastingOption.Includes(spell?.CastingOption, "Sneak");
             var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && (rule.UntappedIf == null || !State.Before(entered, () => rule.UntappedIf.IsMet(enterContext))))
             {
@@ -514,7 +509,9 @@ namespace Commander.Core.Engine
             }
             if (isTapped && rule?.RevealToEnterUntapped != null && !isTappedAnyway)
             {
-                var cards = player.Hand.Concat(rule.IsBeheld ? player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != card && entered?.Contains(c) != true && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
+                // It does not matter which of the cards that enter together from a hand is there first, because all of them can still be revealed.
+                var cards = player.Hand.Union(_arriving.FromHand.Where(c => c.OwnerId == controllerId)).Concat(rule.IsBeheld ? player.Battlefield.Where(c => entered?.Contains(c) != true) : Enumerable.Empty<CardInstance>())
+                    .Where(c => c != card && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
                 if (cards.Count > 0)
                 {
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: reveal a card so that it enters untapped?", cards, "Reveal {0}", "Let it enter tapped");
@@ -593,8 +590,8 @@ namespace Commander.Core.Engine
             card.CastingOption = spell?.CastingOption;
             card.GiftedPlayerId = spell?.GiftedPlayerId;
             card.Given = spell?.Given;
-            card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
-            card.TimesPaid = spell?.TimesPaid ?? 0;
+            card.HasSuspendHaste = CastingOption.Includes(spell?.CastingOption, Suspend.Name);
+            card.TimesPaid = spell?.TimesPaid;
             card.CastById = spell != null && !card.IsToken ? spell.OriginalControllerId : (int?)null;
             card.CastFrom = spell?.CastFrom;
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
@@ -632,14 +629,7 @@ namespace Commander.Core.Engine
             gets.AddRange(moreCounters);
             if (plusOneCounters > 0) gets.Add((CounterType.PlusOnePlusOne, plusOneCounters));
             gets.AddRange(FindCountersForEntering(card, entered));
-            for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
-            {
-                var ask = ChoiceRequest.YesOrNo(controllerId, $"{card.Name} has riot. How does it enter?", card.InstanceId, "With a +1/+1 counter", "With haste");
-                var canGetCounter = !CannotGetCounters(card, CounterType.PlusOnePlusOne);
-                if (canGetCounter) yield return ask;
-                if (canGetCounter && ask.IsYes) gets.Add((CounterType.PlusOnePlusOne, 1));
-                else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
-            }
+            foreach (var request in ChooseAsItEnters(card, rule, gets, entered)) yield return request;
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
             GiveOnEntering(card, gets, entered, spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated") ? 2 * spell.PhyrexianPaidWithLife : 0);
             if (face.Behavior.IsSacrificedAfterFlash && spell?.WasSorceryTime == false)
@@ -668,7 +658,7 @@ namespace Commander.Core.Engine
             }
             // It enters attacking, so it does already when something looks at it as it enters.
             if (_entersAttacking is (int attackerId, GameTarget attacked) && attackerId == card.InstanceId) ((IGameEffects)this).PutIntoAttack(attackerId, attacked);
-            if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
+            if (CastingOption.Includes(spell?.CastingOption, "Sneak") && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
             if (entered == null) AnnounceEntering(card);
             else entered.Add(card);
             if (HasChapters(card))
@@ -764,14 +754,15 @@ namespace Commander.Core.Engine
         }
 
         /// <param name="lessLoyalty">For compleated.</param>
-        private void GiveOnEntering(CardInstance card, IEnumerable<(string Type, int Amount)> gets, IReadOnlyCollection<CardInstance> together, int lessLoyalty = 0)
+        /// <param name="doneBy">Who puts the counters there. That is its controller, unless the effect says something else (122.6a).</param>
+        private void GiveOnEntering(CardInstance card, IEnumerable<(string Type, int Amount)> gets, IReadOnlyCollection<CardInstance> together, int lessLoyalty = 0, int? doneBy = null)
         {
             foreach (var (type, amount) in gets.GroupBy(g => g.Type).Select(g => (g.Key, g.Sum(o => o.Amount))).ToList())
             {
-                var number = CountOnEntering(card, type, amount, together);
+                var number = CountCounters(card, type, amount, doneBy ?? card.ControllerId, WithItself(card, together));
                 // Its controller decides whether these are taken away before or after the number is changed, and wants the higher one.
                 if (type == CounterType.Loyalty && lessLoyalty > 0) number = Math.Max(0, Math.Max(number - lessLoyalty, CountOnEntering(card, type, Math.Max(0, amount - lessLoyalty), together)));
-                ChangeCounters(card, type, number, card.ControllerId);
+                ChangeCounters(card, type, number, doneBy ?? card.ControllerId);
             }
         }
 
@@ -786,7 +777,7 @@ namespace Commander.Core.Engine
             {
                 var context = new EffectContext(State, active.Source, active.ControllerId);
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
-                var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
+                var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? State.Before(WithItself(card, together), () => active.Ability.Replacement.Amount.Evaluate(context));
                 if (count > 0) gets.Add((active.Ability.Replacement.CounterType, count));
                 if (active.Ability.Replacement.Becomes is Modification change) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, change, Duration.Permanent, active.ControllerId));
                 // "... and as a Mutant in addition to its other types."
@@ -837,8 +828,9 @@ namespace Commander.Core.Engine
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
             // Nothing else can be attached (701.3b), such as a Food that is created together with a Role.
-            if (!card.IsAura && !card.IsEquipment && !card.Effective.HasType("Fortification")) return;
+            if (!card.IsAura && !card.IsEquipment && !card.IsFortification) return;
             if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature && !MakesCreature(card)) || !MayAttachTo(card, to)) return;
+            if (card.IsFortification && !to.Effective.HasType("Land")) return;
             if (card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;

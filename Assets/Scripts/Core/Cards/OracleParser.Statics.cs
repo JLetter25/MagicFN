@@ -32,7 +32,7 @@ namespace Commander.Core.Cards
             }
             // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
             // "Enchant creature, land, or planeswalker" is one ability.
-            var parts = Regex.IsMatch(line, "^(?:partner with |enchant [a-z ,]+, or )|^(?:flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            var parts = Regex.IsMatch(line, "^(?:partner with |enchant [a-z ,]+, or )|^(?:flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|recover|beam me up|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
             if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' -]*?(?: (?:\d+|MANA|from [^.]+))?$|^[A-Z][a-z]+(?: [a-z]+)?(?: \d+)?—.+$|^(?:Start your engines|For Mirrodin)!$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 
@@ -186,10 +186,10 @@ namespace Commander.Core.Cards
                     Add(new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Sacrifice(PlayerSet.TriggerPlayer, number, new CardFilter("permanent")));
                     return true;
                 case "affinity for artifacts":
-                    _behavior.CostsLess = Amount.CountOf(new CardFilter("artifacts you control", "Artifact") { Side = Side.You });
+                    AddDiscount(text, Amount.CountOf(new CardFilter("artifacts you control", "Artifact") { Side = Side.You }));
                     return true;
                 default:
-                    _behavior.CostsLess = ParseCount("opponent");
+                    AddDiscount(text, ParseCount("opponent"));
                     return true;
             }
         }
@@ -218,10 +218,10 @@ namespace Commander.Core.Cards
                     _hasX |= cost.HasX;
                     return true;
                 }
-                var either = _behavior.CastingOptions.Count > 0 ? null : ParseEitherCost(match.Groups["cost"].Value);
+                var either = ParseEitherCost(match.Groups["cost"].Value);
                 if (either == null) return false;
                 _behavior.NeedsOption = true;
-                _behavior.CastingOptions.AddRange(either.Select(c => new CastingOption(Capitalize(c.Text.Substring(0, 1)) + c.Text.Substring(1)) { Extra = c }));
+                _behavior.CastingOptions.AddRange(either.Select(c => new CastingOption(Capitalize(c.Text.Substring(0, 1)) + c.Text.Substring(1)) { Extra = c, IsOneOf = true }));
                 return true;
             }
             match = Regex.Match(line, @"^~ costs \{(?<n>\d+|X)\} less to cast(?: for each (?<each>[^.,]+)|, where X is (?<x>[^.]+)| (?:if|as long as) (?<if>[^.]+))\.$", Options);
@@ -460,11 +460,14 @@ namespace Commander.Core.Cards
 
         private static readonly Regex AsLongAs1 = new Regex(@"^As long as (?<if>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex AsLongAs2 = new Regex(@"^(?<rest>[^""]+) as long as (?<if>[^,""]+)\.$", Options);
+        /// <summary>"As long as you control another Cleric, Rogue, Warrior, or Wizard." Only a condition that is understood as a whole counts.</summary>
+        private static readonly Regex AsLongAsList = new Regex(@"^(?<rest>[^,.""]+) as long as (?<if>[^.""]+, or [^,.""]+)\.$", Options);
 
         private bool TryStatic(string line)
         {
             var match = AsLongAs1.Match(line);
             if (!match.Success) match = AsLongAs2.Match(line);
+            if (!match.Success && _isSeldom) match = AsLongAsList.Match(line);
             Condition condition = null;
             var text = line;
             // "As long as this card is in your graveyard and you control a Mountain, ..."

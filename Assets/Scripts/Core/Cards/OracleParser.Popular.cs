@@ -277,7 +277,7 @@ namespace Commander.Core.Cards
             {
                 var kinds = OneKindOfCounter.Matches(m.Groups["list"].Value).Cast<Match>().Select(o => (Type: o.Groups["type"].Value, Count: ParseWord(o.Groups["n"].Value.ToLowerInvariant()))).ToList();
                 if (kinds.Any(k => k.Count < 1)) return null;
-                return p.On(m, c => new Sequence(kinds.Select(k => (Effect)new AddCounters(c, k.Type, k.Count)).ToArray()), allowGroups: true);
+                return p.On(m, c => new AddSeveralKinds(kinds.Select(k => new AddCounters(c, k.Type, k.Count)).ToArray()), allowGroups: true);
             }),
             new Rule("creatures can't attack this turn", (p, m) => new ChangeEvenLater(CardFilter.Creature, _ => new Modification { Keywords = new[] { Keyword.CannotAttack } }, Duration.EndOfTurn)),
             new Rule("prevent all combat damage that would be dealt this turn by (?<cards>.+)", (p, m) =>

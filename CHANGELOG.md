@@ -127,6 +127,8 @@ Changes are first listed under Unreleased. To make a version:
     spells that target a permanent or a player. Aurora Phoenix also sees cascade that another card has given.
   - The mana of Thieving Varmint pays for spells that you don't own. Before, it could not pay for anything. Nightkin Ambusher looks at the protector of a battle that it attacks (508.5), and Mangara, the
     Diplomat still counts attackers that have died since.
+  - **Counters that are put somewhere at the same time are one event** (603.2c), also when they are of several kinds or come from several creatures with toxic or wither. So All Will Be One deals its
+    damage once for all of them, and Generous Patron, Hapatra, Vizier of Poisons, Nest of Scarabs, The Great Goblin and about 35 others trigger once.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
   card is the reason when its ability cannot be used.
   - When you look at the top card of your library, one question shows the card and names everything that can happen to it: "Forest is on top of your library", with "Put it onto the battlefield tapped"

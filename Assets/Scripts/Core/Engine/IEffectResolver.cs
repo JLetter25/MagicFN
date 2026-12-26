@@ -85,6 +85,12 @@ namespace Commander.Core.Engine
         void AddCounters(int cardId, string counterType, int amount, int? byPlayerId = null);
 
         /// <summary>
+        /// Everything that <paramref name="put"/> puts on a permanent or a player is put there at the same time, also counters of several kinds. So "whenever
+        /// you put one or more counters on a permanent" triggers once for each permanent.
+        /// </summary>
+        void PutTogether(Action put);
+
+        /// <summary>
         /// Moves counters from one permanent to another, and says how many. When one of the two parts is not possible, such as for a permanent that
         /// cannot have counters, nothing happens (122.5).
         /// </summary>

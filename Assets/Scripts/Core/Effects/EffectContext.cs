@@ -494,6 +494,18 @@ namespace Commander.Core.Effects
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
         }
 
+        /// <summary>"Put its counters on ...": so many of each kind on each of these cards, all at the same time.</summary>
+        /// <param name="counters">Null for none.</param>
+        internal void PutCounters(IEnumerable<CardInstance> cards, IEnumerable<KeyValuePair<string, int>> counters)
+        {
+            if (counters == null) return;
+            var (there, kinds) = (cards.ToList(), counters.Where(k => k.Value > 0).OrderBy(k => k.Key, StringComparer.Ordinal).ToList());
+            Game.PutTogether(() =>
+            {
+                foreach (var card in there) foreach (var kind in kinds) Game.AddCounters(card.InstanceId, kind.Key, kind.Value);
+            });
+        }
+
         /// <summary>For "it was dealt damage this turn": whether that happened to the card as it is, or as it was when it left, and not before it was there (400.7).</summary>
         internal bool HappenedTo(CardInstance card, TriggerEvent happened) => happened.Card == card && happened.Snapshot != null &&
             (happened.Snapshot.ZoneChangeCount == Remember(card).ZoneChangeCount || (Trigger?.Card == card && Trigger.Snapshot?.ZoneChangeCount == happened.Snapshot.ZoneChangeCount));

@@ -2569,5 +2569,105 @@ namespace Commander.Tests
             Assert.That(Problem("Jegantha, the Wellspring", "RG", MockDecks.Card("Double", "{1}{W}{W}", "Instant"), MockDecks.Card("Mixed", "{W}{U}", "Instant")), Does.Contain("Double").And.Not.Contain("Mixed"));
             Assert.That(Problem("Yorion, Sky Nomad", "WU", Enumerable.Repeat(Bear, 99).ToArray()), Is.Not.Null);
         }
+        // ------------------------------------------------------------ Counters that are put somewhere together
+
+        /// <summary>How many damage All Will Be One of the first player deals, trigger by trigger.</summary>
+        private static string PutCounters(System.Action<TestGame, CardInstance> act, System.Action<TestGame, CardInstance> prepare = null)
+        {
+            var game = new TestGame(2).Main();
+            var bear = game.Put(0, Named("Bear", 9, 9, "Bear"));
+            prepare?.Invoke(game, bear);
+            game.Put(0, Real("All Will Be One"));
+            act(game, bear);
+            Finish(game, "P1", "Bear", "P0");
+            return string.Join(" ", game.Engine.Log.Select(l => System.Text.RegularExpressions.Regex.Match(l.ToString(), "^All Will Be One deals ([0-9]+) damage to P1")).Where(m => m.Success).Select(m => m.Groups[1].Value));
+        }
+
+        [Test]
+        public void CountersOfSeveralKindsAreOneEvent()
+        {
+            void Prepare(TestGame game, CardInstance bear)
+            {
+                Effects(game).AddCounters(bear.InstanceId, "charge", 1);
+                Effects(game).AddCounters(bear.InstanceId, CounterType.PlusOnePlusOne, 2);
+            }
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Sorcery("Proliferate."), "G"), Prepare), Is.EqualTo("2"), "One of each kind.");
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Real("Gift of the Viper"), "G", On(bear))), Is.EqualTo("3"));
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Sorcery("Double the number of each kind of counter on target creature."), "G", On(bear)), Prepare), Is.EqualTo("3"));
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Sorcery("Put a +1/+1 counter on target creature. Put a flying counter on that creature."), "G", On(bear))), Is.EqualTo("1 1"), "One after the other.");
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Real("Agent's Toolkit"), "CGU")), Is.EqualTo("4"));
+        }
+
+        [Test]
+        public void CountersOnSeveralPermanentsAreSeveralEvents()
+        {
+            void Prepare(TestGame game, CardInstance bear)
+            {
+                var other = game.Put(0, Named("Second Bear", 9, 9));
+                foreach (var card in new[] { bear, other }) Effects(game).AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
+                Effects(game).AddPoison(0, 1);
+                Effects(game).AddPlayerCounters(0, "experience", 3);
+            }
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Sorcery("Proliferate."), "G"), Prepare), Is.EqualTo("2 1 1").Or.EqualTo("1 1 2").Or.EqualTo("1 2 1"));
+        }
+
+        /// <summary>The official ruling: "If more than one creature with toxic deals combat damage to a player at the same time, those counters are placed as a single event."</summary>
+        [Test]
+        public void ToxicCreaturesPutTheirCountersTogether()
+        {
+            var game = new TestGame(3).Main();
+            game.Put(0, Real("All Will Be One"));
+            var team = Enumerable.Range(1, 2).Select(n => game.Put(0, MockDecks.Creature("Mite", "{G}", "Mite", 1, 1, "Toxic " + n))).ToList();
+            game.Attack((team[0], At(1)), (team[1], At(1)));
+            game.AdvanceTo(TurnStep.CombatDamage);
+            Finish(game, "P2");
+            Assert.That((game.Player(1).PoisonCounters, Lost(game)), Is.EqualTo((3, "0 2 3")));
+        }
+
+        [Test]
+        public void WitherOfSeveralCreaturesCountsOnce()
+        {
+            var game = new TestGame(2).Main();
+            game.Put(0, Real("Hapatra, Vizier of Poisons"));
+            game.Put(0, Real("Nest of Scarabs"));
+            var team = Enumerable.Range(1, 2).Select(n => game.Put(0, MockDecks.Creature("Imp", "{B}", "Imp", n, 9, "Wither"))).ToList();
+            var wall = game.Put(1, Named("Wall", 0, 9));
+            foreach (var one in team) one.SummoningSickness = false;
+            game.Resolve(0, Sorcery("Target creature blocks this turn if able."), "G", On(wall));
+            wall.IsTapped = false;
+            // Both of them hurt the wall at the same moment.
+            Effects(game).DealDamage(team.Select(o => (o.InstanceId, On(wall), o.Power)).ToList());
+            Finish(game);
+            Assert.That((wall.GetCounters(CounterType.MinusOneMinusOne), Tokens(game, 0, "Snake"), Tokens(game, 0, "Insect")), Is.EqualTo((3, 1, 3)));
+        }
+
+        [Test]
+        public void GenerousPatronDrawsOnceForEachCreature()
+        {
+            var game = new TestGame(2).Main();
+            game.Put(0, Real("Generous Patron"));
+            var (theirs, own) = (game.Put(1, Bear), game.Put(0, Bear));
+            Assert.That(Drawn(game, 0, () => { game.Resolve(0, Real("Gift of the Viper"), "G", On(theirs)); Finish(game); }), Is.EqualTo(1));
+            Assert.That(Drawn(game, 0, () => { game.Resolve(0, Real("Gift of the Viper"), "G", On(own)); Finish(game); }), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void CountersThatMoveArriveTogether()
+        {
+            void Prepare(TestGame game, CardInstance bear)
+            {
+                var other = game.Put(0, Named("Giver", 9, 9));
+                Effects(game).AddCounters(other.InstanceId, "charge", 1);
+                Effects(game).AddCounters(other.InstanceId, "oil", 1);
+                Effects(game).AddCounters(other.InstanceId, CounterType.PlusOnePlusOne, 2);
+            }
+            CardInstance Giver(TestGame game) => game.Named(0, "Giver").Single();
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Sorcery("Move all counters from target creature onto another target creature."), "G", On(Giver(game)), On(bear)), Prepare), Is.EqualTo("4"));
+            Assert.That(PutCounters((game, bear) =>
+            {
+                game.Put(0, Real("The Ozolith"));
+                Kill(game, Giver(game));
+            }, Prepare), Is.EqualTo("4"));
+        }
     }
 }

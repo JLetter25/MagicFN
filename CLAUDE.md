@@ -437,6 +437,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   lets every move wait and shows where that is missing.
 - **Effects create tokens through `EffectContext.CreateTokens`,** which asks what is created instead (Jinnie Fay, Moonlit Meditation). Where nobody can be asked, such as in the middle of damage that is
   prevented, `IGameEffects.DoAtOnce` starts an effect, and from its first question on it waits until there is time for it.
+- **Counters that are put somewhere at the same time are one event,** also of several kinds: use `EffectContext.PutCounters`, or `IGameEffects.PutTogether` around several `AddCounters`. "One or more
+  counters are put on" is `IsOncePerMoment`, and its "that many" is `OracleParser.CountersPlaced`.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - **A question names what it is about:** "Copy Lightning Bolt?" and not "Copy it?". `OracleParser.Questions.cs` makes it from the sentence on the card (`AskWhether`, `WithNames`), and `Question` fills in the

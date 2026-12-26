@@ -927,11 +927,9 @@ namespace Commander.Core.Cards
                 var (on, permanents) = ParseSubject(match.Groups["who"].Value);
                 if (on == TriggerSubject.Anything) return null;
                 _scope.Mention(on == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
-                _scope.ThatMuch = Amount.FromTrigger;
-                return One(new TriggerCondition(TriggerType.CounterPlaced, on, permanents)
-                {
-                    CounterType = match.Groups["type"].Success ? match.Groups["type"].Value : null, Fits = (e, c) => e.DoneBy == c.ControllerId
-                });
+                var type = match.Groups["type"].Success ? match.Groups["type"].Value : null;
+                _scope.ThatMuch = CountersPlaced(type);
+                return One(new TriggerCondition(TriggerType.CounterPlaced, on, permanents) { CounterType = type, IsOncePerMoment = true, Fits = (e, c) => e.DoneBy == c.ControllerId });
             }
             match = Regex.Match(text, "^(?<who>.+?) deals (?<kind>combat |noncombat )?damage to (?<whom>you|an opponent|a player)$", Options);
             if (match.Success)

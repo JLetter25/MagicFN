@@ -349,6 +349,18 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ABotThatTakesOverInTheMiddleTakesTheUsualDivision()
+        {
+            var game = StartToDivide();
+            var (rhino, wall) = (game.Put(0, Named("Rhino", 6, 6, "Trample")), game.Put(1, Named("Wall", 0, 4)));
+            game.Fight(rhino, At(1), wall);
+            game.PassAround();
+            DivideByHand(game);
+            for (var i = 0; i < 3 && game.State.Step == TurnStep.CombatDamage && wall.Zone == ZoneType.Battlefield; i++) game.Submit(new BasicBot(0).Choose(game.State));
+            Assert.That((game.Player(1).Life, wall.Zone), Is.EqualTo((38, ZoneType.Graveyard)));
+        }
+
+        [Test]
         public void CancelLeadsBackToTheUsualDivisions()
         {
             var game = StartToDivide();

@@ -126,9 +126,10 @@ namespace Commander.Core.Effects
         {
             if (Condition?.IsMet(context) == false) return;
             // What "it" and "that much" were stays known, but the targets are chosen now.
+            var name = context.Source.Name;
             game.AddReflexiveTrigger(new DelayedTrigger
             {
-                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), new TriggerCondition(TriggerType.EndStep), _modes) { MinimumModes = Number.Minimum, MaximumModes = Number.Maximum, Condition = Condition },
+                Ability = new TriggeredAbility(_text.Replace("~", name), new TriggerCondition(TriggerType.EndStep), _modes.Select(m => m.With(name)).ToArray()) { MinimumModes = Number.Minimum, MaximumModes = Number.Maximum, Condition = Condition },
                 Source = context.Source,
                 SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
                 ControllerId = context.ControllerId,

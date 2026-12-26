@@ -31,8 +31,18 @@ namespace Commander.Tests
             options.HoldsMoves |= System.Environment.GetEnvironmentVariable("HOLD") == "1";
             Engine = new GameEngine(1, seats, options, effects);
             Engine.EventRaised += Events.Add;
+            Engine.EventRaised += CheckWords;
             Engine.Start();
             while (State.PendingChoice?.Type == ChoiceType.Mulligan) Choose(0);
+        }
+
+        /// <summary>The reader of card texts writes "~" for the card itself. Players must never see that.</summary>
+        private static void CheckWords(GameEvent e)
+        {
+            Assert.That(e.Text ?? "", Does.Not.Contain("~"));
+            if (!(e is ChoiceRequested asked)) return;
+            Assert.That(asked.Choice.Prompt, Does.Not.Contain("~"));
+            foreach (var option in asked.Choice.Options) Assert.That(option.Label, Does.Not.Contain("~"));
         }
 
         public GameEngine Engine { get; }

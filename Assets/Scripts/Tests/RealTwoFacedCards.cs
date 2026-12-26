@@ -1540,6 +1540,11 @@ namespace Commander.Tests
                     "Lifelink", "2", "1"),
                 Card("Curry Favor", "{B}", "Sorcery — Adventure",
                     "You gain X life and each opponent loses X life, where X is the number of Knights you control.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Song-Mad Treachery", "{3}{R}{R}", "Sorcery",
+                    "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn."),
+                Card("Song-Mad Ruins", "", "Land",
+                    "This land enters tapped.\n{T}: Add {R}.")),
             TestCards.TwoFaced("transform",
                 Card("Sorin of House Markov", "{1}{B}", "Legendary Creature — Human Noble",
                     "Lifelink\nExtort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\nAt the " +

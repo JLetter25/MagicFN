@@ -392,7 +392,7 @@ namespace Commander.Core.Effects
         {
             foreach (var player in _who.Find(context))
             {
-                var options = _modes.Select((m, i) => new ChoiceOption(m.Text, value: i)).Where(o => AllowsImpossible || _modes[o.Value].Effect.IsPossible(context)).ToList();
+                var options = _modes.Select((m, i) => new ChoiceOption(m.Text.Replace("~", context.Source.Name), value: i)).Where(o => AllowsImpossible || _modes[o.Value].Effect.IsPossible(context)).ToList();
                 if (options.Count == 0) continue;
                 var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: choose one.", options, context.Source.InstanceId);
                 yield return ask;

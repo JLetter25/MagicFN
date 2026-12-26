@@ -430,7 +430,8 @@ namespace Commander.Core.Engine
             var choice = state.PendingChoice;
             var player = state.GetPlayer(_playerId);
             var options = choice.Options.Where(o => !o.IsCancel).ToList();
-            var answer = options.Count == 0 ? choice.Options[0] : ChooseOption(state, player, choice, options) ?? options[0];
+            // The usual division of combat damage is good enough, and "Cancel" leads back to it.
+            var answer = options.Count == 0 ? choice.Options[0] : choice.Type == ChoiceType.CombatDamage ? choice.Options.First(o => o.IsCancel) : ChooseOption(state, player, choice, options) ?? options[0];
             return new ResolveChoice(_playerId, choice.Id, choice.Options.ToList().IndexOf(answer));
         }
 
@@ -462,9 +463,6 @@ namespace Commander.Core.Engine
 
                 // Another card is worth as much as the same one again.
                 case ChoiceType.LibraryInstead: return options[options.Count - 1];
-
-                // The usual division is good enough, and "Cancel" leads back to it.
-                case ChoiceType.CombatDamage: return options.First(o => o.IsCancel);
 
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.

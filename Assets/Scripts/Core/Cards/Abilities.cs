@@ -26,6 +26,9 @@ namespace Commander.Core.Cards
 
         /// <summary>How many {P} it is worth, for the Seasons.</summary>
         internal int Worth { get; set; }
+
+        /// <summary>The same with the name of the card in its text, which players read.</summary>
+        internal Mode With(string name) => Text.Contains("~") ? new Mode(Text.Replace("~", name), Effect, Targets.ToArray()) { Cost = Cost, Worth = Worth } : this;
     }
 
     /// <summary>

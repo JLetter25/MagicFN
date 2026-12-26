@@ -19,7 +19,8 @@ namespace Commander.Core.Cards
         /// <summary>"Those creatures" after "whenever one or more creatures you control enter": all that did so at that moment.</summary>
         private static CardSet TogetherWithTrigger(TriggerType type, CardFilter cards)
         {
-            IEnumerable<CardInstance> All(EffectContext c) => FindTogether(c, type, cards).Select(e => e.Card).Distinct();
+            // "Whenever one or more creatures deal combat damage to a player" happens for each player, so it is not about those that dealt it to others.
+            IEnumerable<CardInstance> All(EffectContext c) => FindTogether(c, type, cards).Where(e => (type != TriggerType.DealsCombatDamage && type != TriggerType.DealsDamage) || e.PlayerId == c.Trigger.PlayerId).Select(e => e.Card).Distinct();
             return new CardSet("the ones that did", c => All(c).Where(card => card.Zone == ZoneType.Battlefield || type == TriggerType.Dies || type == TriggerType.PutIntoGraveyard), All);
         }
 

@@ -37,13 +37,10 @@ namespace Commander.Core.Engine
 
         // Something that may have to ask players in between: casting, resolving, or putting a trigger on the stack.
         private IEnumerator<ChoiceRequest> _process;
-
-        /// <summary>What goes on once <see cref="_process"/> is done, with its open question. Only for draws that need an answer first.</summary>
-        private readonly Stack<(IEnumerator<ChoiceRequest> Process, ChoiceRequest Request)> _interrupted = new Stack<(IEnumerator<ChoiceRequest>, ChoiceRequest)>();
         private int _processOwnerId;
         private ChoiceRequest _request;
 
-        // The spell or ability that resolves, or the last one that did.
+        // The spell or ability that resolves, or null.
         private StackItem _resolving;
 
         /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
@@ -128,7 +125,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>Does something, carries the game on to the next decision, and then tells the listeners.</summary>
-        private void Run(Action start)
+        internal void Run(Action start)
         {
             _guard.Reset(nameof(GameLimits.StepsPerAction), nameof(GameLimits.Recalculations));
             _isRunning = true;
@@ -224,7 +221,6 @@ namespace Commander.Core.Engine
                 else if (State.HeldMoves.Count > 0) AskAboutHeldMove();
                 else if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
                 else if (State.Miracles.Count > 0) AskAboutMiracle();
-                else if (State.HeldDraws.Count > 0) StartHeldDraws();
                 else if (_process != null) ContinueProcess();
                 else if (HasCardsToReturn()) ReturnNextExiledCards();
                 else if (State.Step == TurnStep.Setup) AdvanceSetup();
@@ -307,19 +303,14 @@ namespace Commander.Core.Engine
             _processOwnerId = owner.PlayerId;
         }
 
-        private void StopProcess()
-        {
-            (_process, _request) = (null, null);
-            _interrupted.Clear();
-            State.HeldDraws.Clear();
-        }
+        private void StopProcess() => (_process, _request, _resolving, _acting) = (null, null, null, null);
 
         private void ContinueProcess()
         {
             if (_request == null)
             {
                 if (_process.MoveNext()) _request = _process.Current;
-                else (_process, _request) = _interrupted.Count > 0 ? _interrupted.Pop() : default;
+                else (_process, _resolving) = (null, null);
                 return; // If a commander has to be moved, its owner is asked about that first.
             }
 

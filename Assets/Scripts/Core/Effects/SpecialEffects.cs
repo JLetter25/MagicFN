@@ -117,6 +117,26 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Put a quest counter on ~. When you do, ...": not at all when it could not be done, and once for each time that it was (603.12a).</summary>
+    internal sealed class WhenCountersArePut : Effect
+    {
+        private readonly AddCounters _first;
+        private readonly WhenYouDo _then;
+
+        public WhenCountersArePut(AddCounters first, WhenYouDo then)
+        {
+            _first = first;
+            _then = then;
+        }
+
+        internal override bool IsPossible(EffectContext context) => _first.IsPossible(context);
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            for (var times = _first.Put(context); times > 0; times--) foreach (var request in _then.Run(context)) yield return request;
+        }
+    }
+
     internal sealed class DiscardAtRandom : Effect
     {
         private readonly PlayerSet _who;
@@ -160,7 +180,7 @@ namespace Commander.Core.Effects
                 var ask = new ChoiceRequest(ChoiceType.X, player.PlayerId, $"{context.Source.Name}: how many cards do you draw?",
                     Enumerable.Range(0, count + 1).Reverse().Select(n => new ChoiceOption(n.ToString(), value: n)), context.Source.InstanceId);
                 yield return ask;
-                context.Game.DrawCards(player.PlayerId, ask.Value);
+                foreach (var request in Draws.Take(context, player.PlayerId, ask.Value)) yield return request;
             }
         }
     }
@@ -348,16 +368,16 @@ namespace Commander.Core.Effects
         /// <summary>For "until your next turn", or "until the next end step" of any player.</summary>
         internal Duration Lasts { get; set; } = Duration.Permanent;
 
-        /// <summary>What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it."</summary>
-        internal bool IsLastKnown { get; set; }
-
-        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Count > 0 && (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Count > 0;
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Count > 0 && _original.Recall(context).Count > 0;
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var original in (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Take(1).ToList())
+            // What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it" (608.2h).
+            var there = _original.Find(context);
+            foreach (var original in there.DefaultIfEmpty(_original.Recall(context).FirstOrDefault()).Where(o => o != null).Take(1).ToList())
             {
-                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face), _isUntilEndOfTurn ? Duration.EndOfTurn : Lasts, context.ControllerId);
+                var face = there.Contains(original) ? original.FaceToCopy : context.Remember(original).Face;
+                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, face.With(_changes, card.Face), _isUntilEndOfTurn ? Duration.EndOfTurn : Lasts, context.ControllerId);
             }
         }
     }
@@ -534,7 +554,7 @@ namespace Commander.Core.Effects
                 chosen.Add(ask.CardId.Value);
             }
             context.Game.MoveCards(chosen, ZoneType.Library, toLibraryBottom: true);
-            context.Game.DrawCards(player.PlayerId, chosen.Count + _more);
+            foreach (var request in Draws.Take(context, player.PlayerId, chosen.Count + _more)) yield return request;
         }
     }
 
@@ -598,8 +618,7 @@ namespace Commander.Core.Effects
             var may = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: draw two additional cards?", context.Source.InstanceId, "Draw two cards", "No");
             yield return may;
             if (!may.IsYes) yield break;
-            context.Game.DrawCards(player.PlayerId, 2);
-            if (context.State.IsMoveOpen) yield return null;
+            foreach (var request in Draws.Take(context, player.PlayerId, 2)) yield return request;
             var chosen = new List<CardInstance>();
             while (chosen.Count < 2)
             {

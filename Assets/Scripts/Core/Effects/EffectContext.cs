@@ -233,8 +233,8 @@ namespace Commander.Core.Effects
         /// <summary>The value chosen for {X}.</summary>
         public int X => Item?.X ?? AnnouncedX;
 
-        /// <summary>For what happens instead of a draw: what is known about that draw. Otherwise null.</summary>
-        internal DrawHistory DrawHistory { get; set; }
+        /// <summary>What already took the place of the draw that this is about. It does not do so again (614.5).</summary>
+        internal List<object> UsedDraws { get; } = new List<object>();
 
         /// <summary>For "choose an opponent": who that is.</summary>
         internal int? ChosenPlayerId { get; set; }
@@ -343,6 +343,13 @@ namespace Commander.Core.Effects
             if (!_snapshots.TryGetValue(card.InstanceId, out var snapshot) && card == Source && card.Zone != ZoneType.Battlefield) snapshot = Item?.SourceSnapshot;
             return snapshot == null || snapshot.ZoneChangeCount == card.ZoneChangeCount ? new CardSnapshot(card)
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
+        }
+
+        /// <summary>A card that a cost was about, such as the creature that was tapped: as it is by now, or as it was when it left (608.2h).</summary>
+        internal CardSnapshot Update(CardSnapshot paid)
+        {
+            var card = State.GetCard(paid.CardId);
+            return card.ZoneChangeCount == paid.ZoneChangeCount ? new CardSnapshot(card) : card.LastKnown?.ZoneChangeCount == paid.ZoneChangeCount ? card.LastKnown : paid;
         }
 
         /// <summary>How much mana was spent on spells that are gone, for an effect that happens later. By the number of the card.</summary>

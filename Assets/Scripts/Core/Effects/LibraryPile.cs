@@ -211,6 +211,16 @@ namespace Commander.Core.Effects
             c.Selected.AddRange(taken.Select(o => o.InstanceId));
             c.LastAmount = taken.Count;
             if (_to != null) foreach (var request in _to.Put(c, taken)) yield return request;
+            if (_to?.Zone == ZoneType.Battlefield)
+            {
+                // An Aura that has nothing to enchant stays where it is, so nothing was done with it (303.4g).
+                foreach (var card in taken.Where(o => pile.IsThere(o.InstanceId)))
+                {
+                    pile.Taken.Remove(card.InstanceId);
+                    c.Selected.Remove(card.InstanceId);
+                    c.LastAmount--;
+                }
+            }
             if (Rest != null) foreach (var request in Rest.Put(c, pile.Rest.ToList())) yield return request;
         }
     }

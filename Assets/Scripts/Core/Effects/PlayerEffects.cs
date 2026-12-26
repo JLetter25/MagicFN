@@ -30,15 +30,14 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var total = 0;
-            foreach (var player in _who.Find(context))
+            foreach (var player in _who.Find(context).ToList())
             {
                 context.CurrentPlayerId = player.PlayerId;
                 var count = Math.Max(0, _count.Evaluate(context));
-                if (Draws.CanBeReplaced(context.State, player, context.DrawHistory)) foreach (var request in Draws.Draw(context.State, context.Game, player, count, context.DrawHistory)) yield return request;
-                else context.Game.DrawCards(player.PlayerId, count, context.DrawHistory);
+                foreach (var request in Draws.Take(context, player.PlayerId, count)) yield return request;
                 total += count;
             }
-            // "For each card drawn this way" is about what these players drew.
+            // "That many" is the number that was asked for, also when something else happened instead of a draw.
             context.LastAmount = total;
         }
     }
@@ -265,12 +264,9 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             if (SelectsCards) context.Selected.Clear();
-            foreach (var player in _who.Find(context))
-            {
-                var cards = player.Library.Take(context.Game.FindMillCount(player.PlayerId, _count.Evaluate(context))).Select(c => c.InstanceId).ToList();
-                context.Game.Mill(player.PlayerId, cards);
-                if (SelectsCards) context.Selected.AddRange(cards);
-            }
+            var cards = _who.Find(context).SelectMany(player => player.Library.Take(context.Game.FindMillCount(player.PlayerId, _count.Evaluate(context)))).Select(c => c.InstanceId).ToList();
+            context.Game.Mill(cards);
+            if (SelectsCards) context.Selected.AddRange(cards);
         }
     }
 

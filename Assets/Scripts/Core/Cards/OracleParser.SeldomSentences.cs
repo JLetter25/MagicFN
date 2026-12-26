@@ -33,7 +33,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^(?:other )?spell cast before it this turn$", Options)) return SpellsBefore;
             if (Regex.IsMatch(text, "^permanent put into a graveyard from the battlefield this turn$", Options))
             {
-                return new Amount("the permanents put into graveyards", c => c.State.History.Count(e => e.Type == TriggerType.PutIntoGraveyard && e.CameFrom == ZoneType.Battlefield));
+                return new Amount("the permanents put into graveyards", c => c.State.History.Count(e => e.Type == TriggerType.Dies));
             }
             return ParseCount(text);
         }

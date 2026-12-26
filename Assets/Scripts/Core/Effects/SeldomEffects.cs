@@ -259,8 +259,8 @@ namespace Commander.Core.Effects
                     chosen.Add(ask.CardId.Value);
                 }
                 if (chosen.Count == 0) continue;
-                c.Game.Discard(player.PlayerId, chosen);
-                c.Game.DrawCards(player.PlayerId, chosen.Count);
+                foreach (var request in c.Game.DiscardByEffect(player.PlayerId, chosen)) yield return request;
+                foreach (var request in Draws.Take(c, player.PlayerId, chosen.Count)) yield return request;
             }
         }
 

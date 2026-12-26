@@ -24,8 +24,8 @@ namespace Commander.Core.Effects
             foreach (var player in who.Find(c))
             {
                 var hand = player.Hand.Select(o => o.InstanceId).ToList();
-                c.Game.Discard(player.PlayerId, hand);
-                foreach (var request in new DrawCards(new PlayerSet(player.Name, _ => new[] { player }), hand.Count + 1).Run(c)) yield return request;
+                foreach (var request in c.Game.DiscardByEffect(player.PlayerId, hand)) yield return request;
+                foreach (var request in Draws.Take(c, player.PlayerId, hand.Count + 1)) yield return request;
             }
         }
 

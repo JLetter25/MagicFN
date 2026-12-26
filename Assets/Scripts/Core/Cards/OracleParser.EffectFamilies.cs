@@ -254,14 +254,15 @@ namespace Commander.Core.Cards
 
         private bool AddAbilities(Match match, List<Action<EffectContext, CardInstance, Modification>> changes)
         {
-            var keywords = match.Groups["keywords"].Success ? ParseKeywords(match.Groups["keywords"].Value) : new string[0];
+            var isEveryType = TakeAllCreatureTypes(match.Groups["keywords"].Value, out var with);
+            var keywords = with.Length > 0 ? ParseKeywords(with) : new string[0];
             CardBehavior more = null;
             // Ward, prowess and the like are abilities and no plain keywords.
             if (keywords == null)
             {
                 keywords = new string[0];
                 more = new CardBehavior();
-                foreach (var one in Regex.Split(match.Groups["keywords"].Value, ",? and |, "))
+                foreach (var one in Regex.Split(with, ",? and |, "))
                 {
                     if (ParseKeywords(one) is string[] plain) keywords = keywords.Concat(plain).ToArray();
                     else if (ParseQuoted(Capitalize(one)) is CardBehavior ability) more.Include(ability);
@@ -278,6 +279,7 @@ namespace Commander.Core.Cards
             changes.Add((c, card, change) =>
             {
                 change.Keywords = change.Keywords.Concat(keywords).ToList();
+                if (isEveryType) change.AddsEveryCreatureType = true;
                 if (more == null) return;
                 if (change.Abilities == null) change.Abilities = more;
                 else change.Abilities = new[] { change.Abilities, more }.Aggregate(new CardBehavior(), (all, one) => { all.Include(one); return all; });

@@ -214,7 +214,7 @@ namespace Commander.Core.Cards
                     Player = Side.You, Cards = sources, OnlyCombat = m.Groups["combat"].Success, OnlyToPlayers = true, Harmed = m.Groups["whom"].Value.StartsWith("an", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any,
                     Prevents = true, IsReplacement = true, WhenPrevented = (game, c, _, target, n) =>
                     {
-                        if (target.PlayerId is int id) game.Mill(id, c.State.GetPlayer(id).Library.Take(n).Select(o => o.InstanceId).ToList());
+                        if (target.PlayerId is int id) game.Mill(c.State.GetPlayer(id).Library.Take(game.FindMillCount(id, n)).Select(o => o.InstanceId).ToList());
                     }
                 });
             }),

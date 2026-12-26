@@ -65,6 +65,9 @@ namespace Commander.Core.State
         /// <summary>Set for the options of a Target question, otherwise None.</summary>
         public GameTarget Target { get; internal set; }
 
+        /// <summary>For "All of them": the targets that are chosen at once. Otherwise null.</summary>
+        internal IReadOnlyList<GameTarget> AllTargets { get; set; }
+
         /// <summary>True for taking back a spell or ability before it is paid for.</summary>
         public bool IsCancel { get; internal set; }
     }

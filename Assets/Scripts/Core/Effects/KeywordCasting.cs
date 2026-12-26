@@ -57,24 +57,25 @@ namespace Commander.Core.Effects
     /// <summary>Dredge: a card in the graveyard comes back instead of a card being drawn.</summary>
     internal static class Dredge
     {
-        /// <summary>Draws one card, or asks which one is dredged instead.</summary>
-        public static IEnumerable<ChoiceRequest> Draw(GameState state, IGameEffects game, PlayerState player, DrawHistory history)
+        /// <summary>One card is dredged or drawn.</summary>
+        /// <param name="mayDraw">False when something else happens instead of the draw, so that dredging is the only other way.</param>
+        public static IEnumerable<ChoiceRequest> DrawOne(GameState state, IGameEffects game, PlayerState player, bool mayDraw = true)
         {
             var cards = player.Graveyard.Where(c => NumberOf(c) > 0 && NumberOf(c) <= player.Library.Count).ToList();
             if (cards.Count > 0)
             {
-                var ask = ChoiceRequest.ForCards(player.PlayerId, "Dredge instead of drawing a card? Dredging mills as many cards as its number says.", cards, "Dredge {0}", "Draw a card");
+                var ask = ChoiceRequest.ForCards(player.PlayerId, "Dredge instead of drawing a card? Dredging mills as many cards as its number says.", cards, "Dredge {0}", mayDraw ? "Draw a card" : null);
                 yield return ask;
                 if (ask.CardId is int id)
                 {
                     var card = state.GetCard(id);
                     game.Write($"{player.Name} dredges {card.Name}.");
                     game.MoveCards(player.Library.Take(NumberOf(card)).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
-                    game.MoveCard(id, ZoneType.Hand);
+                    game.MoveCard(card.InstanceId, ZoneType.Hand);
                     yield break;
                 }
             }
-            game.DrawCards(player.PlayerId, 1, history);
+            game.DrawCards(player.PlayerId, 1);
         }
 
         public static bool IsPossible(PlayerState player) => player.Graveyard.Any(c => NumberOf(c) > 0 && NumberOf(c) <= player.Library.Count);

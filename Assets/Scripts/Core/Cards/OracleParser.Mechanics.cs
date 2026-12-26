@@ -131,7 +131,7 @@ namespace Commander.Core.Cards
                 var other = new CardFilter("other creature", "Creature") { ExcludesSource = true };
                 _behavior.Activated.Add(new ActivatedAbility(Station, new Cost { TapCount = 1, Tap = other },
                     new Mode("Put charge counters equal to the tapped creature's power on it.", new AddCounters(CardSet.Source, CounterType.Charge,
-                        new Amount("the power of the tapped creature", c => Math.Max(0, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => p.Card.Power).FirstOrDefault()))))) { IsSorcerySpeed = true });
+                        new Amount("the power of the tapped creature", c => Math.Max(0, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => c.Update(p.Card).Power).FirstOrDefault()))))) { IsSorcerySpeed = true });
                 return true;
             }
             var match = Regex.Match(text, @"^firebending (?:(?<n>\d+)|X, where X is (?<what>.+?)\.?)$", Options);

@@ -309,6 +309,8 @@ namespace Commander.Core.Engine
                 case TurnStep.Untap:
                     PhaseIn(active);
                     CheckDayAndNight();
+                    foreach (var card in active.Battlefield.Where(c => active.StayTapped.Any(fits => fits(c)))) card.SkipsNextUntap = true;
+                    active.StayTapped.Clear();
                     var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap).ToList();
                     var limited = FindUntapLimits(active);
                     choosable.RemoveAll(c => limited.Any(l => l.Cards.Contains(c)));
@@ -334,14 +336,14 @@ namespace Commander.Core.Engine
                     var drawing = new[] { active }.Concat(State.FindRules(RuleType.DrawsInOtherTurns).Where(r => r.ControllerId != active.PlayerId).Select(r => State.GetPlayer(r.ControllerId))).ToList();
                     if (drawing.Any(p => Draws.CanBeReplaced(State, p)))
                     {
-                        StartProcess(active, drawing.SelectMany(p => Draws.Draw(State, this, p, 1)));
+                        StartProcess(active, drawing.SelectMany(p => Draws.Take(State, this, p, 1, Array.Empty<object>())));
                         break;
                     }
                     foreach (var player in drawing) DrawCards(player, 1);
                     break;
 
                 case TurnStep.PrecombatMain:
-                    foreach (var saga in active.Battlefield.Where(HasChapters).ToList()) ChangeCounters(saga, CounterType.Lore, 1);
+                    foreach (var saga in active.Battlefield.Where(HasChapters).ToList()) PutCounters(saga, CounterType.Lore, 1, active.PlayerId);
                     break;
 
                 case TurnStep.DeclareAttackers:

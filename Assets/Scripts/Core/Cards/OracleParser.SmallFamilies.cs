@@ -84,6 +84,9 @@ namespace Commander.Core.Cards
         /// <summary>For "whenever you cast a spell with {X} in its mana cost": the X that was chosen for that spell.</summary>
         private static Amount XOfTheSpell => new Amount("X of that spell", c => c.Trigger?.Item?.X ?? 0);
 
+        /// <summary>"... When you do, ..."</summary>
+        private static Effect WhenDone(Effect first, WhenYouDo then) => first is AddCounters counters ? new WhenCountersArePut(counters, then) : (Effect)new IfYouDo(first, then);
+
         /// <summary>What follows "when you do": an ability of its own, which chooses its targets then.</summary>
         /// <param name="kept">What "that creature" still means, if the first part has targets.</param>
         private WhenYouDo ParseWhenYouDo(string text, CardSet kept = null)

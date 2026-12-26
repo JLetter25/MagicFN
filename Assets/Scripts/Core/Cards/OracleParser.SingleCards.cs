@@ -269,7 +269,7 @@ namespace Commander.Core.Cards
             // Renewed Solidarity
             ["for each token you control of the chosen type that entered this turn, create a token that's a copy of it."] = p => !p.ChoosesType ? null : new Script(SingleCards.RenewedSolidarity),
             // Smuggler's Share
-            ["draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter under their control this turn."] = p => new Act(SingleCards.SmugglersShare),
+            ["draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter under their control this turn."] = p => p.Run(SingleCards.SmugglersShare),
             // Cultivator Colossus
             ["you may put a land card from your hand onto the battlefield tapped. If you do, draw a card and repeat this process."] = p => p.Run(SingleCards.CultivatorColossus),
             // Replicating Ring
@@ -329,13 +329,7 @@ namespace Commander.Core.Cards
             ["reveal that many cards from the top of your library. Put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order."] = p =>
                 new TakeFromTop(Amount.FromTrigger, new CardFilter("Dinosaur creature card") { AllOf = new[] { "Dinosaur", "Creature" } }, int.MaxValue) { Destination = ZoneType.Battlefield, IsOptional = true },
             // Winds of Change
-            ["Each player shuffles the cards from their hand into their library, then draws that many cards."] = p => new Act(c =>
-            {
-                var hands = PlayerSet.Everyone.Find(c).Select(o => (o.PlayerId, o.Hand.Count)).ToList();
-                c.Game.MoveCards(c.State.LivingPlayers.SelectMany(o => o.Hand).Select(o => o.InstanceId).ToList(), ZoneType.Library);
-                foreach (var hand in hands) c.Game.Shuffle(hand.PlayerId);
-                foreach (var hand in hands) c.Game.DrawCards(hand.PlayerId, hand.Count);
-            }),
+            ["Each player shuffles the cards from their hand into their library, then draws that many cards."] = p => new Script(c => Draws.ShuffleHandsAndDraw(c, PlayerSet.Everyone)),
             // Whelming Wave
             ["Return all creatures to their owners' hands except for Krakens, Leviathans, Octopuses, and Serpents."] = p =>
                 new ReturnToHand(CardSet.All(new CardFilter("other creatures", "Creature") { NoneOf = new[] { "Kraken", "Leviathan", "Octopus", "Serpent" } })),
@@ -422,7 +416,7 @@ namespace Commander.Core.Cards
             // Rise of the Witch-king
             ["Each player sacrifices a creature of their choice. If you sacrificed a creature this way, you may return another permanent card from your graveyard to the battlefield."] = p => p.Run(SingleCards.RiseOfTheWitchKing),
             // Battle Angels of Tyr
-            ["draw a card if that player has more cards in hand than each other player. Then you create a Treasure token if that player controls more lands than each other player. Then you gain 3 life if that player has more life than each other player."] = p => new Act(SingleCards.BattleAngels),
+            ["draw a card if that player has more cards in hand than each other player. Then you create a Treasure token if that player controls more lands than each other player. Then you gain 3 life if that player has more life than each other player."] = p => p.Run(SingleCards.BattleAngels),
             // Slaughter the Strong
             ["Each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control."] = p => p.Run(SingleCards.KeepPowerFour),
             // Seize the Spotlight
@@ -474,8 +468,12 @@ namespace Commander.Core.Cards
                 p._scope.Targets.Add(new TargetSpec("target creature card in your graveyard with no more mana value than its power", new CardFilter("creature card", "Creature") { Side = Side.You, Where = (o, c) => o.ManaValue <= c.Remember(c.Source).Power }, ZoneType.Graveyard));
                 return new MoveToZone(CardSet.Target(p._scope.Targets.Count - 1), ZoneType.Battlefield) { UnderYourControl = true };
             },
-            // Ardenn, Intrepid Archaeologist. The only things that can be attached to a player are Auras that no card here has.
-            ["you may attach any number of Auras and Equipment you control to target permanent or player."] = p => { p.Aim("target permanent"); return p.Run(SingleCards.Ardenn); },
+            // Ardenn, Intrepid Archaeologist. Curses can be attached to a player.
+            ["you may attach any number of Auras and Equipment you control to target permanent or player."] = p =>
+            {
+                p._scope.Targets.Add(new TargetSpec("target permanent or player", new CardFilter("permanent")) { Players = Side.Any });
+                return p.Run(SingleCards.Ardenn);
+            },
             // Moonsilver Key
             ["Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."] = p =>
                 new SearchLibrary(Such("artifact card with a mana ability or basic land card", (o, _) => (o.Face.HasType("Artifact") && o.Face.Behavior.ManaOptions.Count > 0) || (o.Face.IsLand && o.Face.HasType("Basic"))), ZoneType.Hand),
@@ -564,7 +562,7 @@ namespace Commander.Core.Cards
                 new ActivatedAbility(line, new Cost(), new Mode(line, new AddMana(Amount.PowerOf(CardSet.Source)) { Colors = new[] { ManaType.U, ManaType.R } })) { IsSpecialAction = true, IsOncePerTurn = true, Condition = Condition.YourTurn }),
             // Selvala, Explorer Returned
             ["{T}: Each player reveals the top card of their library. For each nonland card revealed this way, add {G} and you gain 1 life. Then each player draws a card."] = (p, line) => p._behavior.Activated.Add(
-                new ActivatedAbility(line, new Cost { TapsSource = true }, new Mode(line, new Act(SingleCards.Selvala))) { IsSpecialAction = true }),
+                new ActivatedAbility(line, new Cost { TapsSource = true }, new Mode(line, new Script(SingleCards.Selvala))) { IsSpecialAction = true }),
             // Kodama of the East Tree
             ["Whenever another permanent you control enters, if it wasn't put onto the battlefield with this ability, you may put a permanent card with equal or lesser mana value from your hand onto the battlefield."] = (p, line) => p.When(line,
                 new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Matching, new CardFilter("other permanents you control") { Side = Side.You, ExcludesSource = true }),
@@ -647,13 +645,11 @@ namespace Commander.Core.Cards
             {
                 Prevents = true, ActsOnAllDamage = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
                 WhenPrevented = (game, c, _, __, amount) =>
-                {
-                    foreach (var player in PlayerSet.Opponents.Find(c)) game.Mill(player.PlayerId, player.Library.Take(game.FindMillCount(player.PlayerId, amount)).Select(o => o.InstanceId).ToList());
-                }
+                    game.Mill(PlayerSet.Opponents.Find(c).SelectMany(player => player.Library.Take(game.FindMillCount(player.PlayerId, amount))).Select(o => o.InstanceId).ToList())
             }),
             // Selfless Squire is not here, because it would also have to see what other cards prevent.
             // Notion Thief
-            ["If an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card."] = (p, line) => p.Always(line, new RuleChange(RuleType.StealsDraws) { Player = Side.Opponent }),
+            ["If an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card."] = (p, line) => p.Always(line, new RuleChange(RuleType.StealsDraws) { Player = Side.Opponent, ExceptFirstInDrawStep = true }),
             // Conqueror's Flail
             ["As long as ~ is attached to a creature, your opponents can't cast spells during your turn."] = (p, line) =>
             {

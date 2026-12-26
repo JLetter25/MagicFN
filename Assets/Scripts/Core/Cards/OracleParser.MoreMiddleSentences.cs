@@ -96,7 +96,7 @@ namespace Commander.Core.Cards
             new Rule(@"create a token that's a copy of that artifact or creature(?<but>, except [^.]+)?", (p, m) =>
             {
                 if (!p._scope.IsAboutCastSpell) return null;
-                p._scope.Mention(new CardSet("that permanent", c => (c.Trigger?.Item?.Targets ?? Array.Empty<GameTarget>()).Where(t => t.CardId != null).Select(t => c.State.GetCard(t.CardId.Value)).Where(o => o.Zone == ZoneType.Battlefield).Distinct()));
+                p._scope.Mention(MiddleScripts.TargetedThen);
                 return p.ParseTokenCopy($"a token that's a copy of it{m.Groups["but"].Value}");
             }),
             new Rule(@"add an amount of (?<mana>\{[WUBRGC]\}) equal to (?<x>[^.]+)", (p, m) =>
@@ -392,7 +392,7 @@ namespace Commander.Core.Cards
             new Rule("draw a card and reveal it", (p, m) =>
             {
                 p._scope.Mention(CardSet.Selected);
-                return new Script(MiddleScripts.DrawAndReveal);
+                return new Script(Draws.DrawAndReveal);
             }),
             new Rule("remove a number of loyalty counters equal to (?<x>[^.]+?) from ~", (p, m) => p.ParseExpression(m.Groups["x"].Value) is Amount much
                 ? new Act(c => c.Game.AddCounters(c.Source.InstanceId, CounterType.Loyalty, -Math.Min(c.Source.GetCounters(CounterType.Loyalty), much.Evaluate(c)))) : null),
@@ -405,7 +405,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("exile an? (?<what>[^.]+? card) from each graveyard", (p, m) => p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => MiddleScripts.ExileFromEachGraveyard(c, filter)) : null),
             new Rule("create a token that's a copy of one of those permanents", (p, m) => !p._scope.IsAboutCastSpell ? null : new Script(MiddleScripts.CopyOneTarget)),
-            new Rule("(?:until end of turn, )?each other creature you control gets \\+1/\\+1 if it has flying, \\+1/\\+1 if it has first strike, and so on for (?<rest>[a-z, ]+)", (p, m) =>
+            new Rule("(?:until end of turn, )?each other creature you control gets \\+1/\\+1 if it has flying, \\+1/\\+1 if it has first strike, and so on for (?<rest>[a-z, ]+?)(?: until end of turn)?", (p, m) =>
             {
                 var keywords = new[] { "flying", "first strike" }.Concat(Regex.Split(m.Groups["rest"].Value, ",? and |, ").Where(o => o.Length > 0)).ToList();
                 return new Act(c => MiddleScripts.PraiseKeywords(c, keywords));
@@ -786,15 +786,7 @@ namespace Commander.Core.Cards
                 p._scope.Those = CardSet.Selected;
                 return p.Then(m, new Script(c => MiddleScripts.AttackEach(c, who, create)));
             }),
-            new Rule(@"Exile all cards from that player's hand\. They draw that many cards\.(?<rest>.*)", (p, m) => !(p._scope.ThatPlayer is PlayerSet who) ? null : p.Then(m, new Act(c =>
-            {
-                foreach (var player in who.Find(c).ToList())
-                {
-                    var hand = player.Hand.Select(o => o.InstanceId).ToList();
-                    c.Game.MoveCards(hand, ZoneType.Exile);
-                    c.Game.DrawCards(player.PlayerId, hand.Count);
-                }
-            }))),
+            new Rule(@"Exile all cards from that player's hand\. They draw that many cards\.(?<rest>.*)", (p, m) => !(p._scope.ThatPlayer is PlayerSet who) ? null : p.Then(m, new Script(c => MiddleScripts.ExileHandAndDraw(c, who)))),
             new Rule(@"You may sacrifice one of them\. If you do, (?<then>.+)", (p, m) =>
             {
                 var before = p._scope.Sacrificed;

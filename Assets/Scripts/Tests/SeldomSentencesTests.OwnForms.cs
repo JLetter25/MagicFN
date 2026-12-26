@@ -118,9 +118,11 @@ namespace Commander.Tests
             game.PassAround();
             game.Put(1, MockDecks.Card("Calm", "{4}", "Enchantment", "All creatures lose all abilities and have base power and toughness 1/1."));
             game.GiveMana(0, "UC");
-            // Being able to turn it face up is a rule, and what it does then would be its ability.
-            game.Use(0, card, "morph cost");
-            Assert.That((game.State.PendingChoice, card.Name, card.Power), Is.EqualTo(((PendingChoice)null, "Vesuvan Shapeshifter", 1)));
+            var morph = card.Effective.Activated.ToList().FindIndex(a => a.Text.Contains("morph cost"));
+            game.AssertRejected(new ActivateAbility(0, card.InstanceId, morph), "face up"); // Face up it would have no morph cost (702.37e).
+            game.Cast(0, MockDecks.Card("Light", "{U}", "Instant", "Turn target face-down creature face up."), "U", At(card));
+            game.PassAround();
+            Assert.That((game.State.PendingChoice, card.IsFaceDown, card.Name, card.Power), Is.EqualTo(((PendingChoice)null, false, "Vesuvan Shapeshifter", 1)));
         }
 
         [Test]

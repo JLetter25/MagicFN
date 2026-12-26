@@ -36,9 +36,9 @@ namespace Commander.Core.Effects
                     {
                         var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which permanent do you tap? {left} more to tap.", options, "Tap {0}");
                         yield return ask;
-                        c.Game.SetTapped(ask.CardId.Value, true);
+                        c.Game.SetTapped(ask.CardId.Value, true, player.PlayerId);
                     }
-                    else c.Game.SetTapped(options[0].InstanceId, true);
+                    else c.Game.SetTapped(options[0].InstanceId, true, player.PlayerId);
                 }
             }
         }
@@ -119,11 +119,13 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Face down as something known
 
-        public static void MakeStranger(EffectContext c, CardInstance card, IReadOnlyList<string> types)
+        public static void MakeStranger(CardInstance card, IReadOnlyList<string> types)
         {
-            // Only as long as it stays face down. Nothing lets its controller turn it up for its mana cost.
+            // Nothing lets its controller turn it up for its mana cost.
             card.IsManifested = false;
-            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = types, ReplacesTypes = true }, Duration.Permanent, c.ControllerId) { IsOver = () => !card.IsFaceDown });
+            var changes = new CopyChanges();
+            changes.AddTypes.AddRange(types);
+            card.FaceDownLook = card.Face.With(changes);
         }
 
         public static IEnumerable<ChoiceRequest> EnterAsStrangers(EffectContext c, IReadOnlyList<CardInstance> cards, IReadOnlyList<string> types, bool isTapped)
@@ -131,7 +133,7 @@ namespace Commander.Core.Effects
             foreach (var card in cards)
             {
                 foreach (var request in c.Game.PutFaceDown(card.InstanceId, c.ControllerId, false, isTapped)) yield return request;
-                if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) MakeStranger(c, card, types);
+                if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) MakeStranger(card, types);
             }
         }
 
@@ -547,7 +549,7 @@ namespace Commander.Core.Effects
                 c.Game.AddCounters(id, type, -1);
                 removed++;
             }
-            if (removed > 0) c.Game.DrawCards(c.ControllerId, removed);
+            foreach (var request in Draws.Take(c, c.ControllerId, removed)) yield return request;
         }
 
         /// <summary>For Arna Kennerüd: the copy enters attached to the same creature.</summary>

@@ -215,7 +215,7 @@ namespace Commander.Tests
         {
             var type = Nullable.GetUnderlyingType(field.FieldType) ?? field.FieldType;
             object Make(Type wanted) => wanted == typeof(string) ? "x" : wanted == typeof(int) ? 7 : wanted == typeof(bool) ? true : wanted.IsEnum ? Enum.GetValues(wanted).GetValue(1)
-                : wanted.IsAbstract || wanted.IsInterface ? null : wanted.IsValueType ? Activator.CreateInstance(wanted) : RuntimeHelpers.GetUninitializedObject(wanted);
+                : wanted.IsAbstract || wanted.IsInterface || typeof(Delegate).IsAssignableFrom(wanted) ? null : wanted.IsValueType ? Activator.CreateInstance(wanted) : RuntimeHelpers.GetUninitializedObject(wanted);
             var value = field.GetValue(one);
             if (value is IEnumerable && !(value is string) && type.GetMethod("Add") is MethodInfo add) add.Invoke(value, add.GetParameters().Select(p => Make(p.ParameterType)).ToArray());
             else if (Make(type) is object made) field.SetValue(one, made);

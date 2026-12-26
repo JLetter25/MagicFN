@@ -181,7 +181,7 @@ cards that need something of their own.
 | Awaken, gravestorm, enlist, X as a loyalty cost, abilities of emblems, and about 400 more wordings of seldom played cards | Done, in `SeldomSentencesTests`, read by the newer `OracleParser.Seldom*.cs` (Deeds, Twists, Steps, Lines, Offers, Rest, Ends). Like the older ones, they are only used for lines that nothing else explains. |
 | "You may X. If you do, Y" when X is impossible | Done, in `ImpossibleChoiceTests`. `Effect.IsPossible` says it, and `IfYouDo` is the cost with what follows. A new effect that can be impossible needs its own `IsPossible`, and an `Act` or `Script` its `Needs`. |
 | Loyalty abilities, two-faced cards, Classes and Sagas of less played cards, revealed hands, attacks and blocks that need everybody, spells from piles of several players | Done, in `MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`, read by `OracleParser.LateMiddle*.cs`, `OracleParser.LateWordings.cs` and `OracleParser.LateMechanics.cs`. The rules in `LateMiddle` are only used for lines that nothing else explains. |
-| What was left of the seldom played cards: restarting the game, copies of cards that are not in the game, trample over planeswalkers, targets that somebody else chooses, colors and types of cards in every zone, piles that lie face down, what goes on top of a library instead of into a graveyard | Done, in `SeldomSentencesTests.Own*.cs`, `.Odd*.cs` and `RestartTests`, read by `OracleParser.SeldomOwn*.cs` and `OracleParser.SeldomRare*.cs`. `GameState.HeldDraws` and `HeldMoves` are draws and moves in the middle of an effect that a player may replace, `CopiesForAWhile` copies that end, and `Origin` which card an ability came from. |
+| What was left of the seldom played cards: restarting the game, copies of cards that are not in the game, trample over planeswalkers, targets that somebody else chooses, colors and types of cards in every zone, piles that lie face down, what goes on top of a library instead of into a graveyard | Done, in `SeldomSentencesTests.Own*.cs`, `.Odd*.cs` and `RestartTests`, read by `OracleParser.SeldomOwn*.cs` and `OracleParser.SeldomRare*.cs`. `GameState.HeldMoves` are moves in the middle of an effect that a player may replace, `CopiesForAWhile` copies that end, and `Origin` which card an ability came from. |
 | Hands and top cards of opponents that you may see | Done. They lie on the table as a pile or an open card (`TableCard.IsPile`, `SeatView.FindPile`). `CardNotes` writes on a card what it has noted. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
@@ -211,7 +211,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 82 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 83 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -253,7 +253,10 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 80 makes 155 more cards Full, nearly all of them between places 3,501 and 7,000 (`MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`), and asks nobody about something impossible
   (`ImpossibleChoiceTests`). On the screen only a revealed hand is new, in the details of its player (`SeatView.Details`). The messages are the same, so `Protocol.Version` stays 10. Not compiled in Unity yet.
 - Pull request 81 is the skill in `.claude/skills/run-magicfn`, which runs the real app without Unity.
-- Pull request 82 makes 122 more cards Full, all but one that were left of places 7,001 to 10,500, with the rules that they need and corrections for cards that worked before (`CHANGELOG.md` lists them).
+- Pull request 82 compares the finished cards ranked 7,001 to 8,200 with their official rulings (`RulingTests7001To8200`, and `NewCardRulingTests` for the cards of pull request 76). All effects now
+  draw cards in one way (`Draws`), "any number of targets" is any number, lists whose parts have words of their own are read right (`CardFilter.Kinds`), and the right player puts counters and taps
+  (`WhoActsTests`). It changes only `Core` and tests. New on the screen are only the answer "All of them" and a question about who draws, which old apps can show too, so `Protocol.Version` stays 10. Not compiled in Unity yet.
+- Pull request 83 makes 122 more cards Full, all but one that were left of places 7,001 to 10,500, with the rules that they need and corrections for cards that worked before (`CHANGELOG.md` lists them).
   `Protocol.Version` is 11, because a guest is asked new questions and is shown open hands and top cards. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
@@ -302,7 +305,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 4,970 cards and `RealTwoFacedCards.cs` that of about 220 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 5,200 cards and `RealTwoFacedCards.cs` that of about 220 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -322,6 +325,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - Whole families of wordings are put together from parts: events in `OracleParser.Events.cs` (who, what, to whom, from where, when)
   and rules that are always true in `OracleParser.StaticFamilies.cs`. Prefer them over single sentences. `Commander.Tools why` lists
   the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
+- **Effects draw cards only through `Draws.Take`,** which asks what happens instead (dredge, Notion Thief, "draws two cards instead"). `IGameEffects.DrawCards` just draws. Who puts counters or taps something is
+  the player who is told to (`GameEngine.DoAs`), or else whoever controls the spell, the ability or the source of the damage.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On

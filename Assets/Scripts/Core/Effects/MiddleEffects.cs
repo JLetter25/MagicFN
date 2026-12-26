@@ -26,7 +26,7 @@ namespace Commander.Core.Effects
             foreach (var request in then.Run(c)) yield return request;
         }
 
-        private static (int, int, int, long) Measure(GameState state) =>
+        internal static (int, int, int, long) Measure(GameState state) =>
             (state.Moves.Count, state.History.Count, state.Cards.Sum(o => (o.Counters.Count == 0 ? 0 : o.Counters.Sum(p => p.Value * (p.Key.Length + 1))) + (o.AttachedToId ?? 0)),
                 // "Target opponent gains control of ~. If they do, ..."
                 state.Cards.Where(o => o.Zone == ZoneType.Battlefield).Sum(o => (long)o.InstanceId * (o.ControllerId + 1)));
@@ -124,8 +124,8 @@ namespace Commander.Core.Effects
             }
             foreach (var (player, count) in chosen)
             {
-                c.Game.Discard(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList());
-                if (count > 0) c.Game.DrawCards(player.PlayerId, count);
+                foreach (var request in c.Game.DiscardByEffect(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList())) yield return request;
+                foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
             }
         }
 
@@ -193,7 +193,18 @@ namespace Commander.Core.Effects
                 if (ask.CardId is int id) chosen.Add(c.State.GetCard(id));
             }
             foreach (var request in c.Game.PutOntoBattlefieldTogether(chosen.Select(o => o.InstanceId).ToList(), o => o.OwnerId, false)) yield return request;
-            foreach (var player in PlayerSet.Opponents.Find(c).Where(o => chosen.All(l => l.OwnerId != o.PlayerId)).ToList()) c.Game.DrawCards(player.PlayerId, 1);
+            foreach (var player in PlayerSet.Opponents.Find(c).Where(o => chosen.All(l => l.OwnerId != o.PlayerId)).ToList()) foreach (var request in Draws.Take(c, player.PlayerId, 1)) yield return request;
+        }
+
+        /// <summary>"Exile all cards from that player's hand. They draw that many cards."</summary>
+        public static IEnumerable<ChoiceRequest> ExileHandAndDraw(EffectContext c, PlayerSet who)
+        {
+            foreach (var player in who.Find(c).ToList())
+            {
+                var hand = player.Hand.Select(o => o.InstanceId).ToList();
+                c.Game.MoveCards(hand, ZoneType.Exile);
+                foreach (var request in Draws.Take(c, player.PlayerId, hand.Count)) yield return request;
+            }
         }
 
         /// <summary>For Memory Jar: the hands wait face down until the end of the turn.</summary>
@@ -206,12 +217,14 @@ namespace Commander.Core.Effects
                 c.Game.ExileFaceDown(cards);
                 hidden.AddRange(cards.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Exile).Select(o => (o, o.ZoneChangeCount)));
             }
-            foreach (var player in PlayerSet.Everyone.Find(c).ToList()) c.Game.DrawCards(player.PlayerId, count);
-            return new SetUpTrigger("Each player discards their hand and takes back the cards that they exiled.", new TriggerCondition(TriggerType.EndStep), new Act(x =>
-            {
-                foreach (var player in PlayerSet.Everyone.Find(x).ToList()) x.Game.Discard(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList());
-                x.Game.MoveCards(hidden.Where(o => o.Card.Zone == ZoneType.Exile && o.Card.ZoneChangeCount == o.ZoneChangeCount).Select(o => o.Card.InstanceId).ToList(), ZoneType.Hand);
-            })).Run(c);
+            foreach (var player in PlayerSet.Everyone.Find(c).ToList()) foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
+            foreach (var request in new SetUpTrigger("Each player discards their hand and takes back the cards that they exiled.", new TriggerCondition(TriggerType.EndStep), new Script(x => TakeHandsBack(x, hidden))).Run(c)) yield return request;
+        }
+
+        private static IEnumerable<ChoiceRequest> TakeHandsBack(EffectContext c, IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> hidden)
+        {
+            foreach (var player in PlayerSet.Everyone.Find(c).ToList()) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList())) yield return request;
+            c.Game.MoveCards(hidden.Where(o => o.Card.Zone == ZoneType.Exile && o.Card.ZoneChangeCount == o.ZoneChangeCount).Select(o => o.Card.InstanceId).ToList(), ZoneType.Hand);
         }
 
         // ---------------------------------------------------------------- Piles
@@ -451,7 +464,7 @@ namespace Commander.Core.Effects
             foreach (var card in target.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Card(card.InstanceId), 3);
             if (wins >= 2) c.Game.DealDamage(c.Source.InstanceId, PlayerSet.Opponents.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList(), 6);
             if (wins < 3) yield break;
-            c.Game.DrawCards(c.ControllerId, 9);
+            foreach (var request in Draws.Take(c, c.ControllerId, 9)) yield return request;
             foreach (var land in c.Controller.Battlefield.Where(o => o.Effective.HasType("Land") && o.IsTapped).ToList()) c.Game.SetTapped(land.InstanceId, false);
         }
 
@@ -558,7 +571,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) takers.Add(player);
             }
-            foreach (var player in takers) c.Game.DrawCards(player.PlayerId, 1);
+            foreach (var player in takers) foreach (var request in Draws.Take(c, player.PlayerId, 1)) yield return request;
             foreach (var player in takers.Where(o => o.PlayerId != c.ControllerId)) KeepAway(c, player.PlayerId);
         }
 

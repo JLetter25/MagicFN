@@ -50,6 +50,7 @@ namespace Commander.Core.Engine
                 }
             }
             card.CurrentFaceIndex = card.FaceWhenUp;
+            card.FaceDownLook = null;
             card.IsManifested = false;
             card.Timestamp = State.NextId++;
             State.Touch();

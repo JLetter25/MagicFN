@@ -1042,6 +1042,8 @@ namespace Commander.Core.Cards
         private Amount ParseBonus(string text)
         {
             var number = ParseNumber(text.Substring(1));
+            // A negative X counts as 0 (107.1b).
+            if (!int.TryParse(text.Substring(1), out _)) number = number.NotNegative();
             return text[0] == '-' ? number.Negate() : number;
         }
 

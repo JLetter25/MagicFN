@@ -170,6 +170,12 @@ namespace Commander.Tests
             Submit(new PassPriority(State.DecisionPlayerId));
         }
 
+        /// <summary>The game notices what the test itself has changed: state-based actions and triggered abilities. Nobody passes for that.</summary>
+        public void Notice()
+        {
+            if (State.Decision == DecisionType.Priority) Engine.Run(() => State.Decision = DecisionType.None);
+        }
+
         /// <summary>Everyone passes once: the top of the stack resolves, or the step ends.</summary>
         public void PassAround()
         {

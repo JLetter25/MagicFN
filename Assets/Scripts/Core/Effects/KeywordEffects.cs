@@ -100,9 +100,8 @@ namespace Commander.Core.Effects
             {
                 var player = context.State.GetPlayer(context.Remember(card).ControllerId);
                 var count = _count.Evaluate(context);
-                foreach (var _ in context.State.FindRules(RuleType.DrawsBeforeConniving, player).ToList()) context.Game.DrawCards(player.PlayerId, 1);
-                context.Game.DrawCards(player.PlayerId, count);
-                if (context.State.IsMoveOpen) yield return null;
+                foreach (var _ in context.State.FindRules(RuleType.DrawsBeforeConniving, player).ToList()) foreach (var request in Draws.Take(context, player.PlayerId, 1)) yield return request;
+                foreach (var request in Draws.Take(context, player.PlayerId, count)) yield return request;
                 var discarded = new List<CardInstance>();
                 while (discarded.Count < count && player.Hand.Count > discarded.Count)
                 {
@@ -180,27 +179,44 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>Myriad: a copy for each opponent who is not attacked by the original, until the end of combat.</summary>
+    /// <summary>Myriad: a copy for each opponent who is not attacked by the original, until the end of combat (702.116a).</summary>
     internal sealed class Myriad : Effect
     {
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var created = new List<int>();
+            // Whom it attacks now counts, or whom it attacked last (508.5).
             var original = context.Remember(context.Source);
-            foreach (var opponent in PlayerSet.Opponents.Find(context).Where(p => p.PlayerId != context.Trigger?.PlayerId))
+            var defender = ActionRules.GetDefendingPlayer(context.State, original.Attacks) ?? context.Trigger?.PlayerId;
+            var whom = new List<PlayerState>();
+            foreach (var opponent in PlayerSet.Opponents.Find(context).Where(p => p.PlayerId != defender).ToList())
             {
                 var ask = ChoiceRequest.YesOrNo(context.ControllerId, $"{context.Source.Name}: create a copy that attacks {opponent.Name}?", context.Source.InstanceId, "Create a copy", "Do nothing");
                 yield return ask;
-                if (!ask.IsYes) continue;
-                var tokens = new List<int>();
-                foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, new[] { original }, 1, true, null, tokens)) yield return request;
-                foreach (var id in tokens) context.Game.PutIntoAttack(id, GameTarget.Player(opponent.PlayerId));
-                created.AddRange(tokens);
+                if (ask.IsYes) whom.Add(opponent);
+            }
+            if (whom.Count == 0) yield break;
+
+            // All of them enter at the same time. When something makes more tokens of them, each opponent gets as many of every kind.
+            var created = new List<int>();
+            foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, whom.Select(_ => original).ToList(), 1, true, null, created)) yield return request;
+            foreach (var kind in created.Select(context.State.GetCard).GroupBy(t => t.Definition).Select(g => g.ToList()).ToList())
+            {
+                for (var i = 0; i < kind.Count; i++) foreach (var request in Attack(context, kind[i], whom[i * whom.Count / kind.Count])) yield return request;
             }
             if (created.Count == 0) yield break;
             context.Selected.Clear();
             context.Selected.AddRange(created);
             foreach (var request in new SetUpTrigger("Exile the tokens.", new TriggerCondition(TriggerType.EndOfCombat), new ExilePermanent(CardSet.Selected)).Run(context)) yield return request;
+        }
+
+        /// <summary>"Attacking that player or a planeswalker they control", which is chosen for each token.</summary>
+        private static IEnumerable<ChoiceRequest> Attack(EffectContext context, CardInstance token, PlayerState opponent)
+        {
+            var options = new List<ChoiceOption> { new ChoiceOption(opponent.Name) { Target = GameTarget.Player(opponent.PlayerId) } };
+            options.AddRange(opponent.Battlefield.Where(c => c.IsPlaneswalker).Select(c => new ChoiceOption(c.Name, c.InstanceId) { Target = GameTarget.Card(c.InstanceId) }));
+            var ask = new ChoiceRequest(ChoiceType.Target, context.ControllerId, $"{token.Name}: choose what it attacks.", options, token.InstanceId);
+            yield return ask;
+            context.Game.PutIntoAttack(token.InstanceId, ask.Answer.Target);
         }
     }
 

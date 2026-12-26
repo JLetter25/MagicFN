@@ -36,6 +36,12 @@ namespace Commander.Core.State
 
         /// <summary>Paid instead of the mana cost, or null. As for warp and plot.</summary>
         public ManaCost InsteadOfMana { get; set; }
+
+        /// <summary>"Spells you cast this way cost {2} less to cast."</summary>
+        internal Effects.Amount CostsLess { get; set; }
+
+        /// <summary>"Each land played this way enters tapped."</summary>
+        internal bool LandsEnterTapped { get; set; }
         public Cost Extra { get; set; }
 
         /// <summary>For flashback and the like that something else has given to the card. It becomes the way it was cast.</summary>
@@ -61,6 +67,9 @@ namespace Commander.Core.State
 
         /// <summary>For "a permanent spell of each permanent type": "creature", or null when the type does not matter.</summary>
         internal string As { get; set; }
+
+        /// <summary>For "as an Adventure": only the side with this type can be cast. Null for all.</summary>
+        internal string OnlyType { get; set; }
 
         /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token". Null for always.</summary>
         internal Func<bool> IsUsable { get; set; }

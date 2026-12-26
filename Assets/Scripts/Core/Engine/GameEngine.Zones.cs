@@ -50,10 +50,14 @@ namespace Commander.Core.Engine
             }
             // "Instead exile it with a void counter on it": found while whatever says so is still there.
             var marks = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, Type: FindExileInstead(m.Card).Select(r => r.CounterType).FirstOrDefault(t => t != null))).Where(m => m.Type != null).ToList();
-            var causes = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, By: FindExileSource(m.Card))).Where(m => m.By.Source != null).ToList();
+            var causes = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, By: FindExileSource(m.Card), Was: new CardSnapshot(m.Card))).Where(m => m.By.Source != null).ToList();
             foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
             foreach (var (card, type) in marks.Where(m => m.Card.Zone == ZoneType.Exile && !m.Card.IsToken)) card.AddCounters(type, 1);
-            foreach (var (card, by) in causes) FinishExileInstead(card, by);
+            foreach (var (card, by, was) in causes)
+            {
+                FinishExileInstead(card, by);
+                by.Effect.ExilesFor?.Invoke(this, by.Source, was);
+            }
             // "Shuffle it into its owner's library instead."
             foreach (var ownerId in moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Library).Select(m => m.Card.OwnerId).Distinct()) Shuffle(State.GetPlayer(ownerId));
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
@@ -97,13 +101,29 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Becoming a copy
 
-        void IGameEffects.BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn)
+        void IGameEffects.BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn, Duration? lasts, int playerId)
         {
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield) return;
             WriteLog($"{card.Name} becomes a copy of {face.Name}.");
             if (isUntilEndOfTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, card.CopiedFace));
+            if (lasts != null)
+            {
+                // "Until the next end step" is about the next one of anybody, which is this turn's as long as it has not begun.
+                var whose = lasts != Duration.UntilYourNextEndStep ? playerId : State.TurnOrderFrom(State.ActivePlayerId).Skip(State.Step < TurnStep.EndStep ? 0 : 1).FirstOrDefault()?.PlayerId ?? State.ActivePlayerId;
+                State.LastingCopies.Add((card, card.ZoneChangeCount, card.CopiedFace, face, lasts.Value, whose));
+            }
             card.CopiedFace = face;
+        }
+
+        /// <summary>Ends copies that last longer than a turn. One that became a copy of something else since then stays that.</summary>
+        private void EndLastingCopies(Func<Duration, int, int, bool> isOver)
+        {
+            foreach (var copy in State.LastingCopies.Where(o => isOver(o.Lasts, o.PlayerId, 0)).Reverse().ToList())
+            {
+                State.LastingCopies.Remove(copy);
+                if (copy.Card.ZoneChangeCount == copy.ZoneChanges && copy.Card.CopiedFace == copy.Face) copy.Card.CopiedFace = copy.Before;
+            }
         }
 
         private void EndTemporaryCopies()
@@ -122,7 +142,9 @@ namespace Commander.Core.Engine
             RevealFaceDown(card, destination);
             var parts = card.MergedCards.ToList();
             RemoveFromZone(card);
+            var kept = destination != ZoneType.Hand && destination != ZoneType.Library && !card.IsFaceDown && card.Face.Behavior.KeepsCounters ? card.Counters.ToList() : null;
             card.ResetForZoneChange();
+            foreach (var counters in kept ?? new List<KeyValuePair<string, int>>()) card.AddCounters(counters.Key, counters.Value);
             card.ZoneChangeCount++;
             card.CameFrom = card.IsToken ? (ZoneType?)null : from;
             card.CopiedFace = copiedFace;
@@ -166,6 +188,12 @@ namespace Commander.Core.Engine
             bool IsNext(LinkedExile link) => State.GetCard(link.CardId).OwnerId == ownerId;
             var cards = State.CardsToReturn.Where(IsNext).Select(l => l.Find(State)).Where(c => c != null && !c.IsToken).SelectMany(WithExiledParts).Distinct().ToList();
             State.CardsToReturn.RemoveAll(IsNext);
+            // They return to where they were (610.3), which for a card from a hand or a graveyard is not the battlefield.
+            foreach (var card in cards.Where(c => c.CameFrom == ZoneType.Hand || c.CameFrom == ZoneType.Graveyard).ToList())
+            {
+                cards.Remove(card);
+                MoveCard(card, card.CameFrom.Value);
+            }
             StartProcess(State.GetPlayer(ownerId), ReturnToBattlefield(cards));
         }
 
@@ -283,6 +311,7 @@ namespace Commander.Core.Engine
                 State.StrayTokens.Add(card);
             }
             State.Touch();
+            if (zone == ZoneType.Command && card.IsCommander) Trigger(new TriggerEvent(TriggerType.PutIntoCommandZone) { Card = card, PlayerId = card.OwnerId });
         }
 
         /// <summary>
@@ -495,6 +524,7 @@ namespace Commander.Core.Engine
             var rule = hasOwnRules ? face.Behavior.Enters : null;
             var enterContext = spell == null ? new EffectContext(State, card, controllerId) : new EffectContext(this, spell, spell.LegalTargets);
             enterContext.ChosenType = chosenType;
+            isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true;
             var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
             {
@@ -527,6 +557,12 @@ namespace Commander.Core.Engine
             }
             var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
             var moreCounters = (rule?.MoreCounters ?? new List<(string, Amount)>()).Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList();
+            if (rule?.CounterChoice != null)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Mode, controllerId, $"{face.Name}: which counter does it enter with?", rule.CounterChoice.Select((t, i) => new ChoiceOption($"A {t} counter", value: i)), card.InstanceId);
+                yield return ask;
+                moreCounters.Add((rule.CounterChoice[ask.Answer.Value], 1));
+            }
 
             var devoured = new List<CardInstance>();
             while (rule?.Devours > 0)
@@ -556,6 +592,7 @@ namespace Commander.Core.Engine
             // Neither it nor what enters with it was there yet to have a say (614.12).
             var newcomers = WithItself(card, entered);
             card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card, newcomers).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card, newcomers).Any();
+            rule?.Does?.Invoke(this, card);
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;
             card.GiftedPlayerId = spell?.GiftedPlayerId;
@@ -569,6 +606,7 @@ namespace Commander.Core.Engine
             card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
             card.ArtifactMana = spell != null && !card.IsToken ? spell.ArtifactMana : 0;
             card.SpellX = spell?.X ?? 0;
+            if (card.Face.HasLoyaltyX && card.SpellX > 0) card.AddCounters(CounterType.Loyalty, CountOnEntering(card, CounterType.Loyalty, card.SpellX));
             // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
             if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);
             if (enchantedPlayerId is int enchantedId)
@@ -638,7 +676,7 @@ namespace Commander.Core.Engine
             if (HasChapters(card))
             {
                 var chapter = 1;
-                if (card.HasKeyword("Read ahead"))
+                if (card.HasKeyword("Read ahead") || State.FindRules(RuleType.SagasReadAhead, player).Any())
                 {
                     var ask = new ChoiceRequest(ChoiceType.X, controllerId, $"{card.Name}: with which chapter does it start?", Enumerable.Range(1, card.Face.Behavior.LastChapter).Select(n => new ChoiceOption($"Chapter {n}", value: n)), card.InstanceId);
                     yield return ask;
@@ -803,6 +841,7 @@ namespace Commander.Core.Engine
             if (card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;
+            Trigger(new TriggerEvent(TriggerType.BecomesAttached) { Card = card, PlayerId = card.ControllerId, Amount = to.InstanceId });
             card.Timestamp = State.NextId++;
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");
         }

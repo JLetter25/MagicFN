@@ -18,7 +18,7 @@ namespace Commander.Core.Engine
             player.LandsPlayedThisTurn++;
             var permission = card.Zone == ZoneType.Hand ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
             if (permission != null) UsePermission(permission);
-            foreach (var request in EnterBattlefield(card, player.PlayerId, false, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
+            foreach (var request in EnterBattlefield(card, player.PlayerId, permission?.LandsEnterTapped == true, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
             if (permission?.Gift != null && card.Zone == ZoneType.Battlefield) GiveAfterPlaying(card, permission.Gift, player.PlayerId);
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = from });
         }
@@ -204,11 +204,13 @@ namespace Commander.Core.Engine
             card.Given = item.Given = card.Face.Behavior.CastingOptions.Any(o => o.Name == spell.Option?.Name) ? null : spell.Option?.Given;
             item.TimesPaid = spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             item.PhyrexianPaidWithLife = spell.PhyrexianPaidWithLife;
+            item.AsCast = card.Face.Behavior.AsCast.Select(a => a.Evaluate(new EffectContext(this, item, item.Targets))).ToList();
             PayCosts(spell, item);
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
                 (isFromCommandZone ? $" from the command zone (tax {spell.Tax})" : "") + (gifted == null ? "." : $", with a gift for {gifted.Name}."));
             State.SpellsCast.Add((player.PlayerId, card.Name));
             if (card.OnlyFace != null) ForgetPreparedCopy(card);
+            player.SpellsCastThisGame++;
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
             TriggerManaSpent(player, card, payment);
             TriggerTargets(item);
@@ -230,10 +232,10 @@ namespace Commander.Core.Engine
         /// <returns>Whether that makes the spell impossible to counter.</returns>
         private bool UseUpRules(PlayerState player, CardInstance card)
         {
-            var used = State.RuleEffects.Where(e => e.Ability.Rule?.IsOnlyNext == true && e.ControllerId == player.PlayerId &&
-                e.Ability.Rule.Cards?.Matches(card, new EffectContext(State, e.Source, e.ControllerId)) != false).ToList();
+            var used = State.RuleEffects.Where(e => (e.Ability.Rule?.IsOnlyNext == true || e.Ability.CostChange?.IsOnlyNext == true) && e.ControllerId == player.PlayerId &&
+                (e.Ability.Rule?.Cards ?? e.Ability.CostChange?.Spells)?.Matches(card, new EffectContext(State, e.Source, e.ControllerId)) != false).ToList();
             State.RuleEffects.RemoveAll(used.Contains);
-            return used.Any(e => e.Ability.Rule.Type == RuleType.SpellsCannotBeCountered);
+            return used.Any(e => e.Ability.Rule?.Type == RuleType.SpellsCannotBeCountered);
         }
 
         private static string DescribeWay(Announcement way) =>
@@ -241,7 +243,7 @@ namespace Commander.Core.Engine
             : way.Option == null ? $"{CastSpell.Normally} for {way.Mana.Text}"
             : way.Option.InsteadOfMana != null || way.Option.IsWithoutMana
                 ? $"{way.Option.Name} {way.Option.InsteadOfMana?.Text}{(way.Option.Extra == null ? "" : " " + way.Option.Extra.Text)}"
-                : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text} more)";
+                : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text}{(way.Option.Extra.TapPower > 0 ? "" : " more")})";
 
         private IEnumerable<ChoiceRequest> Activate(PlayerState player, ActivateAbility action)
         {
@@ -338,8 +340,8 @@ namespace Commander.Core.Engine
             {
                 var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
-                if (a.Modes.Count >= a.Ability.MinimumModes || (a.Modes.Count == 0 && a.Ability.MayChooseNoMode)) options.Add(new ChoiceOption("No more modes", value: -1));
-                var number = a.Ability.MinimumModes > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.MinimumModes})" : "";
+                if (a.Modes.Count >= a.Ability.GetMinimumModes(a.Context) || (a.Modes.Count == 0 && a.Ability.MayChooseNoMode)) options.Add(new ChoiceOption("No more modes", value: -1));
+                var number = a.Ability.GetMinimumModes(a.Context) > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.GetMinimumModes(a.Context)})" : "";
                 var ask = Request(ChoiceType.Mode, $"choose what it does{number}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
@@ -348,7 +350,7 @@ namespace Commander.Core.Engine
                 if (a.Ability.OnlyNewModesForGood) a.Card.Exhaust((a.Ability, ask.Value));
                 else if (a.Ability.OnlyNewModes) a.Card.UseOncePerTurn((a.Ability, ask.Value));
             }
-            if (a.Ability != null && a.Modes.Count < a.Ability.MinimumModes) yield break;
+            if (a.Ability != null && a.Modes.Count < a.Ability.GetMinimumModes(a.Context)) yield break;
             a.Modes.Sort(); // They happen in the order in which they are printed.
             a.Costs = a.Costs.Concat(a.GetEscalateCosts(a.Modes.Count)).ToList();
 
@@ -494,7 +496,7 @@ namespace Commander.Core.Engine
                     if (crew.Count == 0) yield break;
                     var options = crew.Select(c => new ChoiceOption($"Tap {c.Name} ({a.GetCrewPower(c)} power)", c.InstanceId)).ToList();
                     if (canCancel) options.Add(CreateCancel());
-                    var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose who crews it ({cost.TapPower - power} more power needed).", options, a.Card.InstanceId);
+                    var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose {(a.Face == null ? "who crews it" : "creatures to tap")} ({cost.TapPower - power} more power needed).", options, a.Card.InstanceId);
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
                     a.CostCards.Add((CostKind.Tap, ask.CardId.Value));
@@ -683,7 +685,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{a.Player.Name} exiles {string.Join(", ", exiled.Select(c => c.Name))}.");
                 MoveTogether(exiled, ZoneType.Exile);
             }
-            foreach (var card in CardsFor(CostKind.Reveal)) WriteLog($"{a.Player.Name} reveals {card.Name}.");
+            foreach (var card in CardsFor(CostKind.Reveal)) WriteLog($"{a.Player.Name} {(card.Zone == ZoneType.Hand ? "reveals" : "beholds")} {card.Name}.");
             var returned = CardsFor(CostKind.ReturnToHand);
             if (a.Costs.Any(c => c.ReturnsSource)) returned.Add(a.Card);
             if (returned.Count > 0)

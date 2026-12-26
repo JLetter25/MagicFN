@@ -275,7 +275,7 @@ namespace Commander.Core.State
                     break;
                 default:
                     foreach (var keyword in change.Keywords.Where(Keyword.IsRestriction)) looks.AddKeyword(keyword);
-                    if (change.Goads && context != null) looks.AddKeyword(Keyword.GoadedBy + context.ControllerId);
+                    if (change.Goads && (context?.ControllerId ?? effect.Lasting?.ControllerId) is int goader) looks.AddKeyword(Keyword.GoadedBy + goader);
                     break;
             }
         }

@@ -132,10 +132,16 @@ namespace Commander.Core.Effects
         public bool IsOnlyThisTurn { get; set; }
         public bool IsUntilYourNextTurn { get; set; }
 
+        /// <summary>Whether "that player" and the like mean what happens then, even if the event is not about a permanent.</summary>
+        internal bool KeepsNewEvent { get; set; }
+
+        /// <summary>What the delayed ability targets. That is chosen when it triggers.</summary>
+        internal TargetSpec[] Targets { get; set; } = System.Array.Empty<TargetSpec>();
+
         /// <summary>The same trigger with something else to do.</summary>
         public SetUpTrigger With(Func<Effect, Effect> change) => new SetUpTrigger(_text, _when, change(_effect))
         {
-            Cards = Cards, IsRepeated = IsRepeated, IsOnlyThisTurn = IsOnlyThisTurn, IsUntilYourNextTurn = IsUntilYourNextTurn
+            Cards = Cards, IsRepeated = IsRepeated, IsOnlyThisTurn = IsOnlyThisTurn, IsUntilYourNextTurn = IsUntilYourNextTurn, KeepsNewEvent = KeepsNewEvent, Targets = Targets
         };
 
         protected override void Apply(EffectContext context)
@@ -152,11 +158,14 @@ namespace Commander.Core.Effects
             }
             context.Game.AddDelayedTrigger(new DelayedTrigger
             {
-                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), when, new Mode(_text, _effect)),
+                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), when, new Mode(_text, _effect, Targets)),
                 Source = context.Source,
                 SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
                 ControllerId = context.ControllerId,
-                Memory = new EffectMemory(context) { KeepsNewEvent = Cards != null || _when.Subject != TriggerSubject.Anything },
+                Memory = new EffectMemory(context)
+                {
+                    KeepsNewEvent = KeepsNewEvent || Cards != null || _when.Subject != TriggerSubject.Anything, HasOwnTargets = Targets.Length > 0
+                },
                 IsRepeated = IsRepeated,
                 IsOnlyThisTurn = IsOnlyThisTurn,
                 IsUntilYourNextTurn = IsUntilYourNextTurn

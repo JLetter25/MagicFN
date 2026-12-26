@@ -20,10 +20,12 @@ namespace Commander.Core.Cards
 
         private static string RewordSeldom(string line)
         {
-            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases)) line = from.Replace(line, to);
-            return line;
+            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords)) line = from.Replace(line, to);
+            // What comes after a cost begins with a capital letter again.
+            return AfterCost.Replace(line, m => m.Groups["cost"].Value + m.Groups["letter"].Value.ToUpperInvariant());
         }
 
+        private static readonly Regex AfterCost = new Regex("^(?<cost>[^\"\\n]+?: )(?<letter>[a-z])", RegexOptions.CultureInvariant);
         private static readonly (Regex From, string To)[] SeldomRewords = new[]
         {
             (@"\bfrom among the milled cards\b", "from among them"),
@@ -36,11 +38,11 @@ namespace Commander.Core.Cards
             (@"(?<=\byou get [^.]*?), then you may pay ((?:any amount of|one or more|an amount of|X|[a-z]+) \{E\})", ". You may pay $1"),
             (@"\bThen you may pay ((?:any amount of|one or more|an amount of) \{E\})", "You may pay $1"),
             (@"\b(exile (?:up to one )?target [^.]+\.) If you do, copy it\.", "$1 Copy it."),
-            (@"\bThe owner of (target [^.]+?) puts it on their choice of the top or bottom of their library\b", "$1's owner puts it on their choice of the top or bottom of their library"),
+            (@"\bThe owner of (target [^.,]+?) puts it on their choice of the top or bottom of their library\b", "$1's owner puts it on their choice of the top or bottom of their library"),
             (@"\bAll creatures your opponents control able to block (.+?) this turn do so\.", "All creatures able to block $1 this turn do so."),
             (@"\b(amass [A-Z][a-z]+ \w+), then the Army you amassed (deals .+?)\.", "$1. That creature $2."),
             (@"\bunless its controller pays twice \{X\}", "unless its controller pays {X}{X}"),
-            (@"(?<=\btoken named [^.]+)\. It has (indestructible), (""[^""]+""),? and (equip (?:\{\d+\})+)\.", " with $1, $2 and $3."),
+            (@"(?<=\btoken named [^.]+)\. It has (indestructible), (""[^""]+""),? and (equip (?:\{\d+\})+)\.", " with $1, $2, and $3."),
             (@"\ball black and all red (creature cards)\b", "all black or red $1"),
             (@"^Return to (your hand|the battlefield(?: tapped)?) (all [^.]+?)\.", "Return $2 to $1."),
             (@"\b(Each player) returns to the battlefield (all [^.]+?)\.", "$1 returns $2 to the battlefield."),
@@ -105,7 +107,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSeldomCondition(string text)
         {
-            if (ParseStoryCondition(text) is Condition told) return told;
+            if ((ParseStoryCondition(text) ?? ParseDeedCondition(text) ?? ParseStepCondition(text) ?? ParseLineCondition(text) ?? ParseOfferCondition(text) ?? ParseRestCondition(text) ?? ParseEndCondition(text)) is Condition told) return told;
             foreach (var (from, to) in SeldomConditions)
             {
                 if (from.IsMatch(text)) return ParseCondition(from.Replace(text, to));
@@ -246,7 +248,7 @@ namespace Commander.Core.Cards
         /// <summary>What can be said about a card after its kind and place, such as "that was put there from anywhere this turn".</summary>
         private bool AddSeldomQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
-            if (AddStoryQualifier(ref text, conditions)) return true;
+            if (AddStoryQualifier(ref text, conditions) || AddStepQualifier(ref text, conditions) || AddLineQualifier(ref text, conditions) || AddOfferQualifier(ref text, conditions) || AddRestQualifier(ref text, conditions)) return true;
             var match = SeldomQualifier.Match(text);
             if (!match.Success || match.Groups["face"].Success) return false;
             if (match.Groups["from"].Success)
@@ -277,7 +279,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseSeldomAmount(string text)
         {
-            if (ParseStoryAmount(text) is Amount told) return told;
+            if ((ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount(text) ?? ParseEndAmount(text)) is Amount told) return told;
             var match = BasePowerOf.Match(text);
             if (match.Success)
             {

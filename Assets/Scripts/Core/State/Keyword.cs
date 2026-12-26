@@ -97,6 +97,8 @@ namespace Commander.Core.State
 
         /// <summary>For encore, with the number of the player that it has to attack.</summary>
         internal const string MustAttackPlayer = "Attacks player ";
+        /// <summary>For "target creature blocks it this turn if able", with the number of the attacking card.</summary>
+        internal const string MustBlockCard = "Blocks card ";
         public const string MayStayTapped = "You may choose not to untap it during your untap step";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
@@ -105,7 +107,7 @@ namespace Commander.Core.State
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk"
+            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
         };
 
         /// <summary>
@@ -113,7 +115,8 @@ namespace Commander.Core.State
         /// take it away, and it is only decided at the end whom it is about.
         /// </summary>
         internal static bool IsRestriction(string keyword) => Restrictions.Contains(keyword) ||
-            keyword.StartsWith(BlocksMore, StringComparison.Ordinal) || keyword.StartsWith(GoadedBy, StringComparison.Ordinal) || keyword.StartsWith(MustAttackPlayer, StringComparison.Ordinal);
+            keyword.StartsWith(BlocksMore, StringComparison.Ordinal) || keyword.StartsWith(GoadedBy, StringComparison.Ordinal) || keyword.StartsWith(MustAttackPlayer, StringComparison.Ordinal) ||
+            keyword.StartsWith(MustBlockCard, StringComparison.Ordinal);
 
         private static readonly string[] Restrictions =
         {
@@ -194,6 +197,8 @@ namespace Commander.Core.State
                         var limit = int.Parse(number.Groups[1].Value);
                         return number.Groups[2].Value == "less" ? (Func<CardInstance, int, bool>)((c, _) => c.ManaValue <= limit) : (c, _) => c.ManaValue >= limit;
                     }
+                    var marked = System.Text.RegularExpressions.Regex.Match(quality, "^permanents with ([a-z]+) counters on them$");
+                    if (marked.Success) return (c, _) => c.Zone == ZoneType.Battlefield && c.GetCounters(marked.Groups[1].Value) > 0;
                     // "Protection from Wizards"
                     var type = quality.Length > 0 && char.IsUpper(quality[0]) ? Cards.Subtypes.Find(quality) : null;
                     return type == null ? (Func<CardInstance, int, bool>)null : (c, _) => c.Effective.HasType(type);

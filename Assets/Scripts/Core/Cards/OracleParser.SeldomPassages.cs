@@ -63,7 +63,7 @@ namespace Commander.Core.Cards
 
             // ------------------------------------------------------------ Dice
 
-            new Rule(@"(?<first>.+?[.,] (?:then )?)?roll (?<n>an?|#) d(?<sides>\d+)(?: and add (?<plus>[^.\n]+?)| for each player being attacked(?<highest> and ignore all but the highest roll)| and ignore the (?<lowest>lower|lowest) roll)?\.(?<table>\n[\s\S]+)", (p, m) =>
+            new Rule(@"(?<first>.+?[.,] (?:then )?)?roll (?<n>an?|#) d(?<sides>\d+)(?:(?: and add|, plus) (?<plus>[^.\n]+?)| for each player being attacked(?<highest> and ignore all but the highest roll)| and ignore the (?<lowest>lower|lowest) roll)?\.(?<table>\n[\s\S]+)", (p, m) =>
             {
                 Effect first = null;
                 if (m.Groups["first"].Success && (first = p.ParseEffect(Regex.Replace(m.Groups["first"].Value, @",? ?(?:then )?$", "", Options).Trim().TrimEnd('.') + ".")) == null) return null;
@@ -290,7 +290,7 @@ namespace Commander.Core.Cards
 
             new Rule(@"Each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand\.", (p, m) => new Script(SeldomPlays.ReturnTribes)),
             new Rule(@"Each player chooses a party from among creatures they control, then sacrifices the rest\.", (p, m) => new Script(SeldomPlays.KeepParty)),
-            new Rule(@"Each player creates (?<token>an? .+? creature token) and puts a number of \+1/\+1 counters on it equal to the total power of creatures they controlled that were exiled this way\.", (p, m) =>
+            new Rule(@"Each player creates an? (?<token>.+? creature token) and puts a number of \+1/\+1 counters on it equal to the total power of creatures they controlled that were exiled this way\.", (p, m) =>
             {
                 var token = p.ParseTokenDefinition(m.Groups["token"].Value);
                 return token == null ? null : new Act(c => SeldomPlays.CreateGrown(c, token(null)));

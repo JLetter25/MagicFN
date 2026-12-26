@@ -517,9 +517,14 @@ namespace Commander.Core.Cards
             new Rule("copy (?:that|this) ability(?<may>(?:\\.| and) you may choose new targets for the copy)?", (p, m) => p._scope.Copied = new CopyOnStack(c => c.Trigger?.Item, 1) { MayChooseTargets = m.Groups["may"].Success }),
             new Rule("remove all (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters from (?<cards>.+)", (p, m) => p.On(m, c => new Act(x =>
             {
+                x.LastAmount = 0;
                 foreach (var card in c.Find(x))
                 {
-                    foreach (var counter in card.Counters.Where(o => o.Value > 0 && (!m.Groups["type"].Success || o.Key == m.Groups["type"].Value)).ToList()) x.Game.AddCounters(card.InstanceId, counter.Key, -counter.Value);
+                    foreach (var counter in card.Counters.Where(o => o.Value > 0 && (!m.Groups["type"].Success || o.Key == m.Groups["type"].Value)).ToList())
+                    {
+                        x.Game.AddCounters(card.InstanceId, counter.Key, -counter.Value);
+                        x.LastAmount += counter.Value;
+                    }
                 }
             }), allowGroups: true)),
             new Rule("(?<cards>target .+?|that creature|it) becomes? (?<colors>white|blue|black|red|green|colorless)(?<eot> until end of turn)?", (p, m) =>
@@ -643,7 +648,7 @@ namespace Commander.Core.Cards
                 case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
                 case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => p.PlayerId == c.Source.ChosenPlayerId)) : null;
                 case "each other opponent" when _scope.ThatPlayer is PlayerSet but && _scope.Targets.Count == 0: return new PlayerSet(text, c => PlayerSet.Opponents.Find(c).Except(but.Find(c)));
-                default: return ParsePlayersWho(text) ?? ParseBroadPlayers(text);
+                default: return ParsePlayersWho(text) ?? ParseBroadPlayers(text) ?? (_isSeldom ? ParseLinePlayers(text) : null);
             }
         }
 
@@ -799,7 +804,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) : null)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {

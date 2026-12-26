@@ -10,10 +10,10 @@ namespace Commander.Core.Engine
     // Face-down spells and permanents (708).
     public sealed partial class GameEngine
     {
-        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDown(int cardId, int controllerId, bool isCloaked)
+        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDown(int cardId, int controllerId, bool isCloaked, bool isTapped)
         {
             var card = State.GetCard(cardId);
-            foreach (var request in EnterBattlefield(card, controllerId, false, isCloaked ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown)) yield return request;
+            foreach (var request in EnterBattlefield(card, controllerId, isTapped, isCloaked ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown)) yield return request;
             if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) card.IsManifested = true;
         }
 
@@ -22,6 +22,11 @@ namespace Commander.Core.Engine
         void IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)
         {
             var card = State.GetCard(cardId);
+            if (card.Zone == ZoneType.Exile && card.IsHidden)
+            {
+                (card.IsHidden, card.HiddenFor) = (false, null);
+                WriteLog($"{card.Name} is turned face up in exile.");
+            }
             if (card.Zone != ZoneType.Battlefield || !card.IsFaceDown) return;
             var player = State.GetPlayer(card.ControllerId);
             var front = card.CopiedFace ?? card.GetFace(card.FaceWhenUp);

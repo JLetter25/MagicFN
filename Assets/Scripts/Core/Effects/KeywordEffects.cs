@@ -41,6 +41,14 @@ namespace Commander.Core.Effects
             context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
             var exiled = cards.Where(c => c.Zone == ZoneType.Exile).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             var found = index < 0 ? null : cards[index];
+            foreach (var rule in _isDiscover ? Enumerable.Empty<ActiveStatic>() : context.State.FindRules(RuleType.TakesLandWhileCascading, context.Controller).ToList())
+            {
+                var lands = exiled.Select(e => e.Card).Where(c => c.Zone == ZoneType.Exile && c.Face.IsLand).ToList();
+                if (lands.Count == 0) break;
+                var ask = ChoiceRequest.ForCards(context.ControllerId, $"{rule.Source.Name}: which land do you put onto the battlefield tapped?", lands, "Put {0}", "None");
+                yield return ask;
+                if (ask.CardId is int land) foreach (var request in context.Game.PutOntoBattlefield(land, context.ControllerId, true)) yield return request;
+            }
             context.Selected.Clear();
             if (found?.Zone == ZoneType.Exile)
             {
@@ -92,6 +100,7 @@ namespace Commander.Core.Effects
             {
                 var player = context.State.GetPlayer(context.Remember(card).ControllerId);
                 var count = _count.Evaluate(context);
+                foreach (var _ in context.State.FindRules(RuleType.DrawsBeforeConniving, player).ToList()) context.Game.DrawCards(player.PlayerId, 1);
                 context.Game.DrawCards(player.PlayerId, count);
                 var discarded = new List<CardInstance>();
                 while (discarded.Count < count && player.Hand.Count > discarded.Count)

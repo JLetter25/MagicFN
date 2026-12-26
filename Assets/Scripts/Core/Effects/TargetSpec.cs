@@ -110,7 +110,7 @@ namespace Commander.Core.Effects
         internal bool SharesCreatureType { get; set; }
 
         /// <summary>Whether it depends on the other targets which ones can be chosen.</summary>
-        internal bool HasToFit => HasOwnManaValue || HasOwnController || SharesCardType || SharesCreatureType;
+        internal bool HasToFit => HasOwnManaValue || HasOwnController || SharesCardType || SharesCreatureType || FitsAfter != null;
 
         /// <summary>For "any number of target creatures with equal toughness".</summary>
         internal bool SharesToughness { get; set; }

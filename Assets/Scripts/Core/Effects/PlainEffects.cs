@@ -39,7 +39,7 @@ namespace Commander.Core.Effects
             yield return ask;
             if (ask.Value < 0) yield break;
             var payment = new Outcome();
-            foreach (var request in c.Game.Pay(c.ControllerId, possible[ask.Value].Cost, possible[ask.Value].Text + "?", c.Source, payment)) yield return request;
+            foreach (var request in c.Game.Pay(c.ControllerId, possible[ask.Value].Cost.For(c), possible[ask.Value].Text + "?", c.Source, payment)) yield return request;
             if (!payment.IsSuccess) yield break;
             c.Pay(payment.PaidCards);
             foreach (var request in then.Run(c)) yield return request;

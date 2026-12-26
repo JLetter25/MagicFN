@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if ((AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part)) is bool isKnown) return isKnown;
+            if ((AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;
@@ -322,11 +322,11 @@ namespace Commander.Core.Cards
 
             if (ParseNotedMana(text) is List<ManaOption> noted) return noted;
             if (DifferentColors.IsMatch(text)) return FindCombinations(Colors, 2).Where(c => c[0] != c[1]).Select(c => new ManaOption(c)).ToList();
-            var own = Regex.Match(text, "^" + color + " that an? (?<what>[a-z ]+?) you control could produce$", Options);
+            var own = Regex.Match(text, "^add one mana of any (?<how>color|type) that an? (?<what>[a-z ]+?) you control could produce$", Options);
             if (own.Success)
             {
                 var lands = ParsePermanents(own.Groups["what"].Value);
-                return lands == null ? null : Colors.Select(c => new ManaOption(c) { NeedsOwnLandColor = true, OwnLands = lands }).ToList();
+                return lands == null ? null : (own.Groups["how"].Value.Equals("type", StringComparison.OrdinalIgnoreCase) ? Colors.Append(ManaType.C) : Colors).Select(c => new ManaOption(c) { NeedsOwnLandColor = true, OwnLands = lands }).ToList();
             }
             var match = Regex.Match(text, "^add (?<n>two|three|four|five) mana of the chosen color$", Options);
             if (match.Success)

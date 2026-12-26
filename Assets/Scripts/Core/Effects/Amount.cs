@@ -114,7 +114,7 @@ namespace Commander.Core.Effects
             c => FindOption(c) is string option && option.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal) && option.Contains(mana));
 
         /// <summary>The card itself only knows it once it is a permanent. "When you cast this spell" happens before that.</summary>
-        private static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.AnnouncedOption != null ? c.AnnouncedOption() :
+        internal static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.AnnouncedOption != null ? c.AnnouncedOption() :
             c.Trigger?.Type == Cards.TriggerType.CastSpell && c.Trigger.Card == c.Source ? c.Trigger.Item?.CastingOption : c.Remember(c.Source).CastingOption;
 
         public static Condition YourTurn => new Condition("it is your turn", c => c.State.ActivePlayerId == c.ControllerId);

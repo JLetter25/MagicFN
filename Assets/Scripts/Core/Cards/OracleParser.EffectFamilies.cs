@@ -156,7 +156,7 @@ namespace Commander.Core.Cards
         private Effect ParseBecoming(string text)
         {
             var match = Becoming.Match(text);
-            if (!match.Success || Regex.IsMatch(match.Groups["what"].Value, @"\bcopy of\b|\bfor each\b|\bof your choice\b", Options)) return null;
+            if (!match.Success || Regex.IsMatch(Regex.Replace(match.Groups["what"].Value, "\"[^\"]*\"", ""), @"\bcopy of\b|\bfor each\b|\bof your choice\b", Options)) return null;
             // Quoted abilities contain the same words.
             var quotes = new List<string>();
             var what = Regex.Replace(match.Groups["what"].Value, "\"[^\"]*\"", q => { quotes.Add(q.Value); return $"\u0001{quotes.Count - 1}\u0002"; });
@@ -215,7 +215,7 @@ namespace Commander.Core.Cards
             {
                 if (ParseColor(word) is ManaType color) colors.Add(color);
                 else if (word.Equals("colorless", StringComparison.OrdinalIgnoreCase)) isColorless = true;
-                else if (ParseType(word) is string type && (type == "Creature" || type == "Artifact" || type == "Enchantment" || type == "Vehicle" || Subtypes.IsCreatureType(type))) types.Add(type);
+                else if (ParseType(word) is string type && (type == "Creature" || type == "Artifact" || type == "Enchantment" || type == "Vehicle" || (_isSeldom && type == "Legendary") || Subtypes.IsCreatureType(type))) types.Add(type);
                 else return false;
             }
             var addsCreature = types.Contains("Creature");

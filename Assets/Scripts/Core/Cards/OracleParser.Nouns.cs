@@ -415,7 +415,7 @@ namespace Commander.Core.Cards
             return noun == null || noun.IsCard || noun.IsSpell || noun.HasZone ? null : noun.Filter;
         }
 
-        private static readonly Regex TargetText = new Regex(@"^(?<upto>up to )?(?:(?<count>one or two|one, two, or three|one|two|three|four|five|six|X|any number of|that many) )?(?<other>another |other )?target (?<noun>.+)$", Options);
+        private static readonly Regex TargetText = new Regex(@"^(?<upto>up to )?(?:(?<count>one or two|one, two, or three|one|two|three|four|five|six|seven|eight|nine|ten|X|any number of|that many) )?(?<other>another |other )?target (?<noun>.+)$", Options);
 
         /// <summary>
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice

@@ -300,6 +300,25 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void WhoeverLeavesWhileTheyChooseTargetsGetsNoCopy()
+        {
+            // 800.4b: "If an object would be put onto the battlefield or onto the stack under the control of a player who has left the game, that object remains in its current zone."
+            var game = new TestGame(3).Main();
+            var (bolt, twincast) = (game.Put(0, TestCards.LightningBolt, ZoneType.Hand), game.Put(1, Real("Twincast"), ZoneType.Hand));
+            game.GiveMana(0, "R");
+            game.Submit(new CastSpell(0, bolt.InstanceId, targets: new[] { At(2) }));
+            game.Pass();
+            game.GiveMana(1, "UU");
+            game.Submit(new CastSpell(1, twincast.InstanceId, targets: new[] { On(bolt) }));
+            for (var i = 0; i < 3; i++) game.Pass();
+            Assert.That(Asked(game).Item2, Is.EqualTo(1));
+            Leave(game, 1);
+            Assert.That(string.Join(", ", game.State.Stack.Select(i => i.Name + " of P" + i.ControllerId)), Is.EqualTo("Lightning Bolt of P0"));
+            game.ResolveStack();
+            Assert.That(game.Player(2).Life, Is.EqualTo(37));
+        }
+
+        [Test]
         public void ANewSiegeWithoutDefenseIsGoneAtOnce()
         {
             // A permanent that becomes a copy of a Siege has no defense counters, and 704.5v comes at the same time as 704.5x.

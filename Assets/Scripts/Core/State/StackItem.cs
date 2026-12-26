@@ -99,6 +99,9 @@ namespace Commander.Core.State
         /// <summary>The positions of the chosen modes in <see cref="Cards.Ability.Modes"/>.</summary>
         public IReadOnlyList<int> Modes { get; internal set; } = Array.Empty<int>();
 
+        /// <summary>The opponent who has chosen them, or null when the controller did (700.2e).</summary>
+        internal int? ModeChooserId { get; set; }
+
         /// <summary>The value chosen for {X}.</summary>
         public int X { get; internal set; }
 
@@ -166,8 +169,8 @@ namespace Commander.Core.State
         /// <summary>What was sacrificed, discarded, exiled and so on to pay for it, as it was before that.</summary>
         internal IReadOnlyList<(CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(CostKind, CardSnapshot)>();
 
-        /// <summary>How often an extra cost such as multikicker or replicate was paid.</summary>
-        internal int TimesPaid { get; set; }
+        /// <summary>How often extra costs such as multikicker and replicate were paid, by their names. Null when nothing like that was.</summary>
+        internal IReadOnlyDictionary<string, int> TimesPaid { get; set; }
 
         /// <summary>For compleated: for how many Phyrexian symbols life was paid.</summary>
         internal int PhyrexianPaidWithLife { get; set; }
@@ -182,7 +185,14 @@ namespace Commander.Core.State
         /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
         public string Describe() => Kind == StackItemKind.Spell || Ability == null
             ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null || CastingOption == Cards.FaceDown.Option ? "" : $" ({CastingOption})")
-            : $"{Name}: {(Ability.IsModal ? string.Join(" ", Modes.Select(m => Ability.Modes[m].Text)) : Ability.Text)}";
+            : $"{Name}: {(Ability.IsModal ? ListModes() : Ability.Text)}";
+
+        /// <summary>
+        /// What was chosen for a spell with modes, which everybody is told as it is cast (601.2b). Empty for all others. <see cref="Describe"/> has it for abilities.
+        /// </summary>
+        public string DescribeModes() => Kind == StackItemKind.Spell && Ability?.IsModal == true ? ListModes() : "";
+
+        private string ListModes() => string.Join(" ", Modes.GroupBy(m => m).Select(g => Ability.Modes[g.Key].Text + (g.Count() == 1 ? "" : $" ({g.Count()} times)")));
     }
 
     /// <summary>Something that happened and may set off triggered abilities.</summary>
@@ -291,6 +301,9 @@ namespace Commander.Core.State
 
         /// <summary>For Bends: "air", "earth", "fire" or "water".</summary>
         internal string Element { get; set; }
+
+        /// <summary>For TapsForMana: what came from the permanent.</summary>
+        internal IReadOnlyList<ManaType> Produced { get; set; } = Array.Empty<ManaType>();
 
         /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
         internal bool IsFirstInDrawStep { get; set; }

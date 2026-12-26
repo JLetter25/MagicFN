@@ -40,7 +40,7 @@ namespace Commander.Core.Engine
                 FaceIndex = faceIndex,
                 Option = option,
                 Permission = permission,
-                Costs = new[] { behavior.AdditionalCost, option?.Extra, permission?.Extra }.SelectMany(WithAlso).ToList(),
+                Costs = new[] { behavior.AdditionalCost }.Concat(option?.Parts.Select(p => p.Extra) ?? Enumerable.Empty<Cost>()).Append(permission?.Extra).SelectMany(WithAlso).ToList(),
                 Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId),
                 TapsForMana = tapsForMana,
                 _leastX = behavior.MinimumX
@@ -52,8 +52,9 @@ namespace Commander.Core.Engine
                 spell.Tax = 0;
             }
             spell.Context.IsAnnouncing = true;
-            spell.Context.AnnouncedOption = () => spell.Option?.Name;
-            spell.Context.AnnouncedTimes = () => spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
+            spell.Context.AnnouncedFaceIndex = faceIndex;
+            spell.Context.AnnouncedOption = () => spell.NamesOfOptions;
+            spell.Context.AnnouncedTimes = name => spell.FindTimesPaid().TryGetValue(name, out var times) ? times : 0;
             var mana = permission?.InsteadOfMana ?? option?.InsteadOfMana ?? face.ManaCost;
             if (option?.IsWithoutMana == true || permission?.IsFree == true) mana = ManaCost.Parse("{0}");
             if (permission?.PaysLifeInstead == true && face.ManaCost != null)
@@ -77,6 +78,7 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
+            if (ability.IsPowerUp && card.Face.ManaCost is ManaCost own && state.HasEnteredThisTurn(card)) used.Mana = used.TakeOff(used.Mana, own, false);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
             if (ability.CostsLessForTwo is (CardFilter two, int lessForTwo)) used.AddReductionForTwo(target => two.Matches(target, used.Context), lessForTwo);
             used.ChangeAbilityCost(ability, r => true);
@@ -105,8 +107,9 @@ namespace Commander.Core.Engine
                 }
                 if (rule.Ability.Rule.IsFree)
                 {
-                    // Only the first equip ability of the turn.
-                    if (State.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == Player.PlayerId && (e.Item?.Ability as ActivatedAbility)?.IsEquip == true)) continue;
+                    // Only the first ability of this kind in a turn.
+                    if (State.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == Player.PlayerId && e.Item?.Ability is ActivatedAbility other &&
+                        (rule.Ability.Rule.OnlyEquip ? other.IsEquip : rule.Ability.Rule.OnlyAbilities?.Invoke(other) != false))) continue;
                     Mana = ManaCost.Parse("{0}");
                     _extraGeneric = 0;
                     break;
@@ -226,7 +229,7 @@ namespace Commander.Core.Engine
         /// <summary>Everything to pay besides <see cref="Mana"/>, which already contains their mana parts.</summary>
         public IReadOnlyList<Cost> Costs
         {
-            get => TimesPaid < 2 || Option?.IsRepeatable != true ? _costs : _costs.Select(c => c == Option.Extra ? c.Times(TimesPaid) : c).ToList();
+            get => _times.Count == 0 ? _costs : _costs.Select(c => Option.Repeated.FirstOrDefault(p => p.Extra == c) is CastingOption part && GetTimes(part) > 1 ? c.Times(GetTimes(part)) : c).ToList();
             internal set => _costs = value;
         }
         private IReadOnlyList<Cost> _costs = Array.Empty<Cost>();
@@ -234,13 +237,20 @@ namespace Commander.Core.Engine
         /// <summary>Null when there is no way to pay, as for a card without a mana cost.</summary>
         public ManaCost Mana
         {
-            get => AddStrive(AddRepeats(AddModeCosts(_mana, Modes), TimesPaid));
+            get => AddStrive(AddRepeats(AddModeCosts(_mana, Modes)));
             private set => _mana = value;
         }
         private ManaCost _mana;
 
-        /// <summary>How often the extra cost is paid, for multikicker and the like. Once is part of the mana already.</summary>
-        public int TimesPaid { get; set; } = 1;
+        private readonly Dictionary<CastingOption, int> _times = new Dictionary<CastingOption, int>();
+
+        /// <summary>How often this part of the option is paid, for multikicker and the like. Once is part of the mana already.</summary>
+        private int GetTimes(CastingOption part) => _times.TryGetValue(part, out var times) ? times : 1;
+
+        public void SetTimes(CastingOption part, int times) => _times[part] = times;
+
+        /// <summary>How often each extra cost is paid that can be paid several times. Two abilities with the same name, such as two replicate abilities, count together.</summary>
+        public IReadOnlyDictionary<string, int> FindTimesPaid() => (Option?.Repeated ?? Enumerable.Empty<CastingOption>()).GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.Sum(GetTimes));
 
         /// <summary>Whether there is enough mana for all of these targets.</summary>
         internal bool CanPayTargets(IReadOnlyList<GameTarget> targets)
@@ -261,28 +271,31 @@ namespace Commander.Core.Engine
             return mana;
         }
 
-        private ManaCost AddRepeats(ManaCost mana, int times)
+        private ManaCost AddRepeats(ManaCost mana)
         {
-            for (var i = 1; i < times && mana != null && Option.Extra.Mana != null; i++) mana = mana.Plus(Option.Extra.Mana);
+            foreach (var part in _times.Where(t => t.Key.Extra.Mana != null))
+            {
+                for (var i = 1; i < part.Value && mana != null; i++) mana = mana.Plus(part.Key.Extra.Mana);
+            }
             return mana;
         }
 
-        /// <summary>The numbers of times that the extra cost can be paid.</summary>
-        public IEnumerable<int> GetPossibleTimes()
+        /// <summary>The numbers of times that the cost of this part of the option can be paid.</summary>
+        public IEnumerable<int> GetPossibleTimes(CastingOption part)
         {
-            var before = TimesPaid;
-            var isOnlyMana = Option.Extra.Mana != null && CostKinds.All(k => Option.Extra.GetCount(k, 0) == 0) && Option.Extra.TakesCounterCount == 0;
+            var (before, extra) = (GetTimes(part), part.Extra);
+            var isOnlyMana = extra.Mana != null && CostKinds.All(k => extra.GetCount(k, 0) == 0) && extra.TakesCounterCount == 0;
             for (var times = 1; ; times++)
             {
-                TimesPaid = times;
+                SetTimes(part, times);
                 // There are not enough cards or counters for more.
                 var isOver = !isOnlyMana && FindCostProblem() != null;
                 var isPossible = !isOver && GetPhyrexianChoices(X).Any();
-                TimesPaid = before;
+                SetTimes(part, before);
                 // A spell that costs less each time may be out of reach for a few times, and not for many.
-                if (isOver || (!isPossible && Option.LessEachTime == 0)) yield break;
+                if (isOver || (!isPossible && part.LessEachTime == 0)) yield break;
                 if (isPossible) yield return times;
-                if (isOnlyMana && Option.Extra.Mana.ManaValue == 0) yield break;
+                if (isOnlyMana && extra.Mana.ManaValue == 0) yield break;
             }
         }
 
@@ -321,7 +334,7 @@ namespace Commander.Core.Engine
         private bool TapsForMana { get; set; }
 
         /// <summary>Commander tax plus cost increases minus reductions.</summary>
-        private int ExtraGeneric => _extraGeneric - TargetReduction - (Option?.LessEachTime ?? 0) * TimesPaid;
+        private int ExtraGeneric => _extraGeneric - TargetReduction - (Option?.LessEachTime > 0 ? Option.Repeated.Sum(p => p.LessEachTime * GetTimes(p)) : 0);
         private int _extraGeneric;
 
         /// <summary>For reductions that "can't reduce the mana in that cost to less than one mana".</summary>
@@ -464,7 +477,7 @@ namespace Commander.Core.Engine
             }
             if (Face != null && Mana == null) return $"{name} has no mana cost, so it cannot be cast this way.";
             if (FindCostProblem() is string problem) return problem;
-            if (Option?.LessEachTime > 0 ? !GetPossibleTimes().Any() : !GetPhyrexianChoices(0).Any()) return DescribeMissingMana(name);
+            if (Option?.LessEachTime > 0 ? !GetPossibleTimes(Option.Repeated.First(p => p.LessEachTime > 0)).Any() : !GetPhyrexianChoices(0).Any()) return DescribeMissingMana(name);
             if (!HasX && !AllowsX(0)) return $"You can't cast {name} with that mana value now.";
             return Context.IsXOpen && !HasFittingX() ? $"No X that you can pay fits for {name}." : null;
         }
@@ -959,6 +972,7 @@ namespace Commander.Core.Engine
         {
             var purpose = Face != null ? ManaPurpose.Cast(Card, FaceIndex) : Ability is ActivatedAbility activated ? ManaPurpose.Activate(Card, activated) : ManaPurpose.Activate(Card);
             purpose.HasX = Mana?.XCount > 0;
+            if (Face != null) purpose.Option = NamesOfOptions;
             return purpose;
         }
 
@@ -969,18 +983,21 @@ namespace Commander.Core.Engine
         private ManaCost TakeOff(ManaCost mana, ManaCost less, bool isOnlyColored)
         {
             _extraGeneric -= less.Generic;
-            if (!less.Colors.Any()) return mana;
+            if (less.Symbols.Count == 0) return mana;
             mana = mana.MinusColored(less, out var left);
             if (!isOnlyColored) _extraGeneric -= left;
             return mana;
         }
+
+        /// <summary>What was chosen to cast it with, such as "Flashback + Kicker", or null.</summary>
+        private string NamesOfOptions => CastingOption.JoinNames(Permission?.Name, Option?.Name);
 
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>
         private void ApplyCostChanges(ManaCost mana)
         {
             // Something like "costs {X} less, where X is the greatest toughness among creatures you control" can depend on the hand as well.
             var looksAtOthers = new[] { Face.Behavior.CostsLess, Option?.CostsLess, Permission?.CostsLess }.Any(a => a != null && (a.Text.Contains("power") || a.Text.Contains("toughness")));
-            State.Without(Card, looksAtOthers, () => ChangeCosts(mana));
+            State.Without(Card, looksAtOthers, () => Card.WhenCastWith(NamesOfOptions, () => ChangeCosts(mana)));
         }
 
         private bool ChangeCosts(ManaCost mana)
@@ -1024,9 +1041,9 @@ namespace Commander.Core.Engine
                 for (var i = 0; i < times; i++) mana = TakeOff(mana, change.Less, change.ReducesOnlyColored);
             }
             if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = TakeOff(mana, less, false);
-            if (Option != null)
+            if (NamesOfOptions is string names)
             {
-                foreach (var rule in State.FindRules(RuleType.OptionCostsLess, Player).Where(r => r.Ability.Rule.Keyword == Option.Name))
+                foreach (var rule in State.FindRules(RuleType.OptionCostsLess, Player).Where(r => CastingOption.Includes(names, r.Ability.Rule.Keyword)))
                 {
                     _extraGeneric -= rule.Ability.Rule.Amount.Evaluate(new EffectContext(State, rule.Source, rule.ControllerId));
                 }

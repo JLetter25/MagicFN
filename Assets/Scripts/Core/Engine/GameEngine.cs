@@ -44,6 +44,9 @@ namespace Commander.Core.Engine
         private readonly Dictionary<int, int> _otherChoosers = new Dictionary<int, int>();
         private ChoiceRequest _passedOn;
 
+        // The cards that players look at while this goes on, and that no question has shown them yet.
+        private readonly List<(int PlayerId, int CardId)> _unseen = new List<(int, int)>();
+
         /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
         /// <param name="seats">2 to 4 players in turn order.</param>
         /// <param name="options">Leave out for the default rules.</param>
@@ -309,6 +312,7 @@ namespace Commander.Core.Engine
             (_crafterId, State.Paying) = (null, null);
             _processOwnerId = owner.PlayerId;
             _otherChoosers.Clear();
+            _unseen.Clear();
         }
 
         private void StopProcess() => (_process, _request, _passedOn, State.Resolving, State.Paying, _acting) = (null, null, null, null, null, null);
@@ -318,6 +322,7 @@ namespace Commander.Core.Engine
             if (_request == null)
             {
                 if (_process.MoveNext()) _request = _process.Current;
+                else if (AskAboutUnseen() is ChoiceRequest look) _request = look;
                 else (_process, State.Resolving) = (null, null);
                 return; // If a commander has to be moved, its owner is asked about that first.
             }
@@ -340,7 +345,38 @@ namespace Commander.Core.Engine
                 Answer(options[options.Count - 1]);
                 return;
             }
+            ShowUnseen(player, _request);
             Ask(_request.Type, player, _request.Prompt, options, _request.SubjectCardId, _request);
+        }
+
+        // ---------------------------------------------------------------- Cards that a player looks at
+
+        void IGameEffects.LookAt(int playerId, IEnumerable<CardInstance> cards) => _unseen.AddRange(cards.Select(c => (playerId, c.InstanceId)));
+
+        /// <summary>The next question to a player shows the hidden cards that they are looking at.</summary>
+        private void ShowUnseen(PlayerState player, ChoiceRequest request)
+        {
+            var more = _unseen.Where(u => u.PlayerId == player.PlayerId).Select(u => u.CardId).Except(request.Shown.Select(s => s.CardId)).Distinct().ToList();
+            if (more.Count > 0) request.ShowingMore(more.Select(State.GetCard));
+        }
+
+        /// <summary>
+        /// When a spell or ability has let players look at cards and there was nothing to decide about them, they still get to see them at its
+        /// end. Cards that everybody or their owner sees by now are left out. Null when nothing is left to show.
+        /// </summary>
+        private ChoiceRequest AskAboutUnseen()
+        {
+            while (_unseen.Count > 0)
+            {
+                var player = State.GetPlayer(_unseen[0].PlayerId);
+                var cards = _unseen.Where(u => u.PlayerId == player.PlayerId).Select(u => State.GetCard(u.CardId)).Distinct()
+                    .Where(c => c.Zone == ZoneType.Library || (c.Zone == ZoneType.Hand && c.OwnerId != player.PlayerId)).ToList();
+                _unseen.RemoveAll(u => u.PlayerId == player.PlayerId);
+                if (player.HasLost || cards.Count == 0) continue;
+                return new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{(State.Resolving == null ? "" : State.Resolving.Name + ": ")}you looked at {string.Join(", ", cards.Select(c => c.Name))}.",
+                    new[] { new ChoiceOption("OK") }) { IsAlwaysAsked = true }.Showing(cards);
+            }
+            return null;
         }
 
         /// <summary>

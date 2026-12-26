@@ -254,7 +254,7 @@ namespace Commander.Core.Engine
             var isBeforeCombat = state.Step == TurnStep.PrecombatMain;
             if (ability.Cost.TapPower > 0) return isBeforeCombat && !card.IsCreature && !card.IsHeldBySummoningSickness && IsWorthCrewing(player, card, ability.Cost.TapPower);
             if (Animates.IsMatch(text)) return isBeforeCombat && !card.IsCreature && !card.IsTapped && !card.IsHeldBySummoningSickness;
-            if (card.IsEquipment && ability.IsSorcerySpeed) return isBeforeCombat && card.AttachedToId == null;
+            if ((card.IsEquipment || card.IsFortification) && ability.IsSorcerySpeed) return isBeforeCombat && card.AttachedToId == null;
             if (card.Effective.HasType("Land") && ability.Cost.SacrificesSource) return true;
             // Whoever taps for something cannot attack.
             return (ability.IsSorcerySpeed || ability.IsSuspend) && !(isBeforeCombat && ability.Cost.TapsSource && card.IsCreature);

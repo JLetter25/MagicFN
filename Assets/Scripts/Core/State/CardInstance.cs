@@ -60,7 +60,7 @@ namespace Commander.Core.State
         private readonly Dictionary<string, int> _keywordCounterTimestamps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<object> _usedThisTurn = new HashSet<object>();
-        private readonly HashSet<object> _exhausted = new HashSet<object>();
+        private readonly Dictionary<object, int> _exhausted = new Dictionary<object, int>();
         private Characteristics _effective;
         private int _effectiveVersion = -1;
         private ZoneType _zone;
@@ -147,6 +147,9 @@ namespace Commander.Core.State
 
         /// <summary>The permanents that its own abilities have put onto the battlefield, as they were then, for "the creature put onto the battlefield with ~".</summary>
         internal List<(int CardId, int ZoneChanges)> HasPutOntoBattlefield { get; } = new List<(int CardId, int ZoneChanges)>();
+
+        /// <summary>What its own abilities have assimilated, for "the Borg assimilated with ~" (701.72c).</summary>
+        internal List<(int CardId, int ZoneChanges)> HasAssimilated { get; } = new List<(int CardId, int ZoneChanges)>();
 
         /// <summary>For the companion of a deck. It lies in the command zone until its player puts it into their hand.</summary>
         public bool IsCompanion { get; internal set; }
@@ -314,6 +317,9 @@ namespace Commander.Core.State
         /// <summary>Whether it has become monstrous, which can happen only once.</summary>
         public bool IsMonstrous { get; internal set; }
 
+        /// <summary>The opponent that was chosen for its tribute has put the counters on it as it entered. (702.104)</summary>
+        internal bool IsTributePaid { get; set; }
+
         /// <summary>Renown has already put its counters on it. (702.112)</summary>
         public bool IsRenowned { get; internal set; }
 
@@ -382,7 +388,7 @@ namespace Commander.Core.State
         private bool _hasGainedSuspend;
 
         /// <summary>In exile, with suspend and with a time counter on it (702.62b).</summary>
-        public bool IsSuspended => Zone == ZoneType.Exile && !IsFaceDown && GetCounters(CounterType.Time) > 0 && (HasGainedSuspend || Face.Behavior.HasSuspend);
+        public bool IsSuspended => Zone == ZoneType.Exile && !IsHidden && GetCounters(CounterType.Time) > 0 && (HasGainedSuspend || Face.Behavior.HasSuspend);
 
         /// <summary>For a creature that was suspended: it has haste until somebody else controls it.</summary>
         internal bool HasSuspendHaste { get; set; }
@@ -390,8 +396,8 @@ namespace Commander.Core.State
         /// <summary>For an emblem that is about "cards exiled with" a planeswalker: which one, also after it has left (ruling of Tibalt).</summary>
         internal (int CardId, int ZoneChanges)? EmblemOf { get; set; }
 
-        /// <summary>For permanents: how often multikicker or squad was paid.</summary>
-        internal int TimesPaid { get; set; }
+        /// <summary>For permanents: how often multikicker, squad and the like were paid. Null when nothing like that was.</summary>
+        internal IReadOnlyDictionary<string, int> TimesPaid { get; set; }
 
         /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
         internal bool WasCast => CastById != null;
@@ -635,9 +641,32 @@ namespace Commander.Core.State
         public bool IsBattle => Effective.HasType("Battle");
         public bool IsAura => Effective.HasType("Aura");
         public bool IsEquipment => Effective.HasType("Equipment");
+        public bool IsFortification => Effective.HasType("Fortification");
 
         /// <summary>The mana value that it would have as a spell with a certain X, while somebody looks whether that spell can be cast (202.3e). Null otherwise.</summary>
         internal int? ValueAsSpell { get; set; }
+
+        private string _optionToCast;
+        private bool _isBeingCast;
+
+        /// <summary>For "a kicked spell": how it was cast while it is on the stack, or how it is about to be cast while its cost is worked out. Null for its mana cost and nothing else.</summary>
+        internal string OptionAsSpell => _isBeingCast ? _optionToCast
+            : Zone == ZoneType.Stack ? Game?.Stack.LastOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == InstanceId)?.CastingOption : null;
+
+        /// <summary>Asks something about the spell that this card becomes when it is cast in one way, such as "Kicker + Casualty".</summary>
+        internal T WhenCastWith<T>(string option, Func<T> ask)
+        {
+            var before = (_isBeingCast, _optionToCast);
+            (_isBeingCast, _optionToCast) = (true, option);
+            try
+            {
+                return ask();
+            }
+            finally
+            {
+                (_isBeingCast, _optionToCast) = before;
+            }
+        }
 
         public int ManaValue
         {
@@ -692,7 +721,7 @@ namespace Commander.Core.State
         }
 
         /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
-        internal bool IsCastableFromExile => !IsFaceDown && Face.Behavior.IsCastFromExile;
+        internal bool IsCastableFromExile => !IsHidden && Face.Behavior.IsCastFromExile;
         internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard)) || GetFace(0).Behavior.BackOption?.IsFromGraveyard == true;
 
         /// <summary>Whether it is a permanent with two doors, also as a copy of one.</summary>
@@ -778,8 +807,11 @@ namespace Commander.Core.State
         internal bool TakeNote(object what) => _usedThisTurn.Remove(what);
 
         /// <summary>For exhaust abilities, which work again only when the card becomes a new object.</summary>
-        internal void Exhaust(object what) => _exhausted.Add(what);
-        internal bool IsExhausted(object what) => _exhausted.Contains(what);
+        internal void Exhaust(object what) => _exhausted[what] = CountUses(what) + 1;
+        internal bool IsExhausted(object what) => _exhausted.ContainsKey(what);
+
+        /// <summary>How often this object has used something that it can use only once, or once more than that.</summary>
+        internal int CountUses(object what) => _exhausted.TryGetValue(what, out var uses) ? uses : 0;
         internal void ForgetUses()
         {
             StartedTurnUntapped = !IsTapped;
@@ -860,6 +892,13 @@ namespace Commander.Core.State
 
         internal void EndPair() => Change(ref _pairedWithId, null);
 
+        /// <summary>For a card in exile: the creature that it haunts, and how often that card had moved (702.55b). Null for all others.</summary>
+        internal (int CardId, int Moves)? Haunts { get => _haunts; set => Change(ref _haunts, value); }
+        private (int CardId, int Moves)? _haunts;
+
+        /// <summary>What this card in exile haunts, as long as that is on the battlefield, or null.</summary>
+        public CardInstance FindHaunted() => _haunts is (int id, int moves) && Zone == ZoneType.Exile && _state.TryGetCard(id, out var other) && other.Zone == ZoneType.Battlefield && other.ZoneChangeCount == moves ? other : null;
+
         /// <summary>Forgets everything that does not follow a card into another zone.</summary>
         internal void ResetForZoneChange()
         {
@@ -879,6 +918,7 @@ namespace Commander.Core.State
             ClassLevel = 1;
             TimesTurnedOver = 0;
             HasPutOntoBattlefield.Clear();
+            HasAssimilated.Clear();
             IsHidden = false;
             DrawnOnTurn = 0;
             CastingOption = null;
@@ -886,7 +926,7 @@ namespace Commander.Core.State
             Given = null;
             HasGainedSuspend = false;
             HasSuspendHaste = false;
-            TimesPaid = 0;
+            TimesPaid = null;
             CastById = null;
             CastFrom = null;
             ManaSpent = null;
@@ -902,6 +942,7 @@ namespace Commander.Core.State
             IsSaddled = false;
             SaddledBy.Clear();
             IsMonstrous = false;
+            IsTributePaid = false;
             IsRenowned = false;
             IsHarnessed = false;
             IsSuspected = false;
@@ -930,6 +971,7 @@ namespace Commander.Core.State
             NotedBy = null;
             NotedCard = null;
             _pairedWithId = null;
+            _haunts = null;
             _mergedCards.Clear();
             MeldedAs = null;
             TopPart = this;

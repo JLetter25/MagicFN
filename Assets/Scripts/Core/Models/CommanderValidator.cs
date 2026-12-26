@@ -35,10 +35,6 @@ namespace Commander.Core.Models
         private static readonly Regex ChoosesColor =
             new Regex(@"is your commander, choose a color before the game begins", Options);
 
-        // Rulebreaker commanders that let some off-color cards in, each with its own condition.
-        private static readonly Regex RelaxesColorIdentity =
-            new Regex(@"Rulebreaker\b[^\n]*(color identity|land cards)", Options);
-
         private static readonly Regex PartnerLine =
             new Regex(@"^Partner(?:\s*—\s*(?<group>[^(\n]+)| with (?<name>[^(\n]+))?\s*(?:\(|$)",
                 Options | RegexOptions.Multiline);
@@ -191,15 +187,18 @@ namespace Commander.Core.Models
                 return;
             }
 
-            var rulebreaker = commanders.FirstOrDefault(c => RelaxesColorIdentity.IsMatch(c.OracleText));
-            foreach (var card in violations)
+            var rulebreaker = commanders.FirstOrDefault(Cards.Rulebreakers.ChangesColors);
+            var forbidden = rulebreaker == null ? violations : Cards.Rulebreakers.FindForbidden(rulebreaker, violations, allowed);
+            foreach (var card in forbidden ?? violations)
             {
                 var message = $"{card.Name} has color identity {FormatColors(card.ColorIdentity)}, " +
                               $"outside the commander's {FormatColors(allowed)}.";
-                issues.Add(rulebreaker == null
-                    ? Error(ValidationRule.ColorIdentity, message, card.Name)
-                    : Warning(ValidationRule.ColorIdentity,
-                        $"{message} Check that {rulebreaker.Name}'s Rulebreaker ability allows it.", card.Name));
+                // A wording that nobody knows yet is left to the players.
+                issues.Add(forbidden == null
+                    ? Warning(ValidationRule.ColorIdentity,
+                        $"{message} Check that {rulebreaker.Name}'s Rulebreaker ability allows it.", card.Name)
+                    : Error(ValidationRule.ColorIdentity,
+                        rulebreaker == null ? message : $"{message} {rulebreaker.Name}'s Rulebreaker ability doesn't allow it either.", card.Name));
             }
         }
 

@@ -188,6 +188,7 @@ namespace Commander.Core.Cards
             {
                 IsOptional = m.Groups["may"].Success || match.Groups["upto"].Success || match.Groups["any"].Success,
                 TakesAll = takesAll,
+                IsRevealed = m.Value.StartsWith("Reveal", StringComparison.OrdinalIgnoreCase),
                 Destination = m.Groups["to"].Value.Contains("hand") ? ZoneType.Hand : ZoneType.Battlefield,
                 IsTapped = m.Groups["to"].Value.EndsWith("tapped", StringComparison.Ordinal),
                 Rest = m.Groups["rest1"].Value.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library,
@@ -243,7 +244,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(LastMiddlePassages).Concat(RareRulePassages).Concat(LastMiddleCastingPassages).Concat(LastMiddleStackPassages).Concat(LastMiddleSinglePassages).Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages) : Array.Empty<Rule>()))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(LastMiddlePassages).Concat(RareRulePassages).Concat(RareKeywordPassages).Concat(GivenKeywordPassages).Concat(LastMiddleCastingPassages).Concat(LastMiddleStackPassages).Concat(LastMiddleSinglePassages).Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages).Concat(ExtractionPassages).Concat(AbilityWordPassages).Concat(AssimilationPassages) : Array.Empty<Rule>()))
             {
                 if (passage.Apply(this, text) is Effect effect) return effect;
             }
@@ -252,6 +253,14 @@ namespace Commander.Core.Cards
 
         private static IEnumerable<string> SplitSentences(string text) =>
             Regex.Split(text, @"(?<=\.""?) (?=(?:[^""]*""[^""]*"")*[^""]*$)").Select(s => s.Trim()).Where(s => s.Length > 0);
+
+        /// <summary>Adds a sentence about "that turn" to the extra turn before it. It does nothing by itself. Null without an extra turn.</summary>
+        private Effect SayAboutTurn(string sentence, Action<EffectContext, PlayerState> asItBegins)
+        {
+            if (_scope.ExtraTurn == null) return null;
+            _scope.ExtraTurn.AsItBegins[sentence] = asItBegins;
+            return new Sequence();
+        }
 
         /// <summary>Undoes everything that a failed attempt has noted down.</summary>
         private Effect Try(Func<Effect> parse)
@@ -273,6 +282,8 @@ namespace Commander.Core.Cards
         private Effect ParseSentence(string sentence)
         {
             sentence = sentence.Trim().TrimEnd('.');
+            // "~ deals damage equal to the number of +1/+1 counters on it to any target": nothing else was mentioned yet.
+            if (_isSeldom && _scope.It == null && Regex.IsMatch(sentence, "^(?:you may have )?~ .*\\bcounters? on it\\b", Options)) _scope.It = _scope.This;
             if (Regex.IsMatch(sentence, "^(?:it|they|that creature|those creatures|an? [a-z]+ destroyed this way|[a-z]+ destroyed this way) can't be regenerated$", Options))
             {
                 if (_scope.Destroyed == null) return null;
@@ -442,9 +453,14 @@ namespace Commander.Core.Cards
             match = ForEach.Match(text);
             if (match.Success && _scope.Factor == null && Try(() =>
             {
+                // What is counted comes last in the sentence. "It" and "them" before that are something else, and only the next sentence can be about what was counted.
+                var before = (_scope.It, _scope.That, _scope.Those);
                 _scope.Factor = ParseCount(match.Groups["noun"].Value);
+                var counted = (_scope.It, _scope.That, _scope.Those);
+                (_scope.It, _scope.That, _scope.Those) = before;
                 if (match.Groups["noun"].Value.StartsWith("other ", StringComparison.OrdinalIgnoreCase)) _scope.Factor = _scope.Factor?.OtherThanReceiver();
                 var rest = _scope.Factor == null ? null : ParseSimple(match.Groups["rest"].Value + match.Groups["tail"].Value);
+                if ((_scope.It, _scope.That, _scope.Those) == before) (_scope.It, _scope.That, _scope.Those) = counted;
                 var isUsed = _scope.UsesFactor;
                 _scope.Factor = null;
                 _scope.UsesFactor = false;
@@ -479,6 +495,8 @@ namespace Commander.Core.Cards
             return steps.Length < parts.Length ? null : new Sequence(steps);
         }
 
+        private static readonly Regex OneFromAmong = new Regex(@"^put an? (?<what>(?:(?!\band\b)[^.])+? from among .+)$", Options);
+
         private Effect ParseMay(Match match)
         {
             var who = match.Groups["who"].Value.Equals("you", StringComparison.OrdinalIgnoreCase) ? PlayerSet.You : ParsePlayers(match.Groups["who"].Value);
@@ -498,6 +516,8 @@ namespace Commander.Core.Cards
                 var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
                 return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
             }
+            // Whether a card is taken, and which one, is a single question.
+            if (isYou && OneFromAmong.Match(rest) is var one && one.Success && ParseClause("put up to one " + one.Groups["what"].Value) is Effect take) return take;
             var effect = AfterChoices(ParsePredicate(actor, rest), rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
             return effect == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", effect) { Who = who };
         }
@@ -607,7 +627,15 @@ namespace Commander.Core.Cards
             new Rule("surveil (?<n>#)", (p, m) => p.With(m, n => new Scry(n, isSurveil: true) { Who = p._who })),
             new Rule("investigate", (p, m) => p.IsYou ? new Sequence(new CreateToken(Tokens.FindArtifact("Clue"), 1), new Act(c => c.Game.Report(new TriggerEvent(TriggerType.Investigates) { PlayerId = c.ControllerId }))) : null),
             new Rule("shuffle|shuffle (?:your|their) library", (p, m) => new ShuffleLibrary(p._who)),
-            new Rule("take an extra turn after this one", (p, m) => new AddExtraTurn(p._who)),
+            new Rule("take an extra turn after this one", (p, m) => p._scope.ExtraTurn = new AddExtraTurn(p._who)),
+            new Rule("at the beginning of that turn's end step, you lose the game", (p, m) => p.SayAboutTurn(m.Value, (c, _) =>
+                new SetUpTrigger("You lose the game.", new TriggerCondition(TriggerType.EndStep), new EndGame(PlayerSet.You, wins: false)).Run(c).ToList())),
+            new Rule("skip the untap step of that turn", (p, m) => p.SayAboutTurn(m.Value, (c, player) => c.Game.SkipNext(player.PlayerId, TurnStep.Untap, 1))),
+            new Rule(@"during that turn, (?<rule>[^.""]+)", (p, m) =>
+            {
+                var rules = p._scope.ExtraTurn == null ? null : p.ParseStaticRules(m.Groups["rule"].Value);
+                return rules == null || rules.Any(r => r.Rule == null) ? null : p.SayAboutTurn(m.Value, (c, _) => rules.ForEach(r => c.Game.AddRule(c.Source, c.ControllerId, r, Duration.EndOfTurn)));
+            }),
             new Rule("sacrifice (?<n>#|another) (?<what>.+?)(?: of (?:their|your) choice)?", (p, m) =>
             {
                 var isOther = m.Groups["n"].Value == "another";

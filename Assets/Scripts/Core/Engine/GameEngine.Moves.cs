@@ -348,7 +348,7 @@ namespace Commander.Core.Engine
         /// <summary>For a spell that has resolved: what itself or something else says about the way it ends.</summary>
         private IEnumerable<Detour> FindOwnDetours(CardInstance card, StackItem spell, string whose)
         {
-            if (spell.CastingOption == Keyword.Buyback) yield return new Detour(ZoneType.Hand, $"Return it to {whose} hand (buyback)") { Kind = Keyword.Buyback, Worth = 1, Log = $"{card.Name} returns to its owner's hand." };
+            if (CastingOption.Includes(spell.CastingOption, Keyword.Buyback)) yield return new Detour(ZoneType.Hand, $"Return it to {whose} hand (buyback)") { Kind = Keyword.Buyback, Worth = 1, Log = $"{card.Name} returns to its owner's hand." };
             // "Your graveyard" and "from your hand": not for a card of somebody else.
             if (spell.IsFromHandOf(spell.ControllerId) && (card.HasKeyword(Keyword.Rebound) || IsGivenRebound(spell, card)))
             {
@@ -361,9 +361,10 @@ namespace Commander.Core.Engine
             if (card.Face.HasType("Omen")) yield return new Detour(ZoneType.Library, $"Shuffle it into {whose} library (Omen)") { Kind = "Omen", Worth = 1, IsShuffled = true };
             foreach (var end in card.Ends.Where(e => e.OnlyAsItResolves && !(e.OnlyOwn && card.OwnerId != spell.ControllerId)))
             {
-                yield return new Detour(end.Zone, $"{end.Cause}: exile it{(end.CounterType == null ? "" : $" with {Wording.AddArticle(end.CounterType)} counter")}")
+                var isToHand = end.Zone == ZoneType.Hand;
+                yield return new Detour(end.Zone, isToHand ? $"{end.Cause}: put it into {whose} hand" : $"{end.Cause}: exile it{(end.CounterType == null ? "" : $" with {Wording.AddArticle(end.CounterType)} counter")}")
                 {
-                    Kind = end, Worth = end.ControllerId == spell.ControllerId ? 1 : -1, Log = $"{card.Name} is exiled.", Then = c =>
+                    Kind = end, Worth = end.ControllerId == spell.ControllerId ? 1 : -1, Log = isToHand ? $"{card.Name} returns to its owner's hand." : $"{card.Name} is exiled.", Then = c =>
                     {
                         if (end.CounterType != null) ((IGameEffects)this).AddCounters(c.InstanceId, end.CounterType, 1);
                         if (end.With != null) State.LinkedExiles.Add(new LinkedExile(end.With, c, false));

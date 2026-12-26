@@ -78,12 +78,7 @@ namespace Commander.Core.Engine
 
         private IEnumerable<ChoiceRequest> EnterWithExiledParts(CardInstance card, int controllerId, bool isTapped)
         {
-            var entered = new List<CardInstance>();
-            foreach (var one in WithExiledParts(card).ToList())
-            {
-                foreach (var request in EnterBattlefield(one, controllerId, isTapped, 0, entered: entered)) yield return request;
-            }
-            foreach (var one in entered) AnnounceEntering(one, entered);
+            foreach (var request in EnterTogether(WithExiledParts(card).ToList(), (one, entered) => EnterBattlefield(one, controllerId, isTapped, 0, entered: entered))) yield return request;
         }
     }
 }

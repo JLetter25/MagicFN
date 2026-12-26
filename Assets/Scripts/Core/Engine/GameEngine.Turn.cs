@@ -112,7 +112,7 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Turn structure
 
-        private void BeginTurn(PlayerState player, bool isExtraTurn = false)
+        private void BeginTurn(PlayerState player, bool isExtraTurn = false, Action asItBegins = null)
         {
             _guard.Reset(nameof(GameLimits.TriggersPerTurn));
             var before = State.ActivePlayerId;
@@ -134,6 +134,7 @@ namespace Commander.Core.Engine
             (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(d => d.Lasts == Duration.UntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
+            asItBegins?.Invoke();
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
         }
 
@@ -143,7 +144,7 @@ namespace Commander.Core.Engine
             foreach (var control in player.TurnControls.Where(c => !c.IsRunning && c.IsOnlyForCombat == isCombat))
             {
                 control.IsRunning = true;
-                if (control.GivesExtraTurn) State.MutableExtraTurns.Add(player.PlayerId);
+                if (control.GivesExtraTurn) State.MutableExtraTurns.Add((player.PlayerId, null));
             }
             if (player.ControlledById is int other) WriteLog($"{State.GetPlayer(other).Name} controls {player.Name} during this {(isCombat ? "combat" : "turn")}.");
         }
@@ -156,10 +157,11 @@ namespace Commander.Core.Engine
         {
             while (State.MutableExtraTurns.Count > 0)
             {
-                var player = State.GetPlayer(State.MutableExtraTurns[State.MutableExtraTurns.Count - 1]);
+                var (playerId, asItBegins) = State.MutableExtraTurns[State.MutableExtraTurns.Count - 1];
+                var player = State.GetPlayer(playerId);
                 State.MutableExtraTurns.RemoveAt(State.MutableExtraTurns.Count - 1);
                 if (IsTurnSkipped(player, isExtraTurn: true)) continue;
-                BeginTurn(player, isExtraTurn: true);
+                BeginTurn(player, isExtraTurn: true, asItBegins);
                 return;
             }
             var next = State.GetPlayer((State.LastNormalTurnPlayerId + 1) % State.Players.Count);
@@ -489,6 +491,7 @@ namespace Commander.Core.Engine
         private void Ask(ChoiceType type, PlayerState player, string prompt, IEnumerable<ChoiceOption> options, int? cardId = null, ChoiceRequest request = null)
         {
             State.PendingChoice = new PendingChoice(State.NextId++, type, player.PlayerId, prompt, options.ToList(), cardId) { Request = request };
+            _unseen.RemoveAll(u => u.PlayerId == player.PlayerId && (State.PendingChoice.Options.Any(o => o.CardId == u.CardId) || State.PendingChoice.Shown.Any(s => s.CardId == u.CardId)));
             WaitFor(DecisionType.Choice, player);
             Raise(new ChoiceRequested(State.PendingChoice));
         }

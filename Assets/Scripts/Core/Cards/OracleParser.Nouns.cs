@@ -342,6 +342,7 @@ namespace Commander.Core.Cards
             var colors = new List<ManaType>();
             var notColors = new List<ManaType>();
             var hasNoun = false;
+            var isOnlyForSpells = false;
 
             // Here "legendary" is one of two kinds, and in "legendary creature" something that has to be true as well.
             text = Regex.Replace(text, "\\blegendary (?=and/or |or )", "either-legendary ", Options);
@@ -391,6 +392,10 @@ namespace Commander.Core.Cards
                         continue;
                     case "spell":
                     case "spells": noun.IsSpell = true; hasNoun = true; continue;
+                    case "kicked":
+                        isOnlyForSpells = true;
+                        conditions.Add((card, _) => Condition.IsKicked(card.OptionAsSpell));
+                        continue;
                     case "colorless": conditions.Add((card, _) => card.Effective.Colors.Count == 0); continue;
                     case "multicolored": conditions.Add((card, _) => card.Effective.Colors.Count > 1); continue;
                     case "monocolored": conditions.Add((card, _) => card.Effective.Colors.Count == 1); continue;
@@ -442,7 +447,7 @@ namespace Commander.Core.Cards
             }
 
             alternatives.RemoveAll(a => a.Types.Count == 0 && a.NoneOf.Count == 0);
-            if (!hasNoun) return false;
+            if (!hasNoun || (isOnlyForSpells && !noun.IsSpell)) return false;
             // "Target spell or nonland permanent" is in two zones at once.
             if (noun.IsSpell && !lastWord.StartsWith("spell", StringComparison.Ordinal)) return false;
             if (noun.IsCard && !lastWord.StartsWith("card", StringComparison.Ordinal)) return false;
@@ -503,7 +508,7 @@ namespace Commander.Core.Cards
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
         /// before the effect.
         /// </summary>
-        private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim()) ?? ReadFrom(UnusualCards, text.Trim());
+        private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim()) ?? ReadFrom(UnusualCards, text.Trim()) ?? ReadFrom(AbilityWordCards, text.Trim()) ?? ReadFrom(AssimilationCards, text.Trim());
 
         private static readonly Regex BuriedCard = new Regex("^(?:it|that card) from (?:your|their|that player's|its owner's|a) graveyard$", Options);
 
@@ -640,6 +645,8 @@ namespace Commander.Core.Cards
             }
             // In "destroy target land an opponent controls. That player ...", that is its controller.
             _scope.ControlledTarget = count == 1 && noun.Filter.Side == Side.Opponent && noun.Zone == ZoneType.Battlefield ? CardSet.Target(first) : null;
+            // "Exile target card from an opponent's graveyard. That player ..." is about the owner of the card.
+            if (_isSeldom && _scope.ThatPlayer == null && count == 1 && noun.IsCard && noun.Zone == ZoneType.Graveyard && noun.Filter.Side == Side.Opponent) _scope.ThatPlayer = PlayerSet.OwnerOf(CardSet.Target(first));
             return _scope.Mention(count == 1 ? CardSet.Target(first) : TargetRange(first, count));
         }
 
@@ -797,7 +804,7 @@ namespace Commander.Core.Cards
         /// <summary>What follows "for each" and "the number of".</summary>
         private Amount ParseCount(string text)
         {
-            if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid;
+            if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid(Keyword.Kicker);
             if (ParseVoteCount(text) is Amount votes) return votes;
             text = text.Trim();
             switch (text.ToLowerInvariant())
@@ -1059,7 +1066,7 @@ namespace Commander.Core.Cards
         private static IReadOnlyList<string> ParseKeyword(string text)
         {
             text = text.Trim();
-            var simple = Keyword.Simple.FirstOrDefault(k => Keyword.Is(k, text));
+            var simple = (Keyword.IsLandwalk(text) ? Keyword.Landwalks : Keyword.Simple).FirstOrDefault(k => Keyword.Is(k, text));
             if (simple != null) return new[] { simple };
 
             if (text.Equals("protection from each color", StringComparison.OrdinalIgnoreCase)) return new[] { "white", "blue", "black", "red", "green" }.Select(c => Keyword.ProtectionFrom + c).ToArray();

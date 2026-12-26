@@ -151,10 +151,11 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> RevealFor(EffectContext c, CardFilter filter, Effect then)
         {
             if (!(c.Controller.Library.FirstOrDefault() is CardInstance top)) yield break;
-            var fits = filter.Matches(top, c);
-            var ask = Ask(c, fits ? "do you reveal the top card of your library?" : "the top card of your library.", new[] { top }, fits ? "Reveal {0}" : "{0}", fits ? "Don't reveal it" : null);
+            c.Game.LookAt(c.ControllerId, new[] { top });
+            if (!filter.Matches(top, c)) yield break;
+            var ask = Ask(c, "do you reveal the top card of your library?", new[] { top }, "Reveal {0}", "Don't reveal it");
             yield return ask;
-            if (!fits || ask.CardId == null) yield break;
+            if (ask.CardId == null) yield break;
             c.Game.Write($"{c.Controller.Name} reveals {top.Name}.");
             foreach (var request in then.Run(c)) yield return request;
         }

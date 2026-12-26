@@ -39,7 +39,7 @@ namespace Commander.Core.Cards
             match = MayPayAnyNumber.Match(line);
             if (match.Success)
             {
-                if (_behavior.CastingOptions.Count > 0 || _behavior.AdditionalCost != null) return false;
+                if (_behavior.AdditionalCost != null) return false;
                 var (verb, what, each) = (match.Groups["verb"].Value.ToLowerInvariant(), match.Groups["what"].Value, int.Parse(match.Groups["n"].Value));
                 var two = ParseCost($"{verb} two {what}");
                 if (two == null || two.HasX || two.Mana != null || (two.SacrificeCount == 2 ? 1 : 0) + (two.ExileCount == 2 ? 1 : 0) + (two.TapCount == 2 ? 1 : 0) != 1) return false;

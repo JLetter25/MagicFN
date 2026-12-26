@@ -138,6 +138,41 @@ namespace Commander.Tests
             Assert.That(Tell(game), Has.Member("Rosa, the Baker triggers: you gain 3 life").And.Member("You take control of Bear").And.Member("Bear gets 2 +1/+1 counters"));
         }
 
+        [Test]
+        public void EverybodyIsToldWhichModesWereChosen()
+        {
+            // 601.2b: "If the spell is modal, the player announces the mode choice."
+            const string damage = "Boros Charm deals 4 damage to target player or planeswalker";
+            var game = new TestGame(2).Main();
+            var charm = game.Put(0, RealCards.Real("Boros Charm"), ZoneType.Hand);
+            game.GiveMana(0, "RW");
+            game.Submit(new CastSpell(0, charm.InstanceId, targets: new[] { GameTarget.Player(1) }, modes: new[] { 0 }));
+            Assert.That(game.Engine.Log.Last(), Is.EqualTo($"P0 casts Boros Charm targeting P1: {damage}."));
+            var tables = Share(game);
+            Assert.That(tables[1].GetView().StackItems.Single().Text, Is.EqualTo($"Boros Charm on you: {damage}."));
+            Assert.That(Tell(game), Has.Member($"You cast Boros Charm on P1: {damage}"));
+        }
+
+        [Test]
+        public void TheSameModeIsNamedOnce()
+        {
+            var game = new TestGame(2).Main();
+            var bear = game.Put(1, Bear);
+            var confluence = game.Put(0, RealCards.Real("Mystic Confluence"), ZoneType.Hand);
+            game.GiveMana(0, "UUCCC");
+            game.Submit(new CastSpell(0, confluence.InstanceId, targets: new[] { On(bear) }, modes: new[] { 1, 2, 2 }));
+            Assert.That(game.State.Stack.Single().DescribeModes(), Is.EqualTo("Return target creature to its owner's hand. Draw a card. (2 times)"));
+        }
+
+        [Test]
+        public void WhatAnOpponentHasChosenIsTold()
+        {
+            var game = new TestGame(2).Main();
+            game.Cast(0, RealCards.Real("Library of Lat-Nam"), "UCCCC");
+            game.Choose(1);
+            Assert.That(game.Engine.Log.Last(), Is.EqualTo("P0 casts Library of Lat-Nam. P1 has chosen: You search your library for a card, put that card into your hand, then shuffle."));
+        }
+
         // ---------------------------------------------------------------- Whole games
 
         /// <summary>Two people and a bot, with cards that do all kinds of things.</summary>
@@ -232,7 +267,7 @@ namespace Commander.Tests
                 if (!isCounted && card.Face.Behavior.Toughness == null) Assert.That(told.Count, Is.GreaterThan(1), text);
             }
             foreach (var type in card.Effective.Types.Except(card.Face.Types)) Assert.That(text, Does.Contain(type));
-            foreach (var keyword in card.Effective.Keywords.Where(k => Keyword.Simple.Contains(k)).Except(card.Face.Behavior.Keywords, StringComparer.OrdinalIgnoreCase))
+            foreach (var keyword in card.Effective.Keywords.Where(k => Keyword.Simple.Contains(k) || Keyword.IsLandwalk(k)).Except(card.Face.Behavior.Keywords, StringComparer.OrdinalIgnoreCase))
             {
                 Assert.That(text.ToLowerInvariant(), Does.Contain(keyword.ToLowerInvariant()));
             }

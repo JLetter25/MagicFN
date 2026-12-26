@@ -43,6 +43,12 @@ namespace Commander.Core.State
         /// <summary>Paid instead of the mana cost, or null. As for warp and plot.</summary>
         public ManaCost InsteadOfMana { get; set; }
 
+        /// <summary>For flashback and escape whose cost is like the mana cost.</summary>
+        internal bool IsInsteadOfMana { get; set; }
+
+        /// <summary>Whether it takes the place of the mana cost. A spell can have only one cost that does. (118.9a)</summary>
+        internal bool IsInstead => IsFree || InsteadOfMana != null || PaysLifeInstead || IsInsteadOfMana;
+
         /// <summary>"Spells you cast this way cost {2} less to cast."</summary>
         internal Effects.Amount CostsLess { get; set; }
 
@@ -89,8 +95,11 @@ namespace Commander.Core.State
         /// <summary>For "a permanent spell with mana value 2 or less": whether a side of the card may be cast with the mana value that a chosen X gives it. Null when that does not matter.</summary>
         internal Func<int, int, bool> AllowsManaValue { get; set; }
 
-        /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token". Null for always.</summary>
+        /// <summary>For "during any turn you attacked with a token". Null for always.</summary>
         internal Func<bool> IsUsable { get; set; }
+
+        /// <summary>For "for as long as you control this creature". Once this is true the permission ends, and it never comes back.</summary>
+        internal Func<bool> IsOver { get; set; }
 
         public bool IsFor(CardInstance card) => card.InstanceId == CardId && card.ZoneChangeCount == ZoneChanges && IsUsable?.Invoke() != false;
     }

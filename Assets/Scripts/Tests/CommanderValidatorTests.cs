@@ -195,11 +195,123 @@ namespace Commander.Tests
             Assert.That(Validate().IsValid, Is.False);
         }
 
-        [Test]
-        public void RulebreakerTurnsColorIdentityErrorsIntoWarnings()
+        // ---------------------------------------------------------------- Rulebreaker
+
+        /// <summary>Makes this card of the official texts the commander of the deck, with its own colors.</summary>
+        private void LeadWith(string name, string identity)
         {
-            _cards.Values.First().OracleText =
-                "Rulebreaker — A deck with this commander can have Angel cards of any color identity and any basic land cards.";
+            var commander = _cards.Values.First();
+            // The rest of her text is not understood yet, so she is not among the finished cards.
+            var text = name == "The Unluckiest Planeswalker" ? "Rulebreaker — A deck with this commander can have Aura cards of any color identity and any basic land cards." : RealCards.Real(name).OracleText;
+            (commander.OracleText, commander.ColorIdentity) = (text, identity.Select(c => c.ToString()).ToArray());
+            _deck.Mainboard[0].Quantity = 99;
+        }
+
+        /// <summary>The cards of the deck that are not allowed.</summary>
+        private string FindErrors()
+        {
+            var report = Validate();
+            Assert.That(report.Warnings, Is.Empty);
+            Assert.That(report.Errors.All(e => e.Rule == ValidationRule.ColorIdentity), Is.True);
+            return string.Join(", ", report.Errors.Select(e => e.CardName).OrderBy(n => n));
+        }
+
+        [Test]
+        public void SelumaAllowsAngelsAndBasicLandsOfAllColors()
+        {
+            // The example of 903.5e. "It can't include any nonbasic land cards with blue, black, red, and/or green in their color identity or with the Island, Swamp, Mountain, and/or Forest types."
+            LeadWith("Seluma, Light of Aysen", "W");
+            Swap("Akroma, Angel of Fury", 1, "Legendary Creature — Angel", "R");
+            Swap("Island", 3, "Basic Land — Island", "U");
+            Swap("Swords to Plowshares", 1, "Instant", "W");
+            Swap("Sol Ring", 1, "Artifact", "");
+            Assert.That(FindErrors(), Is.EqualTo(""));
+
+            Swap("Steam Vents", 1, "Land — Island Mountain", "UR");
+            Swap("Shock", 1, "Instant", "R");
+            Swap("Angelic Purge", 1, "Sorcery", "B");
+            Assert.That(FindErrors(), Is.EqualTo("Angelic Purge, Shock, Steam Vents"));
+            Assert.That(Validate().Errors.First().Message, Does.Contain("Rulebreaker ability doesn't allow it either"));
+        }
+
+        [Test]
+        public void AChangelingIsAnAngelToo()
+        {
+            // 702.73a: "This ability works everywhere, even outside the game."
+            LeadWith("Seluma, Light of Aysen", "W");
+            Swap("Woodland Changeling", 1, "Creature — Shapeshifter", "G", "Changeling (This card is every creature type.)");
+            Assert.That(FindErrors(), Is.EqualTo(""));
+        }
+
+        [Test]
+        public void OnlyTheFrontOfACardCountsForItsType()
+        {
+            // 712.8a: outside the game a double-faced card has only the characteristics of its front face, except for its color identity.
+            LeadWith("Seluma, Light of Aysen", "W");
+            Swap("Late Angel", 1, "Creature — Human // Creature — Angel", "B");
+            Assert.That(FindErrors(), Is.EqualTo("Late Angel"));
+        }
+
+        [Test]
+        public void MaularAllowsOnlyLargeCreatures()
+        {
+            LeadWith("Maular, the Next Evolution", "G");
+            Swap("Kraken", 1, "Creature — Kraken", "U").Cmc = 7;
+            Swap("Lesser Kraken", 1, "Creature — Kraken", "U").Cmc = 6;
+            Swap("Large Spell", 1, "Sorcery", "U").Cmc = 9;
+            Assert.That(FindErrors(), Is.EqualTo("Large Spell, Lesser Kraken"));
+        }
+
+        [Test]
+        public void TheEverforgerAllowsTwoKindsOfCards()
+        {
+            LeadWith("The Everforger", "");
+            Swap("Golem", 1, "Artifact Creature — Golem", "R");
+            Swap("Sword", 1, "Artifact — Equipment", "W");
+            Swap("Bear", 1, "Creature — Bear", "G");
+            Swap("Vehicle", 1, "Artifact — Vehicle", "B");
+            Assert.That(FindErrors(), Is.EqualTo("Bear, Vehicle"));
+        }
+
+        [Test]
+        public void GrizzlegomAllowsEveryLand()
+        {
+            LeadWith("Grizzlegom, Hurloon Hero", "RW");
+            Swap("Steam Vents", 1, "Land — Island Mountain", "UR");
+            Swap("Dryad Arbor", 1, "Land Creature — Forest Dryad", "G");
+            Swap("Growth Spiral", 1, "Instant", "GU");
+            Swap("Half a Land", 1, "Instant // Land", "U");
+            Assert.That(FindErrors(), Is.EqualTo("Growth Spiral, Half a Land"));
+        }
+
+        [TestCase("The Unluckiest Planeswalker", "Enchantment — Aura", "Enchantment")]
+        [TestCase("Valko Indorian", "Creature — Phyrexian Human", "Creature — Human")]
+        public void OtherRulebreakersAllowOneKindOfCard(string name, string allowed, string forbidden)
+        {
+            LeadWith(name, "");
+            Swap("Allowed", 1, allowed, "GU");
+            Swap("Forbidden", 1, forbidden, "GU");
+            Assert.That(FindErrors(), Is.EqualTo("Forbidden"));
+        }
+
+        [Test]
+        public void TolabowAllowsOneMoreColorForInstantsAndSorceries()
+        {
+            LeadWith("Tolabow, Loch Rascal", "UR");
+            Swap("Growth Spiral", 1, "Instant", "GU");
+            Swap("Regrowth", 1, "Sorcery", "G");
+            Swap("Llanowar Elves", 1, "Creature — Elf Druid", "G");
+            Assert.That(FindErrors(), Is.EqualTo("Llanowar Elves"));
+            // The color is the same for all of them, and a card can't have two such colors.
+            Swap("Duress", 1, "Sorcery", "B");
+            Swap("Assassin's Trophy", 1, "Instant", "BG");
+            Assert.That(FindErrors(), Is.EqualTo("Assassin's Trophy, Duress, Llanowar Elves"));
+        }
+
+        [Test]
+        public void AnUnknownRulebreakerIsLeftToThePlayers()
+        {
+            _cards.Values.First().OracleText = "Rulebreaker — A deck with this commander can have some cards of any color identity.";
             Swap("Serra Angel", 1, "Creature — Angel", "W");
 
             var report = Validate();

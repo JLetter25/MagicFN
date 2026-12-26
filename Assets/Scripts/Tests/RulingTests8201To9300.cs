@@ -9329,7 +9329,8 @@ namespace Commander.Tests
             Effects(game).Destroy(new[] { explorer.InstanceId });
             game.Notice();
             game.PassAround();
-            Assert.That(AnswerFirst(game, () => !game.State.Battlefield.Any(), "Yes", "Plains", "Forest"), Is.EqualTo("1,2,3,0,1,2,3,0"), "They decide whether to search, and then what to find.");
+            Assert.That(AnswerFirst(game, () => !game.State.Battlefield.Any(), "Yes", "Plains", "Forest"), Is.EqualTo("1,2,3,0"),
+                "The player whose turn it is searches their library (or chooses not to), then each other player in turn order does the same.");
             Assert.That(game.State.Players.All(p => string.Join(",", p.Battlefield.Select(c => c.Name).OrderBy(n => n)) == "Forest,Plains"), Is.True);
         }
 

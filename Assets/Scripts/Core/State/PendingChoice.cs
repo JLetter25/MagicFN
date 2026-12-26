@@ -128,6 +128,9 @@ namespace Commander.Core.State
             return this;
         }
 
+        /// <summary>The same with more cards, behind those that are shown already.</summary>
+        internal void ShowingMore(IEnumerable<CardInstance> cards) => Shown = Shown.Concat(cards.Select(c => (c.InstanceId, ""))).ToList();
+
         /// <summary>
         /// True when the question tells the player something. It is then asked even if there is only one answer.
         /// </summary>

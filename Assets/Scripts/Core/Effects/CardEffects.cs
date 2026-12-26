@@ -65,7 +65,7 @@ namespace Commander.Core.Effects
                     var what = Sentence == null ? "choose" : Wording.Capitalize(Sentence.Replace("~", context.Source.Name).TrimEnd('.')) + ". Choose";
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: {what} {Wording.One(_filter.Text)}{number}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
-                    if (ask.CardId == null) break;
+                    if (ask.CardId == null || ask.WasLeftOpen) break;
                     context.Selected.Add(ask.CardId.Value);
                 }
             }

@@ -55,6 +55,7 @@ namespace Commander.Core.State
     public sealed class CardInstance
     {
         private readonly GameState _state;
+        private int? _protectorId;
         private readonly Dictionary<string, int> _counters = new Dictionary<string, int>();
         private readonly Dictionary<string, int> _keywordCounterTimestamps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -258,8 +259,12 @@ namespace Commander.Core.State
         /// <summary>What it is attacking, or None.</summary>
         internal GameTarget AttackTarget => _state.Combat?.Attackers.FirstOrDefault(a => a.CardId == InstanceId)?.Target ?? GameTarget.None;
 
-        /// <summary>For battles: the player who defends it.</summary>
-        public int? ProtectorId { get; internal set; }
+        /// <summary>For battles: the player who defends it. Null when that player has left the game, until there is another one.</summary>
+        public int? ProtectorId
+        {
+            get => _protectorId is int id && !_state.GetPlayer(id).HasLost ? id : (int?)null;
+            internal set => _protectorId = value;
+        }
 
         /// <summary>The creature half of an adventurer card may be cast from exile after the adventure.</summary>
         public bool IsOnAdventure { get; internal set; }

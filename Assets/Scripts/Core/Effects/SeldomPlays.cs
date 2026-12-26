@@ -198,7 +198,7 @@ namespace Commander.Core.Effects
                 }
                 for (var i = then == FoundCards.LoseTwo ? 2 : 1; i > 0 && back.Count < found.Count; i--)
                 {
-                    var ask = ChoiceRequest.ForCards(chooser, $"{c.Source.Name}: which card goes back into the library of {you.Name}?", found.Except(back), "Shuffle {0} into the library");
+                    var ask = ChoiceRequest.ForCards(chooser, $"{c.Source.Name}: which card goes back into the library of {you.Name}?", found.Except(back), "Shuffle {0} into the library").OrSomebodyElse();
                     yield return ask;
                     back.Add(c.State.GetCard(ask.CardId.Value));
                 }

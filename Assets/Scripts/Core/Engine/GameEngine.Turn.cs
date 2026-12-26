@@ -531,6 +531,10 @@ namespace Commander.Core.Engine
                     State.KeptLegends.Add(State.GetCard(option.CardId.Value));
                     break;
 
+                case ChoiceType.Player:
+                    LetProtect(State.GetPlayer(option.Value), State.GetCard(choice.CardId.Value));
+                    break;
+
                 case ChoiceType.CommanderReturn:
                     var commander = State.GetCard(choice.CardId.Value);
                     commander.AwaitsCommandZoneChoice = false;

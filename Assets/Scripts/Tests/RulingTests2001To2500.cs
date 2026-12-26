@@ -465,8 +465,8 @@ namespace Commander.Tests
             game.PutOnTop(2, Named("Second", 3, 3));
             game.AdvanceTo(TurnStep.Upkeep, 0);
             game.ResolveStack();
-            Assert.That(game.State.DecisionPlayerId, Is.Not.EqualTo(0), "An opponent chooses.");
-            if (game.Options.All(o => o.StartsWith("P"))) game.Choose(0);
+            game.Choose(ChoiceType.Player, "P1", 0);
+            Assert.That(game.State.DecisionPlayerId, Is.EqualTo(1), "An opponent chooses.");
             Assert.That(game.Options.Count(o => o.Contains("Mine") || o.Contains("First") || o.Contains("Second")), Is.EqualTo(3));
             game.Choose(game.Options.FindIndex(o => o.Contains("First")));
             for (var i = 0; i < 8 && game.State.PendingChoice != null; i++) game.Choose(0);

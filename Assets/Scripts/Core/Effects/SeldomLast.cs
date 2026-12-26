@@ -79,7 +79,7 @@ namespace Commander.Core.Effects
             var options = new List<ChoiceOption> { new ChoiceOption("Face up: " + names, value: 0), new ChoiceOption($"Face down: {Wording.Count(hidden.Count, "card")}", value: 1) };
             // A small library leaves fewer cards for the second pile, or none. A bot takes the first option.
             if (open.Count < hidden.Count) options.Reverse();
-            var ask = new ChoiceRequest(ChoiceType.Mode, chooser, $"{c.Source.Name}: which pile goes into the graveyard of {c.Controller.Name}, who may cast a spell from the other one for free and keeps the rest?", options, c.Source.InstanceId);
+            var ask = new ChoiceRequest(ChoiceType.Mode, chooser, $"{c.Source.Name}: which pile goes into the graveyard of {c.Controller.Name}, who may cast a spell from the other one for free and keeps the rest?", options, c.Source.InstanceId).OrSomebodyElse();
             yield return ask;
             var (lost, kept) = ask.Value == 0 ? (open, hidden) : (hidden, open);
             c.Game.MoveCards(lost.Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);

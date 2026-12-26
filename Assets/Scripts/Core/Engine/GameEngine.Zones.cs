@@ -466,7 +466,7 @@ namespace Commander.Core.Engine
             if (face.HasType("Battle"))
             {
                 var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose an opponent to protect it.",
-                    State.TurnOrderFrom(controllerId).Where(p => p != player).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+                    FindProtectors(face.HasType("Siege"), controllerId).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
                 yield return ask;
                 protectorId = ask.Value;
             }

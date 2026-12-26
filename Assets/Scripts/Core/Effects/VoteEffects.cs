@@ -34,8 +34,9 @@ namespace Commander.Core.Effects
             context.Votes.Clear();
             var all = _findChoices(context);
             if (all.Count == 0) yield break;
-            foreach (var voter in context.State.TurnOrderFrom(context.ControllerId).Where(p => !p.HasLost).ToList())
+            foreach (var voter in context.State.TurnOrderFrom(context.ControllerId).ToList())
             {
+                if (voter.HasLost) continue; // They left while others voted.
                 // Somebody else may choose for everybody, and some have more votes than one.
                 var decides = context.State.FindRules(RuleType.ChoosesVotes).Select(r => (int?)r.ControllerId).LastOrDefault() ?? voter.PlayerId;
                 var isMine = decides == voter.PlayerId;
@@ -47,8 +48,9 @@ namespace Commander.Core.Effects
                     // More votes than the first are optional, because "you may vote an additional time".
                     var options = i == 0 ? choices : choices.Concat(new[] { new ChoiceOption("Don't vote again", value: -1) }).ToList();
                     var ask = new ChoiceRequest(choices[0].CardId == null ? ChoiceType.Mode : ChoiceType.Card, decides, $"{context.Source.Name}: {(isMine ? "what do you vote for?" : $"what does {voter.Name} vote for?")}", options, context.Source.InstanceId);
+                    if (!isMine) ask.OrSomebodyElse();
                     yield return ask;
-                    if (ask.Value == -1) break;
+                    if (ask.Value == -1 || voter.HasLost) break;
                     context.Votes.Add((voter.PlayerId, ask.CardId ?? ask.Value));
                     if (!IsSecret) context.Game.Write($"{voter.Name} votes for {choices.First(o => (o.CardId ?? o.Value) == (ask.CardId ?? ask.Value)).Label}.");
                 }

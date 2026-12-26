@@ -116,6 +116,25 @@ namespace Commander.Core.State
         /// </summary>
         public bool IsAlwaysAsked { get; internal set; }
 
+        /// <summary>Whether somebody else makes this choice when the player has left the game. See <see cref="OrSomebodyElse"/>.</summary>
+        internal bool CanBePassedOn { get; private set; }
+
+        /// <summary>
+        /// For what a player chooses about the cards of others, such as "an opponent separates those cards into two piles". If that player has
+        /// left the game, another one does it (800.4g). Payments, and what players choose for themselves, end with them.
+        /// </summary>
+        internal ChoiceRequest OrSomebodyElse()
+        {
+            CanBePassedOn = true;
+            return this;
+        }
+
+        /// <summary>
+        /// True when the player has left the game without answering. The answer is then the last option, which mostly means doing nothing. Where
+        /// every option matters to others, such as "each player chooses a creature type", it must not count.
+        /// </summary>
+        internal bool WasLeftOpen { get; set; }
+
         /// <summary>Null until the player has answered.</summary>
         public ChoiceOption Answer { get; internal set; }
 

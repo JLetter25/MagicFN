@@ -370,6 +370,7 @@ namespace Commander.Core.Effects
                 if (options.Count == 0) continue;
                 var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: choose one.", options, context.Source.InstanceId);
                 yield return ask;
+                if (ask.WasLeftOpen) continue;
                 foreach (var request in _modes[ask.Value].Effect.Run(context)) yield return request;
             }
         }

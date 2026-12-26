@@ -516,7 +516,7 @@ namespace Commander.Core.Effects
             var toHand = cards[0];
             if (who != null && cards.Count > 1)
             {
-                var ask = ChoiceRequest.ForCards(who.PlayerId, $"{c.Source.Name}: which card goes into {c.Controller.Name}'s hand?", cards, "{0}");
+                var ask = ChoiceRequest.ForCards(who.PlayerId, $"{c.Source.Name}: which card goes into {c.Controller.Name}'s hand?", cards, "{0}").OrSomebodyElse();
                 yield return ask;
                 toHand = c.State.GetCard(ask.CardId.Value);
             }
@@ -590,7 +590,7 @@ namespace Commander.Core.Effects
                 if (options.Count == 0) yield break;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which creature is destroyed?", options, "{0}");
                 yield return ask;
-                chosen.Add(ask.CardId.Value);
+                if (!ask.WasLeftOpen) chosen.Add(ask.CardId.Value);
             }
             c.Game.Destroy(chosen.Distinct().ToList());
         }

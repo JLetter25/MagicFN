@@ -508,7 +508,7 @@ namespace Commander.Core.Effects
             var first = new List<CardInstance>();
             foreach (var card in cards)
             {
-                var ask = ChoiceRequest.YesOrNo(who.Value, $"{context.Source.Name}: where does {card.Name} go?", card.InstanceId, "Into the first pile", "Into the second pile");
+                var ask = ChoiceRequest.YesOrNo(who.Value, $"{context.Source.Name}: where does {card.Name} go?", card.InstanceId, "Into the first pile", "Into the second pile").OrSomebodyElse();
                 yield return ask;
                 if (ask.IsYes) first.Add(card);
             }

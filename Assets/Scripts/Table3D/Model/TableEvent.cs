@@ -228,6 +228,7 @@ namespace Commander.Table3D
                 case StateBasedAction.LegendRule: return "by the legend rule";
                 case StateBasedAction.WorldRule: return "for a newer world";
                 case StateBasedAction.IllegalAura: return "with nothing to enchant";
+                case StateBasedAction.BattleProtector: return "with nobody to protect it";
                 case StateBasedAction.SagaFinished: return "after its last chapter";
                 default: return null;
             }

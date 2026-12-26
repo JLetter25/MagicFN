@@ -228,9 +228,10 @@ namespace Commander.Core.Effects
         {
             var spells = new List<CardInstance>();
             foreach (var player in PlayerSet.Everyone.Find(c)) spells.AddRange(ExileUntil(c, player, o => !o.Face.IsLand).Where(o => !o.Face.IsLand));
-            var opponent = OpponentsOf(c).FirstOrDefault();
-            if (opponent == null || spells.Count == 0) yield break;
-            var ask = Pick(c, opponent, $"choose a card that {c.Controller.Name} can't cast.", spells, "Choose {0}");
+            if (spells.Count == 0) yield break;
+            foreach (var request in new ChooseOpponent(PlayerSet.Opponents, false).Run(c)) yield return request;
+            if (!(ChooseOpponent.Chosen.Find(c).FirstOrDefault() is PlayerState opponent)) yield break;
+            var ask = Pick(c, opponent, $"choose a card that {c.Controller.Name} can't cast.", spells, "Choose {0}").OrSomebodyElse();
             yield return ask;
             spells.RemoveAll(o => o.InstanceId == ask.CardId);
             for (var i = 0; i < 2 && spells.Count > 0; i++)
@@ -433,7 +434,7 @@ namespace Commander.Core.Effects
             var away = new List<CardInstance>();
             while (opponent != null && away.Count < Math.Min(chosen, found.Count))
             {
-                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s graveyard.", found.Except(away), "Choose {0}");
+                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s graveyard.", found.Except(away), "Choose {0}").OrSomebodyElse();
                 yield return ask;
                 away.Add(c.State.GetCard(ask.CardId.Value));
             }
@@ -451,7 +452,7 @@ namespace Commander.Core.Effects
             var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
             if (opponent != null && found.Count > 0)
             {
-                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s hand. The rest go into their graveyard.", found, "Choose {0}");
+                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s hand. The rest go into their graveyard.", found, "Choose {0}").OrSomebodyElse();
                 yield return ask;
                 c.Game.MoveCard(ask.CardId.Value, ZoneType.Hand);
                 found.RemoveAll(o => o.InstanceId == ask.CardId);
@@ -714,6 +715,7 @@ namespace Commander.Core.Effects
             {
                 var ask = ChooseCreatureType.CreateRequest(c.State, player.PlayerId, c.Source, c.Source.Name, Subtypes.CreatureTypes);
                 yield return ask;
+                if (ask.WasLeftOpen) continue;
                 c.Game.Write($"{player.Name} chooses {ask.Answer.Label}.");
                 types.Add(ask.Answer.Label);
             }
@@ -843,7 +845,7 @@ namespace Commander.Core.Effects
             {
                 var ask = YesOrNo(c, opponent, $"choose fame ({c.Controller.Name} takes a creature of yours for the turn) or fortune (they draw a card and get a Treasure).", "Fame", "Fortune");
                 yield return ask;
-                (ask.IsYes ? fame : fortune).Add(opponent);
+                if (!ask.WasLeftOpen) (ask.IsYes ? fame : fortune).Add(opponent);
             }
             var taken = new List<CardInstance>();
             foreach (var opponent in fame)

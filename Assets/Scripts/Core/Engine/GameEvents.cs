@@ -355,7 +355,9 @@ namespace Commander.Core.Engine
         /// <summary>"You lose the game" and "you win the game".</summary>
         CardEffect,
         /// <summary>Only the newest permanent with the supertype "World" stays.</summary>
-        WorldRule
+        WorldRule,
+        /// <summary>A battle that nobody protects gets another protector, or goes to the graveyard if nobody can be one.</summary>
+        BattleProtector
     }
 
     public sealed class SbaTriggered : GameEvent

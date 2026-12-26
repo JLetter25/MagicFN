@@ -101,7 +101,7 @@ namespace Commander.Core.Effects
             foreach (var request in new ChooseOpponent(PlayerSet.Opponents, false).Run(c)) yield return request;
             var cards = c.Controller.Graveyard.Where(o => filter.Matches(o, c)).ToList();
             if (!(c.ChosenPlayerId is int chooser) || cards.Count == 0) yield break;
-            var ask = ChoiceRequest.ForCards(chooser, $"{c.Source.Name}: which card returns to {c.Controller.Name}'s hand?", cards, "Return {0}");
+            var ask = ChoiceRequest.ForCards(chooser, $"{c.Source.Name}: which card returns to {c.Controller.Name}'s hand?", cards, "Return {0}").OrSomebodyElse();
             yield return ask;
             c.Selected.Add(ask.CardId.Value);
             c.Game.MoveCard(ask.CardId.Value, ZoneType.Hand);
@@ -162,6 +162,7 @@ namespace Commander.Core.Effects
             {
                 var ask = ChooseCreatureType.CreateRequest(c.State, player.PlayerId, c.Source, c.Source.Name, Subtypes.CreatureTypes);
                 yield return ask;
+                if (ask.WasLeftOpen) continue;
                 chosen.Add(ask.Answer.Label);
                 c.Game.Write($"{player.Name} chooses {ask.Answer.Label}.");
             }

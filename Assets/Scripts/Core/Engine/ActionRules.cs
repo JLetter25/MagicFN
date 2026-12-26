@@ -179,8 +179,9 @@ namespace Commander.Core.Engine
             return card.IsPlaneswalker ? card.ControllerId : (int?)null;
         }
 
-        /// <summary>False when the player, planeswalker or battle that this creature attacks is no longer there to be damaged.</summary>
-        public static bool CanDamageTarget(GameState state, AttackingCreature attack) => !attack.HasLostTarget && GetDefendingPlayer(state, attack.Target) != null;
+        /// <summary>False when the player, planeswalker or battle that this creature attacks is no longer there to be damaged. A battle may be without a protector.</summary>
+        public static bool CanDamageTarget(GameState state, AttackingCreature attack) => !attack.HasLostTarget &&
+            (GetDefendingPlayer(state, attack.Target) != null || (attack.Target.CardId is int id && state.TryGetCard(id, out var card) && card.Zone == ZoneType.Battlefield && card.IsBattle));
 
         /// <summary>Checks one blocker by itself. Menace also depends on the other blocks.</summary>
         public static string GetBlockerError(GameState state, int playerId, BlockDeclaration block)

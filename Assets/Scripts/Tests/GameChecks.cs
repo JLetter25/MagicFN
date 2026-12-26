@@ -42,8 +42,8 @@ namespace Commander.Tests
                     }
                 }
             }
-            // A token does not count, because it is nowhere yet while its player chooses something "as it enters".
-            var lost = state.Cards.FirstOrDefault(c => !c.HasLeftGame && !c.IsToken && c.Zone != ZoneType.PhasedOut && !IsPart(state, c) && !seen.Contains(c.InstanceId));
+            // A token does not count, because it is nowhere yet while its player chooses something "as it enters". A countered commander is on its way until its owner has decided.
+            var lost = state.Cards.FirstOrDefault(c => !c.HasLeftGame && !c.IsToken && c.Zone != ZoneType.PhasedOut && !IsPart(state, c) && !seen.Contains(c.InstanceId) && !state.HeldEvents.Any(e => e.Contains(c)));
             if (lost != null) return $"{lost} is in no zone at all.";
             if (state.Stack.Any(i => state.GetPlayer(i.ControllerId).HasLost)) return "Something of a player who left is on the stack.";
 

@@ -139,7 +139,7 @@ namespace Commander.Core.Effects
             var hidden = cards.Except(open).ToList();
             var names = open.Count == 0 ? "nothing" : string.Join(", ", open.Select(o => o.Name));
             c.Game.Write($"{c.Controller.Name} makes a face-up pile with {names}, and a face-down pile with {Wording.Count(hidden.Count, "card")}.");
-            var pick = ChoiceRequest.YesOrNo(chooser, $"{c.Source.Name}: which pile goes into {c.Controller.Name}'s hand? The other goes into the graveyard.", c.Source.InstanceId, $"Face up: {names}", $"Face down: {Wording.Count(hidden.Count, "card")}");
+            var pick = ChoiceRequest.YesOrNo(chooser, $"{c.Source.Name}: which pile goes into {c.Controller.Name}'s hand? The other goes into the graveyard.", c.Source.InstanceId, $"Face up: {names}", $"Face down: {Wording.Count(hidden.Count, "card")}").OrSomebodyElse();
             yield return pick;
             c.Game.MoveCards((pick.IsYes ? open : hidden).Select(o => o.InstanceId).ToList(), ZoneType.Hand);
             c.Game.MoveCards((pick.IsYes ? hidden : open).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);

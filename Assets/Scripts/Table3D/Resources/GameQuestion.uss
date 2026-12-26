@@ -127,6 +127,7 @@
 .question-card-picture {
     width: 164px;
     height: 229px;
+    flex-shrink: 0;
 }
 
 .question-card-face {

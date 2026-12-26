@@ -309,13 +309,13 @@ namespace Commander.Core.Engine
         {
             if (_process != null) throw new InvalidOperationException("Another spell or ability is not finished yet.");
             _process = steps.GetEnumerator();
-            _crafterId = null;
+            (_crafterId, State.Paying) = (null, null);
             _processOwnerId = owner.PlayerId;
             _otherChoosers.Clear();
             _unseen.Clear();
         }
 
-        private void StopProcess() => (_process, _request, _passedOn, State.Resolving, _acting) = (null, null, null, null, null);
+        private void StopProcess() => (_process, _request, _passedOn, State.Resolving, State.Paying, _acting) = (null, null, null, null, null, null);
 
         private void ContinueProcess()
         {

@@ -83,6 +83,9 @@ namespace Commander.Services
         /// <summary>Removes what is left of the last update. Only the note about a failed one stays.</summary>
         public void Clear()
         {
+            // What version 0.16.0 left behind when it updated itself.
+            var earlier = Path.Combine(Path.GetDirectoryName(_work), $".{ReleasePage.OldName} update");
+            if (_isMac && Directory.Exists(earlier)) Directory.Delete(earlier, recursive: true);
             if (!Directory.Exists(_work)) return;
             foreach (var folder in Directory.GetDirectories(_work)) Directory.Delete(folder, recursive: true);
             foreach (var file in Directory.GetFiles(_work))

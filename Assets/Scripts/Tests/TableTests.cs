@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace Commander.Tests
 {
     /// <summary>What the game table shows, to whom, and where.</summary>
-    public sealed class TableTests
+    public sealed partial class TableTests
     {
         private static IEnumerable<TableCard> AllCards(TableView view) => view.Stack.Concat(view.Seats.SelectMany(s =>
             s.CommandZone.Concat(s.Hand).Concat(s.Battlefield).Concat(new[] { s.Library, s.Graveyard, s.Exile }.Where(p => p != null))));

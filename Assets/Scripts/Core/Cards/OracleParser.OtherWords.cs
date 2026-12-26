@@ -347,7 +347,7 @@ namespace Commander.Core.Cards
                 var who = isChoice ? ChooseOpponent.Chosen : ParsePlayers(match.Groups["who"].Value);
                 if (who == null) return null;
                 var mana = match.Groups["any"].Success ? null : ParseMana(match.Groups["mana"].Value);
-                var add = new Script(c => OtherScripts.GiveMana(c, who, mana));
+                var add = new GiveMana(who, mana);
                 return isChoice ? new Sequence(new ChooseOpponent(new PlayerSet("each player", c => c.State.LivingPlayers), false), add) : (Effect)add;
             }
             match = ExilesMarked.Match(text);

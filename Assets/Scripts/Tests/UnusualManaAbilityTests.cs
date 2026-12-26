@@ -125,9 +125,11 @@ namespace Commander.Tests
         {
             var game = new TestGame().Main();
             var generator = game.Put(0, Real("Empowered Autogenerator"));
+            generator.IsTapped = false;
             Effects(game).AddCounters(generator.InstanceId, "charge", 2);
-            game.Use(0, generator, "Put a charge counter");
-            game.Say("{G}");
+            var green = new TapForMana(0, generator.InstanceId, 4);
+            Assert.That(green.Describe(game.State), Is.EqualTo("Tap Empowered Autogenerator for {G} x 3"));
+            game.Submit(green);
 
             Assert.That(game.State.Stack, Is.Empty);
             Assert.That(Pool(game), Is.EqualTo("GGG"));

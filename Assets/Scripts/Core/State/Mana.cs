@@ -501,6 +501,22 @@ namespace Commander.Core.State
             return symbols.Where((_, i) => !taken.ContainsKey(i)).ToList();
         }
 
+        /// <summary>
+        /// The mana to pay with everything that changes it, such as "{5}{R}" for {8}{R} that costs {3} less. A Phyrexian symbol is either left out, because life is
+        /// paid for it, or an ordinary one.
+        /// </summary>
+        internal string Describe(PaymentTerms terms)
+        {
+            var (symbols, paidWithLife) = (new List<string>(), terms.PhyrexianPaidWithLife);
+            foreach (var symbol in SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _) && !IsX(s)))
+            {
+                var isPhyrexian = symbol.EndsWith("/P", StringComparison.OrdinalIgnoreCase);
+                if (isPhyrexian && paidWithLife-- > 0) continue;
+                symbols.Add(isPhyrexian ? symbol.Substring(0, symbol.Length - 2) : symbol);
+            }
+            return Create(FindGeneric(terms).Generic, symbols).Text;
+        }
+
         /// <summary>Works out which mana to spend.</summary>
         /// <param name="pool">The mana that is available.</param>
         /// <param name="extraGeneric">Added to the cost, for example commander tax.</param>
@@ -538,6 +554,34 @@ namespace Commander.Core.State
         {
             var (generic, less) = FindGeneric(terms);
             return generic + _symbols.Count(s => less == 0 || s.GenericAlternative == 0) - terms.PhyrexianPaidWithLife;
+        }
+
+        /// <summary>Whether this mana pays for a part of the cost that the pool does not pay for. With {W} in the pool, {G} is of use for {1}{G}, but {B} is not.</summary>
+        internal bool IsServedBy(ManaUnit unit, IReadOnlyList<ManaUnit> pool, PaymentTerms terms) =>
+            terms.Accepts(unit) && CountPaid(pool.Append(unit), terms) > CountPaid(pool, terms);
+
+        /// <summary>How much of the cost can be paid with this mana. {2/W} counts as two generic mana here, because anything can help to pay for it.</summary>
+        private int CountPaid(IEnumerable<ManaUnit> mana, PaymentTerms terms)
+        {
+            var symbols = _symbols.Where(s => s.GenericAlternative == 0).ToList();
+            var generic = FindGeneric(terms).Generic + _symbols.Sum(s => s.GenericAlternative);
+            var payers = new ManaUnit?[symbols.Count];
+            // What pays for a symbol already can move to another one, so that as many as possible are paid.
+            bool PaysSymbol(ManaUnit unit, bool[] tried)
+            {
+                for (var i = 0; i < payers.Length; i++)
+                {
+                    if (tried[i] || !symbols[i].Accepts(unit)) continue;
+                    tried[i] = true;
+                    if (payers[i] is ManaUnit other && !PaysSymbol(other, tried)) continue;
+                    payers[i] = unit;
+                    return true;
+                }
+                return false;
+            }
+            bool PaysGeneric(ManaUnit unit) => unit.Restriction?.IsNotForGeneric != true;
+            var rest = mana.Where(terms.Accepts).OrderBy(PaysGeneric).Count(unit => !PaysSymbol(unit, new bool[payers.Length]) && PaysGeneric(unit));
+            return Math.Min(symbols.Count + generic - terms.PhyrexianPaidWithLife, payers.Count(p => p != null) + Math.Min(generic, rest));
         }
 
         private bool Pay(int index, List<Pile> piles, int generic, int less, int lifeLeft, List<ManaUnit> payment, bool prefersSnow)
@@ -745,8 +789,8 @@ namespace Commander.Core.State
         /// <summary>For "Put a counter on this artifact" and "Draw a card" after the mana. It happens right away, without the stack.</summary>
         internal Effects.Effect After { get; set; }
 
-        /// <summary>The game does not use it by itself, because it does more than make mana.</summary>
-        internal bool IsCareful { get; set; }
+        /// <summary>It does more than make mana, so the automatic payment uses other cards first.</summary>
+        internal bool DoesMore { get; set; }
 
         /// <summary>For "A player of your choice adds {C}": this one is for another player, who is chosen while it is used.</summary>
         internal bool IsForAnother { get; set; }
@@ -755,7 +799,7 @@ namespace Commander.Core.State
         internal ManaOption ForAnother()
         {
             var copy = (ManaOption)MemberwiseClone();
-            copy.IsForAnother = copy.IsCareful = true;
+            copy.IsForAnother = true;
             return copy;
         }
 
@@ -792,6 +836,9 @@ namespace Commander.Core.State
 
         /// <summary>For delve, convoke and improvise: not a mana ability, but something that helps to pay for one spell.</summary>
         internal string Help { get; set; }
+
+        /// <summary>The card is tapped or sacrificed for it, or exiled for delve. Without that it can do the same again, or something else as well.</summary>
+        internal bool TakesCard => TapsSource || SacrificesSource || Help != null;
 
         /// <summary>What the automatic payment has decided. Null when the player uses the ability, who is asked then.</summary>
         internal ManaChoices Choices { get; private set; }

@@ -16,14 +16,16 @@ namespace Commander.Core.Engine
         /// <param name="playerId">Who it happens to.</param>
         /// <param name="card">The card it happens to, if any.</param>
         /// <param name="except">Permanents whose abilities do not count, or null.</param>
-        private IEnumerable<ActiveStatic> FindReplacers(ReplacementType type, int playerId, CardInstance card, IReadOnlyCollection<CardInstance> except = null) =>
+        private IEnumerable<ActiveStatic> FindReplacers(ReplacementType type, int playerId, CardInstance card, IReadOnlyCollection<CardInstance> except = null) => FindReplacers(State, type, playerId, card, except);
+
+        private static IEnumerable<ActiveStatic> FindReplacers(GameState state, ReplacementType type, int playerId, CardInstance card, IReadOnlyCollection<CardInstance> except) =>
             // As a permanent enters, its own effect counts only if it is about nothing but that permanent (614.12).
-            State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true || (s.Source == card && s.Ability.Replacement.Cards?.IsItself == true)).Where(s =>
+            state.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true || (s.Source == card && s.Ability.Replacement.Cards?.IsItself == true)).Where(s =>
             {
                 var replacement = s.Ability.Replacement;
                 if (replacement.OnlyPlayers) return false;
                 if (replacement.Player != Side.Any && (playerId == s.ControllerId) != (replacement.Player == Side.You)) return false;
-                return replacement.Cards == null || (card != null && replacement.Cards.Matches(card, new EffectContext(State, s.Source, s.ControllerId)));
+                return replacement.Cards == null || (card != null && replacement.Cards.Matches(card, new EffectContext(state, s.Source, s.ControllerId)));
             });
 
         private IEnumerable<ReplacementEffect> FindReplacements(ReplacementType type, int playerId, CardInstance card, IReadOnlyCollection<CardInstance> except = null) =>
@@ -39,10 +41,16 @@ namespace Commander.Core.Engine
         private int ReplaceAmount(ReplacementType type, int playerId, int amount, bool wantsFew = false) => ChangeNumber(amount, FindReplacements(type, playerId, null), wantsFew);
 
         /// <summary>The number of counters that a permanent gets. Who puts them there can be another player than the one who controls it.</summary>
-        private int CountCounters(CardInstance card, string type, int amount, int doneBy, IReadOnlyCollection<CardInstance> except = null, bool isByEffect = true) => ChangeNumber(amount,
-            FindReplacements(ReplacementType.PlaceCounters, card.ControllerId, card, except).Where(r => !r.IsAboutWhoPuts)
-                .Concat(FindReplacements(ReplacementType.PlaceCounters, doneBy, card, except).Where(r => r.IsAboutWhoPuts))
-                .Where(r => (isByEffect || !r.OnlyByEffects) && (r.CounterType == null || r.CounterType == type)), IsUnwanted(card, type));
+        private int CountCounters(CardInstance card, string type, int amount, int doneBy, IReadOnlyCollection<CardInstance> except = null, bool isByEffect = true) => CountCounters(State, card, type, amount, doneBy, except, isByEffect);
+
+        /// <summary>How many counters there would be if an effect put some on a permanent now.</summary>
+        internal static int CountNewCounters(GameState state, CardInstance card, string type, int amount, int doneBy) => CannotGetCounters(state, card, type) ? 0 : CountCounters(state, card, type, amount, doneBy, null, true);
+
+        private static int CountCounters(GameState state, CardInstance card, string type, int amount, int doneBy, IReadOnlyCollection<CardInstance> except, bool isByEffect)
+        {
+            IEnumerable<ReplacementEffect> Find(int playerId, bool isAboutWhoPuts) => FindReplacers(state, ReplacementType.PlaceCounters, playerId, card, except).Select(s => s.Ability.Replacement).Where(r => r.IsAboutWhoPuts == isAboutWhoPuts);
+            return ChangeNumber(amount, Find(card.ControllerId, false).Concat(Find(doneBy, true)).Where(r => (isByEffect || !r.OnlyByEffects) && (r.CounterType == null || r.CounterType == type)), IsUnwanted(card, type));
+        }
 
         /// <summary>The number of counters that a player gets.</summary>
         private int CountCounters(PlayerState player, string type, int amount)

@@ -47,6 +47,14 @@ namespace Commander.Core.Effects
         internal virtual string DescribeForDeciding(EffectContext context) => null;
 
         /// <summary>
+        /// The mana that its controller would get now, if this belongs to a mana ability. There are several such lists when one choice counts for all of
+        /// it, as in "three mana of any one color", and none for what makes no mana.
+        /// </summary>
+        /// <param name="context">Who uses which ability.</param>
+        /// <param name="like">One mana from that permanent, whose type is still to be set.</param>
+        internal virtual IEnumerable<IReadOnlyList<ComingMana>> FindMana(EffectContext context, ManaUnit like) => Array.Empty<IReadOnlyList<ComingMana>>();
+
+        /// <summary>
         /// What comes before the next instruction, because that one may depend on it: whoever has to decide where a card goes does so, and
         /// what was exiled until something left the battlefield returns (610.3).
         /// </summary>
@@ -109,6 +117,12 @@ namespace Commander.Core.Effects
             Steps.Count == 0 || Steps[0].IsPossible(context) || (!Steps[0].HasChoice && Steps.Skip(1).Any(step => step.IsPossible(context)));
 
         internal override bool IsForGroup => Steps.All(step => step.IsForGroup);
+
+        internal override IEnumerable<IReadOnlyList<ComingMana>> FindMana(EffectContext context, ManaUnit like)
+        {
+            var all = Steps.Select(step => step.FindMana(context, like).ToList()).Where(ways => ways.Count > 0).ToList();
+            return all.Count == 0 ? base.FindMana(context, like) : all.Aggregate((before, ways) => before.SelectMany(_ => ways, (one, other) => (IReadOnlyList<ComingMana>)one.Concat(other).ToList()).ToList());
+        }
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
@@ -439,6 +453,9 @@ namespace Commander.Core.Effects
 
         /// <summary>Whether the player has already said yes to this cost, so that only the cards for it are left to choose.</summary>
         internal bool IsAgreed { get; set; }
+
+        /// <summary>Whether the player has made mana for it by hand. That stays also when they do not pay in the end.</summary>
+        internal bool HasMadeMana { get; set; }
     }
 
     /// <summary>

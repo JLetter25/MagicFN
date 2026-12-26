@@ -136,7 +136,9 @@ namespace Commander.Table3D
         public string ExplainWhyNotPlay(TableCard card)
         {
             if (!card.IsFaceUp || card.SeatId != NearSeat || (card.Zone != ZoneType.Hand && card.Zone != ZoneType.Command) || IsOver || GetActions(card).Count > 0) return null;
-            return YourDecision == DecisionType.Priority ? FindPlayProblem(card.CardIds[0]) : $"{card.Name} cannot be played at this moment.";
+            if (YourDecision == DecisionType.Priority) return FindPlayProblem(card.CardIds[0]);
+            // What you are casting asks you something, and it lies in your hand until all of that is decided.
+            return YourDecision == DecisionType.Choice && GetTopOfStack()?.CardIds.Contains(card.CardIds[0]) == true ? null : $"{card.Name} cannot be played at this moment.";
         }
 
         /// <summary>The same while you may play something.</summary>
@@ -150,7 +152,8 @@ namespace Commander.Table3D
             actions.Where(a => a.CardId is int id && card.CardIds.Contains(id)).GroupBy(a => a.Text).Select(g => g.First()).ToList();
 
         /// <summary>
-        /// Tapping a permanent for mana by hand. That is hardly ever needed, because the game taps for whatever is played.
+        /// Making mana with a card by hand, and what can be played when you make the mana for it yourself. That is hardly ever needed, because the game taps
+        /// for whatever is played.
         /// </summary>
         public abstract IReadOnlyList<TableAction> GetManaActions(TableCard card);
         public abstract ActionResult Submit(TableAction action);

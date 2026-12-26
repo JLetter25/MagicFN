@@ -269,7 +269,7 @@ namespace Commander.Core.Engine
                 if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {state.NameOf(group.Key)}.";
             }
             var tax = GetAttackTax(state, action.Attacks);
-            if (tax != null && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {tax.Text} for these attacks.";
+            if (tax != null && !CreateAttackPayment(state, action, tax).CanBePaid(tapsForMana: true, isByHand: action.PaysByHand)) return $"You cannot pay {tax.Text} for these attacks.";
 
             var demands = new AttackDemands(state, action.PlayerId, action.Attacks, action.Attacks.Count > 0);
             return demands.FindBetter() is IReadOnlyList<AttackDeclaration> better ? demands.Explain(better) : null;
@@ -419,7 +419,7 @@ namespace Commander.Core.Engine
         {
             if (GetBlockProblem(state, action) is string problem) return problem;
             var tax = GetBlockTax(state, action.Blocks);
-            if (tax != null && CreateBlockPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {tax.Text} for these blocks.";
+            if (tax != null && !CreateBlockPayment(state, action, tax).CanBePaid(tapsForMana: true, isByHand: action.PaysByHand)) return $"You cannot pay {tax.Text} for these blocks.";
             var demands = new BlockDemands(state, action.PlayerId, action.Blocks);
             return demands.FindBetter() is IReadOnlyList<BlockDeclaration> better ? demands.Explain(better) : null;
         }
@@ -578,7 +578,7 @@ namespace Commander.Core.Engine
 
         private static string GetTapForManaError(GameState state, PlayerState player, TapForMana action)
         {
-            if (!state.TryGetCard(action.CardId, out var card) || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Hand && !card.IsEmblem) ||
+            if (!state.TryGetCard(action.CardId, out var card) || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Hand && card.Zone != ZoneType.Graveyard && !card.IsEmblem) ||
                 card.ControllerId != player.PlayerId)
             {
                 return "You do not control that permanent.";
@@ -587,6 +587,19 @@ namespace Commander.Core.Engine
             return action.OptionIndex >= 0 && action.OptionIndex < options.Count
                 ? GetManaError(state, player, card, options[action.OptionIndex])
                 : $"{card.Name} has no such mana ability.";
+        }
+
+        /// <summary>Why a player cannot use a mana ability while they pay for something, or null when they can.</summary>
+        /// <param name="state">The game.</param>
+        /// <param name="player">Who would use it.</param>
+        /// <param name="action">A <see cref="TapForMana"/>, or an <see cref="ActivateAbility"/> for an ability whose amount is only known later.</param>
+        internal static string GetManaAbilityError(GameState state, PlayerState player, GameAction action)
+        {
+            if (action is TapForMana tap) return GetTapForManaError(state, player, tap);
+            var use = (ActivateAbility)action;
+            var card = state.GetCard(use.CardId);
+            // With no counters to remove, X can only be 0.
+            return GetActivateError(state, player, use) ?? (Announcement.ForActivated(state, player, card, card.Effective.Activated[use.AbilityIndex], tapsForMana: true) is var used && used.HasX && used.GetMaximumX() == 0 ? $"{card.Name} would not produce any mana." : null);
         }
 
         /// <summary>Why a mana ability cannot be used now, or null when it can.</summary>
@@ -603,6 +616,7 @@ namespace Commander.Core.Engine
                 if (card.IsTapped) return $"{card.Name} is already tapped.";
                 if (IsHeldBySummoningSickness(state, card)) return $"{card.Name} has summoning sickness.";
             }
+            if (GetNeededError(state, player, card, option.TapsSource, option.SacrificesSource || option.Extra?.TakesSource == true || (option.SacrificedWithout != null && card.GetCounters(option.SacrificedWithout) <= option.Extra?.RemovesCounterCount)) is string needed) return needed;
             if (state.FindRules(RuleType.CannotActivate, player).Any(r => !r.Ability.Rule.AllowsMana && !r.Ability.Rule.OnlyLoyalty && r.Ability.Rule.OnlyAbilities == null && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (option.NeedsCommanderColor && !player.CommanderColorIdentity.Contains(option.Produces[0].ToString()))
             {
@@ -613,7 +627,7 @@ namespace Commander.Core.Engine
                 return "No land of an opponent could produce that color.";
             }
             if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0], land => option.OwnLands?.Matches(land, new EffectContext(state, card, player.PlayerId)) != false)) return "None of your lands could produce that mana.";
-            var used = option.Extra == null && option.Cost == null && option.LifeCost == 0 ? null : Announcement.ForMana(state, player, card, option);
+            var used = option.Extra == null && option.Cost == null && option.LifeCost == 0 ? null : Announcement.ForMana(state, player, card, option, tapsForMana: state.IsPaying);
             if (used?.FindCostProblem() is string problem) return problem;
             if (option.SacrificesSource && (card.HasKeyword(Keyword.CannotBeSacrificed) || IsBarredAsCost(state, card))) return $"{card.Name} can't be sacrificed for that.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
@@ -625,10 +639,19 @@ namespace Commander.Core.Engine
             return option.Cost == null || ignoresMana || used.GetPhyrexianChoices(0).Any() ? null : "You cannot pay for that ability.";
         }
 
+        /// <summary>What a player has picked for a cost cannot be used up while they make the mana for it.</summary>
+        /// <param name="state">The game.</param>
+        /// <param name="player">Who would use an ability.</param>
+        /// <param name="card">The card with the ability.</param>
+        /// <param name="taps">Whether it is tapped for it.</param>
+        /// <param name="leaves">Whether it leaves the place where it is.</param>
+        private static string GetNeededError(GameState state, PlayerState player, CardInstance card, bool taps, bool leaves) =>
+            state.Paying?.Player == player && ((taps && state.Paying.Needs(card, isLeaving: false)) || (leaves && state.Paying.Needs(card, isLeaving: true))) ? $"{card.Name} is a part of what you pay with." : null;
+
         public static IEnumerable<CardInstance> GetSacrificesForMana(GameState state, PlayerState player, CardInstance card, ManaOption option)
         {
             var context = new EffectContext(state, card, player.PlayerId);
-            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context) && !c.HasKeyword(Keyword.CannotBeSacrificed) && !IsBarredAsCost(state, c) &&
+            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context) && !c.HasKeyword(Keyword.CannotBeSacrificed) && !IsBarredAsCost(state, c) && GetNeededError(state, player, c, false, true) == null &&
                 (!option.IsOfSacrificed || (option.Produces.Count > 0 ? CouldProduce(state, c, option.Produces[0]) : !AllTypes.Any(type => CouldProduce(state, c, type)))));
         }
 
@@ -837,20 +860,21 @@ namespace Commander.Core.Engine
         public static IEnumerable<Announcement> GetWaysToCast(GameState state, PlayerState player, CardInstance card, CastSpell action)
         {
             var face = card.GetFace(action.FaceIndex);
-            var ways = new List<Announcement>();
+            var (ways, taps) = (new List<Announcement>(), action.TapsForMana || action.PaysByHand);
             var isTime = IsTimeToCast(state, player, card, action.FaceIndex);
             if (IsCastableByItself(player, card) || HasGivenFlashback(state, player, card))
             {
                 ways.AddRange(FindOptions(state, player, card, face, card.Zone == ZoneType.Graveyard)
                     .Where(o => isTime || o?.IsAnyTime == true).Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
-                    .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, action.TapsForMana)));
+                    .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, taps)));
             }
             foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells))
             {
-                ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
+                ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, taps)
                     .Where(w => isTime || permission.IsAnyTime || w.Option?.IsAnyTime == true)
                     .Where(w => action.Option == null || action.Option == permission.Name || action.Option == (w.Option?.Name ?? permission.Name ?? CastSpell.Normally) || action.Option == CastingOption.JoinNames(permission.Name, w.Option?.Name)));
             }
+            foreach (var way in ways) way.IsByHand = action.PaysByHand;
             return ways;
         }
 
@@ -998,6 +1022,26 @@ namespace Commander.Core.Engine
             if (action.AbilityIndex < 0 || action.AbilityIndex >= abilities.Count) return $"{card.Name} has no such ability.";
 
             var ability = abilities[action.AbilityIndex];
+            if (GetUseError(state, player, card, ability) is string error) return error;
+            var announcement = Announcement.ForActivated(state, player, card, ability, action.TapsForMana || action.PaysByHand);
+            announcement.IsByHand = action.PaysByHand;
+            return announcement.FindProblem() ?? GetGivenChoicesError(announcement, action.Targets, action.Modes, action.X, null);
+        }
+
+        /// <summary>The ways to cast a spell, or the one to activate an ability, whether or not they are possible now.</summary>
+        /// <param name="state">The game.</param>
+        /// <param name="play">The spell or ability.</param>
+        /// <param name="ability">The ability, because its permanent may not have it any more. Null for a spell.</param>
+        internal static IEnumerable<Announcement> FindWays(GameState state, GameAction play, ActivatedAbility ability)
+        {
+            var player = state.GetPlayer(play.PlayerId);
+            if (play is CastSpell cast) return GetWaysToCast(state, player, state.GetCard(cast.CardId), cast);
+            return new[] { Announcement.ForActivated(state, player, state.GetCard(((ActivateAbility)play).CardId), ability, tapsForMana: true) };
+        }
+
+        /// <summary>Why a player cannot use an ability now, whatever it costs, or null when they can.</summary>
+        internal static string GetUseError(GameState state, PlayerState player, CardInstance card, ActivatedAbility ability)
+        {
             if (card.ControllerId != player.PlayerId && !ability.IsForOthers) return "You do not control that card.";
             if (card.ControllerId == player.PlayerId && ability.IsOnlyForOthers) return $"Only opponents can use that ability of {card.Name}.";
             // Special actions and mana abilities are still possible with split second (702.61b).
@@ -1015,9 +1059,8 @@ namespace Commander.Core.Engine
             if (card.CountUses(ability) > CountMoreUses(state, card, ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
-
-            var announcement = Announcement.ForActivated(state, player, card, ability, action.TapsForMana);
-            return announcement.FindProblem() ?? GetGivenChoicesError(announcement, action.Targets, action.Modes, action.X, null);
+            if (state.IsPaying && ability.NeedsPriority) return $"{card.Name} can only be used when you could cast an instant, and not to pay for something.";
+            return GetNeededError(state, player, card, ability.Cost.TapsSource, ability.Cost.TakesSource);
         }
 
         private const string SplitSecondError = "Nobody can cast spells or use abilities while a spell with split second is on the stack.";
@@ -1060,7 +1103,7 @@ namespace Commander.Core.Engine
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;
 
         public static bool IsSorceryTime(GameState state, PlayerState player) =>
-            state.ActivePlayerId == player.PlayerId && state.Step.IsMainPhase() && state.Stack.Count == 0;
+            state.ActivePlayerId == player.PlayerId && state.Step.IsMainPhase() && state.Stack.Count == 0 && !state.IsPaying;
 
         private static bool Exists(GameState state, GameTarget target) => target.AbilityId is int abilityId ? state.Stack.Any(i => i.Id == abilityId) : target.PlayerId is int playerId
             ? playerId >= 0 && playerId < state.Players.Count && !state.GetPlayer(playerId).HasLost

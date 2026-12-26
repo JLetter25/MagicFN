@@ -145,7 +145,7 @@ namespace Commander.Table3D
             _explainAt = float.MaxValue;
 
             var lines = card == null || !_local.ExplainsWords ? Enumerable.Empty<string>() : WordHelp.Explain(card, MostWords);
-            if (card != null && _game.GetManaActions(card).Count == 0 && _game.ExplainWhyNotPlay(card) is string reason) lines = new[] { reason }.Concat(lines);
+            if (card != null && _game.ExplainWhyNotPlay(card) is string reason) lines = new[] { reason }.Concat(lines);
             var text = string.Join("\n", lines);
             _wordHelp.text = text;
             _wordHelp.style.display = text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;

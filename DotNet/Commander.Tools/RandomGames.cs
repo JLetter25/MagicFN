@@ -111,9 +111,17 @@ namespace Commander.Tools
             var playerId = state.DecisionPlayerId;
             var plays = LegalActionGenerator.GetPlays(state, playerId);
             if (plays.Count > 0 && random.Next(100) < 50) return plays[random.Next(plays.Count)];
+            if (state.Decision == DecisionType.Priority && random.Next(100) < 10)
+            {
+                var byHand = LegalActionGenerator.GetPlaysByHand(state, playerId);
+                if (byHand.Count > 0) return byHand[random.Next(byHand.Count)].Play;
+            }
             if (state.Decision == DecisionType.Priority && random.Next(100) < 97) return new PassPriority(playerId);
             var actions = LegalActionGenerator.GetLegalActions(state, playerId).Where(a => !(a is Concede)).ToList();
-            return actions.Count == 0 ? null : actions[random.Next(actions.Count)];
+            var action = actions.Count == 0 ? null : actions[random.Next(actions.Count)];
+            if (action is DeclareAttackers attack) attack.PaysByHand = random.Next(2) == 0;
+            if (action is DeclareBlockers block) block.PaysByHand = random.Next(2) == 0;
+            return action;
         }
     }
 }

@@ -8,26 +8,43 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
+    /// <summary>Players add mana, each of a color they choose when no mana is given.</summary>
+    internal sealed class GiveMana : Effect
+    {
+        private readonly PlayerSet _who;
+        private readonly ManaType[] _mana;
+
+        public GiveMana(PlayerSet who, ManaType[] mana)
+        {
+            _who = who;
+            _mana = mana;
+        }
+
+        private static ManaType[] Colors => new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+
+        /// <summary>If the player who gets it is still to be chosen, that can be the controller.</summary>
+        internal override IEnumerable<IReadOnlyList<ComingMana>> FindMana(EffectContext context, ManaUnit like) => _who.Find(context) is var who && who.Count > 0 && !who.Contains(context.Controller) ? base.FindMana(context, like)
+            : new[] { (_mana?.Select(type => new[] { type }) ?? new[] { Colors }).Select(types => new ComingMana(like.As(types[0]), types)).ToList() };
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            foreach (var player in _who.Find(context).ToList())
+            {
+                if (_mana != null)
+                {
+                    context.Game.AddMana(player.PlayerId, _mana);
+                    continue;
+                }
+                var ask = new ChoiceRequest(ChoiceType.Color, player.PlayerId, $"{context.Source.Name}: which color of mana?", Colors.Select(m => new ChoiceOption(CardReasons.NameColor(m), value: (int)m)), context.Source.InstanceId);
+                yield return ask;
+                context.Game.AddMana(player.PlayerId, new[] { (ManaType)ask.Value });
+            }
+        }
+    }
+
     /// <summary>What the sentences in OracleParser.OtherWords.cs do.</summary>
     internal static class OtherScripts
     {
-        /// <summary>Players add mana, each of a color they choose when no mana is given.</summary>
-        public static IEnumerable<ChoiceRequest> GiveMana(EffectContext c, PlayerSet who, ManaType[] mana)
-        {
-            foreach (var player in who.Find(c).ToList())
-            {
-                if (mana != null)
-                {
-                    c.Game.AddMana(player.PlayerId, mana);
-                    continue;
-                }
-                var colors = new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
-                var ask = new ChoiceRequest(ChoiceType.Color, player.PlayerId, $"{c.Source.Name}: which color of mana?", colors.Select(m => new ChoiceOption(CardReasons.NameColor(m), value: (int)m)), c.Source.InstanceId);
-                yield return ask;
-                c.Game.AddMana(player.PlayerId, new[] { (ManaType)ask.Value });
-            }
-        }
-
         public static IEnumerable<ChoiceRequest> AttachToOne(EffectContext c, CardSet what, CardFilter to)
         {
             foreach (var card in what.Find(c).Where(o => o.Zone == ZoneType.Battlefield).ToList())

@@ -317,7 +317,7 @@ namespace Commander.Core.Cards
                 option.DamageToController = damage;
                 option.LifeGain = life;
                 option.After = after;
-                option.IsCareful = after != null && !sentences.Any(s => CounterAfterMana.IsMatch(s));
+                option.DoesMore = after != null && !sentences.Any(s => CounterAfterMana.IsMatch(s));
                 option.SacrificedWithout = needsCounter;
                 option.Restriction = restriction;
                 option.Condition = And(option.Condition, condition);

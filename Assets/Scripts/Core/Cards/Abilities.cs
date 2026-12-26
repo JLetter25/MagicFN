@@ -183,6 +183,9 @@ namespace Commander.Core.Cards
         /// </summary>
         internal bool IsManaAbility => IsSpecialAction && !IsNoAbility;
 
+        /// <summary>For a mana ability with "Activate only as an instant." It cannot be used while a player pays for something, because they do not have priority then.</summary>
+        internal bool NeedsPriority { get; set; }
+
         /// <summary>For the door of a Room: which half it unlocks.</summary>
         internal bool IsUnlock { get; set; }
 

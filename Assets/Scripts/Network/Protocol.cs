@@ -18,7 +18,7 @@ namespace Commander.Network
         /// <summary>In bytes. A large table takes a few thousand.</summary>
         internal const int LongestMessage = 2 * 1024 * 1024;
 
-        /// <summary>The first word of every guest, which never changes.</summary>
+        /// <summary>The first word of every guest. It never changes, not even with the name of the game, so that older apps are told what is wrong.</summary>
         internal const string Greeting = "MagicFN";
 
         /// <summary>Both sides send something at least this often, in seconds.</summary>

@@ -16,14 +16,19 @@ namespace Commander.Services
     /// <summary>The page on GitHub with the finished apps. It is told nothing but what every download tells.</summary>
     public sealed class ReleasePage
     {
-        /// <summary>For people who download it themselves.</summary>
+        /// <summary>What the app and its files are called. Up to version 0.16.0 it was <see cref="OldName"/>.</summary>
+        public const string AppName = "ManaFN";
+        public const string OldName = "MagicFN";
+
+        /// <summary>For people who download it themselves. GitHub leads on from the old name of the page to the new one, but not the other way.</summary>
         public const string Address = "https://github.com/JLetter25/MagicFN/releases";
 
         /// <summary>The newest stable version. Those that are marked as pre-releases, the betas, are only in the list.</summary>
-        private const string NewestAddress = "https://api.github.com/repos/JLetter25/MagicFN/releases/latest";
-        private const string ListAddress = "https://api.github.com/repos/JLetter25/MagicFN/releases?per_page=30";
-        private const string FilesAddress = "https://github.com/JLetter25/MagicFN/releases/download/";
+        /// <remarks>By the number of the repository, which stays the same when its name changes.</remarks>
+        private const string NewestAddress = "https://api.github.com/repositories/1509083033/releases/latest";
+        private const string ListAddress = "https://api.github.com/repositories/1509083033/releases?per_page=30";
         private const string ChecksumKind = "sha256:";
+        private static readonly string[] Names = { AppName, OldName };
 
         private readonly HttpClient _http;
         private readonly TimeSpan _patience;
@@ -36,7 +41,9 @@ namespace Commander.Services
         }
 
         /// <summary>The name of the zip file that the app builder makes.</summary>
-        public static string GetFileName(Version version, string system) => $"MagicFN-{version}-{system}.zip";
+        public static string GetFileName(Version version, string system, string app = AppName) => $"{app}-{version}-{system}.zip";
+
+        private static bool IsOnThisPage(string url) => Names.Any(n => url.StartsWith($"https://github.com/JLetter25/{n}/releases/download/", StringComparison.Ordinal));
 
         /// <summary>Finds the version that this app should become.</summary>
         /// <param name="system">"Mac" or "Windows".</param>
@@ -94,14 +101,14 @@ namespace Commander.Services
         {
             var version = ReadVersion(release);
             if (version == null || !(release["assets"] is JArray files)) return null;
-            foreach (var file in files)
+            // Older versions, which people get who leave the betas, have only the old name.
+            foreach (var file in Names.SelectMany(n => files.Where(f => (string)f["name"] == GetFileName(version, system, n))))
             {
-                if ((string)file["name"] != GetFileName(version, system)) continue;
                 var url = (string)file["browser_download_url"] ?? "";
                 var checksum = (string)file["digest"] ?? "";
                 var size = (long?)file["size"] ?? 0;
                 // Without a checksum nobody could tell whether the download is whole.
-                if (!url.StartsWith(FilesAddress, StringComparison.Ordinal) || !Regex.IsMatch(checksum, "^" + ChecksumKind + "[0-9a-f]{64}$") || size <= 0) return null;
+                if (!IsOnThisPage(url) || !Regex.IsMatch(checksum, "^" + ChecksumKind + "[0-9a-f]{64}$") || size <= 0) return null;
                 return new GameUpdate(version, url, size, checksum.Substring(ChecksumKind.Length));
             }
             return null;

@@ -18,7 +18,7 @@ namespace Commander.Core.Cards
     {
         // ---------------------------------------------------------------- Only then
 
-        private static readonly Regex OnlyThen = new Regex(@" Activate only during (?<when>[^.]+)\.", Options);
+        private static readonly Regex OnlyThen = new Regex(@" Activate only (?:during (?<when>[^.]+)|(?<when>(?:before|after) [^.]+))\.", Options);
         private static readonly Regex CastOnly = new Regex(@"^Cast ~ only (?:during )?(?<when>[^.]+)\.$", Options);
 
         private static Condition SorceryTime => new Condition("it is a time to cast a sorcery", c => ActionRules.IsSorceryTime(c.State, c.Controller));
@@ -50,8 +50,40 @@ namespace Commander.Core.Cards
                 case "before attackers are declared": return When((s, isYours) => IsStillBefore(s, TurnStep.DeclareAttackers));
                 case "before the combat damage step": return When((s, isYours) => IsStillBefore(s, TurnStep.FirstStrikeDamage));
                 case "before combat or during combat before blockers are declared": return When((s, isYours) => IsStillBefore(s, TurnStep.DeclareBlockers));
-                default: return null;
+                default: return FindTime(text) is Func<GameState, bool, bool> isThen ? When(isThen) : null;
             }
+        }
+
+        private static readonly Regex TimeInParts = new Regex("^(?:(?<what>combat|the declare attackers step|the declare blockers step|the end of combat step|any upkeep step|(?<whose>your|an opponent's) (?<part>turn|upkeep|end step|declare attackers step))" +
+            "(?: on (?<turn>your|an opponent's) turn)?)?(?:,? ?(?<how>before|after) (?<point>attackers are declared|blockers are declared|combat|the combat damage step|their upkeep step))?$", Options);
+
+        /// <summary>"Combat on your turn before blockers are declared", put together from its parts (506.8). Null if it is something else.</summary>
+        private static Func<GameState, bool, bool> FindTime(string text)
+        {
+            var match = TimeInParts.Match(text);
+            if (!match.Success || text.Length == 0) return null;
+            bool Says(string group, string words) => match.Groups[group].Value.Equals(words, StringComparison.OrdinalIgnoreCase);
+            var whose = match.Groups["whose"].Success ? "whose" : "turn";
+            var isYours = match.Groups[whose].Success ? Says(whose, "your") : (bool?)null;
+            var isCombat = Says("what", "combat");
+            var step = Says("what", "the declare attackers step") || Says("part", "declare attackers step") ? TurnStep.DeclareAttackers : Says("what", "the declare blockers step") ? TurnStep.DeclareBlockers
+                : Says("what", "the end of combat step") ? TurnStep.EndOfCombat : Says("what", "any upkeep step") || Says("part", "upkeep") ? TurnStep.Upkeep : Says("part", "end step") ? TurnStep.EndStep : (TurnStep?)null;
+            var limit = match.Groups["how"].Success ? FindTimeLimit(Says("how", "before"), match.Groups["point"].Value.ToLowerInvariant(), isCombat) : (_ => true);
+            return limit == null ? null : (Func<GameState, bool, bool>)((s, isYourTurn) => (isYours == null || isYours == isYourTurn) && (!isCombat || s.Step.IsCombat()) && (step == null || s.Step == step) && limit(s));
+        }
+
+        /// <param name="isBefore">False for "after".</param>
+        /// <param name="point">What happens then, such as "blockers are declared".</param>
+        /// <param name="isInCombat">For "during combat before ...": it can be any combat phase of the turn (506.8c).</param>
+        private static Func<GameState, bool> FindTimeLimit(bool isBefore, string point, bool isInCombat)
+        {
+            if (point == "their upkeep step") return isBefore ? (Func<GameState, bool>)null : s => s.Step > TurnStep.Upkeep;
+            var step = point.StartsWith("attackers", StringComparison.Ordinal) ? TurnStep.DeclareAttackers : point.StartsWith("blockers", StringComparison.Ordinal) ? TurnStep.DeclareBlockers
+                : point == "combat" ? TurnStep.BeginningOfCombat : TurnStep.FirstStrikeDamage;
+            if (isBefore) return isInCombat ? (Func<GameState, bool>)(s => s.Step < step) : s => IsStillBefore(s, step);
+            // Without attackers there is no moment at which blockers are declared (506.8f).
+            if (isInCombat) return point.EndsWith("declared", StringComparison.Ordinal) ? s => s.Step >= step && (step == TurnStep.DeclareAttackers || s.Combat != null) : (Func<GameState, bool>)null;
+            return point == "combat" ? s => s.CombatsThisTurn > 1 || (s.CombatsThisTurn == 1 && s.Step > TurnStep.EndOfCombat) : (Func<GameState, bool>)null;
         }
 
         /// <summary>Only the first combat phase of a turn counts (506.8d).</summary>
@@ -60,7 +92,8 @@ namespace Commander.Core.Cards
         private bool TryCastOnly(string line)
         {
             var match = CastOnly.Match(line);
-            var when = match.Success ? ParseTiming(match.Groups["when"].Value) : null;
+            var text = match.Groups["when"].Value;
+            var when = !match.Success ? null : text.StartsWith("if ", StringComparison.OrdinalIgnoreCase) ? ParseCondition(text.Substring(3)) : ParseTiming(text);
             if (when == null) return false;
             _behavior.CastOnlyIf = And(_behavior.CastOnlyIf, when);
             return true;

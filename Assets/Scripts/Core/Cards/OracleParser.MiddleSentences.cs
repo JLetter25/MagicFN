@@ -348,12 +348,19 @@ namespace Commander.Core.Cards
                 var who = p.AddPlayerTarget(TargetSpec.Player);
                 return new Script(c => MiddleScripts.Turnabout(c, who));
             }),
-            new Rule(@"(?<exile>(?:.+, then )?exile (?:target instant or sorcery card from a graveyard|an? [a-z ]*?card at random from your graveyard))\. Copy (?:it|that card)(?: (?<n>two|three|four) times)?\. You may cast the cop(?:y|ies) without paying (?:its|their) mana costs?\.(?<rest>.*)", (p, m) =>
+            new Rule(@"(?<exile>(?:.+, then )?exile (?:target instant or sorcery card from (?:a|your) graveyard|an? [a-z ]*?card at random from your graveyard))\. Copy (?:it|that card)(?: (?:(?<n>two|three|four) times|X times, where X is (?<x>[^.]+)))?\. You may cast the cop(?:y|ies) without paying (?:its|their) mana costs?\.(?<rest>.*)", (p, m) =>
             {
                 var exile = p.ParseSentence(m.Groups["exile"].Value);
                 if (exile == null || !(p._scope.It is CardSet card)) return null;
+                var count = m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : m.Groups["n"].Success ? ParseWord(m.Groups["n"].Value.ToLowerInvariant()) : (Amount)1;
+                return count == null ? null : p.Then(m, new Sequence(exile, new Script(c => MiddleScripts.CastCopies(c, card, count.Evaluate(c)))));
+            }),
+            // Chandra, Pyromaster
+            new Rule(@"(?<exile>Exile the top [a-z]+ cards of your library)\. Choose an? (?<what>[a-z ]+? card) exiled this way(?: and copy it|\. Copy it)(?: (?<n>two|three|four) times)?\. You may cast the cop(?:y|ies) without paying (?:its|their) mana costs?\.(?<rest>.*)", (p, m) =>
+            {
+                var (exile, filter) = (p.ParseSentence(m.Groups["exile"].Value), p.ParsePileCards(m.Groups["what"].Value));
                 var count = m.Groups["n"].Success ? ParseWord(m.Groups["n"].Value.ToLowerInvariant()) : 1;
-                return p.Then(m, new Sequence(exile, new Script(c => MiddleScripts.CastCopies(c, card, count))));
+                return exile == null || filter == null ? null : p.Then(m, new Sequence(exile, new Script(c => MiddleScripts.CopyOneOf(c, FindExiledNow(c).Where(o => filter.Matches(o, c)).ToList(), count))));
             }),
             new Rule(@"For each opponent, choose a (?<what>creature) that player controls\. Create a token that's a copy of one of those creatures, except its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless Eldrazi creature\.", (p, m) =>
                 new Script(MiddleScripts.CombineCreatures)),

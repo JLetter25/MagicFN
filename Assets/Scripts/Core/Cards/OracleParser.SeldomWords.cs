@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
 
         private static string RewordSeldom(string line)
         {
-            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords).Concat(OwnRewords).Concat(OddRewords).Concat(ExtractionRewords)) line = from.Replace(line, to);
+            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords).Concat(OwnRewords).Concat(OddRewords).Concat(ExtractionRewords).Concat(AbilityWordRewords)) line = from.Replace(line, to);
             // What comes after a cost begins with a capital letter again.
             return AfterCost.Replace(line, m => m.Groups["cost"].Value + m.Groups["letter"].Value.ToUpperInvariant());
         }
@@ -283,7 +283,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseSeldomAmount(string text)
         {
-            if ((ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount(text) ?? ParseEndAmount(text) ?? ReadFrom(OwnAmounts, text)) is Amount told) return told;
+            if ((ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount(text) ?? ParseEndAmount(text) ?? ReadFrom(OwnAmounts, text) ?? ReadFrom(AbilityWordAmounts, text)) is Amount told) return told;
             var match = BasePowerOf.Match(text);
             if (match.Success)
             {

@@ -186,7 +186,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseSeldomEvent(string text)
         {
-            if ((ParseRestEvent(text) ?? ParseEndEvent(text) ?? ReadFrom(OwnEvents, text) ?? ReadFrom(OddEvents, text) ?? ReadFrom(OldFamilyEvents, text)) is List<TriggerCondition> rest) return rest;
+            if ((ParseRestEvent(text) ?? ParseEndEvent(text) ?? ReadFrom(OwnEvents, text) ?? ReadFrom(OddEvents, text) ?? ReadFrom(OldFamilyEvents, text) ?? ReadFrom(AbilityWordEvents, text)) is List<TriggerCondition> rest) return rest;
             var match = HurtsAttached.Match(text);
             if (match.Success && match.Groups["it"].Success != match.Groups["walker"].Success)
             {

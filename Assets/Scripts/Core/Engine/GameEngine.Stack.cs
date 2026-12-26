@@ -244,7 +244,7 @@ namespace Commander.Core.Engine
             item.Memory = trigger.Memory;
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
-            ReportCrime(item);
+            ReportDeeds(item);
             ReportCausedTrigger(trigger, item);
         }
 
@@ -272,9 +272,13 @@ namespace Commander.Core.Engine
             }
         }
 
-        /// <summary>Only casting, activating and triggering count, and not copies or new targets.</summary>
-        private void ReportCrime(StackItem item)
+        /// <summary>
+        /// What somebody has done by casting a spell, activating an ability or putting a triggered one on the stack, and not by copying it or by
+        /// choosing new targets: facing a dilemma (700.17) and committing a crime (700.13).
+        /// </summary>
+        private void ReportDeeds(StackItem item)
         {
+            if (item.Modes.Count > 0 && item.Ability?.HasModesToChoose == true) Trigger(new TriggerEvent(TriggerType.FacesDilemma) { PlayerId = item.ControllerId, Item = item });
             var isCrime = item.Targets.Any(t => (t.PlayerId is int playerId && playerId != item.ControllerId) ||
                 (t.AbilityId is int abilityId && State.Stack.Any(i => i.Id == abilityId && i.ControllerId != item.ControllerId)) ||
                 (t.CardId is int cardId && State.GetCard(cardId) is CardInstance card &&

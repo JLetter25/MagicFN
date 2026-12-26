@@ -467,7 +467,7 @@ namespace Commander.Core.Cards
                     : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
-                var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
+                var shortName = _typeLine.Contains("Legendary") && FindTitledName(line) is string titled ? titled : comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 _nameInTokens = shortName ?? _name;
                 if (shortName != null && shortName.Length > 1 && shortName != "The")
                 {
@@ -497,6 +497,14 @@ namespace Commander.Core.Cards
                 if (words[count - 1].Length > 2 && char.IsUpper(words[count - 1][0]) && line.Contains(part)) return part;
             }
             return isType ? null : words[0];
+        }
+
+        /// <summary>"Captain Archer" of Captain Jonathan Archer: the title and a later part of the name. Null if the text has nothing like that.</summary>
+        private string FindTitledName(string line)
+        {
+            var words = _name.Split(',')[0].Split(' ');
+            return words[0] == "The" || words[0] == "A" ? null
+                : words.Skip(2).Where(w => w.Length > 2 && char.IsUpper(w[0])).Select(w => $"{words[0]} {w}").FirstOrDefault(n => Regex.IsMatch(line, $@"\b{Regex.Escape(n)}\b", RegexOptions.CultureInvariant));
         }
 
         private bool TryLine(string line)

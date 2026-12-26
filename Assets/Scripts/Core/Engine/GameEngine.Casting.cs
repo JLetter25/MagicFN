@@ -286,7 +286,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
             TriggerManaSpent(player, card, item, payment);
             TriggerTargets(item);
-            ReportCrime(item);
+            ReportDeeds(item);
             outcome.IsSuccess = true;
         }
 
@@ -427,7 +427,7 @@ namespace Commander.Core.Engine
             if (ability.IsCycling) Trigger(new TriggerEvent(TriggerType.Cycles) { Card = card, PlayerId = player.PlayerId, Amount = item.X, Item = item });
             TriggerManaSpent(player, card, item, payment);
             TriggerTargets(item);
-            ReportCrime(item);
+            ReportDeeds(item);
         }
 
         private StackItem PutOnStack(Announcement announcement, StackItemKind kind)

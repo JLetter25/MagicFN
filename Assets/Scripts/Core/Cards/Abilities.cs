@@ -101,6 +101,12 @@ namespace Commander.Core.Cards
 
         public bool IsModal => Modes.Count > 1;
 
+        /// <summary>For entwine, with which the player chooses all modes of a list.</summary>
+        internal bool HasAllModesChosen { get; set; }
+
+        /// <summary>Whether a player chooses from a list what it does (700.2). Several parts that all happen, such as both halves of a fused card, are no such list.</summary>
+        internal bool HasModesToChoose => IsModal && (MinimumModes < Modes.Count || MayRepeatModes || HasAllModesChosen);
+
         /// <summary>The targets of these modes, one after the other.</summary>
         internal List<TargetSpec> FindTargets(IEnumerable<int> modes)
         {
@@ -320,6 +326,9 @@ namespace Commander.Core.Cards
         ActivatesExhaustAbility,
         /// <summary>A spell or ability was aimed at an opponent, something of theirs, or a card in their graveyard.</summary>
         CommitsCrime,
+
+        /// <summary>A player chose one or more modes for a spell or ability (700.17), however many it was.</summary>
+        FacesDilemma,
         BecomesMonarch,
 
         /// <summary>A player went into a room of a dungeon. The card is the dungeon, and the amount the number of the room.</summary>

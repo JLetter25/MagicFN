@@ -98,7 +98,7 @@ namespace Commander.Core.Cards
                 case "entwine":
                     if (_behavior.Spell == null || _behavior.Spell.Modes.Count < 2 || cost.HasX) return false;
                     var all = _behavior.Spell.Modes.Count;
-                    _behavior.CastingOptions.Add(new CastingOption("Entwine") { Extra = cost, Ability = new SpellAbility(_behavior.Spell.Text, _behavior.Spell.Modes.ToArray()) { MinimumModes = all, MaximumModes = all } });
+                    _behavior.CastingOptions.Add(new CastingOption("Entwine") { Extra = cost, Ability = new SpellAbility(_behavior.Spell.Text, _behavior.Spell.Modes.ToArray()) { MinimumModes = all, MaximumModes = all, HasAllModesChosen = true } });
                     return true;
 
                 case "freerunning":

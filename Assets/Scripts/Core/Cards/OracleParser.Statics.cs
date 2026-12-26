@@ -460,11 +460,14 @@ namespace Commander.Core.Cards
 
         private static readonly Regex AsLongAs1 = new Regex(@"^As long as (?<if>[^,]+), (?<rest>.+)$", Options);
         private static readonly Regex AsLongAs2 = new Regex(@"^(?<rest>[^""]+) as long as (?<if>[^,""]+)\.$", Options);
+        /// <summary>"As long as you control another Cleric, Rogue, Warrior, or Wizard." Only a condition that is understood as a whole counts.</summary>
+        private static readonly Regex AsLongAsList = new Regex(@"^(?<rest>[^,.""]+) as long as (?<if>[^.""]+, or [^,.""]+)\.$", Options);
 
         private bool TryStatic(string line)
         {
             var match = AsLongAs1.Match(line);
             if (!match.Success) match = AsLongAs2.Match(line);
+            if (!match.Success && _isSeldom) match = AsLongAsList.Match(line);
             Condition condition = null;
             var text = line;
             // "As long as this card is in your graveyard and you control a Mountain, ..."

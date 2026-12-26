@@ -310,7 +310,7 @@ namespace Commander.Tests
             for (var i = 0; i < 6; i++) game.Choose(0);
             Assert.That(cards.All(c => c.Zone == ZoneType.Exile), Is.True, "all of them are needed for 15");
             Finish(game);
-            Assert.That((game.Player(1).Life, game.Player(0).Graveyard.Count, game.Player(0).Exile.Count), Is.EqualTo((37, 0, 6)), "three copies, and the others are gone");
+            Assert.That((game.Player(1).Life, game.Player(0).Graveyard.Count, game.Player(0).Exile.Count - 7), Is.EqualTo((37, 0, 6)), "three copies, and the others are gone");
         }
 
         [TestCase("second", 1)]

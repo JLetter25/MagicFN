@@ -240,9 +240,13 @@ namespace Commander.Core.Cards
         private static readonly Regex Creates = new Regex("\\bcreates? .+ tokens?\\b", Options);
 
         /// <summary>One sentence after the other. When that does not work, the rest may be a passage of its own.</summary>
+        private static readonly Regex MayPutCounter = new Regex(@"^You may put [^.]+? counters? on ", Options);
+
         private Effect ParseSteps(IReadOnlyList<string> sentences, int start) => Try(() =>
         {
             var (it, that) = (_scope.It, _scope.That);
+            // "You may put a +1/+1 counter on ~. If you don't, ...": what became of the cards that were exiled before does not tell whether you did.
+            if (_scope.HasPile && start > 0 && start + 1 < sentences.Count && MayPutCounter.IsMatch(sentences[start]) && sentences[start + 1].StartsWith("If you don't, ", StringComparison.OrdinalIgnoreCase)) return null;
             var step = ParseSentence(sentences[start]);
             var (last, enters) = (start, Enters.IsMatch(sentences[start]));
             if (step != null && start + 1 < sentences.Count && (enters || Creates.IsMatch(sentences[start])) && ParseEnteringCounters(step, sentences[start + 1]) is Effect grown) (step, last) = (grown, start + 1);

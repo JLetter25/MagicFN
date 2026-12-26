@@ -184,6 +184,7 @@ namespace Commander.Tests
             Assert.That(trystan.Name, Is.EqualTo("Trystan, Penitent Culler"));
             game.PassAround();
             Assert.That(game.Player(0).Graveyard.Count, Is.EqualTo(6));
+            game.Choose(0);
             Assert.That(game.Options.Count(o => o.Contains("Elf")), Is.EqualTo(2));
             game.Say("Elf 4");
             Assert.That((game.Player(1).Life, game.Player(0).Exile.Single(c => c.Name == "Elf 4").Zone), Is.EqualTo((38, ZoneType.Exile)));

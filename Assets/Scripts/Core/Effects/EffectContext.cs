@@ -28,6 +28,7 @@ namespace Commander.Core.Effects
             TimesTurnedOver = card.TimesTurnedOver;
             WasCast = card.WasCast;
             EnchantedPlayerId = card.AttachedToPlayerId;
+            HostId = card.AttachedToId;
             CastFrom = card.CastFrom;
             ManaSpent = card.ManaSpent;
             Looks = card.Effective;
@@ -38,7 +39,9 @@ namespace Commander.Core.Effects
             NotedWords = card.NotedWords.ToList();
             Attacks = card.AttackTarget;
             IsSaddled = card.IsSaddled;
+            SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
+            IsTapped = card.IsTapped;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
         }
@@ -65,8 +68,11 @@ namespace Commander.Core.Effects
         internal List<string> NotedWords { get; }
         internal bool WasCast { get; }
         internal bool IsSaddled { get; }
+        internal IReadOnlyList<(int CardId, int ZoneChanges)> SaddledBy { get; }
         internal bool IsMonstrous { get; }
+        internal bool IsTapped { get; }
         internal int? EnchantedPlayerId { get; }
+        internal int? HostId { get; }
         internal ZoneType? CastFrom { get; }
         internal IReadOnlyList<ManaType> ManaSpent { get; }
 
@@ -136,6 +142,7 @@ namespace Commander.Core.Effects
             State = state;
             Source = source;
             ControllerId = controllerId;
+            SourceThen = sourceSnapshot;
             if (sourceSnapshot != null && sourceSnapshot.ZoneChangeCount != source.ZoneChangeCount) _snapshots[source.InstanceId] = sourceSnapshot;
         }
 
@@ -191,6 +198,9 @@ namespace Commander.Core.Effects
 
         /// <summary>The card that the spell or ability comes from.</summary>
         public CardInstance Source { get; }
+
+        /// <summary>While the targets of an ability on the stack are checked: that card as it was when the ability triggered or was used.</summary>
+        internal CardSnapshot SourceThen { get; }
         public int ControllerId { get; }
 
         /// <summary>
@@ -213,6 +223,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For an ability that the source only has because of another card: that card. See <see cref="Characteristics.FindOrigin"/>.</summary>
         internal (int CardId, int ZoneChanges)? Origin { get; set; }
+
+        /// <summary>The spell or ability on the stack whose targets are checked or changed. Null while it is still being announced.</summary>
+        internal StackItem TargetsOf { get; set; }
 
         /// <summary>Null outside a resolution.</summary>
         public StackItem Item { get; }
@@ -324,6 +337,16 @@ namespace Commander.Core.Effects
         /// <summary>Whether the source is saddled, or was when it left the battlefield.</summary>
         internal bool IsSourceSaddled => IsSourceStillThere ? Source.IsSaddled : Remember(Source).IsSaddled;
         internal bool IsSourceMonstrous => IsSourceStillThere ? Source.IsMonstrous : Remember(Source).IsMonstrous;
+        internal bool IsSourceTapped => IsSourceStillThere ? Source.IsTapped : Remember(Source).IsTapped;
+        internal bool IsSourceAttacking => IsSourceStillThere ? State.Combat?.Attackers.Any(a => a.CardId == Source.InstanceId) == true : !Remember(Source).Attacks.Equals(GameTarget.None);
+
+        /// <summary>Whether the source is equipped or enchanted, or was when it left the battlefield.</summary>
+        internal bool HasSource(string attachment) => IsSourceStillThere
+            ? State.Battlefield.Any(e => e.AttachedToId == Source.InstanceId && e.Face.HasType(attachment)) : Remember(Source).Attachments.Any(a => a.Type == attachment);
+
+        /// <summary>The counters on the source, or those that it had when it left the battlefield (608.2h).</summary>
+        internal IReadOnlyDictionary<string, int> SourceCounters => IsSourceStillThere ? Source.Counters : Remember(Source).Counters;
+        internal int CountOnSource(string type) => SourceCounters.TryGetValue(type, out var count) ? count : 0;
 
         /// <summary>
         /// "When enchanted creature dies, return this card to its owner's hand": the Aura goes to the graveyard because of that

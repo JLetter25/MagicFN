@@ -137,6 +137,8 @@ namespace Commander.Core.Cards
             var otherwise = then == null ? null : ParseSentence(last);
             if (otherwise == null || _scope.Targets.Count != targets) return null;
             _scope.Mention(null);
+            // "You may put it onto the battlefield if ... Otherwise, put it into your hand" is also for who does not want to or cannot.
+            if (then is OptionalMay may && Regex.IsMatch(m.Groups["then"].Value, "^you may (?:put|return|exile|sacrifice|discard) ", Options)) then = new Script(c => PlainScripts.OrElse(c, may, otherwise));
             return new Sequence(first, new Conditional(condition, then, otherwise));
         }
 

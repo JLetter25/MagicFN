@@ -174,7 +174,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex EachCombat = new Regex(@"^at the beginning of each combat this turn, (?<then>.+)$", Options);
-        private static readonly Regex TwoCombats = new Regex(@"^after this (?:main )?phase, there (?:is an|are (?<two>two)) additional combat phases?$", Options);
+        private static readonly Regex TwoCombats = new Regex(@"^after this (?<what>main )?phase, there (?:is an|are (?<two>two)) additional combat phases?$", Options);
         private static readonly Regex HalfLibrary = new Regex(@"^(?<who>you|target player|target opponent|that player|each opponent|each player) (?<does>exiles?|mills?) the top half of (?:their|your) library, rounded (?<how>up|down)$", Options);
         private static readonly Regex TakesSpell = new Regex(@"^gain control of (?<what>target [a-z ]*spell|that spell)$", Options);
         private static readonly Regex HandToBottom = new Regex(@"^(?:(?<who>that player|you|each player) )?puts? the cards in (?:their|your) hand on the bottom of (?:their|your) library in any order, then draws? that many cards$", Options);
@@ -200,7 +200,7 @@ namespace Commander.Core.Cards
                 return then == null || _scope.Targets.Count > 0 ? null : new SetUpTrigger(text, new TriggerCondition(TriggerType.BeginningOfCombat), then) { IsRepeated = true, IsOnlyThisTurn = true };
             }
             match = TwoCombats.Match(text);
-            if (match.Success) return match.Groups["two"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.BeginningOfCombat) : new AddPhases(TurnStep.BeginningOfCombat);
+            if (match.Success) return match.Groups["two"].Success ? new AddPhases(match.Groups["what"].Value, TurnStep.BeginningOfCombat, TurnStep.BeginningOfCombat) : new AddPhases(match.Groups["what"].Value, TurnStep.BeginningOfCombat);
             match = HalfLibrary.Match(text);
             if (match.Success)
             {

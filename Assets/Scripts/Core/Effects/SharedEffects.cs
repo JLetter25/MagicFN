@@ -39,8 +39,10 @@ namespace Commander.Core.Effects
         /// <summary>Something that begins after the second main phase of the turn, whenever it was cast.</summary>
         public static IEnumerable<ChoiceRequest> AfterSecondMain(EffectContext c, string text, Effect then)
         {
-            if (c.State.Step == TurnStep.PostcombatMain) return then.Run(c);
-            return c.State.Step > TurnStep.PostcombatMain ? Enumerable.Empty<ChoiceRequest>() : new SetUpTrigger(text, new TriggerCondition(TriggerType.PostcombatMain), then) { IsOnlyThisTurn = true }.Run(c);
+            var count = c.State.MainPhasesThisTurn;
+            if (count == 2 && c.State.Step == TurnStep.PostcombatMain) return then.Run(c);
+            var second = new TriggerCondition(TriggerType.PostcombatMain) { Fits = (_, x) => x.State.MainPhasesThisTurn == 2 };
+            return count >= 2 ? Enumerable.Empty<ChoiceRequest>() : new SetUpTrigger(text, second, then) { IsOnlyThisTurn = true }.Run(c);
         }
 
         /// <summary>Rolls a die, and does what its table says. Some results allow another roll.</summary>

@@ -274,7 +274,7 @@ namespace Commander.Core.Cards
                 var ways = new[] { "one", "two" }.Select(g => Regex.Replace(m.Groups[g].Value, " of their choice$", "", Options)).Select(t => (Text: Wording.Capitalize(t), Cost: p.ParseCost(t))).ToArray();
                 p._scope.ThatPlayer = PlayerSet.Deciding;
                 var hurt = p.ParseSentence(m.Groups["does"].Value + "that player");
-                return hurt == null || ways.Any(w => w.Cost == null || w.Cost.HasX) ? null : new Script(c => SeldomScripts.HurtWhoDoesNot(c, ways, hurt));
+                return hurt == null || ways.Any(w => w.Cost == null || w.Cost.HasX) ? null : new EachUnless(PlayerSet.Opponents, ways, hurt);
             }),
             new Rule(@"Choose a number between (?<from>\d+) and (?<to>\d+)\. (?<then>.+)", (p, m) =>
             {

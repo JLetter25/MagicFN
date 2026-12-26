@@ -55,7 +55,8 @@ namespace Commander.Core.Cards
                 onlyIn = OnlyInExile.IsMatch(intervening.Groups["condition"].Value) ? ZoneType.Exile : OnlyInGraveyard.IsMatch(intervening.Groups["condition"].Value) ? ZoneType.Graveyard : (ZoneType?)null;
                 text = intervening.Groups["rest"].Value;
                 RememberFromCondition(intervening.Groups["condition"].Value);
-                if ((_scope.It == null || onlyIn != null) && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
+                // "If ~ has fewer than three charge counters on it, put a charge counter on it" is about this card, whatever the event was about.
+                if (Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
             if (_scope.X == null && conditions.All(c => c.Type == TriggerType.CastSpell && (_hasX && c.Subject == TriggerSubject.Source || SpellWithX.IsMatch(line)))) _scope.X = XOfTheSpell;
             var modes = ParseModes(text, out var minimum, out var maximum);
@@ -249,7 +250,8 @@ namespace Commander.Core.Cards
                 : step == "second main phase" || step == "postcombat main phase" ? TriggerType.PostcombatMain
                 : step.StartsWith("combat", StringComparison.Ordinal) ? TriggerType.BeginningOfCombat : TriggerType.PrecombatMain)
             {
-                Player = whose == "your" || whose == "each of your" || step.EndsWith("your turn", StringComparison.Ordinal) ? Side.You : whose == "each opponent's" ? Side.Opponent : Side.Any
+                Player = whose == "your" || whose == "each of your" || step.EndsWith("your turn", StringComparison.Ordinal) ? Side.You : whose == "each opponent's" ? Side.Opponent : Side.Any,
+                Fits = step == "second main phase" ? (_, c) => c.State.MainPhasesThisTurn == 2 : (Func<TriggerEvent, EffectContext, bool>)null
             };
         }
 

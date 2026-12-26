@@ -371,17 +371,27 @@ namespace Commander.Core.State
         {
             payment = null;
             if (!IsSupported || terms.PhyrexianPaidWithLife > PhyrexianCount) return false;
-            var generic = Math.Max(0, Generic + terms.X * XCount + terms.ExtraGeneric);
+            var (generic, less) = FindGeneric(terms);
             var usable = pool.Units.Where(terms.Accepts).ToList();
-            if (usable.Count < generic + _symbols.Count - terms.PhyrexianPaidWithLife) return false;
+            if (usable.Count < generic + _symbols.Count(s => less == 0 || s.GenericAlternative == 0) - terms.PhyrexianPaidWithLife) return false;
 
             var spent = new List<ManaUnit>();
-            if (!Pay(0, Pile.Sort(usable, terms.PrefersSnow), generic, terms.PhyrexianPaidWithLife, spent, terms.PrefersSnow)) return false;
+            if (!Pay(0, Pile.Sort(usable, terms.PrefersSnow), generic, less, terms.PhyrexianPaidWithLife, spent, terms.PrefersSnow)) return false;
             payment = spent;
             return true;
         }
 
-        private bool Pay(int index, List<Pile> piles, int generic, int lifeLeft, List<ManaUnit> payment, bool prefersSnow)
+        /// <summary>
+        /// The generic mana to pay, and what is left of a reduction when that is nothing. The rest still counts for symbols such as {2/W} that
+        /// are paid with generic mana. (601.2b, 601.2f)
+        /// </summary>
+        internal (int Generic, int Less) FindGeneric(PaymentTerms terms)
+        {
+            var generic = Generic + terms.X * XCount + terms.ExtraGeneric;
+            return (Math.Max(0, generic), Math.Max(0, -generic));
+        }
+
+        private bool Pay(int index, List<Pile> piles, int generic, int less, int lifeLeft, List<ManaUnit> payment, bool prefersSnow)
         {
             if (index == _symbols.Count) return lifeLeft == 0 && PayGeneric(piles, generic, payment, prefersSnow);
 
@@ -391,13 +401,13 @@ namespace Commander.Core.State
                 if (pile.Count == 0 || !symbol.Accepts(pile.Unit)) continue;
                 pile.Count--;
                 payment.Add(pile.Unit);
-                if (Pay(index + 1, piles, generic, lifeLeft, payment, prefersSnow)) return true;
+                if (Pay(index + 1, piles, generic, less, lifeLeft, payment, prefersSnow)) return true;
                 payment.RemoveAt(payment.Count - 1);
                 pile.Count++;
             }
-            if (symbol.IsPhyrexian && lifeLeft > 0 && Pay(index + 1, piles, generic, lifeLeft - 1, payment, prefersSnow)) return true;
-            return symbol.GenericAlternative > 0 &&
-                   Pay(index + 1, piles, generic + symbol.GenericAlternative, lifeLeft, payment, prefersSnow);
+            if (symbol.IsPhyrexian && lifeLeft > 0 && Pay(index + 1, piles, generic, less, lifeLeft - 1, payment, prefersSnow)) return true;
+            var alternative = symbol.GenericAlternative;
+            return alternative > 0 && Pay(index + 1, piles, generic + Math.Max(0, alternative - less), Math.Max(0, less - alternative), lifeLeft, payment, prefersSnow);
         }
 
         /// <summary>Spends restricted mana first, then colorless mana, and then whichever color there is most of.</summary>

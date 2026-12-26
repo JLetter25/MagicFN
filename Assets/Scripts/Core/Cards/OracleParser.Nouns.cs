@@ -748,11 +748,11 @@ namespace Commander.Core.Cards
                 var colors = new[] { "first", "second" }.Where(g => match.Groups[g].Success).Select(g => ParseColor(match.Groups[g].Value)).ToList();
                 return colors.Contains(null) ? null : Amount.Devotion(colors.Select(c => c.Value).ToArray());
             }
-            match = Regex.Match(text, @"^(?<what>its|~'s|that creature's|that card's|that permanent's|that spell's|that artifact's|that enchantment's|that land's|that token's|the sacrificed (?:creature|permanent|artifact)'s) (?<stat>power|toughness|mana value)$", Options);
+            match = Regex.Match(text, @"^(?<what>its|~'s|that creature's|that card's|that permanent's|that spell's|that artifact's|that enchantment's|that land's|that token's|the (?:sacrificed|chosen) (?:creature|permanent|artifact)'s|the chosen card's) (?<stat>power|toughness|mana value)$", Options);
             if (match.Success)
             {
                 var what = match.Groups["what"].Value.ToLowerInvariant();
-                var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what == "~'s" ? _scope.This : what == "its" ? _scope.It : what == "that spell's" ? ThatSpell : _scope.That;
+                var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what.StartsWith("the chosen", StringComparison.Ordinal) ? _scope.Chosen : what == "~'s" ? _scope.This : what == "its" ? _scope.It : what == "that spell's" ? ThatSpell : _scope.That;
                 if (cards == null) return null;
                 return match.Groups["stat"].Value == "power" ? Amount.PowerOf(cards)
                     : match.Groups["stat"].Value == "toughness" ? Amount.ToughnessOf(cards) : Amount.ManaValueOf(cards);
@@ -927,11 +927,11 @@ namespace Commander.Core.Cards
             {
                 switch (match.Groups["what"].Value.ToLowerInvariant())
                 {
-                    case "untapped": return new Condition(text, c => !c.Source.IsTapped);
-                    case "tapped": return new Condition(text, c => c.Source.IsTapped);
-                    case "equipped": return new Condition(text, c => c.State.Battlefield.Any(e => e.AttachedToId == c.Source.InstanceId && e.Face.HasType("Equipment")));
-                    case "enchanted": return new Condition(text, c => c.State.Battlefield.Any(e => e.AttachedToId == c.Source.InstanceId && e.Face.HasType("Aura")));
-                    default: return new Condition(text, c => c.State.Combat?.Attackers.Any(a => a.CardId == c.Source.InstanceId) == true);
+                    case "untapped": return new Condition(text, c => !c.IsSourceTapped);
+                    case "tapped": return new Condition(text, c => c.IsSourceTapped);
+                    case "equipped": return new Condition(text, c => c.HasSource("Equipment"));
+                    case "enchanted": return new Condition(text, c => c.HasSource("Aura"));
+                    default: return new Condition(text, c => c.IsSourceAttacking);
                 }
             }
             match = Regex.Match(text, @"^(?<who>you have|an opponent has|a player has) (?<number>\w+) or (?<limit>more|less|fewer) (?<what>life|cards in hand|opponents)$", Options);

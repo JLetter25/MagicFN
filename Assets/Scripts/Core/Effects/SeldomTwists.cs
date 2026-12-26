@@ -85,13 +85,8 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CopyForToken(EffectContext c, Effect create)
         {
             foreach (var request in create.Run(c)) yield return request;
-            var tokens = c.Selected.ToList();
-            var spell = StackTargets.OfTrigger(c);
-            if (spell == null) yield break;
-            var before = c.State.Stack.Select(o => o.Id).ToList();
-            foreach (var request in new CopyOnStack(StackTargets.OfTrigger).Run(c)) yield return request;
-            if (tokens.Count == 0) yield break;
-            foreach (var copy in c.State.Stack.Where(o => !before.Contains(o.Id)).ToList()) c.Game.ChangeTarget(copy, GameTarget.Card(tokens[0]));
+            var tokens = CardSet.Selected.Find(c);
+            foreach (var request in new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = _ => tokens.FirstOrDefault() }.Run(c)) yield return request;
         }
 
         /// <summary>For Midnight Crusader Shuttle.</summary>
@@ -246,7 +241,7 @@ namespace Commander.Core.Effects
             var card = c.State.GetCard(ask.CardId.Value);
             c.Game.ExileFaceDown(new[] { card.InstanceId }, c.ControllerId);
             if (card.Zone != ZoneType.Exile || card.Face.IsLand) yield break;
-            SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.ManaCost.Minus(ManaCost.Parse("{" + less + "}"), false));
+            SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.ManaCost?.Minus(ManaCost.Parse("{" + less + "}")));
             // It can also be cast for a foretell cost of its own.
             SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.Behavior.ForetellCost);
         }
@@ -293,7 +288,9 @@ namespace Commander.Core.Effects
         /// <summary>For Fortune, Loyal Steed.</summary>
         public static IEnumerable<ChoiceRequest> RideAway(EffectContext c)
         {
-            var riders = c.Source.SaddledBy.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Battlefield && o.IsCreature).ToList();
+            // Also when the Mount itself is gone.
+            var riders = c.Remember(c.Source).SaddledBy.Distinct().Select(r => (Card: c.State.GetCard(r.CardId), r.ZoneChanges))
+                .Where(r => r.Card.ZoneChangeCount == r.ZoneChanges && r.Card.Zone == ZoneType.Battlefield && r.Card.IsCreature).Select(r => r.Card).ToList();
             var going = CardSet.Source.Find(c).Where(o => o.Zone == ZoneType.Battlefield).Select(o => o.InstanceId).ToList();
             if (riders.Count > 0)
             {

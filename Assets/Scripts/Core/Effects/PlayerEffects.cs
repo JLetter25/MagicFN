@@ -27,6 +27,8 @@ namespace Commander.Core.Effects
             return players.Count > 0 && players.All(p => context.State.CanDraw(p, Math.Max(0, _count.Evaluate(context))));
         }
 
+        internal override Effect ForAll(PlayerSet who) => _who.Text == PlayerSet.Deciding.Text && _count.IsFixed ? new DrawCards(who, _count) : null;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var total = 0;
@@ -55,7 +57,13 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
+        /// <summary>For "each player discards half the cards in their hand": a number that is different for every player.</summary>
+        internal Func<EffectContext, PlayerState, int> CountFor { get; set; }
+
         internal override bool IsPossible(EffectContext context) => _count == null || _who.Find(context).Any(p => p.Hand.Count >= _count.Evaluate(context));
+
+        internal override Effect ForAll(PlayerSet who) =>
+            _who.Text == PlayerSet.Deciding.Text && CountFor == null && _count?.IsFixed != false ? new DiscardCards(who, _count) : null;
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
@@ -65,7 +73,7 @@ namespace Commander.Core.Effects
             foreach (var player in _who.Find(context))
             {
                 var hand = player.Hand.ToList();
-                var count = _count?.Evaluate(context) ?? hand.Count;
+                var count = CountFor?.Invoke(context, player) ?? _count?.Evaluate(context) ?? hand.Count;
                 var chosen = new List<CardInstance>();
                 while (chosen.Count < Math.Min(count, player.Hand.Count))
                 {
@@ -129,6 +137,8 @@ namespace Commander.Core.Effects
             return players.Count > 0 && players.All(p => !context.State.FindRules(RuleType.CannotLoseLife, p).Any());
         }
 
+        internal override string DescribeForDeciding(EffectContext context) => _who.Text == PlayerSet.Deciding.Text ? $"Lose {Math.Max(0, _amount.Evaluate(context))} life" : null;
+
         protected override void Apply(EffectContext context)
         {
             var amount = Math.Max(0, _amount.Evaluate(context));
@@ -161,6 +171,8 @@ namespace Commander.Core.Effects
 
         /// <summary>What deals the damage. Normally the card itself.</summary>
         public CardSet From { get; internal set; }
+
+        internal override string DescribeForDeciding(EffectContext context) => _players?.Text == PlayerSet.Deciding.Text && _cards == null ? $"Take {Math.Max(0, _amount.Evaluate(context))} damage" : null;
 
         /// <summary>For "Excess damage is dealt to that creature's controller instead."</summary>
         internal bool SpillsOver { get; set; }
@@ -248,23 +260,28 @@ namespace Commander.Core.Effects
         /// <summary>For "from among them": the milled cards are found as <see cref="CardSet.Selected"/>.</summary>
         internal bool SelectsCards { get; set; }
 
+        /// <summary>For "each player mills half their library": a number that is different for every player.</summary>
+        internal Func<PlayerState, int> CountFor { get; set; }
+
         public Mill(PlayerSet who, Amount count)
         {
             _who = who;
             _count = count;
         }
 
+        private int FindCount(PlayerState player, EffectContext context) => CountFor?.Invoke(player) ?? _count.Evaluate(context);
+
         /// <summary>Nobody can choose to mill more cards than there are in the library (701.17b).</summary>
         internal override bool IsPossible(EffectContext context)
         {
             var players = _who.Find(context);
-            return players.Count > 0 && players.All(p => p.Library.Count >= _count.Evaluate(context));
+            return players.Count > 0 && players.All(p => p.Library.Count >= FindCount(p, context));
         }
 
         protected override void Apply(EffectContext context)
         {
             if (SelectsCards) context.Selected.Clear();
-            var cards = _who.Find(context).SelectMany(player => player.Library.Take(context.Game.FindMillCount(player.PlayerId, _count.Evaluate(context)))).Select(c => c.InstanceId).ToList();
+            var cards = _who.Find(context).SelectMany(player => player.Library.Take(context.Game.FindMillCount(player.PlayerId, FindCount(player, context)))).Select(c => c.InstanceId).ToList();
             context.Game.Mill(cards);
             if (SelectsCards) context.Selected.AddRange(cards);
         }
@@ -305,23 +322,26 @@ namespace Commander.Core.Effects
         /// <summary>For "up to three cards".</summary>
         internal bool IsUpTo { get; set; }
 
+        internal override Effect ForAll(PlayerSet who)
+        {
+            if (Who.Text != PlayerSet.Deciding.Text || IsByYou) return null;
+            var all = (SearchLibrary)MemberwiseClone();
+            all.Who = who;
+            return all;
+        }
+
         /// <summary>Who searches simply for "a card", without saying which kind, has to find one (rule 701.23d).</summary>
         private bool HasToFind => !IsUpTo && (_filter.Text == "card" || _filter.Text == "cards");
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             // Found first, because it may be the controller of the card that was selected before.
-            var who = Who.Find(context).ToList();
+            var players = Who.Find(context).Select(p => (Player: p, Searcher: IsByYou ? context.Controller : p)).ToList();
+            var searches = players.Where(p => Searching.IsPossible(context, p.Searcher)).Select(p => (p.Player, p.Searcher, Found: new List<CardInstance>())).ToList();
             context.Selected.Clear();
-            foreach (var player in who)
+            // Everybody decides what to find before any of the cards moves (701.23i).
+            foreach (var (player, searcher, found) in searches)
             {
-                var searcher = IsByYou ? context.Controller : player;
-                if (!Searching.IsPossible(context, searcher))
-                {
-                    context.Game.Shuffle(player.PlayerId);
-                    continue;
-                }
-                var found = new List<CardInstance>();
                 for (var i = 0; i < _destinations.Length; i++)
                 {
                     // Copies of the same card are interchangeable here, so each name is offered once.
@@ -334,20 +354,28 @@ namespace Commander.Core.Effects
                     if (ask.CardId == null) break;
                     found.Add(context.State.GetCard(ask.CardId.Value));
                 }
+            }
 
+            var (moves, controllers) = (new List<(CardInstance Card, ZoneType To, PlayerState Library)>(), new Dictionary<int, int>());
+            foreach (var (player, searcher, found) in searches)
+            {
                 Searching.GiveAway(context, searcher, player, found);
-                var places = found.Select((card, i) => Instead?.Invoke(card, context) ?? _destinations[i]).ToList();
-                var toTop = found.Where((_, i) => places[i] == ZoneType.Library).ToList();
-                var toBattlefield = found.Where((_, i) => places[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
-                foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => searcher.PlayerId, IsTapped)) yield return request;
-                for (var i = 0; i < found.Count; i++)
-                {
-                    if (places[i] != ZoneType.Library && places[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, places[i]);
-                    context.Selected.Add(found[i].InstanceId);
-                }
-                context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
+                moves.AddRange(found.Select((card, i) => (card, Instead?.Invoke(card, context) ?? _destinations[i], player)));
+                foreach (var card in found) controllers[card.InstanceId] = searcher.PlayerId;
+            }
+            var toBattlefield = moves.Where(m => m.To == ZoneType.Battlefield).Select(m => m.Card.InstanceId).ToList();
+            foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, card => controllers[card.InstanceId], IsTapped)) yield return request;
+            foreach (var move in moves)
+            {
+                if (move.To != ZoneType.Library && move.To != ZoneType.Battlefield) context.Game.MoveCard(move.Card.InstanceId, move.To);
+                context.Selected.Add(move.Card.InstanceId);
+            }
+            foreach (var (player, searcher) in players)
+            {
+                if (searches.Any(s => s.Player == player)) context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
+                // Who cannot search still shuffles.
                 context.Game.Shuffle(player.PlayerId);
-                foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
+                foreach (var move in moves.Where(m => m.Library == player && m.To == ZoneType.Library)) context.Game.MoveCard(move.Card.InstanceId, ZoneType.Library);
             }
         }
     }
@@ -392,7 +420,8 @@ namespace Commander.Core.Effects
                 foreach (var request in ArrangeTop.Arrange(context, player, kept, order)) yield return request;
                 context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
                 context.Game.ArrangeLibraryTop(player.PlayerId, order);
-                if (cards.Count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
+                // Also with an empty library, but not for "scry 0" (701.22b, 701.22d).
+                if (count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
                 if (away.Count > 0 && !_isSurveil) context.Game.Report(new TriggerEvent(TriggerType.ScriesToBottom) { PlayerId = player.PlayerId, Amount = away.Count });
             }
         }

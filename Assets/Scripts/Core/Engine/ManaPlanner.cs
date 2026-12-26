@@ -201,12 +201,16 @@ namespace Commander.Core.Engine
 
         private IReadOnlyList<(CardInstance, ManaOption)> Find()
         {
-            var generic = Math.Max(0, _cost.Generic + _terms.X * _cost.XCount + _terms.ExtraGeneric);
-            return Cover(0, generic, _terms.PhyrexianPaidWithLife) ? Arrange() : null;
+            var (generic, less) = _cost.FindGeneric(_terms);
+            return Cover(0, generic, less, _terms.PhyrexianPaidWithLife) ? Arrange() : null;
         }
 
         /// <summary>Finds mana for one symbol after the other, and goes back when a later one is left without.</summary>
-        private bool Cover(int index, int generic, int lifeLeft)
+        /// <param name="index">The symbol to pay for now.</param>
+        /// <param name="generic">The generic mana to pay in the end.</param>
+        /// <param name="less">What is left of a reduction, for symbols such as {2/W}.</param>
+        /// <param name="lifeLeft">For how many symbols life still has to be paid.</param>
+        private bool Cover(int index, int generic, int less, int lifeLeft)
         {
             if (++_steps > MaximumSteps) return false;
             if (index == _cost.Symbols.Count) return lifeLeft == 0 && CoverGeneric(generic);
@@ -217,7 +221,7 @@ namespace Commander.Core.Engine
                 var unit = _spare[i];
                 if (!symbol.Accepts(unit) || _spare.Take(i).Any(u => u.IsSameAs(unit))) continue;
                 _spare.RemoveAt(i);
-                if (Cover(index + 1, generic, lifeLeft)) return true;
+                if (Cover(index + 1, generic, less, lifeLeft)) return true;
                 _spare.Insert(i, unit);
             }
 
@@ -232,15 +236,16 @@ namespace Commander.Core.Engine
                     source.IsTapped = true;
                     _taps.Add(new Tap(use, isForSymbol: true));
                     _spare.AddRange(rest);
-                    if (Cover(index + 1, generic + use.Price, lifeLeft)) return true;
+                    if (Cover(index + 1, generic + use.Price, less, lifeLeft)) return true;
                     _spare.RemoveRange(_spare.Count - rest.Count, rest.Count);
                     _taps.RemoveAt(_taps.Count - 1);
                     source.IsTapped = false;
                 }
             }
 
-            if (symbol.IsPhyrexian && lifeLeft > 0 && Cover(index + 1, generic, lifeLeft - 1)) return true;
-            return symbol.GenericAlternative > 0 && Cover(index + 1, generic + symbol.GenericAlternative, lifeLeft);
+            if (symbol.IsPhyrexian && lifeLeft > 0 && Cover(index + 1, generic, less, lifeLeft - 1)) return true;
+            var alternative = symbol.GenericAlternative;
+            return alternative > 0 && Cover(index + 1, generic + Math.Max(0, alternative - less), Math.Max(0, less - alternative), lifeLeft);
         }
 
         private static bool IsTapped(Use use) => use.Option.Help != null && use.Option.Help != Keyword.Delve;

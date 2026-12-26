@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
                     return true;
                 case "saddle" when number > 0:
                     _behavior.Activated.Add(new ActivatedAbility(text, new Cost { TapPower = number }, new Mode(text,
-                        new Act(c => c.Game.Saddle(c.Source.InstanceId, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => p.Card.CardId).ToList())))) { IsSorcerySpeed = true });
+                        new Act(c => c.Game.Saddle(c.Source.InstanceId, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => (p.Card.CardId, p.Card.ZoneChangeCount)).ToList())))) { IsSorcerySpeed = true });
                     return true;
                 case "graft" when number > 0:
                     return _behavior.Enters?.CounterType == null && Expand($"~ enters with {(number == 1 ? "a +1/+1 counter" : Wording.Number(number) + " +1/+1 counters")} on it.",
@@ -59,7 +59,7 @@ namespace Commander.Core.Cards
         private static readonly Rule[] DesignationRules =
         {
             new Rule("(?<cards>.+?) becomes (?<not>un)?prepared", (p, m) => p.On(m, c => new Act(x => { foreach (var card in c.Find(x)) x.Game.SetPrepared(card.InstanceId, !m.Groups["not"].Success); }))),
-            new Rule("(?<cards>.+?) becomes saddled(?: until end of turn)?", (p, m) => p.On(m, c => new Act(x => { foreach (var card in c.Find(x)) x.Game.Saddle(card.InstanceId, Array.Empty<int>()); }))),
+            new Rule("(?<cards>.+?) becomes saddled(?: until end of turn)?", (p, m) => p.On(m, c => new Act(x => { foreach (var card in c.Find(x)) x.Game.Saddle(card.InstanceId, Array.Empty<(int, int)>()); }))),
             new Rule("monstrosity (?<n>#)", (p, m) => p._isSpell ? null : p.With(m, n => new Act(c => { if (c.IsSourceStillThere) c.Game.BecomeMonstrous(c.Source.InstanceId, Math.Max(0, n.Evaluate(c))); }))),
             new Rule("it becomes (?<what>day|night)", (p, m) => new Act(c => c.Game.SetNight(m.Groups["what"].Value.Equals("night", StringComparison.OrdinalIgnoreCase)))),
             new Rule("unlock a locked door of (?<cards>.+)", (p, m) => p.On(m, c => new UnlockDoor(c)))

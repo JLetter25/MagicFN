@@ -255,7 +255,7 @@ namespace Commander.Core.State
 
         /// <summary>For Mounts: whether it was saddled this turn, and by which creatures.</summary>
         public bool IsSaddled { get; internal set; }
-        internal List<int> SaddledBy { get; } = new List<int>();
+        internal List<(int CardId, int ZoneChanges)> SaddledBy { get; } = new List<(int CardId, int ZoneChanges)>();
 
         /// <summary>Whether it has become monstrous, which can happen only once.</summary>
         public bool IsMonstrous { get; internal set; }
@@ -611,6 +611,19 @@ namespace Commander.Core.State
         {
             _usedThisTurn.Clear();
             _resolvedThisTurn.Clear();
+        }
+
+        /// <summary>A copy gets new abilities, also when it already was a copy of the same card. So what is limited to once can be used again.</summary>
+        internal void ForgetUses(CardBehavior copied)
+        {
+            foreach (var ability in copied.Triggers) _usedThisTurn.Remove(ability.SharedLimit ?? ability);
+            foreach (var rule in copied.Statics.Select(s => s.Rule).Where(r => r != null)) _usedThisTurn.Remove(rule.SharedLimit ?? rule);
+            foreach (var ability in copied.Activated)
+            {
+                _usedThisTurn.Remove(ability);
+                _usedThisTurn.Remove((ability, 2));
+                _exhausted.Remove(ability);
+            }
         }
 
         // For "if this is the second time this ability has resolved this turn".

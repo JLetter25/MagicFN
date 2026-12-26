@@ -438,7 +438,7 @@ namespace Commander.Core.Cards
                 if (filter == null) return null;
                 p._scope.UsesX = true;
                 var x = p._scope.X ?? Amount.X;
-                return new ForEachPlayer(PlayerSet.Everyone, new SearchForAmount(filter, x, ZoneType.Battlefield, m.Groups["tapped"].Success) { Who = PlayerSet.Deciding });
+                return new SearchForAmount(filter, x, ZoneType.Battlefield, m.Groups["tapped"].Success) { Who = PlayerSet.Everyone };
             }),
             new Rule("that player adds (?<mana>MANA) for each (?<what>[a-z]+) they control", (p, m) =>
             {
@@ -541,7 +541,7 @@ namespace Commander.Core.Cards
                 if (then == null) return null;
                 var who = m.Groups["who"].Value == "opponent" ? PlayerSet.Opponents : PlayerSet.Everyone;
                 var question = Capitalize(text.Substring(0, 1)) + text.Substring(1) + "?";
-                return p.Then(m, new Script(c => MiddleScripts.AskWhoPays(c, who, player => cost ?? new Cost { Life = (player.Life + 1) / 2 }, question, then)));
+                return p.Then(m, new Script(c => MiddleScripts.AskWhoPays(c, who, cost, question, then)));
             }),
             new Rule(@"(?<pump>~ gets \+1/\+0 until end of turn)\. When its power becomes (?<n>\d+) this way, (?<then>.+)", (p, m) =>
             {
@@ -550,8 +550,12 @@ namespace Commander.Core.Cards
                 var n = int.Parse(m.Groups["n"].Value);
                 return then == null ? null : new Script(c => MiddleScripts.ReachPower(c, pump, n, then));
             }),
-            new Rule(@"(?<may>you may )?copy that spell\. The copy targets ~\.", (p, m) => !p._scope.IsAboutCastSpell ? null
-                : m.Groups["may"].Success ? (Effect)new OptionalMay("Copy that spell?", new Script(MiddleScripts.CopyForItself)) : new Script(MiddleScripts.CopyForItself)),
+            new Rule(@"(?<may>you may )?copy that spell\. The copy targets ~\.", (p, m) =>
+            {
+                if (!p._scope.IsAboutCastSpell) return null;
+                var copy = new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = c => c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield ? c.Source : null };
+                return m.Groups["may"].Success ? (Effect)new OptionalMay("Copy that spell?", copy) : copy;
+            }),
             new Rule(@"(?<before>.+? )?When(?:ever)? that creature (?<event>deals combat damage(?: to a player)?|deals damage|is dealt damage|attacks|dies) this turn, (?<then>.+)", (p, m) =>
             {
                 var before = m.Groups["before"].Success ? p.ParseEffect(m.Groups["before"].Value.Trim()) : new Sequence();

@@ -188,10 +188,13 @@ namespace Commander.Core.Effects
             {
                 var item = state.Stack.FirstOrDefault(i => i.Id == abilityId && i.Kind == StackItemKind.Ability);
                 if (item == null || spec.Abilities?.Invoke(item, context) != true) return $"That is not {spec.Text}.";
+                if (item == context.TargetsOf) return $"{item.Name} cannot target itself.";
                 return context.CanPayWithTarget?.Invoke(target) == false ? $"You cannot pay the mana to target {item.Name}." : null;
             }
 
             if (!state.TryGetCard(target.CardId.Value, out var card)) return "A target does not exist.";
+            // A spell on the stack is no legal target for itself (115.5).
+            if (card.Zone == ZoneType.Stack && context.TargetsOf?.Kind == StackItemKind.Spell && context.TargetsOf.SourceCardId == card.InstanceId) return $"{card.Name} cannot target itself.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Exile && spec.AlsoSuspended != null) return card.IsSuspended && spec.AlsoSuspended.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Graveyard && spec.AlsoInGraveyards != null) return spec.AlsoInGraveyards.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
@@ -213,7 +216,7 @@ namespace Commander.Core.Effects
             (r.Ability.Rule.Player == Side.Any || r.ControllerId == context.ControllerId) && (card == null ? r.Ability.Rule.AlsoPlayers : r.Fits(r.Ability.Rule.Cards, card)));
 
         /// <summary>Whether a spell chooses its targets, and not an ability.</summary>
-        private static bool IsBySpell(EffectContext context) => context.Item == null ? context.IsAnnouncing : context.Item.Kind == StackItemKind.Spell;
+        private static bool IsBySpell(EffectContext context) => (context.TargetsOf ?? context.Item) is StackItem item ? item.Kind == StackItemKind.Spell : context.IsAnnouncing;
 
         /// <summary>Hexproof, shroud and protection.</summary>
         private static string GetProtectionError(CardInstance card, EffectContext context)

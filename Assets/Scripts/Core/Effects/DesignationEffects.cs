@@ -17,9 +17,9 @@ namespace Commander.Core.Effects
             yield return ask;
             if (ask.CardId == null) yield break;
             var card = context.State.GetCard(ask.CardId.Value);
-            var before = new CardSnapshot(card);
+            // Told first, because whatever sees it may be what is sacrificed.
+            context.Game.Report(new TriggerEvent(TriggerType.Exploits) { Card = card, Snapshot = new CardSnapshot(card), Source = context.Source, PlayerId = context.ControllerId });
             context.Game.Sacrifice(new[] { card.InstanceId });
-            context.Game.Report(new TriggerEvent(TriggerType.Exploits) { Card = card, Snapshot = before, Source = context.Source, PlayerId = context.ControllerId });
         }
     }
 

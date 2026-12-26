@@ -205,10 +205,9 @@ namespace Commander.Core.Effects
 
         /// <summary>What happens to a card that fits, and what to one that does not. Each gets it as the selected card.</summary>
         public (CardFilter Filter, Effect Then, bool IsOptional)[] Cases { get; set; } = Array.Empty<(CardFilter, Effect, bool)>();
-        public Effect Otherwise { get; set; }
 
-        /// <summary>For "if you don't put the card onto the battlefield": also when the player does not want to.</summary>
-        public bool IsAlsoForNo { get; set; }
+        /// <summary>Also when the player does not want what they may do with a card that fits.</summary>
+        public Effect Otherwise { get; set; }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
@@ -227,11 +226,7 @@ namespace Commander.Core.Effects
                     {
                         var ask = ChoiceRequest.YesOrNo(context.ControllerId, $"{context.Source.Name}: the top card is {card.Name}. Use it?", card.InstanceId);
                         yield return ask;
-                        if (!ask.IsYes)
-                        {
-                            isDone = !IsAlsoForNo;
-                            break;
-                        }
+                        if (!ask.IsYes) break;
                     }
                     foreach (var request in then.Run(context)) yield return request;
                     isDone = true;

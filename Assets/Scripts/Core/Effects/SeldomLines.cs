@@ -481,19 +481,8 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Mirrorwing Dragon: the copies belong to whoever cast the spell.</summary>
-        public static IEnumerable<ChoiceRequest> CopyForTheirOthers(EffectContext c)
-        {
-            var spell = c.Trigger?.Item;
-            var index = spell == null ? -1 : spell.Targets.ToList().FindIndex(t => !t.IsNone);
-            if (index < 0 || index >= spell.TargetSpecs.Count) yield break;
-            var context = new EffectContext(c.State, c.State.GetCard(spell.SourceCardId), spell.ControllerId, spell.SourceSnapshot) { AnnouncedX = spell.X };
-            var others = c.State.GetPlayer(spell.ControllerId).Battlefield.Where(o => o.IsCreature && o != c.Source && Targeting.GetError(spell.TargetSpecs[index], GameTarget.Card(o.InstanceId), context) == null).ToList();
-            foreach (var other in others)
-            {
-                foreach (var request in c.Game.CopyStackItem(spell, spell.ControllerId, false)) yield return request;
-                c.Game.ChangeTarget(c.State.Stack[c.State.Stack.Count - 1], GameTarget.Card(other.InstanceId));
-            }
-        }
+        public static IEnumerable<ChoiceRequest> CopyForTheirOthers(EffectContext c) =>
+            c.Trigger?.Item is StackItem spell ? CopyOnStack.ForOthers(c, spell.ControllerId) : Enumerable.Empty<ChoiceRequest>();
 
         public static IEnumerable<ChoiceRequest> PayUpkeep(EffectContext c, int price)
         {

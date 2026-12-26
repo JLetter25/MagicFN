@@ -469,9 +469,9 @@ namespace Commander.Core.Cards
                 p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, target));
                 return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
             }),
-            new Rule(@"(?<may>you may )?copy (?:that spell|it)(?:, except (?:the copy isn't|it isn't) (?<legend>legendary))?", (p, m) =>
+            new Rule(@"(?<may>you may )?copy (?<what>that spell|it)(?:, except (?:the copy isn't|it isn't) (?<legend>legendary))?", (p, m) =>
             {
-                if (!p._scope.IsAboutCastSpell || p._scope.It?.Text != CardSet.TriggerCard.Text) return null;
+                if (!p.IsSpellThatWasCast(m.Groups["what"].Value)) return null;
                 p._scope.Copied = new CopyOnStack(StackTargets.OfTrigger) { Changes = m.Groups["legend"].Success ? new CopyChanges { IsNotLegendary = true } : null };
                 return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
             }),
@@ -515,7 +515,7 @@ namespace Commander.Core.Cards
                 return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success, KnownTo = m.Groups["seen"].Success ? PlayerSet.You : null };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>
-                m.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat)),
+                m.Groups["main"].Success ? new AddPhases(m.Groups["what"].Value, TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(m.Groups["what"].Value, TurnStep.BeginningOfCombat)),
             new Rule(@"you have no maximum hand size for the rest of the game", (p, m) => new RemoveMaximumHandSize()),
             new Rule(@"you get an emblem with ""(?<text>[^""]+)""(?: and ""(?<more>[^""]+)"")?", (p, m) =>
             {

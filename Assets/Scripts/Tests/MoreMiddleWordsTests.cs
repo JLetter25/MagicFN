@@ -571,7 +571,7 @@ namespace Commander.Tests
 
         [TestCase("Sacrifice", 40, 0)]
         [TestCase("Pay 3 life", 37, 0)]
-        [TestCase("Don't", 40, 1)]
+        [TestCase("Neither", 40, 1)]
         public void IndulgentTormentorLeavesTheChoiceToTheOpponent(string answer, int life, int cards)
         {
             var game = Start();
@@ -581,12 +581,7 @@ namespace Commander.Tests
             game.Say(game.Player(2).Name);
             game.ResolveStack();
             Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(2));
-            if (answer == "Sacrifice") game.Say(answer);
-            else
-            {
-                game.Say("Don't");
-                game.Say(answer);
-            }
+            game.Say(answer);
             Finish(game);
             Assert.That((game.Player(2).Life, game.Player(1).Hand.Count), Is.EqualTo((life, cards)));
             Assert.That(game.Named(2, "Victim").Count, Is.EqualTo(answer == "Sacrifice" ? 0 : 1));

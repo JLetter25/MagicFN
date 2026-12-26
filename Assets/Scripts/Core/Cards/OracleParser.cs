@@ -107,6 +107,9 @@ namespace Commander.Core.Cards
             /// <summary>Who has just discarded cards, for "then draws that many".</summary>
             public PlayerSet DiscardedBy;
 
+            /// <summary>How many cards were discarded at once, when the ability triggered on that.</summary>
+            public Amount DiscardedTogether;
+
             /// <summary>For "where X is ...".</summary>
             public Amount X;
             public bool UsesX;
@@ -144,6 +147,9 @@ namespace Commander.Core.Cards
 
             /// <summary>"Those creatures" after "for each creature you control".</summary>
             public CardSet Those;
+
+            /// <summary>What "if you sacrificed a permanent this way" was about, for "another" after it.</summary>
+            public Func<EffectContext, IEnumerable<CardSnapshot>> MovedByYou;
 
             /// <summary>For "among those cards": the cards that an ability triggered for together, also after other cards were named.</summary>
             public CardSet TriggeredTogether;
@@ -199,6 +205,9 @@ namespace Commander.Core.Cards
 
             /// <summary>What the event of a trigger was about, while "it" and "that creature" may mean other cards by now.</summary>
             public CardSet EventCard;
+
+            /// <summary>What it always is, such as a land.</summary>
+            public IReadOnlyList<string> EventTypes = Array.Empty<string>();
 
             /// <summary>For "that's tapped and attacking that player".</summary>
             public PlayerSet AttacksWhom;
@@ -406,6 +415,9 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>What "~" stood for in a line, for tokens such as "Koma's Coil", which is not called "Koma, Cosmos Serpent's Coil".</summary>
+        private string _nameInTokens = "";
+
         private static readonly Regex GivenAbilityOwner = new Regex(@"\bthis (?:creature|permanent|artifact|enchantment|land|token)\b", Options);
 
         /// <summary>Removes reminder text and ability words, and writes "~" for the card itself.</summary>
@@ -424,6 +436,7 @@ namespace Commander.Core.Cards
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
                 var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
+                _nameInTokens = shortName ?? _name;
                 if (shortName != null && shortName.Length > 2 && shortName != "The")
                 {
                     // "A green Lizard creature" is not about the legend that is called Lizard.

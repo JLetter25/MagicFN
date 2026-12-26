@@ -449,6 +449,9 @@ namespace Commander.Core.Engine
 
                 case ChoiceType.Miracle: return options[0];
 
+                // Another card is worth as much as the same one again.
+                case ChoiceType.LibraryInstead: return options[options.Count - 1];
+
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.
                     var harmed = choice.CardId is int shareId && state.TryGetCard(shareId, out var sharing) && !IsMine(sharing) && sharing.IsCreature ? sharing : null;

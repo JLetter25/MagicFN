@@ -128,7 +128,7 @@ namespace Commander.Tests
             game.Engine.MoveCard(sphere, ZoneType.Graveyard);
             game.PassAround();
             AnswerAll(game, 0);
-            if (game.Player(1).Life == 40) Assert.Inconclusive("Nothing was tapped.");
+            Assert.That(game.Player(1).Life, Is.LessThan(40));
             Assert.That(40 - game.Player(1).Life, Is.EqualTo(game.Named(0, "Myr").Count(c => c.IsTapped)));
         }
 

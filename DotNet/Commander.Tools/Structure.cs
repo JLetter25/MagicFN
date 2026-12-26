@@ -27,6 +27,7 @@ namespace Commander.Tools
         private readonly StringBuilder _result = new StringBuilder();
         private readonly HashSet<object> _open = new HashSet<object>(ReferenceEqualityComparer.Instance);
         private readonly bool _isForReading;
+        private int _cards;
 
         private Structure(bool isForReading)
         {
@@ -51,6 +52,8 @@ namespace Commander.Tools
                 case Delegate function: WriteFunction(function); return;
                 case CardDefinition card:
                     _result.Append($"[{card.Name}|{card.TypeLine}|{card.Power}/{card.Toughness}|{string.Concat(card.Colors)}|{card.ManaCost}|{card.OracleText}]");
+                    // A token or an emblem has abilities of its own, which can go wrong as well.
+                    if (_isForReading && card.OracleText.Length > 0 && _cards++ < 5) Write(CardCharacteristics.Of(card, 0).Behavior);
                     return;
                 case ManaCost cost: _result.Append(cost); return;
                 case Type type: _result.Append(type.Name); return;

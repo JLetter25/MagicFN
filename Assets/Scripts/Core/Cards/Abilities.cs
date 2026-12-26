@@ -191,6 +191,9 @@ namespace Commander.Core.Cards
         internal bool IsAlsoInCommandZone { get; set; }
         public bool IsOncePerTurn { get; internal set; }
 
+        /// <summary>What counts for <see cref="IsOncePerTurn"/>. An ability with several events ("enters or attacks") is one <see cref="TriggeredAbility"/> for each, and they share this.</summary>
+        internal object SharedLimit { get; set; }
+
         /// <summary>It only prepares something for later, such as the return of a dashed creature, so nobody has to put it in order.</summary>
         public bool IsForLater { get; internal set; }
 
@@ -415,6 +418,9 @@ namespace Commander.Core.Cards
         public TriggerSubject Subject { get; }
         public CardFilter Cards { get; }
 
+        /// <summary>Whether it is the beginning of a step or phase, and not something that happens.</summary>
+        internal bool IsAboutTime => (Type >= TriggerType.BeginningOfUpkeep && Type <= TriggerType.CleanupStep) || Type == TriggerType.StateHolds;
+
         /// <summary>
         /// Who it has to happen to or be done by: whose step begins, who casts, who draws, or who is dealt
         /// combat damage.
@@ -516,7 +522,9 @@ namespace Commander.Core.Cards
         /// <summary>How many cards a player looks at for scry.</summary>
         Scry,
         /// <summary>How many cards a player draws at once, whatever the number.</summary>
-        DrawSeveral
+        DrawSeveral,
+        /// <summary>Whoever controls the permanent may put it on top of its owner's library instead of into a graveyard.</summary>
+        MayGoToLibrary
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>

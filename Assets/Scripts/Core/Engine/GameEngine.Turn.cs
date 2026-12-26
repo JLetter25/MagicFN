@@ -527,6 +527,11 @@ namespace Commander.Core.Engine
                     AddTrigger(ability, source, new TriggerEvent(source == drawn ? TriggerType.DrawsCard : TriggerType.RevealsFirstDraw) { Card = drawn, PlayerId = player.PlayerId, Amount = 1 });
                     break;
 
+                case ChoiceType.LibraryInstead:
+                    if (option.CardId is int saved) State.HeldMoves[0].ToLibrary.Add(State.GetCard(saved));
+                    else State.HeldMoves[0].Done.Add(player.PlayerId);
+                    break;
+
                 case ChoiceType.CommanderRedirect:
                     var move = State.CommanderMoves[0];
                     State.CommanderMoves.RemoveAt(0);

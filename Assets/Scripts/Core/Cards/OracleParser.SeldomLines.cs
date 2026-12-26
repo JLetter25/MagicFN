@@ -383,12 +383,8 @@ namespace Commander.Core.Cards
             {
                 var chosen = new Amount("the chosen result", c => c.DieResults.Count > 0 ? c.DieResults[0] : 0);
                 var other = new Amount("the other result", c => c.DieResults.Count > 1 ? c.DieResults[1] : 0);
-                var before = p._scope.X;
-                p._scope.X = chosen;
-                var first = p.ParseEffect($"{m.Groups["first"].Value}X {m.Groups["type"].Value} counters on it.");
-                p._scope.X = other;
-                var then = first == null ? null : p.ParseEffect(m.Groups["then"].Value + ".");
-                p._scope.X = before;
+                var first = p.WithX(chosen, () => p.ParseEffect($"{m.Groups["first"].Value}X {m.Groups["type"].Value} counters on it."));
+                var then = first == null ? null : p.WithX(other, () => p.ParseEffect(m.Groups["then"].Value + "."));
                 return then == null ? null : new Sequence(new RollDice(2, int.Parse(m.Groups["sides"].Value)), new Script(SeldomLine.ChooseResult), first, then);
             }),
             new Rule(@"search that player's library for a card, then that player chooses a card name\. If you searched for a creature card that doesn't have that name, you may put it onto the battlefield under your control\. Then that player shuffles\.", (p, m) =>

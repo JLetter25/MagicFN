@@ -106,11 +106,12 @@ namespace Commander.Core.Effects
         private static IEnumerable<ActiveStatic> FindOthers(GameState state, PlayerState player, ICollection<RuleChange> used) =>
             state.FindRules(RuleType.DrawsOtherwise, player).Where(r => !used.Contains(r.Ability.Rule) && (!r.Ability.Rule.OnlyWithoutLibrary || player.Library.Count == 0));
 
-        public static bool CanBeReplaced(GameState state, PlayerState player, ICollection<RuleChange> used) => Dredge.IsPossible(player) || FindOthers(state, player, used).Any();
+        public static bool CanBeReplaced(GameState state, PlayerState player, ICollection<RuleChange> used) => state.CanDraw(player) && (Dredge.IsPossible(player) || FindOthers(state, player, used).Any());
 
         public static IEnumerable<ChoiceRequest> Draw(GameState state, IGameEffects game, PlayerState player, int count, ICollection<RuleChange> used)
         {
-            for (; count > 0; count--)
+            // A draw that is not possible cannot be replaced either (rule 614.17c).
+            for (; count > 0 && state.CanDraw(player); count--)
             {
                 var others = FindOthers(state, player, used).ToList();
                 if (others.Count == 0)

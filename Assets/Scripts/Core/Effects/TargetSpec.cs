@@ -103,6 +103,12 @@ namespace Commander.Core.Effects
         /// <summary>False when it may be the same target as another one, because the text says "target" again.</summary>
         public bool IsDistinct { get; internal set; }
 
+        /// <summary>
+        /// Which of the targets it has to differ from: this one and those after it. In "deals damage to any target. Tap two target permanents",
+        /// the second word "target" may choose the first one again (601.2c).
+        /// </summary>
+        internal int DistinctFrom { get; set; }
+
         /// <summary>For "that each have a different mana value": none of the other targets may have the same.</summary>
         internal bool HasOwnManaValue { get; set; }
 
@@ -133,7 +139,7 @@ namespace Commander.Core.Effects
         /// <summary>Whether this target goes together with the ones that were chosen before it.</summary>
         internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, EffectContext context) => GoesWith(target, before, context.State) && FitsAfter?.Invoke(target, before.ToList(), context.State) != false && (Total == null || Total.Allows(target, before, context));
 
-        private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
+        private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Skip(DistinctFrom).Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
             (!HasOwnName || !(target.CardId is int own) || before.All(b => !(b.CardId is int other) || state.GetCard(other).Name != state.GetCard(own).Name)) &&
             (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId)) &&
@@ -248,7 +254,9 @@ namespace Commander.Core.Effects
         {
             for (var i = 0; i < specs.Count; i++)
             {
-                if (specs[i].IsOptional) continue;
+                // "X target creatures" are needed as soon as it is known how many there are.
+                var isNeeded = !specs[i].IsOptional || (specs[i].Number != null && !specs[i].CanStop && !specs[i].IsNeededIfPossible && !specs[i].IsBeyondX(context));
+                if (!isNeeded) continue;
                 // Distinct targets with the same wording share one pool, so it has to be large enough for all of them.
                 var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text) : 1;
                 if (GetLegalTargets(specs[i], context).Take(needed).Count() < needed) return false;

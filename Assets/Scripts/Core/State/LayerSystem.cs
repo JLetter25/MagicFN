@@ -141,6 +141,7 @@ namespace Commander.Core.State
             void Apply(Layer layer) => LayerSystem.Apply(layer, state, permanents, effects, record);
 
             Apply(Layer.Types);
+            foreach (var card in permanents) card.Effective.DropTypesOfOthers();
             foreach (var card in permanents) card.Effective.AddLandMana();
             Apply(Layer.Colors);
             Apply(Layer.Abilities);
@@ -258,7 +259,7 @@ namespace Commander.Core.State
                 case Layer.Abilities:
                     if (change.RemovesAbilities) looks.RemoveAbilities();
                     foreach (var keyword in change.RemoveKeywords) looks.RemoveKeyword(keyword, change.RemovesForGood);
-                    foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k))) looks.AddKeyword(keyword);
+                    foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k) && effect.Lasting?.NeverGives(card, k) != true)) looks.AddKeyword(keyword);
                     if (change.Abilities != null) looks.AddAbilities(change.Abilities, effect.Timestamp);
                     if (change.ActivatedOf != null)
                     {

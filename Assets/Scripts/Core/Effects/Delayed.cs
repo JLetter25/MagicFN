@@ -174,7 +174,8 @@ namespace Commander.Core.Effects
                     ControllerId = context.ControllerId,
                     Memory = new EffectMemory(context)
                     {
-                        KeepsNewEvent = KeepsNewEvent || Cards != null || _when.Subject != TriggerSubject.Anything, HasOwnTargets = Targets.Length > 0
+                        KeepsNewEvent = KeepsNewEvent || Cards != null || _when.Subject != TriggerSubject.Anything || !_when.IsAboutTime,
+                        HasOwnTargets = Targets.Length > 0
                     },
                     IsRepeated = IsRepeated,
                     IsOnlyThisTurn = IsOnlyThisTurn,

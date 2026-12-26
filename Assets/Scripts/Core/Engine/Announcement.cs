@@ -70,7 +70,7 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             if (state.FindRules(RuleType.PaysLifeForBlack, player).Any()) used.Mana = used.Mana.WithPhyrexianBlack();
-            foreach (var rule in state.FindRules(RuleType.SpendsManaAsAnyColor, player).Where(r => r.Ability.Rule.ForAbilities && r.Fits(r.Ability.Rule.Cards, card)))
+            foreach (var rule in state.FindRules(RuleType.SpendsManaAsAnyColor, player).Where(r => r.Ability.Rule.ForAbilities && r.Fits(r.Ability.Rule.Cards, card) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false))
             {
                 used.Mana = used.Mana.WithAnyColors(rule.Ability.Rule.SpendsOnly);
             }
@@ -166,7 +166,7 @@ namespace Commander.Core.Engine
         /// <summary>Whether there is enough mana for all of these targets.</summary>
         internal bool CanPayStrive(IReadOnlyList<GameTarget> targets)
         {
-            if (!CostsByNumber) return true;
+            if (!CostsByNumber && _targetReductions.Count == 0) return true;
             var before = Targets;
             Targets = targets.ToList();
             var canPay = GetPhyrexianChoices(X).Any();

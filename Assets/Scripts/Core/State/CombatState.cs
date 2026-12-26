@@ -94,6 +94,9 @@ namespace Commander.Core.State
 
         public IReadOnlyList<AttackingCreature> Attackers => _attackers;
 
+        /// <summary>The total power of the creatures that were declared as attackers, at that moment.</summary>
+        internal int DeclaredPower { get; set; }
+
         /// <summary>Attacked players who have not declared blockers yet, in turn order.</summary>
         internal List<int> DefendersToDeclare { get; }
 

@@ -135,6 +135,10 @@ namespace Commander.Core.State
         /// <summary>For "you choose which creatures block this turn and how those creatures block": who does it for all players.</summary>
         internal int? BlocksChosenBy { get; set; }
         internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
+        internal List<HeldMove> HeldMoves { get; } = new List<HeldMove>();
+
+        /// <summary>Whether somebody still has to decide where a card goes.</summary>
+        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0;
 
         /// <summary>
         /// Cards that have just been drawn and have an ability for being revealed: their own, which is miracle, or one of a permanent.
@@ -256,7 +260,7 @@ namespace Commander.Core.State
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {
-                _stack, CommanderMoves, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, CardsToReturn, PendingTriggers, SpellsCast, TemporaryCopies, LastingCopies,
+                _stack, CommanderMoves, HeldMoves, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, CardsToReturn, PendingTriggers, SpellsCast, TemporaryCopies, LastingCopies,
                 DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
             }) list.Clear();
             Touch();
@@ -394,6 +398,14 @@ namespace Commander.Core.State
         /// <summary>Those that are about a player.</summary>
         internal IEnumerable<ActiveStatic> FindRules(RuleType type, PlayerState player) => FindRules(type).Where(r => r.IsAbout(player));
 
+        /// <summary>False when "Each player can't draw more than one card each turn" or the like stops this player.</summary>
+        internal bool CanDraw(PlayerState player)
+        {
+            if (Step == TurnStep.Setup) return true;
+            var limits = FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
+            return limits.Count == 0 || History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) < limits.Min();
+        }
+
         /// <summary>The same for the permanents of one player.</summary>
         internal IEnumerable<StaticAbility> FindStatics(PlayerState controller, Func<StaticAbility, bool> isWanted) =>
             FindStatics(isWanted).Where(s => s.ControllerId == controller.PlayerId).Select(s => s.Ability);
@@ -448,5 +460,46 @@ namespace Commander.Core.State
         public int CardId { get; }
         public ZoneType Destination { get; }
         public bool ToBottom { get; }
+    }
+
+    /// <summary>
+    /// Cards that would be put into a graveyard at the same moment, while somebody decides whether some of them go on top of a library instead.
+    /// They stay where they are until then, so that whatever triggers sees all of them leave together.
+    /// </summary>
+    internal sealed class HeldMove
+    {
+        public HeldMove(IEnumerable<CardInstance> cards, object moment)
+        {
+            Cards = cards.Select(c => (c, c.ZoneChangeCount)).ToList();
+            Moment = moment;
+        }
+
+        public IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Cards { get; }
+        public object Moment { get; }
+
+        /// <summary>The players who want to put no more cards on a library.</summary>
+        public List<int> Done { get; } = new List<int>();
+
+        /// <summary>What goes on top of a library, the topmost card last.</summary>
+        public List<CardInstance> ToLibrary { get; } = new List<CardInstance>();
+    }
+
+    /// <summary>For a spell: "exile it instead of putting it into its owner's graveyard" and what else is said so.</summary>
+    internal sealed class SpellEnd
+    {
+        /// <summary>Exile, or the library for "on the bottom of its owner's library".</summary>
+        public ZoneType Zone { get; set; } = ZoneType.Exile;
+
+        /// <summary>For "as it resolves": not when the spell is countered.</summary>
+        public bool OnlyAsItResolves { get; set; }
+
+        /// <summary>Who decides whether it happens, or null when it always does.</summary>
+        public int? AskedPlayerId { get; set; }
+
+        /// <summary>A counter that it is exiled with, or null.</summary>
+        public string CounterType { get; set; }
+
+        /// <summary>What it is exiled with, for "cards exiled with ~", or null.</summary>
+        public Effects.CardSnapshot With { get; set; }
     }
 }

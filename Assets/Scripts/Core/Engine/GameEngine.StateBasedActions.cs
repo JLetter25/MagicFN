@@ -21,7 +21,7 @@ namespace Commander.Core.Engine
             RemoveNoncreaturesFromCombat();
             while (ApplyStateBasedActions())
             {
-                if (State.IsGameOver) return false;
+                if (State.IsGameOver || State.HeldMoves.Count > 0) return false;
                 LoopGuard.Check(nameof(GameLimits.StateBasedActionRounds), ++rounds, _guard.Limits.StateBasedActionRounds, DescribeSituation);
                 UpdateControl();
                 RemoveNoncreaturesFromCombat();

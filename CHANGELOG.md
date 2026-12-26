@@ -20,6 +20,31 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Finished cards ranked 3,501 to 7,000 were compared with their official rulings,** and what did not match is fixed:
+  - Ghostway and Legion's Initiative bring the creatures back, Birthing Ritual finds its creature, Soldevi Adnate and Illuminor Szeras give their mana, and Vizkopa
+    Guildmage makes opponents lose life. Before, these abilities did nothing.
+  - "Destroy all other creatures" after making or choosing a creature leaves that creature alone (Martial Coup, White Sun's Twilight, Avatar's Wrath, Nibelheim Aflame).
+  - "A red or artifact source" and "a black or artifact creature" need only one of both (Mechanized Warfare, Purphoros, Bronze-Blooded).
+  - A copy cannot copy what enters together with it.
+  - Searching an opponent's library does not count as searching your own (Ob Nixilis, Unshackled).
+  - Cosmic Intervention also saves what you control but do not own. Ajani's Chosen attaches the right Aura. Raid Bombardment works when the attacker is gone.
+  - Changes of the hand size count in the order in which they began (Necrodominance and Spellbook). What Archetype of Courage takes away does not come back later.
+  - A copy of a spell with adamant no longer stops the game.
+  - A spell that costs more because of its target, and that you cannot pay, says so at once.
+  - Detention Sphere and Worldgorger Dragon give back what they exiled, and Oloro gives life from the command zone. Before, they did not.
+  - Dack Fayden's emblem takes what the spell targets, Epic Experiment casts any number of spells, and a saddled Caustic Bronco makes opponents lose the right amount.
+  - "Creatures can't be blocked this turn" also counts for creatures that come later (Venser, the Sojourner, Temur Charm, Glaring Spotlight).
+  - Whoever searches a library simply for "a card" has to take one.
+  - A draw that is not possible cannot be replaced by something else (Spirit of the Labyrinth).
+  - A copy of a spell was not cast, so what counts only for cast spells no longer counts for it (See the Truth, Otterball Antics).
+  - Pack tactics looks at the power that the attackers had when they attacked.
+  - Michiko Konda makes the player sacrifice whose source dealt the damage. Breath of Fury needs a creature that it can move to.
+  - Tokens have their right names (Ajani's Pridemate from Ajani Resolute, Marit Lage from Marit Lage's Slumber).
+  - Genesis, Master of Death and Infesting Radroach work from the graveyard, and Captain Howler counts the discarded cards. Before, these abilities did nothing.
+  - Blightwing Bandit exiles the top card of the player whose turn it is. Loki, God of Mischief draws once each turn in all, and not once for players and once for permanents.
+
+## 0.14.0 - 2026-12-25
+
 - **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,774.
   Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
   many planeswalkers and Backgrounds. Each one has a test from its official text and rulings.

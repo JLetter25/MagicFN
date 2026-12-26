@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics).Concat(OwnStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
+            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics).Concat(OwnStatics).Concat(OddStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -386,7 +386,7 @@ namespace Commander.Core.Cards
             if (match.Groups["n"].Success) maximum = ParseNumber(match.Groups["n"].Value);
             else if (match.Groups["amount"].Success) maximum = ParseExpression(match.Groups["amount"].Value);
             if (match.Groups["value"].Success && maximum == null) return null;
-            return _scope.FreeCast = new CastNow(cards, filter) { IsAnyNumber = match.Groups["any"].Success, MaximumManaValue = maximum };
+            return _scope.FreeCast = new CastNow(cards, filter) { IsAnyNumber = match.Groups["any"].Success || match.Groups["noun"].Value.EndsWith("spells", StringComparison.OrdinalIgnoreCase), MaximumManaValue = maximum };
         }
 
         // ---------------------------------------------------------------- Spells and abilities on the stack

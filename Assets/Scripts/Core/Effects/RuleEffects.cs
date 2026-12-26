@@ -111,6 +111,7 @@ namespace Commander.Core.Effects
         // Sentences after the permission can add these.
         public bool SpendsAnyMana { get; set; }
         public bool ExilesAfterwards { get; set; }
+        internal bool GoesUnderLibrary { get; set; }
         public bool IsFree { get; set; }
 
         /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
@@ -143,7 +144,7 @@ namespace Commander.Core.Effects
                     context.Game.AllowPlaying(new PlayPermission
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
-                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
+                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
                         PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
@@ -186,6 +187,10 @@ namespace Commander.Core.Effects
 
         /// <summary>For "by discarding a card rather than paying its mana cost".</summary>
         internal Cost Extra { get; set; }
+
+        /// <summary>For "If you cast a creature spell this way, it gains ...", or null.</summary>
+        internal ManaGift Gift { get; set; }
+        internal bool GoesUnderLibrary { get; set; }
         public bool ExilesAfterwards { get; set; }
         internal bool SpendsAnyMana { get; set; }
 
@@ -207,7 +212,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {

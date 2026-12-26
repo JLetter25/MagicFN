@@ -603,7 +603,7 @@ namespace Commander.Core.Effects
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
                 {
                     // Whom it enchants is not a choice here.
-                    var there = request.Type == ChoiceType.Player ? request.Options.FirstOrDefault(o => o.Value == player.PlayerId) : null;
+                    var there = request?.Type == ChoiceType.Player ? request.Options.FirstOrDefault(o => o.Value == player.PlayerId) : null;
                     if (there != null) request.Answer = there;
                     else yield return request;
                 }

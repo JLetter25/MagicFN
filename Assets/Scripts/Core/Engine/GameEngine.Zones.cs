@@ -32,10 +32,19 @@ namespace Commander.Core.Engine
         /// Moves cards at the same moment. Abilities that trigger when permanents leave look back in time, so they
         /// are found while everything is still in place, and see each other.
         /// </summary>
-        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null)
+        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null,
+            IReadOnlyList<CardInstance> toLibrary = null)
         {
-            var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: ReplaceDestination(c, destination))).ToList();
             moment = moment ?? new object();
+            if (toLibrary == null && destination == ZoneType.Graveyard && cards.Any(MayGoToLibrary))
+            {
+                State.HeldMoves.Add(new HeldMove(cards, moment));
+                return;
+            }
+            bool GoesUnder(CardInstance c) => destination == ZoneType.Graveyard && c.Zone == ZoneType.Stack && !c.IsExiledFromStack && c.Ends.Any(e => !e.OnlyAsItResolves && e.Zone == ZoneType.Library);
+            var under = cards.Where(GoesUnder).ToList();
+            var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: toLibrary?.Contains(c) == true || under.Contains(c) ? ZoneType.Library : ReplaceDestination(c, destination)))
+                .OrderBy(m => toLibrary == null ? -1 : toLibrary.ToList().IndexOf(m.Card)).ToList();
             foreach (var (card, to) in moves)
             {
                 if (card.Zone != ZoneType.Battlefield || to == ZoneType.Battlefield) continue;
@@ -51,7 +60,7 @@ namespace Commander.Core.Engine
             // "Instead exile it with a void counter on it": found while whatever says so is still there.
             var marks = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, Type: FindExileInstead(m.Card).Select(r => r.CounterType).FirstOrDefault(t => t != null))).Where(m => m.Type != null).ToList();
             var causes = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, By: FindExileSource(m.Card), Was: new CardSnapshot(m.Card))).Where(m => m.By.Source != null).ToList();
-            foreach (var (card, to) in moves) Relocate(card, to, toBottom, faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            foreach (var (card, to) in moves) Relocate(card, to, toBottom || under.Contains(card), faceIndex, controllerId ?? card.OwnerId, moment: moment);
             foreach (var (card, type) in marks.Where(m => m.Card.Zone == ZoneType.Exile && !m.Card.IsToken)) card.AddCounters(type, 1);
             foreach (var (card, by, was) in causes)
             {
@@ -59,8 +68,35 @@ namespace Commander.Core.Engine
                 by.Effect.ExilesFor?.Invoke(this, by.Source, was);
             }
             // "Shuffle it into its owner's library instead."
-            foreach (var ownerId in moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Library).Select(m => m.Card.OwnerId).Distinct()) Shuffle(State.GetPlayer(ownerId));
+            foreach (var ownerId in moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Library && toLibrary?.Contains(m.Card) != true && !under.Contains(m.Card)).Select(m => m.Card.OwnerId).Distinct()) Shuffle(State.GetPlayer(ownerId));
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
+        }
+
+        // ---------------------------------------------------------------- On top of a library instead of into a graveyard
+
+        /// <summary>"If this permanent would be put into a graveyard, you may put it on top of its owner's library instead."</summary>
+        private bool MayGoToLibrary(CardInstance card) => card.Zone == ZoneType.Battlefield && !card.HasLeftGame && !card.IsExiledWhenLeaving &&
+            card.Effective.Statics.Any(s => s.Replacement?.Type == ReplacementType.MayGoToLibrary && s.Condition?.IsMet(new EffectContext(State, card, card.ControllerId)) != false);
+
+        /// <summary>Asks about one card after the other. Each one goes on top of those before it, so the player also decides about their order.</summary>
+        private void AskAboutHeldMove()
+        {
+            var held = State.HeldMoves[0];
+            var cards = held.Cards.Where(c => c.Card.ZoneChangeCount == c.ZoneChangeCount && !c.Card.HasLeftGame).Select(c => c.Card).ToList();
+            var open = cards.Where(c => MayGoToLibrary(c) && !held.ToLibrary.Contains(c) && !held.Done.Contains(c.ControllerId) && !State.GetPlayer(c.ControllerId).HasLost).ToList();
+            var player = State.TurnOrderFrom(State.ActivePlayerId).FirstOrDefault(p => open.Any(c => c.ControllerId == p.PlayerId));
+            if (player == null)
+            {
+                State.HeldMoves.RemoveAt(0);
+                foreach (var card in held.ToLibrary.Where(cards.Contains)) WriteLog($"{card.Name} goes on top of {State.GetPlayer(card.OwnerId).Name}'s library instead of into the graveyard.");
+                MoveTogether(cards, ZoneType.Graveyard, moment: held.Moment, toLibrary: held.ToLibrary);
+                return;
+            }
+            var own = open.Where(c => c.ControllerId == player.PlayerId).ToList();
+            var isOne = own.Count == 1 && held.ToLibrary.Count == 0;
+            Ask(ChoiceType.LibraryInstead, player, isOne ? $"{own[0].Name} would go to the graveyard. Put it on top of its owner's library instead?" : "These would go to the graveyard. Which one goes on top of its owner's library next?",
+                own.Select(c => new ChoiceOption(c.OwnerId == player.PlayerId ? $"Put {c.Name} on top of your library" : $"Put {c.Name} on top of {State.GetPlayer(c.OwnerId).Name}'s library", c.InstanceId))
+                    .Append(new ChoiceOption(isOne ? "Let it go to the graveyard" : "Let the rest go to the graveyard")), isOne ? own[0].InstanceId : (int?)null);
         }
 
         // ---------------------------------------------------------------- Phasing
@@ -215,6 +251,7 @@ namespace Commander.Core.Engine
             if (card.IsExiledFromStack && card.Zone == ZoneType.Stack) return ZoneType.Exile;
             if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
+            if (card.Zone == ZoneType.Stack && card.Ends.Any(e => !e.OnlyAsItResolves && e.Zone == ZoneType.Exile)) return ZoneType.Exile;
             if (card.Zone == ZoneType.Battlefield && (card.IsExiledIfDying || card.GetCounters(CounterType.Finality) > 0)) return ZoneType.Exile;
             if (FindExileInstead(card).Any()) return ZoneType.Exile;
             var behavior = (card.Zone == ZoneType.Battlefield ? card.Face : card.GetFace(0)).Behavior;
@@ -395,7 +432,7 @@ namespace Commander.Core.Engine
             // A copy of something that enters as a copy itself may choose again (616.1f), but not the same one, which would change nothing.
             while (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
             {
-                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card && !copied.Contains(c)).ToList();
+                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card && !copied.Contains(c) && entered?.Contains(c) != true).ToList();
                 var count = copied.Count;
                 if (originals.Count > (copy.ExilesTwo ? 1 : 0))
                 {
@@ -502,9 +539,9 @@ namespace Commander.Core.Engine
                     notedNumber = ask.Value;
                     if (notedNumber > 0) ((IGameEffects)this).ChangeLife(controllerId, -notedNumber);
                 }
-                else if (player.Battlefield.Any(c => c.IsCreature && c != card))
+                else if (player.Battlefield.Where(c => c.IsCreature && c != card && entered?.Contains(c) != true).ToList() is var others && others.Count > 0)
                 {
-                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose another creature you control.", player.Battlefield.Where(c => c.IsCreature && c != card), "Choose {0}");
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose another creature you control.", others, "Choose {0}");
                     yield return ask;
                     notedCard = (ask.CardId.Value, State.GetCard(ask.CardId.Value).ZoneChangeCount);
                 }
@@ -725,6 +762,7 @@ namespace Commander.Core.Engine
         /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>
         private bool LosesAbilitiesOnEntering(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace)
         {
+            if (((IGameEffects)this).IsEnteringWithoutAbilities && !card.IsToken) return true;
             if (State.FindStatics(s => s.Change != null && (s.Change.RemovesAbilities || s.Change.SetsLandTypes)).Count == 0) return false;
             var before = (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp);
             var battlefield = State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield);

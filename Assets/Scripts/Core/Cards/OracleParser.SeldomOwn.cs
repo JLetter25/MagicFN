@@ -34,7 +34,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Whole lines
 
-        private bool TryOwnLine(string line) => ReadFrom(OwnLines, line) is bool isDone && isDone;
+        private bool TryOwnLine(string line) => (ReadFrom(OwnLines, line) ?? ReadFrom(OddLines, line)) is bool isDone && isDone;
 
         private static readonly Reading<object>[] OwnLines =
         {

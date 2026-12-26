@@ -143,13 +143,16 @@ namespace Commander.Core.Engine
             }
         }
 
-        internal static IEnumerable<ManaUnit> GetMana(GameState state, PlayerState player, CardInstance card, ManaOption option)
+        /// <param name="sacrificed">What is sacrificed for it, because the amount can depend on that.</param>
+        internal static IEnumerable<ManaUnit> GetMana(GameState state, PlayerState player, CardInstance card, ManaOption option, CardInstance sacrificed = null)
         {
             if (option.Help != null) return option.Produces.Select(type => new ManaUnit(type, isHelp: true));
-            var units = Math.Max(0, option.CountOf?.Evaluate(new EffectContext(state, card, player.PlayerId)) ?? 1);
+            var context = new EffectContext(state, card, player.PlayerId);
+            if (sacrificed != null) context.Pay(new[] { (CostKind.Sacrifice, new CardSnapshot(sacrificed)) });
+            var units = Math.Max(0, option.CountOf?.Evaluate(context) ?? 1);
             var isSnow = card.Effective.HasType("Snow");
             var restriction = option.Restriction?.For(card);
-            var produces = option.ProducesNow?.Invoke(new EffectContext(state, card, player.PlayerId)) ?? option.Produces;
+            var produces = option.ProducesNow?.Invoke(context) ?? option.Produces;
             var mana = Enumerable.Repeat(produces, units).SelectMany(m => m).Select(type => new ManaUnit(type, isSnow, restriction, isFromTreasure: card.Effective.HasType("Treasure"), from: card)).ToList();
             if (!option.TapsSource || mana.Count == 0) return mana;
             if (card.Effective.HasType("Land") && state.FindRules(RuleType.LandsProduceOnly).Where(r => mana.Count >= r.Ability.Rule.Number).Select(r => r.Ability.Rule.OnlyFor).FirstOrDefault() is ManaType all)

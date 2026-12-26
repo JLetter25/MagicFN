@@ -69,7 +69,7 @@ namespace Commander.Core.Engine
             }
 
             // What the permanent looks like has to be known before it is tapped or sacrificed.
-            var mana = ManaPlanner.GetMana(State, player, card, option).ToList();
+            var mana = ManaPlanner.GetMana(State, player, card, option, sacrificed).ToList();
 
             if (option.Cost != null && option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out var payment))
             {
@@ -182,7 +182,9 @@ namespace Commander.Core.Engine
             MoveCard(card, ZoneType.Stack, faceIndex: spell.FaceIndex, controllerId: player.PlayerId);
             card.SpellX = spell.X;
             if (spell.ChosenType != null) card.ChosenType = spell.ChosenType;
-            card.IsExiledFromStack = (spell.Option?.IsFromGraveyard == true && !spell.Option.StaysAfterwards) || spell.Permission?.ExilesAfterwards == true;
+            card.IsExiledFromStack = spell.Option?.IsFromGraveyard == true && !spell.Option.StaysAfterwards;
+            if (spell.Permission?.ExilesAfterwards == true) card.Ends.Add(new SpellEnd());
+            if (spell.Permission?.GoesUnderLibrary == true) card.Ends.Add(new SpellEnd { Zone = ZoneType.Library });
             if (isFromCommandZone) player.AddCommanderTax(card.InstanceId, CommanderTaxStep);
 
             var item = PutOnStack(spell, StackItemKind.Spell);
@@ -871,7 +873,9 @@ namespace Commander.Core.Engine
         {
             if (abilities.Count == 0) return false;
             var available = player.Battlefield.Sum(card => card.Effective.ManaOptions.Where(o => ActionRules.GetManaError(State, player, card, o) == null)
-                .Select(o => o.Produces.Count * Math.Max(0, o.CountOf?.Evaluate(new EffectContext(State, card, player.PlayerId)) ?? 1))
+                .Select(o => o.Sacrifice == null
+                    ? o.Produces.Count * Math.Max(0, o.CountOf?.Evaluate(new EffectContext(State, card, player.PlayerId)) ?? 1)
+                    : ActionRules.GetSacrificesForMana(State, player, card, o).Max(s => ManaPlanner.GetMana(State, player, card, o, s).Count()))
                 .DefaultIfEmpty(0).Max());
             return player.ManaPool.Total + available >= mana.ManaValue;
         }

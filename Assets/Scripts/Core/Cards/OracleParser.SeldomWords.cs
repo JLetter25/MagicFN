@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
 
         private static string RewordSeldom(string line)
         {
-            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords).Concat(OwnRewords)) line = from.Replace(line, to);
+            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords).Concat(OwnRewords).Concat(OddRewords)) line = from.Replace(line, to);
             // What comes after a cost begins with a capital letter again.
             return AfterCost.Replace(line, m => m.Groups["cost"].Value + m.Groups["letter"].Value.ToUpperInvariant());
         }

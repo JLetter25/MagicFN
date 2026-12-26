@@ -403,7 +403,7 @@ namespace Commander.Tests
             game.Resolve(0, MockDecks.Card("Look", "{U}", "Sorcery", "Draw a card."), "U");
             Assert.That(game.Player(0).Hand, Is.Empty);
             game.AdvanceTo(TurnStep.Draw, 1);
-            game.ResolveStack("Forest");
+            game.ResolveStack();
             Assert.That((game.Player(1).Hand.Count, game.Player(1).Life), Is.EqualTo((1, 37)));
         }
 

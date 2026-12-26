@@ -13,7 +13,8 @@ namespace Commander.Core.Effects
     /// </summary>
     /// <remarks>
     /// Run is an iterator so that an effect can stop in the middle to ask a player something: it yields the
-    /// question, and reads the answer from it when the engine continues.
+    /// question, and reads the answer from it when the engine continues. Null only lets the engine finish what it
+    /// has begun, such as asking where a commander goes.
     /// </remarks>
     public abstract class Effect
     {
@@ -45,7 +46,15 @@ namespace Commander.Core.Effects
         /// <summary>True for one sentence and all that come after it.</summary>
         internal bool IsBySentence { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Steps.SelectMany(step => step.Run(context));
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var step in Steps)
+            {
+                // Whoever has to decide where a card goes does so before the next part, which can depend on it.
+                if (context.State.IsMoveOpen) yield return null;
+                foreach (var request in step.Run(context)) yield return request;
+            }
+        }
     }
 
     /// <summary>
@@ -76,10 +85,11 @@ namespace Commander.Core.Effects
                 var before = context.Selected.ToList();
                 context.Selected.Clear();
                 context.Selected.Add(card.InstanceId);
-                foreach (var _ in _change.Run(context)) throw new InvalidOperationException("Nothing can be asked while a card enters.");
+                foreach (var request in _change.Run(context)) if (request != null) throw new InvalidOperationException("Nothing can be asked while a card enters.");
                 context.Selected.Clear();
                 context.Selected.AddRange(before);
             };
+            context.Game.IsEnteringWithoutAbilities = _change is ChangeUntilEot change && change.RemovesAbilities(context);
             try
             {
                 foreach (var request in _enter.Run(context)) yield return request;
@@ -87,6 +97,7 @@ namespace Commander.Core.Effects
             finally
             {
                 context.Game.AsItEnters = null;
+                context.Game.IsEnteringWithoutAbilities = false;
             }
             if (hasChanged) yield break;
             foreach (var request in _change.Run(context)) yield return request;
@@ -143,10 +154,23 @@ namespace Commander.Core.Effects
             var question = _question.Replace("~", context.Source.Name);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
-            foreach (var player in Who.Find(context).ToList())
+            var players = Who.Find(context).ToList();
+            // Everybody decides before anybody does it (101.4).
+            var answers = new Dictionary<int, bool>();
+            foreach (var player in Cost == null && players.Count > 1 ? players : new List<PlayerState>())
+            {
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
+                yield return ask;
+                answers[player.PlayerId] = ask.IsYes;
+            }
+            foreach (var player in players)
             {
                 did[player.PlayerId] = 0;
-                if (Cost != null)
+                if (answers.TryGetValue(player.PlayerId, out var isYes))
+                {
+                    if (!isYes) continue;
+                }
+                else if (Cost != null)
                 {
                     var payment = new Outcome();
                     foreach (var request in context.Game.Pay(player.PlayerId, Cost.For(context), question, context.Source, payment)) yield return request;
@@ -269,6 +293,7 @@ namespace Commander.Core.Effects
                 // "The amount of {E} paid this way" can be in the next line of the same spell.
                 if (paid != null) context.ChosenNumber = paid.Value;
                 start += mode.Targets.Count;
+                if (game.State.IsMoveOpen) yield return null;
                 foreach (var request in mode.Effect.Run(context)) yield return request;
                 paid = context.ChosenNumber;
             }

@@ -41,7 +41,9 @@ namespace Commander.Core.State
         /// <summary>How much of the damage or how many of the counters one of several targets gets.</summary>
         Division,
         /// <summary>Whether to reveal a card with miracle as it is drawn.</summary>
-        Miracle
+        Miracle,
+        /// <summary>Whether a permanent goes on top of its owner's library instead of into the graveyard.</summary>
+        LibraryInstead
     }
 
     public sealed class ChoiceOption

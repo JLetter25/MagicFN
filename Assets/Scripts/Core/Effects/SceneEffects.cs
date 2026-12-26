@@ -33,7 +33,7 @@ namespace Commander.Core.Effects
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
                 {
                     // What it enchants is not a choice here.
-                    var there = fits && card.Zone != ZoneType.Battlefield && request.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
+                    var there = fits && card.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
                     if (there != null) request.Answer = there;
                     else yield return request;
                 }

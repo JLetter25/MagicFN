@@ -16,14 +16,18 @@ namespace Commander.Core.Effects
         /// <summary>"Remove a counter from ~. If you do, draw a card." It was done when anything has happened.</summary>
         public static IEnumerable<ChoiceRequest> IfDone(EffectContext c, Effect first, Effect then)
         {
-            var before = Measure(c.State);
-            foreach (var request in first.Run(c)) yield return request;
-            if (Measure(c.State) == before) yield break;
+            // "Sacrifice it and attach this Aura to a creature you control. If you do, ...": both have to be done.
+            foreach (var part in first is Sequence sequence && !sequence.IsBySentence ? sequence.Steps : new[] { first })
+            {
+                var before = Measure(c.State);
+                foreach (var request in part.Run(c)) yield return request;
+                if (Measure(c.State) == before) yield break;
+            }
             foreach (var request in then.Run(c)) yield return request;
         }
 
         private static (int, int, int, long) Measure(GameState state) =>
-            (state.Moves.Count, state.History.Count, state.Cards.Sum(o => o.Counters.Count == 0 ? 0 : o.Counters.Sum(p => p.Value * (p.Key.Length + 1)) + (o.AttachedToId ?? 0)),
+            (state.Moves.Count, state.History.Count, state.Cards.Sum(o => (o.Counters.Count == 0 ? 0 : o.Counters.Sum(p => p.Value * (p.Key.Length + 1))) + (o.AttachedToId ?? 0)),
                 // "Target opponent gains control of ~. If they do, ..."
                 state.Cards.Where(o => o.Zone == ZoneType.Battlefield).Sum(o => (long)o.InstanceId * (o.ControllerId + 1)));
 
@@ -399,7 +403,7 @@ namespace Commander.Core.Effects
             var (source, you) = (c.Source, c.ControllerId);
             c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("Permanents you control are exiled instead of put into a graveyard this turn.")
             {
-                Replacement = new ReplacementEffect(ReplacementType.ExileInsteadOfGraveyard) { Player = Side.You, Cards = new CardFilter("permanents you control") { Side = Side.You }, OnlyFromBattlefield = true, AfterExile = (game, card) =>
+                Replacement = new ReplacementEffect(ReplacementType.ExileInsteadOfGraveyard) { Cards = new CardFilter("permanents you control") { Side = Side.You }, OnlyFromBattlefield = true, AfterExile = (game, card) =>
                 {
                     var zoneChanges = card.ZoneChangeCount;
                     if (card.IsToken) return;

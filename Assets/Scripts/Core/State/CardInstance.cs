@@ -315,8 +315,15 @@ namespace Commander.Core.State
         /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
         internal ZoneType? CastFrom { get; set; }
 
-        /// <summary>For permanents that were cast: the mana that paid for it. Null for others.</summary>
-        internal IReadOnlyList<ManaType> ManaSpent { get; set; }
+        private IReadOnlyList<ManaType> _manaSpent;
+
+        /// <summary>For permanents that were cast: the mana that paid for it. Nothing for others, such as copies of spells.</summary>
+        internal IReadOnlyList<ManaType> ManaSpent
+        {
+            get => _manaSpent ?? Array.Empty<ManaType>();
+            set => _manaSpent = value;
+        }
+
         internal int TreasureMana { get; set; }
 
         /// <summary>How much of the mana spent to cast it came from artifacts.</summary>
@@ -346,6 +353,9 @@ namespace Commander.Core.State
 
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
         internal bool IsExiledFromStack { get; set; }
+
+        /// <summary>For a spell: what else happens to it when it would be put into a graveyard.</summary>
+        internal List<SpellEnd> Ends { get; } = new List<SpellEnd>();
 
         /// <summary>What it is a copy of, with any exceptions already applied. Null for a card that is only itself.</summary>
         internal CardCharacteristics CopiedFace { get => _copiedFace; set => Change(ref _copiedFace, value); }
@@ -638,6 +648,7 @@ namespace Commander.Core.State
             IsExiledIfDying = false;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
+            Ends.Clear();
             CopiedFace = null;
             _textBox = null;
             ChosenType = null;

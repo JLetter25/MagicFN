@@ -111,25 +111,36 @@ namespace Commander.Core.State
             k.StartsWith(Keyword.ProtectionFrom, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(Keyword.ProtectionFrom.Length), source, PlayerId));
 
         /// <summary>For "You have no maximum hand size."</summary>
-        public bool HasNoMaximumHandSize => FindMaximumHandSize() == null;
+        public bool HasNoMaximumHandSize => FindHandSizeLimit() == null;
 
         /// <summary>Seven, unless something changes it.</summary>
-        public int HandSizeLimit => Math.Max(0, FindMaximumHandSize() ?? int.MaxValue);
+        public int HandSizeLimit => FindHandSizeLimit() ?? int.MaxValue;
 
-        /// <summary>What changes it applies in the order in which it began (613.11), so the last one that says how large it is decides. Null for no maximum.</summary>
-        private int? FindMaximumHandSize()
+        /// <summary>
+        /// What changes the hand size is applied in the order in which it began. So after "your maximum hand size is five", a later "you have no
+        /// maximum hand size" counts, and the other way around. Null when there is none.
+        /// </summary>
+        private int? FindHandSizeLimit()
         {
-            var size = HasNoMaximumHandSizeForever ? (int?)null : MaximumHandSize;
-            foreach (var one in Game.FindStatics(s => s.RemovesMaximumHandSize || s.SetsHandSize != null || s.MaximumHandSize != 0).OrderBy(s => s.Source.Timestamp))
+            int? size = MaximumHandSize;
+            var since = NoMaximumHandSizeSince;
+            foreach (var change in Game.FindStatics(s => s.RemovesMaximumHandSize || s.SetsHandSize != null || s.MaximumHandSize != 0).OrderBy(BeginOf))
             {
-                if (one.Ability.RemovesMaximumHandSize ? !one.Ability.IsForEveryone && one.ControllerId != PlayerId : !Cards.RuleChange.IsAbout(one.Ability.HandSizeOf, one.ControllerId, PlayerId)) continue;
-                size = one.Ability.RemovesMaximumHandSize ? null : one.Ability.SetsHandSize != null ? one.Ability.SetsHandSize.Evaluate(new Effects.EffectContext(Game, one.Source, one.ControllerId)) : size + one.Ability.MaximumHandSize;
+                if (BeginOf(change) > since) (size, since) = (null, null);
+                var (ability, isYours) = (change.Ability, change.ControllerId == PlayerId);
+                if (ability.RemovesMaximumHandSize) size = isYours || ability.IsForEveryone ? null : size;
+                else if (!Cards.RuleChange.IsAbout(ability.HandSizeOf, change.ControllerId, PlayerId)) continue;
+                else if (ability.SetsHandSize != null) size = ability.SetsHandSize.Evaluate(new Effects.EffectContext(Game, change.Source, change.ControllerId));
+                else size += ability.MaximumHandSize;
             }
-            return size;
+            return size == null || since != null ? null : (int?)Math.Max(0, size.Value);
         }
 
-        /// <summary>For "for the rest of the game".</summary>
-        internal bool HasNoMaximumHandSizeForever { get; set; }
+        private static int BeginOf(Cards.ActiveStatic change) => change.Source.Zone == ZoneType.Battlefield ? change.Source.Timestamp : int.MaxValue;
+
+        /// <summary>When "you have no maximum hand size for the rest of the game" began, or null.</summary>
+        internal int? NoMaximumHandSizeSince { get; set; }
+
         /// <summary>Paying life means losing it, so it does not work when the life total can't change.</summary>
         internal bool CanPayLife(int amount) => amount <= 0 || (Life >= amount && !Game.FindRules(Cards.RuleType.LifeCannotChange, this).Any() && !Game.FindRules(Cards.RuleType.CannotLoseLife, this).Any());
         public ManaPool ManaPool { get; } = new ManaPool();
@@ -170,8 +181,8 @@ namespace Commander.Core.State
         internal void Restart(int life)
         {
             (Life, PoisonCounters, EnergyLostThisTurn, Speed, TimesTempted, LandsPlayedThisTurn, SpellsCastThisGame, TurnsTaken, TurnsToSkip, MulligansTaken, CardsToPutOnBottom) = (life, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            (HasCitysBlessing, HasEnduringStory, HasNoMaximumHandSizeForever, AttemptedDrawFromEmptyLibrary, HasKeptHand, HasDecidedMulligan, HasPassedPriority) = (false, false, false, false, false, false, false);
-            (RingBearerChoice, ReasonToLose) = (null, null);
+            (HasCitysBlessing, HasEnduringStory, AttemptedDrawFromEmptyLibrary, HasKeptHand, HasDecidedMulligan, HasPassedPriority) = (false, false, false, false, false, false);
+            (RingBearerChoice, ReasonToLose, NoMaximumHandSizeSince) = (null, null, null);
             foreach (var zone in _zones.Values) zone.Clear();
             _commanderTax.Clear();
             _commanderDamage.Clear();

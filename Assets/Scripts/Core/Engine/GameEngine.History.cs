@@ -102,7 +102,11 @@ namespace Commander.Core.Engine
         void IGameEffects.AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened) => State.PendingTriggers.Add(
             new PendingTrigger(trigger.Ability, trigger.Source, trigger.ControllerId, happened) { SourceSnapshot = trigger.SourceSnapshot, Memory = trigger.Memory });
 
-        void IGameEffects.ReportSearch(int playerId) => Trigger(new TriggerEvent(TriggerType.SearchesLibrary) { PlayerId = playerId });
+        void IGameEffects.ReportSearch(int playerId, int? libraryOwnerId)
+        {
+            // Every card that cares says "their library".
+            if (libraryOwnerId == null || libraryOwnerId == playerId) Trigger(new TriggerEvent(TriggerType.SearchesLibrary) { PlayerId = playerId });
+        }
 
         // For ninjutsu: a card on its way onto the battlefield, and whom it will be attacking.
         private (int CardId, GameTarget Target)? _entersAttacking;

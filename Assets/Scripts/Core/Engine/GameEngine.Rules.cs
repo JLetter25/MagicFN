@@ -58,7 +58,7 @@ namespace Commander.Core.Engine
             if (State.TryGetCard(cardId, out var card) && card.Zone == ZoneType.Battlefield) card.SkipsNextUntap = true;
         }
 
-        void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).HasNoMaximumHandSizeForever = true;
+        void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;
 
         void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem)
         {
@@ -204,6 +204,8 @@ namespace Commander.Core.Engine
         private EffectContext CreateTargetContext(StackItem item, CardInstance source)
         {
             var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            // How a spell was cast can decide how many targets it has, as with "if it was kicked, instead choose any number of targets".
+            if (item.Kind == StackItemKind.Spell) context.AnnouncedOption = () => item.CastingOption;
             item.Memory?.RestoreAmounts(context);
             context.Pay(item.PaidCards);
             return context;

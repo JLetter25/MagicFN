@@ -56,8 +56,7 @@ namespace Commander.Core.Effects
         /// <summary>"Put its counters on target creature": all that it had when it was last there.</summary>
         public static void PassOnCounters(EffectContext c, CardInstance from, CardSet to)
         {
-            var counters = (from.Zone == ZoneType.Battlefield ? from.Counters : c.Remember(from).Counters).ToList();
-            foreach (var card in to.Find(c).ToList()) foreach (var pair in counters) c.Game.AddCounters(card.InstanceId, pair.Key, pair.Value);
+            c.PutCounters(to.Find(c), from.Zone == ZoneType.Battlefield ? from.Counters : c.Remember(from).Counters);
         }
 
         /// <summary>Menace, and it can't block, for as long as it stays there (701.60).</summary>

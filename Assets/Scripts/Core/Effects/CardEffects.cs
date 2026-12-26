@@ -385,6 +385,21 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Put a +1/+1 counter, a reach counter, and a deathtouch counter on target creature": all of them at the same time.</summary>
+    internal sealed class AddSeveralKinds : SimpleEffect
+    {
+        private readonly IReadOnlyList<AddCounters> _kinds;
+
+        public AddSeveralKinds(IReadOnlyList<AddCounters> kinds) => _kinds = kinds;
+
+        internal override bool IsPossible(EffectContext context) => _kinds.Any(k => k.IsPossible(context));
+
+        protected override void Apply(EffectContext context) => context.Game.PutTogether(() =>
+        {
+            foreach (var kind in _kinds) kind.Put(context);
+        });
+    }
+
     /// <summary>Permanents and players of your choice get another counter of each kind they already have.</summary>
     public sealed class Proliferate : Effect
     {
@@ -411,15 +426,18 @@ namespace Commander.Core.Effects
                 left.Remove(ask.Answer);
             }
 
-            foreach (var target in chosen)
+            context.Game.PutTogether(() =>
             {
-                if (target.PlayerId is int playerId)
+                foreach (var target in chosen)
                 {
-                    if (state.GetPlayer(playerId).PoisonCounters > 0) context.Game.AddPoison(playerId, 1);
-                    foreach (var type in state.GetPlayer(playerId).Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList()) context.Game.AddPlayerCounters(playerId, type, 1);
+                    if (target.PlayerId is int playerId)
+                    {
+                        if (state.GetPlayer(playerId).PoisonCounters > 0) context.Game.AddPoison(playerId, 1);
+                        foreach (var type in state.GetPlayer(playerId).Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList()) context.Game.AddPlayerCounters(playerId, type, 1);
+                    }
+                    else foreach (var type in state.GetCard(target.CardId.Value).Counters.Keys.ToList()) context.Game.AddCounters(target.CardId.Value, type, 1);
                 }
-                else foreach (var type in state.GetCard(target.CardId.Value).Counters.Keys.ToList()) context.Game.AddCounters(target.CardId.Value, type, 1);
-            }
+            });
             context.Game.Report(new TriggerEvent(TriggerType.Proliferates) { PlayerId = context.ControllerId });
         }
     }
@@ -467,13 +485,16 @@ namespace Commander.Core.Effects
             _keywords = keywords;
         }
 
+        /// <summary>For "until end of combat".</summary>
+        internal Duration Duration { get; set; } = Duration.EndOfTurn;
+
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context).ToList();
             context.Receiver = cards.Count == 1 ? cards[0] : null;
             var (power, toughness) = (_power.Evaluate(context), _toughness.Evaluate(context));
             context.Receiver = null;
-            context.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { Power = power, Toughness = toughness, Keywords = _keywords }, Duration.EndOfTurn, context.ControllerId));
+            context.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { Power = power, Toughness = toughness, Keywords = _keywords }, Duration, context.ControllerId));
         }
     }
 
@@ -488,12 +509,15 @@ namespace Commander.Core.Effects
             _keywords = keywords;
         }
 
+        /// <summary>For "until end of combat".</summary>
+        internal Duration Duration { get; set; } = Duration.EndOfTurn;
+
         protected override void Apply(EffectContext context)
         {
             // "Creatures can't be blocked this turn" changes no creature but the rules, so it is also about those that come later (611.2c).
             var group = _keywords.All(Keyword.IsRestriction) ? _cards.Group : null;
             context.Game.AddContinuousEffect(new ContinuousEffect(group == null ? _cards.Find(context) : new List<CardInstance>(), new Modification { Keywords = _keywords },
-                Duration.EndOfTurn, context.ControllerId) { AlsoLater = group == null ? null : (Func<CardInstance, bool>)(card => group.Matches(card, context)) });
+                Duration, context.ControllerId) { AlsoLater = group == null ? null : (Func<CardInstance, bool>)(card => group.Matches(card, context)) });
         }
     }
 

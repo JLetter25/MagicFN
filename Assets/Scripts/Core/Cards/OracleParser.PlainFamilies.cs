@@ -58,7 +58,7 @@ namespace Commander.Core.Cards
             if (ControlsNeither.IsMatch(text) && _scope.Exchanged is CardSet both) return new Condition(text, c => both.Find(c).All(o => o.ControllerId != c.ControllerId));
             if (text.Equals("it's neither attacking nor blocking", StringComparison.OrdinalIgnoreCase))
             {
-                return new Condition(text, c => c.State.Combat == null || (c.State.Combat.Attackers.All(a => a.CardId != c.Source.InstanceId) && !c.State.Combat.FindBlockedBy(c.Source.InstanceId).Any()));
+                return new Condition(text, c => c.State.Combat?.Fighters.Contains(c.Source.InstanceId) != true);
             }
             return null;
         }

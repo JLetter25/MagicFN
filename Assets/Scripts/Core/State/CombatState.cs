@@ -45,6 +45,7 @@ namespace Commander.Core.State
     public sealed class AttackingCreature
     {
         private readonly List<int> _blockerIds = new List<int>();
+        private readonly HashSet<int> _everBlockedBy = new HashSet<int>();
 
         internal AttackingCreature(int cardId, GameTarget target, int defendingPlayerId, bool isAtPlaneswalker)
         {
@@ -73,22 +74,37 @@ namespace Commander.Core.State
         public bool IsBlocked { get; private set; }
         public IReadOnlyList<int> BlockerIds => _blockerIds;
 
-        /// <summary>How the attacking player has divided the damage of the current step, or null.</summary>
+        /// <summary>The number of the band it attacks in, or null (702.22c). It keeps that for the rest of the combat, whatever happens to banding (702.22e).</summary>
+        internal int? Band { get; set; }
+
+        /// <summary>How the damage of the current step was divided, or null.</summary>
         internal IReadOnlyList<DamageAssignment> Assignment { get; set; }
 
+        /// <summary>See <see cref="CombatState.AddBlock"/>, which also notes that the creature is blocking.</summary>
         internal void AddBlocker(int cardId)
         {
             IsBlocked = true;
             _blockerIds.Add(cardId);
+            _everBlockedBy.Add(cardId);
         }
 
         internal void RemoveBlocker(int cardId) => _blockerIds.Remove(cardId);
+
+        /// <summary>Whether an effect has said that it becomes blocked, without a creature that blocks it (509.1h).</summary>
+        internal bool WasBlockedByEffect { get; private set; }
+
+        internal void BlockByEffect() => IsBlocked = WasBlockedByEffect = true;
+        internal void Unblock() => IsBlocked = false;
+
+        /// <summary>Whether another creature than this one has blocked it in this combat, also when that is gone by now.</summary>
+        internal bool WasBlockedByAnother(int cardId) => _everBlockedBy.Any(id => id != cardId);
     }
 
     /// <summary>Who attacks and blocks whom in the current combat phase.</summary>
     public sealed class CombatState
     {
         private readonly List<AttackingCreature> _attackers;
+        private readonly HashSet<int> _blocking = new HashSet<int>();
 
         internal CombatState(IEnumerable<AttackingCreature> attackers, IEnumerable<int> defendersInTurnOrder)
         {
@@ -112,6 +128,22 @@ namespace Commander.Core.State
 
         /// <summary>The attackers that a creature blocks. Usually there is no more than one.</summary>
         public IEnumerable<AttackingCreature> FindBlockedBy(int cardId) => _attackers.Where(a => a.BlockerIds.Contains(cardId));
+
+        /// <summary>Whether it is a blocking creature. It stays one until it leaves combat, also when nothing of what it blocked is there any more (509.1g).</summary>
+        public bool IsBlocking(int cardId) => _blocking.Contains(cardId);
+
+        /// <summary>All creatures that attack or block.</summary>
+        internal IEnumerable<int> Fighters => _attackers.Select(a => a.CardId).Concat(_blocking);
+
+        internal void AddBlock(AttackingCreature attack, int blockerId)
+        {
+            attack.AddBlocker(blockerId);
+            _blocking.Add(blockerId);
+        }
+
+        /// <summary>The other attackers of its band. When one of them becomes blocked, all of them do (702.22h). Whoever has left combat is in no band any more (702.22f).</summary>
+        public IReadOnlyList<AttackingCreature> FindBand(AttackingCreature attack) =>
+            attack.Band == null ? (IReadOnlyList<AttackingCreature>)System.Array.Empty<AttackingCreature>() : _attackers.Where(a => a != attack && a.Band == attack.Band).ToList();
 
         /// <summary>How the damage of blockers that block several attackers was divided in the current step.</summary>
         internal Dictionary<int, IReadOnlyList<DamageAssignment>> BlockerAssignments { get; } = new Dictionary<int, IReadOnlyList<DamageAssignment>>();
@@ -144,6 +176,7 @@ namespace Commander.Core.State
         {
             foreach (var attacker in _attackers.Where(a => a.Target.CardId == cardId)) attacker.HasLostTarget = true;
             _attackers.RemoveAll(a => a.CardId == cardId);
+            _blocking.Remove(cardId);
             foreach (var attacker in _attackers) attacker.RemoveBlocker(cardId);
         }
     }

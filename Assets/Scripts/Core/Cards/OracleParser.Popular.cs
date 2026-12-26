@@ -122,7 +122,7 @@ namespace Commander.Core.Cards
                 var first = p.ParseEffect(m.Groups["a"].Value + ".");
                 var second = first == null ? null : p.ParseEffect(m.Groups["b"].Value + ".");
                 if (second == null) return null;
-                var isIt = new Condition($"it is time {number}", c => c.Item?.Ability != null && c.Source.GetResolutions(c.Item.Ability) == number);
+                var isIt = new Condition($"it is time {number}", c => c.CountResolutions() == number);
                 return m.Groups["instead"].Success ? new Conditional(isIt, second, first) : (Effect)new Sequence(first, new Conditional(isIt, second));
             }),
             // "Draw two cards. If the sacrificed creature was legendary, draw three cards instead."
@@ -277,7 +277,7 @@ namespace Commander.Core.Cards
             {
                 var kinds = OneKindOfCounter.Matches(m.Groups["list"].Value).Cast<Match>().Select(o => (Type: o.Groups["type"].Value, Count: ParseWord(o.Groups["n"].Value.ToLowerInvariant()))).ToList();
                 if (kinds.Any(k => k.Count < 1)) return null;
-                return p.On(m, c => new Sequence(kinds.Select(k => (Effect)new AddCounters(c, k.Type, k.Count)).ToArray()), allowGroups: true);
+                return p.On(m, c => new AddSeveralKinds(kinds.Select(k => new AddCounters(c, k.Type, k.Count)).ToArray()), allowGroups: true);
             }),
             new Rule("creatures can't attack this turn", (p, m) => new ChangeEvenLater(CardFilter.Creature, _ => new Modification { Keywords = new[] { Keyword.CannotAttack } }, Duration.EndOfTurn)),
             new Rule("prevent all combat damage that would be dealt this turn by (?<cards>.+)", (p, m) =>

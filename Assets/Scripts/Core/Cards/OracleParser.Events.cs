@@ -361,7 +361,7 @@ namespace Commander.Core.Cards
                 _scope.That = isBlocker ? CardSet.TriggerCard : CardSet.TriggerSource;
                 return One(new TriggerCondition(TriggerType.IsBlockedBy, TriggerSubject.Matching, new CardFilter("creatures"))
                 {
-                    Fits = (e, c) => IsSubject(isBlocker ? e.Source : e.Card, c) && whom.Matches(isBlocker ? e.Card : e.Source, c)
+                    Fits = (e, c) => !(isBlocker && e.IsEntering) && IsSubject(isBlocker ? e.Source : e.Card, c) && whom.Matches(isBlocker ? e.Card : e.Source, c)
                 });
             }
             return null;

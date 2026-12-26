@@ -192,7 +192,7 @@ namespace Commander.Core.Cards
                 var to = from == null ? null : p.ParseCards(m.Groups["to"].Value);
                 return to == null ? null : new Act(c => from.Recall(c).ForEach(o =>
                 {
-                    foreach (var host in to.Find(c)) foreach (var counter in c.Remember(o).Counters.Where(n => n.Value > 0)) c.Game.AddCounters(host.InstanceId, counter.Key, counter.Value);
+                    c.PutCounters(to.Find(c), c.Remember(o).Counters);
                 }));
             }),
             new Rule(@"it explores (?<n>X|#) times", (p, m) => p._scope.It is CardSet it ? p.With(m, n => new Repeat(n, new Explore(it))) : null),

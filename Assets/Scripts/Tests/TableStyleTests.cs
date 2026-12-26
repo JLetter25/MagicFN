@@ -29,20 +29,38 @@ namespace Commander.Tests
         [TestCase("blue-island", TestName = "A mat is no back")]
         public void AnythingElseCountsAsNotChosen(string text) => Assert.That(StyleChoice.Parse(StyleKind.Back, text).IsAutomatic, Is.True);
 
-        [Test]
-        public void ThereIsOneForEachColorAndForColorlessDecks()
+        private static CardDefinition Leader(string cost, string text = "", string name = "Leader") => new CardDefinition { Name = name, ManaCost = cost, OracleText = text };
+
+        private static string FindMats(params CardDefinition[] commanders) => string.Concat(TableStyles.FindAutomatic(StyleKind.Mat, commanders).Select(m => m.Color));
+
+        [TestCase("{2}{W}", "W")]
+        [TestCase("{U}{U}", "U")]
+        [TestCase("{X}{B}", "B")]
+        [TestCase("{R/P}", "R")]
+        [TestCase("{1}{G}", "G")]
+        [TestCase("{10}", "C")]
+        [TestCase("{G}{W}", "WG")]
+        [TestCase("{G}{R}{B}{U}{W}", "WUBRG")]
+        public void ADeckHasTheMatsOfAllItsColors(string cost, string colors)
         {
-            foreach (var kind in new[] { StyleKind.Mat, StyleKind.Back })
-            {
-                foreach (var (cost, color) in new[] { ("{2}{W}", 'W'), ("{U}{U}", 'U'), ("{X}{B}", 'B'), ("{R/P}", 'R'), ("{1}{G}", 'G'), ("{10}", 'C') })
-                {
-                    Assert.That(TableStyles.FindAutomatic(kind, new CardDefinition { Name = "Leader", ManaCost = cost }).Color, Is.EqualTo(color));
-                }
-                var several = TableStyles.FindAutomatic(kind, new CardDefinition { Name = "Leader", ManaCost = "{W}", OracleText = "{T}: Add {U}." });
-                Assert.That("WU", Does.Contain(several.Color.ToString()));
-            }
-            Assert.That(TableStyles.FindAutomatic(StyleKind.Mat, (TableCard)null), Is.Null);
-            Assert.That(TableStyles.FindAutomatic(StyleKind.Back, (TableCard)null).Id, Is.EqualTo("crown"));
+            Assert.That(FindMats(Leader(cost)), Is.EqualTo(colors));
+            var back = TableStyles.FindAutomatic(StyleKind.Back, new[] { Leader(cost) }).Single();
+            Assert.That(colors, Does.Contain(back.Color.ToString()), "It has only one card back.");
+        }
+
+        [Test]
+        public void TheTextOfACommanderAndASecondOneCountToo()
+        {
+            Assert.That(FindMats(Leader("{W}", "{T}: Add {U}.")), Is.EqualTo("WU"));
+            Assert.That(FindMats(Leader("{3}{G}"), Leader("{1}{R}", name: "Partner")), Is.EqualTo("RG"));
+            Assert.That(FindMats(Leader("{2}{W}", "Extort (Whenever you cast a spell, you may pay {W/B}.)")), Is.EqualTo("W"), "Reminder text has no color (903.4).");
+        }
+
+        [Test]
+        public void WithoutACommanderThereIsNoMat()
+        {
+            Assert.That(TableStyles.FindAutomatic(StyleKind.Mat, new TableCard[0]), Is.Empty);
+            Assert.That(TableStyles.FindAutomatic(StyleKind.Back, new TableCard[0]).Single().Id, Is.EqualTo("crown"));
         }
 
         [Test]
@@ -52,7 +70,35 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             game.Put(0, card);
             var shown = new TableView(game.State, 1).Seats[0].FrontRow.Single();
-            Assert.That(TableStyles.FindAutomatic(StyleKind.Mat, shown), Is.SameAs(TableStyles.FindAutomatic(StyleKind.Mat, card)));
+            foreach (var kind in new[] { StyleKind.Mat, StyleKind.Back })
+            {
+                Assert.That(TableStyles.FindAutomatic(kind, new[] { shown }), Is.EqualTo(TableStyles.FindAutomatic(kind, new[] { card })));
+            }
+        }
+
+        // ---------------------------------------------------------------- Several mats as one
+
+        [Test]
+        public void EveryColorCanBeSeenInABlend([Range(1, 31)] int colors)
+        {
+            var mats = TableStyles.Mats.Take(5).Where((m, i) => (colors & 1 << i) != 0).ToList();
+            var layers = MatBlend.Make(mats);
+            Assert.That(layers.Select(l => l.Mat), Is.EqualTo(mats));
+            Assert.That(layers[0].Edge.HasValue, Is.False, "The first one lies under all others.");
+            // The narrowest mat on the table is that of one of three opponents. It shows about so much of the width.
+            const float left = 0.11f, right = 0.89f, lean = MatBlend.Slant / 2;
+            for (var i = 0; i < layers.Count; i++)
+            {
+                var (layer, isLast) = (layers[i], i == layers.Count - 1);
+                var from = i == 0 ? 0 : layer.Edge.Value - layer.Fade - lean;
+                var to = isLast ? 1 : layers[i + 1].Edge.Value + layers[i + 1].Fade + lean;
+                Assert.That(from - layer.Shift, Is.GreaterThanOrEqualTo(-0.001f), "The picture must not end where it can be seen.");
+                Assert.That(to - layer.Shift, Is.LessThanOrEqualTo(1.001f));
+                var clearFrom = i == 0 ? left : layer.Edge.Value + layer.Fade;
+                var clearTo = isLast ? right : layers[i + 1].Edge.Value - layers[i + 1].Fade;
+                Assert.That(clearTo - clearFrom, Is.GreaterThan(0.01f), "Somewhere there is only this one.");
+                Assert.That(layer.Mat.Light * layer.Shade, Is.LessThan(0.05f), "Cards can be read on all of them.");
+            }
         }
 
         [Test]

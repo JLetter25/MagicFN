@@ -163,6 +163,9 @@ namespace Commander.Core.Cards
         /// </summary>
         AttackBan,
 
+        /// <summary>"Attacking doesn't cause creatures you control to tap." The creatures do not have vigilance.</summary>
+        AttacksWithoutTapping,
+
         /// <summary>"As long as enchanted creature is face down, it can't be turned face up."</summary>
         CannotTurnFaceUp,
 

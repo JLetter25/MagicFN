@@ -390,6 +390,9 @@ namespace Commander.Core.Engine
         /// <summary>What the player has chosen to tap or exile for convoke, improvise and delve. Null before that: anything goes.</summary>
         public List<CardInstance> ChosenHelpers { get; set; }
 
+        /// <summary>Whether the player has just picked this way out of several.</summary>
+        public bool WasPicked { get; set; }
+
         /// <summary>Set when the player takes the spell back while choosing these.</summary>
         public bool IsCancelled { get; set; }
 
@@ -435,7 +438,7 @@ namespace Commander.Core.Engine
             : Costs.Where(c => c.IsWaterbend).Sum(c => c.Mana.FindGeneric(x));
 
         /// <summary>The generic mana in the cost with the choices so far.</summary>
-        public int GenericMana => Math.Max(0, Mana.FindGeneric(X) + FindExtra(X));
+        public int GenericMana => CountGeneric(Terms);
 
         /// <summary>Whether the mana can be paid with the choices so far.</summary>
         public bool CanPayNow => CanPayMana(Terms);
@@ -797,7 +800,7 @@ namespace Commander.Core.Engine
             limits.AddRange(Costs.Where(c => c.Gathering?.IsOfTotalX == true).Select(c => FindToGather(c).Sum(o => o.ManaValue)));
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();
             var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player, IsByHand) : Player.ManaPool.Total;
-            if (Mana.XCount > 0) available += FindHelpers().Select(h => h.Card).Distinct().Count();
+            if (Mana.XCount > 0) available += FindHelpers().Select(h => h.Card).Distinct().Count() + (CanBeAssisted ? MostAssistance : 0);
             var x = Mana.XCount == 0 ? 0 : (available + Mana.LessForX) / Mana.XCount + Math.Max(0, -ExtraGeneric) + _extraByManaValue.Sum(c => Math.Max(0, -c.More));
             while (x > 0 && !GetPhyrexianChoices(x).Any()) x--;
             return x;
@@ -812,7 +815,9 @@ namespace Commander.Core.Engine
         /// <summary>Some cards forbid it for spells and abilities, but not for what is paid while something resolves.</summary>
         private bool CanPayLife(int amount) => amount <= 0 || (Player.CanPayLife(amount + (Around?.LifeToPay ?? 0)) && ((IsOnlyPayment && !IsForMana) || !State.FindRules(RuleType.CannotPayWith).Any()));
 
-        private bool CanPayMana(PaymentTerms terms) => Mana.TryPay(Player.ManaPool, terms, out _) || ((TapsForMana || FindHelpers().Count > 0) && CreatePlanner(terms.X).CanPay(Mana, terms));
+        private bool CanPayMana(PaymentTerms terms) => CanPayAlone(terms) || CanPayAssisted(terms);
+
+        private bool CanPayAlone(PaymentTerms terms) => Mana.TryPay(Player.ManaPool, terms, out _) || ((TapsForMana || FindHelpers().Count > 0) && CreatePlanner(terms.X).CanPay(Mana, terms));
 
         /// <summary>
         /// Works out what to tap for the mana that is still missing, once everything has been chosen. After that, <see cref="FindPayment"/> keeps to
@@ -855,7 +860,7 @@ namespace Commander.Core.Engine
             var takesCounters = Costs.Any(c => c.RemovesCounterType != null || c.TakesCountersFrom != null);
             // An attacker is tapped by then. Only the player can decide to sacrifice it for the mana.
             bool IsNeeded(CardUse use, CardInstance card) => (untapped.Contains(card) && (use.Taps(card) || !IsByHand)) || (staying.Contains(card) && use.Removes(card));
-            bool MayUse(CardUse use) => use.TakesCard ? !IsNeeded(use, use.Card) && !(use.TakesBy && IsNeeded(use, use.By)) : !(takesCounters && use.Option.Extra != null);
+            bool MayUse(CardUse use) => _usesOnlyOpenCards && use.Card.Zone == ZoneType.Hand ? false : use.TakesCard ? !IsNeeded(use, use.Card) && !(use.TakesBy && IsNeeded(use, use.By)) : !(takesCounters && use.Option.Extra != null);
             return new ManaPlanner(State, Player, use => (TapsForMana || use.Option.Help != null) && MayUse(use), FindHelpers(), ChosenHelpers != null, FindMostTapHelpers(x), FindRest(x), Begun, IsByHand);
         }
 
@@ -987,18 +992,18 @@ namespace Commander.Core.Engine
         {
             X = x,
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
-            ExtraGeneric = FindExtraGeneric(x, phyrexianPaidWithLife),
+            ExtraGeneric = FindExtraGeneric(x, phyrexianPaidWithLife) - (AssistedMana ?? 0),
             PrefersSnow = Face?.Behavior.CountsSnowMana == true,
             Wishes = Face?.Behavior.ManaWishes ?? Array.Empty<IReadOnlyList<ManaType>>(),
             OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (Ability as ActivatedAbility)?.OnlyColor,
-            Purpose = IsOnlyPayment && !IsForMana ? null : CreatePurpose()
+            Purpose = _assisted != null ? _assisted.CreatePurpose() : IsOnlyPayment && !IsForMana ? null : CreatePurpose()
         };
 
         private ManaPurpose CreatePurpose()
         {
             var purpose = Face != null ? ManaPurpose.Cast(Card, FaceIndex) : Ability is ActivatedAbility activated ? ManaPurpose.Activate(Card, activated) : ManaPurpose.Activate(Card);
             purpose.HasX = Mana?.XCount > 0;
-            if (Face != null) purpose.Option = NamesOfOptions;
+            if (Face != null) (purpose.Option, purpose.CasterId) = (NamesOfOptions, Player.PlayerId);
             return purpose;
         }
 
@@ -1067,6 +1072,7 @@ namespace Commander.Core.Engine
                 for (var i = 0; i < times; i++) mana = TakeOff(mana, change.Less, change.ReducesOnlyColored);
             }
             if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = TakeOff(mana, less, false);
+            if (Option?.TakesOff != null) mana = TakeOff(mana, Option.TakesOff, false);
             if (NamesOfOptions is string names)
             {
                 foreach (var rule in State.FindRules(RuleType.OptionCostsLess, Player).Where(r => CastingOption.Includes(names, r.Ability.Rule.Keyword)))

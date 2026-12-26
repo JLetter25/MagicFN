@@ -214,6 +214,19 @@ namespace Commander.Core.Engine
         private void PutCounters(CardInstance card, string type, int amount, int doneBy) =>
             ChangeCounters(card, type, CountCounters(card, type, amount, doneBy, isByEffect: false), doneBy);
 
+        /// <summary>What the events of counters have in common that are put somewhere at the same time, see <see cref="IGameEffects.PutTogether"/>.</summary>
+        private object _putTogether;
+
+        void IGameEffects.PutTogether(Action put) => PutTogether(new object(), put);
+
+        private void PutTogether(object moment, Action put)
+        {
+            var outer = _putTogether;
+            _putTogether = outer ?? moment;
+            try { put(); }
+            finally { _putTogether = outer; }
+        }
+
         /// <summary>Adds or, with a negative amount, removes counters, exactly as many as given.</summary>
         private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
         {
@@ -228,7 +241,7 @@ namespace Commander.Core.Engine
             if (after > before)
             {
                 var isByEvolve = State.Resolving?.Ability is TriggeredAbility { IsEvolve: true } && State.Resolving.SourceCardId == card.InstanceId;
-                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, IsByEvolve = isByEvolve });
+                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, IsByEvolve = isByEvolve, Moment = _putTogether });
             }
             else
             {
@@ -251,7 +264,7 @@ namespace Commander.Core.Engine
             if (amount == 0) return;
             player.PoisonCounters = Numbers.Add(player.PoisonCounters, amount);
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
-            if (amount > 0) Trigger(new TriggerEvent(TriggerType.GetsCounters) { PlayerId = player.PlayerId, Amount = amount, CounterType = "poison", DoneBy = ActingPlayerId });
+            if (amount > 0) Trigger(new TriggerEvent(TriggerType.GetsCounters) { PlayerId = player.PlayerId, Amount = amount, CounterType = "poison", DoneBy = ActingPlayerId, Moment = _putTogether });
         }
 
         private static int ParseToxic(string keyword) =>
@@ -377,6 +390,7 @@ namespace Commander.Core.Engine
         }
 
         void IGameEffects.ChangeLife(int playerId, int change) => ChangeLife(State.GetPlayer(playerId), change);
+        void IGameEffects.PayLife(int playerId, int life) => PayLife(State.GetPlayer(playerId), life);
 
         void IGameEffects.DrawCards(int playerId, int count) => DrawCards(State.GetPlayer(playerId), count);
         int IGameEffects.CountDraws(int playerId, int count) => ReplaceAmount(ReplacementType.DrawSeveral, playerId, count);
@@ -445,7 +459,10 @@ namespace Commander.Core.Engine
                 game.AddCounters(fromId, type, -count);
                 moved.Add((toId, type, count));
             }
-            foreach (var group in moved.GroupBy(m => (m.ToId, m.CounterType))) game.AddCounters(group.Key.ToId, group.Key.CounterType, group.Sum(m => m.Count));
+            game.PutTogether(() =>
+            {
+                foreach (var group in moved.GroupBy(m => (m.ToId, m.CounterType))) game.AddCounters(group.Key.ToId, group.Key.CounterType, group.Sum(m => m.Count));
+            });
             return moved.Sum(m => m.Count);
         }
 
@@ -650,14 +667,14 @@ namespace Commander.Core.Engine
         private void LeaveCombat()
         {
             State.IsCombatEnding = false;
-            LoseMana(isEndOfTurn: false, isEndOfCombat: true);
+            EndStep(isEndOfTurn: false, isEndOfCombat: true);
             EnterNextPhase(TurnStep.PostcombatMain);
         }
 
         private void GoToCleanup()
         {
             State.IsTurnEnding = false;
-            LoseMana(isEndOfTurn: true, isEndOfCombat: true);
+            EndStep(isEndOfTurn: true, isEndOfCombat: true);
             EnterStep(TurnStep.Cleanup);
         }
 

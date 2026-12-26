@@ -44,6 +44,7 @@ namespace Commander.Core.Effects
             NotedWords = card.NotedWords.ToList();
             Attacks = card.AttackTarget;
             BlockedIds = card.Game.Combat?.FindBlockedBy(card.InstanceId).Select(a => a.CardId).ToList() ?? (IReadOnlyList<int>)Array.Empty<int>();
+            IsBlocking = card.Game.Combat?.IsBlocking(card.InstanceId) == true;
             IsSaddled = card.IsSaddled;
             SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
@@ -106,6 +107,9 @@ namespace Commander.Core.Effects
 
         /// <summary>The attackers that it was blocking.</summary>
         internal IReadOnlyList<int> BlockedIds { get; }
+
+        /// <summary>Whether it was a blocking creature, also when nothing of what it blocked was there any more (509.1g).</summary>
+        internal bool IsBlocking { get; }
         internal IReadOnlyList<string> Keywords { get; }
 
         /// <summary>For a permanent that left the battlefield: the Auras and Equipment on it then, and who controlled them.</summary>
@@ -475,6 +479,12 @@ namespace Commander.Core.Effects
         internal int CountOnSource(string type) => SourceCounters.TryGetValue(type, out var count) ? count : 0;
 
         /// <summary>
+        /// For "if this is the second time this ability has resolved this turn", this time included. A permanent that has left and come back is a
+        /// new one, and its ability begins to count again (400.7).
+        /// </summary>
+        internal int CountResolutions() => Item?.Ability == null ? 0 : Source.GetResolutions(Item.Ability, Item.SourceSnapshot?.ZoneChangeCount ?? Source.ZoneChangeCount);
+
+        /// <summary>
         /// "When enchanted creature dies, return this card to its owner's hand": the Aura goes to the graveyard because of that
         /// death, and its ability still finds it there (400.7).
         /// </summary>
@@ -492,6 +502,18 @@ namespace Commander.Core.Effects
             if (!_snapshots.TryGetValue(card.InstanceId, out var snapshot) && card == Source && card.Zone != ZoneType.Battlefield) snapshot = Item?.SourceSnapshot;
             return snapshot == null || snapshot.ZoneChangeCount == card.ZoneChangeCount ? new CardSnapshot(card)
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
+        }
+
+        /// <summary>"Put its counters on ...": so many of each kind on each of these cards, all at the same time.</summary>
+        /// <param name="counters">Null for none.</param>
+        internal void PutCounters(IEnumerable<CardInstance> cards, IEnumerable<KeyValuePair<string, int>> counters)
+        {
+            if (counters == null) return;
+            var (there, kinds) = (cards.ToList(), counters.Where(k => k.Value > 0).OrderBy(k => k.Key, StringComparer.Ordinal).ToList());
+            Game.PutTogether(() =>
+            {
+                foreach (var card in there) foreach (var kind in kinds) Game.AddCounters(card.InstanceId, kind.Key, kind.Value);
+            });
         }
 
         /// <summary>For "it was dealt damage this turn": whether that happened to the card as it is, or as it was when it left, and not before it was there (400.7).</summary>

@@ -244,6 +244,7 @@ namespace Commander.Core.Cards
                 OnlyTargets = parts.FirstOrDefault(p => p.OnlyTargets != null)?.OnlyTargets,
                 MaximumX = parts.Min(p => p.MaximumX),
                 MinimumX = parts.Max(p => p.MinimumX),
+                TakesOff = parts.FirstOrDefault(p => p.TakesOff != null)?.TakesOff,
                 CostsLess = less.Count == 0 ? null : new Amount(string.Join(" and ", less.Select(a => a.Text)), c => less.Sum(a => a.Evaluate(c)))
             };
         }
@@ -263,6 +264,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "you may cast this card from your graveyard" without a word about exiling it.</summary>
         public bool StaysAfterwards { get; internal set; }
+
+        /// <summary>For warp: not for a commander in the command zone or a card in exile. (702.185a)</summary>
+        internal bool IsOnlyFromHand { get; set; }
 
         /// <summary>What the spell does when it is cast this way. Null means the same as always.</summary>
         public SpellAbility Ability { get; internal set; }
@@ -289,6 +293,9 @@ namespace Commander.Core.Cards
         /// <summary>Taken off the generic mana.</summary>
         internal Amount CostsLess { get; set; }
 
+        /// <summary>For offering: the mana cost of what is sacrificed, which is taken off everything that the spell costs. (702.48c)</summary>
+        internal ManaCost TakesOff { get; set; }
+
         /// <summary>For emerge and harmonize: one way for each creature that can help to pay. They take the place of this one.</summary>
         internal Func<EffectContext, IEnumerable<CastingOption>> Variants { get; set; }
 
@@ -299,7 +306,7 @@ namespace Commander.Core.Cards
         internal CastingOption FromGraveyard()
         {
             var copy = (CastingOption)MemberwiseClone();
-            (copy.IsFromGraveyard, copy.StaysAfterwards, copy.Parts) = (true, true, new[] { copy });
+            (copy.IsFromGraveyard, copy.IsOnlyFromHand, copy.StaysAfterwards, copy.Parts) = (true, false, true, new[] { copy });
             return copy;
         }
     }

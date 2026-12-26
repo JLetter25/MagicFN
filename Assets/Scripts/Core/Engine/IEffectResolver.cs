@@ -69,6 +69,10 @@ namespace Commander.Core.Engine
         /// <summary>Several sources deal damage at the same time.</summary>
         DealtDamage DealDamage(IReadOnlyList<(int SourceCardId, GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
+
+        /// <summary>For life that a player pays while something resolves. Whoever pays it is asked before, and has to be able to.</summary>
+        void PayLife(int playerId, int life);
+
         /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
 
@@ -86,6 +90,12 @@ namespace Commander.Core.Engine
         /// <summary>A negative amount removes counters.</summary>
         /// <param name="byPlayerId">Who puts them there, when that is not the player whose spell or ability resolves.</param>
         void AddCounters(int cardId, string counterType, int amount, int? byPlayerId = null);
+
+        /// <summary>
+        /// Everything that <paramref name="put"/> puts on a permanent or a player is put there at the same time, also counters of several kinds. So "whenever
+        /// you put one or more counters on a permanent" triggers once for each permanent.
+        /// </summary>
+        void PutTogether(Action put);
 
         /// <summary>
         /// Moves counters from one permanent to another, and says how many. When one of the two parts is not possible, such as for a permanent that
@@ -388,6 +398,18 @@ namespace Commander.Core.Engine
 
         /// <summary>For tokens "that are blocking that creature". Nothing happens unless it attacks the token's controller (506.3e).</summary>
         void PutIntoBlock(int cardId, int attackerId);
+
+        /// <summary>An effect has a creature that is on the battlefield already block these attackers, which counts as blocking (509.3a, 509.3b).</summary>
+        void LetBlock(int cardId, IReadOnlyList<int> attackerIds);
+
+        /// <summary>The creature goes on being a blocking creature, but it does not block this attacker any more. That one stays blocked.</summary>
+        void StopBlocking(int cardId, int attackerId);
+
+        /// <summary>These attackers become blocked although no creature blocks them, together with the rest of their bands (702.22i).</summary>
+        void BecomeBlocked(IReadOnlyList<int> attackerIds);
+
+        /// <summary>These attackers count as unblocked again.</summary>
+        void BecomeUnblocked(IReadOnlyList<int> attackerIds);
 
         /// <summary>The card will be attacking when it enters, before anything triggers. Null for no card any more.</summary>
         void LetEnterAttacking(int? cardId, GameTarget target);

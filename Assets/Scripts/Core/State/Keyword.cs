@@ -49,6 +49,15 @@ namespace Commander.Core.State
         public const string Convoke = "Convoke";
         public const string Delve = "Delve";
         public const string Improvise = "Improvise";
+
+        /// <summary>Another player may pay for some of the generic mana (702.132).</summary>
+        public const string Assist = "Assist";
+
+        /// <summary>Attackers with it can form a band, and it changes who divides combat damage (702.22).</summary>
+        public const string Banding = "Banding";
+
+        /// <summary>Followed by which others, such as "legendary creatures". A special kind of banding (702.22b).</summary>
+        public const string BandsWithOther = "Bands with other ";
         public const string SplitSecond = "Split second";
         public const string Rebound = "Rebound";
         public const string Daybound = "Daybound";
@@ -126,7 +135,7 @@ namespace Commander.Core.State
         internal static readonly string[] Simple =
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
-            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
+            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise, Assist, Banding,
             SplitSecond, Rebound, Riot, Unleash, Phasing, UmbraArmor, Ascend, Paradigm, Epic, Decayed, SpaceSculptor
         };
 

@@ -130,7 +130,7 @@ namespace Commander.Core.Cards
                 {
                     var attack = c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == e.Card.InstanceId);
                     if (attack == null || (onlyThem && !(attack.Target.PlayerId is int player && player != c.ControllerId))) return false;
-                    return e.Moment == null ? attack.BlockerIds.Count == least : attack.BlockerIds.Count >= least && attack.BlockerIds.Last() == e.Source.InstanceId;
+                    return e.Moment is DeclareBlockers ? attack.BlockerIds.Count >= least && attack.BlockerIds.Last() == e.Source.InstanceId : attack.BlockerIds.Count == least;
                 });
             }),
             new Reading<List<TriggerCondition>>("the beginning of combat on each player's turn", (p, m) =>

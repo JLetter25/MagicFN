@@ -37,6 +37,9 @@ namespace Commander.Core.State
 
         /// <summary>How the spell is cast, such as "Kicker", or null.</summary>
         internal string Option { get; set; }
+
+        /// <summary>Who casts the spell. Until it is on the stack, its card still belongs to whoever owns it.</summary>
+        internal int? CasterId { get; set; }
         internal CardInstance SpellCard { get; }
 
         /// <summary>The colors of the spell, with what effects do to them.</summary>
@@ -324,6 +327,14 @@ namespace Commander.Core.State
         internal int CountGranted(IReadOnlyCollection<ManaUnit> payment) => Wishes.Count(wish => wish.GroupBy(type => type).All(g => payment.Count(u => !u.IsHelp && u.Type == g.Key) >= g.Count()));
 
         internal bool Accepts(ManaUnit unit) => (OnlyColor == null || unit.Type == OnlyColor) && (unit.Restriction == null || unit.Restriction.Allows(Purpose));
+
+        /// <summary>The same with less generic mana, because another player pays for that.</summary>
+        internal PaymentTerms WithLess(int generic)
+        {
+            var terms = (PaymentTerms)MemberwiseClone();
+            terms.ExtraGeneric -= generic;
+            return terms;
+        }
     }
 
     /// <summary>What mana may pay for besides itself, as cards say it. Each of them allows all that the ones before it do.</summary>

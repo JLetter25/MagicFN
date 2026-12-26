@@ -61,10 +61,11 @@ namespace Commander.Core.Engine
             return when.Fits?.Invoke(earlier, context) != false;
         }
 
-        /// <summary>For "one or more": damage counts once for each player it is dealt to, everything else just once.</summary>
+        /// <summary>For "one or more": damage counts once for each player it is dealt to, counters once for each permanent or player, and everything else just once.</summary>
         /// <param name="ability">The ability, or the delayed trigger.</param>
         private static bool IsNewMoment(object ability, TriggerCondition when, CardInstance source, TriggerEvent happened) => happened.Moment == null ||
-            source.UseOncePerTurn((ability, happened.Moment, !when.IsOnceForAllPlayers && (when.IsOncePerPlayer || happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage) ? happened.PlayerId : null));
+            source.UseOncePerTurn((ability, happened.Moment, happened.Type == TriggerType.CounterPlaced ? -1 - happened.Card.InstanceId : !when.IsOnceForAllPlayers &&
+                (when.IsOncePerPlayer || happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage || happened.Type == TriggerType.GetsCounters) ? happened.PlayerId : null));
 
         void IGameEffects.Report(TriggerEvent happened) => Trigger(happened);
 
@@ -135,20 +136,6 @@ namespace Commander.Core.Engine
             State.Combat.Redirect(attack, target, defender, IsPlaneswalker(target), State.Step <= TurnStep.DeclareAttackers);
             State.Touch();
             WriteLog($"{State.GetCard(cardId).Name} now attacks {(target.CardId is int id ? State.GetCard(id).Name : State.GetPlayer(defender).Name)}.");
-        }
-
-        // It is blocking, but it never "blocked", so only what is about the attacker triggers (509.3a, 509.3c, 509.3d).
-        void IGameEffects.PutIntoBlock(int cardId, int attackerId)
-        {
-            var card = State.GetCard(cardId);
-            var attack = State.Combat?.Attackers.FirstOrDefault(a => a.CardId == attackerId);
-            if (attack == null || attack.DefendingPlayerId != card.ControllerId || attack.HasLostTarget || card.Zone != ZoneType.Battlefield || !card.IsCreature || attack.BlockerIds.Contains(cardId)) return;
-            var wasBlocked = attack.IsBlocked;
-            attack.AddBlocker(cardId);
-            State.Touch();
-            WriteLog($"{card.Name} blocks {State.GetCard(attackerId).Name}.");
-            Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = State.GetCard(attackerId), Source = card, PlayerId = card.ControllerId });
-            if (!wasBlocked) Trigger(new TriggerEvent(TriggerType.BecomesBlocked) { Card = State.GetCard(attackerId), PlayerId = card.ControllerId });
         }
 
         // State-based actions take the player out of the game right after the effect.

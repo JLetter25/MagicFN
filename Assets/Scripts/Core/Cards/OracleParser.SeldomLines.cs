@@ -222,8 +222,7 @@ namespace Commander.Core.Cards
             new Rule(@"turn that creature face up or put a \+1/\+1 counter on it", (p, m) => p._scope.That is CardSet that ? new Script(c => SeldomLine.TurnUpOrGrow(c, that)) : null),
             new Rule(@"put the same number of each kind of counter on that creature", (p, m) => p._scope.That is CardSet that ? new Act(c =>
             {
-                var counters = c.Remember(c.Source).Counters.Where(o => o.Value > 0).ToList();
-                foreach (var card in that.Find(c).ToList()) foreach (var one in counters) c.Game.AddCounters(card.InstanceId, one.Key, one.Value);
+                c.PutCounters(that.Find(c), c.Remember(c.Source).Counters);
             }) : null),
             new Rule(@"put (?<cards>target face-up exiled card) into its owner's graveyard", (p, m) =>
             {

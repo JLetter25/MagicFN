@@ -200,6 +200,7 @@ namespace Commander.Core.Cards
                 case "warp":
                     if (!isPermanent) return false;
                     AddAlternative("Warp", cost);
+                    _behavior.CastingOptions[_behavior.CastingOptions.Count - 1].IsOnlyFromHand = true;
                     AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new SetUpTrigger("Exile it. You may cast it on a later turn.",
                         new TriggerCondition(TriggerType.EndStep), new Sequence(new ExilePermanent(CardSet.Source) { SelectsCards = true },
                             new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, IsForLaterTurns = true })), Condition.CastWith("Warp"));

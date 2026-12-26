@@ -940,7 +940,7 @@ namespace Commander.Core.Effects
         {
             var entered = c.State.History.Where(e => e.Type == TriggerType.EntersBattlefield && e.Card != null).Select(e => e.Card).ToHashSet();
             var tokens = c.Controller.Battlefield.Where(o => o.IsToken && entered.Contains(o) && c.ChosenType != null && o.Effective.HasType(c.ChosenType)).ToList();
-            foreach (var token in tokens) foreach (var request in new CreateTokenCopy(These(new[] { token }), 1).Run(c)) yield return request;
+            foreach (var request in c.Game.CreateTokenCopies(c.ControllerId, tokens.Select(o => new CardSnapshot(o)).ToList(), 1, false, null, new List<int>())) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> Obliterator(EffectContext c)

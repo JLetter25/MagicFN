@@ -366,7 +366,7 @@ namespace Commander.Core.Effects
                         Enumerable.Range(0, player.Life + 1).Where(player.CanPayLife).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
                     yield return ask;
                     if (ask.Value <= 0) continue;
-                    c.Game.ChangeLife(player.PlayerId, -ask.Value);
+                    c.Game.PayLife(player.PlayerId, ask.Value);
                     c.Game.Write($"{player.Name} pays {ask.Value} life.");
                     paid[player.PlayerId] = (paid.TryGetValue(player.PlayerId, out var already) ? already : 0) + ask.Value;
                     sum += ask.Value;

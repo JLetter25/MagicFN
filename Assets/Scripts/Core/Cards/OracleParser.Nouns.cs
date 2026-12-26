@@ -508,7 +508,7 @@ namespace Commander.Core.Cards
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
         /// before the effect.
         /// </summary>
-        private CardSet ParseCards(string text) => ReadLast(NewSetCards, text.Trim()) ?? ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim()) ?? ReadFrom(UnusualCards, text.Trim()) ?? ReadFrom(AbilityWordCards, text.Trim()) ?? ReadFrom(AssimilationCards, text.Trim());
+        private CardSet ParseCards(string text) => ReadLast(NewSetCards, text.Trim()) ?? ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim()) ?? ReadFrom(UnusualCards, text.Trim()) ?? ReadFrom(AbilityWordCards, text.Trim()) ?? ReadFrom(BandCards, text.Trim()) ?? ReadFrom(AssimilationCards, text.Trim());
 
         private static readonly Regex BuriedCard = new Regex("^(?:it|that card) from (?:your|their|that player's|its owner's|a) graveyard$", Options);
 
@@ -1093,6 +1093,8 @@ namespace Commander.Core.Cards
                     : match.Groups["life"].Success ? $"{Keyword.Ward} {match.Groups["life"].Value} life" : Keyword.Ward + " discard"
                 };
             }
+            match = Regex.Match(text, @"^bands with other (?<others>legendary creatures|creatures named .+?)\.?$", Options);
+            if (match.Success) return new[] { Keyword.BandsWithOther + match.Groups["others"].Value };
             match = Regex.Match(text, @"^toxic (?<number>\d+)$", Options);
             return match.Success ? new[] { $"{Keyword.Toxic} {match.Groups["number"].Value}" } : null;
         }

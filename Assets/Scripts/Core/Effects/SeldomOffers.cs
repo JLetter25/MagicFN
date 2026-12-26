@@ -249,7 +249,7 @@ namespace Commander.Core.Effects
             foreach (var (player, card) in chosen.Where(o => o.Card.Zone == ZoneType.Hand)) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, new[] { card.InstanceId })) yield return request;
             c.Game.Sacrifice(Ids(chosen.Select(o => o.Card).Where(o => o.Zone == ZoneType.Battlefield)));
             if (c.State.IsMoveOpen) yield return null;
-            var lands = chosen.Count(o => o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == before[o.Card.InstanceId] + 1 && o.Card.Face.IsLand);
+            var lands = chosen.Count(o => !o.Card.IsToken && o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == before[o.Card.InstanceId] + 1 && o.Card.Face.IsLand);
             foreach (var request in Draws.Take(c, c.ControllerId, lands)) yield return request;
         }
 

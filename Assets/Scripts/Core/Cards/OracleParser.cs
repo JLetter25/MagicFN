@@ -471,7 +471,7 @@ namespace Commander.Core.Cards
                 // "This creature" there is the one that got the ability, so the name is this card and not the same.
                 line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) || quote.Value.Contains("Unattach " + _name) ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
                 line = !_typeLine.Contains("Creature") || !_typeLine.Split(' ').Contains(_name) ? line.Replace(_name, "~")
-                    : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
+                    : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target|the permanent named) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
                 var shortName = _typeLine.Contains("Legendary") && FindTitledName(line) is string titled ? titled : comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;

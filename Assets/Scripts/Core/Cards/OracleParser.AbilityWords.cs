@@ -37,6 +37,9 @@ namespace Commander.Core.Cards
             (@"\bIf it's a double-faced card, you may transform it\.", "You may transform it."),
             (@"\bone of the ((?:[a-z]+ )*card)s revealed this way\b", "a $1 from among them"),
             (@"\b(each (?:opponent|player) puts) the other cards they revealed this way\b", "$1 the rest"),
+            // Fading (702.32) and others that keep cards for a while.
+            (@"\beach player returns all cards they own exiled with (?:~|it) to the battlefield\.", "return all cards exiled with ~ to the battlefield under their owners' control."),
+            (@"\beach player returns to their hand all cards they own exiled with (?:~|it)\.", "return all cards exiled with ~ to their owners' hands."),
             // What enters at the same moment is never counted (614.12).
             (@"\b(for each [^.]+? among [^.]+? you) already control\b", "$1 control")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
@@ -82,6 +85,7 @@ namespace Commander.Core.Cards
         private static readonly Rule[] AbilityWordSentences =
         {
             new Rule("(?:you may )?play that card without paying its mana cost", (p, m) => p._scope.That is CardSet card ? new CastNow(card) { IncludesLands = true } : null),
+            new Rule("exile all cards (?:from|in) your hand face down", (p, m) => p.ParseCards("each card in your hand") is CardSet hand ? new ExileFaceDown(hand) : null),
             // Two targets of which the second belongs to the first. "Instead", with other numbers, is about the same two.
             new Rule("(?:~|it) deals (?<n>#|X) damage to target (?<who>player|opponent) or planeswalker and (?<two>#|X) damage to (?<upto>up to one )?target creature that player or that planeswalker's controller controls", (p, m) =>
             {

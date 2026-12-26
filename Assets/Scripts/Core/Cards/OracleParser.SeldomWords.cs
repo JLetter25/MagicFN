@@ -101,10 +101,17 @@ namespace Commander.Core.Cards
 
         private static CardSet ParseGiver(string name) => new CardSet(name, c => FindGiver(name, c) is CardInstance giver ? new[] { giver } : Array.Empty<CardInstance>());
 
-        /// <summary>The permanent that gave an ability in which its name is written: what was unattached for it, or of several with that name the one attached to the owner.</summary>
-        private static CardInstance FindGiver(string name, EffectContext context) => context.Paid.Any(p => p.Kind == CostKind.Unattach)
-            ? context.State.Battlefield.FirstOrDefault(o => context.Paid.Any(p => p.Kind == CostKind.Unattach && p.Card.CardId == o.InstanceId))
-            : context.State.Battlefield.Where(o => o.IsNamed(name)).OrderByDescending(o => o.AttachedToId == context.Source.InstanceId).FirstOrDefault();
+        /// <summary>
+        /// The permanent that gave an ability in which its name is written (201.5a): what was unattached for it, what has created a token, or of several with that name the one attached to the owner.
+        /// </summary>
+        private static CardInstance FindGiver(string name, EffectContext context)
+        {
+            if (context.Paid.Any(p => p.Kind == CostKind.Unattach)) return context.State.Battlefield.FirstOrDefault(o => context.Paid.Any(p => p.Kind == CostKind.Unattach && p.Card.CardId == o.InstanceId));
+            // Once that permanent is gone, no other one takes its place.
+            if (context.Source.CreatedBy is (int, int) from && context.State.GetCard(from.CardId) is var creator && creator.Definition.Name == name)
+                return creator.Zone == ZoneType.Battlefield && creator.ZoneChangeCount == from.ZoneChanges ? creator : null;
+            return context.State.Battlefield.Where(o => o.IsNamed(name)).OrderByDescending(o => o.AttachedToId == context.Source.InstanceId).FirstOrDefault();
+        }
 
         private Condition ParseSeldomCondition(string text)
         {

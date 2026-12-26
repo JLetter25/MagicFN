@@ -102,6 +102,9 @@ namespace Commander.Tests
                 "has lifelink.", "3", "2"),
             Card("Abzan Beastmaster", "{2}{G}", "Creature — Dog Shaman",
                 "At the beginning of your upkeep, draw a card if you control the creature with the greatest toughness or tied for the greatest toughness.", "2", "1"),
+            Card("Abzan Falconer", "{2}{W}", "Creature — Human Soldier",
+                "Outlast {W} ({W}, {T}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)\nEach creature you control with a +1/+1 counter " +
+                "on it has flying.", "2", "3"),
             Card("Academy Manufactor", "{3}", "Artifact Creature — Assembly-Worker",
                 "If you would create a Clue, Food, or Treasure token, instead create one of each.", "1", "3"),
             Card("Access Denied", "{3}{U}{U}", "Instant",
@@ -1933,6 +1936,9 @@ namespace Commander.Tests
                 "and the sacrificed artifact. Mana cost includes color.)\nFlying, double strike\nCreatures attacking your opponents have double strike.", "5", "5"),
             Card("Blasting Station", "{3}", "Artifact",
                 "{T}, Sacrifice a creature: This artifact deals 1 damage to any target.\nWhenever a creature enters, you may untap this artifact."),
+            Card("Blastoderm", "{2}{G}{G}", "Creature — Beast",
+                "Shroud (This creature can't be the target of spells or abilities.)\nFading 3 (This creature enters with three fade counters on it. At the " +
+                "beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)", "5", "5"),
             Card("Blatant Thievery", "{4}{U}{U}{U}", "Sorcery",
                 "For each opponent, gain control of target permanent that player controls."),
             Card("Blazing Archon", "{6}{W}{W}{W}", "Creature — Archon",
@@ -2227,6 +2233,9 @@ namespace Commander.Tests
                 "Improvise (Your artifacts can help cast this spell. Each artifact you tap after you're done activating mana abilities pays for {1}.)\nBottle-Cap " +
                 "Blast deals 5 damage to any target. If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens. (They're " +
                 "artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"),
+            Card("Bottled Cloister", "{4}", "Artifact",
+                "At the beginning of each opponent's upkeep, exile all cards from your hand face down.\nAt the beginning of your upkeep, return all cards " +
+                "you own exiled with this artifact to your hand, then draw a card."),
             Card("Bottomless Vault", "", "Land",
                 "This land enters tapped.\nYou may choose not to untap this land during your untap step.\nAt the beginning of your upkeep, if this land is tapped, " +
                 "put a storage counter on it.\n{T}, Remove any number of storage counters from this land: Add {B} for each storage counter removed this way."),
@@ -3784,6 +3793,8 @@ namespace Commander.Tests
                 "player shuffles."),
             Card("Cranial Plating", "{2}", "Artifact — Equipment",
                 "Equipped creature gets +1/+0 for each artifact you control.\n{B}{B}: Attach this Equipment to target creature you control.\nEquip {1}"),
+            Card("Crashing Drawbridge", "{2}", "Artifact Creature — Wall",
+                "Defender\n{T}: Creatures you control gain haste until end of turn.", "0", "4"),
             Card("Crashing Tide", "{2}{U}", "Sorcery",
                 "This spell has flash as long as you control a Merfolk.\nReturn target creature to its owner's hand.\nDraw a card."),
             Card("Crashing Wave", "{U}{U}", "Sorcery",
@@ -11078,6 +11089,10 @@ namespace Commander.Tests
             Card("Marionette Apprentice", "{1}{B}", "Creature — Human Artificer",
                 "Fabricate 1 (When this creature enters, put a +1/+1 counter on it or create a 1/1 colorless Servo artifact creature token.)\nWhenever another " +
                 "creature or artifact you control is put into a graveyard from the battlefield, each opponent loses 1 life.", "1", "2"),
+            Card("Marionette Master", "{4}{B}{B}", "Creature — Human Artificer",
+                "Fabricate 3 (When this creature enters, put three +1/+1 counters on it or create three 1/1 colorless Servo artifact creature " +
+                "tokens.)\nWhenever an artifact you control is put into a graveyard from the battlefield, target opponent loses life equal to this " +
+                "creature's power.", "1", "3"),
             Card("Mariposa Military Base", "", "Land",
                 "You may have this land enter tapped. If you do, you get two rad counters.\n{T}: Add {C}.\n{5}, {T}: Draw a card. This ability costs {1} less to " +
                 "activate for each rad counter you have."),
@@ -12912,6 +12927,18 @@ namespace Commander.Tests
                 "Whenever Pantlaza or another Dinosaur you control enters, you may discover X, where X is that creature's toughness. Do this only once each " +
                 "turn. (Exile cards from the top of your library until you exile a nonland card with that mana value or less. Cast it without paying its mana " +
                 "cost or put it into your hand. Put the rest on the bottom in a random order.)", "4", "4"),
+            Card("Parallax Nexus", "{2}{B}", "Enchantment",
+                "Fading 5 (This enchantment enters with five fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you " +
+                "can't, sacrifice it.)\nRemove a fade counter from this enchantment: Target opponent exiles a card from their hand. Activate only as a " +
+                "sorcery.\nWhen this enchantment leaves the battlefield, each player returns to their hand all cards they own exiled with it."),
+            Card("Parallax Tide", "{2}{U}{U}", "Enchantment",
+                "Fading 5 (This enchantment enters with five fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you " +
+                "can't, sacrifice it.)\nRemove a fade counter from this enchantment: Exile target land.\nWhen this enchantment leaves the battlefield, " +
+                "each player returns to the battlefield all cards they own exiled with it."),
+            Card("Parallax Wave", "{2}{W}{W}", "Enchantment",
+                "Fading 5 (This enchantment enters with five fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you " +
+                "can't, sacrifice it.)\nRemove a fade counter from this enchantment: Exile target creature.\nWhen this enchantment leaves the battlefield, " +
+                "each player returns to the battlefield all cards they own exiled with it."),
             Card("Park Heights Pegasus", "{G}{W}", "Creature — Pegasus",
                 "Flying, trample\nWhenever this creature deals combat damage to a player, draw a card if you had two or more creatures enter the " +
                 "battlefield under your control this turn.", "2", "1"),
@@ -13516,6 +13543,9 @@ namespace Commander.Tests
                 "This land enters tapped.\nWhen this land enters, sacrifice it unless you pay {1}.\n{T}: Add one mana of any color."),
             Card("Rush of Knowledge", "{4}{U}", "Sorcery",
                 "Draw cards equal to the greatest mana value among permanents you control."),
+            Card("Rusting Golem", "{4}", "Artifact Creature — Golem",
+                "Fading 5 (This creature enters with five fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you " +
+                "can't, sacrifice it.)\nRusting Golem's power and toughness are each equal to the number of fade counters on it.", "*", "*"),
             Card("Saavik, Stoic Student", "{4}{W}", "Legendary Creature — Vulcan Advisor",
                 "Flash\nFederation — When Saavik enters, she deals X damage to target attacking or blocking creature an opponent controls, where X is the " +
                 "number of creature types among non-Borg creatures you control.", "2", "2"),
@@ -13577,6 +13607,11 @@ namespace Commander.Tests
                 "mills a card. Then put the cards you revealed this way on the bottom of your library in any order."),
             Card("Sapphire Medallion", "{2}", "Artifact",
                 "Blue spells you cast cost {1} less to cast."),
+            Card("Saproling Burst", "{4}{G}", "Enchantment",
+                "Fading 7 (This enchantment enters with seven fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you " +
+                "can't, sacrifice it.)\nRemove a fade counter from this enchantment: Create a green Saproling creature token. It has \"This token's power " +
+                "and toughness are each equal to the number of fade counters on Saproling Burst.\"\nWhen this enchantment leaves the battlefield, destroy " +
+                "all tokens created with this enchantment. They can't be regenerated."),
             Card("Saradoc, Master of Buckland", "{3}{W}", "Legendary Creature — Halfling Citizen",
                 "Whenever Saradoc or another nontoken creature you control with power 2 or less enters, create a 1/1 white Halfling creature token.\nTap two " +
                 "other untapped Halflings you control: Saradoc gets +2/+0 and gains lifelink until end of turn.", "2", "4"),
@@ -14497,6 +14532,10 @@ namespace Commander.Tests
                 "Deathtouch, lifelink\nPower-up — {C}{W}{U}{B}{R}{G}: Put two +1/+1 counters on Thanos. Choose odd or even. Destroy each other creature " +
                 "with mana value of the chosen quality. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this " +
                 "turn. Zero is even.)", "4", "4"),
+            Card("Thassa, God of the Sea", "{2}{U}", "Legendary Enchantment Creature — God",
+                "Indestructible\nAs long as your devotion to blue is less than five, Thassa isn't a creature. (Each {U} in the mana costs of permanents " +
+                "you control counts toward your devotion to blue.)\nAt the beginning of your upkeep, scry 1.\n{1}{U}: Target creature you control can't be " +
+                "blocked this turn.", "5", "5"),
             Card("The Astonishing Ant-Man", "{G}{U}", "Legendary Creature — Human Scientist Hero",
                 "Whenever you draw a card, put a +1/+1 counter on The Astonishing Ant-Man.\n{2}{G}, {T}, Remove any number of +1/+1 counters from The " +
                 "Astonishing Ant-Man: Create that many 1/1 green Insect creature tokens.", "1", "1"),
@@ -15181,6 +15220,8 @@ namespace Commander.Tests
                 "creature and no non-Wall creatures are blocking that creature, this creature gains banding until end of turn. (If any creatures with " +
                 "banding you control are blocking a creature, you divide that creature's combat damage, not its controller, among any of the creatures " +
                 "it's being blocked by.)", "2", "1"),
+            Card("Wall of Omens", "{1}{W}", "Creature — Wall",
+                "Defender\nWhen this creature enters, draw a card.", "0", "4"),
             Card("Wall of Shields", "{3}", "Artifact Creature — Wall",
                 "Defender (This creature can't attack.)\nBanding (If any creatures with banding you control are blocking a creature, you divide that " +
                 "creature's combat damage, not its controller, among any of the creatures it's being blocked by.)", "0", "4"),
@@ -15454,6 +15495,8 @@ namespace Commander.Tests
                 "are Mountains. (They lose all other land types and abilities and have \"{T}: Add {R}.\")", "2", "2"),
             Card("Zhur-Taa Ancient", "{3}{R}{G}", "Creature — Beast",
                 "Whenever a player taps a land for mana, that player adds one mana of any type that land produced.", "7", "5"),
+            Card("Zhur-Taa Goblin", "{R}{G}", "Creature — Goblin Berserker",
+                "Riot (This creature enters with your choice of a +1/+1 counter or haste.)", "2", "2"),
             Card("Zombie Brute", "{6}{B}", "Creature — Zombie",
                 "Amplify 1 (As this creature enters, put a +1/+1 counter on it for each Zombie card you reveal in your hand.)\nTrample", "5", "4"),
             Card("Zombie Master", "{1}{B}{B}", "Creature — Zombie",

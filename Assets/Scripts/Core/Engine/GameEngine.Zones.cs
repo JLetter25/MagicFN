@@ -191,8 +191,10 @@ namespace Commander.Core.Engine
             var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? before : null;
             RevealFaceDown(card, destination);
             var parts = card.MergedCards.ToList();
+            // What a card says about its counters must be there in the zone that it leaves.
+            var hasLostAbilities = card.Face.Behavior.KeepsCounters && card.Effective.HasLostAbilities;
             RemoveFromZone(card);
-            var kept = destination != ZoneType.Hand && destination != ZoneType.Library && !card.IsFaceDown && card.Face.Behavior.KeepsCounters ? card.Counters.ToList() : null;
+            var kept = destination != ZoneType.Hand && destination != ZoneType.Library && !card.IsFaceDown && card.Face.Behavior.KeepsCounters && !hasLostAbilities ? card.Counters.ToList() : null;
             card.ResetForZoneChange();
             foreach (var counters in kept ?? new List<KeyValuePair<string, int>>()) card.AddCounters(counters.Key, counters.Value);
             card.ZoneChangeCount++;

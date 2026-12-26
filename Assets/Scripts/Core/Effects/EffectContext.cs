@@ -224,6 +224,9 @@ namespace Commander.Core.Effects
         /// <summary>For an ability that the source only has because of another card: that card. See <see cref="Characteristics.FindOrigin"/>.</summary>
         internal (int CardId, int ZoneChanges)? Origin { get; set; }
 
+        /// <summary>The spell or ability on the stack whose targets are checked or changed. Null while it is still being announced.</summary>
+        internal StackItem TargetsOf { get; set; }
+
         /// <summary>Null outside a resolution.</summary>
         public StackItem Item { get; }
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = new GameTarget[0];

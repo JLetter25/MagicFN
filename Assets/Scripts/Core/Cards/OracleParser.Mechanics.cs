@@ -203,6 +203,17 @@ namespace Commander.Core.Cards
                     AddFromGraveyard(text, cost, new Encore());
                     return true;
 
+                case "scavenge":
+                    if (_isSpell) return false;
+                    cost.ExilesSource = true;
+                    // The power that the card last had in the graveyard counts (702.97a, 608.2h).
+                    _behavior.Activated.Add(new ActivatedAbility(text, cost, new Mode("Put +1/+1 counters equal to its power on target creature.",
+                        new AddCounters(CardSet.Target(), CounterType.PlusOnePlusOne, new Amount("its power", c => c.Remember(c.Source).Power)), new TargetSpec("target creature", new CardFilter("creature", "Creature"))))
+                    {
+                        Zone = ZoneType.Graveyard, IsSorcerySpeed = true
+                    });
+                    return true;
+
                 case "reconfigure":
                     if (_isSpell) return false;
                     _behavior.IsReconfigurable = true;

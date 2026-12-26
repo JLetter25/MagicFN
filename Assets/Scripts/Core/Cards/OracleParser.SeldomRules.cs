@@ -353,7 +353,7 @@ namespace Commander.Core.Cards
             {
                 new StaticAbility(m.Value)
                 {
-                    CostChange = new CostChange(new CardFilter("your commander") { Where = (card, _) => card.IsCommander }, Side.You, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? tax / GameEngine.CommanderTaxStep : 0 }
+                    CostChange = new CostChange(new CardFilter("your commander") { Where = (card, c) => card.IsCommander && card.OwnerId == c.Source.ControllerId }, Side.Any, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? tax / GameEngine.CommanderTaxStep : 0 }
                 }
             }),
             new StaticRule(@"spells (?<who>you|your opponents) cast cost \{(?<n>\d+)\} (?<how>less|more) to cast for each target", (p, m) => new[]

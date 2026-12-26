@@ -90,14 +90,16 @@ namespace Commander.Core.Cards
             var conditions = new List<Func<CardInstance, EffectContext, bool>>();
             text = text.Trim();
 
-            while (AddMoreQualifiers(ref text, noun, conditions)) { }
-            for (var match = Qualifier.Match(text); match.Success; match = Qualifier.Match(text))
+            // From the end to the beginning, until only words such as "nontoken creature" are left.
+            while (!OnlyCreatureHas.IsMatch(text))
             {
+                if (AddMoreQualifiers(ref text, noun, conditions)) continue;
+                var match = Qualifier.Match(text);
+                if (!match.Success) break;
                 if (!AddQualifier(match, noun, conditions)) return null;
                 text = match.Groups["rest"].Value;
-                while (AddMoreQualifiers(ref text, noun, conditions)) { }
             }
-            if (!AddWords(text, noun, conditions)) return null;
+            if (!(FindKinds(text) is List<string> kinds ? AddKinds(kinds, noun) : AddWords(text, noun, conditions))) return null;
             if (noun.OfColors != null)
             {
                 if (filter.Colors.Count > 0) return null;
@@ -107,6 +109,60 @@ namespace Commander.Core.Cards
             if (noun.IsSpell) noun.Zone = ZoneType.Stack;
             // "Cards" are never on the battlefield, so without a zone the phrase only makes sense to the caller.
             return noun;
+        }
+
+        /// <summary>
+        /// "Artifact, enchantment, or creature with flying": only creatures have power, toughness and such keywords, so these words say nothing
+        /// about the others.
+        /// </summary>
+        private static readonly Regex OnlyCreatureHas = new Regex(@"^(?<others>(?:(?:artifact|battle|enchantment|land|planeswalker)s?(?:,? (?:and/or|and|or)|,) )+)" +
+            @"(?<creature>(?:[a-z-]+ )*creatures? with(?:out)? (?!mana value |counters?\b|(?:an?|one|two|three|no) ).+)$", Options);
+
+        private static readonly Regex Separator = new Regex(",? (?:and/or|and|or) |, ", Options);
+        private static readonly Regex SharedNoun = new Regex("^(?:cards?|spells?)$", Options);
+
+        /// <summary>
+        /// The parts of "creature or basic land card", "legendary spells and artifact spells" and "Knight, Aura, or legendary artifact card", in which
+        /// each has words of its own. Null when the words belong to all of them, as in "nontoken artifact or creature" and "Elf or Warrior creature".
+        /// </summary>
+        private static List<string> FindKinds(string text)
+        {
+            var creature = OnlyCreatureHas.Match(text);
+            if (creature.Success) return Separator.Split(creature.Groups["others"].Value.TrimEnd()  + " ").Where(p => p.Trim().Length > 0).Append(creature.Groups["creature"].Value).ToList();
+
+            // "An Island card and another card" are two things, and no kind of card.
+            if (Regex.IsMatch(text, " and another ", Options)) return null;
+            var parts = Separator.Split(text).Select(p => p.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)).ToList();
+            if (parts.Count < 2 || parts.Any(p => p.Length == 0)) return null;
+            var last = parts[parts.Count - 1];
+            var shared = SharedNoun.IsMatch(last[last.Length - 1]) ? last[last.Length - 1] : null;
+            // "White spells and black spells" only have different colors.
+            var areRepeated = shared != null && parts.Take(parts.Count - 1).Any(p => p.Length > 1 && SharedNoun.IsMatch(p[p.Length - 1])) && !parts.All(p => p.Length == 2 && ParseColor(p[0]) != null);
+            var haveOwnWords = Enumerable.Range(1, parts.Count - 1).Any(i => parts[i].Any(w => !IsThing(w)) && parts.Take(i).All(p => p.Any(IsThing)));
+            // A Gate is never basic, and a Saga is not a kind of creature.
+            var types = parts.Select(p => p.Select(ParseType).Where(t => t != null).ToList()).ToList();
+            var isOnlyFirstBasic = types[0].Contains("Basic") && types.Skip(1).Any(p => p.Any(t => t != "Land" && !Subtypes.BasicLandTypes.Contains(t)));
+            var isOnlyLastCreature = types[types.Count - 1].Count > 1 && types[types.Count - 1].Last() == "Creature" && types.Take(types.Count - 1).Any(p => p.Any(t => Subtypes.FindCardType(t) != t && Subtypes.FindCardType(t) != "Creature"));
+            if (!areRepeated && !haveOwnWords && !isOnlyFirstBasic && !isOnlyLastCreature) return null;
+            return parts.Select(p => string.Join(" ", p) + (shared == null || SharedNoun.IsMatch(p[p.Length - 1]) ? "" : " " + shared)).ToList();
+        }
+
+        /// <summary>Whether a word names something, and does not only describe it.</summary>
+        private static bool IsThing(string word) => Regex.IsMatch(word, "^(?:cards?|spells?|permanents?|tokens?|commanders?|outlaws?)$", Options) || (ParseType(word) is string type && type != "Basic" && type != "Snow" && type != "Legendary");
+
+        private bool AddKinds(List<string> kinds, Noun noun)
+        {
+            if (Regex.Match(kinds[0], "^(?:another|other) ", Options) is var other && other.Success)
+            {
+                noun.Filter.ExcludesSource = true;
+                kinds[0] = kinds[0].Substring(other.Length);
+            }
+            var nouns = kinds.Select(ParseNoun).ToList();
+            if (nouns.Any(n => n == null || n.HasZone || n.IsCard != nouns[0].IsCard || n.IsSpell != nouns[0].IsSpell)) return false;
+            if (nouns.SingleOrDefault(n => n.HasOpenLimit) is Noun open) (noun.HasOpenLimit, noun.IsLimitKnownEarly, noun.LimitIsX) = (true, open.IsLimitKnownEarly, open.LimitIsX);
+            (noun.IsCard, noun.IsSpell) = (nouns[0].IsCard, nouns[0].IsSpell);
+            noun.Filter.Kinds = nouns.Select(n => n.Filter).ToList();
+            return true;
         }
 
         private bool AddQualifier(Match match, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
@@ -513,7 +569,7 @@ namespace Commander.Core.Cards
         /// <summary>Whether "another" can be said of the second with the first in mind: of a creature after a Dinosaur, but not after an Equipment.</summary>
         private static bool MayMeanTheSame(CardFilter first, CardFilter second)
         {
-            var (one, other) = (first.AllOf.Concat(first.AnyOf).Select(Subtypes.FindCardType).ToList(), second.AllOf.Concat(second.AnyOf).Select(Subtypes.FindCardType).ToList());
+            var (one, other) = (first.Types.Select(Subtypes.FindCardType).ToList(), second.Types.Select(Subtypes.FindCardType).ToList());
             return one.Count == 0 || other.Count == 0 || one.Intersect(other).Any();
         }
 

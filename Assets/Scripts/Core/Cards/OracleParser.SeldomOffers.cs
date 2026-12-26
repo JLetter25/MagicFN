@@ -35,7 +35,6 @@ namespace Commander.Core.Cards
                 "if one or more creatures died this turn, you gain X life and distribute X +1/+1 counters among any number of creatures you control, where X is the number of creatures that died this turn"),
             (@"\ba copy of that (?:Wizard|Dragon|Elf|Goblin|Zombie|Vampire|Human)\b", "a copy of that creature"),
             (@"\bpaying life equal to the spell's mana value\b", "paying life equal to its mana value"),
-            (@"\bbecomes a (\d+/\d+) creature with ([a-z]+) and all creature types\b", "becomes a $1 Shapeshifter creature with $2 and changeling"),
             (@"\b(becomes a copy of [^.]+?, except) his name is ~ and he's (an? [^.]+)\.", "$1 his name is ~ and he's $2."),
             (@"\bYou win the game if (?!you control a land of each)([^.]+)\.", "If $1, you win the game."),
             (@"\b(target [a-z ]*?card) (with power less than ~'s|with mana value less than or equal to (?:~'s power|the number of counters on that creature)) from your graveyard\b", "$1 from your graveyard $2"),
@@ -402,8 +401,6 @@ namespace Commander.Core.Cards
                 return new Act(c => SeldomOffer.ClashOfCoins(c, who));
             }),
             new Rule(@"You and defending player each discard a card or sacrifice a permanent\. You draw a card for each land card put into a graveyard this way\.", (p, m) => new Script(SeldomOffer.Waste)),
-            new Rule(@"Put two quest counters on ~\. When you do, ~ deals damage equal to the number of quest counters on it to up to one target creature unless that creature's controller has ~ deal that much damage to them\.", (p, m) =>
-                new Script(SeldomOffer.TakeAim)),
             new Rule(@"You may have (?<do>target opponent gain control of target permanent you control)\. When you do, (?<then>.+)", (p, m) =>
             {
                 var give = p.ParseSentence("target opponent gains control of target permanent you control");

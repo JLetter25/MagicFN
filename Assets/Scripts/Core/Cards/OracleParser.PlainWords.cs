@@ -253,7 +253,7 @@ namespace Commander.Core.Cards
             if (modes == null || usesX || _moreModesIf != null || _onlyNewModes || _hasOwnPlayers || _mayChooseNoMode) return null;
             var then = new WhenYouDo("When you do, " + match.Groups["modes"].Value, modes.ToArray()) { Number = (minimum, maximum) };
             if (isAboutAnother) return new OptionalMay(UpperFirst(first) + "?", new Script(c => PlainScripts.IfMoved(c, does, then)));
-            return !isMay ? new Sequence(does, then) : (Effect)new OptionalMay(UpperFirst(first) + "?", new Sequence(does, then)) { Cost = cost };
+            return !isMay ? WhenDone(does, then) : new OptionalMay(UpperFirst(first) + "?", WhenDone(does, then)) { Cost = cost };
         }
 
         // ---------------------------------------------------------------- One sentence

@@ -117,6 +117,32 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Put a quest counter on ~. When you do, ...": not at all when it could not be done, and once for each time that it was (603.12a).</summary>
+    internal sealed class WhenDone : Effect
+    {
+        private readonly Effect _first;
+        private readonly WhenYouDo _then;
+
+        public WhenDone(Effect first, WhenYouDo then)
+        {
+            _first = first;
+            _then = then;
+        }
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var times = 1;
+            if (_first is AddCounters counters) times = counters.Put(context);
+            else
+            {
+                var before = MiddleScripts.Measure(context.State);
+                foreach (var request in _first.Run(context)) yield return request;
+                if (MiddleScripts.Measure(context.State) == before) yield break;
+            }
+            for (; times > 0; times--) foreach (var request in _then.Run(context)) yield return request;
+        }
+    }
+
     internal sealed class DiscardAtRandom : Effect
     {
         private readonly PlayerSet _who;

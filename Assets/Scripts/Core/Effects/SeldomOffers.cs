@@ -62,25 +62,6 @@ namespace Commander.Core.Effects
             });
         }
 
-        /// <summary>For Craig Boone. The player decides as the ability resolves.</summary>
-        public static IEnumerable<ChoiceRequest> TakeAim(EffectContext c)
-        {
-            if (!c.IsSourceStillThere) yield break;
-            c.Game.AddCounters(c.Source.InstanceId, "quest", 2);
-            var target = new TargetSpec("up to one target creature", CardFilter.Creature) { IsOptional = true };
-            var text = $"When you do, {c.Source.Name} deals damage equal to the number of quest counters on it to up to one target creature unless that creature's controller has {c.Source.Name} deal that much damage to them.";
-            foreach (var request in new WhenYouDo(text, new Mode(text, new Script(Shoot), target)).Run(c)) yield return request;
-        }
-
-        private static IEnumerable<ChoiceRequest> Shoot(EffectContext c)
-        {
-            var many = (c.Remember(c.Source).Counters.TryGetValue("quest", out var n) ? n : 0);
-            if (many <= 0 || !(CardSet.Target().Find(c).FirstOrDefault() is CardInstance card)) yield break;
-            var ask = ChoiceRequest.YesOrNo(card.ControllerId, $"{c.Source.Name}: take {many} damage yourself, so that {card.Name} does not?", card.InstanceId, $"Take {many} damage", $"{card.Name} is dealt the damage");
-            yield return ask;
-            c.Game.DealDamage(c.Source.InstanceId, ask.IsYes ? GameTarget.Player(card.ControllerId) : GameTarget.Card(card.InstanceId), many);
-        }
-
         /// <summary>For Mana Clash. The limit is only there so that it ends in any case.</summary>
         public static void ClashOfCoins(EffectContext c, PlayerSet who)
         {

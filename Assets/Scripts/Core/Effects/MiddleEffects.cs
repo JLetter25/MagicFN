@@ -26,7 +26,7 @@ namespace Commander.Core.Effects
             foreach (var request in then.Run(c)) yield return request;
         }
 
-        private static (int, int, int, long) Measure(GameState state) =>
+        internal static (int, int, int, long) Measure(GameState state) =>
             (state.Moves.Count, state.History.Count, state.Cards.Sum(o => (o.Counters.Count == 0 ? 0 : o.Counters.Sum(p => p.Value * (p.Key.Length + 1))) + (o.AttachedToId ?? 0)),
                 // "Target opponent gains control of ~. If they do, ..."
                 state.Cards.Where(o => o.Zone == ZoneType.Battlefield).Sum(o => (long)o.InstanceId * (o.ControllerId + 1)));

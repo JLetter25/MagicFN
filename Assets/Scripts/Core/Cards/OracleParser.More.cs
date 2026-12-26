@@ -64,8 +64,8 @@ namespace Commander.Core.Cards
                 else if (cost != null) p._scope.Mention(null);
                 var whenYouDo = p.ParseWhenYouDo(m.Groups["then"].Value);
                 if (whenYouDo == null) return null;
-                if (!may) return new Sequence(first, whenYouDo);
-                return new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", new Sequence(first, whenYouDo)) { Cost = cost };
+                var both = WhenDone(first, whenYouDo);
+                return !may ? both : new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", both) { Cost = cost };
             }),
             new Rule(@"Repeat the following process (?<n>#) times\. (?<then>.+)", (p, m) =>
             {
@@ -431,7 +431,9 @@ namespace Commander.Core.Cards
             new Rule("return ~ from your graveyard to (?<to>the battlefield|your hand)(?<tapped> tapped)?", (p, m) =>
             {
                 p._scope.Mention(CardSet.Selected);
-                return new MoveToZone(CardSet.Source, m.Groups["to"].Value.EndsWith("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success, SelectsCards = true };
+                // An Aura that somebody else controlled goes to its owner's graveyard, and "your" is about who controlled it.
+                var inYours = new CardSet(CardSet.Source.Text, c => CardSet.Source.Find(c).Where(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId));
+                return new MoveToZone(inYours, m.Groups["to"].Value.EndsWith("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success, SelectsCards = true };
             }),
             new Rule("put ~ from your hand onto the battlefield(?<tapped> tapped)?", (p, m) => new MoveToZone(CardSet.Source, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success }),
             new Rule("remove (?<cards>target attacking .+?) from combat(?<untap> and untap it)?", (p, m) => p.On(m, c =>
@@ -550,15 +552,24 @@ namespace Commander.Core.Cards
                 else if (ParseType(word) is string type) types.Add(type);
                 else return null;
             }
-            var keywords = m.Groups["keywords"].Success ? ParseKeywords(m.Groups["keywords"].Value) : new string[0];
+            var isEveryType = TakeAllCreatureTypes(m.Groups["keywords"].Value, out var with);
+            var keywords = with.Length > 0 ? ParseKeywords(with) : new string[0];
             var (power, toughness) = (ParseNumber(m.Groups["p"].Value), ParseNumber(m.Groups["t"].Value));
             if (keywords == null || power == null || toughness == null) return null;
             // Without "it's still a land", or being an artifact creature, it stops being what it was (205.1a), as planeswalkers do for Sarkhan the Masterless.
             var isReplaced = !_saysStill && !types.Contains("Artifact");
             return On(m, c => new ChangeUntilEot(c, x => new Modification
             {
-                ReplacesTypes = isReplaced, AddTypes = types, SetColors = colors.Count > 0 ? colors : null, Keywords = keywords, SetPower = power.Evaluate(x), SetToughness = toughness.Evaluate(x)
+                ReplacesTypes = isReplaced, AddTypes = types, SetColors = colors.Count > 0 ? colors : null, Keywords = keywords, SetPower = power.Evaluate(x), SetToughness = toughness.Evaluate(x),
+                AddsEveryCreatureType = isEveryType
             }), allowGroups: true);
+        }
+
+        /// <summary>"With vigilance and all creature types": the types are no ability, and it does not have changeling.</summary>
+        private static bool TakeAllCreatureTypes(string words, out string rest)
+        {
+            rest = Regex.Replace(words, "(?:^|,? and )all creature types$", "", Options);
+            return rest.Length < words.Length;
         }
 
         // ---------------------------------------------------------------- Events

@@ -798,6 +798,9 @@ namespace Commander.Tests
             Card("Assault Formation", "{1}{G}", "Enchantment",
                 "Each creature you control assigns combat damage equal to its toughness rather than its power.\n{G}: Target creature with defender can attack" +
                 " this turn as though it didn't have defender.\n{2}{G}: Creatures you control get +0/+1 until end of turn."),
+            Card("Assault on Osgiliath", "{X}{R}{R}{R}", "Sorcery",
+                "Amass Orcs X, then Goblins and Orcs you control gain double strike and haste until end of turn. (To amass Orcs X, put X +1/+1 counters on an " +
+                "Army you control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature token first.)"),
             Card("Assault Suit", "{4}", "Artifact — Equipment",
                 "Equipped creature gets +2/+2, has haste, can't attack you or planeswalkers you control, and can't be sacrificed.\nAt the beginning of each " +
                 "opponent's upkeep, you may have that player gain control of equipped creature until end of turn. If you do, untap it.\nEquip {3}"),
@@ -3000,6 +3003,8 @@ namespace Commander.Tests
                 "Deathtouch\nWhenever a permanent you control is turned face up, you may return this card from your graveyard to the battlefield face up " +
                 "or face down.\nMegamorph {4}{G} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its megamorph " +
                 "cost and put a +1/+1 counter on it.)", "3", "3"),
+            Card("Death's Shadow", "{B}", "Creature — Avatar",
+                "This creature gets -X/-X, where X is your life total.", "13", "13"),
             Card("Decimate", "{2}{R}{G}", "Sorcery",
                 "Destroy target artifact, target creature, target enchantment, and target land. (You can't cast this spell unless you have legal choices for all " +
                 "its targets.)"),
@@ -4747,6 +4752,8 @@ namespace Commander.Tests
             Card("Gau, Feral Youth", "{1}{R}", "Legendary Creature — Human Berserker",
                 "Rage — Whenever Gau attacks, put a +1/+1 counter on it.\nAt the beginning of each end step, if a card left your graveyard this turn, Gau deals " +
                 "damage equal to its power to each opponent.", "2", "2"),
+            Card("Gelatinous Genesis", "{X}{X}{G}", "Sorcery",
+                "Create X X/X green Ooze creature tokens."),
             Card("General Leo Cristophe", "{4}{W}", "Legendary Creature — Human Soldier",
                 "When General Leo Cristophe enters, return up to one target creature card with mana value 3 or less from your graveyard to the battlefield. " +
                 "Then put a +1/+1 counter on General Leo Cristophe for each creature you control.", "2", "2"),
@@ -5376,6 +5383,9 @@ namespace Commander.Tests
             Card("Grishnákh, Brash Instigator", "{2}{R}", "Legendary Creature — Goblin Soldier",
                 "When Grishnákh enters, amass Orcs 2. When you do, until end of turn, gain control of target nonlegendary creature an opponent controls with power " +
                 "less than or equal to the amassed Army's power. Untap that creature. It gains haste until end of turn.", "1", "1"),
+            Card("Grismold, the Dreadsower", "{1}{B}{G}", "Legendary Creature — Troll Shaman",
+                "Trample\nAt the beginning of your end step, each player creates a 1/1 green Plant creature token.\nWhenever a creature token dies, put a +1/+1 " +
+                "counter on Grismold.", "3", "3"),
             Card("Grist, the Hunger Tide", "{1}{B}{G}", "Legendary Planeswalker — Grist",
                 "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.\n+1: Create a 1/1 black and green Insect " +
                 "creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.\n−2: You may " +
@@ -5657,6 +5667,9 @@ namespace Commander.Tests
                 "your upkeep, if you control twenty or more artifacts, you win the game.", "6", "5"),
             Card("Hellrider", "{2}{R}{R}", "Creature — Devil",
                 "Haste\nWhenever a creature you control attacks, this creature deals 1 damage to the player or planeswalker it's attacking.", "3", "3"),
+            Card("Hellspur Posse Boss", "{2}{R}{R}", "Creature — Lizard Rogue",
+                "Other outlaws you control have haste. (Assassins, Mercenaries, Pirates, Rogues, and Warlocks are outlaws.)\nWhen this creature enters, create " +
+                "two 1/1 red Mercenary creature tokens with \"{T}: Target creature you control gets +1/+0 until end of turn. Activate only as a sorcery.\"", "2", "4"),
             Card("Helm of the Host", "{4}", "Legendary Artifact — Equipment",
                 "At the beginning of combat on your turn, create a token that's a copy of equipped creature, except the token isn't legendary. That token gains " +
                 "haste.\nEquip {5}"),
@@ -5701,6 +5714,9 @@ namespace Commander.Tests
             Card("Heroes' Hangout", "{R}", "Sorcery",
                 "Choose one —\n• Date Night — Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that " +
                 "card.\n• Patrol Night — One or two target creatures each get +1/+0 and gain first strike until end of turn."),
+            Card("Heroes in a Half Shell", "{W}{U}{B}{R}{G}", "Legendary Creature — Mutant Ninja Turtle",
+                "Vigilance, menace, trample, haste\nWhenever one or more Mutants, Ninjas, and/or Turtles you control deal combat damage to a player, put a " +
+                "+1/+1 counter on each of those creatures and draw a card.", "5", "5"),
             Card("Heroic Feast", "{2}{G}", "Enchantment",
                 "When this enchantment enters, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nWhenever " +
                 "you gain life, choose up to that many target creatures you control. Put a +1/+1 counter on each of them."),
@@ -5746,6 +5762,8 @@ namespace Commander.Tests
                 "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nYou may cast spells as though they had flash.", "4", "2"),
             Card("High Ground", "{W}", "Enchantment",
                 "Each creature you control can block an additional creature each combat."),
+            Card("High Noon", "{1}{W}", "Enchantment",
+                "Each player can't cast more than one spell each turn.\n{4}{R}, Sacrifice this enchantment: It deals 5 damage to any target."),
             Card("High Perfect Morcant", "{2}{B}{G}", "Legendary Creature — Elf Noble",
                 "Whenever High Perfect Morcant or another Elf you control enters, each opponent blights 1. (They each put a -1/-1 counter on a creature they " +
                 "control.)\nTap three untapped Elves you control: Proliferate. Activate only as a sorcery. (Choose any number of permanents and/or players, then " +
@@ -6018,6 +6036,9 @@ namespace Commander.Tests
             Card("Immerwolf", "{1}{R}{G}", "Creature — Wolf",
                 "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nEach other " +
                 "creature you control that's a Wolf or a Werewolf gets +1/+1.\nNon-Human Werewolves you control can't transform.", "2", "2"),
+            Card("Immolation Shaman", "{1}{R}", "Creature — Lizard Shaman",
+                "Whenever an opponent activates an ability of an artifact, creature, or land that isn't a mana ability, this creature deals 1 damage to that " +
+                "player.\n{3}{R}{R}: This creature gets +3/+3 and gains menace until end of turn.", "1", "3"),
             Card("Immortal Obligation", "{1}{W}", "Instant",
                 "Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it. For as long as " +
                 "that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control."),
@@ -6237,6 +6258,8 @@ namespace Commander.Tests
             Card("Invoke Despair", "{1}{B}{B}{B}{B}", "Sorcery",
                 "Target opponent sacrifices a creature of their choice. If they can't, they lose 2 life and you draw a card. Then repeat this process for " +
                 "an enchantment and a planeswalker."),
+            Card("Ionize", "{1}{U}{R}", "Instant",
+                "Counter target spell. Ionize deals 2 damage to that spell's controller."),
             Card("Iraxxa, Empress of Mars", "{2}{R}{R}", "Legendary Creature — Alien Warrior",
                 "Trample\nBattle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)\nParadox — Whenever you cast " +
                 "a spell from anywhere other than your hand, create a 2/2 red Alien Warrior creature token.", "5", "4"),
@@ -7743,6 +7766,9 @@ namespace Commander.Tests
                 "You can't get poison counters.\nCreatures you control can't have -1/-1 counters put on them.\nCreatures your opponents control lose infect.", "2", "2"),
             Card("Meltstrider Eulogist", "{2}{G}", "Creature — Insect Soldier",
                 "Whenever a creature you control with a +1/+1 counter on it dies, draw a card.", "3", "3"),
+            Card("Memnarch", "{7}", "Legendary Artifact Creature — Wizard",
+                "{1}{U}{U}: Target permanent becomes an artifact in addition to its other types. (This effect lasts indefinitely.)\n{3}{U}: Gain control of " +
+                "target artifact. (This effect lasts indefinitely.)", "4", "5"),
             Card("Memorial Vault", "{3}{R}", "Artifact",
                 "{T}, Sacrifice another artifact: Exile the top X cards of your library, where X is one plus the mana value of the sacrificed artifact. You " +
                 "may play those cards this turn."),
@@ -9699,6 +9725,8 @@ namespace Commander.Tests
                 "Hideaway 5 (When this enchantment enters, look at the top five cards of your library, exile one face down, then put the rest on the bottom in a " +
                 "random order.)\nWhenever you attack with one or more creatures, create that many 1/1 green and white Citizen creature tokens. Then if you control " +
                 "ten or more creatures, you may play the exiled card without paying its mana cost."),
+            Card("Rabid Bite", "{1}{G}", "Sorcery",
+                "Target creature you control deals damage equal to its power to target creature you don't control."),
             Card("Radagast of Rhosgobel", "{2}{G}{G}", "Legendary Creature — Avatar Wizard",
                 "The first creature spell you cast each turn costs {2} less to cast and can be cast as though it had flash.", "2", "5"),
             Card("Radagast the Brown", "{2}{G}{G}", "Legendary Creature — Avatar Wizard",
@@ -9798,6 +9826,8 @@ namespace Commander.Tests
             Card("Ramos, Dragon Engine", "{6}", "Legendary Artifact Creature — Dragon",
                 "Flying\nWhenever you cast a spell, put a +1/+1 counter on Ramos for each of that spell's colors.\nRemove five +1/+1 counters from Ramos: Add " +
                 "{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}. Activate only once each turn.", "4", "4"),
+            Card("Rampage of the Clans", "{3}{G}", "Instant",
+                "Destroy all artifacts and enchantments. For each permanent destroyed this way, its controller creates a 3/3 green Centaur creature token."),
             Card("Rampaging Aetherhood", "{4}{G}", "Creature — Snake Hydra",
                 "Trample, ward {2}\nAt the beginning of your upkeep, you get an amount of {E} (energy counters) equal to this creature's power. Then you " +
                 "may pay one or more {E}. If you do, put that many +1/+1 counters on this creature.", "4", "4"),
@@ -10134,6 +10164,9 @@ namespace Commander.Tests
                 "it remains exiled. (A Treasure token is an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")", "3", "3"),
             Card("Reverberate", "{R}{R}", "Instant",
                 "Copy target instant or sorcery spell. You may choose new targets for the copy."),
+            Card("Reverse Engineer", "{3}{U}{U}", "Sorcery",
+                "Improvise (Your artifacts can help cast this spell. Each artifact you tap after you're done activating mana abilities pays for {1}.)\nDraw " +
+                "three cards."),
             Card("Reverse the Polarity", "{1}{U}{U}", "Instant",
                 "Choose one —\n• Counter all other spells.\n• Switch each creature's power and toughness until end of turn.\n• Creatures can't be blocked this " +
                 "turn."),
@@ -10699,6 +10732,8 @@ namespace Commander.Tests
             Card("Screaming Nemesis", "{2}{R}", "Creature — Spirit",
                 "Haste\nWhenever this creature is dealt damage, it deals that much damage to any other target. If a player is dealt damage this way, they can't " +
                 "gain life for the rest of the game.", "3", "3"),
+            Card("Screams from Within", "{1}{B}{B}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature gets -1/-1.\nWhen enchanted creature dies, return this card from your graveyard to the battlefield."),
             Card("Screeching Scorchbeast", "{4}{B}{B}", "Creature — Bat Mutant",
                 "Flying, menace\nWhenever this creature attacks, each player gets two rad counters.\nWhenever one or more nonland cards are milled, you may create " +
                 "that many 2/2 black Zombie Mutant creature tokens. Do this only once each turn.", "5", "5"),
@@ -10740,6 +10775,9 @@ namespace Commander.Tests
                 "+1/+1.\nWhenever equipped creature deals combat damage to a player, that player loses half their life, rounded up.\nEquip {3}"),
             Card("Scytheclaw Raptor", "{2}{R}", "Creature — Dinosaur",
                 "Whenever a player casts a spell, if it's not their turn, this creature deals 4 damage to them.", "4", "3"),
+            Card("Sea Gate Oracle", "{2}{U}", "Creature — Human Wizard",
+                "When this creature enters, look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your " +
+                "library.", "1", "3"),
             Card("Sea-Dasher Octopus", "{1}{U}{U}", "Creature — Octopus",
                 "Mutate {1}{U} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature " +
                 "on top plus all abilities from under it.)\nFlash\nWhenever this creature deals combat damage to a player, draw a card.", "2", "2"),
@@ -10851,6 +10889,10 @@ namespace Commander.Tests
             Card("Sensei's Divining Top", "{1}", "Artifact",
                 "{1}: Look at the top three cards of your library, then put them back in any order.\n{T}: Draw a card, then put this artifact on top of its " +
                 "owner's library."),
+            Card("Sentinel Sarah Lyons", "{3}{R}{W}", "Legendary Creature — Human Knight",
+                "Haste\nAs long as an artifact entered the battlefield under your control this turn, creatures you control get +2/+2.\nBattalion — Whenever " +
+                "Sentinel Sarah Lyons and at least two other creatures attack, Sentinel Sarah Lyons deals damage equal to the number of artifacts you control " +
+                "to target player.", "4", "4"),
             Card("Sentinel Tower", "{4}", "Artifact",
                 "Whenever an instant or sorcery spell is cast during your turn, this artifact deals damage to any target equal to 1 plus the number of " +
                 "instant and sorcery spells cast before that spell this turn."),
@@ -11535,6 +11577,9 @@ namespace Commander.Tests
             Card("Sphinx's Tutelage", "{2}{U}", "Enchantment",
                 "Whenever you draw a card, target opponent mills two cards. If two nonland cards that share a color were milled this way, repeat this " +
                 "process.\n{5}{U}: Draw a card, then discard a card."),
+            Card("Spider Food", "{2}{G}", "Sorcery",
+                "Destroy up to one target artifact, enchantment, or creature with flying. Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice " +
+                "this token: You gain 3 life.\")"),
             Card("Spider-Man 2099", "{U}{R}", "Legendary Creature — Spider Human Hero",
                 "From the Future — You can't cast Spider-Man 2099 during your first, second, or third turns of the game.\nDouble strike, vigilance\nAt the " +
                 "beginning of your end step, if you've played a land or cast a spell this turn from anywhere other than your hand, Spider-Man 2099 deals " +
@@ -12994,6 +13039,8 @@ namespace Commander.Tests
                 "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nWhenever one or more " +
                 "creatures you control with power 7 or greater deal combat damage to a player, untap all creatures you control. If it's the first combat phase of " +
                 "your turn, there is an additional combat phase after this phase.", "4", "4"),
+            Card("Timber Protector", "{4}{G}", "Creature — Treefolk Warrior",
+                "Other Treefolk creatures you control get +1/+1.\nOther Treefolk and Forests you control have indestructible.", "4", "6"),
             Card("Timberwatch Elf", "{2}{G}", "Creature — Elf",
                 "{T}: Target creature gets +X/+X until end of turn, where X is the number of Elves on the battlefield.", "1", "2"),
             Card("Time Beetle", "{1}{U}", "Creature — Alien Insect",
@@ -13213,6 +13260,9 @@ namespace Commander.Tests
             Card("Transmogrify", "{3}{R}", "Sorcery",
                 "Exile target creature. That creature's controller reveals cards from the top of their library until they reveal a creature card. That player puts " +
                 "that card onto the battlefield, then shuffles the rest into their library."),
+            Card("Transmogrifying Wand", "{3}", "Artifact",
+                "This artifact enters with three charge counters on it.\n{1}, {T}, Remove a charge counter from this artifact: Destroy target creature. Its " +
+                "controller creates a 2/4 white Ox creature token. Activate only as a sorcery."),
             Card("Transmutation Font", "{5}", "Artifact",
                 "{T}: Create your choice of a Blood token, a Clue token, or a Food token.\n{3}, {T}, Sacrifice three artifact tokens with different names: Search " +
                 "your library for an artifact card, put it onto the battlefield, then shuffle. Activate only as a sorcery."),
@@ -13240,6 +13290,8 @@ namespace Commander.Tests
                 "legendaries, and Sagas are historic.)", "7", "7"),
             Card("Trazyn the Infinite", "{4}{B}{B}", "Legendary Artifact Creature — Necron",
                 "Deathtouch\nPrismatic Gallery — As long as Trazyn is on the battlefield, it has all activated abilities of all artifact cards in your graveyard.", "4", "6"),
+            Card("Treachery", "{3}{U}{U}", "Enchantment — Aura",
+                "Enchant creature\nWhen this Aura enters, untap up to five lands.\nYou control enchanted creature."),
             Card("Treasure Chest", "{3}", "Artifact",
                 "{4}, Sacrifice this artifact: Roll a d20.\n1 | Trapped! — You lose 3 life.\n2—9 | Create five Treasure tokens.\n10—19 | You gain 3 life and draw " +
                 "three cards.\n20 | Search your library for a card. If it's an artifact card, you may put it onto the battlefield. Otherwise, put that card into " +
@@ -13514,6 +13566,10 @@ namespace Commander.Tests
             Card("Unsettled Mariner", "{W}{U}", "Creature — Shapeshifter",
                 "Changeling (This card is every creature type.)\nWhenever you or a permanent you control becomes the target of a spell or ability an opponent " +
                 "controls, counter that spell or ability unless its controller pays {1}.", "2", "2"),
+            Card("Unshakable Tail", "{2}{B}", "Creature — Zombie Detective",
+                "When this creature enters and at the beginning of your upkeep, surveil 1.\nWhenever one or more creature cards are put into your graveyard " +
+                "from your library, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\n{2}, Sacrifice a " +
+                "Clue: Return this card from your graveyard to your hand.", "3", "2"),
             Card("Unstable Amulet", "{1}{R}", "Artifact",
                 "When this artifact enters, you get {E}{E} (two energy counters).\nWhenever you cast a spell from anywhere other than your hand, this artifact " +
                 "deals 1 damage to each opponent.\n{T}, Pay {E}{E}: Exile the top card of your library. You may play it until you exile another card with this " +
@@ -13586,10 +13642,15 @@ namespace Commander.Tests
             Card("Utopia Sprawl", "{G}", "Enchantment — Aura",
                 "Enchant Forest\nAs this Aura enters, choose a color.\nWhenever enchanted Forest is tapped for mana, its controller adds an additional one mana of " +
                 "the chosen color."),
+            Card("Uurg, Spawn of Turg", "{B}{B}{G}", "Legendary Creature — Frog Beast",
+                "Uurg's power is equal to the number of land cards in your graveyard.\nAt the beginning of your upkeep, surveil 1. (Look at the top card of " +
+                "your library. You may put that card into your graveyard.)\n{B}{G}, Sacrifice a land: You gain 2 life.", "*", "5"),
             Card("Vaevictis Asmadi, the Dire", "{3}{B}{R}{G}", "Legendary Creature — Elder Dragon",
                 "Flying\nWhenever Vaevictis Asmadi attacks, for each player, choose target permanent that player controls. Those players sacrifice those " +
                 "permanents. Each player who sacrificed a permanent this way reveals the top card of their library, then puts it onto the battlefield if " +
                 "it's a permanent card.", "6", "6"),
+            Card("Valgavoth's Faithful", "{B}", "Creature — Human Cleric",
+                "{3}{B}, Sacrifice this creature: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.", "1", "1"),
             Card("Valkyrie Harbinger", "{4}{W}{W}", "Creature — Angel Cleric",
                 "Flying\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nAt the beginning of each end step, if you gained 4 " +
                 "or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.", "4", "5"),

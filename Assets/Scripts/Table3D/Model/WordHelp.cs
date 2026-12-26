@@ -247,6 +247,7 @@ namespace Commander.Table3D
             ("Chroma", "Counts the mana symbols of a color in mana costs."),
             ("Grandeur", "You pay with another card of the same name from your hand."),
             ("Federation", "Counts the different creature types among your creatures that are no Borg."),
+            ("Assimilate", "You get it with a +1/+1 counter on it. It is a Borg artifact creature then, without its other creature types."),
             ("Dilemma", "You face a dilemma whenever you choose between the modes of a spell or an ability, such as \"choose one\"."),
             ("Crime", "You commit a crime by targeting an opponent, something of theirs, or a card in their graveyard."),
             ("Airbend", "Exile it. Its owner can cast it from there for two mana."),

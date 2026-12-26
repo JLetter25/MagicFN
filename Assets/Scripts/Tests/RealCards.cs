@@ -1098,10 +1098,17 @@ namespace Commander.Tests
             Card("Assemble the Players", "{1}{W}", "Enchantment",
                 "You may look at the top card of your library any time.\nOnce each turn, you may cast a creature spell with power 2 or less from the top of your " +
                 "library."),
+            Card("Assimilate the Wounded", "{2}{B}", "Instant",
+                "For each opponent, assimilate up to one target creature card from that player's graveyard that was put there from the battlefield this " +
+                "turn. (Put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature " +
+                "types.)"),
             Card("Assimilation Aegis", "{1}{W}{U}", "Artifact — Equipment",
                 "When this Equipment enters, exile up to one target creature until this Equipment leaves the battlefield.\nWhenever this Equipment becomes " +
                 "attached to a creature, for as long as this Equipment remains attached to it, that creature becomes a copy of a creature card exiled with " +
                 "this Equipment.\nEquip {2}"),
+            Card("Assimilation Assessor", "{4}{B}", "Artifact Creature — Borg",
+                "When this creature enters, exile target opponent's graveyard.\nWhenever this creature attacks, assimilate a creature card exiled with it. " +
+                "(Put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature types.)", "5", "5"),
             Card("Astarion's Thirst", "{3}{B}", "Instant",
                 "Exile target creature. Put X +1/+1 counters on a commander creature you control, where X is the power of the creature exiled this way."),
             Card("Astelli Reclaimer", "{3}{W}{W}", "Creature — Angel Warrior",
@@ -2082,6 +2089,13 @@ namespace Commander.Tests
                 "Flying\nWhen this creature leaves the battlefield, choose an opponent who controls more lands than you. Search your library for a number " +
                 "of Plains cards equal to the difference, reveal those cards, put one of them onto the battlefield tapped and the rest into your hand, " +
                 "then shuffle.", "2", "1"),
+            Card("Borg Cube", "{5}{W}{B}", "Artifact — Spacecraft",
+                "Affinity for artifact creatures\nWhenever this Spacecraft enters or attacks, assimilate a creature card exiled with it. If you can't, " +
+                "exile up to one target creature. (To assimilate a card, put it onto the battlefield under your control with a +1/+1 counter. It's a Borg " +
+                "artifact creature and loses all other creature types.)\nStation\n12+ | Artifact creatures you control have flying.", "6", "6"),
+            Card("Borg Queen, Perfection Manifest", "{4}{B}{B}", "Legendary Artifact Creature — Borg Noble",
+                "Artifact creatures you control get +2/+0.\nWhen Borg Queen enters, assimilate target creature card from an opponent's graveyard. (Put it " +
+                "onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature types.)", "1", "4"),
             Card("Borne Upon a Wind", "{1}{U}", "Instant",
                 "You may cast spells this turn as though they had flash.\nDraw a card."),
             Card("Boromir, Warden of the Tower", "{2}{W}", "Legendary Creature — Human Soldier",
@@ -4165,6 +4179,9 @@ namespace Commander.Tests
                 "Choose one or both —\n• Deafening Clarion deals 3 damage to each creature.\n• Creatures you control gain lifelink until end of turn."),
             Card("Death Begets Life", "{5}{B}{G}{U}", "Sorcery",
                 "Destroy all creatures and enchantments. Draw a card for each permanent destroyed this way."),
+            Card("Death Is Irrelevant", "{6}{B}{B}", "Enchantment",
+                "Artifact creatures you control have indestructible.\nAt the beginning of your end step, assimilate target creature card from a graveyard. " +
+                "(Put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature types.)"),
             Card("Death in Heaven", "{3}{B}", "Enchantment — Saga",
                 "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II — Target player mills two cards, then " +
                 "exiles their graveyard.\nIII — Put all creature cards exiled with this enchantment onto the battlefield face down under your control. " +
@@ -4936,6 +4953,8 @@ namespace Commander.Tests
                 "Prevent all combat damage that would be dealt to you this turn. Populate. (Create a token that's a copy of a creature token you control.)"),
             Card("Drumhunter", "{3}{G}", "Creature — Human Druid Warrior",
                 "At the beginning of your end step, if you control a creature with power 5 or greater, you may draw a card.\n{T}: Add {C}.", "2", "2"),
+            Card("Dryad Arbor", "", "Land Creature — Forest Dryad",
+                "(This land isn't a spell, it's affected by summoning sickness, and it has \"{T}: Add {G}.\")", "1", "1"),
             Card("Dryad of the Ilysian Grove", "{2}{G}", "Enchantment Creature — Nymph Dryad",
                 "You may play an additional land on each of your turns.\nLands you control are every basic land type in addition to their other types.", "2", "4"),
             Card("Dual Strike", "{R}{R}", "Instant",
@@ -6733,6 +6752,11 @@ namespace Commander.Tests
             Card("Gift of Estates", "{1}{W}", "Sorcery",
                 "If an opponent controls more lands than you, search your library for up to three Plains cards, reveal them, put them into your hand, then " +
                 "shuffle."),
+            Card("Gift of Perfection", "{4}{U}", "Sorcery",
+                "Each opponent reveals cards from the top of their library until they reveal a creature card. Assimilate one of the creature cards " +
+                "revealed this way. Then each opponent puts the other cards they revealed this way on the bottom of their library in a random order. (To " +
+                "assimilate a card, put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other " +
+                "creature types.)"),
             Card("Gift of the Viper", "{G}", "Instant",
                 "Put a +1/+1 counter, a reach counter, and a deathtouch counter on target creature. Untap it."),
             Card("Gilded Lotus", "{5}", "Artifact",
@@ -12902,6 +12926,9 @@ namespace Commander.Tests
                 "cast that spell, this enchantment deals 5 damage to that player.\n{R}: Your opponents can't gain life this turn."),
             Card("Rolling Earthquake", "{X}{R}", "Sorcery",
                 "Rolling Earthquake deals X damage to each creature without horsemanship and each player."),
+            Card("Romulan Bird-of-Prey", "{1}{U}", "Artifact — Spacecraft",
+                "Cloaking Device — As long as this Spacecraft isn't a creature, it has hexproof.\nWhenever you cast a noncreature spell, if this " +
+                "Spacecraft isn't a creature, put two charge counters on it.\nStation\n8+ | Flying", "4", "4"),
             Card("Ronom Hulk", "{4}{G}", "Creature — Beast",
                 "Protection from snow\nCumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it " +
                 "unless you pay its upkeep cost for each age counter on it.)", "5", "6"),
@@ -13016,6 +13043,10 @@ namespace Commander.Tests
             Card("Saradoc, Master of Buckland", "{3}{W}", "Legendary Creature — Halfling Citizen",
                 "Whenever Saradoc or another nontoken creature you control with power 2 or less enters, create a 1/1 white Halfling creature token.\nTap two " +
                 "other untapped Halflings you control: Saradoc gets +2/+0 and gains lifelink until end of turn.", "2", "4"),
+            Card("Sarcophagus, Ship of the Dead", "{2}{R}", "Legendary Artifact — Spacecraft",
+                "Other creatures you control get +1/+0.\nWhenever a creature dies, if Sarcophagus isn't a creature, put a charge counter on it.\nStation " +
+                "(Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact " +
+                "creature at 10+.)\n10+ | Flying", "4", "4"),
             Card("Sarek, Federation Ambassador", "{1}{G}{W}{U}", "Legendary Creature — Vulcan Advisor",
                 "Federation — At the beginning of combat on your turn, draw a card for every five creature types among non-Borg creatures you control. If " +
                 "you draw three or more cards this way, put two +1/+1 counters on each creature you control.", "0", "5"),
@@ -13819,10 +13850,19 @@ namespace Commander.Tests
             Card("The Belligerent", "{2}{U}{R}", "Legendary Artifact — Vehicle",
                 "Whenever The Belligerent attacks, create a Treasure token. Until end of turn, you may look at the top card of your library any time, and you " +
                 "may play lands and cast spells from the top of your library.\nCrew 3", "5", "5"),
+            Card("The Best of Both Worlds", "{4}{W}{U}", "Enchantment — Saga",
+                "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Assimilate target nonartifact creature an " +
+                "opponent controls. (Gain control of it and put a +1/+1 counter on it. It's a Borg artifact creature and loses all other creature " +
+                "types.)\nII — Artifact creatures you control get +2/+2 until end of turn.\nIII — Exile the Borg assimilated with this Saga, then return " +
+                "it to the battlefield under its owner's control."),
             Card("The Birth of Meletis", "{1}{W}", "Enchantment — Saga",
                 "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Search your library for a basic Plains card, " +
                 "reveal it, put it into your hand, then shuffle.\nII — Create a 0/4 colorless Wall artifact creature token with defender.\nIII — You gain 2 " +
                 "life."),
+            Card("The Borg Queen", "{4}{W}{U}{B}", "Legendary Artifact Creature — Borg Noble",
+                "Artifact creatures you control get +2/+2.\nWhenever The Borg Queen enters or attacks, target opponent exiles cards from the top of their " +
+                "library until they exile a creature card. Assimilate that card. They put the rest on the bottom in a random order. (To assimilate a card, " +
+                "put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature types.)", "4", "4"),
             Card("The Boulder, Ready to Rumble", "{3}{G}", "Legendary Creature — Human Warrior Performer",
                 "Whenever The Boulder attacks, earthbend X, where X is the number of creatures you control with power 4 or greater. (Target land you control " +
                 "becomes a 0/0 creature with haste that's still a land. Put X +1/+1 counters on it. When it dies or is exiled, return it to the battlefield " +
@@ -14155,6 +14195,10 @@ namespace Commander.Tests
                 "Whenever one or more Elves you control attack, they gain deathtouch until end of turn.\nEach creature you control has \"Whenever a mana ability " +
                 "of this creature resolves, put a number of +1/+1 counters on it equal to the amount of mana this creature produced. This ability triggers only " +
                 "once each turn.\"", "5", "4"),
+            Card("U.S.S. Discovery, at Black Alert", "{3}{G}{G}", "Legendary Artifact — Spacecraft",
+                "Whenever U.S.S. Discovery enters or attacks, discover 5. (Exile cards from the top of your library until you exile a nonland card with " +
+                "mana value 5 or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random " +
+                "order.)\nStation\n6+ | Flying", "5", "5"),
             Card("Ugin's Labyrinth", "", "Land",
                 "Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.\n{T}: Add {C}. If a card is " +
                 "exiled with this land, add {C}{C} instead.\n{T}: Return the exiled card to its owner's hand."),

@@ -148,6 +148,9 @@ namespace Commander.Core.State
         /// <summary>The permanents that its own abilities have put onto the battlefield, as they were then, for "the creature put onto the battlefield with ~".</summary>
         internal List<(int CardId, int ZoneChanges)> HasPutOntoBattlefield { get; } = new List<(int CardId, int ZoneChanges)>();
 
+        /// <summary>What its own abilities have assimilated, for "the Borg assimilated with ~" (701.72c).</summary>
+        internal List<(int CardId, int ZoneChanges)> HasAssimilated { get; } = new List<(int CardId, int ZoneChanges)>();
+
         /// <summary>For the companion of a deck. It lies in the command zone until its player puts it into their hand.</summary>
         public bool IsCompanion { get; internal set; }
         internal GameState Game => _state;
@@ -915,6 +918,7 @@ namespace Commander.Core.State
             ClassLevel = 1;
             TimesTurnedOver = 0;
             HasPutOntoBattlefield.Clear();
+            HasAssimilated.Clear();
             IsHidden = false;
             DrawnOnTurn = 0;
             CastingOption = null;

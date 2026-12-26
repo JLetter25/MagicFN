@@ -34,6 +34,8 @@ namespace Commander.Core.Cards
             (@"\bUntil your next turn, (target [^,.""]+?) can't attack or block and its activated abilities can't be activated\.", "Detain $1."),
             // Nobody is asked about what cannot transform (701.27d).
             (@"\bIf it's a double-faced card, you may transform it\.", "You may transform it."),
+            (@"\bone of the ((?:[a-z]+ )*card)s revealed this way\b", "a $1 from among them"),
+            (@"\b(each (?:opponent|player) puts) the other cards they revealed this way\b", "$1 the rest"),
             // What enters at the same moment is never counted (614.12).
             (@"\b(for each [^.]+? among [^.]+? you) already control\b", "$1 control")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();

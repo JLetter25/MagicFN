@@ -204,9 +204,9 @@ are offered. It already has card images, all zones, spells on the stack, and a p
 missing from step 4: cards for abilities on the stack. Its first look, a
 table seen at an angle and shared by all players, was replaced on request by one seen from your own seat.
 
-## Where things stand (2026-12-25, check before relying on it)
+## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 77 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 79 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -243,6 +243,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   their official rulings: `RulingTests2001To2500` and three more classes, named at the end of `RULES.md`), 76 (260 more cards, nearly all of them between places 3,501 and 7,000, with a test for
   each from the official text and rulings: `OracleParser.MoreMiddle*.cs`, `MoreMiddleWordsTests`) and 77 (412 more cards, nearly all of them between places 7,001 and 10,500: `SeldomSentencesTests`
   has a test for each).
+- After 0.14.0, pull request 79 compares the finished cards ranked 3,501 to 7,000 with their official rulings (`RulingTests3501To4500` and two more classes, named at the end of `RULES.md`), and
+  sets off triggered abilities that no test game had set off before (`QuietTriggerTests`). It changes only `Core` and tests, and nothing on the screen or in the messages. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, and
@@ -289,7 +291,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 4,230 cards and `RealTwoFacedCards.cs` that of about 180 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 4,720 cards and `RealTwoFacedCards.cs` that of about 190 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

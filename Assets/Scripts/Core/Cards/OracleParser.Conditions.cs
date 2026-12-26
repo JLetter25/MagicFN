@@ -81,7 +81,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var n = int.Parse(match.Groups["n"].Value);
-                return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.State.Combat != null && c.State.Combat.Attackers.Sum(a => c.State.GetCard(a.CardId).Power) >= n);
+                return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.State.Combat?.DeclaredPower >= n);
             }
             return null;
         }
@@ -99,7 +99,7 @@ namespace Commander.Core.Cards
             if (!isAboutThis && !isAboutThat) return null;
             if (isAboutThis) lower = Regex.Replace(lower, "^~ was cast\\b", "it was cast");
             CardSnapshot Find(EffectContext c) => isAboutThis ? c.Remember(c.Source) : c.Trigger?.Card == null ? null : c.Remember(c.Trigger.Card);
-            StackItem Spell(EffectContext c) => isAboutThis ? (c.Item?.Kind == StackItemKind.Spell ? c.Item : null) : c.Trigger?.Item;
+            StackItem Spell(EffectContext c) => isAboutThis ? (c.Item?.Kind == StackItemKind.Spell && !c.Item.IsCopy ? c.Item : null) : c.Trigger?.Item;
             bool WasCast(EffectContext c) => Spell(c) != null || Find(c)?.WasCast == true;
             ZoneType? From(EffectContext c) => Spell(c) != null ? Spell(c).CastFrom : Find(c)?.CastFrom;
 

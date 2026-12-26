@@ -500,7 +500,8 @@ namespace Commander.Core.Engine
             var context = new EffectContext(state, card, player.PlayerId);
             if (option.Condition?.IsMet(context) == false) return $"{card.Name} can only be tapped for that with {option.Condition.Text}.";
             if (option.OnceFor != null && card.WasUsedThisTurn(option.OnceFor)) return $"{card.Name} can only be used for that once each turn.";
-            if (option.CountOf?.Evaluate(context) <= 0) return $"{card.Name} would not produce any mana.";
+            // How much a sacrifice brings is only known once it has been made.
+            if (option.Sacrifice == null && option.CountOf?.Evaluate(context) <= 0) return $"{card.Name} would not produce any mana.";
             return option.Cost == null || ignoresMana || option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out _)
                 ? null
                 : "You cannot pay for that ability.";
@@ -783,7 +784,7 @@ namespace Commander.Core.Engine
             spell.Modes = GetImpliedModes(spell.Ability, modes);
             spell.X = x ?? chosenX;
             var error = spell.Modes == null ? "Choose the modes first." : Targeting.GetError(spell.TargetSpecs, Targeting.FillUp(spell.TargetSpecs, targets), spell.Context);
-            if (error == null && !spell.CanPayStrive(targets)) error = "There is not enough mana for that many targets.";
+            if (error == null && !spell.CanPayStrive(targets)) error = "There is not enough mana for these targets.";
             (spell.Modes, spell.X) = (chosenModes, chosenX);
             spell.Context.IsXOpen = wasOpen;
             return error;

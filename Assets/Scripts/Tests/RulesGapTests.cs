@@ -17,6 +17,20 @@ namespace Commander.Tests
         private static CardDefinition Real(string name) => RealCards.Real(name);
         private static GameTarget At(int player) => GameTarget.Player(player);
 
+        // ---------------------------------------------------------------- Searching (701.23)
+
+        [Test]
+        public void SearchingForAnyCardHasToFindOne()
+        {
+            foreach (var (what, canFindNothing) in new[] { ("a card", false), ("two cards", false), ("up to two cards", true), ("a creature card", true) })
+            {
+                var game = new TestGame().Main();
+                for (var i = 0; i < 3; i++) game.PutOnTop(0, MockDecks.Creature("Beast " + i, "{G}", "Beast", 2, 2));
+                game.Resolve(0, Sorcery($"Search your library for {what}, put {(what.StartsWith("a ") ? "it" : "them")} into your hand, then shuffle."), "G");
+                Assert.That(game.Options.Contains("Find nothing"), Is.EqualTo(canFindNothing), what);
+            }
+        }
+
         // ---------------------------------------------------------------- Dividing damage and counters (601.2d)
 
         [Test]

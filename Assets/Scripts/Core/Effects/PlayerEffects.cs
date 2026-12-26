@@ -246,8 +246,8 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>
-    /// Finds cards in a library, puts them somewhere, and shuffles. The player may always find less than they
-    /// are allowed to.
+    /// Finds cards in a library, puts them somewhere, and shuffles. The player may find less than they
+    /// are allowed to, unless any card would do.
     /// </summary>
     public sealed class SearchLibrary : Effect
     {
@@ -274,6 +274,12 @@ namespace Commander.Core.Effects
         /// <summary>For "two basic land cards that share a land type".</summary>
         internal bool MustShareLandType { get; set; }
 
+        /// <summary>For "up to three cards".</summary>
+        internal bool IsUpTo { get; set; }
+
+        /// <summary>Who searches simply for "a card", without saying which kind, has to find one (rule 701.23d).</summary>
+        private bool HasToFind => !IsUpTo && (_filter.Text == "card" || _filter.Text == "cards");
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             // Found first, because it may be the controller of the card that was selected before.
@@ -295,7 +301,7 @@ namespace Commander.Core.Effects
                         (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
                     var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
-                    var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, searcher, player), $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", "Find nothing");
+                    var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, searcher, player), $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", HasToFind ? null : "Find nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
                     found.Add(context.State.GetCard(ask.CardId.Value));
@@ -310,7 +316,7 @@ namespace Commander.Core.Effects
                     if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
-                context.Game.ReportSearch(searcher.PlayerId);
+                context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
                 context.Game.Shuffle(player.PlayerId);
                 foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
             }

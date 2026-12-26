@@ -88,7 +88,10 @@ namespace Commander.Core.Cards
                 // "Their second spell during their turn" still counts the spells of one turn.
                 if (Regex.IsMatch(rest, @"^(?:you|an opponent|a player) (?:casts?|draws?) (?:their|your) (?:first|second|third|fourth|fifth) ", Options)) rest += " each turn";
                 var when = match.Groups["when"].Value.ToLowerInvariant();
-                return Demand(ParseEvent(rest), (e, c) =>
+                var during = ParseEvent(rest);
+                // "Whenever you cast your first spell during each opponent's turn, ... that player": whose turn it is.
+                if (when.EndsWith("opponent's turn", StringComparison.Ordinal) && rest.StartsWith("you ", StringComparison.OrdinalIgnoreCase)) _scope.ThatPlayer = new PlayerSet("the active player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
+                return Demand(during, (e, c) =>
                 {
                     switch (when)
                     {
@@ -213,12 +216,15 @@ namespace Commander.Core.Cards
                 if (!isSource && !isYou && filter == null) return null;
                 bool IsIt(GameTarget target, EffectContext c) => isYou ? target.PlayerId == c.ControllerId
                     : target.CardId is int id && c.State.TryGetCard(id, out var card) && card.Zone == ZoneType.Battlefield && (isSource ? card == c.Source : filter.Matches(card, c));
-                return DemandOfSpell(match.Groups["rest"].Value, (e, c) =>
+                var found = DemandOfSpell(match.Groups["rest"].Value, (e, c) =>
                 {
                     var targets = e.Item?.Targets.Where(t => !t.IsNone).Distinct().ToList();
                     if (targets == null || targets.Count == 0) return false;
                     return isOnly ? targets.All(t => IsIt(t, c)) && (!isSingle || targets.Count == 1) : targets.Any(t => IsIt(t, c));
                 });
+                // "Gain control of those permanents" is about what the spell targets, and not about the spell.
+                if (what.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase)) _scope.Those = new CardSet("those permanents", c => MiddleScripts.FindTargetsOf(c).Where(o => filter.Matches(o, c)).ToList());
+                return found;
             }
             match = EntersFrom.Match(text);
             if (match.Success)
@@ -456,6 +462,7 @@ namespace Commander.Core.Cards
                     _scope.Mention(new CardSet("those cards", c => FindTogether(c, type, filter).Select(e => e.Card).Where(card => card.Zone == ZoneType.Graveyard).Distinct()));
                     _scope.Those = _scope.It;
                     _scope.ThatMuch = CountTogether(type, filter);
+                    if (type == TriggerType.Discards) _scope.DiscardedTogether = _scope.ThatMuch;
                 }
                 else
                 {

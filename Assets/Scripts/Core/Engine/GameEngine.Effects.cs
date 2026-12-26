@@ -47,8 +47,7 @@ namespace Commander.Core.Engine
             var drawn = 0;
             for (; drawn < count; drawn++)
             {
-                var limits = State.Step == TurnStep.Setup ? null : State.FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
-                if (limits?.Count > 0 && State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) >= limits.Min()) break;
+                if (!State.CanDraw(player)) break;
                 var card = player.Library.FirstOrDefault(c => !IsAwaitingMove(c));
                 if (card == null && State.FindRules(RuleType.WinsInsteadOfDrawing, player).Any())
                 {
@@ -745,6 +744,7 @@ namespace Commander.Core.Engine
                 : Enumerable.Empty<ChoiceRequest>();
 
         Action<CardInstance> IGameEffects.AsItEnters { get; set; }
+        bool IGameEffects.IsEnteringWithoutAbilities { get; set; }
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
         {
@@ -810,6 +810,10 @@ namespace Commander.Core.Engine
             effect.Timestamp = State.NextId++;
             effect.Turn = State.TurnNumber;
             effect.SourceCardId = effect.SourceCardId ?? _resolving?.SourceCardId;
+            foreach (var card in State.Battlefield.Where(effect.Affects))
+            {
+                foreach (var keyword in effect.Change.Keywords.Where(card.Effective.CannotHave)) effect.LeaveOut(card, keyword);
+            }
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();

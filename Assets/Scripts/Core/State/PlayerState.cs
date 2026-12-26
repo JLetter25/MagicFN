@@ -101,13 +101,35 @@ namespace Commander.Core.State
             k.StartsWith(Keyword.ProtectionFrom, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(Keyword.ProtectionFrom.Length), source, PlayerId));
 
         /// <summary>For "You have no maximum hand size."</summary>
-        public bool HasNoMaximumHandSize => HasNoMaximumHandSizeForever || Game.FindStatics(this, s => s.RemovesMaximumHandSize).Any() || Game.FindStatics(s => s.RemovesMaximumHandSize && s.IsForEveryone).Any();
+        public bool HasNoMaximumHandSize => FindHandSizeLimit() == null;
 
         /// <summary>Seven, unless something changes it.</summary>
-        public int HandSizeLimit => Math.Max(0, (Game.FindStatics(this, s => s.SetsHandSize != null).LastOrDefault()?.SetsHandSize ?? MaximumHandSize) + Game.FindStatics(s => s.MaximumHandSize != 0).Where(s => Cards.RuleChange.IsAbout(s.Ability.HandSizeOf, s.ControllerId, PlayerId)).Sum(s => s.Ability.MaximumHandSize));
+        public int HandSizeLimit => FindHandSizeLimit() ?? int.MaxValue;
 
-        /// <summary>For "for the rest of the game".</summary>
-        internal bool HasNoMaximumHandSizeForever { get; set; }
+        /// <summary>
+        /// What changes the hand size is applied in the order in which it began. So after "your maximum hand size is five", a later "you have no
+        /// maximum hand size" counts, and the other way around. Null when there is none.
+        /// </summary>
+        private int? FindHandSizeLimit()
+        {
+            int? size = MaximumHandSize;
+            var since = NoMaximumHandSizeSince;
+            foreach (var change in Game.FindStatics(s => s.RemovesMaximumHandSize || s.SetsHandSize != null || s.MaximumHandSize != 0).OrderBy(BeginOf))
+            {
+                if (BeginOf(change) > since) (size, since) = (null, null);
+                var (ability, isYours) = (change.Ability, change.ControllerId == PlayerId);
+                if (ability.RemovesMaximumHandSize) size = isYours || ability.IsForEveryone ? null : size;
+                else if (ability.SetsHandSize is int set) size = isYours ? set : size;
+                else if (Cards.RuleChange.IsAbout(ability.HandSizeOf, change.ControllerId, PlayerId)) size += ability.MaximumHandSize;
+            }
+            return size == null || since != null ? null : (int?)Math.Max(0, size.Value);
+        }
+
+        private static int BeginOf(Cards.ActiveStatic change) => change.Source.Zone == ZoneType.Battlefield ? change.Source.Timestamp : int.MaxValue;
+
+        /// <summary>When "you have no maximum hand size for the rest of the game" began, or null.</summary>
+        internal int? NoMaximumHandSizeSince { get; set; }
+
         /// <summary>Paying life means losing it, so it does not work when the life total can't change.</summary>
         internal bool CanPayLife(int amount) => amount <= 0 || (Life >= amount && !Game.FindRules(Cards.RuleType.LifeCannotChange, this).Any() && !Game.FindRules(Cards.RuleType.CannotLoseLife, this).Any());
         public ManaPool ManaPool { get; } = new ManaPool();

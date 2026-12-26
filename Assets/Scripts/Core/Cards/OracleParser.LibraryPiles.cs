@@ -248,7 +248,10 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, "^(?:then )?if you do, (?<then>.+)$", Options);
             if (match.Success)
             {
+                // "Look at the top seven cards. Then you may sacrifice a creature. If you do, ...": it is not about the cards of the library.
+                var isSacrifice = _scope.It?.Text == CardSet.Sacrificed.Text;
                 var then = ParseClause(match.Groups["then"].Value);
+                if (then != null && isSacrifice) return new Conditional(new Condition("something was sacrificed", c => c.Paid.Any(p => p.Kind == CostKind.Sacrifice)), then);
                 return then == null ? null : new Conditional(new Condition("something was done with it", c => c.Selected.Any(id => c.Pile != null && !c.Pile.IsUntouched(id))), then);
             }
             if (Regex.IsMatch(text, "^(?:it|that card) becomes plotted$", Options))

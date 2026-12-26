@@ -218,9 +218,10 @@ namespace Commander.Core.Cards
             if (!AttackedByIt.IsMatch(to)) return null;
             var attacker = _scope.It ?? _scope.That;
             if (attacker == null) return null;
-            GameTarget? Find(EffectContext c) => attacker.Find(c).FirstOrDefault() is CardInstance card ? c.State.Combat?.Attackers.Where(a => a.CardId == card.InstanceId).Select(a => (GameTarget?)a.Target).FirstOrDefault() : null;
-            return new DealDamage(amount, new CardSet("what it attacks", c => Find(c)?.CardId is int id ? new[] { c.State.GetCard(id) } : Array.Empty<CardInstance>()),
-                new PlayerSet("the player it attacks", c => Find(c)?.PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>()));
+            // An attacker that has left combat still counts for what it was attacking.
+            GameTarget Find(EffectContext c) => attacker.Recall(c).FirstOrDefault() is CardInstance card ? c.Remember(card).Attacks : GameTarget.None;
+            return new DealDamage(amount, new CardSet("what it attacks", c => Find(c).CardId is int id ? new[] { c.State.GetCard(id) }.Where(card => card.Zone == ZoneType.Battlefield) : Array.Empty<CardInstance>()),
+                new PlayerSet("the player it attacks", c => Find(c).PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>()));
         }
 
         private static readonly Regex AttackedByIt = new Regex("^the player or planeswalker (?:it's|that creature is) attacking$", Options);

@@ -515,16 +515,7 @@ namespace Commander.Core.Effects
         {
             foreach (var card in _cards.Find(context))
             {
-                for (var left = _count.Evaluate(context); left > 0; left--)
-                {
-                    var kinds = card.Counters.Where(c => c.Value > 0).Select(c => c.Key).ToList();
-                    if (kinds.Count == 0) break;
-                    var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: remove a counter from {card.Name}{(IsExact || left > 1000 ? "" : $" ({left} left)")}?",
-                        kinds.Select((k, i) => new ChoiceOption($"Remove {Wording.AddArticle(k)} counter", value: i)).Concat(new[] { new ChoiceOption("Done", value: -1) }.Where(_ => !IsExact)), card.InstanceId);
-                    yield return ask;
-                    if (ask.Value < 0) break;
-                    context.Game.AddCounters(card.InstanceId, kinds[ask.Value], -1);
-                }
+                foreach (var request in CounterMoves.Remove(context, card, _count.Evaluate(context), IsExact)) yield return request;
             }
         }
     }

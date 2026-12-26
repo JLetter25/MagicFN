@@ -85,6 +85,9 @@ namespace Commander.Core.Effects
         /// <summary>For "of the chosen type", or false for "that aren't of the chosen type". Null does not matter.</summary>
         public bool? IsOfChosenType { get; internal set; }
 
+        /// <summary>For "each land card put into a graveyard this way": the card that lies there counts, and not the permanent that it was (400.7).</summary>
+        internal bool IsAboutCard { get; set; }
+
         /// <summary>For anything the other properties cannot say.</summary>
         internal Func<CardInstance, EffectContext, bool> Where { get; set; }
 
@@ -127,6 +130,7 @@ namespace Commander.Core.Effects
         {
             if (card == null || (ExcludesSource && context.Source.InstanceId == card.CardId)) return false;
             if (Side != Side.Any && (card.ControllerId == context.ControllerId) != (Side == Side.You)) return false;
+            if (IsAboutCard && context.State.TryGetCard(card.CardId, out var now) && now.ZoneChangeCount == card.ZoneChangeCount + 1 && now.Zone != ZoneType.Battlefield && !now.IsHidden && !now.IsFaceDown) return Matches(now, context);
             var looks = card.Looks;
             if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
             if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType) || !FitsChosenType(looks.HasType, context.ChosenType)) return false;

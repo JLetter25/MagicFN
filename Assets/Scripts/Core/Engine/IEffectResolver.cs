@@ -50,6 +50,9 @@ namespace Commander.Core.Engine
         /// <summary>For "It's an Aura enchantment with enchant creature you control": what the card that enters now can enchant. Null most of the time.</summary>
         TargetSpec EntersEnchanting { get; set; }
 
+        /// <summary>For "put them onto the battlefield attached to that creature": what the Aura or Equipment that enters now is attached to, if anything. Null most of the time.</summary>
+        Func<CardInstance, CardInstance> EntersAttachedTo { get; set; }
+
         GameState State { get; }
 
         DealtDamage DealDamage(int sourceCardId, GameTarget target, int amount);
@@ -158,7 +161,10 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked, bool isTapped = false);
 
         /// <summary>The same for several cards that enter at the same moment.</summary>
-        IEnumerable<ChoiceRequest> PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked);
+        /// <param name="cards">What enters, and who gets it.</param>
+        /// <param name="isCloaked">Whether they have ward {2}.</param>
+        /// <param name="faceIndex">What the effect says that they are, or null when they are manifested or cloaked. See <see cref="PutFaceDownAs"/>.</param>
+        IEnumerable<ChoiceRequest> PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked, int? faceIndex = null);
 
         /// <summary>Puts a card onto the battlefield face down as what the effect says that it is, such as a Forest land or a 2/2 Cyberman artifact creature.</summary>
         /// <param name="cardId">The card.</param>

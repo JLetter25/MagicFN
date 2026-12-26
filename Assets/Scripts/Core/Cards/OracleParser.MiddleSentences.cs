@@ -319,8 +319,8 @@ namespace Commander.Core.Cards
             {
                 p._scope.UsesX = true;
                 var who = p.AddPlayerTarget(TargetSpec.Opponent);
-                var then = p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : new Script(c => MiddleScripts.ExileColor(c, who, then));
+                var (then, isTogether) = p.ParseForEach(() => p.ParseSentence(m.Groups["then"].Value), Amount.ThatMany);
+                return then == null ? null : new Sequence(new Script(c => MiddleScripts.ExileColor(c, who)), new ForEachResult(Amount.ThatMany, then) { IsTogether = isTogether });
             }),
             new Rule(@"Choose a counter on target permanent or player\. Give that permanent or player another counter of that kind\.", (p, m) =>
             {
@@ -386,11 +386,8 @@ namespace Commander.Core.Cards
                 var cards = p.ParseCards("target permanent");
                 p._scope.UsesX = true;
                 if (cards == null) return null;
-                p._scope.Factor = Amount.ThatMany;
-                var then = p.ParseSentence(m.Groups["then"].Value);
-                p._scope.Factor = null;
-                p._scope.UsesFactor = false;
-                return then == null ? null : new Sequence(new Script(c => MiddleScripts.RemoveAnyCounters(c, cards, c.X)), then);
+                var (then, isTogether) = p.ParseForEach(() => p.ParseSentence(m.Groups["then"].Value), Amount.ThatMany);
+                return then == null ? null : new Sequence(new Script(c => MiddleScripts.RemoveAnyCounters(c, cards, c.X)), new ForEachResult(Amount.ThatMany, then) { IsTogether = isTogether });
             }),
             new Rule(@"For each player, choose friend or foe\. (?<rest>.+)", (p, m) =>
             {
@@ -520,11 +517,11 @@ namespace Commander.Core.Cards
                 }));
             }),
             new Rule(@"Sacrifice an artifact\. If you do, search your library for an artifact card\. If that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield\. If it's greater, you may pay \{X\}, where X is the difference\. If you do, put it onto the battlefield\. If you don't, put it into its owner's graveyard\. Then shuffle\.", (p, m) => new Script(MiddleScripts.Transmute)),
-            new Rule(@"Return each Aura card from your graveyard to the battlefield\. Only creatures can be enchanted this way\.", (p, m) => new Script(c => MiddleScripts.PutOnCreatures(c, c.Controller.Graveyard.Where(o => o.Effective.HasType("Aura")).ToList(), null))),
+            new Rule(@"Return each Aura card from your graveyard to the battlefield\. Only creatures can be enchanted this way\.", (p, m) => new Script(MiddleScripts.ReturnAuras)),
             new Rule(@"(?<first>Return target creature card from your graveyard to the battlefield), then return (?<cards>up to two target Aura and/or Equipment cards from your graveyard) to the battlefield attached to that creature\.", (p, m) =>
             {
                 var first = p.ParseSentence(m.Groups["first"].Value);
-                return first == null ? null : p.On(m, cards => new Sequence(first, new Script(c => MiddleScripts.PutOnCreatures(c, cards.Find(c).ToList(), c.Selected.Select(c.State.GetCard).FirstOrDefault(o => o.Zone == ZoneType.Battlefield)))));
+                return first == null ? null : p.On(m, cards => new Sequence(first, new Script(c => SceneScripts.PutAttached(c, cards.Find(c).ToList(), CardSet.Selected))));
             }),
             new Rule(@"Search your library for up to two basic land cards and/or (?<type>[A-Z][a-z]+) cards with different names, put them onto the battlefield tapped, then shuffle\.", (p, m) =>
             {

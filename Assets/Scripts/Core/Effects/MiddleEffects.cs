@@ -74,15 +74,21 @@ namespace Commander.Core.Effects
         /// <summary>For Whirlwind Denial: each of them can be saved for itself.</summary>
         public static IEnumerable<ChoiceRequest> DenyEach(EffectContext c, string price)
         {
-            foreach (var item in c.State.Stack.Where(i => i != c.Item && i.ControllerId != c.ControllerId).Reverse().ToList())
+            var denied = new List<StackItem>();
+            // One opponent after the other decides about everything of their own. Then all that was not paid for is countered at once.
+            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => p.PlayerId != c.ControllerId).ToList())
             {
-                var who = new PlayerSet("its controller", x => new[] { x.State.GetPlayer(item.ControllerId) });
-                var counter = new Act(x =>
+                foreach (var item in c.State.Stack.Where(i => i != c.Item && i.ControllerId == player.PlayerId).Reverse().ToList())
                 {
-                    if (item.Kind == StackItemKind.Spell) x.Game.CounterSpell(item.SourceCardId);
-                    else x.Game.CounterStackItem(item.Id);
-                });
-                foreach (var request in new UnlessPays(who, Cost.OfMana($"{{{price}}}"), counter).Run(c)) yield return request;
+                    var payment = new Outcome();
+                    foreach (var request in c.Game.Pay(player.PlayerId, Cost.OfMana($"{{{price}}}"), $"Pay {{{price}}} for {item.Describe()}? Otherwise it is countered.", c.Source, payment)) yield return request;
+                    if (!payment.IsSuccess) denied.Add(item);
+                }
+            }
+            foreach (var item in denied)
+            {
+                if (item.Kind == StackItemKind.Spell) c.Game.CounterSpell(item.SourceCardId);
+                else c.Game.CounterStackItem(item.Id);
             }
         }
 
@@ -316,8 +322,9 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- One effect each
 
         /// <summary>For Oona: the opponent exiles cards, and something happens for each of the chosen color.</summary>
-        public static IEnumerable<ChoiceRequest> ExileColor(EffectContext c, PlayerSet who, Effect then)
+        public static IEnumerable<ChoiceRequest> ExileColor(EffectContext c, PlayerSet who)
         {
+            c.LastAmount = 0;
             var colors = new[] { ("White", ManaType.W), ("Blue", ManaType.U), ("Black", ManaType.B), ("Red", ManaType.R), ("Green", ManaType.G) };
             var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: choose a color.", colors.Select((o, i) => new ChoiceOption(o.Item1, value: i)), c.Source.InstanceId);
             yield return ask;
@@ -325,8 +332,7 @@ namespace Commander.Core.Effects
             if (player == null) yield break;
             var cards = player.Library.Take(Math.Max(0, c.X)).ToList();
             c.Game.MoveCards(cards.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
-            var count = cards.Count(o => o.Zone == ZoneType.Exile && o.Effective.Colors.Contains(colors[ask.Value].Item2));
-            for (var i = 0; i < count; i++) foreach (var request in then.Run(c)) yield return request;
+            c.LastAmount = cards.Count(o => o.Zone == ZoneType.Exile && o.Effective.Colors.Contains(colors[ask.Value].Item2));
         }
 
         /// <summary>For Animation Module.</summary>
@@ -350,18 +356,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> RemoveAnyCounters(EffectContext c, CardSet cards, int most)
         {
             c.LastAmount = 0;
-            var card = cards.Find(c).FirstOrDefault();
-            while (card != null && c.LastAmount < most && card.Zone == ZoneType.Battlefield)
-            {
-                var kinds = card.Counters.Where(p => p.Value > 0).Select(p => p.Key).ToList();
-                if (kinds.Count == 0) yield break;
-                var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: remove a counter from {card.Name}? You can still remove {most - c.LastAmount}.",
-                    kinds.Select((k, i) => new ChoiceOption($"Remove a {k} counter", value: i)).Append(new ChoiceOption("Nothing more", value: -1)), card.InstanceId);
-                yield return ask;
-                if (ask.Value < 0) yield break;
-                c.Game.AddCounters(card.InstanceId, kinds[ask.Value], -1);
-                c.LastAmount++;
-            }
+            return cards.Find(c).FirstOrDefault() is CardInstance card ? CounterMoves.Remove(c, card, most) : Enumerable.Empty<ChoiceRequest>();
         }
 
         /// <summary>For Turnabout.</summary>
@@ -400,14 +395,17 @@ namespace Commander.Core.Effects
         /// <summary>For Inventory Management.</summary>
         public static IEnumerable<ChoiceRequest> AttachEach(EffectContext c)
         {
+            var moves = new List<(int CardId, int HostId)>();
             foreach (var card in c.Controller.Battlefield.Where(o => o.IsAura || o.IsEquipment).ToList())
             {
                 var hosts = c.Controller.Battlefield.Where(o => o != card && o.IsCreature && o.InstanceId != card.AttachedToId && SceneScripts.CanBeAttached(card, o, c)).ToList();
                 if (hosts.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: attach {card.Name} to which creature?", hosts, "Attach it to {0}", "Leave it");
                 yield return ask;
-                if (ask.CardId is int id) c.Game.Attach(card.InstanceId, id);
+                if (ask.CardId is int id) moves.Add((card.InstanceId, id));
             }
+            // All of them move at once, after everything is chosen (608.2f).
+            foreach (var (cardId, hostId) in moves) c.Game.Attach(cardId, hostId);
         }
 
         /// <summary>For Cosmic Intervention: what would die this turn is exiled, and comes back at the next end step.</summary>
@@ -592,27 +590,24 @@ namespace Commander.Core.Effects
             c.Game.Shuffle(c.ControllerId);
         }
 
-        /// <summary>Auras and Equipment enter attached to creatures. What cannot be attached to any stays where it is, except Equipment.</summary>
-        /// <param name="c">The effect.</param>
-        /// <param name="cards">What enters.</param>
-        /// <param name="only">The creature that they are attached to, or null when the player chooses for each of them.</param>
-        public static IEnumerable<ChoiceRequest> PutOnCreatures(EffectContext c, IReadOnlyList<CardInstance> cards, CardInstance only)
+        /// <summary>"Return each Aura card from your graveyard to the battlefield. Only creatures can be enchanted this way."</summary>
+        public static IEnumerable<ChoiceRequest> ReturnAuras(EffectContext c)
         {
-            var hosts = new Dictionary<CardInstance, CardInstance>();
-            foreach (var card in cards)
+            var chosen = new List<(CardInstance Card, CardInstance Host)>();
+            foreach (var card in c.Controller.Graveyard.Where(o => o.Effective.HasType("Aura")).ToList())
             {
-                var options = (only != null ? new[] { only } : c.State.Battlefield.Where(o => o.IsCreature)).Where(o => o.IsCreature && SceneScripts.CanBeAttached(card, o, c)).ToList();
-                if (options.Count == 0) continue;
-                if (options.Count == 1)
+                var hosts = c.State.Battlefield.Where(o => o.IsCreature && SceneScripts.CanBeAttached(card, o, c)).ToList();
+                if (hosts.Count == 0) continue;
+                if (hosts.Count == 1)
                 {
-                    hosts[card] = options[0];
+                    chosen.Add((card, hosts[0]));
                     continue;
                 }
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creature does {card.Name} enchant?", options, "Attach it to {0}");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creature does {card.Name} enchant?", hosts, "Attach it to {0}");
                 yield return ask;
-                hosts[card] = c.State.GetCard(ask.CardId.Value);
+                chosen.Add((card, c.State.GetCard(ask.CardId.Value)));
             }
-            foreach (var pair in hosts) foreach (var request in SceneScripts.PutAttached(c, new[] { pair.Key }, new CardSet("that creature", _ => new[] { pair.Value }))) yield return request;
+            foreach (var request in SceneScripts.PutAttached(c, chosen)) yield return request;
         }
 
         /// <summary>"Put a land card from their graveyard onto the battlefield tapped under your control."</summary>
@@ -788,7 +783,9 @@ namespace Commander.Core.Effects
         /// <summary>Disorienting Choice: every controller may exile what was chosen, and what stays brings you a land.</summary>
         public static IEnumerable<ChoiceRequest> DisorientingChoice(EffectContext c, int count)
         {
-            var chosen = Enumerable.Range(0, count).SelectMany(i => CardSet.Target(i).Find(c)).ToList();
+            // Each opponent knows what those before them in turn order have decided.
+            var order = c.State.TurnOrderFrom(c.State.ActivePlayerId).Select(p => p.PlayerId).ToList();
+            var chosen = Enumerable.Range(0, count).SelectMany(i => CardSet.Target(i).Find(c)).OrderBy(o => order.IndexOf(o.ControllerId)).ToList();
             var gone = new List<int>();
             foreach (var card in chosen)
             {

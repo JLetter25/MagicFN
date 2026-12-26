@@ -63,7 +63,9 @@ namespace Commander.Core.Effects
             if (!(who.Find(c).FirstOrDefault() is PlayerState other)) yield break;
             for (var round = 0; round < 100; round++)
             {
-                var tails = new[] { c.Controller, other }.Where(p => !FlipCoin.Flip(c, p)).ToList();
+                var coins = new[] { new Coin(c.Controller), new Coin(other) };
+                foreach (var request in Coin.Flip(c, coins, areCalled: false)) yield return request;
+                var tails = coins.Where(o => !o.IsGood).Select(o => o.Player).ToList();
                 if (tails.Count == 0) yield break;
                 c.Game.DealDamage(c.Source.InstanceId, tails.Select(p => GameTarget.Player(p.PlayerId)).ToList(), 1);
                 if (c.State.IsMoveOpen) yield return null;
@@ -313,7 +315,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ExileItself(EffectContext c, Effect then)
         {
             var card = c.Source;
-            if (card.Zone != ZoneType.Graveyard) yield break;
+            if (card.Zone != ZoneType.Graveyard || !c.IsSourceStillThere) yield break;
             var ask = AskWhether(c, "exile it from your graveyard?", "Exile it", "Leave it");
             yield return ask;
             if (!ask.IsYes) yield break;
@@ -485,7 +487,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ReturnOnto(EffectContext c, CardSet hosts, bool isMay)
         {
             var card = c.Source;
-            if (card.Zone != ZoneType.Graveyard || !(hosts.Find(c).FirstOrDefault() is CardInstance host) || !SceneScripts.CanBeAttached(card, host, c)) yield break;
+            if (card.Zone != ZoneType.Graveyard || !c.IsSourceStillThere || !(hosts.Find(c).FirstOrDefault() is CardInstance host) || !SceneScripts.CanBeAttached(card, host, c)) yield break;
             if (isMay)
             {
                 var ask = AskWhether(c, $"return it to the battlefield attached to {host.Name}?", "Return it", "Leave it");

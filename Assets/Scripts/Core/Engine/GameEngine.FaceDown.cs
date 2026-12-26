@@ -19,14 +19,14 @@ namespace Commander.Core.Engine
 
         IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownAs(int cardId, int controllerId, int faceIndex, bool isTapped) => EnterBattlefield(State.GetCard(cardId), controllerId, isTapped, faceIndex);
 
-        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked)
+        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked, int? faceIndex)
         {
             var entered = new List<CardInstance>();
             foreach (var (cardId, controllerId) in cards)
             {
-                foreach (var request in EnterBattlefield(State.GetCard(cardId), controllerId, false, isCloaked ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown, entered: entered)) yield return request;
+                foreach (var request in EnterBattlefield(State.GetCard(cardId), controllerId, false, faceIndex ?? (isCloaked ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown), entered: entered)) yield return request;
             }
-            foreach (var card in entered.Where(c => c.IsFaceDown)) card.IsManifested = true;
+            if (faceIndex == null) foreach (var card in entered.Where(c => c.IsFaceDown)) card.IsManifested = true;
             RememberPutOntoBattlefield(entered);
             foreach (var card in entered) AnnounceEntering(card, entered);
         }

@@ -85,6 +85,48 @@ namespace Commander.Core.Effects
             c.Game.MoveCounters(picked);
         }
 
+        /// <summary>
+        /// The player chooses how many counters of each kind a permanent loses, and all of them are removed at once. <see cref="EffectContext.LastAmount"/>
+        /// is how many it really were.
+        /// </summary>
+        /// <param name="most">No more than that.</param>
+        /// <param name="isExact">For "remove a counter": as many as possible, so that the player only chooses which.</param>
+        public static IEnumerable<ChoiceRequest> Remove(EffectContext c, CardInstance card, int most, bool isExact = false)
+        {
+            var kinds = card.Counters.Where(p => p.Value > 0).Select(p => (Name: p.Key, Count: p.Value)).ToList();
+            var picked = new List<(string Name, int Count)>();
+            if (most == 1 && kinds.Count > 0)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which counter do you remove from {card.Name}?",
+                    kinds.Select((k, i) => new ChoiceOption($"Remove {Wording.AddArticle(k.Name)} counter", value: i)).Concat(new[] { new ChoiceOption("Remove none", value: -1) }.Where(_ => !isExact)), card.InstanceId);
+                yield return ask;
+                if (ask.Value >= 0) picked.Add((kinds[ask.Value].Name, 1));
+            }
+            for (var i = 0; i < kinds.Count && most > 1; i++)
+            {
+                var left = most - picked.Sum(p => p.Count);
+                var highest = Math.Min(left, kinds[i].Count);
+                var least = !isExact ? 0 : Math.Min(highest, Math.Max(0, left - kinds.Skip(i + 1).Sum(k => k.Count)));
+                var count = highest;
+                if (least < highest)
+                {
+                    var limit = kinds.Count > 1 && left < kinds.Skip(i).Sum(k => k.Count) ? $" You can remove {left}{(picked.Count > 0 ? " more" : "")} in all." : "";
+                    var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many {kinds[i].Name} counters do you remove from {card.Name}?{limit}",
+                        Enumerable.Range(least, highest - least + 1).Reverse().Select(n => new ChoiceOption(n == 0 ? "None" : n.ToString(), value: n)), card.InstanceId);
+                    yield return ask;
+                    count = ask.Value;
+                }
+                if (count > 0) picked.Add((kinds[i].Name, count));
+            }
+            c.LastAmount = 0;
+            foreach (var (name, count) in picked)
+            {
+                var before = card.GetCounters(name);
+                c.Game.AddCounters(card.InstanceId, name, -count);
+                c.LastAmount += before - card.GetCounters(name);
+            }
+        }
+
         private static List<(CardInstance From, CardInstance To, string Kind, int Left)> FindOptions(EffectContext c, IReadOnlyList<CardInstance> from, IReadOnlyList<CardInstance> to, string type,
             IReadOnlyCollection<(int FromId, int ToId, string CounterType, int Count)> picked)
         {

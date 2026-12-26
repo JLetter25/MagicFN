@@ -13,20 +13,15 @@ namespace Commander.Core.Effects
     internal static partial class MiddleScripts
     {
         /// <summary>One token for each of the players, which attacks that player.</summary>
+        /// <param name="c">Selects the tokens.</param>
+        /// <param name="who">Whom they attack.</param>
+        /// <param name="createTapped">Creates as many tokens as there are players, all of them together. What creates more creates as many more for each player.</param>
         public static IEnumerable<ChoiceRequest> AttackEach(EffectContext c, PlayerSet who, Effect createTapped)
         {
-            var all = new List<int>();
-            foreach (var player in who.Find(c).ToList())
-            {
-                foreach (var request in createTapped.Run(c)) yield return request;
-                foreach (var id in c.Selected.Where(id => !all.Contains(id)).ToList())
-                {
-                    all.Add(id);
-                    if (c.State.Combat != null && c.State.ActivePlayerId == c.ControllerId) c.Game.PutIntoAttack(id, GameTarget.Player(player.PlayerId));
-                }
-            }
-            c.Selected.Clear();
-            c.Selected.AddRange(all);
+            var players = who.Find(c).ToList();
+            foreach (var request in createTapped.Run(c)) yield return request;
+            if (c.State.Combat == null || c.State.ActivePlayerId != c.ControllerId) yield break;
+            for (var i = 0; i < c.Selected.Count; i++) c.Game.PutIntoAttack(c.Selected[i], GameTarget.Player(players[i % players.Count].PlayerId));
         }
 
         /// <summary>For Reins of Power.</summary>
@@ -182,13 +177,10 @@ namespace Commander.Core.Effects
         /// <summary>Selects the permanents whose coin came up tails.</summary>
         public static IEnumerable<ChoiceRequest> FlipForEach(EffectContext c, CardFilter filter)
         {
-            var tails = new List<int>();
-            foreach (var card in filter.FindIn(ZoneType.Battlefield, c).ToList())
-            {
-                foreach (var request in new FlipCoin(new Act(_ => { }), new Act(_ => tails.Add(card.InstanceId))).Run(c)) yield return request;
-            }
+            var flips = filter.FindIn(ZoneType.Battlefield, c).Select(card => (Card: card, Coin: new Coin(c.Controller, card.Name))).ToList();
+            foreach (var request in Coin.Flip(c, flips.Select(f => f.Coin).ToList(), areCalled: false)) yield return request;
             c.Selected.Clear();
-            c.Selected.AddRange(tails);
+            c.Selected.AddRange(flips.Where(f => !f.Coin.IsGood).Select(f => f.Card.InstanceId));
         }
 
         /// <summary>For Inferno of the Star Mounts.</summary>
@@ -645,9 +637,7 @@ namespace Commander.Core.Effects
         {
             var players = c.Targets.Where(t => t.PlayerId != null).Select(t => c.State.GetPlayer(t.PlayerId.Value)).ToList();
             if (players.Count < 2) yield break;
-            var difference = players[0].Life - players[1].Life;
-            c.Game.ChangeLife(players[0].PlayerId, -difference);
-            c.Game.ChangeLife(players[1].PlayerId, difference);
+            NearScripts.TradeLife(c, players[0], players[1]);
             c.LastAmount = Math.Abs(players[0].Life - players[1].Life);
             foreach (var request in c.CreateTokens(c.ControllerId, token(c), 1)) yield return request;
         }

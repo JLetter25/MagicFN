@@ -61,7 +61,7 @@ namespace Commander.Core.Effects
             var chosen = new List<CardInstance>();
             foreach (var player in who.Find(c).ToList())
             {
-                var options = c.State.Battlefield.Where(o => o.OwnerId == player.PlayerId && !o.IsToken && filter.Matches(o, c)).ToList();
+                var options = c.State.Battlefield.Where(o => o.OwnerId == player.PlayerId && filter.Matches(o, c)).ToList();
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which {filter.Text} do you shuffle into your library?", options, "Shuffle {0}");
                 yield return ask;
@@ -109,8 +109,8 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- Face down as something known
 
         /// <summary>They are not manifested, so nothing lets their controller turn them up for their mana cost.</summary>
-        public static IEnumerable<ChoiceRequest> EnterAsStrangers(EffectContext c, IReadOnlyList<CardInstance> cards, int faceIndex, bool isTapped) =>
-            cards.SelectMany(card => c.Game.PutFaceDownAs(card.InstanceId, c.ControllerId, faceIndex, isTapped));
+        public static IEnumerable<ChoiceRequest> EnterAsStrangers(EffectContext c, IReadOnlyList<CardInstance> cards, int faceIndex) =>
+            c.Game.PutFaceDownTogether(cards.Select(card => (card.InstanceId, c.ControllerId)).ToList(), false, faceIndex);
 
         // ---------------------------------------------------------------- From a library or graveyard
 
@@ -361,9 +361,9 @@ namespace Commander.Core.Effects
                 var sum = 0;
                 foreach (var player in players)
                 {
-                    if (player.Life <= 0) continue;
+                    if (!player.CanPayLife(1)) continue;
                     var ask = new ChoiceRequest(ChoiceType.X, player.PlayerId, $"{c.Source.Name}: how much life do you pay? You get {token.Name} tokens for it, {(paid.TryGetValue(player.PlayerId, out var before) ? before : 0)} so far.",
-                        Enumerable.Range(0, player.Life + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
+                        Enumerable.Range(0, player.Life + 1).Where(player.CanPayLife).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
                     yield return ask;
                     if (ask.Value <= 0) continue;
                     c.Game.ChangeLife(player.PlayerId, -ask.Value);
@@ -511,16 +511,22 @@ namespace Commander.Core.Effects
             foreach (var request in Draws.Take(c, c.ControllerId, removed)) yield return request;
         }
 
-        /// <summary>For Arna Kennerüd: the copy enters attached to the same creature.</summary>
+        /// <summary>For Arna Kennerüd: the copies enter together and attached to the same creature. What could not be there enters by itself, but an Aura is not created then.</summary>
         public static IEnumerable<ChoiceRequest> CopyGear(EffectContext c, CardSet cards)
         {
             foreach (var host in cards.Find(c).ToList())
             {
-                foreach (var gear in c.State.Battlefield.Where(o => !o.IsToken && o.AttachedToId == host.InstanceId).ToList())
+                var gears = c.State.Battlefield.Where(o => !o.IsToken && o.AttachedToId == host.InstanceId).Select(o => (Card: o, Fits: SceneScripts.CanBeAttached(o, host, c))).Where(o => o.Fits || !o.Card.IsAura).ToList();
+                var attached = new HashSet<CardDefinition>(gears.Where(o => o.Fits).Select(o => o.Card.Definition));
+                var before = c.Game.EntersAttachedTo;
+                c.Game.EntersAttachedTo = token => token.IsToken && attached.Contains(token.Definition) ? host : before?.Invoke(token);
+                try
                 {
-                    var made = new List<int>();
-                    foreach (var request in c.Game.CreateTokenCopies(c.ControllerId, new[] { new CardSnapshot(gear) }, 1, false, null, made)) yield return request;
-                    foreach (var id in made) if (c.State.GetCard(id).AttachedToId != host.InstanceId) c.Game.Attach(id, host.InstanceId);
+                    foreach (var request in c.Game.CreateTokenCopies(c.ControllerId, gears.Select(o => new CardSnapshot(o.Card)).ToList(), 1, false, null, new List<int>())) yield return request;
+                }
+                finally
+                {
+                    c.Game.EntersAttachedTo = before;
                 }
             }
         }

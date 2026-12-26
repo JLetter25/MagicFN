@@ -219,7 +219,7 @@ namespace Commander.Core.Cards
             new Rule(@"For each player, search that player's library for a nonland card and exile it, then that player shuffles\. You may cast those cards without paying their mana costs\.", (p, m) =>
                 new Sequence(new Script(SeldomRest.SearchEveryLibrary), new CastNow(CardSet.Selected) { IsAnyNumber = true })),
             new Rule(@"Put all creature cards exiled with ~ onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) => FaceDown.FindFace(m.Groups["look"].Value) is int face
-                ? new Script(c => SeldomLine.EnterAsStrangers(c, CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList(), face, false)) : null),
+                ? new Script(c => SeldomLine.EnterAsStrangers(c, CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList(), face)) : null),
             new Rule(@"You may put the exiled card onto the battlefield if it's an? (?<what>[a-z]+) card\. If you don't put it onto the battlefield, put it into its owner's hand\.", (p, m) =>
                 ParseType(m.Groups["what"].Value) is string type ? new Script(c => SeldomRest.EnterOrTake(c, type)) : null)
         };

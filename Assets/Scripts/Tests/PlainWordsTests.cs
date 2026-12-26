@@ -453,7 +453,12 @@ namespace Commander.Tests
             {
                 var game = Start();
                 if (hasThumb) game.Put(0, Real("Krark's Thumb"));
-                for (var i = 0; i < 40; i++) game.Resolve(0, MockDecks.Card("Gamble", "{R}", "Sorcery", "Flip a coin. If you win the flip, you gain 1 life."), "R");
+                for (var i = 0; i < 40; i++)
+                {
+                    game.Resolve(0, MockDecks.Card("Gamble", "{R}", "Sorcery", "Flip a coin. If you win the flip, you gain 1 life."), "R");
+                    // One coin came up each way, and one of them is ignored.
+                    if (game.State.PendingChoice != null) game.Say("The one that wins");
+                }
                 return game.Player(0).Life - 40;
             }
             // About 20 and 30 of 40. The shuffle is the same in every run.

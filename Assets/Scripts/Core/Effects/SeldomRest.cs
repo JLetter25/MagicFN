@@ -178,10 +178,9 @@ namespace Commander.Core.Effects
         /// <summary>Later parts find how many came up heads as "that many".</summary>
         public static IEnumerable<ChoiceRequest> FlipSeveral(EffectContext c, int count)
         {
-            var heads = 0;
-            for (var i = 0; i < count; i++) if (FlipCoin.Flip(c)) heads++;
-            c.LastAmount = heads;
-            yield break;
+            var coins = Enumerable.Range(0, count).Select(_ => new Coin(c.Controller)).ToList();
+            foreach (var request in Coin.Flip(c, coins, areCalled: false)) yield return request;
+            c.LastAmount = coins.Count(o => o.IsGood);
         }
     }
 }

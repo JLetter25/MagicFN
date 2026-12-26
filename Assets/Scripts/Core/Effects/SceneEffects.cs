@@ -25,37 +25,54 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- What is attached to what
 
         /// <summary>Whether an Aura or Equipment could be on this permanent. (303.4, 301.5)</summary>
-        public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c)
+        /// <param name="card">The Aura or Equipment.</param>
+        /// <param name="host">The permanent.</param>
+        /// <param name="c">Who asks.</param>
+        /// <param name="controllerId">Who will control the Aura or Equipment, or null for the controller of the effect.</param>
+        public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c, int? controllerId = null)
         {
             if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card) || IsNoLongerAttachable(card)) return false;
-            return IsAura(card) ? card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature && GameEngine.MayAttachTo(card, host);
+            return IsAura(card) ? card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, controllerId ?? c.ControllerId)) == true : Is(card, "Equipment") && host.IsCreature && GameEngine.MayAttachTo(card, host);
         }
 
         /// <summary>Whether this is an Aura that could be on this player.</summary>
         public static bool CanEnchant(CardInstance card, PlayerState player) => IsAura(card) && !IsNoLongerAttachable(card) && !player.HasLost && !player.IsProtectedFrom(card) &&
             card.Face.Behavior.Enchant is TargetSpec enchant && enchant.Cards == null && (enchant.Players == Side.Any || (enchant.Players == Side.Opponent && player.PlayerId != card.ControllerId));
 
-        private static bool IsAura(CardInstance card) => card.Zone == ZoneType.Battlefield ? card.Effective.HasType("Aura") : card.Face.HasType("Aura");
+        private static bool IsAura(CardInstance card) => Is(card, "Aura");
+        private static bool Is(CardInstance card, string type) => card.Zone == ZoneType.Battlefield ? card.Effective.HasType(type) : card.Face.HasType(type);
 
         /// <summary>An Aura or Equipment that is a creature as well cannot be attached to anything, except with reconfigure. (301.5c, 303.4d)</summary>
         private static bool IsNoLongerAttachable(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && !card.Face.Behavior.IsReconfigurable;
 
-        /// <summary>Puts cards onto the battlefield attached to a permanent. An Aura that cannot be there stays where it is. (303.4i)</summary>
+        /// <summary>Puts cards onto the battlefield together, attached to a permanent.</summary>
         public static IEnumerable<ChoiceRequest> PutAttached(EffectContext c, IReadOnlyList<CardInstance> cards, CardSet to)
         {
             var host = to.Find(c).FirstOrDefault();
-            foreach (var card in cards)
+            return PutAttached(c, cards.Select(card => (card, host)).ToList());
+        }
+
+        /// <summary>
+        /// The same with a permanent for each of them, or null for none. An Aura that cannot be there stays where it is, and an Equipment enters without
+        /// being attached to anything (303.4i, 301.5e).
+        /// </summary>
+        /// <param name="c">The effect.</param>
+        /// <param name="cards">The cards, with what they are attached to.</param>
+        /// <param name="who">Who controls them, or null for the controller of the effect.</param>
+        public static IEnumerable<ChoiceRequest> PutAttached(EffectContext c, IReadOnlyList<(CardInstance Card, CardInstance Host)> cards, Func<CardInstance, int> who = null)
+        {
+            who ??= _ => c.ControllerId;
+            var hosts = cards.Where(o => o.Host != null && CanBeAttached(o.Card, o.Host, c, who(o.Card))).ToDictionary(o => o.Card, o => o.Host);
+            var entering = cards.Select(o => o.Card).Where(o => hosts.ContainsKey(o) || !o.Face.HasType("Aura")).Select(o => o.InstanceId).ToList();
+            var before = c.Game.EntersAttachedTo;
+            c.Game.EntersAttachedTo = card => hosts.TryGetValue(card, out var host) ? host : before?.Invoke(card);
+            try
             {
-                var fits = host != null && CanBeAttached(card, host, c);
-                if (!fits && card.Face.HasType("Aura")) continue;
-                foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
-                {
-                    // What it enchants is not a choice here.
-                    var there = fits && card.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
-                    if (there != null) request.Answer = there;
-                    else yield return request;
-                }
-                if (fits && card.Zone == ZoneType.Battlefield && card.AttachedToId != host.InstanceId) c.Game.Attach(card.InstanceId, host.InstanceId);
+                foreach (var request in c.Game.PutOntoBattlefieldTogether(entering, who, false)) yield return request;
+            }
+            finally
+            {
+                c.Game.EntersAttachedTo = before;
             }
         }
 

@@ -21,7 +21,8 @@ namespace Commander.Core.Cards
             new Rule(@"for each (?<other>other )?opponent, create (?<tapped>a tapped token|a token) that's a copy of (?<card>[^.]+?)(?: tapped and)? attacking that (?:opponent|player)(?<but>, except [^.]+)?", (p, m) =>
             {
                 var who = !m.Groups["other"].Success ? PlayerSet.Opponents : p._scope.ThatPlayer is PlayerSet not ? new PlayerSet("each other opponent", c => PlayerSet.Opponents.Find(c).Except(not.Find(c)).ToList()) : null;
-                if (who == null || p.ParseTokenCopy($"a tapped token that's a copy of {m.Groups["card"].Value}{m.Groups["but"].Value}") is not Effect create) return null;
+                if (who == null || p.ParseTokenCopy($"a tapped token that's a copy of {m.Groups["card"].Value}{m.Groups["but"].Value}") == null) return null;
+                var create = p._scope.ThoseTokens(new Amount("the number of them", c => who.Find(c).Count));
                 p._scope.Mention(CardSet.Selected);
                 p._scope.Those = CardSet.Selected;
                 return new Script(c => MiddleScripts.AttackEach(c, who, create));
@@ -177,7 +178,11 @@ namespace Commander.Core.Cards
             {
                 if (c.Source.Zone == ZoneType.Stack) c.Game.CounterSpell(c.Source.InstanceId);
             })),
-            new Rule("exile ~ from your graveyard", (p, m) => new MoveToZone(new CardSet("it", c => new[] { c.Source }.Where(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId)), ZoneType.Exile)),
+            new Rule("exile ~ from your graveyard", (p, m) =>
+            {
+                var it = p._scope.This;
+                return new MoveToZone(new CardSet("it", c => it.Find(c).Where(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId)), ZoneType.Exile);
+            }),
             new Rule("that spell gains (?<one>deathtouch|lifelink)(?: and (?<two>deathtouch|lifelink))?", (p, m) => !p._scope.IsAboutCastSpell ? null : new Act(c =>
             {
                 var spell = c.Trigger?.Item == null ? null : c.State.GetCard(c.Trigger.Item.SourceCardId);
@@ -760,7 +765,7 @@ namespace Commander.Core.Cards
                 return new Script(c => MiddleScripts.Transfuse(c, token));
             }),
             new Rule(@"Each player exiles the top card of their library\. Until your next end step, each player may play the card they exiled this way\.", (p, m) => new Act(MiddleScripts.StreetFood)),
-            new Rule(@"Flip (?<n>[a-z]+) coins\. Take an extra turn after this one for each coin that comes up heads\.", (p, m) => new FlipCoins(WordIn(m, "n"), new Act(c => c.Game.AddExtraTurn(c.ControllerId)), new Act(_ => { }))),
+            new Rule(@"Flip (?<n>[a-z]+) coins\. Take an extra turn after this one for each coin that comes up heads\.", (p, m) => new FlipCoins(WordIn(m, "n"), new Act(c => c.Game.AddExtraTurn(c.ControllerId)), null) { AreCalled = false }),
             new Rule(@"Counter target activated or triggered ability from an? (?<what>artifact or enchantment) source\. If a permanent's ability is countered this way, destroy that permanent\.", (p, m) =>
             {
                 var types = Regex.Split(m.Groups["what"].Value, " or ").Select(Capitalize).ToList();

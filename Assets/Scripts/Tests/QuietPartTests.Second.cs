@@ -2724,5 +2724,504 @@ namespace Commander.Tests
                 Assert.That((zone, Entered(game, cub), giant.Zone), Is.EqualTo((zone, "3/3, 2 +1/+1", zone)));
             }
         }
+
+        [Test]
+        public void HexParasiteChoosesHowManyOfEachKindAndRemovesThemTogether()
+        {
+            foreach (var (first, second, expected) in new[] { ("1", "2", "2 +1/+1, 0 charge, 4/1"), ("3", "1", "0 +1/+1, 1 charge, 5/1"), ("None", "None", "3 +1/+1, 2 charge, 1/1") })
+            {
+                var game = new TestGame().Main();
+                var (parasite, golem) = (game.Put(0, Real("Hex Parasite")), game.Put(1, ArtifactCreature("Stone", 1, 1)));
+                Effects(game).AddCounters(golem.InstanceId, CounterType.PlusOnePlusOne, 3);
+                Effects(game).AddCounters(golem.InstanceId, "charge", 2);
+                game.GiveMana(0, "BCCCC");
+                game.Submit(new ActivateAbility(0, parasite.InstanceId, 0, targets: new[] { On(golem) }, x: 4));
+                game.Say("Pay all of it with mana");
+                game.ResolveStack();
+                Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Hex Parasite: how many +1/+1 counters do you remove from Stone? You can remove 4 in all."));
+                Assert.That(string.Join(" ", game.Options), Is.EqualTo("3 2 1 None"));
+                game.Choose(ChoiceType.X, first, 0);
+                Assert.That(Counters(golem), Is.EqualTo(3), "nothing is removed before everything is chosen");
+                Assert.That(string.Join(" ", game.Options), Is.EqualTo(first == "3" ? "1 None" : "2 1 None"));
+                game.Choose(ChoiceType.X, second, 0);
+                game.ResolveStack();
+                Assert.That($"{Counters(golem)} +1/+1, {golem.GetCounters("charge")} charge, {parasite.Power}/{parasite.Toughness}", Is.EqualTo(expected));
+            }
+            {
+                // One question for one kind of counters, and one for one counter.
+                var game = new TestGame().Main();
+                var (hydra, golem) = (game.Put(1, Named("Hydra", 1, 1)), game.Put(1, ArtifactCreature("Stone", 1, 1)));
+                Effects(game).AddCounters(hydra.InstanceId, CounterType.PlusOnePlusOne, 4);
+                PlayModes(game, 0, Real("Heartless Act"), "BC", new[] { 1 }, On(hydra));
+                game.ResolveStack();
+                Assert.That(string.Join(" ", game.Options), Is.EqualTo("3 2 1 None"));
+                Finish(game);
+                Assert.That(Counters(hydra), Is.EqualTo(1));
+                Effects(game).AddCounters(golem.InstanceId, "charge", 1);
+                Effects(game).AddCounters(golem.InstanceId, "stun", 1);
+                var thrull = game.Put(0, Real("Thrull Parasite"));
+                game.Use(0, thrull, "Remove", On(golem));
+                game.ResolveStack();
+                Assert.That(string.Join(" ", game.Options), Is.EqualTo("Remove a charge counter Remove a stun counter"));
+                Finish(game, "stun");
+                Assert.That((golem.GetCounters("charge"), golem.GetCounters("stun")), Is.EqualTo((1, 0)));
+            }
+        }
+
+        [Test]
+        public void OonaCreatesAllFaeriesAtOnce()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Whenever one or more creature tokens you control enter, you gain 1 life."));
+            var oona = game.Put(0, Real("Oona, Queen of the Fae"));
+            foreach (var color in new[] { "B", "R", "UB", "G" }) game.PutOnTop(1, Colored(color));
+            game.GiveMana(0, "UCCC");
+            game.Submit(new ActivateAbility(0, oona.InstanceId, 0, targets: new[] { At(1) }, x: 3));
+            Finish(game, "Black");
+            // Green, blue and black, and red are exiled. One of them is black.
+            Assert.That((game.Player(1).Exile.Count, Tokens(game, 0, "Faerie Rogue"), game.Player(0).Life), Is.EqualTo((3, 1, 41)));
+            foreach (var _ in new[] { 1, 2, 3 }) game.PutOnTop(1, Colored("U"));
+            game.GiveMana(0, "UCCC");
+            game.Submit(new ActivateAbility(0, oona.InstanceId, 0, targets: new[] { At(1) }, x: 3));
+            Finish(game, "Blue");
+            Assert.That((game.Player(1).Exile.Count, Tokens(game, 0, "Faerie Rogue"), game.Player(0).Life), Is.EqualTo((6, 4, 42)));
+        }
+
+        [Test]
+        public void InventoryManagementMovesEverythingAfterAllChoices()
+        {
+            var game = new TestGame().Main();
+            var (cub, ogre) = (game.Put(0, Named("Cub", 1, 1)), game.Put(0, Named("Ogre", 3, 3)));
+            var sword = Equip(game, 0, MockDecks.Card("Sword", "{1}", "Artifact \u2014 Equipment", "Equipped creature gets +1/+0.\nEquip {1}"), cub);
+            var axe = Equip(game, 0, MockDecks.Card("Axe", "{1}", "Artifact \u2014 Equipment", "Equipped creature gets +1/+0.\nEquip {1}"), ogre);
+            game.Resolve(0, Real("Inventory Management"), "RW");
+            Assert.That(string.Join(" ", game.Options), Is.EqualTo("Attach it to Ogre Leave it"));
+            game.Choose(0);
+            Assert.That(sword.AttachedToId, Is.EqualTo((int?)cub.InstanceId));
+            Finish(game, "Attach it to Cub");
+            Assert.That((sword.AttachedToId.Value, axe.AttachedToId.Value), Is.EqualTo((ogre.InstanceId, cub.InstanceId)));
+        }
+
+        /// <summary>"First the opponent whose turn it is chooses which to pay for ... Then all spells and abilities that weren't paid for are countered at the same time."</summary>
+        [Test]
+        public void WhirlwindDenialAsksInTurnOrderAndCountersEverythingAtOnce()
+        {
+            var game = new TestGame().Main(2);
+            var charm = Instant("You gain 3 life.");
+            var (first, second) = (MockDecks.Card("First", "{G}", "Instant", "You gain 3 life."), MockDecks.Card("Second", "{G}", "Instant", "You gain 5 life."));
+            game.Cast(2, first, "G");
+            game.GiveMana(2, "CCCC");
+            HandOver(game, 3);
+            game.Cast(3, second, "G");
+            HandOver(game, 0);
+            var denial = game.Put(0, Real("Whirlwind Denial"), ZoneType.Hand);
+            game.GiveMana(0, "UCC");
+            for (var i = 0; i < 4; i++) game.Put(3, MockDecks.BasicLand('W'));
+            game.Submit(new CastSpell(0, denial.InstanceId));
+            HandOver(game, 2);
+            game.GiveMana(2, "CCCC");
+            for (var i = 0; i < 9 && game.State.PendingChoice == null; i++) game.Pass();
+            // Player 2 is the active player and decides first, although the spell of player 3 is above that one.
+            Assert.That((game.State.DecisionPlayerId, game.State.PendingChoice.Prompt.Contains("for First? Otherwise it is countered.")), Is.EqualTo((2, true)));
+            game.Say("Don't");
+            Assert.That((game.State.DecisionPlayerId, game.State.PendingChoice.Prompt.Contains("for Second?"), game.State.Stack.Count(i => i.Name == "First")), Is.EqualTo((3, true, 1)));
+            game.Choose(0);
+            Finish(game);
+            Assert.That((game.Player(2).Life, game.Player(3).Life), Is.EqualTo((40, 45)));
+        }
+
+        [Test]
+        public void DisorientingChoiceGoesInTurnOrder()
+        {
+            var game = new TestGame().Main(1);
+            var (mine, stone, ring) = (game.Put(3, Artifact("Mine")), game.Put(0, Artifact("Stone")), game.Put(2, Artifact("Ring")));
+            foreach (var _ in new[] { 1, 2, 3 }) game.PutOnTop(1, Forest);
+            var choice = game.Put(1, Real("Disorienting Choice"), ZoneType.Hand);
+            game.GiveMana(1, "GCCC");
+            game.Submit(new CastSpell(1, choice.InstanceId, targets: new[] { On(ring), On(mine), On(stone) }));
+            game.ResolveStack();
+            var asked = new List<int>();
+            for (var i = 0; i < 3; i++)
+            {
+                asked.Add(game.State.DecisionPlayerId);
+                Assert.That(ring.Zone, Is.EqualTo(ZoneType.Battlefield), "all of them are exiled at the same time");
+                game.Choose(i == 0 ? 0 : 1);
+            }
+            Assert.That(string.Join(" ", asked), Is.EqualTo("2 3 0"));
+            Assert.That((ring.Zone, mine.Zone, stone.Zone), Is.EqualTo((ZoneType.Exile, ZoneType.Battlefield, ZoneType.Battlefield)));
+            Finish(game, "Forest");
+            Assert.That(game.Player(1).Battlefield.Count(c => c.Name == "Forest" && c.IsTapped), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void UnfinishedBusinessPutsEquipmentIntoPlayAlsoWithoutTheCreature()
+        {
+            var ward = Aura("Enchant creature\nEnchanted creature gets +1/+1.");
+            var sword = MockDecks.Card("Sword", "{1}", "Artifact \u2014 Equipment", "Equipped creature gets +1/+0.\nEquip {1}");
+            foreach (var isGone in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Enchantment("Whenever one or more artifacts and/or enchantments you control enter, you gain 1 life."));
+                game.Put(0, Named("Other", 4, 4));
+                var (bear, aura, equipment) = (game.Put(0, Bear, ZoneType.Graveyard), game.Put(0, ward, ZoneType.Graveyard), game.Put(0, sword, ZoneType.Graveyard));
+                game.Cast(0, Real("Unfinished Business"), "WWCCC", On(bear), On(aura), On(equipment));
+                if (isGone) Effects(game).MoveCards(new[] { bear.InstanceId }, ZoneType.Exile);
+                Finish(game);
+                // The Aura stays where it is, and the Equipment is attached to nothing.
+                Assert.That((aura.Zone, equipment.Zone), Is.EqualTo((isGone ? ZoneType.Graveyard : ZoneType.Battlefield, ZoneType.Battlefield)));
+                Assert.That((equipment.AttachedToId ?? 0, aura.AttachedToId ?? 0), Is.EqualTo(isGone ? (0, 0) : (bear.InstanceId, bear.InstanceId)));
+                Assert.That(game.Player(0).Life, Is.EqualTo(41), "both enter at the same time");
+            }
+        }
+
+        [Test]
+        public void RetetherReturnsAllAurasAtOnce()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Whenever one or more enchantments you control enter, you gain 1 life."));
+            var bear = game.Put(0, Bear);
+            var strength = game.Put(0, MockDecks.Card("Strength", "{W}", "Enchantment \u2014 Aura", "Enchant creature\nEnchanted creature gets +1/+1."), ZoneType.Graveyard);
+            var ward = game.Put(0, MockDecks.Card("Ward", "{W}", "Enchantment \u2014 Aura", "Enchant creature\nEnchanted creature gets +1/+2."), ZoneType.Graveyard);
+            game.Resolve(0, Real("Retether"), "WCCC");
+            Finish(game);
+            Assert.That((bear.Power, bear.Toughness, strength.Zone, ward.Zone, game.Player(0).Life), Is.EqualTo((4, 5, ZoneType.Battlefield, ZoneType.Battlefield, 41)));
+        }
+        [Test]
+        public void TokensThatAttackEveryOpponentAreCreatedTogether()
+        {
+            foreach (var isDoubled in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Enchantment("Whenever one or more creature tokens you control enter, you gain 1 life."));
+                if (isDoubled) game.Put(0, Real("Doubling Season"));
+                var cub = game.Put(0, Named("Cub", 1, 1));
+                var siege = game.Cast(0, Real("Mardu Siegebreaker"), "CRWB");
+                Finish(game, "Cub");
+                Assert.That(cub.Zone, Is.EqualTo(ZoneType.Exile));
+                game.Attack((siege, At(2)));
+                game.ResolveStack();
+                var attacks = game.State.Combat.Attackers.Where(a => game.State.GetCard(a.CardId).IsToken).Select(a => a.Target.PlayerId.Value).OrderBy(n => n);
+                Assert.That((string.Join(" ", attacks), game.Player(0).Life), Is.EqualTo((isDoubled ? "1 1 2 2 3 3" : "1 2 3", 41)));
+                Assert.That(Tokens(game, 0, "Cub"), Is.EqualTo(isDoubled ? 6 : 3));
+                game.AdvanceTo(TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That(Tokens(game, 0, "Cub"), Is.EqualTo(0));
+            }
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Enchantment("Whenever one or more creature tokens you control enter, you gain 1 life."));
+                var shredder = game.Put(0, Real("Shredder, Shadow Master"));
+                game.Attack((shredder, At(2)));
+                game.ResolveStack();
+                var attacks = game.State.Combat.Attackers.Where(a => game.State.GetCard(a.CardId).IsToken).Select(a => a.Target.PlayerId.Value).OrderBy(n => n);
+                Assert.That((string.Join(" ", attacks), game.Player(0).Life), Is.EqualTo(("1 3", 41)));
+            }
+        }
+
+        /// <summary>"If you would flip a coin, instead flip two coins and ignore one."</summary>
+        [Test]
+        public void KrarksThumbLetsYouChooseWhichCoinCounts()
+        {
+            foreach (var wins in new[] { true, false })
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Krark's Thumb"));
+                game.Put(0, Real("Krark, the Thumbless"));
+                var charm = game.Cast(0, Instant("You gain 3 life."), "G");
+                game.LoadDice(2, 1, 2);
+                game.PassAround();
+                Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Krark, the Thumbless: Krark's Thumb gives you one coin that wins and one that loses. Which one counts?"));
+                Assert.That(string.Join(", ", game.Options), Is.EqualTo("The one that wins, The one that loses"));
+                game.Choose(wins ? 0 : 1);
+                Assert.That((charm.Zone, game.State.Stack.Count), Is.EqualTo(wins ? (ZoneType.Stack, 2) : (ZoneType.Hand, 0)));
+            }
+            {
+                // Nobody is asked when both coins are the same.
+                var game = new TestGame().Main();
+                game.Put(0, Real("Krark's Thumb"));
+                game.Put(0, Real("Krark, the Thumbless"));
+                var charm = game.Cast(0, Instant("You gain 3 life."), "G");
+                game.LoadDice(2, 2, 2);
+                game.PassAround();
+                Assert.That((charm.Zone, game.State.PendingChoice == null), Is.EqualTo((ZoneType.Hand, true)));
+            }
+        }
+
+        /// <summary>"If an effect tells you to flip two coins ... you flip two coins, flip two coins, and then ignore one flip from each pair of flips."</summary>
+        [Test]
+        public void KrarksThumbCountsForEachOfSeveralCoins()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Krark's Thumb"));
+            var goblin = game.Put(0, Real("Goblin Traprunner"));
+            game.Attack((goblin, At(1)));
+            // Two wins, one of each, and one of each.
+            game.LoadDice(2, 1, 1, 1, 2, 2, 1);
+            game.PassAround();
+            Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Goblin Traprunner: Krark's Thumb lets you choose. How many of the 3 flips do you win?"));
+            Assert.That(string.Join(", ", game.Options), Is.EqualTo("Win 3, Win 2, Win 1"));
+            game.Choose(1);
+            Assert.That(Tokens(game, 0, "Goblin"), Is.EqualTo(2));
+        }
+
+        /// <summary>"No one wins or loses these flips." (705.2)</summary>
+        [Test]
+        public void NobodyWinsAFlipForHeadsOrTails()
+        {
+            const string luck = "Whenever you win a coin flip, you gain 1 life.\nWhenever you lose a coin flip, you gain 100 life.";
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Enchantment(luck));
+                var (cub, ogre, devil) = (game.Put(0, Named("Cub", 1, 1)), game.Put(1, Named("Ogre", 3, 3)), game.Put(1, Named("Devil", 1, 1, "Devil")));
+                game.Cast(0, Real("Rakdos, the Showstopper"), "BRCCCC");
+                game.PassAround();
+                game.LoadDice(2, 1, 2);
+                game.ResolveStack();
+                Assert.That((cub.Zone, ogre.Zone, devil.Zone, game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Battlefield, 40)));
+            }
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Enchantment(luck));
+                game.Put(1, Real("Okaun, Eye of Chaos"));
+                game.LoadDice(2, 2, 1, 1, 1);
+                game.Cast(0, Real("Mana Clash"), "R", At(1));
+                Finish(game);
+                Assert.That((game.Player(0).Life, game.Player(1).Life), Is.EqualTo((39, 40)));
+            }
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Enchantment(luck));
+                var ral = game.Put(0, Real("Ral Zarek, Guest Lecturer"));
+                Effects(game).AddCounters(ral.InstanceId, CounterType.Loyalty, 7);
+                game.LoadDice(2, 1, 2, 2, 1, 2);
+                game.Use(0, ral, "Flip five coins", At(1));
+                Finish(game);
+                Assert.That(game.Player(0).Life, Is.EqualTo(40));
+                var turns = new List<int>();
+                for (var i = 0; i < 8; i++)
+                {
+                    for (var turn = game.State.TurnNumber; game.State.TurnNumber == turn;)
+                    {
+                        if (game.State.PendingChoice != null) game.Choose(0);
+                        else game.Pass();
+                    }
+                    turns.Add(game.State.ActivePlayerId);
+                }
+                Assert.That(string.Join(" ", turns), Is.EqualTo("2 3 0 2 3 0 1 2"), "two heads, so two turns are skipped");
+            }
+        }
+
+        [Test]
+        public void KrarksThumbChoosesForEachCreatureThatRakdosFlipsFor()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Krark's Thumb"));
+            var (cub, ogre) = (game.Put(0, Named("Cub", 1, 1)), game.Put(1, Named("Ogre", 3, 3)));
+            game.Cast(0, Real("Rakdos, the Showstopper"), "BRCCCC");
+            game.PassAround();
+            game.LoadDice(2, 1, 2, 2, 1);
+            game.PassAround();
+            Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Rakdos, the Showstopper: Krark's Thumb gives you one coin with heads and one with tails for Cub. Which one counts?"));
+            game.Say("Heads");
+            Assert.That(ogre.Zone, Is.EqualTo(ZoneType.Battlefield), "All of them are destroyed at the same time.");
+            game.Say("Tails");
+            Assert.That((cub.Zone, ogre.Zone), Is.EqualTo((ZoneType.Battlefield, ZoneType.Graveyard)));
+        }
+
+        /// <summary>"Edgar's last ability will apply to each of those five flips."</summary>
+        [Test]
+        public void EdgarWinsAllCoinsThatAreFlippedTogether()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Edgar, King of Figaro"));
+            var goblin = game.Put(0, Real("Goblin Traprunner"));
+            game.Attack((goblin, At(1)));
+            game.LoadDice(2, 2, 2, 2);
+            game.PassAround();
+            Assert.That(Tokens(game, 0, "Goblin"), Is.EqualTo(3));
+            // The coins of a second effect are ordinary ones.
+            game.AdvanceTo(TurnStep.PostcombatMain, 0);
+            game.LoadDice(2, 2);
+            game.Resolve(0, Sorcery("Flip a coin. If you win the flip, you gain 1 life.", "{0}"), "");
+            Assert.That(game.Player(0).Life, Is.EqualTo(40));
+        }
+
+        [Test]
+        public void MutalithVortexBeastFlipsForEveryOpponentAtOnce()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Whenever you win a coin flip, you gain 1 life."));
+            var hand = game.Player(0).Hand.Count;
+            game.Cast(0, Real("Mutalith Vortex Beast"), "RUCCCCC");
+            game.PassAround();
+            Assert.That(game.State.Stack.Count, Is.EqualTo(1));
+            game.LoadDice(2, 2, 1, 2);
+            game.ResolveStack();
+            Assert.That((game.Player(1).Life, game.Player(2).Life, game.Player(3).Life, game.Player(0).Hand.Count - hand, game.Player(0).Life), Is.EqualTo((37, 40, 37, 1, 41)));
+        }
+
+        /// <summary>119.7: a player who can't gain life can't get to a higher life total in an exchange, so nothing is exchanged.</summary>
+        [Test]
+        public void ProfaneTransfusionExchangesBothOrNothing()
+        {
+            foreach (var canGain in new[] { true, false })
+            {
+                var game = new TestGame().Main();
+                if (!canGain) game.Put(2, Enchantment("Your opponents can't gain life."));
+                Effects(game).ChangeLife(1, -30);
+                Effects(game).ChangeLife(2, -5);
+                game.Cast(0, Real("Profane Transfusion"), "BBBCCCCCC", At(1), At(2));
+                Finish(game);
+                var horror = game.State.Battlefield.Single(o => o.IsToken);
+                Assert.That((game.Player(1).Life, game.Player(2).Life, horror.Power), Is.EqualTo(canGain ? (35, 10, 25) : (10, 35, 25)));
+            }
+        }
+        /// <summary>"If an Aura token ... can't be attached to the appropriate creature, that token isn't created. If an Equipment token ... that token enters the battlefield unattached."</summary>
+        [Test]
+        public void ArnaCreatesAllCopiesAttachedAndTogether()
+        {
+            foreach (var isDoubled in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Arna Kennerüd, Skycaptain"));
+                game.Put(0, Enchantment("Whenever one or more tokens you control enter, you gain 1 life."));
+                if (isDoubled) game.Put(0, Real("Doubling Season"));
+                var (cub, ogre) = (game.Put(0, Named("Cub", 1, 1)), game.Put(0, Named("Ogre", 3, 3)));
+                Equip(game, 0, MockDecks.Card("Sword", "{1}", "Artifact \u2014 Equipment", "Equipped creature gets +1/+0.\nEquip {1}"), cub);
+                var (glory, curse) = (game.Put(0, MockDecks.Card("Glory", "{W}", "Enchantment \u2014 Aura", "Enchant creature\nEnchanted creature gets +0/+1.")),
+                    game.Put(1, MockDecks.Card("Curse", "{B}", "Enchantment \u2014 Aura", "Enchant creature an opponent controls\nEnchanted creature gets -0/-1.")));
+                foreach (var aura in new[] { glory, curse }) Effects(game).Attach(aura.InstanceId, cub.InstanceId);
+                game.Attack((cub, At(1)));
+                game.ResolveStack();
+                Assert.That(game.State.PendingChoice, Is.Null, "Nobody chooses what the Aura enchants.");
+                var made = game.State.Battlefield.Where(o => o.IsToken).ToList();
+                Assert.That(string.Join(" ", made.Select(o => o.Name).OrderBy(n => n)), Is.EqualTo(isDoubled ? "Glory Glory Sword Sword" : "Glory Sword"));
+                Assert.That(made.All(o => o.AttachedToId == cub.InstanceId), Is.True);
+                Assert.That((game.Player(0).Life, cub.Power, ogre.Power), Is.EqualTo((41, isDoubled ? 4 : 3, 3)));
+            }
+        }
+
+        [Test]
+        public void CardsThatEnterFaceDownAsCybermenEnterTogether()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Whenever one or more creatures you control enter, you gain 1 life."));
+            var ship = game.Put(0, Real("Cybership"));
+            foreach (var card in new[] { Forest, Bear }) game.PutOnTop(1, card);
+            var crew = game.Put(0, Named("Giant", 5, 5));
+            game.Use(0, ship, "Crew");
+            Finish(game);
+            game.Attack((ship, At(1)));
+            game.AdvanceTo(TurnStep.CombatDamage, 0);
+            Finish(game);
+            var men = game.Player(0).Battlefield.Where(o => o.IsFaceDown).ToList();
+            Assert.That((men.Count, men.All(o => o.Effective.HasType("Cyberman") && o.Power == 2 && !o.IsManifested), game.Player(0).Life), Is.EqualTo((2, true, 41)));
+            Assert.That(crew.IsTapped, Is.True);
+        }
+
+        /// <summary>A token is a creature that its owner owns, so it can be the other creature.</summary>
+        [Test]
+        public void ThisIsHowItEndsTakesATokenAsTheOtherCreature()
+        {
+            var game = new TestGame().Main();
+            var ogre = game.Put(1, Named("Ogre", 3, 3));
+            HandOver(game, 1);
+            game.Resolve(1, Instant("Create a 1/1 green Squirrel creature token."), "G");
+            HandOver(game, 0);
+            game.Cast(0, Real("This Is How It Ends"), "BCCC", On(ogre));
+            Finish(game, "shuffle");
+            Assert.That((ogre.Zone, Tokens(game, 1, "Squirrel"), game.Player(1).Life), Is.EqualTo((ZoneType.Library, 0, 40)));
+        }
+
+        /// <summary>119.8: a player whose life total can't change can't pay life.</summary>
+        [Test]
+        public void PlagueOfVerminAsksOnlyThoseWhoCanPayLife()
+        {
+            var game = new TestGame(2).Main();
+            game.Put(0, Enchantment("Your life total can't change."));
+            game.Cast(0, Real("Plague of Vermin"), "BCCCCCC");
+            game.PassAround();
+            Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(1));
+            game.Say("3");
+            game.Say("0");
+            Assert.That((Tokens(game, 0, "Rat"), Tokens(game, 1, "Rat"), game.Player(1).Life), Is.EqualTo((0, 3, 37)));
+        }
+
+        /// <summary>400.7: a card that has left the graveyard and come back is a new object.</summary>
+        [Test]
+        public void KozileksReturnIsOnlyExiledIfItStayedInTheGraveyard()
+        {
+            foreach (var hasMoved in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                var (back, cub) = (game.Put(0, Real("Kozilek's Return"), ZoneType.Graveyard), game.Put(1, Named("Cub", 1, 1)));
+                game.Cast(0, MockDecks.Card("Titan", "{8}", "Creature \u2014 Eldrazi", "", 8, 8), "CCCCCCCC");
+                if (hasMoved)
+                {
+                    Effects(game).MoveCard(back.InstanceId, ZoneType.Hand);
+                    Effects(game).MoveCard(back.InstanceId, ZoneType.Graveyard);
+                }
+                Finish(game, "Exile it");
+                Assert.That((back.Zone, cub.Zone), Is.EqualTo(hasMoved ? (ZoneType.Graveyard, ZoneType.Battlefield) : (ZoneType.Exile, ZoneType.Graveyard)));
+            }
+        }
+        /// <summary>"If the enchanted creature was enchanted by any Auras with bestow ..., those cards will return to the battlefield unattached as creatures." The Auras come back together, under their owners' control.</summary>
+        [Test]
+        public void FlickerformReturnsAurasTogetherAndBestowCardsAsCreatures()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Whenever one or more enchantments you control enter, you gain 1 life."));
+            var bear = game.Put(0, Bear);
+            var form = game.Put(0, Real("Flickerform"));
+            var own = game.Put(0, MockDecks.Card("Glory", "{W}", "Enchantment \u2014 Aura", "Enchant creature you control\nEnchanted creature gets +1/+1."));
+            var theirs = game.Put(1, MockDecks.Card("Curse", "{B}", "Enchantment \u2014 Aura", "Enchant creature you don't control\nEnchanted creature gets +2/+0."));
+            foreach (var aura in new[] { form, own, theirs }) Effects(game).Attach(aura.InstanceId, bear.InstanceId);
+            var satyr = game.Put(0, MockDecks.Card("Satyr", "{G}", "Enchantment Creature \u2014 Satyr", "Bestow {1}{G}\nEnchanted creature gets +3/+3.", 3, 3), ZoneType.Hand);
+            PlayFace(game, 0, satyr, satyr.PlayableFaces.Last(), "CG", null, null, On(bear));
+            Finish(game);
+            Assert.That((satyr.AttachedToId.Value == bear.InstanceId, game.Player(0).Life), Is.EqualTo((true, 41)));
+            game.GiveMana(0, "CCWW");
+            game.Use(0, form, "Exile");
+            Finish(game);
+            game.AdvanceTo(TurnStep.EndStep, 0);
+            Finish(game);
+            Assert.That((satyr.Zone, satyr.IsCreature, satyr.AttachedToId == null), Is.EqualTo((ZoneType.Battlefield, true, true)));
+            Assert.That(new[] { form, own, theirs }.All(o => o.Zone == ZoneType.Battlefield && o.AttachedToId == bear.InstanceId), Is.True);
+            Assert.That((theirs.ControllerId, bear.Power, game.Player(0).Life), Is.EqualTo((1, 5, 42)));
+        }
+
+        /// <summary>400.7: what was a creature only on the battlefield is no creature card in the graveyard.</summary>
+        [Test]
+        public void DanseMacabreReturnsOnlyCreatureCards()
+        {
+            foreach (var isAnimated in new[] { true, false })
+            {
+                var game = new TestGame(2).Main();
+                var golem = isAnimated ? game.Put(1, Artifact("Statue", 1)) : game.Put(1, ArtifactCreature("Statue", 2, 2));
+                if (isAnimated)
+                {
+                    HandOver(game, 1);
+                    game.Resolve(1, Instant("Target artifact becomes a 2/2 artifact creature until end of turn."), "G", On(golem));
+                    HandOver(game, 0);
+                }
+                game.LoadDice(20, 10);
+                Play(game, 0, Real("Danse Macabre"), "BBCCC");
+                Finish(game);
+                Assert.That((golem.Zone, golem.ControllerId), Is.EqualTo(isAnimated ? (ZoneType.Graveyard, 1) : (ZoneType.Battlefield, 0)));
+            }
+        }
+
+        /// <summary>"Each player creates a ... token and puts a number of +1/+1 counters on it": everybody puts their own.</summary>
+        [Test]
+        public void EverybodyPutsTheirOwnCountersOnAFractal()
+        {
+            var game = new TestGame(2).Main();
+            game.Put(0, Enchantment("If you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead."));
+            foreach (var player in new[] { 0, 1 }) game.Put(player, Named("Ogre", 3, 3));
+            game.Resolve(0, Real("Oversimplify"), "CCCGU");
+            Finish(game);
+            var powers = game.State.Battlefield.Where(o => o.IsToken).OrderBy(o => o.ControllerId).Select(o => o.Power.ToString());
+            Assert.That(string.Join(" ", powers), Is.EqualTo("6 3"));
+        }
     }
 }

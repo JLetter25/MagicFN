@@ -177,13 +177,13 @@ namespace Commander.Core.Engine
             if (!HasCardsToReturn()) yield break;
             var game = (IGameEffects)this;
             // What an effect says about something else that it puts onto the battlefield is not about these.
-            var before = (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting);
-            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = (null, null, false, null);
+            var before = (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo);
+            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = (null, null, false, null, null);
             while (HasCardsToReturn())
             {
                 foreach (var request in ReturnNextExiledCards()) yield return request;
             }
-            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = before;
+            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = before;
         }
 
         private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
@@ -451,12 +451,12 @@ namespace Commander.Core.Engine
                 }
             }
 
-            int? attachTo = null;
+            int? attachTo = ((IGameEffects)this).EntersAttachedTo?.Invoke(card)?.InstanceId;
             int? enchantedPlayerId = null;
             // Some effects make an Aura of a card that is none.
             var enchantGiven = card.IsToken ? null : ((IGameEffects)this).EntersEnchanting;
             var enchant = enchantGiven ?? (face.HasType("Aura") ? face.Behavior.Enchant : null);
-            if (enchant != null)
+            if (enchant != null && attachTo == null)
             {
                 // A copy of an Aura was not cast as one, so its spell has no target.
                 if (spell != null && copiedFace == null && enchantGiven == null)
@@ -609,7 +609,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{card.Name} is attached to {State.GetPlayer(enchantedId).Name}.");
             }
             // Animate Dead is attached to a card in a graveyard at first.
-            if (attachTo != null && enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
+            if (attachTo != null && enchant != null && enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
             else if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             // It enters with all of its counters at once, so "that many plus one" happens only once for each kind.
             var gets = FindPrintedCounters(card);

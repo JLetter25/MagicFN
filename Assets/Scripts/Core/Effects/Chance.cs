@@ -6,8 +6,93 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
-    /// <summary>"Flip a coin. If you win the flip, ... If you lose the flip, ..." (705)</summary>
+    /// <summary>One coin that somebody flips. (705)</summary>
     /// <remarks>Calling heads or tails makes no difference to the odds, so nobody is asked.</remarks>
+    internal sealed class Coin
+    {
+        /// <param name="player">Who flips it.</param>
+        /// <param name="about">What it is for, such as the name of a creature. Null when only the number of coins matters.</param>
+        public Coin(PlayerState player, string about = null)
+        {
+            Player = player;
+            About = about;
+        }
+
+        public PlayerState Player { get; }
+        public string About { get; }
+
+        /// <summary>Whether the player has won the flip, or the coin came up heads when nobody can win it.</summary>
+        public bool IsGood { get; private set; }
+
+        /// <summary>Coins that are flipped at the same time belong together, because some cards count once for all of them.</summary>
+        /// <param name="context">What makes them flip.</param>
+        /// <param name="coins">They get their results.</param>
+        /// <param name="areCalled">False for effects that only ask for heads or tails. Nobody wins or loses such a flip (705.2).</param>
+        internal static IEnumerable<ChoiceRequest> Flip(EffectContext context, IReadOnlyList<Coin> coins, bool areCalled = true)
+        {
+            var state = context.State;
+            bool IsSure(PlayerState player) => state.FindRules(RuleType.WinsFirstFlips, player).Any() && !state.History.Any(e => e.Type == TriggerType.FlipsCoin && e.PlayerId == player.PlayerId);
+            var sure = coins.Select(o => o.Player).Distinct().Where(IsSure).ToList();
+            var (open, numbers) = (new List<Coin>(), new Dictionary<Coin, int>());
+            foreach (var coin in coins)
+            {
+                // Each effect that adds a coin doubles them, and all but one are ignored.
+                var number = numbers[coin] = 1 << System.Math.Min(10, state.FindRules(RuleType.FlipsTwoCoins, coin.Player).Count());
+                var good = 0;
+                for (var i = 0; i < number; i++) if (state.Random.Next(2) == 0) good++;
+                coin.IsGood = good > 0 || sure.Contains(coin.Player);
+                if (good > 0 && good < number && !sure.Contains(coin.Player)) open.Add(coin);
+            }
+            // Which ones are ignored is chosen when all results are known.
+            foreach (var player in state.TurnOrderFrom(state.ActivePlayerId))
+            {
+                foreach (var request in Keep(context, player, coins, open.Where(o => o.Player == player).ToList(), areCalled)) yield return request;
+            }
+            foreach (var coin in coins)
+            {
+                var isWinnable = areCalled || sure.Contains(coin.Player);
+                var number = numbers[coin];
+                context.Game.Write($"{coin.Player.Name} flips {(number == 1 ? "a coin" : $"{number} coins")}{(coin.About == null ? "" : $" for {coin.About}")}{(number == 1 ? "" : ", ignores all but one,")} and " +
+                    (areCalled ? $"{(coin.IsGood ? "wins" : "loses")} the flip." : $"gets {(coin.IsGood ? "heads" : "tails")}."));
+                context.Game.Report(new TriggerEvent(TriggerType.FlipsCoin) { PlayerId = coin.Player.PlayerId, Amount = !isWinnable ? NobodyWins : coin.IsGood ? 1 : 0 });
+            }
+        }
+
+        /// <summary>The amount of the event when a flip had no winner and no loser. It is 1 for a flip that was won, and 0 for one that was lost.</summary>
+        internal const int NobodyWins = -1;
+
+        /// <param name="context">What makes them flip.</param>
+        /// <param name="player">Who keeps one of several coins each time.</param>
+        /// <param name="all">All coins of this time.</param>
+        /// <param name="open">Those of them for which the player got both results.</param>
+        /// <param name="areCalled">Whether it is about winning.</param>
+        private static IEnumerable<ChoiceRequest> Keep(EffectContext context, PlayerState player, IReadOnlyList<Coin> all, IReadOnlyList<Coin> open, bool areCalled)
+        {
+            if (open.Count == 0) yield break;
+            var (name, thumb) = (context.Source.Name, context.State.FindRules(RuleType.FlipsTwoCoins, player).First().Source.Name);
+            var (good, bad) = areCalled ? ("wins", "loses") : ("heads", "tails");
+            if (all.Count(o => o.Player == player) > 1 && open[0].About == null)
+            {
+                // Only the number counts, so one question is enough.
+                var certain = all.Count(o => o.Player == player && o.IsGood && !open.Contains(o));
+                var options = Enumerable.Range(0, open.Count + 1).Select(i => certain + open.Count - i).Select(n => new ChoiceOption(areCalled ? $"Win {n}" : $"{n} heads", value: n - certain));
+                var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{name}: {thumb} lets you choose. How many of the {all.Count(o => o.Player == player)} {(areCalled ? "flips do you win" : "coins are heads")}?", options, context.Source.InstanceId);
+                yield return ask;
+                for (var i = ask.Value; i < open.Count; i++) open[i].IsGood = false;
+                yield break;
+            }
+            foreach (var coin in open)
+            {
+                var what = areCalled ? "one coin that wins and one that loses" : "one coin with heads and one with tails";
+                var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{name}: {thumb} gives you {what}{(coin.About == null ? "" : $" for {coin.About}")}. Which one counts?",
+                    new[] { new ChoiceOption(areCalled ? "The one that wins" : "Heads", value: 1), new ChoiceOption(areCalled ? "The one that loses" : "Tails", value: 0) }, context.Source.InstanceId);
+                yield return ask;
+                coin.IsGood = ask.Value == 1;
+            }
+        }
+    }
+
+    /// <summary>"Flip a coin. If you win the flip, ... If you lose the flip, ..."</summary>
     internal sealed class FlipCoin : Effect
     {
         private readonly Effect _win;
@@ -24,20 +109,10 @@ namespace Commander.Core.Effects
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            var hasWon = Flip(context, Who?.Find(context).FirstOrDefault());
-            return (hasWon ? _win : _lose)?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
-        }
-
-        internal static bool Flip(EffectContext context, PlayerState player = null)
-        {
-            player = player ?? context.Controller;
-            // Each effect that adds a coin doubles them. All but one are ignored, and nobody would keep one that loses.
-            var coins = 1 << System.Math.Min(10, context.State.FindRules(RuleType.FlipsTwoCoins, player).Count());
-            var hasWon = context.State.FindRules(RuleType.WinsFirstFlips, player).Any() && !context.State.History.Any(e => e.Type == TriggerType.FlipsCoin && e.PlayerId == player.PlayerId);
-            for (var i = 0; i < coins; i++) hasWon |= context.State.Random.Next(2) == 0;
-            context.Game.Write($"{player.Name} flips {(coins == 1 ? "a coin" : $"{coins} coins, ignores all but one,")} and {(hasWon ? "wins" : "loses")} the flip.");
-            context.Game.Report(new TriggerEvent(TriggerType.FlipsCoin) { PlayerId = player.PlayerId, Amount = hasWon ? 1 : 0 });
-            return hasWon;
+            var coin = new Coin(Who?.Find(context).FirstOrDefault() ?? context.Controller);
+            foreach (var request in Coin.Flip(context, new[] { coin })) yield return request;
+            var then = coin.IsGood ? _win : _lose;
+            if (then != null) foreach (var request in then.Run(context)) yield return request;
         }
     }
 
@@ -69,12 +144,22 @@ namespace Commander.Core.Effects
         /// <summary>The same for lost flips.</summary>
         internal bool LosesTogether { get; set; }
 
+        /// <summary>False for "each coin that comes up heads".</summary>
+        internal bool AreCalled { get; set; } = true;
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var results = new List<bool>();
+            var count = _count == null ? 1 : System.Math.Min(Maximum, _count.Evaluate(context));
+            do
+            {
+                // A certain number of coins is flipped at the same time, and "until you lose" one after the other.
+                var coins = Enumerable.Range(0, System.Math.Max(0, count)).Select(_ => new Coin(context.Controller)).ToList();
+                foreach (var request in Coin.Flip(context, coins, AreCalled)) yield return request;
+                results.AddRange(coins.Select(o => o.IsGood));
+            }
+            while (_count == null && results[results.Count - 1] && results.Count < Maximum);
             context.Flips = results;
-            var count = _count?.Evaluate(context) ?? Maximum;
-            while (results.Count < count && results.Count < Maximum && (_count != null || results.Count == 0 || results[results.Count - 1])) results.Add(FlipCoin.Flip(context));
             foreach (var areWon in new[] { true, false })
             {
                 var effect = areWon ? _win : _lose;
@@ -85,6 +170,36 @@ namespace Commander.Core.Effects
                     foreach (var request in effect.Run(context)) yield return request;
                 }
             }
+        }
+    }
+
+    /// <summary>"Flip a coin for each opponent you have. For each flip you win, ... For each flip you lose, ... that player."</summary>
+    internal sealed class FlipForPlayers : Effect
+    {
+        private readonly PlayerSet _who;
+        private readonly Effect _win;
+        private readonly Effect _lose;
+
+        /// <param name="who">Everybody for whom there is a coin.</param>
+        /// <param name="win">What each won flip does.</param>
+        /// <param name="lose">What is done to the players whose flips were lost.</param>
+        public FlipForPlayers(PlayerSet who, Effect win, Effect lose)
+        {
+            _who = who;
+            _win = win;
+            _lose = lose;
+        }
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            var flips = _who.Find(context).Select(p => (Player: p, Coin: new Coin(context.Controller, p.Name))).ToList();
+            foreach (var request in Coin.Flip(context, flips.Select(f => f.Coin).ToList())) yield return request;
+            for (var wins = flips.Count(f => f.Coin.IsGood); wins > 0; wins--)
+            {
+                foreach (var request in _win.Run(context)) yield return request;
+            }
+            var losers = flips.Where(f => !f.Coin.IsGood).Select(f => f.Player).ToList();
+            foreach (var request in new ForEachPlayer(new PlayerSet("the players whose flips were lost", _ => losers), _lose).Run(context)) yield return request;
         }
     }
 

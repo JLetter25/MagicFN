@@ -267,7 +267,7 @@ namespace Commander.Core.Effects
             foreach (var made in created.Select(c.State.GetCard))
             {
                 var power = exiled.Where(o => o.ControllerId == made.ControllerId).Sum(o => o.Power);
-                if (power > 0) c.Game.AddCounters(made.InstanceId, CounterType.PlusOnePlusOne, power);
+                if (power > 0) c.Game.AddCounters(made.InstanceId, CounterType.PlusOnePlusOne, power, made.ControllerId);
             }
         }
 
@@ -418,16 +418,8 @@ namespace Commander.Core.Effects
             if (!there.Contains(host)) yield break;
             foreach (var request in c.Game.PutOntoBattlefield(host.InstanceId, host.OwnerId, false)) yield return request;
             if (host.Zone != ZoneType.Battlefield) yield break;
-            foreach (var aura in there.Where(o => o != host && SceneScripts.CanBeAttached(o, host, c)))
-            {
-                foreach (var request in c.Game.PutOntoBattlefield(aura.InstanceId, aura.OwnerId, false))
-                {
-                    var option = aura.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
-                    if (option != null) request.Answer = option;
-                    else yield return request;
-                }
-                if (aura.Zone == ZoneType.Battlefield && aura.AttachedToId != host.InstanceId) c.Game.Attach(aura.InstanceId, host.InstanceId);
-            }
+            // What was an Aura only because of bestow is a creature now, and comes back as one.
+            foreach (var request in SceneScripts.PutAttached(c, there.Where(o => o != host).Select(o => (o, host)).ToList(), o => o.OwnerId)) yield return request;
         }
 
         /// <summary>For Hive Mind and Curse of Echoes: the other players copy a spell, and may choose new targets.</summary>

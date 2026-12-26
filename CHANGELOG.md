@@ -95,6 +95,12 @@ Changes are first listed under Unreleased. To make a version:
     the Meek and Elemental Bond see the power that it really has, and Hardened Scales counts once for all counters that it enters with.
   - Cosima, God of the Voyage gains its ability in exile, and comes back. Before, it stayed there forever.
   - Terastodon gives an Elephant only for what really went into a graveyard. Braids, Arisen Nightmare and Wild Magic Surge know kindred as a card type.
+  - **Krark's Thumb lets you choose which coin counts** (705.3), when all results are known. Nobody wins or loses a flip that only asks for heads or tails (705.2), and Edgar, King of Figaro wins all coins
+    that are flipped at the same time.
+  - Auras and Equipment that enter attached to something enter together, and an Aura that can't be there stays where it is (303.4i): Unfinished Business, Retether, Flickerform and Arna Kennerüd, Skycaptain.
+  - What happens to several cards, tokens or players happens at once for Mardu Siegebreaker, Shredder, Shadow Master, Echoing Assault, Cybership, Inventory Management, Whirlwind Denial and Hex Parasite.
+  - Oona, Queen of the Fae makes a Faerie for each card that really has the color, Danse Macabre returns only creature cards, This Is How It Ends also takes a token as the other creature, and Kozilek's
+    Return stays where it is after it has left the graveyard. Players who can't gain or lose life exchange nothing with Profane Transfusion, and pay nothing for Plague of Vermin.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
   card is the reason when its ability cannot be used.
 

@@ -107,6 +107,9 @@ namespace Commander.Core.Cards
             /// <summary>Who has just discarded cards, for "then draws that many".</summary>
             public PlayerSet DiscardedBy;
 
+            /// <summary>How many cards were discarded at once, when the ability triggered on that.</summary>
+            public Amount DiscardedTogether;
+
             /// <summary>For "where X is ...".</summary>
             public Amount X;
             public bool UsesX;

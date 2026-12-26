@@ -22,6 +22,7 @@ namespace Commander.Core.Cards
         /// <summary>The trigger also works while its card is in the command zone, for eminence and Oloro.</summary>
         private static readonly Regex AlsoInCommandZone = new Regex("^~ is in the command zone(?: or on the battlefield)?$", Options);
         private static readonly Regex OnlyInExile = new Regex("^~ is (?:exiled|suspended)$", Options);
+        private static readonly Regex OnlyInGraveyard = new Regex("^~ is in your graveyard(?: and .+)?$", Options);
 
         private Condition ParseFourthCondition(string text)
         {

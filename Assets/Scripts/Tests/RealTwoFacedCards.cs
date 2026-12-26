@@ -228,6 +228,12 @@ namespace Commander.Tests
                     "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its " +
                     "mana cost.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door " +
                     "to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Cryptolith Fragment", "{3}", "Artifact",
+                    "This artifact enters tapped.\n{T}: Add one mana of any color. Each player loses 1 life.\nAt the beginning of your upkeep, if each player has " +
+                    "10 or less life, transform this artifact."),
+                Card("Aurora of Emrakul", "", "Creature — Eldrazi Reflection",
+                    "Flying, deathtouch\nWhenever this creature attacks, each opponent loses 3 life.", "1", "4")),
             TestCards.TwoFaced("split",
                 Card("Cut", "{1}{R}", "Sorcery",
                     "Cut deals 4 damage to target creature."),
@@ -515,6 +521,12 @@ namespace Commander.Tests
                     "mana can't be spent to cast spells from your hand.", "1", "1"),
                 Card("Soul Tether", "{2}{R/G}", "Sorcery",
                     "Create a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")")),
+            TestCards.TwoFaced("transform",
+                Card("Heliod, the Radiant Dawn", "{2}{W}{W}", "Legendary Enchantment Creature — God",
+                    "When Heliod enters, return target enchantment card that isn't a God from your graveyard to your hand.\n{3}{U/P}: Transform Heliod. Activate " +
+                    "only as a sorcery. ({U/P} can be paid with either {U} or 2 life.)", "4", "4"),
+                Card("Heliod, the Warped Eclipse", "", "Legendary Enchantment Creature — Phyrexian God",
+                    "You may cast spells as though they had flash.\nSpells you cast cost {1} less to cast for each card your opponents have drawn this turn.", "4", "6")),
             TestCards.TwoFaced("transform",
                 Card("Henrika Domnathi", "{2}{B}{B}", "Legendary Creature — Vampire",
                     "Flying\nAt the beginning of combat on your turn, choose one that hasn't been chosen —\n• Each player sacrifices a creature of their " +
@@ -1000,6 +1012,13 @@ namespace Commander.Tests
                     "put it into your hand. If you put a card into your hand this way, create a Food token and transform this enchantment."),
                 Card("Cooking Campsite", "", "Land",
                     "{T}: Add {W}.\n{3}, {T}, Sacrifice an artifact: Put a +1/+1 counter on each creature you control. Activate only as a sorcery.")),
+            TestCards.TwoFaced("transform",
+                Card("Sidequest: Raise a Chocobo", "{1}{G}", "Enchantment",
+                    "When this enchantment enters, create a 2/2 green Bird creature token with \"Whenever a land you control enters, this token gets +1/+0 until " +
+                    "end of turn.\"\nAt the beginning of your first main phase, if you control four or more Birds, transform this enchantment."),
+                Card("Black Chocobo", "", "Creature — Bird",
+                    "When this permanent transforms into Black Chocobo, search your library for a land card, put it onto the battlefield tapped, then shuffle.\n" +
+                    "Landfall — Whenever a land you control enters, Birds you control get +1/+0 until end of turn.", "2", "2")),
             TestCards.TwoFaced("prepare",
                 Card("Skycoach Conductor", "{2}{U}", "Creature — Bird Pilot",
                     "Flash\nFlying, vigilance\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "3"),

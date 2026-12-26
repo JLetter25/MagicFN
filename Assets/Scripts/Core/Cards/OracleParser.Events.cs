@@ -88,7 +88,10 @@ namespace Commander.Core.Cards
                 // "Their second spell during their turn" still counts the spells of one turn.
                 if (Regex.IsMatch(rest, @"^(?:you|an opponent|a player) (?:casts?|draws?) (?:their|your) (?:first|second|third|fourth|fifth) ", Options)) rest += " each turn";
                 var when = match.Groups["when"].Value.ToLowerInvariant();
-                return Demand(ParseEvent(rest), (e, c) =>
+                var during = ParseEvent(rest);
+                // "Whenever you cast your first spell during each opponent's turn, ... that player": whose turn it is.
+                if (when.EndsWith("opponent's turn", StringComparison.Ordinal) && rest.StartsWith("you ", StringComparison.OrdinalIgnoreCase)) _scope.ThatPlayer = new PlayerSet("the active player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
+                return Demand(during, (e, c) =>
                 {
                     switch (when)
                     {
@@ -459,6 +462,7 @@ namespace Commander.Core.Cards
                     _scope.Mention(new CardSet("those cards", c => FindTogether(c, type, filter).Select(e => e.Card).Where(card => card.Zone == ZoneType.Graveyard).Distinct()));
                     _scope.Those = _scope.It;
                     _scope.ThatMuch = CountTogether(type, filter);
+                    if (type == TriggerType.Discards) _scope.DiscardedTogether = _scope.ThatMuch;
                 }
                 else
                 {

@@ -40,6 +40,8 @@ Changes are first listed under Unreleased. To make a version:
   - Pack tactics looks at the power that the attackers had when they attacked.
   - Michiko Konda makes the player sacrifice whose source dealt the damage. Breath of Fury needs a creature that it can move to.
   - Tokens have their right names (Ajani's Pridemate from Ajani Resolute, Marit Lage from Marit Lage's Slumber).
+  - Genesis, Master of Death and Infesting Radroach work from the graveyard, and Captain Howler counts the discarded cards. Before, these abilities did nothing.
+  - Blightwing Bandit exiles the top card of the player whose turn it is. Loki, God of Mischief draws once each turn in all, and not once for players and once for permanents.
 
 ## 0.14.0 - 2026-12-25
 

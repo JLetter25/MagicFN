@@ -4437,7 +4437,7 @@ namespace Commander.Tests
             var mentor = game.Put(0, Real("Burrowguard Mentor"), ZoneType.Graveyard);
             game.Put(0, Bear);
             game.Put(0, Bear);
-            Assert.That((mentor.Power, mentor.Toughness), Is.EqualTo(((int?)2, (int?)2)));
+            Assert.That((mentor.Power, mentor.Toughness), Is.EqualTo((2, 2)));
         }
 
         [Test]

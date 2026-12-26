@@ -181,6 +181,9 @@ namespace Commander.Core.Cards
         internal bool IsAlsoInCommandZone { get; set; }
         public bool IsOncePerTurn { get; internal set; }
 
+        /// <summary>What counts for <see cref="IsOncePerTurn"/>. An ability with several events ("enters or attacks") is one <see cref="TriggeredAbility"/> for each, and they share this.</summary>
+        internal object SharedLimit { get; set; }
+
         /// <summary>It only prepares something for later, such as the return of a dashed creature, so nobody has to put it in order.</summary>
         public bool IsForLater { get; internal set; }
 

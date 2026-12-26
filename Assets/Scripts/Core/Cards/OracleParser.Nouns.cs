@@ -742,7 +742,7 @@ namespace Commander.Core.Cards
                 case "basic land types among lands you control":
                     return new Amount(text, c => BasicLandTypes.Count(type => c.Controller.Battlefield.Any(card => card.Effective.HasType("Land") && card.Effective.HasType(type))));
                 case "card discarded this way":
-                case "cards discarded this way":
+                case "cards discarded this way": return _scope.DiscardedBy == null && _scope.DiscardedTogether != null ? _scope.DiscardedTogether : Amount.ThatMany;
                 case "life lost this way": return Amount.ThatMany;
                 // What really was drawn: a draw can be replaced, and a library can be empty.
                 case "card drawn this way": return new Amount(text, c => DrawnThisWay(c).Count());

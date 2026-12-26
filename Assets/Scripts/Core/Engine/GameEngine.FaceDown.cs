@@ -27,7 +27,7 @@ namespace Commander.Core.Engine
                 (card.IsHidden, card.HiddenFor) = (false, null);
                 WriteLog($"{card.Name} is turned face up in exile.");
             }
-            if (card.Zone != ZoneType.Battlefield || !card.IsFaceDown) return;
+            if (card.Zone != ZoneType.Battlefield || !card.IsFaceDown || FaceDown.IsHeldDown(State, card)) return;
             var player = State.GetPlayer(card.ControllerId);
             var front = card.CopiedFace ?? card.GetFace(card.FaceWhenUp);
             if (!front.IsPermanent)

@@ -37,6 +37,14 @@ namespace Commander.Tests
                 Card("Agadeem, the Undercrypt", "", "Land",
                     "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.")),
             TestCards.TwoFaced("transform",
+                Card("Ajani, Nacatl Pariah", "{1}{W}", "Legendary Creature — Cat Warrior",
+                    "When Ajani enters, create a 2/1 white Cat Warrior creature token.\nWhenever one or more other Cats you control die, you may exile Ajani, then " +
+                    "return him to the battlefield transformed under his owner's control.", "1", "2"),
+                Card("Ajani, Nacatl Avenger", "", "Legendary Planeswalker — Ajani",
+                    "+2: Put a +1/+1 counter on each Cat you control.\n0: Create a 2/1 white Cat Warrior creature token. When you do, if you control a red permanent " +
+                    "other than Ajani, he deals damage equal to the number of creatures you control to any target.\n−4: Each opponent chooses an artifact, a creature, " +
+                    "an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest.", loyalty: 3)),
+            TestCards.TwoFaced("transform",
                 Card("Altar of the Wretched", "{2}{B}", "Artifact",
                     "When this artifact enters, you may sacrifice a nontoken creature. If you do, draw X cards, then mill X cards, where X is that creature's " +
                     "power.\nCraft with one or more creatures {2}{B}{B}\n{2}{B}: Return this card from your graveyard to your hand."),
@@ -373,6 +381,15 @@ namespace Commander.Tests
                 Card("Withengar Unbound", "", "Legendary Creature — Demon",
                     "Flying, intimidate, trample (A creature with intimidate can't be blocked except by artifact creatures and/or creatures that share a " +
                     "color with it.)\nWhenever a player loses the game, put thirteen +1/+1 counters on Withengar Unbound.", "13", "13")),
+            TestCards.TwoFaced("transform",
+                Card("Elesh Norn", "{2}{W}{W}", "Legendary Creature — Phyrexian Praetor",
+                    "Vigilance\nWhenever a source an opponent controls deals damage to you or a permanent you control, that source's controller loses 2 life unless " +
+                    "they pay {1}.\n{2}{W}, Sacrifice three other creatures: Exile Elesh Norn, then return it to the battlefield transformed under its owner's " +
+                    "control. Activate only as a sorcery.", "3", "5"),
+                Card("The Argent Etchings", "", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Incubate 2 five times, then transform all Incubator tokens you " +
+                    "control.\nII — Creatures you control get +1/+1 and gain double strike until end of turn.\nIII — Destroy all other permanents except for " +
+                    "artifacts, lands, and Phyrexians. Exile this Saga, then return it to the battlefield (front face up).")),
             TestCards.TwoFaced("adventure",
                 Card("Elusive Otter", "{U}", "Creature — Otter",
                     "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nCreatures with power less than this creature's " +
@@ -418,12 +435,25 @@ namespace Commander.Tests
                     "Vigilance\nEcho of the Lost — During your turn, you may play cards from your graveyard.\nIf a card or token would be put into your graveyard " +
                     "from anywhere, exile it instead.", "6", "6")),
             TestCards.TwoFaced("transform",
+                Card("Esper Origins", "{1}{G}", "Sorcery",
+                    "Surveil 2. You gain 2 life. If this spell was cast from a graveyard, exile it, then put it onto the battlefield transformed under its owner's " +
+                    "control with a finality counter on it. (If a creature with a finality counter on it would die, exile it instead.)\nFlashback {3}{G} (You may cast " +
+                    "this card from your graveyard for its flashback cost. Then exile it.)"),
+                Card("Summon: Esper Maduin", "", "Enchantment Creature — Saga Elemental",
+                    "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Reveal the top card of your library. If it's a " +
+                    "permanent card, put it into your hand.\nII — Add {G}{G}.\nIII — Other creatures you control get +2/+2 and gain trample until end of turn.", "4", "4")),
+            TestCards.TwoFaced("transform",
                 Card("Etali, Primal Conqueror", "{5}{R}{R}", "Legendary Creature — Elder Dinosaur",
                     "Trample\nWhen Etali enters, each player exiles cards from the top of their library until they exile a nonland card. You may cast any number of " +
                     "spells from among the nonland cards exiled this way without paying their mana costs.\n{9}{G/P}: Transform Etali. Activate only as a sorcery.", "7", "7"),
                 Card("Etali, Primal Sickness", "", "Legendary Creature — Phyrexian Elder Dinosaur",
                     "Trample, indestructible\nWhenever Etali deals combat damage to a player, they get that many poison counters. (A player with ten or more poison " +
                     "counters loses the game.)", "11", "11")),
+            TestCards.TwoFaced("split",
+                Card("Expansion", "{U/R}{U/R}", "Instant",
+                    "Copy target instant or sorcery spell with mana value 4 or less. You may choose new targets for the copy."),
+                Card("Explosion", "{X}{U}{U}{R}{R}", "Instant",
+                    "Explosion deals X damage to any target. Target player draws X cards.")),
             TestCards.TwoFaced("split",
                 Card("Experimental Lab", "{3}{G}", "Enchantment — Room",
                     "When you unlock this door, manifest dread, then put two +1/+1 counters and a trample counter on that creature.\n(You may cast either " +
@@ -444,6 +474,17 @@ namespace Commander.Tests
                     "cast one or both halves of this card from your hand.)"),
                 Card("No More", "{2}{W}", "Instant",
                     "Any number of target creatures you control phase out.\nFuse (You may cast one or both halves of this card from your hand.)")),
+            TestCards.TwoFaced("adventure",
+                Card("Gandalf, Goblins' Bane", "{2}{R}", "Legendary Creature — Avatar Wizard",
+                    "Whenever you cast a noncreature spell, Gandalf gets +1/+1 until end of turn and deals 1 damage to each opponent.", "2", "3"),
+                Card("Flameshape", "{1}{R}", "Sorcery — Adventure",
+                    "Look at the top two cards of your library and exile them face down. For as long as they remain exiled, you may play them if you control a Wizard.")),
+            TestCards.TwoFaced("adventure",
+                Card("Glamdring, Foe-hammer", "{2}", "Legendary Artifact — Equipment",
+                    "Instant and sorcery spells you cast cost {X} less to cast, where X is equipped creature's power.\nEquip {2}"),
+                Card("Gleam of Death", "{3}{U}", "Sorcery — Adventure",
+                    "Mill six cards, then put all instant and sorcery cards from among them into your hand. (Then exile this card. You may cast the artifact later " +
+                    "from exile.)")),
             TestCards.TwoFaced("split",
                 Card("Glassworks", "{2}{R}", "Enchantment — Room",
                     "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.\n(You may cast either half. That door unlocks " +
@@ -476,6 +517,14 @@ namespace Commander.Tests
                 Card("Rickety Gazebo", "{3}{G}", "Enchantment — Room",
                     "When you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand.\n(You may cast either " +
                     "half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Grist, Voracious Larva", "{G}", "Legendary Creature — Insect",
+                    "Deathtouch\nWhenever Grist or another creature you control enters, if it entered from your graveyard or you cast it from your graveyard, you may " +
+                    "pay {G}. If you do, exile Grist, then return it to the battlefield transformed under its owner's control.", "1", "2"),
+                Card("Grist, the Plague Swarm", "", "Legendary Planeswalker — Grist",
+                    "+1: Create a 1/1 black and green Insect creature token, then mill two cards. Put a deathtouch counter on the token if a black card was milled " +
+                    "this way.\n−2: Destroy target artifact or enchantment.\n−6: For each creature card in your graveyard, create a token that's a copy of it, except " +
+                    "it's a 1/1 black and green Insect.", loyalty: 3)),
             TestCards.TwoFaced("transform",
                 Card("Growing Rites of Itlimoc", "{2}{G}", "Legendary Enchantment",
                     "When Growing Rites of Itlimoc enters, look at the top four cards of your library. You may reveal a creature card from among them and put it " +
@@ -595,6 +644,12 @@ namespace Commander.Tests
                     "becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Maestro's Gift", "{3}{U}{R}", "Sorcery",
                     "Create a token that's a copy of target creature you control. That token gains haste until end of turn.")),
+            TestCards.TwoFaced("split",
+                Card("Insult", "{2}{R}", "Sorcery",
+                    "Damage can't be prevented this turn. If a source you control would deal damage this turn, it deals double that damage instead."),
+                Card("Injury", "{2}{R}", "Sorcery",
+                    "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nInjury deals 2 damage to target creature and 2 damage to target player or " +
+                    "planeswalker.")),
             TestCards.TwoFaced("transform",
                 Card("Invasion of Amonkhet", "{1}{U}{B}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
@@ -888,6 +943,14 @@ namespace Commander.Tests
                     "(Transforms from Ojer Kaslem, Deepest Growth.)\n{T}: Add {G}.\n{2}{G}, {T}: Transform this land. Activate only if you control ten or more " +
                     "permanents and only as a sorcery.")),
             TestCards.TwoFaced("transform",
+                Card("Ojer Pakpatiq, Deepest Epoch", "{2}{U}{U}", "Legendary Creature — God",
+                    "Flying\nWhenever you cast an instant spell from your hand, it gains rebound. (Exile it as it resolves. At the beginning of your next upkeep, you " +
+                    "may cast it from exile without paying its mana cost.)\nWhen Ojer Pakpatiq dies, return it to the battlefield tapped and transformed under its " +
+                    "owner's control with three time counters on it.", "4", "3"),
+                Card("Temple of Cyclical Time", "", "Land",
+                    "(Transforms from Ojer Pakpatiq, Deepest Epoch.)\n{T}: Add {U}. Remove a time counter from this land.\n{2}{U}, {T}: Transform this land. Activate " +
+                    "only if it has no time counters on it and only as a sorcery.")),
+            TestCards.TwoFaced("transform",
                 Card("Outland Liberator", "{1}{G}", "Creature — Human Werewolf",
                     "{1}, Sacrifice this creature: Destroy target artifact or enchantment.\nDaybound (If a player casts no spells during their own turn, it " +
                     "becomes night next turn.)", "2", "2"),
@@ -899,6 +962,12 @@ namespace Commander.Tests
                     "Target opponent reveals their hand. You choose a card from it with mana value 3 or greater. That player discards that card."),
                 Card("Pelakka Caverns", "", "Land",
                     "This land enters tapped.\n{T}: Add {B}.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Peter Parker", "{1}{W}", "Legendary Creature — Human Scientist Hero",
+                    "When Peter Parker enters, create a 2/1 green Spider creature token with reach.\n{1}{G}{W}{U}: Transform Peter Parker. Activate only as a sorcery.", "0", "1"),
+                Card("Amazing Spider-Man", "{1}{G}{W}{U}", "Legendary Creature — Spider Human Hero",
+                    "Vigilance, reach\nEach legendary spell you cast that's one or more colors has web-slinging {G}{W}{U}. (You may cast a spell for its web-slinging " +
+                    "cost if you also return a tapped creature you control to its owner's hand.)", "4", "4")),
             TestCards.TwoFaced("adventure",
                 Card("Picklock Prankster", "{1}{U}", "Creature — Faerie Rogue",
                     "Flying, vigilance", "1", "3"),
@@ -924,6 +993,24 @@ namespace Commander.Tests
                     "Whenever you cast a spell that's white, blue, black, or red, put a +1/+1 counter on this creature.", "1", "1"),
                 Card("Seek the Beast", "{1}{R}", "Instant — Adventure",
                     "Exile the top two cards of your library. Until your next end step, you may play those cards.")),
+            TestCards.TwoFaced("transform",
+                Card("Ral, Monsoon Mage", "{1}{R}", "Legendary Creature — Human Wizard",
+                    "Instant and sorcery spells you cast cost {1} less to cast.\nWhenever you cast an instant or sorcery spell during your turn, flip a coin. If you " +
+                    "lose the flip, Ral deals 1 damage to you. If you win the flip, you may exile Ral. If you do, return him to the battlefield transformed under his " +
+                    "owner's control.", "1", "3"),
+                Card("Ral, Leyline Prodigy", "", "Legendary Planeswalker — Ral",
+                    "Ral enters with an additional loyalty counter on him for each instant and sorcery spell you've cast this turn.\n+1: Until your next turn, instant " +
+                    "and sorcery spells you cast cost {1} less to cast.\n−2: Ral deals 2 damage divided as you choose among one or two targets. Draw a card if you " +
+                    "control a blue permanent other than Ral.\n−8: Exile the top eight cards of your library. You may cast instant and sorcery spells from among them " +
+                    "this turn without paying their mana costs.", loyalty: 2)),
+            TestCards.TwoFaced("transform",
+                Card("Ratchet, Field Medic", "{2}{W}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {1}{W} (You may cast this card converted for {1}{W}.)\nLifelink\nWhenever you gain life, you may convert Ratchet. When " +
+                    "you do, return target artifact card with mana value less than or equal to the amount of life you gained this turn from your graveyard to the " +
+                    "battlefield tapped.", "2", "4"),
+                Card("Ratchet, Rescue Racer", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nLifelink\nWhenever one or more nontoken artifacts you control are put into a " +
+                    "graveyard from the battlefield, convert Ratchet. This ability triggers only once each turn.", "1", "4")),
             TestCards.TwoFaced("transform",
                 Card("Reckless Stormseeker", "{2}{R}", "Creature — Human Werewolf",
                     "At the beginning of combat on your turn, target creature you control gets +1/+0 and gains haste until end of turn.\nDaybound (If a player " +
@@ -957,6 +1044,13 @@ namespace Commander.Tests
                 Card("Steaming Sauna", "{3}{U}{U}", "Enchantment — Room",
                     "You have no maximum hand size.\nAt the beginning of your end step, draw a card.\n(You may cast either half. That door unlocks on the " +
                     "battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Rona, Herald of Invasion", "{1}{U}", "Legendary Creature — Human Wizard",
+                    "Whenever you cast a legendary spell, untap Rona.\n{T}: Draw a card, then discard a card.\n{5}{B/P}: Transform Rona. Activate only as a sorcery. " +
+                    "({B/P} can be paid with either {B} or 2 life.)", "1", "3"),
+                Card("Rona, Tolarian Obliterator", "", "Legendary Creature — Phyrexian Wizard",
+                    "Trample\nWhenever a source deals damage to Rona, that source's controller exiles a card from their hand at random. If it's a land card, you may " +
+                    "put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost.", "5", "5")),
             TestCards.TwoFaced("flip",
                 Card("Rune-Tail, Kitsune Ascendant", "{2}{W}", "Legendary Creature — Fox Monk",
                     "When you have 30 or more life, flip Rune-Tail.", "2", "2"),
@@ -1024,6 +1118,23 @@ namespace Commander.Tests
                     "Flash\nFlying, vigilance\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "3"),
                 Card("All Aboard", "{U}", "Instant",
                     "Exile target non-Pilot creature you control, then return that card to the battlefield under its owner's control.")),
+            TestCards.TwoFaced("transform",
+                Card("Slicer, Hired Muscle", "{4}{R}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {2}{R} (You may cast this card converted for {2}{R}.)\nDouble strike, haste\nAt the beginning of each opponent's upkeep, " +
+                    "you may have that player gain control of Slicer until end of turn. If you do, untap Slicer, goad it, and it can't be sacrificed this turn. If you " +
+                    "don't, convert it.", "3", "4"),
+                Card("Slicer, High-Speed Antagonist", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nFirst strike, haste\nWhenever Slicer deals combat damage to a player, convert " +
+                    "it at end of combat.", "3", "2")),
+            TestCards.TwoFaced("transform",
+                Card("Sorin of House Markov", "{1}{B}", "Legendary Creature — Human Noble",
+                    "Lifelink\nExtort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\nAt the " +
+                    "beginning of each of your postcombat main phases, if you gained 3 or more life this turn, exile Sorin, then return him to the battlefield " +
+                    "transformed under his owner's control.", "1", "4"),
+                Card("Sorin, Ravenous Neonate", "", "Legendary Planeswalker — Sorin",
+                    "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\n+2: Create a Food " +
+                    "token.\n−1: Sorin deals damage equal to the amount of life you gained this turn to any target.\n−6: Gain control of target creature. It becomes a " +
+                    "Vampire in addition to its other types. Put a lifelink counter on it if you control a white permanent other than that creature or Sorin.", loyalty: 3)),
             TestCards.TwoFaced("split",
                 Card("Spiked Corridor", "{3}{R}", "Enchantment — Room",
                     "When you unlock this door, create three 1/1 red Devil creature tokens with \"When this token dies, it deals 1 damage to any target.\"\n(You " +
@@ -1036,6 +1147,13 @@ namespace Commander.Tests
                     "Spikefield Hazard deals 1 damage to any target. If a permanent dealt damage this way would die this turn, exile it instead."),
                 Card("Spikefield Cave", "", "Land",
                     "This land enters tapped.\n{T}: Add {R}.")),
+            TestCards.TwoFaced("transform",
+                Card("Starscream, Power Hungry", "{3}{B}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {2}{B} (You may cast this card converted for {2}{B}.)\nFlying\nWhenever you draw a card, if you're the monarch, target " +
+                    "opponent loses 2 life.\nWhenever one or more creatures deal combat damage to you, convert Starscream.", "2", "3"),
+                Card("Starscream, Seeker Leader", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nFlying, menace, haste\nWhenever Starscream deals combat damage to a player, if " +
+                    "there is no monarch, that player becomes the monarch.\nWhenever you become the monarch, convert Starscream.", "2", "3")),
             TestCards.TwoFaced("adventure",
                 Card("Stormkeld Vanguard", "{4}{G}{G}", "Creature — Giant Warrior",
                     "This creature can't be blocked by creatures with power 2 or less.", "6", "7"),
@@ -1091,6 +1209,12 @@ namespace Commander.Tests
                 Card("Tergrid's Lantern", "{3}{B}", "Legendary Artifact",
                     "{T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.\n{3}{B}: Untap Tergrid's Lantern.")),
             TestCards.TwoFaced("transform",
+                Card("Thaumatic Compass", "{2}", "Artifact",
+                    "{3}, {T}: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\nAt the beginning of your end step, if you " +
+                    "control seven or more lands, transform this artifact."),
+                Card("Spires of Orazca", "", "Land",
+                    "(Transforms from Thaumatic Compass.)\n{T}: Add {C}.\n{T}: Untap target attacking creature an opponent controls and remove it from combat.")),
+            TestCards.TwoFaced("transform",
                 Card("The Emperor of Palamecia", "{U}{R}", "Legendary Creature — Human Noble Wizard",
                     "{T}: Add {U} or {R}. Spend this mana only to cast a noncreature spell.\nWhenever you cast a noncreature spell, if at least four mana was spent to " +
                     "cast it, put a +1/+1 counter on The Emperor of Palamecia. Then if it has three or more +1/+1 counters on it, transform it.", "2", "2"),
@@ -1113,6 +1237,14 @@ namespace Commander.Tests
                     "(Transforms from The Everflowing Well.)\n{T}: Add {U}.\nWhenever you cast a permanent spell using mana produced by The Myriad Pools, up to " +
                     "one other target permanent you control becomes a copy of that spell until end of turn.")),
             TestCards.TwoFaced("transform",
+                Card("The Kami War", "{1}{W}{U}{B}{R}{G}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Exile target nonland permanent an opponent controls.\nII — Return up to " +
+                    "one other target nonland permanent to its owner's hand. Then each opponent discards a card.\nIII — Exile this Saga, then return it to the " +
+                    "battlefield transformed under your control."),
+                Card("O-Kagachi Made Manifest", "", "Enchantment Creature — Dragon Spirit",
+                    "O-Kagachi Made Manifest is all colors.\nFlying, trample\nWhenever this creature attacks, defending player chooses a nonland card in your " +
+                    "graveyard. Return that card to your hand. This creature gets +X/+0 until end of turn, where X is the mana value of that card.", "6", "6")),
+            TestCards.TwoFaced("transform",
                 Card("The Legend of Kuruk", "{2}{U}{U}", "Enchantment — Saga",
                     "(As this Saga enters and after your draw step, add a lore counter.)\nI, II — Scry 2, then draw a card.\nIII — Exile this Saga, then return it to " +
                     "the battlefield transformed under your control."),
@@ -1127,6 +1259,14 @@ namespace Commander.Tests
                     "Exile this Saga, then return it to the battlefield transformed under your control."),
                 Card("Avatar Kyoshi", "", "Legendary Creature — Avatar",
                     "Lands you control have trample and hexproof.\n{T}: Add X mana of any one color, where X is the greatest power among creatures you control.", "5", "4")),
+            TestCards.TwoFaced("transform",
+                Card("The Legend of Yangchen", "{3}{W}{W}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Starting with you, each player chooses up to one permanent with mana " +
+                    "value 3 or greater from among permanents your opponents control. Exile those permanents.\nII — You may have target opponent draw three cards. If " +
+                    "you do, draw three cards.\nIII — Exile this Saga, then return it to the battlefield transformed under your control."),
+                Card("Avatar Yangchen", "", "Legendary Creature — Avatar",
+                    "Flying\nWhenever you cast your second spell each turn, airbend up to one other target nonland permanent. (Exile it. While it's exiled, its owner " +
+                    "may cast it for {2} rather than its mana cost.)", "4", "5")),
             TestCards.TwoFaced("transform",
                 Card("Thing in the Ice", "{1}{U}", "Creature — Horror",
                     "Defender\nThis creature enters with four ice counters on it.\nWhenever you cast an instant or sorcery spell, remove an ice counter from this " +
@@ -1162,6 +1302,19 @@ namespace Commander.Tests
                     "sorcery.)"),
                 Card("Consuming Sepulcher", "", "Artifact",
                     "At the beginning of your upkeep, each opponent loses 1 life and you gain 1 life.")),
+            TestCards.TwoFaced("adventure",
+                Card("Tlincalli Hunter", "{5}{G}{G}", "Creature — Scorpion Scout",
+                    "Trample\nOnce each turn, you may pay {0} rather than pay the mana cost for a creature spell you cast from exile.", "7", "7"),
+                Card("Retrieve Prey", "{1}{G}", "Sorcery — Adventure",
+                    "Exile target creature card from your graveyard. Until the end of your next turn, you may cast that card. (Then exile this card. You may cast the " +
+                    "creature later from exile.)")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Toralf, God of Fury", "{2}{R}{R}", "Legendary Creature — God",
+                    "Trample\nWhenever a creature or planeswalker an opponent controls is dealt excess noncombat damage, Toralf deals damage equal to the excess to " +
+                    "any target other than that permanent.", "5", "4"),
+                Card("Toralf's Hammer", "{1}{R}", "Legendary Artifact — Equipment",
+                    "Equipped creature has \"{1}{R}, {T}, Unattach Toralf's Hammer: It deals 3 damage to any target. Return Toralf's Hammer to its owner's " +
+                    "hand.\"\nEquipped creature gets +3/+0 as long as it's legendary.\nEquip {1}{R}")),
             TestCards.TwoFaced("transform",
                 Card("Tovolar's Huntmaster", "{4}{G}{G}", "Creature — Human Werewolf",
                     "When this creature enters, create two 2/2 green Wolf creature tokens.\nDaybound (If a player casts no spells during their own turn, it " +
@@ -1288,6 +1441,12 @@ namespace Commander.Tests
                     "{T}: Add one mana of any color.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)", "2", "3"),
                 Card("Blossom-Clad Werewolf", "", "Creature — Werewolf",
                     "{T}: Add two mana of any one color.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Wedding Announcement", "{2}{W}", "Enchantment",
+                    "At the beginning of your end step, put an invitation counter on this enchantment. If you attacked with two or more creatures this turn, draw a " +
+                    "card. Otherwise, create a 1/1 white Human creature token. Then if this enchantment has three or more invitation counters on it, transform it."),
+                Card("Wedding Festivity", "", "Enchantment",
+                    "Creatures you control get +1/+1.")),
             TestCards.TwoFaced("transform",
                 Card("Welcome to . . .", "{1}{G}{G}", "Enchantment — Saga",
                     "(As this Saga enters and after your draw step, add a lore counter.)\nI — For each opponent, up to one target noncreature artifact they " +

@@ -97,11 +97,11 @@ namespace Commander.Core.Cards
         private static readonly Regex LookAndExile = new Regex(@"\b(?<look>looks? at) the top (?<cards>(?:[a-z]+ )?cards?) of (?<whose>[^.,""]+? library)(?:,| and|,? then|, and then) (?<exile>exiles?) (?:it|them|those cards) face down", Options);
         private static readonly Regex PlayWhileExiled = new Regex(@"\bFor as long as (?<which>that card|those cards|it|they) remains? exiled, you may (?<verb>play|cast) (?:it|them)\b", Options);
 
-        /// <summary>Whoever may play a card may look at it too, so looking needs no words of its own, except for several cards of which one is played later.</summary>
+        /// <summary>Whoever has looked at a card before it was exiled face down may look at it for as long as it stays there (406.3).</summary>
         private static string JoinFaceDown(string line)
         {
             if (line.IndexOf("exile", StringComparison.OrdinalIgnoreCase) < 0) return line;
-            line = LookAndExile.Replace(line, m => $"{(m.Groups["look"].Value[0] == 'L' ? "Exile" : "exile")}{(m.Groups["look"].Value.EndsWith("s", StringComparison.Ordinal) ? "s" : "")} the top {m.Groups["cards"].Value} of {m.Groups["whose"].Value} face down{(m.Groups["whose"].Value.StartsWith("each ", StringComparison.OrdinalIgnoreCase) ? " after looking at them" : "")}");
+            line = LookAndExile.Replace(line, m => $"{(m.Groups["look"].Value[0] == 'L' ? "Exile" : "exile")}{(m.Groups["look"].Value.EndsWith("s", StringComparison.Ordinal) ? "s" : "")} the top {m.Groups["cards"].Value} of {m.Groups["whose"].Value} face down after looking at them");
             line = PlayWhileExiled.Replace(line, m =>
             {
                 var isOne = m.Groups["which"].Value.StartsWith("it", StringComparison.OrdinalIgnoreCase) || m.Groups["which"].Value.EndsWith("card", StringComparison.OrdinalIgnoreCase);

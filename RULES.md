@@ -83,6 +83,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 120.3 | Damage by several sources at the same time is one loss of life | Tested | `MiddleWordsTests.ObNixilisWantsExactlyOneLife` |
 | 120.4 | Damage dealt at once by one source is one event | Tested | `RulesCombatTests.DamageThatOneSourceDealsAtOnceIsOneEvent`, `RulesCombatTests.ADamageTriggerForPlayersCountsEachPlayer` |
 | 121.2 | Cards are drawn one at a time, by each player in turn order | Tested | `RulesSpellTests.EachCardOfADrawIsDrawnByItself`, `RulesInteractionTests.EverybodyDrawsInTurnOrder` |
+| 121.2b, 121.3 | Who can draw only one card cannot choose to draw two | Tested | `ImpossibleChoiceTests.WhoCanDrawOnlyOneCardCannotChooseToDrawTwo` |
 | 122.1b | Keyword counters | Tested | `RulesInteractionTests.AKeywordCounterWorksIfItIsNewerThanTheLossOfAbilities` |
 | 122.1c | Shield counters | Tested | `RulesInteractionTests.AShieldCounterStopsOneDestruction`, `RulesInteractionTests.OneShieldCounterStopsAllDamageDealtAtTheSameTime`, `RulesInteractionTests.AShieldCounterDoesNotSaveFromZeroToughnessOrASacrifice` |
 | 122.1d | Stun counters | Tested | `RulesInteractionTests.AStunCounterIsRemovedInsteadOfUntapping`, `RulesInteractionTests.AStunCounterStaysOnAnUntappedPermanent` |
@@ -188,6 +189,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 608.2b | Illegal targets | Tested | `RulesSpellTests.NoPartOfASpellWithoutLegalTargetsHappens`, `TriggerTests.ASpellStillAffectsItsOtherLegalTargets`, `RulesSpellTests.ATargetThatGainsHexproofIsIllegalWhenTheSpellResolves` |
 | 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController`, `LastCardRulingTests.JaradUsesThePowerItHadLast`, `RulingTests3001To3500.TrostaniAndTheRidersUseTheToughnessItHadLast`, `SeldomSentencesTests.RidersOfTheMarkBecomeSoldiers` |
 | 608.2c | What was done "this way" | Tested | `ConditionFamilyTests.KayasWrathCountsOnlyYourOwnCreatures`, `ConditionFamilyTests.SiblingEffectsDoNotCountForEachOther`, `ConditionFamilyTests.ComeBackWrongDoesNotReturnAToken` |
+| 608.2d | Nobody can choose what is impossible | Tested | `ImpossibleChoiceTests.CardsThatHaveLeftTheGraveyardCannotBeExiledFromIt`, `ImpossibleChoiceTests.OnlyWhatIsUntappedCanBeTapped`, `ImpossibleChoiceTests.AnEmptyLibraryDoesNotMakeDrawingImpossible`, `ImpossibleChoiceTests.OnlyPlayersWhoCanDoItAreAsked` |
 | 608.3 | A permanent spell becomes a permanent, and a countered one never does | Tested | `RulesSpellTests.ACounteredPermanentSpellNeverEnters` |
 | 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves` |
 | 611.2e | What returns "as a Zombie" or "as an enchantment" already is one as it enters | Tested | `RulingTests2501To3000.LilianasCreatureEntersAsAZombie`, `RulingTests2501To3000.EnduringVitalityReturnsAsNoCreature`, `RulingTests3001To3500.GraveBetrayalReturnsABlackZombieAtTheEndOfTheTurn` |
@@ -243,7 +245,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
 | 701.53 | Incubate | Tested | `TailFamilyTests.AnIncubatorTransformsIntoAnArtifactCreature` |
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
-| 701.55 | Villainous choices | Tested | `WiderWordsTests.WhoFacesAVillainousChoiceDecides` |
+| 701.55 | Villainous choices, also of something impossible | Tested | `WiderWordsTests.WhoFacesAVillainousChoiceDecides`, `ImpossibleChoiceTests.AVillainousChoiceCanBeSomethingImpossible` |
 | 701.60 | Suspect | Tested | `WiderWordsTests.ASuspectedCreatureHasMenaceAndCannotBlock`, `WiderWordsTests.TheCaseIsSolvedWithoutASuspectedSkeleton` |
 | 701.63, 701.70 | Endure and recruit | Tested | `TailFamilyTests.EndureIsCountersOrASpirit`, `TailFamilyTests.RecruitGivesASoldierOnlyForANonlandCard` |
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
@@ -286,6 +288,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.154 | Enlist, asked when the trigger resolves | Tested | `SeldomSentencesTests.EnlistAddsThePowerOfTheTappedCreature` |
 | 702.61 | Split second | Tested | `WordingFamilyTests.SamutGivesSplitSecond`, `MoreMiddleWordsTests.ShadowGivesSplitSecondForArtifactMana` |
 | 702.26 | Phasing out | Tested | `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn`, `RealEffectTests.PhasingOutDoesNotTriggerAnything`, `MoreMiddleWordsTests.KaitoHidesInHisFirstTurn` |
+| 702.26k | What is phased out leaves with its owner | Tested | `MoreMiddleWordsTests.OutOfTimeOfAPlayerWhoLeavesGivesBackOnlyTheOthers` |
 | 702.24, 702.30, 702.88 | Cumulative upkeep, echo and rebound | Tested | `RealKeywordTests.CumulativeUpkeepGrows`, `RealKeywordTests.EchoIsPaidOnce`, `RealKeywordTests.ReboundCastsTheSpellAgainInTheNextUpkeep` |
 | 702.53, 702.83, 702.116 | Transmute, exalted and myriad | Tested | `RealKeywordTests.TransmuteFindsTheSameManaValue`, `RealEffectTests.ExaltedOnlyCountsALoneAttacker`, `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents` |
 | 702.75 | Hideaway | Tested | `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |

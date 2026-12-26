@@ -38,6 +38,7 @@ namespace Commander.Core.Engine
             EndPairs();
             if (EndBestow() || CompleteDungeons()) return true;
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
+            if (losers.Any(l => TryKeepPlaying(l.Player))) return true;
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
             if (leaving.RemoveAll(l => l.Reason == StateBasedAction.LethalDamage && (TryRegenerate(l.Card) || TryUmbraArmor(l.Card))) > 0) return true;
@@ -112,6 +113,7 @@ namespace Commander.Core.Engine
             {
                 // Those two are about a single moment. Life, poison and commander damage are looked at again later.
                 player.ReasonToLose = null;
+                player.LosesToWinner = false;
                 player.AttemptedDrawFromEmptyLibrary = false;
                 return null;
             }
@@ -126,6 +128,20 @@ namespace Commander.Core.Engine
             return null;
         }
 
+        /// <summary>"If you would lose the game, instead exile this and your life total becomes 1." It does not help when somebody else wins.</summary>
+        private bool TryKeepPlaying(PlayerState player)
+        {
+            var rules = State.FindRules(RuleType.InsteadOfLosing, player).Where(r => r.Source.Zone == ZoneType.Battlefield).Take(1).ToList();
+            if (player.LosesToWinner || rules.Count == 0) return false;
+            var rule = rules[0];
+            player.ReasonToLose = null;
+            player.AttemptedDrawFromEmptyLibrary = false;
+            WriteLog($"{player.Name} would lose the game, but {rule.Source.Name} is exiled instead.");
+            MoveTogether(new[] { rule.Source }, ZoneType.Exile);
+            ((IGameEffects)this).ChangeLife(player.PlayerId, rule.Ability.Rule.Number - player.Life);
+            return true;
+        }
+
         private StateBasedAction? FindReasonToLeave(CardInstance card)
         {
             if (card.IsCreature)
@@ -136,7 +152,7 @@ namespace Commander.Core.Engine
                 var isLethal = card.HasDeathtouchDamage || (card.DamageMarked > 0 && card.DamageMarked >= ActionRules.GetDamageToDie(card));
                 if (isLethal && !card.HasKeyword(Keyword.Indestructible)) return StateBasedAction.LethalDamage;
             }
-            if (card.IsPlaneswalker && card.Loyalty <= 0) return StateBasedAction.ZeroLoyalty;
+            if (card.IsPlaneswalker && card.Loyalty <= 0 && !State.FindRules(RuleType.SurvivesWithoutLoyalty, State.GetPlayer(card.ControllerId)).Any()) return StateBasedAction.ZeroLoyalty;
             // The "when defeated" ability still needs the battle, and the last chapter still needs the Saga.
             if (card.IsBattle && card.Defense <= 0 && !HasOpenTrigger(card, TriggerType.Defeated)) return StateBasedAction.ZeroDefense;
             if (HasChapters(card) && card.GetCounters(CounterType.Lore) >= card.Face.Behavior.LastChapter &&
@@ -287,7 +303,7 @@ namespace Commander.Core.Engine
             }
             foreach (var card in State.Cards.Where(c => c.OwnerId == player.PlayerId && !c.HasLeftGame).ToList())
             {
-                if (card.Zone == ZoneType.Battlefield) EndLinkedExiles(card);
+                if (card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.PhasedOut) EndLinkedExiles(card);
                 RemoveFromZone(card);
                 card.ResetForZoneChange();
                 card.HasLeftGame = true;
@@ -309,7 +325,7 @@ namespace Commander.Core.Engine
                 if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) MoveCard(source, ZoneType.Exile);
                 State.MutableStack.Remove(item);
             }
-            MoveTogether(player.Battlefield.Concat(State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
+            MoveTogether(player.Battlefield.Concat(FindPhasedOut().Where(c => c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);
             State.Miracles.RemoveAll(m => m.Card.HasLeftGame);
             player.ManaPool.Clear();

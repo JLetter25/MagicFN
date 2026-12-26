@@ -158,14 +158,12 @@ namespace Commander.Core.Cards
                 var (spells, who) = (p.ParseSpells(m.Groups["what"].Value), p._scope.ThatPlayer);
                 return spells == null || who == null ? null : p._scope.FreeCast = new CastNow(new CardSet("their graveyard", c => who.Find(c).SelectMany(o => o.Graveyard)), spells.Value.Filter);
             }),
-            new Rule(@"you may cast an? spell with (?<how>equal or lesser|lesser) mana value(?<kind> that shares a card type with it)? from your hand without paying its mana cost", (p, m) =>
+            new Rule(@"you may cast an? spell with (?<how>equal or lesser|lesser) mana value from your hand without paying its mana cost", (p, m) =>
             {
                 var than = p._scope.That ?? p._scope.It;
                 if (than == null) return null;
                 var less = m.Groups["how"].Value.Equals("lesser", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                var hasKind = m.Groups["kind"].Success;
-                var fits = new CardFilter("spell") { Where = (card, c) => !hasKind || than.Recall(c).Any(o => CardTypes.Any(t => o.Face.HasType(t) && card.Face.HasType(t))) };
-                return p._scope.FreeCast = new CastNow(new CardSet("your hand", c => c.Controller.Hand), hasKind ? fits : null)
+                return p._scope.FreeCast = new CastNow(new CardSet("your hand", c => c.Controller.Hand))
                 {
                     MaximumManaValue = new Amount("its mana value", c => than.Recall(c).Select(o => c.Remember(o).ManaValue).DefaultIfEmpty(0).Max() - less)
                 };

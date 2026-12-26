@@ -80,7 +80,7 @@ namespace Commander.Tests
                 if (!card.Effective.IsPermanent) return $"{card} is an instant or sorcery on the battlefield.";
                 if (card.IsCreature && card.Toughness <= 0) return $"{card} should have died with toughness {card.Toughness}.";
                 if (card.IsCreature && card.DamageMarked > 0 && card.DamageMarked >= ActionRules.GetDamageToDie(card) && !card.HasKeyword(Keyword.Indestructible)) return $"{card} should have died of its damage.";
-                if (card.IsPlaneswalker && card.Loyalty <= 0) return $"{card} has no loyalty.";
+                if (card.IsPlaneswalker && card.Loyalty <= 0 && !state.FindRules(RuleType.SurvivesWithoutLoyalty, state.GetPlayer(card.ControllerId)).Any()) return $"{card} has no loyalty.";
                 if (card.GetCounters(CounterType.PlusOnePlusOne) > 0 && card.GetCounters(CounterType.MinusOneMinusOne) > 0) return $"{card} has opposite counters.";
                 if (card.IsAura && card.AttachedToId == null && card.AttachedToPlayerId == null) return $"{card} enchants nothing.";
                 // Animate Dead enchants a card in a graveyard until its ability resolves.

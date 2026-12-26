@@ -73,15 +73,20 @@ namespace Commander.Core.Cards
             if (rule != null)
             {
                 behavior.CastingOptions.Add(new CastingOption(Option) { InsteadOfMana = ManaCost.Parse("{3}") });
-                behavior.Activated.Add(CreateTurn($"Turn {front.Name} face up for its {rule.Name.ToLowerInvariant()} cost ({rule.Cost.Text}).", rule.Cost, rule.IsMegamorph, new Condition("it is face down", c => c.Source.IsFaceDown)));
+                behavior.Activated.Add(CreateTurn($"Turn {front.Name} face up for its {rule.Name.ToLowerInvariant()} cost ({rule.Cost.Text}).", rule.Cost, rule.IsMegamorph, new Condition("it is face down", CanTurnUp)));
             }
             if (front.IsCreature && front.ManaCost != null)
             {
                 behavior.Activated.Add(CreateTurn($"Turn {front.Name} face up for its mana cost ({front.ManaCost.Text}).", Cost.OfMana(front.ManaCost.Text), false,
-                    new Condition("it was manifested or cloaked", c => c.Source.IsFaceDown && c.Source.IsManifested)));
+                    new Condition("it was manifested or cloaked", c => CanTurnUp(c) && c.Source.IsManifested)));
             }
             return behavior;
         }
+
+        private static bool CanTurnUp(EffectContext c) => c.Source.IsFaceDown && !IsHeldDown(c.State, c.Source);
+
+        /// <summary>"It can't be turned face up."</summary>
+        internal static bool IsHeldDown(GameState state, CardInstance card) => state.FindRules(RuleType.CannotTurnFaceUp).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         private static ActivatedAbility CreateTurn(string text, Cost cost, bool withCounter, Condition condition) =>
             new ActivatedAbility(text, cost, new Mode(text, new Act(c => c.Game.TurnFaceUp(c.Source.InstanceId, c.X, withCounter))))

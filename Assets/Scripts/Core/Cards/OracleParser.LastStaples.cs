@@ -26,17 +26,30 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Costs
 
-        private static readonly Regex OfValueX = new Regex("^(?<verb>discard|sacrifice) (?<what>an? [a-z ]+?) with mana value X$", Options);
+        private static readonly Regex OfValueX = new Regex("^(?<verb>discard|sacrifice) (?<what>an? [a-z ]+?) with mana value X(?<other> other than ~)?$", Options);
         private static readonly Regex RevealsCard = new Regex($"^reveal (?<count>{Number}) (?<what>[^.,]+? cards?) from your hand$", Options);
         private static readonly Regex OfDifferentNames = new Regex("^(?<what>sacrifice [a-z]+ [^.,]+?) with different names$", Options);
         private static readonly Regex TwoSacrifices = new Regex("^sacrifice (?<one>an? [a-z ]+?) and (?<two>an? [a-z ]+)$", Options);
+
+        private static readonly Regex UnattachesGiver = new Regex("^unattach the permanent named (?<name>.+)$", Options);
 
         /// <summary>Null when it is no cost of these kinds, and otherwise whether it was understood.</summary>
         private bool? AddLastCost(Cost cost, string part)
         {
             if (part.Equals("unattach ~", StringComparison.OrdinalIgnoreCase)) return cost.UnattachesSource = true;
+            if (UnattachesGiver.Match(part) is var giver && giver.Success)
+            {
+                // "It" is the Equipment then, and not the creature that has the ability.
+                _scope.It = ParseGiver(giver.Groups["name"].Value);
+                return (cost.UnattachesNamed = giver.Groups["name"].Value) != null;
+            }
             var match = OfValueX.Match(part);
-            if (match.Success) return AddCost(cost, $"{match.Groups["verb"].Value} {match.Groups["what"].Value}") && (cost.IsOfValueX = true);
+            if (match.Success && (!match.Groups["other"].Success || _isSeldom))
+            {
+                if (!AddCost(cost, $"{match.Groups["verb"].Value} {match.Groups["what"].Value}")) return false;
+                if (match.Groups["other"].Success) (cost.Sacrifice ?? cost.Discard).ExcludesSource = true;
+                return cost.IsOfValueX = true;
+            }
             match = OfDifferentNames.Match(part);
             if (match.Success) return AddCost(cost, match.Groups["what"].Value) && cost.Sacrifice != null && (cost.HasDifferentNames = true);
             match = RevealsCard.Match(part);
@@ -242,10 +255,10 @@ namespace Commander.Core.Cards
                 return new Sequence(exchange, new Conditional(HasExchanged, new Nothing(), then));
             }),
             new Rule(@"Choose a counter on (?<cards>target [^.]+)\. Put an additional counter of that kind on that (?:permanent|creature)\.", (p, m) => p.On(m, cards => new Script(c => LastScripts.AddOneOfAKind(c, cards)))),
-            new Rule(@"(?<who>its controller|they) exiles? the top card of (?<whose>that [a-z]+)'s library face down\. They may play that card for as long as it remains exiled\. Mana of any type can be spent to cast a spell this way\.", (p, m) =>
+            new Rule(@"(?<who>its controller|they) exiles? the top card of (?<whose>that [a-z]+)'s library face down(?<seen> after looking at them)?\. They may play that card for as long as it remains exiled\. Mana of any type can be spent to cast a spell this way\.", (p, m) =>
             {
                 var (who, whose) = (p.ParsePlayers(m.Groups["who"].Value), p.ParsePlayers("that player"));
-                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, SpendsAnyMana = true });
+                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true, KnownTo = m.Groups["seen"].Success ? who : null }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, SpendsAnyMana = true });
             }),
             new Rule(@"Search your library for (?<what>an? [^.]+?) and cast that card without paying its mana cost\. Then shuffle\.", (p, m) =>
             {

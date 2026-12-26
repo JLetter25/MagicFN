@@ -562,7 +562,7 @@ namespace Commander.Core.Cards
                 return new List<TriggerCondition>
                 {
                     new TriggerCondition(TriggerType.IsDealtDamage) { IsForEachSource = true, Player = Side.You, Fits = (e, c) => e.Source != null && e.Source.ControllerId != c.ControllerId },
-                    new TriggerCondition(TriggerType.DealsDamage) { Fits = (e, c) => !e.IsAllDamage && e.PlayerId == c.ControllerId && e.Card.ControllerId != c.ControllerId }
+                    new TriggerCondition(TriggerType.DealsDamage) { OnlyToPlayers = true, Fits = (e, c) => e.PlayerId == c.ControllerId && e.Card.ControllerId != c.ControllerId }
                 };
             }
             if (HurtsThis.IsMatch(text))
@@ -588,7 +588,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var dies = ParseEvent(match.Groups["who"].Value + " dies");
-                var leaves = dies == null ? null : Demand(ParseEvent(match.Groups["who"].Value + " leaves the battlefield"), (e, _) => e.Card?.Zone == ZoneType.Command);
+                var leaves = dies == null ? null : Demand(ParseEvent(match.Groups["who"].Value + " leaves the battlefield"), (e, _) => e.MovesTo == ZoneType.Command);
                 return leaves == null ? null : dies.Concat(leaves).ToList();
             }
             match = SacrificesThisOr.Match(text);

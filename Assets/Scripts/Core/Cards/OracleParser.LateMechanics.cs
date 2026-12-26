@@ -31,7 +31,9 @@ namespace Commander.Core.Cards
         /// <summary>Words that say nothing new, in a whole line.</summary>
         private static string RewordLate(string line)
         {
-            line = Regex.Replace(line, @"\b(?:he|she) (deals|gets|gains|fights|has)\b", "it $1", Options);
+            // Only a card with a name of its own is "he" or "she", and never the token that the sentence before has made.
+            line = Regex.Replace(line, @"\b(?:he|she) deals\b", "~ deals", Options);
+            line = Regex.Replace(line, @"\b(?:he|she) (gets|gains|fights|has)\b", "it $1", Options);
             line = Regex.Replace(line, @"^~ enters with a number of (\S+) counters on it equal to ([^.]+)\.$", "~ enters with X $1 counters on it, where X is $2.", Options);
             line = Regex.Replace(line, @"\bUntil end of turn, (whenever (?!a player taps).+?), (?=(?:draw|create|you|put|it|that|each|target|~|scry|add|exile|untap|tap)\b)", "$1 this turn, ", Options);
             line = Regex.Replace(line, @"^Creatures you control also (get|have) ", "Creatures you control $1 ", Options);
@@ -281,6 +283,7 @@ namespace Commander.Core.Cards
         private static CardDefinition CreateEmblemOf(string text)
         {
             text = Regex.Replace(text, @"(?<=\b(?:have|has|gain|gains|with|and) )'([^']+(?:\.|\)))'", "\"$1\"", Options);
+            text = Regex.Replace(text, @"(?<=\w)(?=\n|$)", ".");
             var emblem = new CardDefinition { Id = "emblem:" + text, OracleId = "emblem:" + text, Name = "Emblem", Layout = "emblem", TypeLine = "Emblem", OracleText = text };
             return CardCharacteristics.Of(emblem, 0).Behavior.UnimplementedLines.Count == 0 ? emblem : null;
         }

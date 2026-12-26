@@ -283,6 +283,9 @@ namespace Commander.Core.Effects
         /// <summary>The same for each player, for "each player discards their hand, then draws that many cards".</summary>
         internal Dictionary<int, int> AmountByPlayer { get; } = new Dictionary<int, int>();
 
+        /// <summary>For "choose friend or foe": what was chosen for each player.</summary>
+        internal Dictionary<int, bool> IsFriend { get; } = new Dictionary<int, bool>();
+
         /// <summary>The player an effect on several players is about right now.</summary>
         internal int? CurrentPlayerId { get; set; }
         internal Dictionary<int, CardSnapshot> Snapshots => _snapshots;

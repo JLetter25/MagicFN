@@ -71,7 +71,7 @@ namespace Commander.Core.Cards
         private Effect ParseAfterMana(string sentence)
         {
             if (_isSeldom && Regex.IsMatch(sentence, "^When you next cast ", Options)) return ParseSentence(sentence);
-            if (!CounterAfterMana.IsMatch(sentence) && !OtherAfterMana.IsMatch(sentence)) return null;
+            if (!CounterAfterMana.IsMatch(sentence) && !OtherAfterMana.IsMatch(sentence) && !(_isSeldom && LateAfterMana.IsMatch(sentence))) return null;
             _scope.It = CardSet.Source;
             return ParseSentence(sentence);
         }

@@ -316,7 +316,17 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public PhaseOut(CardSet cards) => _cards = cards;
 
-        protected override void Apply(EffectContext context) => context.Game.PhaseOut(_cards.Find(context).Select(c => c.InstanceId).ToList());
+        internal bool UntilSourceLeaves { get; set; }
+
+        /// <summary>For "Tap that creature as it phases in this way."</summary>
+        internal bool EntersTapped { get; set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            // Without its source nothing happens (610.3b).
+            if (UntilSourceLeaves && (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield)) return;
+            context.Game.PhaseOut(_cards.Find(context).Select(c => c.InstanceId).ToList(), UntilSourceLeaves ? context.Source : null, EntersTapped);
+        }
     }
 
     /// <summary>"This land becomes a copy of target land."</summary>
@@ -340,6 +350,8 @@ namespace Commander.Core.Effects
 
         /// <summary>What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it."</summary>
         internal bool IsLastKnown { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Count > 0 && (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Count > 0;
 
         protected override void Apply(EffectContext context)
         {

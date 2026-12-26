@@ -90,11 +90,11 @@ namespace Commander.Tests
             var bear = game.Put(0, TestGame.Bear);
             var (land, theirs) = (game.Put(0, TestGame.Forest), game.Put(1, TestGame.Bear));
             var strings = game.Cast(0, Real("Hidden Strings"), "UU", TestGame.On(land), TestGame.On(theirs));
-            game.ResolveStack("Yes", "Tap", "Yes", "Tap", "Bear");
+            game.ResolveStack("Yes", "Yes", "Bear");
             Assert.That((strings.Zone, land.IsTapped, theirs.IsTapped), Is.EqualTo((ZoneType.Exile, true, true)));
             game.Fight(bear, At(1));
             game.PassAround();
-            game.ResolveStack("Cast", "Forest", "Bear", "Yes", "Untap", "Yes", "Untap");
+            game.ResolveStack("Cast", "Forest", "Bear", "Yes", "Yes");
             Assert.That(game.Player(1).Life, Is.EqualTo(38));
             Assert.That((strings.Zone, land.IsTapped), Is.EqualTo((ZoneType.Exile, false)), "the card itself stays in exile");
         }
@@ -106,11 +106,11 @@ namespace Commander.Tests
             var land = game.Put(0, TestGame.Forest);
             var theirs = game.Put(1, TestGame.Bear);
             var alone = game.Cast(0, Real("Hidden Strings"), "UU", TestGame.On(land), TestGame.On(theirs));
-            game.ResolveStack("Yes", "Tap", "Yes", "Tap");
+            game.ResolveStack("Yes", "Yes");
             Assert.That(alone.Zone, Is.EqualTo(ZoneType.Graveyard), "no creature of its player");
             game.Put(0, TestGame.Bear);
             var refused = game.Cast(0, Real("Hidden Strings"), "UU", TestGame.On(land), TestGame.On(theirs));
-            game.ResolveStack("Yes", "Untap", "Yes", "Untap", "None");
+            game.ResolveStack("Yes", "Yes", "None");
             Assert.That(refused.Zone, Is.EqualTo(ZoneType.Graveyard));
         }
 

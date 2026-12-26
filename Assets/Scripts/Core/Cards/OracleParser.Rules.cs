@@ -282,12 +282,14 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
+            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(LateMiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
+                _scope.UsesX = false;
                 var found = rule.Apply(this, text);
                 var isUsable = found != null && !(_scope.UsesX && _scope.X == null) && _scope.Targets.Count == before.Targets.Count;
+                _scope.UsesX |= before.UsesX;
                 if (isUsable) return found;
                 _scope = before;
             }
@@ -379,6 +381,11 @@ namespace Commander.Core.Cards
                 if (spells == null || match.Groups["if"].Success) return null;
                 filter = spells.Value.Filter;
                 var from = match.Groups["from"].Value.ToLowerInvariant();
+                if (from.StartsWith("among", StringComparison.Ordinal) && _scope.Milled.Mill != null && _scope.Milled.Before == _scope.It)
+                {
+                    _scope.Milled.Mill.SelectsCards = true;
+                    _scope.Mention(CardSet.Selected);
+                }
                 cards = from.StartsWith("among", StringComparison.Ordinal) ? OtherCards()
                     : CardSet.All(new CardFilter("cards") { Side = Side.You }, from == "your hand" ? ZoneType.Hand : ZoneType.Graveyard);
             }
@@ -505,7 +512,7 @@ namespace Commander.Core.Cards
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
                 p._scope.HasPile = true;
-                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success, IsKnownToYou = m.Groups["seen"].Success };
+                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success, KnownTo = m.Groups["seen"].Success ? PlayerSet.You : null };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>
                 m.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat)),

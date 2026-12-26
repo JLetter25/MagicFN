@@ -485,7 +485,7 @@ namespace Commander.Core.Cards
                 var (some, many) = (p.ParseSentence($"create {m.Groups["n"].Value} tapped {m.Groups["token"].Value}"), p.ParseSentence($"create {m.Groups["n"].Value} tapped and attacking {m.Groups["token"].Value}"));
                 return condition == null || some == null || many == null ? null : new Conditional(condition, many, some);
             }),
-            new Rule(@"Search your library for up to two (?<what>[^,.]+), reveal those cards, and put one onto the battlefield tapped and the other into your hand\. Then shuffle\. If (?<if>[^,.]+), search your library for up to three \k<what> instead of two\.", (p, m) =>
+            new Rule(@"Search your library for up to two (?<what>[^,.]+), reveal those cards,(?: and)? put one onto the battlefield tapped and the (?:other|rest) into your hand(?:\. Then|, then) shuffle\. If (?<if>[^,.]+), search your library for up to three \k<what> instead of two\.", (p, m) =>
             {
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card"));
                 var condition = p.ParseCondition(m.Groups["if"].Value);

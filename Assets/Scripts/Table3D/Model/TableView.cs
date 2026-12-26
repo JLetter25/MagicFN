@@ -124,6 +124,7 @@ namespace Commander.Table3D
         internal SeatView(GameState state, PlayerState player, int viewerId)
         {
             var isHandOpen = player.PlayerId == viewerId || state.GetDecider(player.PlayerId) == viewerId; // Whoever controls a player sees what they see.
+            var isRevealed = state.IsHandRevealed(player.PlayerId);
             var id = player.PlayerId;
             PlayerId = id;
             Name = player.Name;
@@ -135,7 +136,7 @@ namespace Commander.Table3D
 
             TableCard Single(CardInstance card) => TableCard.FaceUp(state, id, new[] { card }, viewerId);
             CommandZone = player.CommandZone.Select(Single).ToList();
-            Hand = player.Hand.Select(c => isHandOpen ? Single(c) : TableCard.FaceDown(id, ZoneType.Hand)).ToList();
+            Hand = player.Hand.Select(c => isHandOpen || isRevealed ? Single(c) : TableCard.FaceDown(id, ZoneType.Hand)).ToList();
             var seesTop = state.TopCardViews.Any(v => v.PlayerId == id && (v.IsForEverybody || isHandOpen));
             Library = player.Library.Count == 0 ? null
                 : seesTop ? TableCard.FaceUp(state, id, new[] { player.Library[0] }, viewerId, player.Library.Count) : TableCard.FaceDown(id, ZoneType.Library, player.Library.Count);

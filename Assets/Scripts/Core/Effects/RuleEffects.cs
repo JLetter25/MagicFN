@@ -189,6 +189,12 @@ namespace Commander.Core.Effects
         /// <summary>For "you may cast it transformed".</summary>
         internal bool IsTransformed { get; set; }
 
+        /// <summary>For "by paying life equal to its mana value rather than paying its mana cost".</summary>
+        internal bool PaysLifeInstead { get; set; }
+
+        /// <summary>For "if an instant or sorcery spell cast this way would be put into your graveyard, exile it instead": which cards. Null for none.</summary>
+        internal Func<CardInstance, bool> ExilesWhich { get; set; }
+
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
@@ -201,7 +207,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {

@@ -266,7 +266,7 @@ namespace Commander.Core.Engine
             var opponents = state.TurnOrderFrom(_playerId).Where(p => possible.Any(a => a.Target.PlayerId == p.PlayerId))
                 .OrderBy(GetTax).ThenByDescending(p => p.Life).ToList();
             bool CanAttack(CardInstance attacker, PlayerState opponent) => possible.Any(a => a.AttackerId == attacker.InstanceId && a.Target.PlayerId == opponent.PlayerId);
-            var forced = ActionRules.GetForcedAttackers(state, _playerId).ToList();
+            var forced = ActionRules.GetForcedAttackers(state, _playerId, isAttacking: true).ToList();
 
             // Everything goes in when the opponent cannot block enough of it.
             var doomed = opponents.FirstOrDefault(o => attackers.Where(a => CanAttack(a, o)).Select(a => a.Power).OrderByDescending(p => p)
@@ -372,7 +372,7 @@ namespace Commander.Core.Engine
 
             void AddGoodBlocks()
             {
-                foreach (var attacker in attackers.Where(a => IsUnblocked(a) && !a.HasKeyword(Keyword.Menace) && !a.HasKeyword(Keyword.NeedsThreeBlockers)))
+                foreach (var attacker in attackers.Where(a => IsUnblocked(a) && !a.HasKeyword(Keyword.Menace) && !a.HasKeyword(Keyword.NeedsThreeBlockers) && !a.HasKeyword(Keyword.NeedsAllBlockers)))
                 {
                     var blocker = FindGoodBlocker(attacker, FreeBlockers(attacker).ToList());
                     if (blocker != null) blocks.Add(new BlockDeclaration(blocker.InstanceId, attacker.InstanceId));
@@ -389,7 +389,7 @@ namespace Commander.Core.Engine
                 {
                     if (!IsDeadly()) break;
                     var free = FreeBlockers(attacker).ToList();
-                    var needed = attacker.HasKeyword(Keyword.NeedsThreeBlockers) ? 3 : attacker.HasKeyword(Keyword.Menace) ? 2 : 1;
+                    var needed = attacker.HasKeyword(Keyword.NeedsAllBlockers) ? player.Battlefield.Count(o => o.IsCreature) : attacker.HasKeyword(Keyword.NeedsThreeBlockers) ? 3 : attacker.HasKeyword(Keyword.Menace) ? 2 : 1;
                     if (needed > 1)
                     {
                         if (free.Count >= needed) blocks.AddRange(free.Take(needed).Select(b => new BlockDeclaration(b.InstanceId, attacker.InstanceId)));

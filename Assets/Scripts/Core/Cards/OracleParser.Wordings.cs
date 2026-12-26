@@ -799,7 +799,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -1086,7 +1086,7 @@ namespace Commander.Core.Cards
             {
                 new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells"), Side.Any, null, ManaCost.Parse(m.Groups["cost"].Value)) { Applies = (c, player, _) => c.State.ActivePlayerId != player.PlayerId } }
             }),
-            new StaticRule("the first (?<what>[^,]*?spell) you cast (?<when>each turn|during each of your turns) costs (?<cost>MANA) less to cast", (p, m) =>
+            new StaticRule("the first (?<what>[^,]*?spell(?: with [a-z]+)?) you cast (?<when>each turn|during each of your turns) costs (?<cost>MANA) less to cast", (p, m) =>
             {
                 var noun = p.ParseNoun(m.Groups["what"].Value);
                 var cost = ManaCost.Parse(m.Groups["cost"].Value);

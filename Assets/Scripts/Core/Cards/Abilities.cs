@@ -54,6 +54,9 @@ namespace Commander.Core.Cards
         /// <summary>For "you may choose two": none or that many.</summary>
         internal bool MayChooseNoMode { get; set; }
 
+        /// <summary>For "Choose one at random": nobody is asked, and only modes that are possible count.</summary>
+        internal bool ChoosesAtRandom { get; set; }
+
         /// <summary>For "You may choose the same mode more than once."</summary>
         internal bool MayRepeatModes { get; set; }
 
@@ -119,6 +122,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Spend only mana of the chosen color to activate this ability."</summary>
         internal bool OnlyChosenColor { get; set; }
+
+        /// <summary>For "Spend only black mana on X." when the cost has no other mana. Null for any color.</summary>
+        internal ManaType? OnlyColor { get; set; }
 
         /// <summary>For exhaust: only once as long as it stays the same object.</summary>
         public bool IsExhaust { get; internal set; }
@@ -220,6 +226,9 @@ namespace Commander.Core.Cards
         BecomesTarget,
         BecomesTapped,
         Sacrificed,
+
+        /// <summary>By a spell or ability, whose controller did it, and not by damage.</summary>
+        IsDestroyed,
         /// <summary>The last defense counter was removed from a battle.</summary>
         Defeated,
         TokenCreated,
@@ -566,6 +575,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "with additional counters and as a Mutant in addition to its other types". Null for no types.</summary>
         internal IReadOnlyList<string> AddsTypes { get; set; }
+
+        /// <summary>For "As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature": what it is from then on.</summary>
+        internal Modification Becomes { get; set; }
     }
 
     /// <summary>Abilities for cards in a hand or a graveyard, such as "each land card in your hand has cycling {R}".</summary>

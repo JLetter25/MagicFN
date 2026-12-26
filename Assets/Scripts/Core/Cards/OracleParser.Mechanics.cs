@@ -262,6 +262,7 @@ namespace Commander.Core.Cards
             if (!gift.Success || !(typeLine.Contains("Instant") || typeLine.Contains("Sorcery"))) return null;
             // "If the gift was promised, do this, and until your next turn, do that": both parts need the promise.
             var text = Regex.Replace(Gift.Replace(oracleText, "").Trim(), @"(If the gift was promised, )([^.]+), and (until your next turn, )", "$1$2. $1$3", Options);
+            text = Regex.Replace(text, @"\bThen if the gift was promised and (that creature isn't legendary), ", "If the gift was promised, if $1, ");
             string Rewrite(bool isPromised) => string.Join("\n", text.Split('\n').Select(line =>
             {
                 while (Promised.Match(line) is Match match && match.Success)

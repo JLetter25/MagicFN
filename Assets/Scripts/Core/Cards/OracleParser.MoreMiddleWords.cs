@@ -134,6 +134,7 @@ namespace Commander.Core.Cards
         private static string RewordMoreMiddle(string line)
         {
             foreach (var (from, to) in MoreMiddleRewords) line = from.Replace(line, to);
+            foreach (var (from, to) in LateMiddleRewords) line = from.Replace(line, to);
             return line;
         }
 
@@ -199,7 +200,7 @@ namespace Commander.Core.Cards
             new Reading<object>(@"(?<who>(?:Enchanted creature|Equipped creature|Commander creatures you own|Creatures you control) (?:has|have)) ""(?<one>[^""]+?)\.?"" and ""(?<two>[^""]+)""\.?", (p, m) =>
                 p.TryLine($"{m.Groups["who"].Value} \"{m.Groups["one"].Value}.\"") && p.TryLine($"{m.Groups["who"].Value} \"{m.Groups["two"].Value}\"")),
             new Reading<object>(@"Equip—Pay (?<mana>MANA) or (?<other>[^.]+)\.", (p, m) =>
-                p.TryLine($"Equip {m.Groups["mana"].Value}") && p.TryLine($"Equip—{Capitalize(m.Groups["other"].Value.Substring(0, 1))}{m.Groups["other"].Value.Substring(1)}.")),
+                p.TryEquip(m.Groups["mana"].Value, TargetSpec.YourCreature, m.Value) && p.TryEquip(Wording.Capitalize(m.Groups["other"].Value), TargetSpec.YourCreature, m.Value)),
             // A card that names itself in the ability of a token means the kind of planeswalker that it is.
             new Reading<object>(@"(?<before>.+ on each )~( you control.+)", (p, m) =>
             {
@@ -208,7 +209,7 @@ namespace Commander.Core.Cards
             }),
         };
 
-        private bool TryMoreMiddleLine(string line) => ReadFrom(MoreMiddleLines, line) is bool isDone && isDone;
+        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line)) is bool isDone && isDone;
 
         // ---------------------------------------------------------------- Rules
 
@@ -496,7 +497,7 @@ namespace Commander.Core.Cards
         private bool AddMoreMiddleQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             if (!_isSeldom) return false;
-            foreach (var reading in MoreMiddleQualifiers)
+            foreach (var reading in MoreMiddleQualifiers.Concat(LateMiddleQualifiers))
             {
                 if (!reading.TryApply(this, text, out var fits, out var match) || fits == null) continue;
                 conditions.Add(fits);

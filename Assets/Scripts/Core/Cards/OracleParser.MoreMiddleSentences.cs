@@ -770,7 +770,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.X = Amount.ThatMany;
                 var token = p.ParseTokenDefinition("X/X " + m.Groups["token"].Value);
-                p._scope.X = null;
+                (p._scope.X, p._scope.UsesX) = (null, false);
                 if (token == null) return null;
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
@@ -827,7 +827,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Choose (?<cards>target creature)\. Whenever that creature is dealt damage this turn, it deals that much damage to each other creature and each player\.", (p, m) => p.On(m, cards =>
                 new SetUpTrigger(m.Value, new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source), new Act(MiddleScripts.ArcBack)) { Cards = cards, IsRepeated = true, IsOnlyThisTurn = true })),
-            new Rule(@"Pay any amount of mana\. Look at that many cards from the top of your library, then put one of those cards into your hand and the rest on the bottom of your library in a random order\.", (p, m) =>
+            new Rule(@"Pay any amount of mana\. Look at (?:that many cards from the top|the top that many cards) of your library, then put one of those cards into your hand and the rest on the bottom of your library in a random order\.", (p, m) =>
             {
                 var before = (p._scope.X, p._scope.UsesX);
                 p._scope.X = Amount.ThatMany;

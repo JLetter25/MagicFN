@@ -38,7 +38,15 @@ namespace Commander.Core.State
 
         internal int GetCounters(string type) => _counters.TryGetValue(type, out var count) ? count : 0;
 
-        internal void ChangeCounters(string type, int amount) => _counters[type] = Math.Max(0, GetCounters(type) + amount);
+        internal void ChangeCounters(string type, int amount)
+        {
+            var before = GetCounters(type);
+            _counters[type] = Math.Max(0, before + amount);
+            if (type == CounterType.Energy && amount < 0) EnergyLostThisTurn += before - _counters[type];
+        }
+
+        /// <summary>For "if you've paid or lost four or more {E} this turn", whoever's turn it is.</summary>
+        internal int EnergyLostThisTurn { get; set; }
 
         /// <summary>For ascend: true for the rest of the game once this player has controlled ten permanents.</summary>
         public bool HasCitysBlessing { get; internal set; }
@@ -113,6 +121,9 @@ namespace Commander.Core.State
 
         /// <summary>Set by effects such as "you lose the game" and "you win the game", which make players lose.</summary>
         internal string ReasonToLose { get; set; }
+
+        /// <summary>The reason is that somebody else wins the game, which is not the same as losing it (104.2b).</summary>
+        internal bool LosesToWinner { get; set; }
 
         /// <summary>Extra generic mana to cast each of this player's commanders from the command zone.</summary>
         public IReadOnlyDictionary<int, int> CommanderTaxByCardId => _commanderTax;

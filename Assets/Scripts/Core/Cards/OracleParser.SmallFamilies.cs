@@ -70,7 +70,7 @@ namespace Commander.Core.Cards
         /// <summary>What a mana ability does besides making mana. Only things for which nobody has to be asked.</summary>
         private Effect ParseAfterMana(string sentence)
         {
-            if (!CounterAfterMana.IsMatch(sentence) && !OtherAfterMana.IsMatch(sentence)) return null;
+            if (!CounterAfterMana.IsMatch(sentence) && !OtherAfterMana.IsMatch(sentence) && !(_isSeldom && LateAfterMana.IsMatch(sentence))) return null;
             _scope.It = CardSet.Source;
             return ParseSentence(sentence);
         }

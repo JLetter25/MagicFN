@@ -229,7 +229,7 @@ namespace Commander.Core.Engine
         void AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened);
 
         /// <summary>Permanents and what is attached to them stop existing until their controller's next untap step.</summary>
-        void PhaseOut(IReadOnlyList<int> cardIds);
+        void PhaseOut(IReadOnlyList<int> cardIds, CardInstance until = null, bool returnsTapped = false);
 
         /// <summary>Makes a permanent a copy, without it leaving the battlefield.</summary>
         void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn);

@@ -60,6 +60,12 @@ namespace Commander.Core.State
         /// <summary>The spell itself, or the card the ability came from.</summary>
         public int SourceCardId { get; }
 
+        /// <summary>
+        /// For "exile that card instead of putting it into your graveyard as it resolves": what happens then, and whether only when the
+        /// player owns the card.
+        /// </summary>
+        internal List<(bool OnlyOwn, Action<CardInstance> Then)> ExiledAsItResolves { get; } = new List<(bool OnlyOwn, Action<CardInstance> Then)>();
+
         /// <summary>A copy of a spell or ability was not cast or activated.</summary>
         public bool IsCopy { get; internal set; }
 

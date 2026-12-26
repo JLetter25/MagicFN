@@ -79,6 +79,9 @@ namespace Commander.Core.Cards
         // For embalm, offspring and "except it's 1/1". Null leaves what is printed.
         public int? Power { get; internal set; }
         public int? Toughness { get; internal set; }
+
+        /// <summary>For "its starting loyalty is 1".</summary>
+        internal int? Loyalty { get; set; }
         public IReadOnlyList<ManaType> Colors { get; internal set; }
         public bool HasNoManaCost { get; internal set; }
 
@@ -127,6 +130,12 @@ namespace Commander.Core.Cards
 
         /// <summary>Null for an exact copy.</summary>
         public CopyChanges Changes { get; }
+
+        /// <summary>For exceptions that count only sometimes: gets how the card would look, what it copies, and whose it is.</summary>
+        internal Func<CardCharacteristics, CardInstance, int, CopyChanges> ChangesFor { get; set; }
+
+        /// <summary>For "When you do, exile that card." The card that was copied is what was selected.</summary>
+        internal WhenYouDo WhenDone { get; set; }
 
         /// <summary>For "until end of turn".</summary>
         public bool IsUntilEndOfTurn { get; internal set; }
@@ -293,6 +302,12 @@ namespace Commander.Core.Cards
         /// <summary>Strive: what each target beyond the first costs, or null.</summary>
         internal ManaCost Strive { get; set; }
 
+        /// <summary>For "Rather than pay {2} for each previous time you've cast this spell from the command zone this game, pay 2 life that many times."</summary>
+        internal bool PaysLifeForTax { get; set; }
+
+        /// <summary>For a spell with "X can't be 0".</summary>
+        internal int MinimumX { get; set; }
+
         /// <summary>For "As this enters, choose a player": who can be chosen, or null.</summary>
         internal Side? ChoosesPlayer { get; set; }
 
@@ -367,7 +382,7 @@ namespace Commander.Core.Cards
                 ChoosesTypeFrom = ChoosesTypeFrom,
                 ChoosesPlayer = ChoosesPlayer,
                 Notes = Notes,
-                Strive = Strive,
+                Strive = Strive, PaysLifeForTax = PaysLifeForTax, MinimumX = MinimumX,
                 Enchant = Enchant,
                 IsMutating = IsMutating,
                 AdditionalCost = AdditionalCost,

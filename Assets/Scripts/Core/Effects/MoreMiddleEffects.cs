@@ -351,7 +351,7 @@ namespace Commander.Core.Effects
                 options.RemoveAll(o => o.InstanceId == id);
             }
             if (chosen.Count == 0) yield break;
-            c.Game.Discard(c.ControllerId, chosen);
+            foreach (var request in c.Game.DiscardByEffect(c.ControllerId, chosen)) yield return request;
             c.LastAmount = chosen.Count;
             foreach (var request in then.Run(c)) yield return request;
         }
@@ -524,10 +524,10 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Cataclysmic Gearhulk. One permanent may be chosen for two of its types.</summary>
-        public static IEnumerable<ChoiceRequest> KeepOneOfEach(EffectContext c, IReadOnlyList<string> types)
+        public static IEnumerable<ChoiceRequest> KeepOneOfEach(EffectContext c, IReadOnlyList<string> types, PlayerSet who = null)
         {
             var (kept, all) = (new HashSet<int>(), new List<CardInstance>());
-            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).ToList())
+            foreach (var player in (who ?? PlayerSet.Everyone).Find(c).ToList())
             {
                 var own = player.Battlefield.Where(o => !o.Effective.HasType("Land")).ToList();
                 all.AddRange(own);

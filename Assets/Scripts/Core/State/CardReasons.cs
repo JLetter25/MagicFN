@@ -137,6 +137,7 @@ namespace Commander.Core.State
         {
             string Whom(string prefix) => int.TryParse(keyword.Substring(prefix.Length), out var id) ? id == viewerId ? "you" : state.GetPlayer(id).Name : "somebody";
             if (keyword.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal)) return $"goaded by {Whom(Keyword.GoadedBy)}, so it has to attack";
+            if (keyword.StartsWith(Keyword.AttacksOthersThan, StringComparison.Ordinal)) return $"it has to attack somebody else than {Whom(Keyword.AttacksOthersThan)}, if it can";
             if (keyword.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal)) return $"it has to attack {Whom(Keyword.MustAttackPlayer)}";
             if (keyword.StartsWith(Keyword.BlocksMore, StringComparison.Ordinal))
             {

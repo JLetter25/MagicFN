@@ -281,6 +281,7 @@ namespace Commander.Core.Cards
         private static CardDefinition CreateEmblemOf(string text)
         {
             text = Regex.Replace(text, @"(?<=\b(?:have|has|gain|gains|with|and) )'([^']+(?:\.|\)))'", "\"$1\"", Options);
+            text = Regex.Replace(text, @"(?<=\w)(?=\n|$)", ".");
             var emblem = new CardDefinition { Id = "emblem:" + text, OracleId = "emblem:" + text, Name = "Emblem", Layout = "emblem", TypeLine = "Emblem", OracleText = text };
             return CardCharacteristics.Of(emblem, 0).Behavior.UnimplementedLines.Count == 0 ? emblem : null;
         }

@@ -82,6 +82,28 @@ namespace Commander.Core.Engine
             else AnnounceBlocks(player, action);
         }
 
+        /// <summary>"You choose which creatures attack this turn." Whom they attack is up to their controller.</summary>
+        private IEnumerable<ChoiceRequest> ChooseAttackers(int chooserId, PlayerState attacker)
+        {
+            var left = LegalActionGenerator.GetPossibleAttacks(State, attacker.PlayerId).Select(a => a.AttackerId).Distinct().Select(State.GetCard).ToList();
+            var chosen = ActionRules.GetForcedAttackers(State, attacker.PlayerId).ToList();
+            left.RemoveAll(chosen.Contains);
+            for (var most = ActionRules.GetCombatLimit(State, "attack"); left.Count > 0 && chosen.Count < most;)
+            {
+                var names = chosen.Count == 0 ? "" : $" So far: {string.Join(", ", chosen.Select(c => c.Name))}.";
+                var ask = ChoiceRequest.ForCards(chooserId, $"Which creatures of {attacker.Name} attack?{names}", left, "{0} attacks", chosen.Count == 0 ? "None" : "No more");
+                yield return ask;
+                if (ask.CardId == null) break;
+                chosen.Add(State.GetCard(ask.CardId.Value));
+                left.Remove(State.GetCard(ask.CardId.Value));
+            }
+            if (chosen.Count > 1) chosen.RemoveAll(c => c.HasKeyword(Keyword.OnlyAttacksAlone));
+            if (chosen.Count == 1 && chosen[0].HasKeyword(Keyword.CannotAttackAlone)) chosen.Clear();
+            State.ChosenAttackers = chosen.Select(c => c.InstanceId).ToList();
+            State.Touch();
+            WriteLog($"{State.GetPlayer(chooserId).Name} chooses who attacks: {(chosen.Count == 0 ? "nobody" : string.Join(", ", chosen.Select(c => c.Name)))}.");
+        }
+
         /// <summary>
         /// "You choose which creatures block this combat and how those creatures block", one creature after the other. Blocks that are not
         /// legal together have to be chosen once more, and after three tries the game leaves out what is too much.

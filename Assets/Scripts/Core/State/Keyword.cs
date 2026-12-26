@@ -78,6 +78,7 @@ namespace Commander.Core.State
         public const string MustBeBlockedByAll = "All creatures able to block it do so";
         public const string CannotBeCountered = "Can't be countered";
         public const string AttacksDespiteDefender = "Can attack as though it didn't have defender";
+        public const string NeedsAllBlockers = "Can't be blocked unless all creatures defending player controls block it";
         public const string NeedsThreeBlockers = "Can't be blocked except by three or more creatures";
         public const string OnlyOneBlocker = "Can't be blocked by more than one creature";
         public const string BlocksOnlyFlying = "Can block only creatures with flying";
@@ -97,6 +98,9 @@ namespace Commander.Core.State
 
         /// <summary>For encore, with the number of the player that it has to attack.</summary>
         internal const string MustAttackPlayer = "Attacks player ";
+
+        /// <summary>"Attacks a player other than you if able", which is not the same as goaded. Followed by the id of that player.</summary>
+        internal const string AttacksOthersThan = "Attacks others than player ";
         public const string MayStayTapped = "You may choose not to untap it during your untap step";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
@@ -113,7 +117,7 @@ namespace Commander.Core.State
         /// take it away, and it is only decided at the end whom it is about.
         /// </summary>
         internal static bool IsRestriction(string keyword) => Restrictions.Contains(keyword) ||
-            keyword.StartsWith(BlocksMore, StringComparison.Ordinal) || keyword.StartsWith(GoadedBy, StringComparison.Ordinal) || keyword.StartsWith(MustAttackPlayer, StringComparison.Ordinal);
+            keyword.StartsWith(BlocksMore, StringComparison.Ordinal) || keyword.StartsWith(GoadedBy, StringComparison.Ordinal) || keyword.StartsWith(MustAttackPlayer, StringComparison.Ordinal) || keyword.StartsWith(AttacksOthersThan, StringComparison.Ordinal);
 
         private static readonly string[] Restrictions =
         {

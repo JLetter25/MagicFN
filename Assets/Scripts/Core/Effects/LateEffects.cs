@@ -273,6 +273,7 @@ namespace Commander.Core.Effects
                 }
             }
             c.Game.MoveCards(Ids(gone), ZoneType.Exile);
+            if (c.Item?.SourceSnapshot != null) c.Game.LinkExiledCards(c.Item, Ids(gone), false);
             c.Selected.Clear();
             c.Selected.AddRange(Ids(gone));
         }

@@ -73,7 +73,7 @@ namespace Commander.Core.State
             Colors = changes.Colors == null ? original.Colors : changes.AddsColors ? original.Colors.Union(changes.Colors).ToArray() : changes.Colors;
             Power = changes.Power ?? original.Power;
             Toughness = changes.Toughness ?? original.Toughness;
-            Loyalty = original.Loyalty;
+            Loyalty = changes.Loyalty ?? original.Loyalty;
             Defense = original.Defense;
             HasVariableToughness = original.HasVariableToughness && changes.Toughness == null;
             _types = original._types.Where(t => (!changes.ReplacesCardTypes || t == "Legendary" || t == "Snow" || t == "Basic") && (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();

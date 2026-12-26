@@ -240,7 +240,7 @@ namespace Commander.Core.Engine
             way.Permission != null ? $"{way.Option?.Name ?? way.Permission.Name ?? (way.Permission.IsFree ? "Without paying its mana cost" : CastSpell.Normally)}{(way.Permission.As == null ? "" : $" as {Wording.AddArticle(way.Permission.As)} spell")} for {string.Join(", ", new[] { way.Mana.Text }.Concat(way.Costs.Select(c => c.Text)))}"
             : way.Option == null ? $"{CastSpell.Normally} for {way.Mana.Text}"
             : way.Option.InsteadOfMana != null || way.Option.IsWithoutMana
-                ? $"{way.Option.Name} {way.Option.InsteadOfMana?.Text}{(way.Option.Extra == null ? "" : " " + way.Option.Extra.Text)}"
+                ? string.Join(" ", new[] { way.Option.Name, way.Option.InsteadOfMana?.Text, way.Option.Extra?.Text }.Where(t => !string.IsNullOrEmpty(t)).Distinct())
                 : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text} more)";
 
         private IEnumerable<ChoiceRequest> Activate(PlayerState player, ActivateAbility action)
@@ -338,6 +338,12 @@ namespace Commander.Core.Engine
             {
                 var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
+                if (a.Ability.ChoosesAtRandom)
+                {
+                    a.Modes.Add(options[State.Random.Next(options.Count)].Value);
+                    WriteLog($"{name}: {a.Ability.Modes[a.Modes[a.Modes.Count - 1]].Text}");
+                    continue;
+                }
                 if (a.Modes.Count >= a.Ability.MinimumModes || (a.Modes.Count == 0 && a.Ability.MayChooseNoMode)) options.Add(new ChoiceOption("No more modes", value: -1));
                 var number = a.Ability.MinimumModes > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.MinimumModes})" : "";
                 var ask = Request(ChoiceType.Mode, $"choose what it does{number}.", options);
@@ -671,7 +677,7 @@ namespace Commander.Core.Engine
             _tapping = null;
             foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
-            foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.Blight));
+            foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.IsBlightX ? a.X : c.Blight));
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);
             foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
             PayLife(a.Player, life);
@@ -691,6 +697,12 @@ namespace Commander.Core.Engine
                 WriteLog($"{a.Player.Name} returns {string.Join(", ", returned.Select(c => c.Name))}.");
                 MoveOrAsk(returned, ZoneType.Hand, toBottom: false);
             }
+            if (a.Costs.Any(c => c.PutsSourceOnBottom))
+            {
+                WriteLog($"{a.Player.Name} puts {a.Card.Name} on the bottom of its owner's library.");
+                MoveOrAsk(new List<CardInstance> { a.Card }, ZoneType.Library, toBottom: true);
+            }
+            foreach (var given in a.Costs.Where(c => c.Gives != null).Select(c => c.Gives.Value)) ((IGameEffects)this).ChangeLife(given.Player.PlayerId, given.Life);
             var sacrificed = CardsFor(CostKind.Sacrifice);
             if (sacrificed.Count > 0) SacrificeCards(sacrificed);
         }

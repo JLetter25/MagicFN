@@ -26,7 +26,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Costs
 
-        private static readonly Regex OfValueX = new Regex("^(?<verb>discard|sacrifice) (?<what>an? [a-z ]+?) with mana value X$", Options);
+        private static readonly Regex OfValueX = new Regex("^(?<verb>discard|sacrifice) (?<what>an? [a-z ]+?) with mana value X(?<other> other than ~)?$", Options);
         private static readonly Regex RevealsCard = new Regex($"^reveal (?<count>{Number}) (?<what>[^.,]+? cards?) from your hand$", Options);
         private static readonly Regex OfDifferentNames = new Regex("^(?<what>sacrifice [a-z]+ [^.,]+?) with different names$", Options);
         private static readonly Regex TwoSacrifices = new Regex("^sacrifice (?<one>an? [a-z ]+?) and (?<two>an? [a-z ]+)$", Options);
@@ -36,7 +36,12 @@ namespace Commander.Core.Cards
         {
             if (part.Equals("unattach ~", StringComparison.OrdinalIgnoreCase)) return cost.UnattachesSource = true;
             var match = OfValueX.Match(part);
-            if (match.Success) return AddCost(cost, $"{match.Groups["verb"].Value} {match.Groups["what"].Value}") && (cost.IsOfValueX = true);
+            if (match.Success && (!match.Groups["other"].Success || _isSeldom))
+            {
+                if (!AddCost(cost, $"{match.Groups["verb"].Value} {match.Groups["what"].Value}")) return false;
+                if (match.Groups["other"].Success) (cost.Sacrifice ?? cost.Discard).ExcludesSource = true;
+                return cost.IsOfValueX = true;
+            }
             match = OfDifferentNames.Match(part);
             if (match.Success) return AddCost(cost, match.Groups["what"].Value) && cost.Sacrifice != null && (cost.HasDifferentNames = true);
             match = RevealsCard.Match(part);

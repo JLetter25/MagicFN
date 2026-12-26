@@ -140,6 +140,7 @@ namespace Commander.Core.Effects
                 var context = new EffectContext(game, item, Array.Empty<GameTarget>());
                 context.UsedDraws.AddRange(used);
                 context.UsedDraws.Add(ability.Rule);
+                if (ability.Rule.IsOnlyNext) state.RuleEffects.RemoveAll(e => e.Ability == ability);
                 foreach (var request in ability.Rule.Instead.Run(context)) yield return request;
             }
         }

@@ -347,6 +347,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   hand, conspire, unleash and tribute.
 - Pull request 105 calls and shows coins, shows dice, and keeps the board of a player who has lost (`CoinAndDiceTests`, `LosingTests`). `Protocol.Version` is 13, because guests are sent the coins and dice, so
   `main` cannot play with 0.17.0. Looked at with the skill `run-manafn`, with the new styles put in by hand. The styles themselves have not been seen in Unity yet.
+- Pull request 106 makes Stop Hosting a red button in the lobby and offers it in the main menu, too (a friend of Javon could not find it). Guests are sent nothing new. Looked at with the skill `run-manafn`,
+  with the new styles put in by hand, so the styles themselves have not been seen in Unity yet.
 - On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.

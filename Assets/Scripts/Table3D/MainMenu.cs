@@ -43,6 +43,7 @@ namespace Commander.Table3D
         private readonly List<Button> _entries = new List<Button>();
         private readonly Button _continue;
         private readonly Button _lobby;
+        private readonly Button _leave;
         private readonly Button _play;
         private readonly Button _playOnline;
         private readonly Label _notice;
@@ -79,6 +80,12 @@ namespace Commander.Table3D
             left.Add(new Label("Commander"), "home-format");
             _continue = AddEntry(left, "continue-game", "Continue Game", "Back to the table", actions.Continue);
             _lobby = AddEntry(left, "open-lobby", "Back to the Lobby", "Where everybody chooses a deck", actions.Play);
+            _leave = AddEntry(left, "leave-game", "", "", () =>
+            {
+                _match.Leave();
+                ShowState();
+            });
+            _leave.AddToClassList("home-entry--leave");
             _play = AddEntry(left, "play", "Play", "Against one to three bots", actions.Play);
             _playOnline = AddEntry(left, "play-online", "Play Online", "Host a game, or join a friend with a code", actions.Online);
             AddEntry(left, "open-decks", "Decks", "Look through your decks, or add one from Archidekt", actions.Decks);
@@ -116,6 +123,7 @@ namespace Commander.Table3D
         public void Open()
         {
             Tell("");
+            _match.ForgetLeaving();
             ShowState();
             ShowDeck();
             style.display = DisplayStyle.Flex;
@@ -148,6 +156,9 @@ namespace Commander.Table3D
         {
             ShowEntry(_continue, _canContinue());
             ShowEntry(_lobby, _online.IsReady);
+            ShowEntry(_leave, _online.IsReady);
+            _leave.Q<Label>(className: "home-entry-name").text = _match.LeaveText;
+            _leave.Q<Label>(className: "home-entry-note").text = _online.IsHost ? "Closes your online game for everybody" : "Leaves the online game";
             ShowEntry(_play, !_online.IsReady);
             ShowEntry(_playOnline, !_online.IsReady);
             var first = _entries.First(e => e.style.display == DisplayStyle.Flex);

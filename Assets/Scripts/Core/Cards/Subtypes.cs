@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
             "Cave Desert Forest Gate Island Lair Locus Mine Mountain Plains Planet Power-Plant Sphere Swamp Tower Town Urza's").Split(' ');
 
         private static readonly string[] ArtifactTypes = (
-            "Attraction Blood Bobblehead Clue Contraption Equipment Food Fortification Gold Incubator Junk Lander Map Powerstone Spacecraft Stone Treasure Vehicle").Split(' ');
+            "Attraction Blood Bobblehead Book Clue Contraption Equipment Food Fortification Gold Incubator Junk Lander Map Powerstone Spacecraft Stone Treasure Vehicle").Split(' ');
 
         private static readonly string[] EnchantmentTypes = "Aura Background Cartouche Case Class Curse Role Room Plan Rune Saga Shard Shrine".Split(' ');
 

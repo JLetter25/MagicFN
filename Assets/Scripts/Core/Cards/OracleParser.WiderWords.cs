@@ -331,7 +331,7 @@ namespace Commander.Core.Cards
                 });
             }
             match = BecomesCopy.Match(text);
-            return match.Success ? ParseBecomesCopy(match) : null;
+            return match.Success ? Try(() => ParseBecomesCopy(match)) : null;
         }
 
         /// <summary>"For each player, destroy up to one target creature that player controls."</summary>

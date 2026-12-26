@@ -229,14 +229,22 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var token = _token(context);
-            var before = IsInAddition ? context.Selected.Count : 0;
-            if (!IsInAddition) context.Selected.Clear();
+            var counts = new List<(int PlayerId, int Count)>();
             foreach (var player in _who.Find(context))
             {
                 context.CurrentPlayerId = player.PlayerId;
-                context.Selected.AddRange(context.Game.CreateTokens(player.PlayerId, token, Math.Max(0, _count.Evaluate(context)), IsTapped));
+                counts.Add((player.PlayerId, Math.Max(0, _count.Evaluate(context))));
+            }
+            // Not before that, because "a number of tokens equal to that card's mana value" is about what was selected so far.
+            var before = IsInAddition ? context.Selected.Count : 0;
+            if (!IsInAddition) context.Selected.Clear();
+            foreach (var (playerId, count) in counts)
+            {
+                context.CurrentPlayerId = playerId;
+                context.Selected.AddRange(context.Game.CreateTokens(playerId, token, count, IsTapped));
             }
             var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
+            foreach (var card in created) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
             foreach (var card in created.Where(o => o.Face.Behavior.Enters?.Devours > 0))
             {
                 foreach (var request in Devour(context, card, created)) yield return request;

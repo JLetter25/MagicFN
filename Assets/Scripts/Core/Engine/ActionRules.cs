@@ -228,6 +228,7 @@ namespace Commander.Core.Engine
             {
                 if (!(GetDefendingPlayer(state, attack.Target) is int defender)) continue;
                 foreach (var rule in rules.Where(r => r.IsAbout(state.GetPlayer(defender)) && !(r.Ability.Rule.OnlyToPlayers && attack.Target.PlayerId == null) &&
+                    (r.Ability.Rule.Cards == null || r.Fits(r.Ability.Rule.Cards, state.GetCard(attack.AttackerId))) &&
                     !(attack.Target.CardId is int id && state.GetCard(id).IsBattle)))
                 {
                     if (rule.Ability.Rule.ManaSymbol is string symbol) symbols += symbol;
@@ -308,12 +309,15 @@ namespace Commander.Core.Engine
             var wantAll = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlockedByAll)).Select(c => c.InstanceId).ToList();
             var wantOne = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlocked)).Select(c => c.InstanceId).ToList();
             var eager = state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature && c.HasKeyword(Keyword.MustBlock)).Select(c => c.InstanceId).ToList();
+            // Creatures that have to block a certain attacker.
+            var bound = new HashSet<(int BlockerId, int AttackerId)>(state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature)
+                .SelectMany(c => attackers.Where(a => c.HasKeyword(Keyword.MustBlockCard + a.InstanceId)).Select(a => (c.InstanceId, a.InstanceId))));
             // Nobody has to pay for a block that would otherwise be required.
             var asked = state.Combat.RequiredBlocks;
-            if (wantAll.Count + wantOne.Count + eager.Count + asked.Count == 0 || state.FindRules(RuleType.BlockTax).Any()) return null;
+            if (wantAll.Count + wantOne.Count + eager.Count + asked.Count + bound.Count == 0 || state.FindRules(RuleType.BlockTax).Any()) return null;
 
             int Count(IReadOnlyCollection<BlockDeclaration> tried) => tried.Count(b => wantAll.Contains(b.AttackerId)) + tried.Select(b => b.BlockerId).Distinct().Count(eager.Contains) +
-                wantOne.Count(id => tried.Any(b => b.AttackerId == id)) + tried.Count(asked.Contains);
+                wantOne.Count(id => tried.Any(b => b.AttackerId == id)) + tried.Count(asked.Contains) + tried.Count(b => bound.Contains((b.BlockerId, b.AttackerId)));
             var possible = LegalActionGenerator.GetPossibleBlocks(state, playerId);
             var now = Count(blocks);
 
@@ -600,7 +604,7 @@ namespace Commander.Core.Engine
         /// <summary>What lets a player play a card from an unusual place, or in an unusual way.</summary>
         public static IEnumerable<PlayPermission> FindPermissions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face)
         {
-            var own = state.PlayPermissions.Where(p => p.PlayerId == player.PlayerId && p.IsFor(card) && state.TurnNumber >= p.FirstTurn && !(p.IsSorcerySpeed && !IsSorceryTime(state, player))).ToList();
+            var own = state.PlayPermissions.Where(p => p.PlayerId == player.PlayerId && p.IsFor(card) && state.TurnNumber >= p.FirstTurn && !(p.OnlyType != null && !face.HasType(p.OnlyType)) && !(p.IsSorcerySpeed && !IsSorceryTime(state, player))).ToList();
             foreach (var permission in own) yield return permission;
             if ((card.Zone != ZoneType.Hand && card.Zone != ZoneType.Graveyard && card.Zone != ZoneType.Library && card.Zone != ZoneType.Exile && !(card.Zone == ZoneType.Command && card.IsCommander))) yield break;
             if (face.IsLand && card.Zone == ZoneType.Graveyard && card.OwnerId == player.PlayerId && face.Behavior.PlaysFromGraveyardIf?.IsMet(new EffectContext(state, card, player.PlayerId)) == true)
@@ -767,7 +771,7 @@ namespace Commander.Core.Engine
             if (modes.Count > 0)
             {
                 if (spell.Ability == null || modes.Any(m => m < 0 || m >= spell.Ability.Modes.Count) || (HasDuplicates(modes) && !spell.Ability.MayRepeatModes)) return "There is no such mode.";
-                if (modes.Count < spell.Ability.MinimumModes || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
+                if (modes.Count < spell.Ability.GetMinimumModes(spell.Context) || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
                 if (spell.Ability.IsWorthTooMuch(modes)) return "These modes are worth too much together.";
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
                 if (!spell.CanPayFor(modes)) return "There is not enough mana for these modes.";
@@ -805,7 +809,7 @@ namespace Commander.Core.Engine
             if (card.ControllerId == player.PlayerId && ability.IsOnlyForOthers) return $"Only opponents can use that ability of {card.Name}.";
             // Special actions are still possible with split second (702.61b).
             if (!ability.IsByRules && IsFrozen(state)) return SplitSecondError;
-            if (card.Zone != ability.Zone) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
+            if (card.Zone != ability.Zone && !(card.IsEmblem && ability.Zone == ZoneType.Battlefield)) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
             if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player) && !state.FindRules(RuleType.ActivatesAnyTime, player).Any(r =>
                 (ability.IsEquip ? r.Ability.Rule.OnlyEquip : ability.IsLoyalty && r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card)))
             {

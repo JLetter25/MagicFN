@@ -109,7 +109,7 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> Meld(int cardId, int partnerId, int controllerId, bool isTapped);
 
         /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
-        IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked);
+        IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked, bool isTapped = false);
 
         /// <summary>Puts a card onto the battlefield face down as a Forest land without other types or abilities.</summary>
         IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
@@ -137,13 +137,12 @@ namespace Commander.Core.Engine
         /// <param name="isOver">For "until an opponent becomes the monarch": looked at again and again, and the cards return as soon as it is true.</param>
         void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver = null);
 
-        /// <summary>For an Aura that moves from one player to another.</summary>
-        void AttachToPlayer(int cardId, int playerId);
-
         /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
         void SetTapped(int cardId, bool isTapped);
         void Attach(int cardId, int toCardId);
+        /// <summary>For an Aura that moves to a player, also from another one.</summary>
+        void AttachToPlayer(int cardId, int playerId);
         void Unattach(int cardId);
 
         /// <summary>Moves a spell somewhere else without countering it, so that it does not resolve.</summary>
@@ -235,7 +234,7 @@ namespace Commander.Core.Engine
         void PhaseOut(IReadOnlyList<int> cardIds);
 
         /// <summary>Makes a permanent a copy, without it leaving the battlefield.</summary>
-        void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn);
+        void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn, Duration? lasts = null, int playerId = 0);
 
         /// <summary>Counters a spell and exiles it instead of putting it into a graveyard.</summary>
         void CounterAndExile(int cardId);

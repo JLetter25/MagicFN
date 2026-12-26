@@ -20,7 +20,7 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **Finished cards ranked 3,501 to 4,750 were compared with their official rulings,** and what did not match is fixed:
+- **Finished cards ranked 3,501 to 7,000 were compared with their official rulings,** and what did not match is fixed:
   - Ghostway and Legion's Initiative bring the creatures back, Birthing Ritual finds its creature, Soldevi Adnate and Illuminor Szeras give their mana, and Vizkopa
     Guildmage makes opponents lose life. Before, these abilities did nothing.
   - "Destroy all other creatures" after making or choosing a creature leaves that creature alone (Martial Coup, White Sun's Twilight, Avatar's Wrath, Nibelheim Aflame).
@@ -31,8 +31,17 @@ Changes are first listed under Unreleased. To make a version:
   - Changes of the hand size count in the order in which they began (Necrodominance and Spellbook). What Archetype of Courage takes away does not come back later.
   - A copy of a spell with adamant no longer stops the game.
   - A spell that costs more because of its target, and that you cannot pay, says so at once.
-- **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,765, and of the first 10,500
-  it is 9,737. Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
+  - Detention Sphere and Worldgorger Dragon give back what they exiled, and Oloro gives life from the command zone. Before, they did not.
+  - Dack Fayden's emblem takes what the spell targets, Epic Experiment casts any number of spells, and a saddled Caustic Bronco makes opponents lose the right amount.
+  - "Creatures can't be blocked this turn" also counts for creatures that come later (Venser, the Sojourner, Temur Charm, Glaring Spotlight).
+  - Whoever searches a library simply for "a card" has to take one.
+  - A draw that is not possible cannot be replaced by something else (Spirit of the Labyrinth).
+  - A copy of a spell was not cast, so what counts only for cast spells no longer counts for it (See the Truth, Otterball Antics).
+  - Pack tactics looks at the power that the attackers had when they attacked.
+  - Michiko Konda makes the player sacrifice whose source dealt the damage. Breath of Fury needs a creature that it can move to.
+  - Tokens have their right names (Ajani's Pridemate from Ajani Resolute, Marit Lage from Marit Lage's Slumber).
+- **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,774.
+  Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
   many planeswalkers and Backgrounds. Each one has a test from its official text and rulings.
 - **Cards that worked before, but not quite right,** are corrected with them:
   - Clackbridge Troll and Desecration Demon ask every opponent, and not only until one of them sacrifices a creature.
@@ -49,6 +58,13 @@ Changes are first listed under Unreleased. To make a version:
   - Permanents that enter together do not change how each other enter (Manglehorn, Conclave Mentor).
   - Ocelot Pride, Redoubled Stormsinger, Hazel of the Rootbloom and Abyssal Harvester copy and keep the right tokens.
   - Ulvenwald Tracker can choose itself as the second creature. Spider-Sense counters sorceries. Emiel, Zurgo Stormrender and Semester's End count correctly.
+- **412 more cards work fully,** nearly all of them seldom played ones. Of the 10,500 most played cards 10,149 are Full now. Among the new ones are Warp World, Tangle Wire, Thieves' Auction, Uba Mask,
+  Progenitor Mimic, Vendilion Clique, Nicol Bolas, Planeswalker, The Horus Heresy, Hazezon, Shaper of Sand, Jared Carthalion and Skullbriar.
+- Awaken, gravestorm and enlist are new, and so are planeswalkers with a loyalty cost of X, and emblems with abilities that you activate.
+- Parts that many cards share are fixed:
+  - What was exiled "until" a permanent leaves goes back to where it came from, also to a hand or a graveyard.
+  - "Choose both instead" gives both modes, and is no longer something you may do.
+  - Abilities remember what their own card looked like when they moved it away.
 
 ## 0.13.0 - 2026-12-25
 

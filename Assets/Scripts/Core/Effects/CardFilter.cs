@@ -218,7 +218,10 @@ namespace Commander.Core.Effects
             c => c.Paid.Where(p => p.Kind == Cards.CostKind.Sacrifice).Select(p => c.State.GetCard(p.Card.CardId)).Distinct());
 
         /// <summary>The cards that were exiled as a cost, as long as they have not moved again.</summary>
-        private static IEnumerable<CardInstance> FindPaidExiles(EffectContext c) => c.Paid.Where(p => p.Kind == Cards.CostKind.Exile || p.Kind == Cards.CostKind.ExileFromGraveyard)
+        private static bool IsExile((Cards.CostKind Kind, CardSnapshot Card) paid) =>
+            paid.Kind == Cards.CostKind.Exile || paid.Kind == Cards.CostKind.ExileFromGraveyard || paid.Kind == Cards.CostKind.ExilePermanent;
+
+        private static IEnumerable<CardInstance> FindPaidExiles(EffectContext c) => c.Paid.Where(IsExile)
             .Where(p => c.State.TryGetCard(p.Card.CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == p.Card.ZoneChangeCount + 1).Select(p => c.State.GetCard(p.Card.CardId));
 
         /// <summary>What an earlier effect found, chose or created.</summary>
@@ -226,7 +229,7 @@ namespace Commander.Core.Effects
 
         /// <summary>For "the exiled card": what was exiled to pay for this ability, or else what other abilities of the same permanent have exiled.</summary>
         internal static CardSet ExiledWithSource => new CardSet("the exiled card", c => c.Item?.SourceSnapshot == null ? Cards.OracleParser.FindExiledWith(c)
-            : c.Paid.Any(p => p.Kind == Cards.CostKind.Exile || p.Kind == Cards.CostKind.ExileFromGraveyard) ? FindPaidExiles(c) : c.State.LinkedExiles.Where(l => l.SourceId == c.Item.SourceSnapshot.CardId && l.SourceZoneChanges == c.Item.SourceSnapshot.ZoneChangeCount)
+            : c.Paid.Any(IsExile) ? FindPaidExiles(c) : c.State.LinkedExiles.Where(l => l.SourceId == c.Item.SourceSnapshot.CardId && l.SourceZoneChanges == c.Item.SourceSnapshot.ZoneChangeCount)
                 .Select(l => l.Find(c.State)).Where(card => card != null));
 
         public static CardSet All(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>

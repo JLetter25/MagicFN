@@ -164,7 +164,7 @@ namespace Commander.Core.Effects
                 else if (Cost != null)
                 {
                     var payment = new Outcome();
-                    foreach (var request in context.Game.Pay(player.PlayerId, Cost, question, context.Source, payment)) yield return request;
+                    foreach (var request in context.Game.Pay(player.PlayerId, Cost.For(context), question, context.Source, payment)) yield return request;
                     if (!payment.IsSuccess) continue;
                     context.Pay(payment.PaidCards);
                 }
@@ -213,7 +213,7 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var payment = new Outcome();
-            var cost = _findCost(context);
+            var cost = _findCost(context).For(context);
             foreach (var player in _who.Find(context))
             {
                 foreach (var request in context.Game.Pay(player.PlayerId, cost, Wording.DescribePayment(cost.Text) + "?", context.Source, payment)) yield return request;
@@ -274,14 +274,18 @@ namespace Commander.Core.Effects
 
             // Each chosen mode sees only its own targets.
             var start = 0;
+            int? paid = null;
             foreach (var mode in item.Modes.Select(index => item.Ability.Modes[index]))
             {
                 var context = new EffectContext(game, item, item.LegalTargets.Skip(start).Take(mode.Targets.Count).ToList())
                 {
                     Shares = item.Shares.Skip(start).Take(mode.Targets.Count).ToList()
                 };
+                // "The amount of {E} paid this way" can be in the next line of the same spell.
+                if (paid != null) context.ChosenNumber = paid.Value;
                 start += mode.Targets.Count;
                 foreach (var request in mode.Effect.Run(context)) yield return request;
+                paid = context.ChosenNumber;
             }
         }
     }

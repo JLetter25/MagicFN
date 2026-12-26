@@ -68,7 +68,7 @@ namespace Commander.Core.Cards
                     IsOncePerTurn = isOnce,
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
-                    Zone = isInExile ? ZoneType.Exile : FindZoneOfEffect(text) == ZoneType.Graveyard && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
+                    Zone = isInExile ? ZoneType.Exile : (FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
                 }, minimum, maximum);
                 _behavior.Triggers.Add(ability);
                 _scope.KeepsThisAbility?.Abilities.Triggers.Add(ability);
@@ -255,6 +255,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^you cast ~$", Options))
             {
                 _scope.Mention(CardSet.TriggerCard);
+                _scope.IsAboutCastSpell |= _isSeldom;
                 return new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Source);
             }
             if (Regex.IsMatch(text, "^you attack$", Options)) return new TriggerCondition(TriggerType.Attacks) { Player = Side.You };

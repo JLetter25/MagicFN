@@ -251,6 +251,9 @@ namespace Commander.Core.State
         /// <summary>Renown has already put its counters on it. (702.112)</summary>
         public bool IsRenowned { get; internal set; }
 
+        /// <summary>For "as long as this creature hasn't dealt damage yet".</summary>
+        internal bool HasDealtDamage { get; set; }
+
         /// <summary>For the Infinity Stones: whether their ability with the ∞ is active.</summary>
         public bool IsHarnessed { get; internal set; }
 
@@ -273,6 +276,9 @@ namespace Commander.Core.State
 
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
+        /// <summary>For "tokens created with this enchantment": the permanent whose ability created this token.</summary>
+        internal (int CardId, int ZoneChanges)? CreatedBy { get; set; }
+
         internal string CastingOption { get; set; }
 
         /// <summary>The same for all permanents that entered at one moment.</summary>
@@ -632,6 +638,7 @@ namespace Commander.Core.State
             TopPart = this;
             TimesMutated = 0;
             ExiledWith = Array.Empty<(CardInstance, int)>();
+            HasDealtDamage = false;
             _counters.Clear();
             _keywordCounterTimestamps.Clear();
             _grantedKeywords.Clear();

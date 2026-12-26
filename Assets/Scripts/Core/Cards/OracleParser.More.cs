@@ -635,6 +635,7 @@ namespace Commander.Core.Cards
             var isGroup = match.Groups["group"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase);
             _scope.Mention(isGroup ? null : CardSet.TriggerCard);
             _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+            if (isGroup && _isSeldom && !into.Success) _scope.TriggeredTogether = new CardSet("those cards", c => FindTogether(c, TriggerType.LeavesGraveyard, noun.Filter).Select(e => e.Card).Distinct());
             return One(new TriggerCondition(into.Success ? TriggerType.PutIntoGraveyard : TriggerType.LeavesGraveyard, TriggerSubject.Matching, noun.Filter)
             {
                 Player = match.Groups["who"].Value.ToLowerInvariant() == "your" ? Side.You : match.Groups["who"].Value.Length > 1 ? Side.Opponent : Side.Any,

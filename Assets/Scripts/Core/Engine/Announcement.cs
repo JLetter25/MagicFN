@@ -401,7 +401,17 @@ namespace Commander.Core.Engine
             if (FindCostProblem() is string problem) return problem;
             if (Option?.LessEachTime > 0 ? !GetPossibleTimes().Any() : !GetPhyrexianChoices(0).Any()) return DescribeMissingMana(name);
             if (!HasX && !AllowsX(0)) return $"You can't cast {name} with that mana value now.";
-            return Context.IsXOpen && (NeedsFittingX || !AllowsX(0)) && !GetPossibleX().Any() ? $"No X that you can pay fits for {name}." : null;
+            return Context.IsXOpen && !HasFittingX() ? $"No X that you can pay fits for {name}." : null;
+        }
+
+        private bool HasFittingX()
+        {
+            // What there is no choice about is known before it is announced.
+            var chosen = Modes;
+            if (Modes.Count == 0) Modes = ActionRules.GetImpliedModes(Ability, Modes) ?? Modes;
+            var fits = (!NeedsFittingX && AllowsX(0)) || GetPossibleX().Any();
+            Modes = chosen;
+            return fits;
         }
 
         private string DescribeMissingMana(string name)

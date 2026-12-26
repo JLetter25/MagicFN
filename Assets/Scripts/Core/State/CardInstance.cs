@@ -613,6 +613,19 @@ namespace Commander.Core.State
             _resolvedThisTurn.Clear();
         }
 
+        /// <summary>A copy gets new abilities, also when it already was a copy of the same card. So what is limited to once can be used again.</summary>
+        internal void ForgetUses(CardBehavior copied)
+        {
+            foreach (var ability in copied.Triggers) _usedThisTurn.Remove(ability.SharedLimit ?? ability);
+            foreach (var rule in copied.Statics.Select(s => s.Rule).Where(r => r != null)) _usedThisTurn.Remove(rule.SharedLimit ?? rule);
+            foreach (var ability in copied.Activated)
+            {
+                _usedThisTurn.Remove(ability);
+                _usedThisTurn.Remove((ability, 2));
+                _exhausted.Remove(ability);
+            }
+        }
+
         // For "if this is the second time this ability has resolved this turn".
         private readonly Dictionary<object, int> _resolvedThisTurn = new Dictionary<object, int>();
         internal void CountResolution(object ability) => _resolvedThisTurn[ability] = GetResolutions(ability) + 1;

@@ -162,6 +162,7 @@ namespace Commander.Core.Engine
             WriteLog($"{card.Name} becomes a copy of {face.Name}.");
             var before = card.CopiedFace;
             card.CopiedFace = face;
+            card.ForgetUses(face.Behavior);
             if (lasts == Duration.Permanent && isOver == null) return;
             // "Until the next end step" is about the next one of anybody, which is this turn's as long as it has not begun.
             if (lasts == Duration.UntilYourNextEndStep) playerId = State.TurnOrderFrom(State.ActivePlayerId).Skip(State.Step < TurnStep.EndStep ? 0 : 1).FirstOrDefault()?.PlayerId ?? State.ActivePlayerId;

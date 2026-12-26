@@ -840,7 +840,7 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, "^your library has no cards in it|there are no cards in your library$", Options);
             if (match.Success) return new Condition(text, c => c.Controller.Library.Count == 0);
             if (Regex.IsMatch(text, "^(?:no mana was spent to cast it|no mana was spent to cast that spell)$", Options)) return new Condition(text, c => c.Trigger?.Item != null && c.Trigger.Item.ManaSpent.Count == 0);
-            if (Regex.IsMatch(text, "^it isn't a mana ability$", Options)) return new Condition(text, _ => true);
+            if (Regex.IsMatch(text, "^it isn't a mana ability$", Options)) return new Condition(text, c => c.Trigger?.Type != TriggerType.ActivatesManaAbility);
             if (Regex.IsMatch(text, "^the amount of mana spent to cast (?:it|that spell) (?:is|was) greater than ~'s power$", Options)) return new Condition(text, c => (c.Trigger?.Item?.ManaSpent.Count ?? 0) > c.Remember(c.Source).Power);
             if (Regex.IsMatch(text, "^(?:it's|~ is|that creature is) attacking the player with the most life or tied for most life$", Options))
                 return new Condition(text, c => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == c.Source.InstanceId)?.Target.PlayerId is int id && c.State.GetPlayer(id).Life >= c.State.LivingPlayers.Max(o => o.Life));

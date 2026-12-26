@@ -165,11 +165,13 @@ namespace Commander.Core.Effects
                 context.Game.MoveCards(cards.Select(c => c.InstanceId).ToList(), _zone, ToLibraryBottom);
                 yield break;
             }
+            var before = SelectsCards ? cards.Select(c => new CardSnapshot(c)).ToList() : null;
             foreach (var request in context.Game.PutOntoBattlefieldTogether(cards.Select(c => c.InstanceId).ToList(),
                          card => UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped)) yield return request;
             if (!SelectsCards) yield break;
             context.Selected.Clear();
             context.Selected.AddRange(cards.Where(c => c.Zone == ZoneType.Battlefield).Select(c => c.InstanceId));
+            context.MeetAgain(before);
         }
     }
 

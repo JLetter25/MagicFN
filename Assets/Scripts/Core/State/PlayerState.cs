@@ -114,8 +114,11 @@ namespace Commander.Core.State
 
         internal bool HasKeyword(string keyword) => Keywords.Any(k => Keyword.Is(k, keyword));
 
-        internal bool IsProtectedFrom(CardInstance source) => Keywords.Any(k =>
-            k.StartsWith(Keyword.ProtectionFrom, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(Keyword.ProtectionFrom.Length), source, PlayerId));
+        internal bool IsProtectedFrom(CardInstance source) => HasQualityKeyword(Keyword.ProtectionFrom, source);
+
+        /// <summary>For "protection from" and "hexproof from": whether one of them is about this card.</summary>
+        internal bool HasQualityKeyword(string prefix, CardInstance source) => Keywords.Any(k =>
+            k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(prefix.Length), source, PlayerId));
 
         /// <summary>For "You have no maximum hand size."</summary>
         public bool HasNoMaximumHandSize => FindHandSizeLimit() == null;

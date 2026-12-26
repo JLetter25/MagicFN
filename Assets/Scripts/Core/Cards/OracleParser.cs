@@ -165,11 +165,15 @@ namespace Commander.Core.Cards
             /// <summary>What the last token is a copy of. "That creature" is still this one, and only "that token" or "it" is the copy.</summary>
             public CardSet Original;
 
+            /// <summary>"It" was just put onto the battlefield, so that "its mana value" is that of the card before.</summary>
+            public bool HasPut;
+
             public CardSet Mention(CardSet cards)
             {
                 Those = null;
                 Original = null;
                 ControllerOnStack = null;
+                HasPut = false;
                 return It = That = cards;
             }
 

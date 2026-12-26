@@ -765,6 +765,7 @@ namespace Commander.Core.Cards
                 var what = match.Groups["what"].Value.ToLowerInvariant();
                 var cards = what.StartsWith("the sacrificed", StringComparison.Ordinal) ? _scope.Sacrificed : what.StartsWith("the chosen", StringComparison.Ordinal) ? _scope.Chosen : what == "~'s" ? _scope.This : what == "its" ? _scope.It : what == "that spell's" ? ThatSpell : _scope.That;
                 if (cards == null) return null;
+                if (_scope.HasPut && match.Groups["stat"].Value == "mana value" && (what == "its" || what == "that card's")) return Amount.ManaValueOfCardsPut;
                 return match.Groups["stat"].Value == "power" ? Amount.PowerOf(cards)
                     : match.Groups["stat"].Value == "toughness" ? Amount.ToughnessOf(cards) : Amount.ManaValueOf(cards);
             }

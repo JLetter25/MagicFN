@@ -1016,6 +1016,7 @@ namespace Commander.Core.Cards
         {
             // They are new objects now, so "they gain haste" has to be about what really entered.
             _scope.Mention(CardSet.Selected);
+            _scope.HasPut = true;
             return new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success || m.Groups["tapped2"].Success, UnderYourControl = m.Groups["your"].Success, SelectsCards = true };
         });
 

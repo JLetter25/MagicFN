@@ -202,7 +202,11 @@ namespace Commander.Core.Effects
                 if (!isRightSide || spec.PlayersWho?.Invoke(state.GetPlayer(playerId), context) == false) return $"{state.GetPlayer(playerId).Name} is not {spec.Text}.";
                 var player = state.GetPlayer(playerId);
                 if (player.HasKeyword(Keyword.Shroud)) return $"{player.Name} has shroud.";
-                if (playerId != context.ControllerId && player.HasKeyword(Keyword.Hexproof) && !IgnoresHexproof(context, null)) return $"{player.Name} has hexproof.";
+                if (playerId != context.ControllerId && !IgnoresHexproof(context, null))
+                {
+                    if (player.HasKeyword(Keyword.Hexproof)) return $"{player.Name} has hexproof.";
+                    if (player.HasQualityKeyword(Keyword.HexproofFrom, context.Source)) return $"{player.Name} has hexproof from {context.Source.Name}.";
+                }
                 return player.IsProtectedFrom(context.Source) ? $"{player.Name} has protection from {context.Source.Name}." : null;
             }
             if (target.AbilityId is int abilityId)

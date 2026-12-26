@@ -22,7 +22,10 @@ namespace Commander.Core.Effects
         public static Amount X => new Amount("X", c => c.X);
 
         /// <summary>What the effect before this one did, as in "Draw that many cards."</summary>
-        public static Amount ThatMany => new Amount("that many", c => c.LastAmount);
+        public static Amount ThatMany => new Amount("that many", c => c.LastAmount) { IsOfLastEffect = true };
+
+        /// <summary>It is <see cref="ThatMany"/>, and changes with every effect.</summary>
+        internal bool IsOfLastEffect { get; private set; }
 
         /// <summary>For "each player discards their hand, then draws that many cards": what the effect before did to this player.</summary>
         internal static Amount ThatManyOfPlayer => new Amount("that many",

@@ -341,16 +341,19 @@ namespace Commander.Core.Effects
             var all = c.State.Battlefield.Where(o => !o.IsToken).ToList();
             c.Game.MoveCards(Ids(all), ZoneType.Exile);
             var left = all.Where(o => o.Zone == ZoneType.Exile).ToList();
-            while (left.Count > 0)
+            for (var isOver = false; !isOver;)
             {
+                isOver = true;
                 foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
                 {
-                    if (left.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card do you put onto the battlefield?", left, "{0}");
+                    // An Aura that has nothing to enchant cannot be chosen now, but perhaps later.
+                    var possible = left.Where(o => c.Game.HasSomethingToEnchant(o.InstanceId, player.PlayerId)).ToList();
+                    if (possible.Count == 0) continue;
+                    isOver = false;
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card do you put onto the battlefield?", possible, "{0}");
                     yield return ask;
                     var card = c.State.GetCard(ask.CardId.Value);
                     left.Remove(card);
-                    // An Aura that has nothing to enchant stays in exile (303.4g).
                     foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, true)) yield return request;
                 }
             }

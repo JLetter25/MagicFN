@@ -293,9 +293,9 @@ namespace Commander.Core.Cards
                 var noun = ParseNoun(match.Groups["what"].Value);
                 var n = match.Groups["any"].Success ? int.MaxValue : ParseWord(match.Groups["n"].Value.ToLowerInvariant());
                 if (noun == null || !noun.IsCard || noun.HasZone || n < 1) return null;
-                var (isDifferent, toTop, notThis) = (match.Groups["different"].Success, match.Groups["top"].Success, text.Contains(" not named ~"));
+                var (isDifferent, toTop, leftOut) = (match.Groups["different"].Success, match.Groups["top"].Success, text.Contains(" not named ~") ? _name : null);
                 _scope.Mention(CardSet.Selected);
-                return new Script(c => LateScripts.SearchSeveral(c, noun.Filter, n, isDifferent, toTop, notThis));
+                return new Script(c => LateScripts.SearchSeveral(c, noun.Filter, n, isDifferent, toTop, leftOut));
             }
             if (UnattachesOwn.IsMatch(text))
             {

@@ -575,8 +575,7 @@ namespace Commander.Core.Cards
                 if (from == null || !c.IsSourceStillThere) return;
                 foreach (var kind in from.Counters.Where(o => o.Value > 0 && c.Source.GetCounters(o.Key) == 0).Select(o => o.Key).ToList())
                 {
-                    c.Game.AddCounters(from.InstanceId, kind, -1);
-                    c.Game.AddCounters(c.Source.InstanceId, kind, 1);
+                    c.Game.MoveCounters(from.InstanceId, c.Source.InstanceId, kind);
                 }
             }))),
             new Rule(@"Move one or more counters from ~ onto (?<cards>another target permanent you control)\. If you do, (?<then>[^.]+)\.", (p, m) => p.On(m, cards =>

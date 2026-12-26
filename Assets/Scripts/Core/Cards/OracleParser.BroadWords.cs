@@ -330,7 +330,12 @@ namespace Commander.Core.Cards
             if (match.Groups["hurt"].Success) conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.DealsDamage && e.Card == card && e.PlayerId == c.ControllerId && !e.IsAllDamage));
             else if (match.Groups["new"].Success) conditions.Add((card, c) => !c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == card));
             else if (match.Groups["owned"].Success) conditions.Add((card, c) => card.OwnerId == c.ControllerId && card.ControllerId == c.ControllerId);
-            else if (match.Groups["name"].Success) conditions.Add((card, c) => !card.HasNameOf(c.Source));
+            else if (match.Groups["name"].Success)
+            {
+                // The name that is printed there, also when the card has another one by now.
+                var name = _name;
+                conditions.Add((card, _) => !card.IsNamed(name));
+            }
             else
             {
                 var orWalker = match.Groups["walker"].Success;

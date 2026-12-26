@@ -347,7 +347,9 @@ namespace Commander.Core.Cards
         private const int MaximumClauses = 1000;
 
         /// <summary>A sentence or a part of one. Longer ones are taken apart until every part is known.</summary>
-        private Effect ParseClause(string text)
+        private Effect ParseClause(string text) => AfterChoices(ParseWithoutChoices(text), text);
+
+        private Effect ParseWithoutChoices(string text)
         {
             if (++_clauses > MaximumClauses) return null;
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
@@ -485,7 +487,7 @@ namespace Commander.Core.Cards
                 var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
                 return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
             }
-            var effect = ParsePredicate(actor, rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
+            var effect = AfterChoices(ParsePredicate(actor, rest), rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
             return effect == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", effect) { Who = who };
         }
 
@@ -562,7 +564,7 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] PlayerRules =
         {
-            new Rule("draw (?<n>#)(?: additional)? cards?", (p, m) => p.With(m, n => new DrawCards(p._who, m.Groups["n"].Value == "that many" ? p.OfEachPlayer(n) : n))),
+            new Rule("draw (?<n>#)(?: additional)? cards?", (p, m) => p.With(m, n => new DrawCards(p._who, n))),
             new Rule("draw cards equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => new DrawCards(p._who, n))),
             new Rule("draw that many cards (?<how>plus|minus) one", (p, m) => p._scope.ThatMuch == null ? null
                 : new DrawCards(p._who, p.OfEachPlayer(p._scope.ThatMuch).Plus(m.Groups["how"].Value == "plus" ? 1 : -1))),
@@ -579,7 +581,14 @@ namespace Commander.Core.Cards
             new Rule("gain life equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => new GainLife(p._who, n))),
             new Rule("lose (?<n>#) life", (p, m) => p.With(m, n => p.Remembering(new LoseLife(p._who, n)))),
             new Rule("lose life equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => p.Remembering(new LoseLife(p._who, n)))),
-            new Rule("discard (?<n>#) cards?", (p, m) => p.With(m, n => p.Remembering(new DiscardCards(p._who, n)))),
+            new Rule("discard (?<n>#) cards?", (p, m) => p.With(m, n =>
+            {
+                var before = p._scope.ThatMuch;
+                var effect = p.Remembering(new DiscardCards(p._who, n));
+                // "Draw that many cards, then discard that many cards. You gain that much life": the same number, whatever happens.
+                if (m.Groups["n"].Value.Equals("that many", StringComparison.OrdinalIgnoreCase) && before?.IsOfLastEffect == false) p._scope.ThatMuch = before;
+                return effect;
+            })),
             new Rule("discard (?:your|their) hand", (p, m) => p.Remembering(new DiscardCards(p._who, null))),
             new Rule("mill (?<n>#) cards?", (p, m) => { p._scope.HasMilled = true; return p.With(m, n => (p._scope.Milled = (new Mill(p._who, n), p._scope.It)).Mill); }),
             new Rule("put the top (?<n>#) cards of (?:your|their) library into (?:your|their) graveyard", (p, m) => p.With(m, n => new Mill(p._who, n))),
@@ -640,8 +649,8 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>
-        /// "Each player discards all the cards in their hand, then draws that many cards": every one of them draws as many
-        /// as they discarded themselves, not as many as everybody did together.
+        /// "Each player discards all the cards in their hand, then draws that many cards" or "then creates that many tokens": every one of
+        /// them gets as many as they discarded themselves, not as many as everybody did together.
         /// </summary>
         private Amount OfEachPlayer(Amount thatMany) => _scope.DiscardedBy != null && _scope.DiscardedBy.Text == _who.Text ? Amount.ThatManyOfPlayer : thatMany;
 

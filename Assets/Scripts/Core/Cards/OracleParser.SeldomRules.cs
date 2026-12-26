@@ -326,7 +326,8 @@ namespace Commander.Core.Cards
                 _scope.ThatPlayer = PlayerSet.You;
                 return One(new TriggerCondition(TriggerType.StateHolds) { Fits = (_, c) => c.Source.Zone == ZoneType.Battlefield && c.Source.ControllerId != c.Source.OwnerId });
             }
-            if (Attacked.IsMatch(text)) return Demand(ParseEvent("one or more creatures attack a player"), (e, c) => e.PlayerId != c.ControllerId);
+            // Once for all of them, and not once for each.
+            if (Attacked.IsMatch(text)) return ParseEvent("one or more creatures attack one or more of your opponents");
             if (WinsClash.IsMatch(text)) return One(new TriggerCondition(TriggerType.WinsClash) { Player = Side.You });
             match = DressedHits.Match(text);
             if (match.Success)

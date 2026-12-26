@@ -505,24 +505,29 @@ namespace Commander.Core.Effects
             c.Game.AddCounters(ask.CardId.Value, counter, 1);
         }
 
-        /// <summary>For Phyrexian Dreadnought.</summary>
+        /// <summary>For Phyrexian Dreadnought. It can be one of the creatures, and you may also choose them when it is already gone.</summary>
         public static IEnumerable<ChoiceRequest> SacrificeForPower(EffectContext c, int power)
         {
-            if (!c.IsSourceStillThere || c.Source.Zone != ZoneType.Battlefield) yield break;
-            List<CardInstance> FindPrey() => c.Controller.Battlefield.Where(o => o.IsCreature && o.CanBeSacrificed).ToList();
+            var isThere = c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield;
+            var prey = c.Controller.Battlefield.Where(o => o.IsCreature && o.CanBeSacrificed).ToList();
             var chosen = new List<CardInstance>();
-            if (FindPrey().Sum(o => Math.Max(0, o.Power)) >= power)
+            if (prey.Sum(o => Math.Max(0, o.Power)) >= power)
             {
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: sacrifice creatures with total power {power} or greater, or {c.Source.Name} itself?", c.Source.InstanceId, "Creatures", $"{c.Source.Name}");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: sacrifice creatures with total power {power} or greater{(isThere ? $", or {c.Source.Name} itself" : "")}?", c.Source.InstanceId, "Creatures", isThere ? c.Source.Name : "Nothing");
                 yield return ask;
-                while (ask.IsYes && chosen.Sum(o => o.Power) < power)
+                while (ask.IsYes)
                 {
-                    var pick = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice creatures ({chosen.Sum(o => o.Power)} of {power} power).", FindPrey().Where(o => !chosen.Contains(o) && o.Power > 0), "Sacrifice {0}");
+                    var sum = chosen.Sum(o => o.Power);
+                    var left = prey.Where(o => !chosen.Contains(o) && (sum >= power ? sum + o.Power >= power : o.Power > 0)).ToList();
+                    if (left.Count == 0) break;
+                    var pick = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice creatures ({sum} of {power} power).", left, "Sacrifice {0}", sum >= power ? "No more" : null);
                     yield return pick;
+                    if (pick.CardId == null) break;
                     chosen.Add(c.State.GetCard(pick.CardId.Value));
                 }
             }
-            c.Game.Sacrifice(chosen.Count > 0 ? chosen.Select(o => o.InstanceId).ToList() : new List<int> { c.Source.InstanceId });
+            if (chosen.Count == 0 && isThere) chosen.Add(c.Source);
+            c.Game.Sacrifice(chosen.Select(o => o.InstanceId).ToList());
         }
 
         /// <summary>"You may have any number of them phase out."</summary>

@@ -33,6 +33,14 @@ namespace Commander.Core.Cards
             return false;
         }
 
+        /// <summary>"Do this only once each turn": the effect does it once, and after that the ability does not trigger any more in this turn.</summary>
+        private Effect DoOnce(Effect effect)
+        {
+            if (effect is OptionalMay may) may.IsOncePerTurn = true;
+            _scope.DoneOnce = effect;
+            return effect;
+        }
+
         private static int NextPart(string text, int start)
         {
             var comma = text.IndexOf(", ", start, StringComparison.Ordinal);
@@ -74,6 +82,7 @@ namespace Commander.Core.Cards
                 {
                     IsOncePerTurn = isOnce,
                     SharedLimit = limit,
+                    DoneOnce = _scope.DoneOnce,
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
                     Zone = onlyIn ?? ((FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source && when.Subject != TriggerSubject.Attached ? ZoneType.Graveyard : ZoneType.Battlefield)
@@ -207,12 +216,15 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>What an Aura or Equipment is attached to. With an article or in the plural, it is about anything that has an Aura or Equipment.</summary>
+        private static readonly Regex AttachedOne = new Regex("^(?:equipped creature|enchanted (?:creature|permanent|land|artifact|planeswalker|enchantment|Forest|Island|Swamp|Mountain|Plains))$", Options);
+
         /// <summary>Which card an ability is about. "Anything" means that the phrase was not understood.</summary>
         private (TriggerSubject Subject, CardFilter Cards) ParseSubject(string text)
         {
             text = text.Trim();
             if (text == "~") return (TriggerSubject.Source, null);
-            if (Regex.IsMatch(text, "^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$", Options)) return (TriggerSubject.Attached, null);
+            if (AttachedOne.IsMatch(text)) return (TriggerSubject.Attached, null);
             var filter = ParsePermanents(Regex.Replace(text, "^(?:an?|each|all) ", "", Options)) ?? ParseSeveralKinds(text);
             return filter == null ? (TriggerSubject.Anything, null) : (TriggerSubject.Matching, filter);
         }

@@ -144,7 +144,8 @@ namespace Commander.Core.Effects
                 foreach (var (type, count) in card.Counters.Where(n => n.Value > 0).Select(n => (n.Key, n.Value)).ToList())
                 {
                     c.Game.AddCounters(card.InstanceId, type, -count);
-                    removed += count;
+                    // Some counters can't be removed.
+                    removed += count - card.GetCounters(type);
                 }
             }
             c.LastAmount = removed;

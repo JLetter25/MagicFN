@@ -228,6 +228,14 @@ namespace Commander.Core.State
 
         internal List<CardInstance> MutableZone(ZoneType zone) => _zones[zone];
 
+        /// <summary>Puts another list in the place of a zone, and returns the one that was there. Whoever is going through that one is not disturbed.</summary>
+        internal List<CardInstance> ExchangeZone(ZoneType zone, List<CardInstance> cards)
+        {
+            var before = _zones[zone];
+            _zones[zone] = cards;
+            return before;
+        }
+
         internal void AddCommanderTax(int cardId, int amount) =>
             _commanderTax[cardId] = (_commanderTax.TryGetValue(cardId, out var tax) ? tax : 0) + amount;
 

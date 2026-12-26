@@ -59,7 +59,7 @@ namespace Commander.Core.State
             string power, string toughness, string loyalty, string defense, CardBehavior behavior)
         {
             Name = name;
-            Names = new[] { name };
+            Names = FaceDown.IsName(name) ? Array.Empty<string>() : new[] { name };
             ManaCost = ManaCost.Parse(manaCost);
             TypeLine = typeLine;
             OracleText = oracleText;

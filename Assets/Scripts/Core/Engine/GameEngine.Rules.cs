@@ -306,7 +306,7 @@ namespace Commander.Core.Engine
                 var number = i;
                 // For "two target creatures" it makes no difference which one is the first, unless something is divided among them. It does for "target creature" and "another target creature".
                 bool IsSameAnyway(GameTarget target) => item.Shares.Count == 0 && specs[number].IsDistinct &&
-                    Enumerable.Range(number + 1, count - number - 1).Any(n => old[n] == target && specs[n].Text == specs[number].Text && specs[n].Cards == specs[number].Cards);
+                    Enumerable.Range(number + 1, count - number - 1).Any(n => old[n] == target && specs[n].Text == specs[number].Text && specs[n].Cards == specs[number].Cards && specs[n].Start == specs[number].Start);
                 var options = old[i].IsNone ? new List<ChoiceOption>() : Targeting.GetLegalTargets(specs[i], context, chosen)
                     .Where(t => t != old[number] && !IsSameAnyway(t) && CanFinish(chosen.Append(t).ToList())).Select(CreateTargetOption).ToList();
                 var isKept = options.Count == 0 || (!mustChange && CanKeep(chosen) && CanFinish(chosen.Append(old[i]).ToList()));
@@ -321,7 +321,12 @@ namespace Commander.Core.Engine
             }
             chosen.AddRange(old.Skip(count));
             // A card that has moved is another object. It is only a target again when it is a legal one.
-            SetTargets(item, chosen, i => chosen[i] == old[i] && (i >= count || Targeting.GetError(specs[i], chosen[i], context) != null));
+            SetTargets(item, chosen, i =>
+            {
+                if (chosen[i] != old[i] || i >= count) return chosen[i] == old[i];
+                context.Targets = chosen.Skip(specs[i].Start).ToList();
+                return Targeting.GetError(specs[i], chosen[i], context) != null;
+            });
 
             // A target can stay unless what was chosen before it does not go with it.
             bool CanKeep(List<GameTarget> before) => before.SequenceEqual(old.Take(before.Count)) || specs[before.Count].GoesWith(old[before.Count], before, context);

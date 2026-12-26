@@ -168,11 +168,11 @@ namespace Commander.Core.Cards
         {
             if (Regex.IsMatch(text, "^(?:an ability|abilities)$", Options)) return p => p.AbilitySource != null;
             if (Regex.IsMatch(text, "^(?:an equip ability|equip abilities)$", Options)) return p => p.Ability?.IsEquip == true;
-            var match = Regex.Match(text, "^(?:an ability|abilities) of (?:an? )?(?<source>.+?)(?<any> sources?)?$", Options);
+            var match = Regex.Match(text, "^(?:an ability|abilities) of (?:an? )?(?<source>.+?)(?: sources?)?$", Options);
             if (!match.Success) return null;
             var types = Regex.Split(match.Groups["source"].Value, ",? or |, ").Select(t => ParseType(t) ?? ParseType(Regex.Replace(t, "s$", ""))).ToList();
-            var isAnywhere = match.Groups["any"].Success;
-            return types.Contains(null) ? (Func<ManaPurpose, bool>)null : p => (isAnywhere || p.IsAbilityOfPermanent) && types.Any(p.IsAbilityOf);
+            var isInAnyZone = IsAboutSources(text);
+            return types.Contains(null) ? (Func<ManaPurpose, bool>)null : p => (isInAnyZone || p.IsAbilityOfPermanent) && types.Any(p.IsAbilityOf);
         }
     }
 }

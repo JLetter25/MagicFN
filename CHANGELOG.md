@@ -123,6 +123,29 @@ Changes are first listed under Unreleased. To make a version:
   - A spell is no target for itself when it gets new targets (Redirect). Hexproof from abilities does not stop a spell that resolves (Volatile Stormdrake), and "can't be the
     targets of blue spells" does stop one that is on the stack already (Autumn's Veil).
   - Skullbriar has its counters in every zone and loses them together with its abilities. Myth Unbound helps everybody who casts your commander.
+- **Finished cards ranked 9,301 to 10,500 were compared with their official rulings,** and with that those of all 10,500 most played cards. What did not match is fixed:
+  - A creature that has to attack also attacks a planeswalker when nothing else is possible. Attacks have to do as much as possible of what creatures are told, so a goaded creature
+    attacks somebody else than the player who goaded it if it can (Spinneret, Furygale Flocking).
+  - Counters are only moved when the other permanent can get them and the first one can lose them (Nesting Grounds, The Ozolith, Costume Closet).
+  - "The damage dealt this way" is what was really dealt, after everything that adds to it or prevents it (Corrupt, Rite of Consumption, Creeping Bloodsucker).
+  - What was exiled until something leaves the battlefield returns at once, also in the middle of an effect.
+  - Permanents that enter at the same moment do not count for each other as they enter (Bloodspore Thrinax, Unbreathing Horde, The Unicomplex).
+  - Tokens are never cards, wherever they are for a moment, so they are neither drawn nor counted in a graveyard.
+  - The X that was chosen counts for everything that allows or forbids spells by their mana value (Sanctum Prelate, Void Winnower, Lurrus, Serra Paragon, Glarb, Lavinia).
+  - "Do this only once each turn" counts how often you did it, and not how often the ability triggered.
+  - "For each opponent, target ..." needs a target for everybody who has one (Blatant Thievery, Vaevictis Asmadi), and targets of "that player" have to belong to the player who was
+    chosen. So Yosei, the Morning Star now taps something, and Gaea's Blessing no longer takes cards of somebody else.
+  - A copy of a face-down creature has no name and cannot be turned face up. A copy of a spell was not cast, so it is not from your main phase either (Might of Old Krosa, Return to Dust).
+  - What a permanent copied is remembered when it leaves (Identity Thief with a Clone).
+  - "That many" and "for each card discarded this way" mean the right effect when others follow (Pyretic Charge, Balin).
+  - "Sacrifice it at the beginning of the next end step if ..." looks at the "if" then (Angrath, the Flame-Chained). Flash with a condition counts wherever the card is cast from
+    (Colossal Rattlewurm).
+  - "Before attackers are declared" is only about the first combat phase of a turn. Whoever wins the game does so before anybody can lose it in the same moment (Fblthp, Impossibly Lost).
+  - Mana for "abilities of creatures" only pays for permanents, and the creature that is tapped for mana cannot be the "another" one that is tapped for the cost (Saruli Caretaker).
+  - Costs no longer count the card that you cast as one in your graveyard or hand.
+  - These did nothing or something wrong, and work now: Grappling Hook, Calix (Guided by Fate), Deepfathom Echo, Phyrexian Dreadnought, Gollum (Scheming Guide), Thieves' Auction, Dead Man's
+    Chest, Siona, Rowan's, Liliana's and Teferi's Talent, Savage Summoning, Null Rod, Daxos the Returned, Krothuss, Party Dude, Bonecache Overseer, Curses that give something to
+    everybody who attacks that player, and Auras that an effect puts onto the battlefield without anything that they could enchant.
 - **Scavenge** is a new keyword.
 
 ## 0.15.0 - 2026-12-26

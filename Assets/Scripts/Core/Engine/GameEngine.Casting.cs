@@ -67,7 +67,7 @@ namespace Commander.Core.Engine
                 sacrificed = State.GetCard(ask.CardId.Value);
             }
 
-            var extra = option.Extra == null ? null : Announcement.ForPayment(State, player, card, option.Extra);
+            var extra = option.Extra == null ? null : Announcement.ForMana(State, player, card, option);
             if (extra != null)
             {
                 foreach (var request in ChooseCostCards(extra, false, new Outcome())) yield return request;
@@ -250,7 +250,8 @@ namespace Commander.Core.Engine
             item.CastFrom = AsSeenBy(player.PlayerId, card, castFrom);
             item.WasSorceryTime = isSorceryTime;
             item.CommanderTaxPaid = spell.Tax;
-            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId))) | UseUpRules(player, card);
+            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId)));
+            UseUpRules(player, card, item);
             item.CastingOption = spell.Option?.Name ?? spell.Permission?.Name;
             item.GiftedPlayerId = gifted?.PlayerId;
             // A card with the same keyword of its own does it once, not twice.
@@ -292,14 +293,14 @@ namespace Commander.Core.Engine
             }
         }
 
-        /// <summary>Uses up what applies to "the next spell you cast".</summary>
-        /// <returns>Whether that makes the spell impossible to counter.</returns>
-        private bool UseUpRules(PlayerState player, CardInstance card)
+        /// <summary>Uses up what applies to "the next spell you cast", and gives it to this one.</summary>
+        private void UseUpRules(PlayerState player, CardInstance card, StackItem item)
         {
             var used = State.RuleEffects.Where(e => (e.Ability.Rule?.IsOnlyNext == true || e.Ability.CostChange?.IsOnlyNext == true) && e.ControllerId == player.PlayerId &&
                 (e.Ability.Rule?.Cards ?? e.Ability.CostChange?.Spells)?.Matches(card, new EffectContext(State, e.Source, e.ControllerId)) != false).ToList();
             State.RuleEffects.RemoveAll(used.Contains);
-            return used.Any(e => e.Ability.Rule?.Type == RuleType.SpellsCannotBeCountered);
+            item.CannotBeCountered |= used.Any(e => e.Ability.Rule?.Type == RuleType.SpellsCannotBeCountered);
+            item.ManaGifts = item.ManaGifts.Concat(used.Where(e => e.Ability.Rule?.Type == RuleType.SpellsGetMore).Select(e => e.Ability.Rule.Gift)).ToList();
         }
 
         private static string DescribeWay(Announcement way) =>
@@ -496,6 +497,8 @@ namespace Commander.Core.Engine
             if (a.TargetSpecs.Any(s => s.ChosenBy != null)) targets = Array.Empty<GameTarget>();
             a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets);
             var specs = targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs;
+            // Nobody is asked for the first targets when one of the others cannot be chosen.
+            if (specs.Any(s => s.IsRequired != null) && !Targeting.CanChooseAll(specs, a.Context)) yield break;
             while (a.Targets.Count < specs.Count)
             {
                 // "Any number of" and "X" targets have a specification for each of them.
@@ -530,7 +533,7 @@ namespace Commander.Core.Engine
                     if (!a.GetPhyrexianChoices(a.X).Any()) options.Clear();
                     a.Targets.RemoveAt(a.Targets.Count - 1);
                 }
-                if (options.Count == 0 && (!spec.IsOptional || (spec.NeedsX > 0 && !spec.CanStop))) yield break;
+                if (options.Count == 0 && (!spec.IsOptional || spec.IsRequired?.Invoke(a.Context) == true || (spec.NeedsX > 0 && !spec.CanStop))) yield break;
                 if (options.Count == 0)
                 {
                     a.Targets.Add(GameTarget.None);

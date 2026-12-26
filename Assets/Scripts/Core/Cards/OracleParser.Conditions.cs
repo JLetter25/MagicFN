@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
         {
             if ((ParseConditionOfTurn(text) ?? ParseConditionOfCasting(text) ?? ParseConditionOfPlayers(text) ?? ParseConditionOfCards(text) ?? ParseDesignationCondition(text) ?? ParseFourthCondition(text) ?? ParseThisWayCondition(text) ?? ParseFifthCondition(text)) is Condition found) return found;
             // "It's your turn or you control a commander"
-            foreach (Match split in Regex.Matches(text, @",? or (?:(?:if )?(?=(?:you|~|it|that|an opponent|there|a) )|if (?=it's |\{))", Options))
+            foreach (Match split in Regex.Matches(text, @",? or (?:(?:if )?(?=(?:you|you've|~|it|that|an opponent|there|a) )|if (?=it's |\{))", Options))
             {
                 var first = ParseCondition(text.Substring(0, split.Index));
                 var second = first == null ? null : ParseCondition(text.Substring(split.Index + split.Length));
@@ -45,7 +45,6 @@ namespace Commander.Core.Cards
                     return Happened((e, c) => e.Type == TriggerType.PutIntoGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken && e.Card.Face.IsPermanent);
                 case "a creature card was put into your graveyard from anywhere this turn":
                     return Happened((e, c) => e.Type == TriggerType.PutIntoGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken && e.Card.Face.HasType("Creature"));
-                case "a card left your graveyard this turn": return Happened((e, c) => e.Type == TriggerType.LeavesGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken);
                 case "a player discarded a card this turn": return Happened((e, _) => e.Type == TriggerType.Discards);
                 case "~ entered this turn": return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == c.Source && e.Snapshot.ZoneChangeCount == c.Remember(c.Source).ZoneChangeCount));
                 case "~ attacked this turn":
@@ -68,6 +67,13 @@ namespace Commander.Core.Cards
                 var did = Regex.Replace(match.Groups["what"].Value.ToLowerInvariant(), "^(?:lose)$", "lost");
                 did = did == "gain" ? "gained" : did == "draw" ? "drawn" : did == "discard" || did == "sacrifice" || did == "create" ? did + (did[did.Length - 1] == 'e' ? "d" : "ed") : did;
                 return ParseHistoryCondition($"you've {did} {match.Groups["rest"].Value}")?.Not;
+            }
+            match = Regex.Match(text, @"^(?:an?|(?<n>\w+) or more) cards? left your graveyard this turn$", Options);
+            if (match.Success)
+            {
+                // A card that leaves it twice counts twice.
+                var n = match.Groups["n"].Success ? ParseWord(match.Groups["n"].Value.ToLowerInvariant()) : 1;
+                return n < 1 ? null : new Condition(text, c => c.State.History.Count(e => e.Type == TriggerType.LeavesGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken) >= n);
             }
             match = Regex.Match(text, @"^(?<who>a player|an opponent) (?<what>lost|gained) (?<n>\w+) or more life this turn$", Options);
             if (match.Success)

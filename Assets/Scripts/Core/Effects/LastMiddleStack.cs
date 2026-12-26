@@ -85,7 +85,7 @@ namespace Commander.Core.Effects
         {
             var controllers = permanents.Find(c).Select(o => o.ControllerId).Distinct().ToList();
             foreach (var request in new ShuffleIntoLibrary(permanents).Run(c)) yield return request;
-            if (c.State.IsMoveOpen) yield return null;
+            foreach (var request in Effect.CatchUp(c.Game)) yield return request;
             var found = new Dictionary<int, CardInstance>();
             foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => controllers.Contains(p.PlayerId)))
             {

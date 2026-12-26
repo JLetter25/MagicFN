@@ -29,7 +29,7 @@ namespace Commander.Core.Effects
             var from = _from.Find(context).FirstOrDefault();
             var to = _to.Find(context).FirstOrDefault();
             if (from == null || to == null || from == to) yield break;
-            foreach (var (type, count) in from.Counters.Where(c => c.Value > 0).Select(c => (c.Key, c.Value)).ToList())
+            foreach (var (type, count) in from.Counters.Where(c => c.Value > 0 && context.Game.CanGetCounters(to.InstanceId, c.Key)).Select(c => (c.Key, c.Value)).ToList())
             {
                 var number = count;
                 if (!_movesAll)
@@ -40,8 +40,7 @@ namespace Commander.Core.Effects
                     number = ask.Value;
                 }
                 if (number == 0) continue;
-                context.Game.AddCounters(from.InstanceId, type, -number);
-                context.Game.AddCounters(to.InstanceId, type, number);
+                context.Game.MoveCounters(from.InstanceId, to.InstanceId, type, number);
             }
         }
     }

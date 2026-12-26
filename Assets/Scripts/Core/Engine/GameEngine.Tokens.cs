@@ -181,7 +181,8 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> MakeOneByOne(PlayerState player, TokenKind kind, List<CardInstance> entered, int counters = 0)
         {
             var original = kind.Original;
-            var definition = original == null ? kind.Token : State.GetCard(original.CardId).Definition;
+            // The definition of a face-down card must not tell others what it is.
+            var definition = original == null ? kind.Token : original.IsFaceDown ? FaceDown.GetPublicDefinition(original.Face) : State.GetCard(original.CardId).Definition;
             // A copy of a double-faced card has both faces, each with the exceptions, and the same one is up (707.8a). If the card was
             // something else when it was copied, the token is that whichever face is up.
             var isSomethingElse = original?.IsSomethingElse == true;

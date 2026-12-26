@@ -318,6 +318,57 @@ namespace Commander.Core.State
 
         internal void Touch() => Version++;
 
+        /// <summary>
+        /// Works something out as if a card had already left its zone. A spell that is being cast is on the stack while its cost is
+        /// determined (601.2a, 601.2f), so it no longer counts among the cards in a hand or a graveyard.
+        /// </summary>
+        /// <param name="card">It stays where it is.</param>
+        /// <param name="changesOthers">Whether the looks of other cards matter, which may depend on that number too.</param>
+        internal T Without<T>(CardInstance card, bool changesOthers, Func<T> find)
+        {
+            if (card.Zone == ZoneType.Stack || card.Zone == ZoneType.Battlefield) return find();
+            var (owner, zone) = (GetPlayer(card.OwnerId), card.Zone);
+            // The list itself stays as it is, because somebody may be going through it to find what can be played.
+            var before = owner.ExchangeZone(zone, owner.GetZone(zone).Where(c => c != card).ToList());
+            if (changesOthers) Touch();
+            try
+            {
+                return find();
+            }
+            finally
+            {
+                owner.ExchangeZone(zone, before);
+                if (changesOthers) Touch();
+            }
+        }
+
+        /// <summary>
+        /// Works something out as it was before some permanents entered the battlefield. How a permanent enters does not depend on what
+        /// enters at the same moment (614.12), and cards that come from the same graveyard are still there for it.
+        /// </summary>
+        internal T Before<T>(IReadOnlyCollection<CardInstance> entered, Func<T> find)
+        {
+            if (entered == null || entered.Count == 0) return find();
+            var fromGraveyard = entered.Where(card => Moves.LastOrDefault(m => m.Card.CardId == card.InstanceId).From == ZoneType.Graveyard).ToList();
+            var before = Players.Select(p => (Player: p,
+                Battlefield: p.ExchangeZone(ZoneType.Battlefield, p.Battlefield.Where(c => !entered.Contains(c)).ToList()),
+                Graveyard: p.ExchangeZone(ZoneType.Graveyard, p.Graveyard.Concat(fromGraveyard.Where(c => c.OwnerId == p.PlayerId)).ToList()))).ToList();
+            Touch();
+            try
+            {
+                return find();
+            }
+            finally
+            {
+                foreach (var (player, battlefield, graveyard) in before)
+                {
+                    player.ExchangeZone(ZoneType.Battlefield, battlefield);
+                    player.ExchangeZone(ZoneType.Graveyard, graveyard);
+                }
+                Touch();
+            }
+        }
+
         /// <summary>What effects do to a permanent. It is worked out once for everything on the battlefield, after each change of the game.</summary>
         internal IEnumerable<AppliedChange> GetAppliedChanges(CardInstance card)
         {

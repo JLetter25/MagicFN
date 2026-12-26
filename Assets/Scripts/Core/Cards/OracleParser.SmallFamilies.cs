@@ -46,13 +46,16 @@ namespace Commander.Core.Cards
                 case "the declare attackers step": return When((s, _) => s.Step == TurnStep.DeclareAttackers);
                 case "the declare blockers step on an opponent's turn": return When((s, isYours) => !isYours && s.Step == TurnStep.DeclareBlockers);
                 case "the end of combat step": return When((s, isYours) => s.Step == TurnStep.EndOfCombat);
-                case "your turn, before attackers are declared": return When((s, isYours) => isYours && s.Step < TurnStep.DeclareAttackers);
-                case "before attackers are declared": return When((s, isYours) => s.Step < TurnStep.DeclareAttackers);
-                case "before the combat damage step": return When((s, isYours) => s.Step < TurnStep.FirstStrikeDamage);
-                case "before combat or during combat before blockers are declared": return When((s, isYours) => s.Step < TurnStep.DeclareBlockers);
+                case "your turn, before attackers are declared": return When((s, isYours) => isYours && IsStillBefore(s, TurnStep.DeclareAttackers));
+                case "before attackers are declared": return When((s, isYours) => IsStillBefore(s, TurnStep.DeclareAttackers));
+                case "before the combat damage step": return When((s, isYours) => IsStillBefore(s, TurnStep.FirstStrikeDamage));
+                case "before combat or during combat before blockers are declared": return When((s, isYours) => IsStillBefore(s, TurnStep.DeclareBlockers));
                 default: return null;
             }
         }
+
+        /// <summary>Only the first combat phase of a turn counts (506.8d).</summary>
+        private static bool IsStillBefore(GameState state, TurnStep step) => state.Step < step && (state.CombatsThisTurn == 0 || (state.CombatsThisTurn == 1 && state.Step.IsCombat()));
 
         private bool TryCastOnly(string line)
         {

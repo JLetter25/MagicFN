@@ -458,6 +458,9 @@ namespace Commander.Core.Cards
             };
         }
 
+        /// <summary>"Abilities of creatures" are those of permanents. Only "abilities of creature sources" can also be those of cards elsewhere.</summary>
+        private static bool IsAboutSources(string text) => Regex.IsMatch(text, @"\bsources?$", Options);
+
         /// <summary>For "to cast creature spells", "on costs that contain {X}" and "to cast artifact spells or activate abilities of artifacts".</summary>
         private ManaRestriction ParseRestriction(string text)
         {
@@ -494,10 +497,10 @@ namespace Commander.Core.Cards
             var isAnySource = !match.Groups["source"].Success;
             var sources = isAnySource ? null : ParsePermanents(Regex.Replace(Regex.Replace(match.Groups["source"].Value, "^an? ", "", Options), @"\bsources?$", "permanents", Options));
             if (!isAnySource && sources == null) return ParsePurposes(text);
-            var isAnywhere = isAnySource || Regex.IsMatch(match.Groups["source"].Value, @"\bsources?$", Options);
+            var isInAnyZone = isAnySource || IsAboutSources(match.Groups["source"].Value);
             return new ManaRestriction("only " + text, p =>
                 (spells != null && p.Spell != null && (spells.Value.Filter == null || p.IsSpellThat(spells.Value.Filter))) ||
-                (hasAbilities && p.AbilitySource != null && (isAnywhere || p.IsAbilityOfPermanent) && (sources == null || p.IsAbilityOf(sources))));
+                (hasAbilities && p.AbilitySource != null && (isInAnyZone || p.IsAbilityOfPermanent) && (sources == null || p.IsAbilityOf(sources))));
         }
     }
 }

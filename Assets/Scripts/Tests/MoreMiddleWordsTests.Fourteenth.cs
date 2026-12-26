@@ -428,20 +428,26 @@ namespace Commander.Tests
             var sizes = game.State.Players.Select(p => p.Library.Count).ToList();
             var guff = game.Put(0, Real("Guff Rewrites History"), ZoneType.Hand);
             game.GiveMana(0, "RCC");
-            Assert.That(FindError(game, 0, guff, null, On(glow), On(hers), GameTarget.None, On(token)), Is.Not.Null, "no enchantments");
-            Assert.That(FindError(game, 0, guff, null, On(bear), GameTarget.None, GameTarget.None, On(token)), Is.Not.Null, "she has something, so that is a target");
-            game.Submit(new CastSpell(0, guff.InstanceId, targets: new[] { On(stolen), On(hers), GameTarget.None, On(token) }));
+            Assert.That(FindError(game, 0, guff, null, On(bear), On(hers), GameTarget.None, On(token)), Is.Not.Null, "One of them has nothing, and it needs a target of each player (601.2c).");
+            Effects(game).CreateTokens(2, TestGame.Bear, 1, false);
+            var last = game.Named(2, "Bear").Single();
+            Assert.That(FindError(game, 0, guff, null, On(glow), On(hers), On(last), On(token)), Is.Not.Null, "no enchantments");
+            Assert.That(FindError(game, 0, guff, null, On(bear), GameTarget.None, On(last), On(token)), Is.Not.Null);
+            game.Submit(new CastSpell(0, guff.InstanceId, targets: new[] { On(stolen), On(hers), On(last), On(token) }));
             game.PassAround();
             // You controlled the creature, and it goes to its owner. The question comes in turn order, when all have exiled their cards.
-            Assert.That((stolen.Zone, healing.Zone, hers.Zone), Is.EqualTo((ZoneType.Library, ZoneType.Exile, ZoneType.Exile)));
+            Assert.That((stolen.Zone, healing.Zone, hers.Zone), Is.EqualTo((ZoneType.Exile, ZoneType.Exile, ZoneType.Exile)));
             Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(0));
             game.Say("Healing");
             Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(1));
             game.Say("Hers");
+            // The creature that you had stolen is the only one that its owner finds.
+            Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(2));
+            game.Say("Stolen");
             game.ResolveStack();
-            Assert.That((game.Player(0).Life, hers.Zone, hers.ControllerId, bear.Zone), Is.EqualTo((43, ZoneType.Battlefield, 1, ZoneType.Battlefield)));
-            // The one with the token has only lands, and the one who only owned something exiles nothing.
-            Assert.That(game.State.Players.Select(p => p.Library.Count), Is.EqualTo(new[] { sizes[0] - 1, sizes[1], sizes[2] + 1, sizes[3] }));
+            Assert.That((game.Player(0).Life, hers.Zone, hers.ControllerId, bear.Zone, stolen.Zone, stolen.ControllerId), Is.EqualTo((43, ZoneType.Battlefield, 1, ZoneType.Battlefield, ZoneType.Battlefield, 2)));
+            // The last one has only lands and finds nothing.
+            Assert.That(game.State.Players.Select(p => p.Library.Count), Is.EqualTo(new[] { sizes[0] - 1, sizes[1], sizes[2], sizes[3] }));
             Assert.That(game.State.Players.SelectMany(p => p.Exile).Count(c => c.Name == "Meadow" && c.CameFrom == ZoneType.Library), Is.EqualTo(0));
         }
 

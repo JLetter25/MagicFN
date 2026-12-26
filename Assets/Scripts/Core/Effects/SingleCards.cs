@@ -162,13 +162,12 @@ namespace Commander.Core.Effects
             if (!c.IsSourceStillThere) yield break;
             while (c.Source.GetCounters(CounterType.PlusOnePlusOne) > 0)
             {
-                var others = c.State.Battlefield.Where(o => o.IsCreature && o != c.Source).ToList();
+                var others = c.State.Battlefield.Where(o => o.IsCreature && o != c.Source && c.Game.CanGetCounters(o.InstanceId, CounterType.PlusOnePlusOne)).ToList();
                 if (others.Count == 0) yield break;
                 var ask = Pick(c, c.Controller, $"move a +1/+1 counter onto another creature? It has {c.Source.GetCounters(CounterType.PlusOnePlusOne)} left.", others, "Move one onto {0}", "Move no more");
                 yield return ask;
                 if (ask.CardId == null) yield break;
-                c.Game.AddCounters(c.Source.InstanceId, CounterType.PlusOnePlusOne, -1);
-                c.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, 1);
+                if (c.Game.MoveCounters(c.Source.InstanceId, ask.CardId.Value, CounterType.PlusOnePlusOne) == 0) yield break;
             }
         }
 

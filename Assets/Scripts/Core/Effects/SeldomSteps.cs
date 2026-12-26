@@ -148,12 +148,8 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> MoveCounters(EffectContext c, CardSet from, CardSet to, string type, Effect then)
         {
             var (one, other) = (from.Find(c).FirstOrDefault(), to.Find(c).FirstOrDefault());
-            if (one == null || other == null || one == other || one.GetCounters(type) == 0) yield break;
-            var (count, before) = (one.GetCounters(type), other.GetCounters(type));
-            c.Game.AddCounters(other.InstanceId, type, count);
-            // A permanent that cannot have counters gets none, and then they stay where they are.
-            if (other.GetCounters(type) == before) yield break;
-            c.Game.AddCounters(one.InstanceId, type, -count);
+            var count = one == null || other == null ? 0 : c.Game.MoveCounters(one.InstanceId, other.InstanceId, type, one.GetCounters(type));
+            if (count == 0) yield break;
             c.LastAmount = count;
             foreach (var request in then.Run(c)) yield return request;
         }

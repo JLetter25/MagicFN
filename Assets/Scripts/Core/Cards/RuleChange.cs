@@ -95,6 +95,9 @@ namespace Commander.Core.Cards
         /// <summary>"You may plot nonland cards from the top of your library": <see cref="RuleChange.Cards"/>.</summary>
         PlotsFromLibrary,
 
+        /// <summary>The next matching spell gets <see cref="RuleChange.Gift"/>, such as a counter that it enters with.</summary>
+        SpellsGetMore,
+
         /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
         ExtraMana,
 

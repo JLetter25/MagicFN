@@ -842,6 +842,14 @@ namespace Commander.Core.State
                 _usedThisTurn.Remove((ability, 2));
                 _exhausted.Remove(ability);
             }
+            foreach (var ability in copied.Triggers.Cast<Ability>().Concat(copied.Activated).Where(a => a.OnlyNewModes || a.OnlyNewModesForGood))
+            {
+                for (var mode = 0; mode < ability.Modes.Count; mode++)
+                {
+                    _usedThisTurn.Remove((ability.LimitKey, mode));
+                    _exhausted.Remove((ability.LimitKey, mode));
+                }
+            }
         }
 
         // For "if this is the second time this ability has resolved this turn".

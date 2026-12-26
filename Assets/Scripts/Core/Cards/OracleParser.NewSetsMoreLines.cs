@@ -27,19 +27,18 @@ namespace Commander.Core.Cards
                 }));
                 return true;
             }),
-            new Reading<object>(@"Each other creature you control gets (?<size>\+\d+/\+\d+) as long as it's not attacking or blocking\.", (p, m) =>
+            new Reading<object>(@"Each other creature you control gets \+(?<p>\d+)/\+(?<t>\d+) as long as it's not attacking or blocking\.", (p, m) =>
             {
-                var rules = p.ParseStaticRules($"Other creatures you control get {m.Groups["size"].Value}");
-                if (rules == null || rules.Any(r => r.Change == null || r.Cards == null)) return false;
-                foreach (var rule in rules)
+                if (!(p.ParsePermanents("other creatures you control") is CardFilter others)) return false;
+                p._behavior.Statics.Add(new StaticAbility(m.Value)
                 {
-                    var others = rule.Cards;
-                    rule.Cards = new CardFilter(others.Text + " that aren't attacking or blocking")
+                    AppliesTo = TriggerSubject.Matching,
+                    Cards = new CardFilter("other creatures you control that aren't attacking or blocking")
                     {
                         Where = (card, c) => others.Matches(card, c) && !(c.State.Combat is CombatState combat && (combat.Attackers.Any(a => a.CardId == card.InstanceId) || combat.FindBlockedBy(card.InstanceId).Any()))
-                    };
-                }
-                p._behavior.Statics.AddRange(rules);
+                    },
+                    Change = new Modification { Power = int.Parse(m.Groups["p"].Value), Toughness = int.Parse(m.Groups["t"].Value) },
+                });
                 return true;
             }),
             // It keeps no other creature types.

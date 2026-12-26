@@ -75,7 +75,7 @@ namespace Commander.Core.Cards
             // Only "when this enters" knows the X that was paid.
             var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source);
             if (modes == null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
-            var limit = isOnce && conditions.Count > 1 ? new object() : null;
+            var limit = (isOnce || _onlyNewModes) && conditions.Count > 1 ? new object() : null;
             foreach (var when in conditions)
             {
                 var ability = WithModes(new TriggeredAbility(line, when, modes.ToArray())

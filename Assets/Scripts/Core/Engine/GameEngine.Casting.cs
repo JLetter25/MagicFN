@@ -564,8 +564,8 @@ namespace Commander.Core.Engine
                 if (ask.Answer.IsCancel) yield break;
                 if (ask.Value < 0) break;
                 a.Modes.Add(ask.Value);
-                if (a.Ability.OnlyNewModesForGood) a.Card.Exhaust((a.Ability, ask.Value));
-                else if (a.Ability.OnlyNewModes) a.Card.UseOncePerTurn((a.Ability, ask.Value));
+                if (a.Ability.OnlyNewModesForGood) a.Card.Exhaust((a.Ability.LimitKey, ask.Value));
+                else if (a.Ability.OnlyNewModes) a.Card.UseOncePerTurn((a.Ability.LimitKey, ask.Value));
             }
             if (a.Ability != null && a.Modes.Count < a.Ability.GetMinimumModes(a.Context)) yield break;
             a.Modes.Sort(); // They happen in the order in which they are printed.

@@ -494,6 +494,8 @@ namespace Commander.Core.Cards
                 var comma = _name.IndexOf(',');
                 var shortName = _typeLine.Contains("Legendary") && FindTitledName(line) is string titled ? titled : comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 _nameInTokens = shortName ?? _name;
+                // The untap symbol is no name.
+                if (shortName?.Length == 1 && comma > 0) line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b(?!\}})", "~", RegexOptions.CultureInvariant);
                 if (shortName != null && shortName.Length > 1 && shortName != "The")
                 {
                     // "A green Lizard creature" is not about the legend that is called Lizard.

@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
                 "create X tapped and attacking tokens that are copies of ~, except they aren't legendary, where X is the number of cards you've discarded this turn. Exile those tokens"),
             (@"\byou may play the top card of your library\b", "you may play lands and cast spells from the top of your library"),
             (@"\bThe owner of ((?:up to one )?(?:other )?target [^.]+?) puts it (?!on their choice)", "Choose $1. Its owner puts it "),
-            (@"\bthe owner of ((?:up to one )?(?:other )?target [^.]+?) puts it ", "choose $1. Its owner puts it "),
+            (@"\bthe owner of ((?:up to one )?(?:other )?target [^.]+?) puts it (?!on their choice)", "choose $1. Its owner puts it "),
             (@"^(This spell|~) costs (\{\d+\}) less to cast during your turn\.$", "$1 costs $2 less to cast if it's your turn."),
             (@"\b(Spend this mana only to cast [A-Z][a-z]+ spells) and activate abilities of ([A-Z][a-z]+ sources)\b", "$1 or activate abilities of $2"),
             (@"\b(if|as long as) there(?:'s| is) an? ([^,.""]+?) card in your graveyard\b", "$1 there are one or more $2 cards in your graveyard"),

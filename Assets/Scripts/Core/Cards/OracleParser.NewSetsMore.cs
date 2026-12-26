@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
             (@"\bthat attacking creature\b", "that creature"),
             (@"\bit also (gains|deals|gets)\b", "it $1"),
             (@"(?<=\. )Sacrifice those lands (at the beginning of your next end step)\.", "Sacrifice them $1."),
-            (@"\b(You may cast that card without paying its mana cost) if that spell's mana value is equal to or less than\b", "$1 if it's a spell with mana value less than or equal to"),
+            (@"\b(You may cast that card without paying its mana cost if that spell's mana value is) equal to or less than\b", "$1 less than or equal to"),
             (@"\b([a-z]+ or more|the number of) differently named (lands)( you control)?\b", "$1 $2$3 with different names"),
             (@"~'s base power and toughness become (\d+/\d+)\.", "~ has base power and toughness $1."),
             (@"\b(For each opponent, choose up to one target creature that player controls\. ~ deals [^.]+?) to each of the chosen creatures\.", "$1 to each of those creatures."),

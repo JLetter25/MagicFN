@@ -52,6 +52,9 @@ namespace Commander.Core.Cards
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
 
+        /// <summary>What a limit such as "once each turn" or "that hasn't been chosen" is counted for.</summary>
+        internal virtual object LimitKey => this;
+
         /// <summary>For "Each mode must target a different player."</summary>
         internal bool HasOwnPlayerForEachMode { get; set; }
 
@@ -244,8 +247,9 @@ namespace Commander.Core.Cards
         internal bool IsAlsoInCommandZone { get; set; }
         public bool IsOncePerTurn { get; internal set; }
 
-        /// <summary>What counts for <see cref="IsOncePerTurn"/>. An ability with several events ("enters or attacks") is one <see cref="TriggeredAbility"/> for each, and they share this.</summary>
+        /// <summary>What counts for <see cref="IsOncePerTurn"/> and <see cref="Ability.OnlyNewModes"/>. An ability with several events ("enters or attacks") is one <see cref="TriggeredAbility"/> for each, and they share this.</summary>
         internal object SharedLimit { get; set; }
+        internal override object LimitKey => SharedLimit ?? this;
 
         /// <summary>For "Do this only once each turn": it does not trigger any more once its controller has done it this turn (603.2h). See <see cref="EffectContext.WasDone"/>.</summary>
         internal object DoneOnce { get; set; }

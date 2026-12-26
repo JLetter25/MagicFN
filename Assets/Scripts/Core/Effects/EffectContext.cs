@@ -14,7 +14,7 @@ namespace Commander.Core.Effects
         internal CardSnapshot(CardInstance card)
         {
             CardId = card.InstanceId;
-            Name = card.Name;
+            (Name, Names) = (card.Name, card.Names);
             ControllerId = card.ControllerId;
             OwnerId = card.OwnerId;
             Power = card.Power;
@@ -32,6 +32,9 @@ namespace Commander.Core.Effects
             ManaSpent = card.ManaSpent;
             Looks = card.Effective;
             Face = card.FaceToCopy;
+            IsSomethingElse = card.IsFaceDown || card.CopiedFace != null;
+            IsMerged = card.MergedCards.Count > 0;
+            FaceIndex = card.CurrentFaceIndex;
             ChosenType = card.ChosenType;
             NotedNumber = card.NotedNumber;
             NotedCard = card.NotedCard;
@@ -45,6 +48,9 @@ namespace Commander.Core.Effects
 
         public int CardId { get; }
         public string Name { get; }
+
+        /// <summary>The names that count for the rules. A face-down card had none.</summary>
+        internal IReadOnlyList<string> Names { get; }
         public int ControllerId { get; }
         public int OwnerId { get; }
         public int Power { get; }
@@ -75,6 +81,11 @@ namespace Commander.Core.Effects
 
         /// <summary>What a copy of it looks like.</summary>
         internal CardCharacteristics Face { get; }
+
+        /// <summary>Whether that is not one of its own faces, because it was a copy itself, merged or face down.</summary>
+        internal bool IsSomethingElse { get; }
+        internal bool IsMerged { get; }
+        internal int FaceIndex { get; }
         internal string ChosenType { get; }
 
         /// <summary>For ninjutsu: whom it was attacking, or None.</summary>

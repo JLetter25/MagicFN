@@ -427,7 +427,6 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>"Choose a creature type." Effects after it can refer to "the chosen type".</summary>
     /// <summary>"As this enters, choose a card name."</summary>
     internal static class ChooseCardName
     {
@@ -441,11 +440,20 @@ namespace Commander.Core.Effects
         public static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, string kind)
         {
             bool IsKnown(CardInstance c) => !c.IsToken && !c.HasLeftGame && !c.IsEmblem && !c.IsHidden && !FaceDown.Is(c.Face) && (c.OwnerId == playerId || (c.Zone != ZoneType.Library && c.Zone != ZoneType.Hand));
-            bool Fits(CardInstance c) => kind.Length == 0 || (kind == "nonland" ? !c.Face.HasType("Land") : c.Face.HasType(Wording.Capitalize(kind)));
-            var names = state.Cards.Where(c => IsKnown(c) && Fits(c)).OrderBy(c => (c.ControllerId == playerId ? 4 : 0) + (c.Zone == ZoneType.Battlefield ? 0 : 2) + (c.Effective.Activated.Any() ? 0 : 1)).ThenBy(c => c.Name, StringComparer.Ordinal)
-                .Select(c => c.Name).Distinct().DefaultIfEmpty(name).ToList();
+            bool Fits(CardCharacteristics side) => kind.Length == 0 || (kind == "nonland" ? !side.HasType("Land") : side.HasType(Wording.Capitalize(kind)));
+            var names = state.Cards.Where(IsKnown).OrderBy(c => (c.ControllerId == playerId ? 4 : 0) + (c.Zone == ZoneType.Battlefield ? 0 : 2) + (c.Effective.Activated.Any() ? 0 : 1)).ThenBy(c => c.Name, StringComparer.Ordinal)
+                .SelectMany(c => FindSides(c).Where(Fits).SelectMany(s => s.Names)).Distinct().DefaultIfEmpty(name).ToList();
             return new ChoiceRequest(ChoiceType.CardName, playerId, $"{name}: choose {(kind.Length == 0 ? "a" : Wording.AddArticle(kind))} card name.", names.Select(n => new ChoiceOption(n)), card.InstanceId);
         }
+
+        /// <summary>
+        /// What a card is now and each of its sides. The names of both halves, of the back and of an Adventure can be chosen as well, and only
+        /// what that side is counts for it (201.4b to 201.4f).
+        /// </summary>
+        private static IEnumerable<CardCharacteristics> FindSides(CardInstance card) =>
+            (card.CopiedFace == null ? Enumerable.Empty<CardCharacteristics>() : new[] { card.Face }).Concat(Enumerable.Range(0, Math.Max(1, card.Definition.CardFaces.Length)).Select(i => CardCharacteristics.Of(card.Definition, i)));
+
+        public static IEnumerable<string> FindNames(CardInstance card) => FindSides(card).SelectMany(s => s.Names);
     }
 
     public sealed class ChooseCreatureType : Effect

@@ -95,7 +95,7 @@ namespace Commander.Core.Cards
             {
                 var other = match.Groups["as"].Value == "~" ? CardSet.Source : _scope.That ?? _scope.It;
                 if (other == null) return false;
-                conditions.Add((card, c) => !card.IsFaceDown && other.Recall(c).Any(o => c.Remember(o).Name == card.Name));
+                conditions.Add((card, c) => other.Recall(c).Any(o => card.HasNameOf(c.Remember(o).Names)));
                 text = match.Groups["rest"].Value;
                 return true;
             }

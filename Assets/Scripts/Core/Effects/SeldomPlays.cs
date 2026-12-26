@@ -169,7 +169,7 @@ namespace Commander.Core.Effects
         public enum FoundCards { Enter, LoseTwo, CastOthers }
 
         /// <summary>"Search your library for up to three artifact cards with different names."</summary>
-        public static IEnumerable<ChoiceRequest> SearchDifferent(EffectContext c, CardFilter filter, Amount count, Func<CardInstance, object> by, FoundCards then)
+        public static IEnumerable<ChoiceRequest> SearchDifferent(EffectContext c, CardFilter filter, Amount count, Func<CardInstance, CardInstance, bool> differ, FoundCards then)
         {
             var you = c.Controller;
             c.Selected.Clear();
@@ -179,7 +179,7 @@ namespace Commander.Core.Effects
                 yield break;
             }
             var found = new List<CardInstance>();
-            foreach (var request in PickAny(c, Searching.FindChooser(c, you, you), "which cards do you find", "Find {0}", before => Searching.FindCards(c, you, you).Where(o => filter.Matches(o, c) && before.All(b => !Equals(by(b), by(o)))).GroupBy(o => o.Name).Select(g => g.First()),
+            foreach (var request in PickAny(c, Searching.FindChooser(c, you, you), "which cards do you find", "Find {0}", before => Searching.FindCards(c, you, you).Where(o => filter.Matches(o, c) && before.All(b => differ(o, b))).GroupBy(o => o.Name).Select(g => g.First()),
                 found, count.Evaluate(c))) yield return request;
             Searching.GiveAway(c, you, you, found);
             c.Game.ReportSearch(you.PlayerId);
@@ -219,11 +219,11 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Return any number of cards with different mana values from your graveyard", or with a limited sum.</summary>
-        public static IEnumerable<ChoiceRequest> ReturnSome(EffectContext c, CardFilter filter, Func<CardInstance, object> by, Func<CardInstance, int> worth, int most, bool toBattlefield)
+        public static IEnumerable<ChoiceRequest> ReturnSome(EffectContext c, CardFilter filter, Func<CardInstance, CardInstance, bool> differ, Func<CardInstance, int> worth, int most, bool toBattlefield)
         {
             var chosen = new List<CardInstance>();
             foreach (var request in PickAny(c, c.ControllerId, "which cards do you return", "Return {0}", before => c.Controller.Graveyard.Where(o => filter.Matches(o, c) &&
-                (by == null || before.All(b => !Equals(by(b), by(o)))) && (worth == null || before.Sum(worth) + worth(o) <= most)), chosen)) yield return request;
+                (differ == null || before.All(b => differ(o, b))) && (worth == null || before.Sum(worth) + worth(o) <= most)), chosen)) yield return request;
             var ids = chosen.Select(o => o.InstanceId).ToList();
             if (toBattlefield) foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, _ => c.ControllerId, false)) yield return request;
             else c.Game.MoveCards(ids, ZoneType.Hand);

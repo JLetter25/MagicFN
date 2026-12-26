@@ -105,7 +105,7 @@ namespace Commander.Core.Cards
         /// <summary>The permanent that gave an ability in which its name is written: what was unattached for it, or of several with that name the one attached to the owner.</summary>
         private static CardInstance FindGiver(string name, EffectContext context) => context.Paid.Any(p => p.Kind == CostKind.Unattach)
             ? context.State.Battlefield.FirstOrDefault(o => context.Paid.Any(p => p.Kind == CostKind.Unattach && p.Card.CardId == o.InstanceId))
-            : context.State.Battlefield.Where(o => o.Name == name).OrderByDescending(o => o.AttachedToId == context.Source.InstanceId).FirstOrDefault();
+            : context.State.Battlefield.Where(o => o.IsNamed(name)).OrderByDescending(o => o.AttachedToId == context.Source.InstanceId).FirstOrDefault();
 
         private Condition ParseSeldomCondition(string text)
         {

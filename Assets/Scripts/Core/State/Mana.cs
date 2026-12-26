@@ -10,42 +10,33 @@ namespace Commander.Core.State
     /// <summary>What mana is about to be spent on. Exactly one of the two is set.</summary>
     public sealed class ManaPurpose
     {
-        private readonly CardInstance _spellCard;
+        private readonly int _faceIndex;
 
-        private ManaPurpose(CardCharacteristics spell, CardInstance spellCard, CardInstance abilitySource)
-        {
-            Spell = spell;
-            _spellCard = spellCard;
-            AbilitySource = abilitySource;
-        }
+        private ManaPurpose(CardInstance spellCard, int faceIndex, CardInstance abilitySource) => (SpellCard, _faceIndex, AbilitySource) = (spellCard, faceIndex, abilitySource);
 
-        public CardCharacteristics Spell { get; }
+        /// <summary>The face that is cast, or null for an ability.</summary>
+        public CardCharacteristics Spell => SpellCard?.GetFace(_faceIndex);
         public CardInstance AbilitySource { get; }
 
-        /// <param name="spell">The face that is cast.</param>
-        /// <param name="card">The card, if that face is the one that is up. Effects may have changed its types.</param>
-        public static ManaPurpose Cast(CardCharacteristics spell, CardInstance card = null) => new ManaPurpose(spell, card, null);
-        public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, null, source);
+        /// <param name="card">The card, which may still be where it is cast from.</param>
+        /// <param name="faceIndex">The face that is cast.</param>
+        public static ManaPurpose Cast(CardInstance card, int faceIndex) => new ManaPurpose(card, faceIndex, null);
+        public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, 0, source);
 
         /// <summary>Whether what is paid contains {X}.</summary>
         internal bool HasX { get; set; }
-        internal ManaPurpose With(bool hasX, GameState state)
-        {
-            HasX = hasX;
-            _changeColors = colors => state.ChangeColors(colors);
-            return this;
-        }
-
-        /// <summary>The spell or the source of the ability, or null when only a face of it is known.</summary>
-        internal CardInstance SpellCard => _spellCard;
+        internal CardInstance SpellCard { get; }
 
         /// <summary>The colors of the spell, with what effects do to them.</summary>
-        internal IEnumerable<ManaType> SpellColors => _spellCard?.Effective.Colors ?? _changeColors?.Invoke(Spell.Colors) ?? Spell.Colors;
-        private Func<IReadOnlyCollection<ManaType>, IReadOnlyCollection<ManaType>> _changeColors;
+        internal IReadOnlyCollection<ManaType> SpellColors => SpellCard.AsSpell(_faceIndex, () => SpellCard.Effective.Colors);
 
-        internal bool IsSpellOfOnly(ManaType color) => Spell != null && SpellColors.Distinct().SequenceEqual(new[] { color });
-        internal bool IsSpellOf(string type) => Spell != null && type != null && (_spellCard?.Effective.HasType(type) ?? Spell.HasType(type));
+        internal bool IsSpellOfOnly(ManaType color) => SpellCard != null && SpellColors.Distinct().SequenceEqual(new[] { color });
+        internal bool IsSpellOf(string type) => SpellCard != null && type != null && SpellCard.AsSpell(_faceIndex, () => SpellCard.Effective.HasType(type));
         internal bool IsAbilityOf(string type) => AbilitySource != null && type != null && AbilitySource.Effective.HasType(type);
+
+        /// <summary>For spells and sources of abilities that a filter describes. It only looks at the card itself, so it does not matter whose point of view it is.</summary>
+        internal bool IsSpellThat(Effects.CardFilter fits) => SpellCard != null && fits.MatchesSpell(SpellCard, _faceIndex, new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId));
+        internal bool IsAbilityOf(Effects.CardFilter fits) => AbilitySource != null && fits.Matches(AbilitySource, new Effects.EffectContext(AbilitySource.Game, AbilitySource, AbilitySource.ControllerId));
     }
 
     /// <summary>A limit on what mana may pay for, as in "Spend this mana only to cast creature spells."</summary>

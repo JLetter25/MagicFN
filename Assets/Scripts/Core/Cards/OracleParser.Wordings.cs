@@ -833,7 +833,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var (n, filter) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), ParsePermanents(match.Groups["what"].Value));
-                return n < 1 || filter == null ? null : new Condition(text, c => c.Controller.Battlefield.Where(o => !o.IsFaceDown && filter.Matches(o, c)).GroupBy(o => o.Name).Any(g => g.Count() >= n));
+                return n < 1 || filter == null ? null : new Condition(text, c => CardNames.Group(c.Controller.Battlefield.Where(o => filter.Matches(o, c))).Any(g => g.Count() >= n));
             }
             match = Regex.Match(text, "^you control (?<n>[a-z]+) or more creatures with different powers$", Options);
             if (match.Success)

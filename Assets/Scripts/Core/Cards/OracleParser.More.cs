@@ -253,7 +253,7 @@ namespace Commander.Core.Cards
                     if (!(it.Recall(c).FirstOrDefault() is CardInstance one)) return false;
                     // The same card is another object once it has moved, such as into the graveyard.
                     var then = c.Remember(one);
-                    bool HasItsName(CardInstance o) => !then.IsFaceDown && !o.IsFaceDown && (o != one || then.ZoneChangeCount != one.ZoneChangeCount) && o.Name == then.Name;
+                    bool HasItsName(CardInstance o) => (o != one || then.ZoneChangeCount != one.ZoneChangeCount) && o.HasNameOf(then.Names);
                     return !c.Controller.Battlefield.Any(o => o.IsCreature && HasItsName(o)) && !c.Controller.Graveyard.Any(o => o.Face.HasType("Creature") && HasItsName(o));
                 });
             }

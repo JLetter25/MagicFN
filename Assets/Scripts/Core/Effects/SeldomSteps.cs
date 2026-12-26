@@ -106,7 +106,7 @@ namespace Commander.Core.Effects
                 c.Game.MoveCard(card.InstanceId, ZoneType.Exile);
                 if (card.Zone == ZoneType.Graveyard) yield break;
                 foreach (var request in c.Game.CreateTokenCopies(c.ControllerId, new[] { snapshot }, 1, true, null, new List<int>())) yield return request;
-                if (!card.GetFace(0).IsLand) yield break;
+                if (!card.Face.IsLand) yield break;
             }
         }
 
@@ -168,7 +168,7 @@ namespace Commander.Core.Effects
                 var card = c.Controller.Library[0];
                 c.Game.MoveCard(card.InstanceId, ZoneType.Exile);
                 exiled.Add(card);
-                if (!card.GetFace(0).IsLand) found = card;
+                if (!card.Face.IsLand) found = card;
             }
             if (exiled.Count > 0) c.Game.Write($"{c.Controller.Name} exiles {string.Join(", ", exiled.Select(o => o.Name))}.");
             if (found?.Zone != ZoneType.Exile) yield break;

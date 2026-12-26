@@ -147,6 +147,8 @@ namespace Commander.Core.Engine
                 State.GetPlayer(card.OwnerId).MutableZone(ZoneType.PhasedOut).Remove(card);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Add(card);
                 card.Zone = ZoneType.Battlefield;
+                // The copy of its spell was gone in the meantime (723.3c).
+                if (card.IsPrepared) AddPreparedCopy(card);
             }
             if (returning.Count == 0) return;
             State.Touch();
@@ -404,7 +406,7 @@ namespace Commander.Core.Engine
         /// <param name="faceIndex">The face that is up.</param>
         /// <param name="spell">The spell that resolves, or null when an effect does this.</param>
         /// <param name="text">A line for the log.</param>
-        /// <param name="copiedFace">For tokens that are copies with exceptions.</param>
+        /// <param name="copiedFace">For melded cards, and for tokens that copy what was a copy itself, merged or face down.</param>
         /// <param name="entered">
         /// For permanents that enter together: gets the card, and the caller announces all of them afterwards.
         /// </param>
@@ -664,6 +666,9 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            // The half that was cast is unlocked. On a copy of a Room, and on one that was not cast, both are locked (709.5d).
+            var door = spell != null && copiedFace == null && card.IsRoom ? faceIndex : (int?)null;
+            if (door != null) card.UnlockedHalves = FindHalf(door.Value);
             card.EnchantGiven = enchantGiven;
             if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
@@ -778,7 +783,7 @@ namespace Commander.Core.Engine
                 else chapter = CountOnEntering(card, CounterType.Lore, 1, entered);
                 ChangeCounters(card, CounterType.Lore, chapter, controllerId);
             }
-            if (spell != null && faceIndex < 2 && copiedFace == null && card.IsRoom) AnnounceDoor(card, faceIndex, isFull: false);
+            if (door != null) AnnounceDoor(card, door.Value);
             if (rule?.IsPrepared == true) ((IGameEffects)this).SetPrepared(card.InstanceId, true);
             if (rule?.StartsDay == true && State.IsNight == null) ((IGameEffects)this).SetNight(false);
             StartDayOrNight(card);
@@ -925,20 +930,21 @@ namespace Commander.Core.Engine
                     continue;
                 }
 
-                // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
                 var definition = State.GetCard(original.CardId).Definition;
                 var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, each, token: definition);
                 LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
                 var face = original.Face.With(changes);
-                var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face)
-                    .Select(i => (int?)i).FirstOrDefault();
+                // A copy of a double-faced card has both faces, each with the exceptions, and the same one is up (707.8a). If the card was
+                // something else when it was copied, the token is that whichever face is up.
+                var faceIndex = !original.IsSomethingElse ? face.Index : original.FaceIndex < SpecialFace.First ? original.FaceIndex : 0;
 
                 if (count > 0) WriteLog($"{player.Name} creates {count} token{(count == 1 ? "" : "s")} copying {original.Name}.");
                 for (var i = 0; i < count; i++)
                 {
-                    var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
+                    var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true) { IsCopyOfMerged = original.IsMerged };
+                    if (!original.IsSomethingElse) token.OwnFaces = face.Faces;
                     State.AddCard(token);
-                    foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered, changes: changes)) yield return request;
+                    foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex, copiedFace: original.IsSomethingElse ? face : null, entered: entered, changes: changes)) yield return request;
                     // An Aura with nothing to enchant is not created at all.
                     if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
                 }

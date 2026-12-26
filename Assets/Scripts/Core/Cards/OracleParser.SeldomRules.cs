@@ -349,7 +349,7 @@ namespace Commander.Core.Cards
             }),
             new StaticRule(@"spells you cast cost \{(?<n>\d+)\} less to cast for each card with the same name as that spell in your graveyard", (p, m) => new[]
             {
-                new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells"), Side.You, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.Graveyard.Count(o => o != card && o.Name == card.Name) } }
+                new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells"), Side.You, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.Graveyard.Count(o => o != card && o.HasNameOf(card)) } }
             }),
             new StaticRule(@"your commander costs \{(?<n>\d+)\} less to cast for each time it's been cast from the command zone this game", (p, m) => new[]
             {
@@ -416,7 +416,7 @@ namespace Commander.Core.Cards
             })),
             new StaticRule(@"your opponents can't cast spells with the same name as a card exiled with ~", (p, m) => Only(m, new RuleChange(RuleType.CannotCast)
             {
-                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.Name == card.Name) }
+                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.HasNameOf(card)) }
             })),
             new StaticRule(@"players can't cast spells from graveyards or activate abilities of cards in graveyards", (p, m) => new[]
             {

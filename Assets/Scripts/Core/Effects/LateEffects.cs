@@ -155,7 +155,7 @@ namespace Commander.Core.Effects
             c.Selected.Clear();
             var you = c.Controller;
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, you, you, filter.Text, o => filter.Matches(o, c) && (!notThis || o.Name != c.Source.Name), count, found, isDifferent)) yield return request;
+            foreach (var request in SingleCards.Search(c, you, you, filter.Text, o => filter.Matches(o, c) && (!notThis || !o.HasNameOf(c.Source)), count, found, isDifferent)) yield return request;
             if (found.Count > 0) c.Game.Write($"{you.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");
             if (!toTop) c.Game.MoveCards(Ids(found), ZoneType.Hand);
             c.Game.Shuffle(you.PlayerId);

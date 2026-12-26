@@ -56,8 +56,8 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: search your library for an Aura with mana value {most} or less?", c.Source.InstanceId, "Search", "Don't search");
             yield return ask;
             if (!ask.IsYes) yield break;
-            var names = new HashSet<string>(c.Controller.Battlefield.Where(o => o.IsAura).Select(o => o.Name));
-            var options = Searching.FindCards(c, c.Controller, c.Controller).Where(o => o.Face.HasType("Aura") && o.ManaValue <= most && !names.Contains(o.Name) && c.IsSourceStillThere && CanBeAttached(o, c.Source, c))
+            var names = c.Controller.Battlefield.Where(o => o.IsAura).SelectMany(o => o.Names).ToList();
+            var options = Searching.FindCards(c, c.Controller, c.Controller).Where(o => o.Face.HasType("Aura") && o.ManaValue <= most && !o.HasNameOf(names) && c.IsSourceStillThere && CanBeAttached(o, c.Source, c))
                 .GroupBy(o => o.Name).Select(g => g.First()).ToList();
             if (options.Count > 0)
             {

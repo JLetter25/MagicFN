@@ -336,10 +336,10 @@ namespace Commander.Core.Cards
             {
                 foreach (var card in that.Recall(c).Select(c.Remember).ToList())
                 {
-                    var (owner, name) = (card.OwnerId, card.Name);
-                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"{c.State.GetPlayer(owner).Name} can't cast {name}.")
+                    var (owner, names) = (card.OwnerId, card.Names);
+                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"{c.State.GetPlayer(owner).Name} can't cast {card.Name}.")
                     {
-                        Rule = new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter(name) { Where = (spell, _) => spell.Name == name && spell.ControllerId == owner } }
+                        Rule = new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter(card.Name) { Where = (spell, _) => spell.HasNameOf(names) && spell.ControllerId == owner } }
                     }, Duration.UntilYourNextTurn);
                 }
             })),

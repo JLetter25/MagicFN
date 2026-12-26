@@ -298,7 +298,7 @@ namespace Commander.Core.Cards
         private bool AddPartnerSearch(string name, string text)
         {
             var who = PlayerSet.Target();
-            var search = new OptionalMay($"Search your library for {name}?", new SearchLibrary(new CardFilter(name) { Where = (card, _) => card.Name == name }, ZoneType.Hand) { Who = who }) { Who = who };
+            var search = new OptionalMay($"Search your library for {name}?", new SearchLibrary(new CardFilter(name) { Where = (card, _) => card.IsNamed(name) }, ZoneType.Hand) { Who = who }) { Who = who };
             _behavior.Triggers.Add(new TriggeredAbility(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new Mode(text, search, TargetSpec.Player)));
             return true;
         }

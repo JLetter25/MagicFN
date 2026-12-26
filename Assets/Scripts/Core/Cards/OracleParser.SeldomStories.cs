@@ -233,7 +233,7 @@ namespace Commander.Core.Cards
             if (named.Success)
             {
                 var name = named.Groups["name"].Value.Replace("~", _name);
-                return card => card.Name == name;
+                return card => card.IsNamed(name);
             }
             if (Regex.IsMatch(text, "^have an Adventure$", Options)) return card => card.Definition.Layout == "adventure";
             var type = Regex.Replace(Regex.Replace(text, "^are ", "", Options), " cards?$", "", Options);
@@ -256,14 +256,14 @@ namespace Commander.Core.Cards
             {
                 var filter = ParsePermanents(Regex.Replace(match.Groups["other"].Value, "^an? ", "", Options));
                 if (filter == null) return false;
-                conditions.Add((card, c) => !filter.FindIn(ZoneType.Battlefield, c).Any(o => o.Name == card.Name));
+                conditions.Add((card, c) => !filter.FindIn(ZoneType.Battlefield, c).Any(card.HasNameOf));
             }
             else
             {
                 var isSame = match.Groups["same"].Success;
                 var that = FindMeant(match.Groups[isSame ? "same" : "not"].Value) ?? _scope.That;
                 if (that == null) return false;
-                if (isSame) conditions.Add((card, c) => that.Recall(c).Any(o => c.Remember(o).Name == card.Name));
+                if (isSame) conditions.Add((card, c) => that.Recall(c).Any(o => card.HasNameOf(c.Remember(o).Names)));
                 else conditions.Add((card, c) => !that.Find(c).Contains(card));
             }
             text = match.Groups["noun"].Value;

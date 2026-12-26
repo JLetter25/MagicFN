@@ -929,6 +929,8 @@ namespace Commander.Tests
                 "{T}, Sacrifice an artifact: Reveal cards from the top of your library until you reveal an artifact card. Put that card onto the " +
                 "battlefield and the rest on the bottom of your library in a random order. This creature deals damage to you equal to the number of cards " +
                 "revealed this way.", "3", "3"),
+            Card("Audience with Trostani", "{2}{G}", "Sorcery",
+                "Create a 0/1 green Plant creature token, then draw cards equal to the number of differently named creature tokens you control."),
             Card("Auntie Ool, Cursewretch", "{1}{B}{R}{G}", "Legendary Creature — Goblin Warlock",
                 "Ward—Blight 2. (To blight 2, a player puts two -1/-1 counters on a creature they control.)\nWhenever one or more -1/-1 counters are put on a " +
                 "creature, draw a card if you control that creature. If you don't control it, its controller loses 1 life.", "4", "4"),
@@ -4896,6 +4898,8 @@ namespace Commander.Tests
             Card("Force of Negation", "{1}{U}{U}", "Instant",
                 "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target noncreature spell. If that " +
                 "spell is countered this way, exile it instead of putting it into its owner's graveyard."),
+            Card("Force of Will", "{3}{U}{U}", "Instant",
+                "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell."),
             Card("Forebear's Blade", "{3}", "Artifact — Equipment",
                 "Equipped creature gets +3/+0 and has vigilance and trample.\nWhenever equipped creature dies, attach this Equipment to target creature you " +
                 "control.\nEquip {3}"),
@@ -8326,6 +8330,8 @@ namespace Commander.Tests
             Card("Meneldor, Swift Savior", "{3}{U}", "Legendary Creature — Bird Soldier",
                 "Flying\nWhenever Meneldor deals combat damage to a player, exile up to one target creature you own, then return it to the battlefield under " +
                 "your control.", "3", "3"),
+            Card("Merchant Scroll", "{1}{U}", "Sorcery",
+                "Search your library for a blue instant card, reveal that card, put it into your hand, then shuffle."),
             Card("Merchant of Truth", "{2}{W}{W}", "Creature — Angel Detective",
                 "Flying\nWhenever a nontoken creature you control dies, investigate.\nClues you control have exalted. (Whenever a creature you control attacks " +
                 "alone, that creature gets +1/+1 until end of turn for each instance of exalted among permanents you control.)", "2", "5"),
@@ -9420,6 +9426,8 @@ namespace Commander.Tests
             Card("Phyrexian Crusader", "{1}{B}{B}", "Creature — Phyrexian Zombie Knight",
                 "First strike, protection from red and from white\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players " +
                 "in the form of poison counters.)", "2", "2"),
+            Card("Pillar of the Paruns", "", "Land",
+                "{T}: Add one mana of any color. Spend this mana only to cast a multicolored spell."),
             Card("Pir's Whim", "{3}{G}", "Sorcery",
                 "For each player, choose friend or foe. Each friend searches their library for a land card, puts it onto the battlefield tapped, then shuffles. " +
                 "Each foe sacrifices an artifact or enchantment of their choice."),
@@ -9527,6 +9535,8 @@ namespace Commander.Tests
                 "Flying, vigilance, trample\nWhenever you attack, other creatures you control get +2/+2 and gain indestructible until end of turn.\nUnearth—Pay " +
                 "eight {E}. (Pay eight energy counters: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of " +
                 "the next end step or if it would leave the battlefield. Unearth only as a sorcery.)", "9", "9"),
+            Card("Sapphire Medallion", "{2}", "Artifact",
+                "Blue spells you cast cost {1} less to cast."),
             Card("Satsuki, the Living Lore", "{G}{W}", "Legendary Creature — Human Druid",
                 "{T}: Put a lore counter on each Saga you control. Activate only as a sorcery.\nWhen Satsuki dies, choose up to one —\n• Return target Saga or " +
                 "enchantment creature you control to its owner's hand.\n• Return target Saga card from your graveyard to your hand.", "1", "3"),
@@ -9617,6 +9627,8 @@ namespace Commander.Tests
                 "+1: Tap target permanent. It doesn't untap during its controller's next untap step.\n−2: Draw a card for each tapped creature target player " +
                 "controls.\n−8: You get an emblem with \"You have no maximum hand size\" and \"Whenever a card is put into your graveyard from anywhere, you may " +
                 "return it to your hand.\"", loyalty: 4),
+            Card("Tarmogoyf", "{1}{G}", "Creature — Lhurgoyf",
+                "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.", "*", "1+*"),
             Card("Teach by Example", "{U/R}{U/R}", "Instant",
                 "({U/R} can be paid with either {U} or {R}.)\nWhen you next cast an instant or sorcery spell this turn, copy that spell. You may choose new " +
                 "targets for the copy."),

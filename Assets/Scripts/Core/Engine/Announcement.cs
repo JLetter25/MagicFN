@@ -402,7 +402,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>The Equipment that gave the ability and is unattached or exiled for it.</summary>
-        internal CardInstance FindGiver(Cost cost) => State.Battlefield.FirstOrDefault(o => o.AttachedToId == Card.InstanceId && o.Name == cost.UsesGiver);
+        internal CardInstance FindGiver(Cost cost) => State.Battlefield.FirstOrDefault(o => o.AttachedToId == Card.InstanceId && o.IsNamed(cost.UsesGiver));
 
         /// <summary>Checks everything about the costs except mana.</summary>
         public string FindCostProblem()
@@ -451,7 +451,7 @@ namespace Commander.Core.Engine
             bool HasValue(CardInstance card) => Context.IsXOpen || ((!cost.IsOfValueX || card.ManaValue == X) && (!cost.IsOfPowerX || card.Power >= X));
             switch (kind)
             {
-                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && !(cost.HasDifferentNames && CostCards.Any(o => State.GetCard(o.CardId).Name == c.Name)) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) &&
+                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && (!cost.HasDifferentNames || CardNames.IsNew(c, CostCards.Select(o => State.GetCard(o.CardId)))) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) &&
                     (IsOnlyPayment || !ActionRules.IsBarredAsCost(State, c)) && cost.Sacrifice.Matches(c, Context));
                 case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && LeavesOther(cost, c) && cost.Discard?.Matches(c, Context) != false);
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
@@ -491,7 +491,7 @@ namespace Commander.Core.Engine
         private int CountCostOptions(Cost cost, CostKind kind)
         {
             var options = GetCostOptions(cost, kind);
-            return kind == CostKind.Sacrifice && cost.HasDifferentNames ? options.Select(c => c.Name).Distinct().Count() : options.Count();
+            return kind == CostKind.Sacrifice && cost.HasDifferentNames ? CardNames.CountDifferent(options) : options.Count();
         }
 
         /// <summary>For "sacrifice a Swamp and a Forest" and "discard an Island card and another card": one card can only be one of them.</summary>
@@ -687,8 +687,15 @@ namespace Commander.Core.Engine
             ExtraGeneric = FindExtraGeneric(x, phyrexianPaidWithLife),
             PrefersSnow = Face?.Behavior.CountsSnowMana == true,
             OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (Ability as ActivatedAbility)?.OnlyColor,
-            Purpose = IsOnlyPayment ? null : (Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)).With(Mana?.XCount > 0, State)
+            Purpose = IsOnlyPayment ? null : CreatePurpose()
         };
+
+        private ManaPurpose CreatePurpose()
+        {
+            var purpose = Face != null ? ManaPurpose.Cast(Card, FaceIndex) : ManaPurpose.Activate(Card);
+            purpose.HasX = Mana?.XCount > 0;
+            return purpose;
+        }
 
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>
         private void ApplyCostChanges(ManaCost mana)
@@ -701,7 +708,7 @@ namespace Commander.Core.Engine
                 var change = s.Ability.CostChange;
                 var isByX = HasXInManaCost && change.Spells.LimitsManaValue && change.Times == null && change.TimesFor == null && change.TimesForCaster == null && !change.IsForEachTarget && change.IfTarget == null && change.Less?.Colors.Any() != true;
                 if (change.Caster != Side.Any && (s.ControllerId == Player.PlayerId) != (change.Caster == Side.You)) return false;
-                if (change.Applies?.Invoke(new EffectContext(State, s.Source, s.ControllerId), Player, Card) == false) return false;
+                if (change.Applies != null && !Card.AsSpell(FaceIndex, () => change.Applies(new EffectContext(State, s.Source, s.ControllerId), Player, Card))) return false;
                 var context = new EffectContext(State, s.Source, change.Spells.Side == Side.Any ? Player.PlayerId : s.ControllerId);
                 if (!isByX) return change.Spells.MatchesSpell(Card, FaceIndex, context);
                 _extraByManaValue.Add((x => change.Spells.MatchesSpell(Card, FaceIndex, context, FindManaValue(x)), (change.More?.Generic ?? 0) - (change.Less?.Generic ?? 0)));
@@ -718,7 +725,7 @@ namespace Commander.Core.Engine
             var always = changes.Where(s => s.Ability.CostChange.IfTarget == null && !s.Ability.CostChange.IsForEachTarget).Select(s =>
             {
                 var (change, context) = (s.Ability.CostChange, new EffectContext(State, s.Source, s.ControllerId));
-                return (Change: change, Times: change.TimesFor?.Invoke(context, Card) ?? change.TimesForCaster?.Invoke(Player) ?? change.Times?.Evaluate(context) ?? 1);
+                return (Change: change, Times: (change.TimesFor == null ? (int?)null : Card.AsSpell(FaceIndex, () => change.TimesFor(context, Card))) ?? change.TimesForCaster?.Invoke(Player) ?? change.Times?.Evaluate(context) ?? 1);
             }).ToList();
 
             foreach (var (change, times) in always.Where(c => c.Change.More != null))

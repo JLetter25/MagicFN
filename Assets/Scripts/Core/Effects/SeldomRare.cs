@@ -91,11 +91,10 @@ namespace Commander.Core.Effects
         {
             foreach (var room in rooms.Find(c).Where(r => r.IsRoom).ToList())
             {
-                bool IsOpen(int half) => room.CurrentFaceIndex == half || room.CurrentFaceIndex == SpecialFace.RoomWithBothDoors;
                 var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which door do you lock or unlock?",
-                    Enumerable.Range(0, 2).OrderBy(i => IsOpen(i) ? 1 : 0).Select(i => new ChoiceOption((IsOpen(i) ? "Lock " : "Unlock ") + room.GetFace(i).Name, room.InstanceId, i)), room.InstanceId);
+                    Enumerable.Range(0, 2).OrderBy(i => room.IsUnlocked(i) ? 1 : 0).Select(i => new ChoiceOption((room.IsUnlocked(i) ? "Lock " : "Unlock ") + room.Doors[i].Name, room.InstanceId, i)), room.InstanceId);
                 yield return ask;
-                if (IsOpen(ask.Value)) c.Game.LockDoor(room.InstanceId, ask.Value);
+                if (room.IsUnlocked(ask.Value)) c.Game.LockDoor(room.InstanceId, ask.Value);
                 else c.Game.UnlockDoor(room.InstanceId, ask.Value);
             }
         }

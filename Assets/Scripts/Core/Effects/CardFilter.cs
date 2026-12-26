@@ -145,7 +145,7 @@ namespace Commander.Core.Effects
             return Where == null || Where(context.State.GetCard(card.CardId), context);
         }
 
-        /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up.</summary>
+        /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up (601.3e).</summary>
         /// <param name="card">The card.</param>
         /// <param name="faceIndex">Its face.</param>
         /// <param name="context">Who asks.</param>
@@ -158,26 +158,7 @@ namespace Commander.Core.Effects
                 _withoutManaValue ??= CreateWithoutManaValue();
                 return !(withX < MinManaValue) && !(withX > MaxManaValue) && _withoutManaValue.MatchesSpell(card, faceIndex, context);
             }
-            if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
-            var face = card.GetFace(faceIndex);
-            if (IsFaceDown != null && Cards.FaceDown.Is(face) != IsFaceDown) return false;
-            if ((MinPower != null || MaxPower != null || MaxToughness != null) && !(face.Power >= (MinPower ?? int.MinValue) && face.Power <= (MaxPower ?? int.MaxValue) && face.Toughness <= (MaxToughness ?? int.MaxValue))) return false;
-            if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
-            var manaValue = face.ManaCost?.ManaValue ?? 0;
-            var colors = context.State.ChangeColors(face.Colors);
-            return (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
-                   (Colors.Count == 0 || Colors.Any(colors.Contains)) && !NotColors.Any(colors.Contains) &&
-                   !(manaValue < MinManaValue) && !(manaValue > MaxManaValue) && (!IsPermanentCard || face.IsPermanent) &&
-                   FitsChosenType(face.HasType, context.ChosenType) && (Where == null || Where(card, context));
-        }
-
-        /// <summary>The same for mana that may only be spent on certain things. Null for the card when only its face is known.</summary>
-        internal bool MatchesFace(CardCharacteristics face, CardInstance card)
-        {
-            if (card != null) return Matches(card, new EffectContext(card.Game, card, card.ControllerId));
-            var manaValue = face.ManaCost?.ManaValue ?? 0;
-            return Where == null && (Kinds.Count == 0 || Kinds.Any(k => k.MatchesFace(face, null))) && (IsFaceDown == null || Cards.FaceDown.Is(face) == IsFaceDown) && (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
-                   (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) && !(manaValue < MinManaValue) && !(manaValue > MaxManaValue);
+            return card.AsSpell(faceIndex, () => Matches(card, context));
         }
 
         /// <summary>When no type was chosen, nothing is of the chosen type, and nothing is of another one either.</summary>

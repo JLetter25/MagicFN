@@ -79,7 +79,7 @@ namespace Commander.Core.Cards
                 return found == null || found.Any(f => f.Type != TriggerType.LeavesBattlefield) ? null : Demand(found, (e, _) => !e.IsDeath);
             }
             match = SameNameInGraveyard.Match(text);
-            if (match.Success) return DemandOfSpell(match.Groups["rest"].Value, (e, c) => e.PlayerId != null && c.State.GetPlayer(e.PlayerId.Value).Graveyard.Any(card => card.Name == e.Card.Name));
+            if (match.Success) return DemandOfSpell(match.Groups["rest"].Value, (e, c) => e.PlayerId != null && c.State.GetPlayer(e.PlayerId.Value).Graveyard.Any(e.Card.HasNameOf));
             if (NotTheFirst.IsMatch(text))
             {
                 return Demand(ParseEvent("you cast a spell"), (e, c) => c.State.ActivePlayerId == c.ControllerId && c.State.History.Count(h => h.Type == TriggerType.CastSpell && h.PlayerId == c.ControllerId && h != e) > 0);

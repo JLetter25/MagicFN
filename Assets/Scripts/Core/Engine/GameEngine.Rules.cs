@@ -155,7 +155,8 @@ namespace Commander.Core.Engine
                 {
                     Zone = ZoneType.Stack,
                     CurrentFaceIndex = spell.CurrentFaceIndex,
-                    CopiedFace = changes == null ? spell.CopiedFace : spell.Face.With(changes),
+                    // A copy of a double-faced spell has both faces, and becomes a token that can transform (707.10g).
+                    OwnFaces = spell.OwnFaces.With(changes),
                     SpellX = original.X,
                     ChosenType = spell.ChosenType
                 };

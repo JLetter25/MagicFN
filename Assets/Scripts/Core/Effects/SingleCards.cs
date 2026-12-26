@@ -42,7 +42,7 @@ namespace Commander.Core.Effects
             var chooser = c.State.GetPlayer(Searching.FindChooser(c, who, library));
             while (found.Count < count)
             {
-                var options = Searching.FindCards(c, who, library).Except(found).Where(o => fits(o) && (!hasDifferentNames || found.All(f => f.Name != o.Name))).GroupBy(o => o.Name).Select(g => g.First()).ToList();
+                var options = Searching.FindCards(c, who, library).Except(found).Where(o => fits(o) && (!hasDifferentNames || CardNames.IsNew(o, found))).GroupBy(o => o.Name).Select(g => g.First()).ToList();
                 if (options.Count == 0) break;
                 var ask = Pick(c, chooser, $"search for {what}{(count > 1 && count < 100 ? $" ({found.Count} of {count} found)" : "")}.", options, "Find {0}", found.Count == 0 ? "Find nothing" : "Find nothing more");
                 yield return ask;
@@ -230,11 +230,11 @@ namespace Commander.Core.Effects
         {
             var spell = CardSet.Target().Find(c).FirstOrDefault();
             if (spell == null) yield break;
-            var (name, player) = (spell.Name, c.State.GetPlayer(c.Remember(spell).ControllerId));
+            var (names, player) = (spell.Names, c.State.GetPlayer(c.Remember(spell).ControllerId));
             c.Game.CounterSpell(spell.InstanceId);
             foreach (var request in new Mill(new PlayerSet(player.Name, _ => new[] { player }), 1 + c.State.Random.Next(3)).Run(c)) yield return request;
-            var exiled = ExileUntil(c, player, o => !o.Face.IsLand && o.Name != name);
-            var last = exiled.LastOrDefault(o => !o.Face.IsLand && o.Name != name);
+            var exiled = ExileUntil(c, player, o => !o.Face.IsLand && !o.HasNameOf(names));
+            var last = exiled.LastOrDefault(o => !o.Face.IsLand && !o.HasNameOf(names));
             if (last != null)
             {
                 foreach (var request in new CastNow(These(new[] { last })) { Who = new PlayerSet(player.Name, _ => new[] { player }) }.Run(c)) yield return request;
@@ -303,13 +303,13 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> DemonicConsultation(EffectContext c)
         {
             const string other = "A card that is not in your deck";
-            var names = c.State.Cards.Where(o => o.OwnerId == c.ControllerId && !o.IsToken && !o.IsEmblem && !o.HasLeftGame).Select(o => o.GetFace(0).Name).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+            var names = c.State.Cards.Where(o => o.OwnerId == c.ControllerId && !o.IsToken && !o.IsEmblem && !o.HasLeftGame).SelectMany(ChooseCardName.FindNames).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
             var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: choose a card name.", names.Concat(new[] { other }).Select((n, i) => new ChoiceOption(n, value: i)), c.Source.InstanceId);
             yield return ask;
             c.Game.Write($"{c.Controller.Name} names {ask.Answer.Label}.");
             c.Game.MoveCards(Ids(c.Controller.Library.Take(6)), ZoneType.Exile);
             var library = c.Controller.Library.ToList();
-            var found = library.FirstOrDefault(o => o.GetFace(0).Name == ask.Answer.Label);
+            var found = library.FirstOrDefault(o => o.IsNamed(ask.Answer.Label));
             if (found == null)
             {
                 c.Game.MoveCards(Ids(library), ZoneType.Exile);
@@ -677,7 +677,7 @@ namespace Commander.Core.Effects
             var chosen = new List<CardInstance>();
             while (true)
             {
-                var options = c.Controller.Graveyard.Where(o => o.Face.IsPermanent && chosen.All(f => f.Name != o.Name)).ToList();
+                var options = c.Controller.Graveyard.Where(o => o.Face.IsPermanent && CardNames.IsNew(o, chosen)).ToList();
                 if (options.Count == 0) break;
                 var ask = Pick(c, c.Controller, "choose a permanent card to return to the battlefield.", options, "Return {0}", "Return nothing more");
                 yield return ask;

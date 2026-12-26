@@ -82,6 +82,10 @@ namespace Commander.Core.State
 
         public int InstanceId { get; }
         public CardDefinition Definition { get; }
+
+        /// <summary>The faces of the card. A token or the copy of a spell that was made with exceptions, such as "except it's 1/1", has others than its card.</summary>
+        internal FaceSet OwnFaces { get => _ownFaces ?? FaceSet.Of(Definition); set => _ownFaces = value; }
+        private FaceSet _ownFaces;
         public int OwnerId { get; }
 
         /// <summary>A merged permanent is also a commander when one of its cards is (903.3d).</summary>
@@ -101,6 +105,10 @@ namespace Commander.Core.State
 
         /// <summary>The card of a merged permanent that is a commander: itself, another one, or null.</summary>
         internal CardInstance CommanderPart => _isCommander ? this : _mergedCards.FirstOrDefault(c => c._isCommander);
+
+        /// <summary>The card whose picture stands for this one, and its side. A copy looks like what it copies, and a merged creature like the card on top.</summary>
+        public (CardDefinition Card, int Side) Picture => IsFaceDown ? (Definition, 0) : CopiedFace?.Faces is FaceSet copied ? (copied.Card, CopiedFace.Index)
+            : TopPart == this ? (Definition, CurrentFaceIndex) : (TopPart.Definition, 0);
 
         /// <summary>For "the number of times this creature has mutated".</summary>
         public int TimesMutated { get; private set; }
@@ -178,7 +186,17 @@ namespace Commander.Core.State
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
 
         /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
-        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard || CurrentFaceIndex == SpecialFace.FaceDownForest;
+        public bool IsFaceDown => SpecialFace.IsFaceDown(CurrentFaceIndex);
+
+        /// <summary>Whether it has been flipped. That lasts until it leaves, also while it is a copy of something else (110.5c).</summary>
+        public bool IsFlipped { get => _isFlipped; internal set => Change(ref _isFlipped, value); }
+        private bool _isFlipped;
+
+        internal UnlockedHalves UnlockedHalves { get => _unlockedHalves; set => Change(ref _unlockedHalves, value); }
+        private UnlockedHalves _unlockedHalves;
+
+        /// <summary>Whether one half of a Room is unlocked: 0 is the left one and 1 the right one.</summary>
+        internal bool IsUnlocked(int half) => (UnlockedHalves & (half == 0 ? UnlockedHalves.Left : UnlockedHalves.Right)) != 0;
 
         /// <summary>Whether it was cast for its bestow cost and is still an Aura.</summary>
         internal bool IsBestowed => CurrentFaceIndex == SpecialFace.Alternate && CopiedFace == null && GetFace(0).Behavior.Alternate?.Name == AlternateFace.Bestow;
@@ -314,11 +332,10 @@ namespace Commander.Core.State
         /// <summary>The creature that was chosen as this permanent entered.</summary>
         internal (int CardId, int ZoneChanges)? NotedCard { get; set; }
 
-
-        /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         /// <summary>For "tokens created with this enchantment": the permanent whose ability created this token.</summary>
         internal (int CardId, int ZoneChanges)? CreatedBy { get; set; }
 
+        /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }
 
         /// <summary>The same for all permanents that entered at one moment.</summary>
@@ -402,24 +419,63 @@ namespace Commander.Core.State
         {
             get
             {
-                var face = FaceToCopy;
+                var face = FaceByStatus;
                 if (_textBox == null || IsFaceDown) return face;
                 if (_faceWithText.Before != face) _faceWithText = (face, face.WithTextOf(_textBox));
                 return _faceWithText.After;
             }
         }
 
-        /// <summary>The same without an exchanged text box, which copies don't get (707.2).</summary>
-        internal CardCharacteristics FaceToCopy
+        /// <summary>The same without an exchanged text box. Which half of a flip card or of a Room counts depends on this permanent, not on what it copies (707.3).</summary>
+        private CardCharacteristics FaceByStatus
         {
             get
             {
                 if (IsFaceDown && FaceDownLook != null) return FaceDownLook;
-                if (CopiedFace == null) return GetFace(CurrentFaceIndex);
-                if (!IsFaceDown) return CopiedFace;
-                // What it costs to turn it up is written on what it will be then (702.37e).
-                if (_copyFaceDown.Up != CopiedFace || _copyFaceDown.Index != CurrentFaceIndex) _copyFaceDown = (CopiedFace, CurrentFaceIndex, CardCharacteristics.OfFaceDown(CopiedFace, CurrentFaceIndex));
-                return _copyFaceDown.Down;
+                var face = CopiedFace ?? GetFace(CurrentFaceIndex);
+                if (IsFaceDown)
+                {
+                    if (CopiedFace == null) return face;
+                    // What it costs to turn it up is written on what it will be then (702.37e).
+                    if (_copyFaceDown.Up != CopiedFace || _copyFaceDown.Index != CurrentFaceIndex) _copyFaceDown = (CopiedFace, CurrentFaceIndex, CardCharacteristics.OfFaceDown(CopiedFace, CurrentFaceIndex));
+                    return _copyFaceDown.Down;
+                }
+                if (face.Faces == null || Zone == ZoneType.Stack || _isShownAsSpell) return face;
+                if (Zone != ZoneType.Battlefield && Zone != ZoneType.PhasedOut) return face.Faces.IsSplit ? face.Faces.BothHalves : face;
+                return face.Faces.IsRoom ? face.Faces[SpecialFace.OfRoom(UnlockedHalves)] : face.Faces.IsFlipCard ? face.Faces[IsFlipped ? 1 : 0] : face;
+            }
+        }
+
+        /// <summary>
+        /// Answers a question about the card as if one of its faces were on the stack already. For a spell that is about to be cast only that
+        /// face counts (601.3e and 709.3a), wherever the card still is.
+        /// </summary>
+        internal T AsSpell<T>(int faceIndex, Func<T> ask)
+        {
+            if (faceIndex == CurrentFaceIndex && (Zone == ZoneType.Stack || !OwnFaces.IsSplit)) return ask();
+            var before = (_currentFaceIndex, _effective, _effectiveVersion, _isShownAsSpell);
+            // Nothing else changes by this, so the rest of the game does not have to be worked out again.
+            (_currentFaceIndex, _effective, _isShownAsSpell) = (faceIndex, null, true);
+            try
+            {
+                return ask();
+            }
+            finally
+            {
+                (_currentFaceIndex, _effective, _effectiveVersion, _isShownAsSpell) = before;
+            }
+        }
+
+        private bool _isShownAsSpell;
+
+        /// <summary>What something becomes that copies it: without the text box of another card, not flipped, not bestowed, and with both doors locked (707.2).</summary>
+        internal CardCharacteristics FaceToCopy
+        {
+            get
+            {
+                var face = FaceByStatus;
+                if (IsFaceDown || face.Faces == null || Zone == ZoneType.Stack || (face.Faces.IsSplit && !face.Faces.IsRoom)) return face.WithoutParts;
+                return face.Faces.IsRoom ? face.Faces[SpecialFace.RoomWithoutDoors] : face.Faces.IsFlipCard || IsBestowed ? face.Faces[0] : face;
             }
         }
 
@@ -469,7 +525,20 @@ namespace Commander.Core.State
             }
         }
 
-        public string Name => (Zone == ZoneType.Battlefield ? Game.FindNewName(this) : null) ?? Face.Name;
+        public string Name => FindNewName() ?? Face.Name;
+        private string FindNewName() => Zone == ZoneType.Battlefield ? Game.FindNewName(this) : null;
+
+        /// <summary>The names that count for the rules: usually one, but a split card has two and a face-down permanent none. See <see cref="CardCharacteristics.Names"/>.</summary>
+        internal IReadOnlyList<string> Names => FindNewName() is string given ? new[] { given } : Face.Names;
+        internal bool IsNamed(string name) => Names.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Whether they have a name in common. What has no name has the same as nothing else (201.2a).</summary>
+        internal bool HasNameOf(CardInstance other) => HasNameOf(other.Names);
+        internal bool HasNameOf(IReadOnlyList<string> names) => Names.Any(names.Contains);
+
+        /// <summary>What has no name does not have a different one either (201.2c).</summary>
+        internal bool HasOtherNameThan(CardInstance other) => Names.Count > 0 && !HasNameOf(other);
+
         public int Power => Effective.Power;
         public int Toughness => Effective.Toughness;
         public int Loyalty => GetCounters(CounterType.Loyalty);
@@ -494,10 +563,9 @@ namespace Commander.Core.State
                 if (IsFaceDown) return 0;
                 // A melded permanent has the mana value of both front faces together, unless it has become a copy of something (202.3c).
                 if (MeldedAs != null && CopiedFace == CardCharacteristics.Of(MeldedAs, 0)) return ValueOf(GetFace(0)) + MergedCards.Sum(c => ValueOf(c.GetFace(0)));
-                if (CopiedFace != null) return ValueOf(CopiedFace);
-                // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
-                if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
-                var face = CurrentFaceIndex > 0 && (Definition.Layout == "transform" || Definition.Layout == "flip") ? GetFace(0) : Face;
+                if (CopiedFace != null) return ValueOf(FaceByStatus);
+                // The back of a transforming card has the mana value of its front.
+                var face = CurrentFaceIndex > 0 && Definition.Layout == "transform" ? GetFace(0) : Face;
                 return ValueOf(face) + (Zone == ZoneType.Stack ? SpellX * (face.ManaCost?.XCount ?? 0) : 0);
             }
         }
@@ -543,13 +611,22 @@ namespace Commander.Core.State
         internal bool IsCastableFromExile => !IsFaceDown && Face.Behavior.IsCastFromExile;
         internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard)) || GetFace(0).Behavior.BackOption?.IsFromGraveyard == true;
 
-        internal bool IsRoom => Definition.Layout == "split" && CopiedFace == null && Face.HasType("Room");
+        /// <summary>Whether it is a permanent with two doors, also as a copy of one.</summary>
+        internal bool IsRoom => Zone == ZoneType.Battlefield && !IsFaceDown && Doors != null;
 
-        /// <summary>A face-down card has no name, so nothing has the same one.</summary>
-        internal bool HasNameOf(CardInstance other) => !IsFaceDown && !other.IsFaceDown && Name == other.Name;
+        /// <summary>Whether it has a back to turn to, which a card that is only a copy of such a card does not have (712.2, 707.8a).</summary>
+        internal bool IsDoubleFaced => (Definition.Layout == "transform" || Definition.Layout == "modal_dfc") && !IsCopyOfMerged;
 
-        /// <summary>A face as it is printed on the card, whatever the card is a copy of.</summary>
-        public CardCharacteristics GetFace(int index) => CardCharacteristics.Of(Definition, index);
+        /// <summary>For a token that copies a merged permanent, which is not double-faced whatever its cards are (731.2i).</summary>
+        internal bool IsCopyOfMerged { get; set; }
+
+        /// <summary>The faces of the Room that it is, or null.</summary>
+        internal FaceSet Doors => (CopiedFace ?? GetFace(CurrentFaceIndex)).Faces is FaceSet faces && faces.IsRoom ? faces : null;
+
+        /// <summary>
+        /// A face as it is printed on the card, whatever the card is a copy of. On a token that was made as a copy it is what was copied, with the exceptions.
+        /// </summary>
+        public CardCharacteristics GetFace(int index) => OwnFaces[index];
 
         /// <summary>What counters such as -0/-1 and +2/+2 add, which few cards still use.</summary>
         internal (int Power, int Toughness) FindOtherStatCounters()
@@ -706,6 +783,8 @@ namespace Commander.Core.State
             EnchantGiven = null;
             MonstrousX = 0;
             IsManifested = false;
+            IsFlipped = false;
+            UnlockedHalves = UnlockedHalves.None;
             FaceWhenUp = 0;
             CopyWhileFaceUp = null;
             RegenerationShields = 0;

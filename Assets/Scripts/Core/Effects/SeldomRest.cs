@@ -34,7 +34,7 @@ namespace Commander.Core.Effects
             c.Game.Write($"{c.Controller.Name} chooses {ask.Answer.Label}.");
         }
 
-        public static CardFilter Named(string name) => new CardFilter($"creatures named {name}", "Creature") { Where = (card, _) => card.Name == name };
+        public static CardFilter Named(string name) => new CardFilter($"creatures named {name}", "Creature") { Where = (card, _) => card.IsNamed(name) };
 
         /// <summary>For Tamiyo, Collector of Tales.</summary>
         public static IEnumerable<ChoiceRequest> NameAndTake(EffectContext c, int count)
@@ -43,7 +43,7 @@ namespace Commander.Core.Effects
             yield return ask;
             var cards = c.Controller.Library.Take(count).ToList();
             c.Game.Write($"{c.Controller.Name} chooses {ask.Answer.Label} and reveals {string.Join(", ", cards.Select(o => o.Name).DefaultIfEmpty("nothing"))}.");
-            c.Game.MoveCards(Ids(cards.Where(o => o.Name == ask.Answer.Label)), ZoneType.Hand);
+            c.Game.MoveCards(Ids(cards.Where(o => o.IsNamed(ask.Answer.Label))), ZoneType.Hand);
             c.Game.MoveCards(Ids(cards.Where(o => o.Zone == ZoneType.Library)), ZoneType.Graveyard);
         }
 
@@ -135,7 +135,7 @@ namespace Commander.Core.Effects
         {
             var chosen = new List<CardInstance>();
             foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, "which tokens do you copy", "Copy {0}", picked => c.Controller.Battlefield
-                .Where(o => o.IsToken && (o.IsCreature || o.Effective.HasType("Artifact")) && picked.All(x => x.Name != o.Name)), chosen)) yield return request;
+                .Where(o => o.IsToken && (o.IsCreature || o.Effective.HasType("Artifact")) && CardNames.IsNew(o, picked)), chosen)) yield return request;
             foreach (var request in c.Game.CreateTokenCopies(c.ControllerId, chosen.Select(o => new CardSnapshot(o)).ToList(), 1, false, null, new List<int>())) yield return request;
         }
 
@@ -179,9 +179,9 @@ namespace Commander.Core.Effects
         {
             foreach (var card in CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile).ToList())
             {
-                if (card.GetFace(0).HasType(type))
+                if (card.Face.HasType(type))
                 {
-                    var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: put {card.GetFace(0).Name} onto the battlefield?", card.InstanceId, "Onto the battlefield", "Into its owner's hand");
+                    var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: put {card.Name} onto the battlefield?", card.InstanceId, "Onto the battlefield", "Into its owner's hand");
                     yield return ask;
                     if (ask.IsYes) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
                 }

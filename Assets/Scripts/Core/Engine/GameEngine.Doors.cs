@@ -21,13 +21,20 @@ namespace Commander.Core.Engine
                 card.PreparedCopyId = null;
                 return;
             }
-            if (card.Definition.Layout != "prepare" || card.CopiedFace != null) return;
-            var copy = AddCopy(card.Definition, card.ControllerId);
+            // A copy of such a creature has the spell as well (723.2b).
+            if (card.IsFaceDown || card.Face.Faces?.IsPreparation != true) return;
+            WriteLog($"{card.Name} is prepared: its controller may cast {AddPreparedCopy(card).Name}.");
+        }
+
+        /// <summary>The copy has nothing but what the spell says, without the exceptions of what made the creature a copy (723.3c).</summary>
+        private CardInstance AddPreparedCopy(CardInstance card)
+        {
+            var copy = AddCopy(card.Face.Faces.Card, card.ControllerId);
             (copy.CurrentFaceIndex, copy.OnlyFace) = (1, 1);
             card.PreparedCopyId = copy.InstanceId;
             State.PlayPermissions.Add(new PlayPermission { PlayerId = card.ControllerId, CardId = copy.InstanceId, ZoneChanges = copy.ZoneChangeCount, ForLands = false, Duration = Duration.Permanent });
             State.Touch();
-            WriteLog($"{card.Name} is prepared: its controller may cast {copy.Name}.");
+            return copy;
         }
 
         private CardInstance AddCopy(CardDefinition definition, int playerId, ZoneType zone = ZoneType.Exile)
@@ -70,34 +77,32 @@ namespace Commander.Core.Engine
         private int FindFaceForEntering(CardInstance card, int faceIndex, bool wasCast)
         {
             if (faceIndex >= SpecialFace.First) return faceIndex;
-            if (!wasCast && card.Definition.Layout == "split" && card.Definition.CardFaces.Length == 2 && card.GetFace(0).HasType("Room")) return SpecialFace.RoomWithoutDoors;
+            if (!wasCast && card.OwnFaces.IsRoom) return SpecialFace.RoomWithoutDoors;
             return State.IsNight == true && faceIndex == 0 && card.Definition.Layout == "transform" && card.GetFace(0).HasKeyword(Keyword.Daybound) ? 1 : faceIndex;
         }
 
         void IGameEffects.UnlockDoor(int cardId, int half)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || !card.IsRoom || card.CurrentFaceIndex == half || card.CurrentFaceIndex == SpecialFace.RoomWithBothDoors) return;
-            var isFull = card.CurrentFaceIndex != SpecialFace.RoomWithoutDoors;
-            card.CurrentFaceIndex = isFull ? SpecialFace.RoomWithBothDoors : half;
-            State.Touch();
-            WriteLog($"{State.GetPlayer(card.ControllerId).Name} unlocks {card.GetFace(half).Name}.");
-            AnnounceDoor(card, half, isFull);
+            if (!card.IsRoom || card.IsUnlocked(half)) return;
+            WriteLog($"{State.GetPlayer(card.ControllerId).Name} unlocks {card.Doors[half].Name}.");
+            card.UnlockedHalves |= FindHalf(half);
+            AnnounceDoor(card, half);
         }
 
         /// <summary>That half has no name, cost or rules text any more. Nothing triggers for it (709.5g).</summary>
         void IGameEffects.LockDoor(int cardId, int half)
         {
             var card = State.GetCard(cardId);
-            var isFull = card.CurrentFaceIndex == SpecialFace.RoomWithBothDoors;
-            if (card.Zone != ZoneType.Battlefield || !card.IsRoom || (!isFull && card.CurrentFaceIndex != half)) return;
-            WriteLog($"{State.GetPlayer(card.ControllerId).Name} locks {card.GetFace(half).Name}.");
-            card.CurrentFaceIndex = isFull ? 1 - half : SpecialFace.RoomWithoutDoors;
-            State.Touch();
+            if (!card.IsRoom || !card.IsUnlocked(half)) return;
+            WriteLog($"{State.GetPlayer(card.ControllerId).Name} locks {card.Doors[half].Name}.");
+            card.UnlockedHalves &= ~FindHalf(half);
         }
 
-        private void AnnounceDoor(CardInstance card, int half, bool isFull) =>
-            Trigger(new TriggerEvent(TriggerType.UnlocksDoor) { Card = card, PlayerId = card.ControllerId, Door = card.GetFace(half).Name, IsFullyUnlocked = isFull });
+        private static UnlockedHalves FindHalf(int half) => half == 0 ? UnlockedHalves.Left : UnlockedHalves.Right;
+
+        private void AnnounceDoor(CardInstance card, int half) =>
+            Trigger(new TriggerEvent(TriggerType.UnlocksDoor) { Card = card, PlayerId = card.ControllerId, Door = card.Doors[half].Name, IsFullyUnlocked = card.UnlockedHalves == UnlockedHalves.Both });
 
         // ---------------------------------------------------------------- Monstrous and saddled
 
@@ -133,7 +138,8 @@ namespace Commander.Core.Engine
             State.IsNight = isNight;
             State.Touch();
             WriteLog(isNight ? "It becomes night." : "It becomes day.");
-            foreach (var card in State.Battlefield.Where(c => c.CurrentFaceIndex == (isNight ? 0 : 1) && c.HasKeyword(isNight ? Keyword.Daybound : Keyword.Nightbound)).ToList()) TurnOver(card);
+            var up = isNight ? 0 : 1;
+            foreach (var card in State.Battlefield.Where(c => (c.MergedCards.Count > 0 ? HasPartToTurnOver(c, up) : c.CurrentFaceIndex == up) && c.HasKeyword(isNight ? Keyword.Daybound : Keyword.Nightbound)).ToList()) TurnOver(card);
             if (!isFirst) Trigger(new TriggerEvent(TriggerType.DayChanges) { PlayerId = State.ActivePlayerId });
         }
 

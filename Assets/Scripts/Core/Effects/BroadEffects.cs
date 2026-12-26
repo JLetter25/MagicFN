@@ -18,13 +18,13 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Ripple(EffectContext c, int count)
         {
             if (c.Trigger?.Card == null || c.Controller.Library.Count == 0) yield break;
-            var name = c.Trigger.Snapshot?.Name ?? c.Trigger.Card.Name;
+            var (name, names) = (c.Trigger.Snapshot?.Name ?? c.Trigger.Card.Name, c.Trigger.Snapshot?.Names ?? c.Trigger.Card.Names);
             var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: reveal the top {count} cards of your library and cast those named {name}?", c.Source.InstanceId, "Reveal them", "Don't reveal them");
             yield return ask;
             if (!ask.IsYes) yield break;
             var revealed = c.Controller.Library.Take(count).ToList();
             c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", revealed.Select(o => o.Name))}.");
-            var same = new CardSet("the revealed cards", _ => revealed.Where(o => o.Zone == ZoneType.Library && o.Name == name).ToList());
+            var same = new CardSet("the revealed cards", _ => revealed.Where(o => o.Zone == ZoneType.Library && o.HasNameOf(names)).ToList());
             foreach (var request in new CastNow(same) { IsAnyNumber = true }.Run(c)) yield return request;
             foreach (var card in revealed.Where(o => o.Zone == ZoneType.Library)) c.Game.MoveCard(card.InstanceId, ZoneType.Library, toLibraryBottom: true);
         }

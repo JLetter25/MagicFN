@@ -520,7 +520,7 @@ namespace Commander.Core.Effects
                 var found = new List<CardInstance>();
                 while (found.Count < count)
                 {
-                    var options = c.Controller.Library.Where(o => filter.Matches(o, c) && found.All(f => f.Name != o.Name)).OrderBy(o => o.Name).ToList();
+                    var options = c.Controller.Library.Where(o => filter.Matches(o, c) && CardNames.IsNew(o, found)).OrderBy(o => o.Name).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: search for {filter.Text} ({found.Count} so far).", options, "Take {0}", "No more");
                     yield return ask;

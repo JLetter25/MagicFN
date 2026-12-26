@@ -236,8 +236,8 @@ namespace Commander.Core.Engine
         {
             foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
             {
-                var legends = player.Battlefield.Where(c => c.Effective.HasType("Legendary")).GroupBy(c => c.Name).Where(g => g.Count() > 1)
-                    .Select(g => g.Where(c => !State.FindRules(RuleType.IgnoresLegendRule, player).Any(r => r.Fits(r.Ability.Rule.Cards, c))).GroupBy(c => c.Name).FirstOrDefault()).FirstOrDefault(g => g?.Count() > 1);
+                var ignored = State.FindRules(RuleType.IgnoresLegendRule, player).ToList();
+                var legends = CardNames.Group(player.Battlefield.Where(c => c.Effective.HasType("Legendary") && !ignored.Any(r => r.Fits(r.Ability.Rule.Cards, c)))).FirstOrDefault(g => g.Count() > 1);
                 if (legends != null)
                 {
                     Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",

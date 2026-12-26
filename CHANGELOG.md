@@ -63,6 +63,7 @@ Changes are first listed under Unreleased. To make a version:
 - The sectors of Space Beleren (702.158), counters that a permanent can only have so many of (Rasputin Dreamweaver), several creatures that deal damage together (Allies at Last), all others with
   the same name (Declaration in Stone), any number of counters as a cost (Geistflame Reservoir), and "your team", which is you alone (102.4).
 - 122 more cards are Full with these rules. Nearly all of them are seldom played.
+- The game stays fast when somebody uses a free ability hundreds of times (Opal Acrolith).
 
 ## 0.16.0 - 2026-12-26
 

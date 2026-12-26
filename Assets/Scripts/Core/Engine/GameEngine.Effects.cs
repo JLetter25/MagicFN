@@ -576,6 +576,7 @@ namespace Commander.Core.Engine
             {
                 foreach (var keyword in effect.Change.Keywords.Where(card.Effective.CannotHave)) effect.LeaveOut(card, keyword);
             }
+            State.MutableContinuousEffects.RemoveAll(effect.Repeats);
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();

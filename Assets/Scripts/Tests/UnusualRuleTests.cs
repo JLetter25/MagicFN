@@ -66,6 +66,19 @@ namespace Commander.Tests
             game.Use(0, opal, "becomes an enchantment");
             game.PassAround();
             Assert.That((opal.IsCreature, opal.Effective.HasType("Enchantment"), opal.Effective.HasType("Soldier")), Is.EqualTo((false, true, false)));
+
+            // It costs nothing, so somebody may do it as often as they like. Only the last time counts, and nothing piles up.
+            var effects = game.State.ContinuousEffects.Count;
+            for (var i = 0; i < 5; i++)
+            {
+                game.Use(0, opal, "becomes an enchantment");
+                game.PassAround();
+            }
+            Assert.That((game.State.ContinuousEffects.Count, opal.IsCreature), Is.EqualTo((effects, false)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.Resolve(1, Bear, "GC");
+            game.ResolveStack();
+            Assert.That((opal.IsCreature, opal.Effective.HasType("Enchantment")), Is.EqualTo((true, false)));
         }
 
         [TestCase("Endangered Armodon", ZoneType.Graveyard)]

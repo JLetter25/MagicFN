@@ -130,7 +130,7 @@ namespace Commander.Core.Engine
             if (type == CounterType.Rad && FindDesignation(player, Designations.Radiation) == null) AddDesignation(player, Designations.Radiation);
             State.Touch();
             WriteLog($"{player.Name} has {player.GetCounters(type)} {type}.");
-            if (amount > 0) Trigger(new TriggerEvent(TriggerType.GetsCounters) { PlayerId = playerId, Amount = amount, CounterType = type, DoneBy = ActingPlayerId });
+            if (amount > 0) Trigger(new TriggerEvent(TriggerType.GetsCounters) { PlayerId = playerId, Amount = amount, CounterType = type, DoneBy = ActingPlayerId, Moment = _putTogether });
         }
 
         void IGameEffects.LoseRadCounters(int playerId, int amount)

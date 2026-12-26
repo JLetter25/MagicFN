@@ -61,10 +61,11 @@ namespace Commander.Core.Engine
             return when.Fits?.Invoke(earlier, context) != false;
         }
 
-        /// <summary>For "one or more": damage counts once for each player it is dealt to, everything else just once.</summary>
+        /// <summary>For "one or more": damage counts once for each player it is dealt to, counters once for each permanent or player, and everything else just once.</summary>
         /// <param name="ability">The ability, or the delayed trigger.</param>
         private static bool IsNewMoment(object ability, TriggerCondition when, CardInstance source, TriggerEvent happened) => happened.Moment == null ||
-            source.UseOncePerTurn((ability, happened.Moment, !when.IsOnceForAllPlayers && (when.IsOncePerPlayer || happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage) ? happened.PlayerId : null));
+            source.UseOncePerTurn((ability, happened.Moment, happened.Type == TriggerType.CounterPlaced ? -1 - happened.Card.InstanceId : !when.IsOnceForAllPlayers &&
+                (when.IsOncePerPlayer || happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage || happened.Type == TriggerType.GetsCounters) ? happened.PlayerId : null));
 
         void IGameEffects.Report(TriggerEvent happened) => Trigger(happened);
 

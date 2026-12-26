@@ -31,6 +31,19 @@ Changes are first listed under Unreleased. To make a version:
   - Warp works only from your hand (702.185a), and no longer for a commander in the command zone or for the card in exile that was warped before.
   - Offering takes the mana cost of what you sacrifice off everything that the spell costs, also off commander tax (702.48c).
   - Emerge, harmonize and offering say what you pay in the end, let you choose between creatures with the same name, and do not ask twice for the same creature.
+  - **What was really lost counts, and not what somebody was meant to lose** (608.2c). Gray Merchant of Asphodel, Exsanguinate, Kokusho, the Evening Star, extort, Debt to the Deathless and others give you
+    twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.
+  - Life that is paid in the middle of an effect is paid, and not only lost (119.4). So Font of Agonies sees what you pay for Sylvan Library, Killing Wave, Lim-Dûl's Vault, Plague of Vermin and Protection
+    Racket.
+  - **Counters that are put somewhere at the same time are one event** (603.2c), also when they are of several kinds or come from several creatures with toxic or wither. So All Will Be One deals its
+    damage once for all of them, and Generous Patron, Hapatra, Vizier of Poisons, Nest of Scarabs, The Great Goblin and about 35 others trigger once. Call the Spirit Dragons and Vastwood Hydra put all of
+    theirs somewhere at the same time.
+  - The copies of Renewed Solidarity are created together, so each of them sees the others enter.
+  - The mana of Thieving Varmint pays for spells that you don't own. Before, it could not pay for anything. Nightkin Ambusher looks at the protector of a battle that it attacks (508.5), and Mangara, the
+    Diplomat still counts attackers that have died since.
+  - "If this is the second time this ability has resolved this turn" begins to count again for a permanent that has left and come back (400.7), such as Omnath, Locus of Creation.
+  - Eumidian Wastewaker draws no card for a token that is a land. Wheel of Potential asks only players who can draw that many cards (121.3), and the cascade of Bigger on the Inside knows the X of a spell
+    that has left the stack.
 
 ## 0.18.0 - 2026-12-26
 

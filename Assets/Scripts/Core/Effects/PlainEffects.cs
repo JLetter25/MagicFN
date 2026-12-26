@@ -58,7 +58,7 @@ namespace Commander.Core.Effects
                 Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n == 0 ? "Pay nothing" : $"Pay {n} life", value: n)), c.Source.InstanceId);
             yield return ask;
             if (ask.Value == 0) yield break;
-            c.Game.ChangeLife(c.ControllerId, -ask.Value);
+            c.Game.PayLife(c.ControllerId, ask.Value);
             foreach (var request in Draws.Take(c, c.ControllerId, ask.Value)) yield return request;
         }
 

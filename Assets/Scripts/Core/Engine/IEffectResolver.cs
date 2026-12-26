@@ -66,6 +66,10 @@ namespace Commander.Core.Engine
         /// <summary>Several sources deal damage at the same time.</summary>
         DealtDamage DealDamage(IReadOnlyList<(int SourceCardId, GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
+
+        /// <summary>For life that a player pays while something resolves. Whoever pays it is asked before, and has to be able to.</summary>
+        void PayLife(int playerId, int life);
+
         /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
 
@@ -83,6 +87,12 @@ namespace Commander.Core.Engine
         /// <summary>A negative amount removes counters.</summary>
         /// <param name="byPlayerId">Who puts them there, when that is not the player whose spell or ability resolves.</param>
         void AddCounters(int cardId, string counterType, int amount, int? byPlayerId = null);
+
+        /// <summary>
+        /// Everything that <paramref name="put"/> puts on a permanent or a player is put there at the same time, also counters of several kinds. So "whenever
+        /// you put one or more counters on a permanent" triggers once for each permanent.
+        /// </summary>
+        void PutTogether(Action put);
 
         /// <summary>
         /// Moves counters from one permanent to another, and says how many. When one of the two parts is not possible, such as for a permanent that

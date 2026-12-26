@@ -107,7 +107,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var type = match.Groups["type"].Value.ToLowerInvariant();
-                return new Condition(text, c => c.Source.AttackTarget is GameTarget target && (target.PlayerId ?? (target.CardId is int id ? c.State.GetCard(id).ControllerId : (int?)null)) is int player &&
+                return new Condition(text, c => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == c.Source.InstanceId)?.DefendingPlayerId is int player &&
                     (type == "poison" ? c.State.GetPlayer(player).PoisonCounters : c.State.GetPlayer(player).GetCounters(type)) > 0);
             }
             if (NoneLost.IsMatch(text)) return new Condition(text, c => !c.State.History.Skip(c.EventsBefore).Any(e => e.Type == TriggerType.LoseLife && e.Amount > 0));

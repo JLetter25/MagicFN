@@ -287,9 +287,9 @@ namespace Commander.Core.Effects
         {
             var paid = c.ChosenNumber;
             var willing = new List<PlayerState>();
-            foreach (var player in PlayerSet.Everyone.Find(c))
+            foreach (var player in PlayerSet.Everyone.Find(c).Where(p => c.State.CanDraw(p, paid)))
             {
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: exile your hand and draw {paid} cards?", c.Source.InstanceId, "Exile my hand", "Keep my hand");
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: exile your hand and draw {Wording.Count(paid, "card")}?", c.Source.InstanceId, "Exile my hand", "Keep my hand");
                 yield return ask;
                 if (ask.IsYes) willing.Add(player);
             }
@@ -361,7 +361,7 @@ namespace Commander.Core.Effects
                     yield return ask;
                     isPaid = ask.IsYes;
                 }
-                if (isPaid && card.ManaValue > 0) c.Game.ChangeLife(opponent.PlayerId, -card.ManaValue);
+                if (isPaid) c.Game.PayLife(opponent.PlayerId, card.ManaValue);
                 c.Game.MoveCard(card.InstanceId, isPaid ? ZoneType.Exile : ZoneType.Hand);
             }
         }

@@ -310,14 +310,15 @@ namespace Commander.Core.Cards
             if (times.Count != 1 || times[0].StartsWith("during", StringComparison.Ordinal)) return null;
             var rest = ForNow.Replace(text, "").Trim();
 
-            var next = Regex.Match(rest, @"^The next (?<what>[a-z, ]*?)spell you cast (?:(?<never>can't be countered)|has (?<keyword>improvise|convoke|delve))$", Options);
+            var next = Regex.Match(rest, @"^The next (?<what>[a-z, ]*?)spell you cast (?:(?<never>can't be countered)|has (?<keyword>improvise|convoke|delve)|enters with an additional (?<counter>[+-]1/[+-]1) counter on it)$", Options);
             if (next.Success)
             {
                 var spells = ParseSpells(next.Groups["what"].Value + "spell");
                 if (spells == null) return null;
-                var rule = new RuleChange(next.Groups["never"].Success ? RuleType.SpellsCannotBeCountered : RuleType.SpellsHaveKeyword)
+                var rule = new RuleChange(next.Groups["never"].Success ? RuleType.SpellsCannotBeCountered : next.Groups["counter"].Success ? RuleType.SpellsGetMore : RuleType.SpellsHaveKeyword)
                 {
-                    Player = Side.You, Cards = spells.Value.Filter, IsOnlyNext = true, Keyword = next.Groups["keyword"].Success ? Capitalize(next.Groups["keyword"].Value) : null
+                    Player = Side.You, Cards = spells.Value.Filter, IsOnlyNext = true, Keyword = next.Groups["keyword"].Success ? Capitalize(next.Groups["keyword"].Value) : null,
+                    Gift = next.Groups["counter"].Success ? new ManaGift { Counter = next.Groups["counter"].Value } : null
                 };
                 return new ChangeRules(new[] { new StaticAbility(text) { Rule = rule } }, Duration.EndOfTurn);
             }

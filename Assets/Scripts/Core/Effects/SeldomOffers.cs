@@ -330,11 +330,11 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Dragon's Approach. The spell itself is still on the stack.</summary>
-        public static IEnumerable<ChoiceRequest> ExileNamesakes(EffectContext c, int count, Effect then)
+        public static IEnumerable<ChoiceRequest> ExileNamesakes(EffectContext c, string name, int count, Effect then)
         {
-            var others = c.Controller.Graveyard.Where(o => o.Name == c.Source.Name).Take(count).ToList();
+            var others = c.Controller.Graveyard.Where(o => o.Name == name).Take(count).ToList();
             if (others.Count < count || c.Source.Zone != ZoneType.Stack) yield break;
-            var ask = AskWhether(c, $"exile this spell and {count} cards named {c.Source.Name} from your graveyard?", "Exile them", "Don't");
+            var ask = AskWhether(c, $"exile this spell and {count} cards named {name} from your graveyard?", "Exile them", "Don't");
             yield return ask;
             if (!ask.IsYes) yield break;
             foreach (var request in new ExilePermanent(CardSet.Source).Run(c)) yield return request;

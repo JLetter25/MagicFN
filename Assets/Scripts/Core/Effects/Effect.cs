@@ -34,6 +34,16 @@ namespace Commander.Core.Effects
 
         /// <summary>What it does to <see cref="PlayerSet.Deciding"/>, in words for a button. Null when it does something else.</summary>
         internal virtual string DescribeForDeciding(EffectContext context) => null;
+
+        /// <summary>
+        /// What comes before the next instruction, because that one may depend on it: whoever has to decide where a card goes does so, and
+        /// what was exiled until something left the battlefield returns (610.3).
+        /// </summary>
+        internal static IEnumerable<ChoiceRequest> CatchUp(IGameEffects game)
+        {
+            if (game.State.IsMoveOpen) yield return null;
+            foreach (var request in game.ReturnExiledCards()) yield return request;
+        }
     }
 
     /// <summary>An effect that never has to ask anything.</summary>
@@ -75,8 +85,7 @@ namespace Commander.Core.Effects
         {
             foreach (var step in Steps)
             {
-                // Whoever has to decide where a card goes does so before the next part, which can depend on it.
-                if (context.State.IsMoveOpen) yield return null;
+                foreach (var request in CatchUp(context.Game)) yield return request;
                 foreach (var request in step.Run(context)) yield return request;
             }
         }
@@ -110,8 +119,7 @@ namespace Commander.Core.Effects
                 // Who has to do it does as much as possible, but that is not enough for the rest.
                 var isPossible = part.IsPossible(context);
                 foreach (var request in part.Run(context)) yield return request;
-                // Whoever has to decide where a card goes does so before the next part, as in a Sequence.
-                if (context.State.IsMoveOpen) yield return null;
+                foreach (var request in CatchUp(context.Game)) yield return request;
                 if (!isPossible) yield break;
             }
             foreach (var request in _then.Run(context)) yield return request;
@@ -386,12 +394,12 @@ namespace Commander.Core.Effects
                 // "The amount of {E} paid this way" can be in the next line of the same spell.
                 if (paid != null) context.ChosenNumber = paid.Value;
                 start += mode.Targets.Count;
-                if (game.State.IsMoveOpen) yield return null;
+                foreach (var request in Effect.CatchUp(game)) yield return request;
                 foreach (var request in mode.Effect.Run(context)) yield return request;
                 paid = context.ChosenNumber;
             }
             // All of it happens before the spell or ability is over.
-            if (game.State.IsMoveOpen) yield return null;
+            foreach (var request in Effect.CatchUp(game)) yield return request;
         }
     }
 }

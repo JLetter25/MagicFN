@@ -359,7 +359,7 @@ namespace Commander.Core.Cards
             new Rule(@"You may exile any number of cards from your graveyard with (?<n>[a-z]+) or more card types among them\. If you do, put a permanent card from among them onto the battlefield with an? (?<type>[a-z]+) counter on it\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is int n && n > 0 ? new Script(c => SeldomOffer.ExileForDelirium(c, n, m.Groups["type"].Value.ToLowerInvariant())) : null),
             new Rule(@"You may exile ~ and (?<n>[a-z]+) cards named ~ from your graveyard\. If you do, (?<then>.+)", (p, m) =>
-                ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is int n && n > 0 && p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) is Effect then ? new Script(c => SeldomOffer.ExileNamesakes(c, n, then)) : null),
+                ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is int n && n > 0 && p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) is Effect then ? new Script(c => SeldomOffer.ExileNamesakes(c, p._name, n, then)) : null),
             new Rule(@"Tap all creatures target player controls\. You may pay any amount of \{E\}\. If you do, choose up to that many creatures tapped this way\. Put a stun counter on each of them\.", (p, m) =>
             {
                 var who = p.AddPlayerTarget(TargetSpec.Player);

@@ -907,8 +907,12 @@ namespace Commander.Core.Engine
 
         /// <summary>Instants and flash work at any time, and everything else when a sorcery could be cast.</summary>
         private static bool IsTimeToCast(GameState state, PlayerState player, CardInstance card, int faceIndex) => IsSorceryTime(state, player) ||
-            card.GetFace(faceIndex).HasType("Instant") || card.GetFace(faceIndex).HasKeyword(Keyword.Flash) ||
+            card.GetFace(faceIndex).HasType("Instant") || HasFlash(state, player, card, card.GetFace(faceIndex)) ||
             state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, faceIndex));
+
+        /// <summary>Also for "this has flash as long as you control a Desert", which counts wherever the card is cast from.</summary>
+        private static bool HasFlash(GameState state, PlayerState player, CardInstance card, CardCharacteristics face) => face.HasKeyword(Keyword.Flash) ||
+            face.Behavior.Statics.Any(s => s.AppliesTo == TriggerSubject.Source && s.Change?.Keywords.Contains(Keyword.Flash) == true && s.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) != false);
 
         /// <summary>Checks the choices that came along with an action. The game asks for the others.</summary>
         public static string GetGivenChoicesError(Announcement spell, IReadOnlyList<GameTarget> targets, IReadOnlyList<int> modes, int? x, int? phyrexianPaidWithLife)

@@ -256,16 +256,18 @@ namespace Commander.Core.Cards
             new Rule(@"(?<first>create (?:an?|one|two|three) (?:[^""]|""[^""]+"")+?)\.? If (?<if>[^.,]+(?:, [A-Z][a-z]+)*(?:, or [A-Z][a-z]+)?), (?:instead )?create (?<n>[a-z]+|X) of those tokens(?<also> and [^.]+?)?(?: instead)?\.(?<rest>.*)", (p, m) =>
             {
                 var made = OneOfToken.Match(m.Groups["first"].Value);
-                var condition = made.Success ? p.ParseCondition(m.Groups["if"].Value) : null;
-                if (condition == null) return null;
+                if (!made.Success) return null;
                 var before = p._scope.Copy();
                 var first = p.ParseSentence(m.Groups["first"].Value);
                 if (first == null) return null;
                 var after = p._scope;
                 p._scope = before.Copy();
-                // The target of the first half is the one of the second.
+                // The target of the first half is the one of the second, and "that creature" of the condition.
                 p._scope.Targets = after.Targets;
-                p._scope.It = p._scope.That = after.Targets.Count > before.Targets.Count ? CardSet.Target(after.Targets.Count - 1) : before.That;
+                if (after.Targets.Count > before.Targets.Count) p._scope.It = p._scope.That = CardSet.Target(after.Targets.Count - 1);
+                var condition = p.ParseCondition(m.Groups["if"].Value);
+                if (condition == null) return null;
+                p._scope.It = p._scope.That;
                 var token = Regex.Replace(Regex.Replace(made.Groups["token"].Value, @"\btoken that's a copy of (?:another )?target [^,]+", "tokens that are copies of that creature", Options), @"\btoken\b", "tokens", Options);
                 var then = p.ParseSentence($"create {m.Groups["n"].Value} {token}{m.Groups["also"].Value}");
                 if (then == null || p._scope.Targets.Count != after.Targets.Count) return null;

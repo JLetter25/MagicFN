@@ -38,6 +38,8 @@ namespace Commander.Core.Engine
             EndPairs();
             if (EndBestow() || CompleteDungeons()) return true;
             var losers = State.LivingPlayers.Select(p => (Player: p, Loss: FindLoss(p))).Where(l => l.Loss != null).ToList();
+            // The game ended as somebody won it, so nothing that comes later takes that player out (104.1).
+            if (losers.Any(l => l.Player.LosesToWinner)) losers.RemoveAll(l => !l.Player.LosesToWinner);
             if (losers.Any(l => TryKeepPlaying(l.Player))) return true;
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();

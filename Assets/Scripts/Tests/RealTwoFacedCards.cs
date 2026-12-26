@@ -251,6 +251,11 @@ namespace Commander.Tests
                 Card("Memory", "{4}{U}{U}", "Sorcery",
                     "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach player shuffles their hand and graveyard into their library, then " +
                     "draws seven cards.")),
+            TestCards.TwoFaced("split",
+                Card("Connive", "{2}{U/B}{U/B}", "Sorcery",
+                    "Gain control of target creature with power 2 or less."),
+                Card("Concoct", "{3}{U}{B}", "Sorcery",
+                    "Surveil 3, then return a creature card from your graveyard to the battlefield.")),
             TestCards.TwoFaced("transform",
                 Card("Conqueror's Galleon", "{4}", "Artifact — Vehicle",
                     "When this Vehicle attacks, exile it at end of combat, then return it to the battlefield transformed under your control.\nCrew 4 (Tap any " +

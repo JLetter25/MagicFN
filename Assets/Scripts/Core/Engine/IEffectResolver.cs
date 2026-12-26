@@ -148,6 +148,9 @@ namespace Commander.Core.Engine
         /// <param name="isOver">For "until an opponent becomes the monarch": looked at again and again, and the cards return as soon as it is true.</param>
         void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver = null);
 
+        /// <summary>Returns what was exiled until something left the battlefield that has left it by now, which happens in the middle of an effect, too (610.3).</summary>
+        IEnumerable<ChoiceRequest> ReturnExiledCards();
+
         /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
         /// <param name="byPlayerId">Who taps it, when that is not the player whose spell or ability resolves.</param>

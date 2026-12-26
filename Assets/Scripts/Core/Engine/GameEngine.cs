@@ -222,7 +222,7 @@ namespace Commander.Core.Engine
                 else if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
                 else if (State.Miracles.Count > 0) AskAboutMiracle();
                 else if (_process != null) ContinueProcess();
-                else if (HasCardsToReturn()) ReturnNextExiledCards();
+                else if (HasCardsToReturn()) StartProcess(State.GetPlayer(State.GetCard(State.CardsToReturn[0].CardId).OwnerId), ReturnNextExiledCards());
                 else if (State.Step == TurnStep.Setup) AdvanceSetup();
                 else if (!State.HasTakenTurnBasedActions) TakeTurnBasedActions();
                 else if (State.Step == TurnStep.Untap) AdvanceStep();

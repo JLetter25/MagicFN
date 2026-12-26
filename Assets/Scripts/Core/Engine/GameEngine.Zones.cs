@@ -51,7 +51,8 @@ namespace Commander.Core.Engine
             }
             bool GoesUnder(CardInstance c) => destination == ZoneType.Graveyard && c.Zone == ZoneType.Stack && !c.IsExiledFromStack && c.Ends.Any(e => !e.OnlyAsItResolves && e.Zone == ZoneType.Library);
             var under = cards.Where(GoesUnder).ToList();
-            var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: toLibrary?.Contains(c) == true || under.Contains(c) ? ZoneType.Library : ReplaceDestination(c, destination)))
+            // A token that has left the battlefield stays where it is until it ceases to exist (111.8).
+            var moves = cards.Where(c => !c.HasLeftGame && !State.StrayTokens.Contains(c)).Select(c => (Card: c, To: toLibrary?.Contains(c) == true || under.Contains(c) ? ZoneType.Library : ReplaceDestination(c, destination)))
                 .OrderBy(m => toLibrary == null ? -1 : toLibrary.ToList().IndexOf(m.Card)).ToList();
             foreach (var (card, to) in moves)
             {
@@ -241,7 +242,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>One owner at a time, because the others still get their cards when that player leaves the game.</summary>
-        private void ReturnNextExiledCards()
+        private IEnumerable<ChoiceRequest> ReturnNextExiledCards()
         {
             var ownerId = State.GetCard(State.CardsToReturn[0].CardId).OwnerId;
             bool IsNext(LinkedExile link) => State.GetCard(link.CardId).OwnerId == ownerId;
@@ -253,7 +254,21 @@ namespace Commander.Core.Engine
                 cards.Remove(card);
                 MoveCard(card, card.CameFrom.Value);
             }
-            StartProcess(State.GetPlayer(ownerId), ReturnToBattlefield(cards));
+            foreach (var request in ReturnToBattlefield(cards)) yield return request;
+        }
+
+        IEnumerable<ChoiceRequest> IGameEffects.ReturnExiledCards()
+        {
+            if (!HasCardsToReturn()) yield break;
+            var game = (IGameEffects)this;
+            // What an effect says about something else that it puts onto the battlefield is not about these.
+            var before = (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting);
+            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = (null, false, null);
+            while (HasCardsToReturn())
+            {
+                foreach (var request in ReturnNextExiledCards()) yield return request;
+            }
+            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = before;
         }
 
         private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
@@ -355,6 +370,13 @@ namespace Commander.Core.Engine
             card.ControllerId = controllerId;
             card.BaseControllerId = controllerId;
             if (zone == ZoneType.Stack) return; // The caller adds the stack item, which knows what was paid and chosen.
+            if (card.IsToken && zone != ZoneType.Battlefield)
+            {
+                // It is not a card (108.2b), so nothing that looks for cards in this zone may find it until it ceases to exist (111.7).
+                State.StrayTokens.Add(card);
+                State.Touch();
+                return;
+            }
 
             var cards = State.GetPlayer(controllerId).MutableZone(zone);
             if (zone == ZoneType.Library && !toBottom) cards.Insert(0, card);
@@ -362,7 +384,6 @@ namespace Commander.Core.Engine
             // Static abilities also work from the graveyard, and those of emblems from the command zone.
             if (zone == ZoneType.Battlefield || zone == ZoneType.Graveyard || zone == ZoneType.Command) card.Timestamp = State.NextId++;
             if (zone == ZoneType.Battlefield) card.SummoningSickness = true;
-            else if (card.IsToken) State.StrayTokens.Add(card);
             State.Touch();
             if (zone == ZoneType.Command && card.IsCommander) Trigger(new TriggerEvent(TriggerType.PutIntoCommandZone) { Card = card, PlayerId = card.OwnerId });
         }

@@ -146,11 +146,14 @@ namespace Commander.Core.Cards
                     }
                 });
             }),
-            new Rule(@"(?<first>.+?\.) Whenever a creature dealt damage this way dies this turn, (?<then>[^.]+)\.", (p, m) =>
+            new Rule(@"(?<first>.+?\.) Whenever a creature (?<yours>you control )?dealt damage this way dies this turn, (?<then>[^.]+)\.", (p, m) =>
             {
                 var first = p.ParseEffect(m.Groups["first"].Value);
                 var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : new Sequence(first, new SetUpTrigger(Wording.Capitalize(m.Groups["then"].Value) + ".", new TriggerCondition(TriggerType.Dies), then) { Cards = SeldomPlays.Hurt, IsRepeated = true, IsOnlyThisTurn = true });
+                return then == null ? null : new Sequence(first, new SetUpTrigger(Wording.Capitalize(m.Groups["then"].Value) + ".", new TriggerCondition(TriggerType.Dies)
+                {
+                    Fits = m.Groups["yours"].Success ? (e, c) => e.Snapshot?.ControllerId == c.ControllerId : (Func<TriggerEvent, EffectContext, bool>)null
+                }, then) { Cards = SeldomPlays.Hurt, IsRepeated = true, IsOnlyThisTurn = true });
             }),
             new Rule(@"you may tap any number of untapped (?<what>[A-Za-z ]+? you control)\. (?<then>.+)", (p, m) =>
             {

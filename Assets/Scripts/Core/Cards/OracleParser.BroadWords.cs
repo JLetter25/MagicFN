@@ -294,10 +294,11 @@ namespace Commander.Core.Cards
 
         private bool AddBroadQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
-            var adjective = Regex.Match(text, "^(?<other>(?:other |another )?)(?<which>noncommander|unblocked) (?<noun>.+)$", Options);
+            var adjective = Regex.Match(text, "^(?<other>(?:other |another )?)(?<which>noncommander|unblocked|blocked) (?<noun>.+)$", Options);
             if (adjective.Success)
             {
                 if (adjective.Groups["which"].Value.Equals("noncommander", StringComparison.OrdinalIgnoreCase)) conditions.Add((card, _) => !card.IsCommander);
+                else if (adjective.Groups["which"].Value.Equals("blocked", StringComparison.OrdinalIgnoreCase)) conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId && a.IsBlocked) == true);
                 else conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId && !a.IsBlocked) == true && c.State.Step >= TurnStep.DeclareBlockers);
                 text = adjective.Groups["other"].Value + adjective.Groups["noun"].Value;
                 return true;

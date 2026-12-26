@@ -49,11 +49,20 @@ namespace Commander.Core.Cards
             (@"\bmill cards equal to (its power)\b", "mill X cards, where X is $1"),
             (@"\b(on|from) (?:him|her)\b(?=[.,])", "$1 ~"),
             (@"\bChoose (target creature you control)\. Until end of turn, (all damage that would be dealt to you and creatures you control is dealt to )the chosen creature instead ?\.", "Until end of turn, $2$1 instead."),
-            (@"^Until end of turn, (creatures you control) get (\+\d+/\+\d+) and gain ([a-z]+) and ("".+"")$", "$1 get $2 until end of turn. $1 gain $3 and $4 until end of turn."),
+            (@"^Until end of turn, creatures you control get (\+\d+/\+\d+) and gain ([a-z]+) and ("".+"")$", "Creatures you control get $1 and gain $2 until end of turn. Until end of turn, creatures you control gain $3"),
             (@"\bcast a card (exiled with ~ without paying its mana cost)", "cast a spell from among cards $1"),
             (@"\bChoose a color\. Add one mana of that color for each different power among creatures you control\.", "Choose a color. Add an amount of mana of that color equal to the number of different powers among creatures you control."),
             (@"\bChoose a color\. Add one mana of that color for each ([a-z]+) counter on ~\.", "Choose a color. Add an amount of mana of that color equal to the number of $1 counters on ~."),
-            (@"\b(If you don't, you may cast the exiled )nonland (card until end of turn and )mana of any type can be spent to cast that spell\b", "$1$2you may spend mana as though it were mana of any type to cast that spell"),
+            (@"\b(If you don't, you may cast the exiled )nonland (card until end of turn)\b", "$1$2"),
+            (@"(?<=\byou may discard a card\. If you do, put (?:an?|two|three) [+-]\d/[+-]\d counters? on )it\b", "~"),
+            (@"^(Whenever ~ [^,.]+, you may remove a counter from) it\.", "$1 ~."),
+            (@"\bShe's a land named ([A-Z][a-z]+)\. (?:She|it) gains ", "It's a land named $1. It gains "),
+            (@"\b(If (?:this spell|~) was cast using teamwork, it) also (deals )", "$1 $2"),
+            (@"^Put onto the battlefield under your control (all [^.]+?)\. They are ", "Put $1 onto the battlefield under your control. They're "),
+            (@"\b(if it had counters on it, put )those (counters on )", "$1its $2"),
+            (@"\b(if ~ is in your graveyard, (?:you may )?return )(?:it|~) (to the battlefield tapped and attacking)\b", "$1~ from your graveyard $2"),
+            (@"\b(search your hand and/or library for an? [^.]+? card) and put it onto the battlefield\. If you search your library this way, shuffle\.", "$1, put it onto the battlefield, and if you search your library this way, shuffle."),
+            (@"\b(put an? [^ ]+ counter on ~\.) If (it has [^.,]+? counters on it), sacrifice it\. If you do, ", "$1 Then if $2, sacrifice it. If you do, "),
             (@"^(III — )?(Target creature you control) gets \+1/\+1 until end of turn for each card in your hand and can't be blocked this turn\.", "$1$2 gets +X/+X until end of turn, where X is the number of cards in your hand. It can't be blocked this turn."),
             (@"\bWhen the creature an opponent controls dies this turn\b", "When that creature dies this turn"),
             (@"^(~ doesn't untap during your untap step) unless you have an enduring story\.$", "As long as you don't have an enduring story, $1."),
@@ -75,6 +84,7 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Condition>[] NewSetConditions =
         {
+            new Reading<Condition>("you don't have (?<what>an? .+)", (p, m) => p.ParseCondition("you have " + m.Groups["what"].Value)?.Not),
             // The price was paid as the ability was activated, so it does not matter what has become of the planeswalker.
             new Reading<Condition>("you removed (?<n>#) or more loyalty counters to activate it", (p, m) =>
             {
@@ -132,6 +142,11 @@ namespace Commander.Core.Cards
                 });
             }),
             new Reading<List<TriggerCondition>>("the end of combat on your turn", (p, m) => p.ParseEvent("end of combat on your turn")),
+            // Two commanders that attack together set it off once (702.124e).
+            new Reading<List<TriggerCondition>>("you attack with your commander", (p, m) => One(new TriggerCondition(TriggerType.Attacks)
+            {
+                Player = Side.You, Fits = (_, c) => c.State.Combat?.Attackers.Select(a => c.State.GetCard(a.CardId)).Any(o => o.IsCommander && o.OwnerId == c.ControllerId) == true
+            })),
         };
 
         // ---------------------------------------------------------------- Costs
@@ -164,6 +179,47 @@ namespace Commander.Core.Cards
         };
 
         private bool? AddNewSetCost(Cost cost, string part) => ReadFrom(NewSetCosts, part) is Func<Cost, bool> add ? add(cost) : (bool?)null;
+
+        // ---------------------------------------------------------------- Later
+
+        /// <summary>
+        /// A delayed ability about certain cards. What it targets is chosen when it triggers, and not by the spell or ability that sets it up (603.7, 603.3d).
+        /// </summary>
+        private Effect WatchWithTargets(string text, CardSet cards, TriggerType type, string then, Duration lasts, bool isRepeated)
+        {
+            if (cards == null) return null;
+            var before = _scope;
+            _scope = before.Copy();
+            _scope.Targets = new List<TargetSpec>();
+            _scope.Mention(CardSet.TriggerCard);
+            _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+            _scope.ThatMuch = type == TriggerType.DealsCombatDamage ? Amount.FromTrigger : null;
+            var effect = ParseEffect(Wording.Capitalize(then.TrimEnd('.')) + ".");
+            var targets = _scope.Targets.ToArray();
+            _scope = before;
+            return effect == null ? null : new SetUpTrigger(Wording.Capitalize(text), new TriggerCondition(type) { OnlyToPlayers = type == TriggerType.DealsCombatDamage }, effect)
+            {
+                Cards = cards, IsRepeated = isRepeated, Lasts = lasts, Targets = targets
+            };
+        }
+
+        /// <summary>
+        /// "Exile target creature with mana value 3 or less. If this spell was cast using teamwork, instead exile target creature": there is one target, and what
+        /// it can be depends on how the spell is cast, which is decided before (601.2b, 601.2c).
+        /// </summary>
+        private CardSet AddTeamTarget(string few, string many)
+        {
+            var index = _scope.Targets.Count;
+            if (ParseCards(few) == null || _scope.Targets.Count != index + 1) return null;
+            var limited = _scope.Targets[index];
+            _scope.Targets.RemoveAt(index);
+            if (ParseCards(many) == null || _scope.Targets.Count != index + 1) return null;
+            var any = _scope.Targets[index];
+            if (limited.Zone != any.Zone || limited.Cards == null || any.Cards == null) return null;
+            var isTeam = Condition.CastWith("Teamwork");
+            _scope.Targets[index] = any.Narrow(new CardFilter(limited.Cards.Text) { Where = (card, c) => isTeam.IsMet(c) || limited.Cards.Matches(card, c) });
+            return _scope.Mention(CardSet.Target(index));
+        }
 
         // ---------------------------------------------------------------- What cards are like
 

@@ -154,6 +154,9 @@ namespace Commander.Core.Cards
         /// <summary>For "This ability costs {2} less to activate if it targets two creatures you control."</summary>
         internal (CardFilter Cards, int Less)? CostsLessForTwo { get; set; }
 
+        /// <summary>For "This ability costs {1}{U} less to activate if another creature entered under your control this turn."</summary>
+        internal (ManaCost Less, Condition If)? CostsLessIf { get; set; }
+
         /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }

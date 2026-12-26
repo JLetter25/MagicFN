@@ -79,6 +79,7 @@ namespace Commander.Core.Engine
             };
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
             if (ability.IsPowerUp && card.Face.ManaCost is ManaCost own && state.HasEnteredThisTurn(card)) used.Mana = used.TakeOff(used.Mana, own, false);
+            if (ability.CostsLessIf is (ManaCost lessIf, Condition so) && so.IsMet(used.Context)) used.Mana = used.TakeOff(used.Mana, lessIf, false);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
             if (ability.CostsLessForTwo is (CardFilter two, int lessForTwo)) used.AddReductionForTwo(target => two.Matches(target, used.Context), lessForTwo);
             used.ChangeAbilityCost(ability, r => true);

@@ -274,6 +274,14 @@ namespace Commander.Core.Cards
                 _behavior.Activated.Last().CostsLessForTarget = (target, _) => each > 0 ? target.Effective.Colors.Count * each : Math.Max(0, target.Power);
                 return true;
             }
+            var forCounters = Regex.Match(more, @"^This ability costs \{(?<n>\d+)\} less to activate for each (?<type>[^ ]+) counter on the creature it targets\.?$", Options);
+            if (forCounters.Success)
+            {
+                if (!TryEquip(cost, TargetSpec.YourCreature, text)) return false;
+                var (each, type) = (int.Parse(forCounters.Groups["n"].Value), forCounters.Groups["type"].Value.ToLowerInvariant());
+                _behavior.Activated.Last().CostsLessForTarget = (target, _) => target.GetCounters(type) * each;
+                return true;
+            }
             var isOnce = Regex.IsMatch(more, "^Activate only once each turn\\.?$", Options);
             var match = Regex.Match(more, @"^This ability costs \{(?<n>\d+)\} less to activate (?:for each (?<each>[^.]+)|if (?<if>[^.]+))\.?$", Options);
             if (match.Success && match.Groups["each"].Success) less = ParseCount(match.Groups["each"].Value)?.Times(int.Parse(match.Groups["n"].Value));

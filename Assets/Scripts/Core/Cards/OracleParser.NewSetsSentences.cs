@@ -51,6 +51,21 @@ namespace Commander.Core.Cards
                 }));
             }),
 
+            // The opponent is chosen by you, and it returns with nothing of what was on it.
+            new Rule("exile ~, then return (?:it|~) to the battlefield under an opponent's control", (p, m) =>
+                p._isSpell ? null : new Sequence(new ChooseOpponent(PlayerSet.Opponents, false), new Script(c => NewSetScripts.GoTo(c, ChooseOpponent.Chosen)))),
+
+            // ---------------------------------------------------------------- Later
+
+            new Rule("when (?<cards>that creature|it) (?<what>dies|leaves the battlefield)(?<turn> this turn)?, (?<then>.+)", (p, m) => p.WatchWithTargets(m.Value, p.FindMeant(m.Groups["cards"].Value),
+                m.Groups["what"].Value.StartsWith("d", StringComparison.OrdinalIgnoreCase) ? TriggerType.Dies : TriggerType.LeavesBattlefield, m.Groups["then"].Value, m.Groups["turn"].Success ? Duration.EndOfTurn : Duration.Permanent, false)),
+            new Rule("until (?:(?<turn>end of turn)|your next turn), whenever (?:any|one) of those creatures (?<what>deals combat damage to a player|attacks|dies), (?<then>.+)", (p, m) =>
+            {
+                var what = m.Groups["what"].Value.ToLowerInvariant();
+                return p.WatchWithTargets(m.Value, p._scope.Those ?? p._scope.It, what[0] == 'a' ? TriggerType.Attacks : what == "dies" ? TriggerType.Dies : TriggerType.DealsCombatDamage, m.Groups["then"].Value,
+                    m.Groups["turn"].Success ? Duration.EndOfTurn : Duration.UntilYourNextTurn, true);
+            }),
+
             // ---------------------------------------------------------------- Spells
 
             new Rule("counter up to (?<n>#) target (?<what>spells(?: and/or abilities)?)", (p, m) =>
@@ -92,8 +107,43 @@ namespace Commander.Core.Cards
             new Rule("return ~ from your graveyard to the battlefield (?<tapped>tapped and )?transformed", (p, m) =>
                 new Script(c => PlainScripts.ReturnTransformed(c, CardSet.Source, isYours: true, isTapped: m.Groups["tapped"].Success))),
 
+            new Rule("(?<mill>[^,]+? mills? (?:a card|# cards)), then puts? (?:each|all) (?<what>[^,.]+?) cards? milled this way into (?:your|their) hand", (p, m) =>
+            {
+                var mill = p.ParseClause(m.Groups["mill"].Value);
+                var what = mill == null ? null : p.ParsePileCards(m.Groups["what"].Value + " card");
+                return what == null ? null : new Sequence(mill, new Act(c => c.Game.MoveCards(c.FindMilled().Where(o => what.Matches(o, c)).Select(o => o.InstanceId).ToList(), ZoneType.Hand)));
+            }),
+            new Rule("(?:return|put) (?<cards>(?:up to one )?(?:other )?target (?:Aura or Equipment|Aura|Equipment) card(?: with [^.]+?)? from your graveyard) (?:to|onto) the battlefield attached to (?<to>that token|that creature|it|~|target creature you control)", (p, m) =>
+            {
+                var to = m.Groups["to"].Value.StartsWith("target", StringComparison.OrdinalIgnoreCase) ? null : p.FindMeant(m.Groups["to"].Value);
+                return p.On(m, cards => (to ?? p.ParseCards(m.Groups["to"].Value)) is CardSet host ? new Script(c => SceneScripts.PutAttached(c, cards.Find(c).ToList(), host)) : null);
+            }),
+            new Rule(@"search your hand and/or library for an? (?<what>[^.,]+? card), put it onto the battlefield, and if you search your library this way, shuffle", (p, m) =>
+            {
+                if (p.ParsePileCards(m.Groups["what"].Value) is not CardFilter filter) return null;
+                p._scope.Mention(CardSet.Selected);
+                return new SearchLibraryAndGraveyard(new CardFilter(filter.Text) { Where = (card, c) => filter.Matches(card, c) && card.Face.IsPermanent }, ZoneType.Battlefield) { InHand = true };
+            }),
+
             // ---------------------------------------------------------------- What cards become
 
+            // It keeps its supertypes and its other abilities (205.1b), so a legend stays one, with another name.
+            new Rule("it's an? (?<type>land|artifact|enchantment) named (?<name>[A-Z][A-Za-z' -]+)", (p, m) => p._scope.It is CardSet it ? new ChangeUntilEot(it, _ => new Modification
+            {
+                ReplacesTypes = true, AddTypes = new[] { Wording.Capitalize(m.Groups["type"].Value.ToLowerInvariant()) }, Name = m.Groups["name"].Value
+            }) { Duration = Duration.Permanent } : null),
+            new Rule(@"(?:they're|it's an?) (?<type>[A-Z][a-z]+) (?<kind>artifact|enchantment|land)s? with ""(?<has>[^""]+)""", (p, m) =>
+            {
+                var (cards, type, has) = (p._scope.It ?? p._scope.Those, ParseType(m.Groups["type"].Value), ParseQuoted(m.Groups["has"].Value));
+                return cards == null || type == null || has == null ? null : new ChangeUntilEot(cards, _ => new Modification
+                {
+                    ReplacesTypes = true, AddTypes = new[] { Wording.Capitalize(m.Groups["kind"].Value.ToLowerInvariant()), type }, Abilities = has
+                }) { Duration = Duration.Permanent };
+            }),
+            new Rule("(?<cards>(?:up to one )?(?:other )?target creature(?: you control)?|that creature|it|~) gains all creature types", (p, m) =>
+                p.On(m, cards => new ChangeUntilEot(cards, _ => new Modification { AddsEveryCreatureType = true }) { Duration = Duration.Permanent })),
+            new Rule("you may have ~ become a copy of an? (?<what>[^.]+? card) from among those cards until end of turn", (p, m) =>
+                p.ParsePileCards(m.Groups["what"].Value) is CardFilter what ? new Script(c => NewSetScripts.CopyOneThatLeft(c, what)) : null),
             // It is no creature during that time, because it loses its other card types (205.1a).
             new Rule(@"(?<cards>it|~) becomes an? (?<type>land|artifact|enchantment) and gains ""(?<gained>[^""]+)"" until your next turn", (p, m) =>
                 ParseQuoted(m.Groups["gained"].Value) is CardBehavior gained ? p.On(m, cards => new ChangeUntilEot(cards, _ => new Modification { ReplacesTypes = true, AddTypes = new[] { Wording.Capitalize(m.Groups["type"].Value.ToLowerInvariant()) }, Abilities = gained })
@@ -105,6 +155,11 @@ namespace Commander.Core.Cards
 
             new Rule("put an? (?<type>[^ ]+) counter on one of them", (p, m) =>
                 p._scope.It is CardSet them ? new Script(c => NewSetScripts.PutOnOne(c, them, m.Groups["type"].Value.ToLowerInvariant())) : null),
+
+            new Rule("put the same number and kind of counters on (?<cards>~|it)", (p, m) => p.On(m, cards => new Act(c =>
+            {
+                if (c.Trigger?.CounterType is string type) foreach (var card in cards.Find(c).ToList()) c.Game.AddCounters(card.InstanceId, type, c.Trigger.Amount);
+            }))),
 
             // ---------------------------------------------------------------- Damage
 

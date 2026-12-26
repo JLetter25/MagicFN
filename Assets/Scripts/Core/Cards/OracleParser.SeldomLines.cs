@@ -120,15 +120,24 @@ namespace Commander.Core.Cards
             return null;
         }
 
-        /// <summary>"This ability costs {X} less to activate, where X is the greatest power among Wurms you control."</summary>
-        private static readonly Regex CostsAmountLess = new Regex(@" This ability costs \{(?:X\} less to activate, where X is (?<x>[^.]+)|(?<n>\d+)\} less to activate if it targets (?<count>two) (?<what>[^.]+))\.", Options);
+        /// <summary>
+        /// "This ability costs {X} less to activate, where X is the greatest power among Wurms you control", "... {2} less to activate if you control an
+        /// Island", and "... if it targets a creature with power 3 or less".
+        /// </summary>
+        private static readonly Regex CostsAmountLess = new Regex(@" This ability costs \{(?:X\} less to activate, where X is (?<x>[^.]+)|(?<n>\d+)\} less to activate if it targets (?:(?<count>two)|(?<one>an?)) (?<what>[^.]+))\.| This ability costs (?<less>(?:\{[\dWUBRG]+\})+) less to activate if (?!it targets )(?<if>[^.]+)\.", Options);
 
-        private Amount ParseAbilityReduction(Match m, out (CardFilter Cards, int Less)? forTwo)
+        /// <summary>What makes such an ability cheaper, or null when that is not understood.</summary>
+        private Action<ActivatedAbility> ParseAbilityReduction(Match m)
         {
-            forTwo = null;
-            if (m.Groups["x"].Success) return ParseExpression(m.Groups["x"].Value);
-            if (ParsePermanents(m.Groups["what"].Value) is CardFilter filter) forTwo = (filter, int.Parse(m.Groups["n"].Value));
-            return null;
+            if (m.Groups["x"].Success) return ParseExpression(m.Groups["x"].Value) is Amount amount ? ability => ability.CostsLess = amount : (Action<ActivatedAbility>)null;
+            if (m.Groups["if"].Success)
+            {
+                var less = ManaCost.Parse(m.Groups["less"].Value);
+                return ParseCondition(m.Groups["if"].Value) is Condition condition ? ability => ability.CostsLessIf = (less, condition) : (Action<ActivatedAbility>)null;
+            }
+            if (!(ParsePermanents(m.Groups["what"].Value) is CardFilter filter)) return null;
+            var n = int.Parse(m.Groups["n"].Value);
+            return m.Groups["count"].Success ? ability => ability.CostsLessForTwo = (filter, n) : (Action<ActivatedAbility>)(ability => ability.CostsLessForTarget = (target, c) => filter.Matches(target, c) ? n : 0);
         }
 
         private static readonly Regex ReturnsThose = new Regex(@"(?<=^Choose up to two\. Return those cards from your graveyard to your hand\.\n(?:.*\n)*• )Target (?<what>[a-z]+ card)\.", Options | RegexOptions.Multiline);

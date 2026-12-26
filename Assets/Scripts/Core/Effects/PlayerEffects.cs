@@ -784,9 +784,10 @@ namespace Commander.Core.Effects
             bool IsOver() => source.Zone != ZoneType.Battlefield || source.ZoneChangeCount != changes || !_isTrue(source, controllerId);
             if (!context.IsSourceStillThere || IsOver()) yield break;
 
-            var before = context.State.ContinuousEffects.ToList();
+            var (before, rules) = (context.State.ContinuousEffects.ToList(), context.State.RuleEffects.ToList());
             foreach (var request in _effect.Run(context)) yield return request;
             foreach (var effect in context.State.ContinuousEffects.Except(before)) (effect.IsOver, effect.Duration) = (IsOver, Duration.Permanent);
+            foreach (var rule in context.State.RuleEffects.Except(rules)) (rule.IsOver, rule.Duration) = (IsOver, Duration.Permanent);
         }
     }
 

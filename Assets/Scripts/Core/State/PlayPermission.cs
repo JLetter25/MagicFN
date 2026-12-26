@@ -125,7 +125,10 @@ namespace Commander.Core.State
         public CardInstance Source { get; }
         public int ControllerId { get; }
         public StaticAbility Ability { get; }
-        public Duration Duration { get; }
+        public Duration Duration { get; internal set; }
         public int Turn { get; }
+
+        /// <summary>For "for as long as this creature remains tapped": once it is over, it does not come back.</summary>
+        internal Func<bool> IsOver { get; set; }
     }
 }

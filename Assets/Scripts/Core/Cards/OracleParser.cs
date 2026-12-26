@@ -674,8 +674,8 @@ namespace Commander.Core.Cards
                 less = (cheaper.Groups["turn"].Success ? new Amount("your turn", c => c.State.ActivePlayerId == c.ControllerId ? 1 : 0) : ParseCount(cheaper.Groups["each"].Value))?.Times(int.Parse(cheaper.Groups["n"].Value));
                 if (less == null) return false;
             }
-            (CardFilter Cards, int Less)? lessForTwo = null;
-            if (_isSeldom && Take(CostsAmountLess, out var cheaperBy) && (less = ParseAbilityReduction(cheaperBy, out lessForTwo)) == null && lessForTwo == null) return false;
+            Action<ActivatedAbility> makeCheaper = null;
+            if (_isSeldom && Take(CostsAmountLess, out var cheaperBy) && (makeCheaper = ParseAbilityReduction(cheaperBy)) == null) return false;
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
@@ -690,12 +690,12 @@ namespace Commander.Core.Cards
                 OnlyColor = isOneColorOnX && ManaCost.TryParseColor(onX.Groups["color"].Value, out var paid) ? paid : (ManaType?)null,
                 Condition = condition,
                 CostsLess = less,
-                CostsLessForTwo = lessForTwo,
                 MinimumX = cannotBeZero ? 1 : 0,
                 CannotBeCopied = cannotBeCopied,
                 Zone = only != null && OnlyInExile.IsMatch(only.Groups["condition"].Value) ? ZoneType.Exile : FindZoneOfEffect(text) ?? FindZone(cost, costText)
             }, minimum, maximum);
             // It does more than the automatic payment knows, but it is a mana ability all the same: it does not use the stack.
+            makeCheaper?.Invoke(ability);
             ability.IsSpecialAction = ability.Zone != ZoneType.Hand && modes.All(m => m.Targets.Count == 0) && IsUnusualManaAbility(cost, text);
             _behavior.Activated.Add(ability);
             _scope.KeepsThisAbility?.Abilities.Activated.Add(ability);

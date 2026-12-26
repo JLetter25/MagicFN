@@ -40,9 +40,18 @@ namespace Commander.Core.Cards
         private static readonly Regex TokenThatCounts = new Regex(@"^(?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) (?<types>[A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*)*) (?:(?<kind>artifact|enchantment) )?creature tokens?(?: with (?<keywords>[a-z ,]+?))?,?(?: with| and) ""(?<quote>(?:This token|This creature|~)'s power and toughness are each equal to [^""]+)""$", RegexOptions.CultureInvariant);
         private static readonly Regex ObjectToken = new Regex(@"^(?<legendary>legendary )?colorless (?<snow>snow )?(?:(?<type>[A-Z][a-z]+) )?artifact tokens? named (?<name>[^""]+?) with (?:(?<keywords>[a-z][a-z ,]*?) and )?""(?<quote>[^""]+)""$", RegexOptions.CultureInvariant);
 
+        private static readonly Regex LandToken = new Regex(@"^(?:colorless )?(?:(?<type>[A-Z][a-z]+) )?land tokens?(?: named (?<name>[^""]+?))? with ""(?<quote>[^""]+)""$", RegexOptions.CultureInvariant);
+
         /// <summary>Tokens without fixed power and toughness, and tokens that are no creatures.</summary>
         private static Func<EffectContext, CardDefinition> ParseOtherToken(string what)
         {
+            if (LandToken.Match(what) is { Success: true } land)
+            {
+                var (type, name) = (land.Groups["type"].Value, land.Groups["name"].Success ? land.Groups["name"].Value : land.Groups["type"].Value);
+                if (name.Length == 0 || (type.Length > 0 && ParseType(type) == null)) return null;
+                var made = Tokens.Thing(name, "Token Land" + (type.Length > 0 ? " — " + type : ""), land.Groups["quote"].Value);
+                return CardCharacteristics.Of(made, 0).Behavior.UnimplementedLines.Count == 0 ? _ => made : (Func<EffectContext, CardDefinition>)null;
+            }
             if (ParseEquipmentToken(what) is CardDefinition equipment) return _ => equipment;
             if (ParseVehicleToken(what) is CardDefinition vehicle) return _ => vehicle;
             var thing = ObjectToken.Match(what);

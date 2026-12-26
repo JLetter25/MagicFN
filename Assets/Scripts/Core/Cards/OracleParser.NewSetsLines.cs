@@ -58,6 +58,8 @@ namespace Commander.Core.Cards
 
         private static readonly StaticRule[] NewSetStatics =
         {
+            new StaticRule("if you would put one or more counters on (?<what>an? [^,.]+?), put twice that many of each of those kinds of counters on that (?:creature|permanent) instead", (p, m) =>
+                p.ParseRuleCards(m.Groups["what"].Value) is CardFilter cards ? Replace(m, new ReplacementEffect(ReplacementType.PlaceCounters) { Player = Side.You, Cards = cards, Times = 2, IsAboutWhoPuts = true }) : null),
             new StaticRule("(?:enchanted|equipped) (?:permanent|creature|artifact|land)'s activated abilities can't be activated(?<mana> unless they're mana abilities)?", (p, m) => Only(m, new RuleChange(RuleType.CannotActivate)
             {
                 Player = Side.Any, AllowsMana = m.Groups["mana"].Success, Cards = new CardFilter("the enchanted permanent") { Where = (card, c) => c.Source.AttachedToId == card.InstanceId }

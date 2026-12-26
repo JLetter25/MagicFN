@@ -108,6 +108,8 @@ namespace Commander.Core.Cards
         private ManaRestriction ParsePurposes(string text)
         {
             if (_isSeldom && ParseLineRestriction(text) is ManaRestriction seldom) return seldom;
+            // With two commanders, it is for both of them (702.124e).
+            if (_isSeldom && Regex.IsMatch(text, "^to cast your commander$", Options)) return new ManaRestriction("only " + text, p => p.SpellCard?.IsCommander == true && p.SpellCard.OwnerId == p.SpellCard.ControllerId);
             var allowed = new List<Func<ManaPurpose, bool>>();
             var verb = "";
             foreach (var part in NextPurpose.Split(text.Replace(", or to ", " or to ")))

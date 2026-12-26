@@ -273,6 +273,7 @@ namespace Commander.Core.Engine
                 if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
                 EndCopies(o => o.IsOver?.Invoke() == true);
                 State.PlayPermissions.RemoveAll(p => p.IsOver?.Invoke() == true);
+                if (State.RuleEffects.RemoveAll(r => r.IsOver?.Invoke() == true) > 0) State.Touch();
                 hasMoved = false;
                 abandoned.Clear();
                 // Looked at before anything changes, because abilities of these permanents trigger for whoever controlled them until now.

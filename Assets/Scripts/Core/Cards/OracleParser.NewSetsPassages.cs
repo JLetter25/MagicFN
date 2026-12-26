@@ -23,6 +23,84 @@ namespace Commander.Core.Cards
                 var then = cards == null ? null : p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new Act(c => NewSetScripts.RemoveAll(c, cards)), then);
             }),
+            // Each card is targeted for one type. A card with several types can stand for any of them, but only for one.
+            new Rule(@"Exile up to one target nonland card of each card type from your graveyard\. Copy those cards\. You may cast any number of spells with total mana value (?<n>\d+) or less from among the copies without paying their mana costs\.", (p, m) =>
+            {
+                var start = p._scope.Targets.Count;
+                var types = new[] { "artifact", "battle", "creature", "enchantment", "instant", "kindred", "planeswalker", "sorcery" };
+                foreach (var type in types)
+                {
+                    var name = Wording.Capitalize(type);
+                    p._scope.Targets.Add(new TargetSpec($"target {type} card in your graveyard", new CardFilter($"nonland {type} card in your graveyard")
+                    {
+                        Side = Side.You, Where = (card, _) => card.Face.HasType(name) && !card.Face.IsLand
+                    }, ZoneType.Graveyard) { IsOptional = true, IsDistinct = true });
+                }
+                var cards = TargetRange(start, types.Length);
+                return new Sequence(new ExilePermanent(cards) { SelectsCards = true }, new Script(c => NewSetScripts.CastSomeCopies(c, CardSet.Selected, int.MaxValue, int.Parse(m.Groups["n"].Value))));
+            }),
+            new Rule(@"For each (?<what>[^.,]+?) (?<who>target player|target opponent) controls, create a token that's a copy of (?:it|that creature|that permanent), except (?<but>.+?)\.?", (p, m) =>
+            {
+                var filter = p.ParsePermanents(m.Groups["what"].Value);
+                var changes = filter == null || filter.Side != Side.Any ? null : ParseCopyChanges(m.Groups["but"].Value);
+                var who = changes == null ? null : p.ParsePlayers(m.Groups["who"].Value);
+                return who == null ? null : new CreateTokenCopy(new CardSet("those permanents", c => who.Find(c).SelectMany(o => o.Battlefield).Where(o => filter.Matches(o, c)).ToList()), 1, null, changes);
+            }),
+            new Rule(@"Choose (?<cards>another target creature)\. If that creature has (?<one>[a-z ]+?) and ~ doesn't, put an? \k<one> counter on ~\. Do the same for (?<more>[a-z ,]+)\.", (p, m) =>
+            {
+                var keywords = ParseKeywords(m.Groups["one"].Value + ", " + m.Groups["more"].Value);
+                return keywords == null ? null : p.On(m, cards => new Act(c =>
+                {
+                    if (!c.IsSourceStillThere || !(cards.Find(c).FirstOrDefault() is CardInstance card)) return;
+                    foreach (var keyword in keywords) if (card.HasKeyword(keyword) && !c.Source.HasKeyword(keyword)) c.Game.AddCounters(c.Source.InstanceId, keyword.ToLowerInvariant(), 1);
+                }));
+            }),
+            new Rule(@"Choose (?<cards>another target creature you control)\. For as long as ~ remains tapped, if a triggered ability of that creature triggers, that ability triggers an additional time\.", (p, m) =>
+                p.On(m, cards => new ForAsLongAs(new Act(c =>
+                {
+                    var chosen = cards.Find(c).ToDictionary(o => o.InstanceId, o => o.ZoneChangeCount);
+                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("If a triggered ability of that creature triggers, that ability triggers an additional time.")
+                    {
+                        Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Player = Side.Any, Cards = new CardFilter("that creature") { Where = (card, _) => chosen.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount } }
+                    }, Duration.Permanent);
+                }), (source, _) => source.IsTapped))),
+            new Rule(@"You may attach an Equipment you control to (?<it>that creature|it)\. If you do, unattach it at the beginning of the next end step\.", (p, m) =>
+                p.FindMeant(m.Groups["it"].Value) is CardSet host ? new Script(c => NewSetScripts.AttachForNow(c, host)) : null),
+            new Rule(@"That player may put an? (?<type>[^ ]+) counter on ~\. If they do, they add (?<mana>(?:\{[WUBRGC]\})+) for each counter on it\.", (p, m) =>
+            {
+                var (who, mana, type) = (p._scope.ThatPlayer, ParseMana(m.Groups["mana"].Value), m.Groups["type"].Value.ToLowerInvariant());
+                return who == null ? null : new OptionalMay($"Put {Wording.AddArticle(type)} counter on ~?", new Act(c =>
+                {
+                    if (!c.IsSourceStillThere) return;
+                    var before = c.Source.GetCounters(type);
+                    foreach (var player in who.Find(c).ToList())
+                    {
+                        c.Game.AddCounters(c.Source.InstanceId, type, 1, player.PlayerId);
+                        if (c.Source.GetCounters(type) > before) c.Game.AddMana(player.PlayerId, Enumerable.Repeat(mana, c.Source.Counters.Values.Sum()).SelectMany(o => o).ToArray());
+                    }
+                })) { Who = who };
+            }),
+            new Rule(@"Choose a creature type\. You get an emblem with ""(?<start>[^""]*?)Creatures you control of the chosen type (?<does>[^""]+)""\.?", (p, m) =>
+            {
+                string With(string type) => $"{m.Groups["start"].Value}{type} creatures you control {m.Groups["does"].Value}";
+                return CreateEmblemOf(With("Elf")) == null ? null : new Script(c => NewSetScripts.GetEmblemOfType(c, type => CreateEmblemOf(With(type))));
+            }),
+            // The search has to find all of them, or it finds none. Nobody has cards outside a Commander game (903.11).
+            new Rule(@"Search your library(?: and/or outside the game)? for exactly (?<n>[a-z]+) (?<what>[a-z ]+? card)s(?: you own)? with different names, then reveal those cards\. An opponent chooses (?<k>[a-z]+) of them\. Put the chosen cards into your hand and shuffle the rest into your library\.", (p, m) =>
+                p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => NewSetScripts.SearchExactly(c, filter, WordIn(m, "n"), WordIn(m, "k"))) : null),
+            new Rule(@"An opponent chooses one of the exiled cards\. You put that card on the bottom of your library and return the other to the battlefield(?<tapped> tapped)?\. (?<rest>.+)", (p, m) =>
+            {
+                var rest = p.ParseEffect(m.Groups["rest"].Value);
+                return rest == null ? null : new Sequence(new Script(c => NewSetScripts.KeepOther(c, m.Groups["tapped"].Success)), rest);
+            }),
+            new Rule(@"Choose (?<few>target [^.]+?)\. If (?:this spell|~) was cast using teamwork, instead choose (?<many>target [^.]+?)\. Return the chosen card to the battlefield\.", (p, m) =>
+                p.AddTeamTarget(m.Groups["few"].Value, m.Groups["many"].Value) == null ? null : p.ParseClause("return it to the battlefield")),
+            new Rule(@"(?<verb>Exile|Destroy) (?<few>target [^.]+?)\. If (?:this spell|~) was cast using teamwork, instead \k<verb> (?<many>target [^.]+?)(?: and (?<also>[^.]+))?\.", (p, m) =>
+            {
+                var does = p.AddTeamTarget(m.Groups["few"].Value, m.Groups["many"].Value) == null ? null : p.ParseClause(m.Groups["verb"].Value.ToLowerInvariant() + " it");
+                if (does == null || !m.Groups["also"].Success) return does;
+                return p.ParseClause(m.Groups["also"].Value) is Effect also ? new Sequence(does, new Conditional(Condition.CastWith("Teamwork"), also)) : null;
+            }),
             // Everybody chooses first, and then all of the cards are exiled. The target is chosen after that, in an ability of its own (603.12).
             new Rule(@"(?<first>[^.]+)\. When one or more (?<what>(?:non)?[a-z]+ cards) are exiled this way, (?<then>[^.]+\.)", (p, m) =>
             {

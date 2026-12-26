@@ -208,7 +208,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 79 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 80 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -247,7 +247,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   has a test for each).
 - After 0.14.0, pull request 79 compares the finished cards ranked 3,501 to 7,000 with their official rulings (`RulingTests3501To4500` and two more classes, named at the end of `RULES.md`), and
   sets off triggered abilities that no test game had set off before (`QuietTriggerTests`). It changes only `Core` and tests, and nothing on the screen or in the messages. Not compiled in Unity yet.
-- The pull request after it makes 155 more cards Full, nearly all of them between places 3,501 and 7,000 (`MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`), and asks nobody about something impossible
+- Pull request 80 makes 155 more cards Full, nearly all of them between places 3,501 and 7,000 (`MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`), and asks nobody about something impossible
   (`ImpossibleChoiceTests`). On the screen only a revealed hand is new, in the details of its player (`SeatView.Details`). The messages are the same, so `Protocol.Version` stays 10. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.

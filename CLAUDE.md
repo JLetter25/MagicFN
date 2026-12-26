@@ -248,19 +248,20 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   their official rulings: `RulingTests2001To2500` and three more classes, named at the end of `RULES.md`), 76 (260 more cards, nearly all of them between places 3,501 and 7,000, with a test for
   each from the official text and rulings: `OracleParser.MoreMiddle*.cs`, `MoreMiddleWordsTests`) and 77 (412 more cards, nearly all of them between places 7,001 and 10,500: `SeldomSentencesTests`
   has a test for each).
-- After 0.14.0, pull request 79 compares the finished cards ranked 3,501 to 7,000 with their official rulings (`RulingTests3501To4500` and two more classes, named at the end of `RULES.md`), and
-  sets off triggered abilities that no test game had set off before (`QuietTriggerTests`). It changes only `Core` and tests, and nothing on the screen or in the messages. Not compiled in Unity yet.
+- Version 0.15.0 has pull requests 79 to 83. `Protocol.Version` is 11, so it cannot play with 0.14.0.
+- Pull request 79 compares the finished cards ranked 3,501 to 7,000 with their official rulings (`RulingTests3501To4500` and two more classes, named at the end of `RULES.md`), and
+  sets off triggered abilities that no test game had set off before (`QuietTriggerTests`). It changes only `Core` and tests, and nothing on the screen or in the messages.
 - Pull request 80 makes 155 more cards Full, nearly all of them between places 3,501 and 7,000 (`MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`), and asks nobody about something impossible
-  (`ImpossibleChoiceTests`). On the screen only a revealed hand is new, in the details of its player (`SeatView.Details`). The messages are the same, so `Protocol.Version` stays 10. Not compiled in Unity yet.
+  (`ImpossibleChoiceTests`). On the screen only a revealed hand is new, in the details of its player (`SeatView.Details`). The messages are the same, so `Protocol.Version` stays 10.
 - Pull request 81 is the skill in `.claude/skills/run-magicfn`, which runs the real app without Unity.
 - Pull request 82 compares the finished cards ranked 7,001 to 8,200 with their official rulings (`RulingTests7001To8200`, and `NewCardRulingTests` for the cards of pull request 76). All effects now
   draw cards in one way (`Draws`), "any number of targets" is any number, lists whose parts have words of their own are read right (`CardFilter.Kinds`), and the right player puts counters and taps
-  (`WhoActsTests`). It changes only `Core` and tests. New on the screen are only the answer "All of them" and a question about who draws, which old apps can show too, so `Protocol.Version` stays 10. Not compiled in Unity yet.
+  (`WhoActsTests`). It changes only `Core` and tests. New on the screen are only the answer "All of them" and a question about who draws, which old apps can show too, so `Protocol.Version` stays 10.
 - Pull request 83 makes 122 more cards Full, all but one that were left of places 7,001 to 10,500, with the rules that they need and corrections for cards that worked before (`CHANGELOG.md` lists them).
-  `Protocol.Version` is 11, because a guest is asked new questions and is shown open hands and top cards. Not compiled in Unity yet.
+  `Protocol.Version` is 11, because a guest is asked new questions and is shown open hands and top cards.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
-  Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, and
+  Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
   `dotnet test DotNet/Commander.Tests -p:NUnitVersion=3.7.1` what fails. Version 3.5.0 itself cannot run on .NET 10.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.

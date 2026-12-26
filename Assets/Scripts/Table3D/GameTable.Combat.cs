@@ -16,6 +16,13 @@ namespace Commander.Table3D
         /// <summary>How solid the arrows are that you can still change.</summary>
         private const float PlannedStrength = 0.8f;
 
+        /// <summary>An attack that is blocked steps back behind the shield.</summary>
+        private const float BlockedStrength = 0.5f;
+
+        /// <summary>Between the points of arrows with the same target, in the measure of the table.</summary>
+        private const float ArrowGap = 0.42f;
+        private const float ShieldGap = 0.5f;
+
         private ArrowObjects _arrowObjects;
         private IReadOnlyList<TableArrow> _arrows = new List<TableArrow>();
         private Vector2? _mouse;
@@ -96,43 +103,78 @@ namespace Commander.Table3D
         private void PlaceArrows()
         {
             var shown = new List<ArrowObjects.Arrow>();
+            var ends = new List<(TableArrow Arrow, Rect From, ArrowEnd End)>();
             foreach (var arrow in _arrows)
             {
                 if (!(FindBounds(arrow.FromCardId) is Rect from) || float.IsNaN(from.x)) continue;
-                if (!(FindArrowEnd(arrow, from) is Vector2 end) || float.IsNaN(end.x)) continue;
+                if (!(FindArrowEnd(arrow, from) is ArrowEnd end) || float.IsNaN(end.Place.x)) continue;
+                ends.Add((arrow, from, end));
+            }
+            foreach (var (arrow, from, end) in ends)
+            {
+                // Several with the same target end next to each other, in the order of their cards, so that they can be told apart and do not cross.
+                var same = ends.Where(e => e.Arrow.Kind == arrow.Kind && !IsOpen(arrow) && e.Arrow.ToCardId == arrow.ToCardId && e.Arrow.ToPlayerId == arrow.ToPlayerId && e.End.Place.y == end.Place.y)
+                    .OrderBy(e => e.From.center.x).Select(e => e.Arrow).ToList();
+                var step = same.Count < 2 ? 0 : Mathf.Min((arrow.Kind == TableArrowKind.Block ? ShieldGap : ArrowGap) * _pixelsPerUnit * _view.Zoom, (end.Right - end.Left) / (same.Count - 1));
+                var half = step * (same.Count - 1) / 2;
+                var middle = same.Count < 2 ? end.Place.x : ends.Where(e => same.Contains(e.Arrow)).Average(e => e.End.Place.x);
+                var x = same.Count < 2 ? end.Place.x : Mathf.Clamp(middle, end.Left + half, Mathf.Max(end.Left + half, end.Right - half)) - half + step * same.IndexOf(arrow);
+
                 var color = arrow.Kind == TableArrowKind.Attack ? AttackColor : arrow.Kind == TableArrowKind.Block ? BlockColor : TargetColor;
                 if (arrow.IsPlanned) color.a = PlannedStrength;
-                shown.Add(new ArrowObjects.Arrow(arrow, ToTable(FindArrowStart(from, end)), ToTable(end), color));
+                if (arrow.Kind == TableArrowKind.Attack && _arrows.Any(a => a.Kind == TableArrowKind.Block && a.ToCardId == arrow.FromCardId)) color.a *= BlockedStrength;
+                var (start, outwards) = FindArrowStart(from, end.Place);
+                shown.Add(new ArrowObjects.Arrow(arrow, ToTable(start), outwards, ToTable(new Vector2(x, end.Place.y)), end.Onwards, color));
             }
             _arrowObjects.Show(shown, isInstant: _local.AnimationSpeed == 0);
         }
 
-        /// <summary>On the edge of the card, so that the arrow does not cover the card itself.</summary>
-        private static Vector2 FindArrowStart(Rect from, Vector2 end)
+        /// <summary>In the middle of the upper or lower edge of the card, so that it is clear where an arrow comes from and it does not cover the card itself.</summary>
+        private static (Vector2 Place, Vector2 Outwards) FindArrowStart(Rect from, Vector2 end)
         {
-            if (from.Contains(end)) return from.center;
-            // Near the middle of the edge, so that it is clear which card an arrow belongs to.
-            var way = end - from.center;
-            var x = from.center.x + Mathf.Clamp(way.x, -from.width, from.width) * 0.2f;
-            return new Vector2(x, end.y < from.yMin ? from.yMin : end.y > from.yMax ? from.yMax : from.center.y);
+            if (from.Contains(end)) return (from.center, Vector2.zero);
+            var isUp = end.y < from.center.y;
+            return (new Vector2(from.center.x, isUp ? from.yMin : from.yMax), isUp ? Vector2.up : Vector2.down);
         }
 
-        private Vector2? FindArrowEnd(TableArrow arrow, Rect from)
+        /// <summary>Where an arrow ends, which way it goes there, and how far to the side it may end instead.</summary>
+        private readonly struct ArrowEnd
         {
-            if (IsOpen(arrow)) return _mouse;
+            public ArrowEnd(Vector2 place, Vector2 onwards, float left, float right)
+            {
+                Place = place;
+                Onwards = onwards;
+                Left = left;
+                Right = right;
+            }
+
+            public Vector2 Place { get; }
+
+            /// <summary>With Y towards the top of the screen, as on the table.</summary>
+            public Vector2 Onwards { get; }
+            public float Left { get; }
+            public float Right { get; }
+        }
+
+        private ArrowEnd? FindArrowEnd(TableArrow arrow, Rect from)
+        {
+            if (IsOpen(arrow)) return _mouse is Vector2 mouse ? new ArrowEnd(mouse, Vector2.zero, mouse.x, mouse.x) : (ArrowEnd?)null;
             if (arrow.ToCardId is int card)
             {
-                // Well inside the card, because in a full row its edge is also that of the next one.
-                return FindBounds(card) is Rect to && to != from ? to.center + (from.center - to.center).normalized * Mathf.Min(to.width, to.height) * 0.25f : (Vector2?)null;
+                if (!(FindBounds(card) is Rect to) || to == from) return null;
+                var isBelow = from.center.y > to.center.y;
+                // A shield stands right before the attacker, where its own arrow begins. Others end well inside the card.
+                var inside = to.height * (arrow.Kind == TableArrowKind.Block ? -0.13f : 0.25f);
+                return new ArrowEnd(new Vector2(to.center.x, isBelow ? to.yMax - inside : to.yMin + inside), isBelow ? Vector2.up : Vector2.down, to.xMin + to.width * 0.1f, to.xMax - to.width * 0.1f);
             }
-            // Several arrows to the same player end next to each other, so that they can be told apart.
             var player = arrow.ToPlayerId.Value;
             if (!(FindSeatBounds(player) is Rect label) || label == from) return null;
-            var inset = Mathf.Min(label.width / 2, 24);
+            var inset = Mathf.Min(label.width / 2, 40);
             var x = Mathf.Clamp(from.center.x, label.xMin + inset, label.xMax - inset);
             // The label of the player with the largest part of the table is only at the left. Arrows from everywhere are spread over it.
             if (_layout.Seats[0].PlayerId == player) x = Mathf.Lerp(label.xMin + inset, label.xMax - inset, from.center.x / _tableArea.layout.width);
-            return new Vector2(x, from.center.y < label.center.y ? label.yMin : label.yMax);
+            var isAbove = from.center.y < label.center.y;
+            return new ArrowEnd(new Vector2(x, isAbove ? label.yMin : label.yMax), isAbove ? Vector2.down : Vector2.up, label.xMin + inset, label.xMax - inset);
         }
 
         /// <summary>Where the card is on the screen. If the current view leaves it out, its player stands for it.</summary>

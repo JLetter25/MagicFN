@@ -336,7 +336,7 @@ namespace Commander.Core.Engine
             }
 
             Raise(new StackResolved(item), $"{item.Describe()} resolves.");
-            if (item.Kind == StackItemKind.Ability) card.CountResolution(item.Ability);
+            if (item.Kind == StackItemKind.Ability) card.CountResolution(item.Ability, item.SourceSnapshot?.ZoneChangeCount ?? card.ZoneChangeCount);
             if (item.Kind == StackItemKind.Spell && card.Face.Behavior.IsMutating)
             {
                 foreach (var request in Mutate(card, item)) yield return request;

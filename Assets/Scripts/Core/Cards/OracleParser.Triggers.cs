@@ -151,11 +151,9 @@ namespace Commander.Core.Cards
                 var (on, permanents) = ParseSubject(counters.Groups["who"].Value);
                 if (on == TriggerSubject.Anything) return null;
                 _scope.Mention(on == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
-                _scope.ThatMuch = Amount.FromTrigger;
-                return One(new TriggerCondition(TriggerType.CounterPlaced, on, permanents)
-                {
-                    CounterType = counters.Groups["type"].Success ? counters.Groups["type"].Value : null
-                });
+                var type = counters.Groups["type"].Success ? counters.Groups["type"].Value : null;
+                _scope.ThatMuch = CountersPlaced(type);
+                return One(new TriggerCondition(TriggerType.CounterPlaced, on, permanents) { CounterType = type, IsOncePerMoment = true });
             }
 
             if (text.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase)) return ParseGroupEvent(text.Substring("one or more ".Length));

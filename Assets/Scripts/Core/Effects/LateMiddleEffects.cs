@@ -209,7 +209,7 @@ namespace Commander.Core.Effects
                 var ask = ChooseCreatureType.CreateRequest(c.State, player.PlayerId, c.Source, c.Source.Name, new[] { "White", "Blue", "Black", "Red", "Green" });
                 yield return ask;
                 c.Game.AddMana(player.PlayerId, Enumerable.Repeat((ManaType)ask.Value, count).ToArray());
-                var cascade = new DigForSpell(new Amount("less than that spell", x => (x.Trigger?.Card?.ManaValue ?? 0) - 1), false);
+                var cascade = new DigForSpell(Amount.ManaValueOf(CardSet.TriggerCard).Plus(-1), isDiscover: false);
                 c.Game.AddDelayedTrigger(new DelayedTrigger
                 {
                     Ability = new TriggeredAbility("Cascade", new TriggerCondition(TriggerType.CastSpell) { Player = Side.You }, new Mode("Cascade", cascade)),

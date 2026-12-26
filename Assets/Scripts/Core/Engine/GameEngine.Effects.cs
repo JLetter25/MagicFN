@@ -226,8 +226,8 @@ namespace Commander.Core.Engine
 
             if (after > before)
             {
-                var isByEvolve = State.Resolving?.Ability is TriggeredAbility { IsEvolve: true } && State.Resolving.SourceCardId == card.InstanceId;
-                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, IsByEvolve = isByEvolve });
+                var keyword = State.Resolving?.SourceCardId == card.InstanceId ? (State.Resolving.Ability as TriggeredAbility)?.Keyword : null;
+                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, ByKeyword = keyword });
             }
             else
             {

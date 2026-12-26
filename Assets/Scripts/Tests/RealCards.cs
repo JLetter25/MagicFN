@@ -181,6 +181,9 @@ namespace Commander.Tests
             Card("Adrestia", "{3}", "Legendary Artifact — Vehicle",
                 "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nWhenever Adrestia attacks, if an Assassin " +
                 "crewed it this turn, draw a card. Adrestia becomes an Assassin in addition to its other types until end of turn.\nCrew 1", "4", "3"),
+            Card("Adriana, Captain of the Guard", "{3}{R}{W}", "Legendary Creature — Human Knight",
+                "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nOther creatures you " +
+                "control have melee. (If a creature has multiple instances of melee, each triggers separately.)", "4", "4"),
             Card("Adric, Mathematical Genius", "{1}{U}", "Legendary Creature — Human Artificer",
                 "{2}{U}, {T}: Copy target activated or triggered ability you control. You may choose new targets for the copy.\nUltimate Sacrifice — {1}{U}, " +
                 "Sacrifice Adric: Counter target activated or triggered ability.\nDoctor's companion (You can have two commanders if the other is the Doctor.)", "1", "1"),
@@ -209,6 +212,10 @@ namespace Commander.Tests
                 "be destroyed by damage.)", "5", "5"),
             Card("Aegis of Honor", "{W}", "Enchantment",
                 "{1}: The next time an instant or sorcery spell would deal damage to you this turn, that spell deals that damage to its controller instead."),
+            Card("Aegis of the Legion", "{R}{W}", "Artifact — Equipment",
+                "Equipped creature gets +1/+1 and has mentor. (Whenever it attacks, put a +1/+1 counter on target attacking creature with lesser " +
+                "power.)\nWhenever equipped creature mentors a creature, put a shield counter on that creature. (If that creature would be dealt damage or " +
+                "destroyed, remove a shield counter from it instead.)\nEquip {3}"),
             Card("Aerathi Berserker", "{2}{R}{R}{R}", "Creature — Human Berserker",
                 "Rampage 3 (Whenever this creature becomes blocked, it gets +3/+3 until end of turn for each creature blocking it beyond the first.)", "2", "4"),
             Card("Aerial Extortionist", "{3}{W}{W}", "Creature — Bird Soldier",
@@ -4983,6 +4990,9 @@ namespace Commander.Tests
             Card("Dragon-Cursed Halls", "", "Land",
                 "{T}: Add {C}.\n{1}, {T}: Until end of turn, target creature gains \"Whenever this creature deals combat damage to a player, create a Treasure " +
                 "token.\""),
+            Card("Dragonkin Berserker", "{1}{R}", "Creature — Human Berserker",
+                "First strike\nBoast abilities you activate cost {1} less to activate for each Dragon you control.\nBoast — {4}{R}: Create a 5/5 red " +
+                "Dragon creature token with flying. (Activate only if this creature attacked this turn and only once each turn.)", "2", "2"),
             Card("Dragonlair Spider", "{2}{R}{R}{G}{G}", "Creature — Spider",
                 "Reach\nWhenever an opponent casts a spell, create a 1/1 green Insect creature token.", "5", "6"),
             Card("Dragon's Approach", "{2}{R}", "Sorcery",
@@ -6727,6 +6737,8 @@ namespace Commander.Tests
                 "This spell can't be countered.\nTrample, haste\nCreature spells you control can't be countered.\nCombat damage can't be prevented.", "3", "2"),
             Card("Frenzied Goblin", "{R}", "Creature — Goblin Berserker",
                 "Whenever this creature attacks, you may pay {R}. If you do, target creature can't block this turn.", "1", "1"),
+            Card("Frenzied Raider", "{1}{R}", "Creature — Demon Berserker",
+                "Whenever you activate a boast ability, put a +1/+1 counter on this creature.", "2", "2"),
             Card("Frenzied Saddlebrute", "{4}{R}", "Creature — Orc Warrior",
                 "Haste\nAll creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.", "5", "4"),
             Card("Frenzy Sliver", "{1}{B}", "Creature — Sliver",
@@ -7132,6 +7144,8 @@ namespace Commander.Tests
                 "attack each combat if able.\"", "2", "1"),
             Card("Goblin Warchief", "{1}{R}{R}", "Creature — Goblin Warrior",
                 "Goblin spells you cast cost {1} less to cast.\nGoblins you control have haste.", "2", "2"),
+            Card("Goblin Wardriver", "{R}{R}", "Creature — Goblin Warrior",
+                "Battle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)", "2", "2"),
             Card("God-Pharaoh's Gift", "{7}", "Artifact",
                 "At the beginning of combat on your turn, you may exile a creature card from your graveyard. If you do, create a token that's a copy of that " +
                 "card, except it's a 4/4 black Zombie. It gains haste until end of turn."),
@@ -9309,6 +9323,8 @@ namespace Commander.Tests
             Card("Jadar, Ghoulcaller of Nephalia", "{1}{B}", "Legendary Creature — Human Wizard",
                 "At the beginning of your end step, if you control no creatures with decayed, create a 2/2 black Zombie creature token with decayed. (It can't " +
                 "block. When it attacks, sacrifice it at end of combat.)", "1", "1"),
+            Card("Jade Avenger", "{1}{G}", "Creature — Frog Samurai",
+                "Bushido 2 (Whenever this creature blocks or becomes blocked, it gets +2/+2 until end of turn.)", "2", "2"),
             Card("Jade Monolith", "{4}", "Artifact",
                 "{1}: The next time a source of your choice would deal damage to target creature this turn, that source deals that damage to you instead."),
             Card("Jade Orb of Dragonkind", "{2}{G}", "Artifact",
@@ -13591,6 +13607,10 @@ namespace Commander.Tests
             Card("Satyr Wayfinder", "{1}{G}", "Creature — Satyr",
                 "When this creature enters, reveal the top four cards of your library. You may put a land card from among them into your hand. Put the " +
                 "rest into your graveyard.", "1", "1"),
+            Card("Savior of Ollenbock", "{1}{W}{W}", "Creature — Human Soldier",
+                "Training (Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.)\nWhenever this " +
+                "creature trains, exile up to one other target creature from the battlefield or creature card from a graveyard.\nWhen this creature leaves " +
+                "the battlefield, put the exiled cards onto the battlefield under their owners' control.", "1", "2"),
             Card("Savor", "{1}{B}", "Instant",
                 "Target creature gets -2/-2 until end of turn. Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")"),
             Card("Sazh Katzroy", "{3}{G}", "Legendary Creature — Human Pilot",
@@ -13707,6 +13727,9 @@ namespace Commander.Tests
             Card("Sensation Gorger", "{1}{R}{R}", "Creature — Goblin Shaman",
                 "Kinship — At the beginning of your upkeep, you may look at the top card of your library. If it shares a creature type with this creature, " +
                 "you may reveal it. If you do, each player discards their hand, then draws four cards.", "2", "2"),
+            Card("Sensei Golden-Tail", "{1}{W}", "Legendary Creature — Fox Samurai",
+                "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\n{1}{W}, {T}: Put a training counter on " +
+                "target creature. That creature gains bushido 1 and becomes a Samurai in addition to its other creature types. Activate only as a sorcery.", "2", "1"),
             Card("Sentinel of Lost Lore", "{1}{G}{G}", "Creature — Elf Knight",
                 "When this creature enters, choose one or more —\n• Return target card you own in exile that has an Adventure to your hand.\n• Put target " +
                 "card you don't own in exile that has an Adventure on the bottom of its owner's library.\n• Exile target player's graveyard.", "3", "4"),
@@ -14736,6 +14759,9 @@ namespace Commander.Tests
             Card("Torii Watchward", "{4}{W}", "Creature — Spirit",
                 "Vigilance (Attacking doesn't cause this creature to tap.)\nSoulshift 4 (When this creature dies, you may return target Spirit card with " +
                 "mana value 4 or less from your graveyard to your hand.)", "3", "3"),
+            Card("Toshiro Umezawa", "{1}{B}{B}", "Legendary Creature — Human Samurai",
+                "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\nWhenever a creature an opponent controls " +
+                "dies, you may cast target instant card from your graveyard. If that spell would be put into a graveyard, exile it instead.", "2", "2"),
             Card("Totentanz, Swarm Piper", "{1}{B}{R}", "Legendary Creature — Human Warlock Bard",
                 "Whenever Totentanz or another nontoken creature you control dies, create a 1/1 black Rat creature token with \"This token can't block.\"\n" +
                 "{1}{B}: Target attacking Rat you control gains deathtouch until end of turn.", "2", "3"),

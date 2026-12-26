@@ -250,8 +250,8 @@ namespace Commander.Core.Cards
         /// <summary>"Whenever ..., if ..., ...": checked when it triggers and again when it resolves.</summary>
         public Condition Condition { get; internal set; }
 
-        /// <summary>For "whenever this creature evolves": the keyword's own ability.</summary>
-        internal bool IsEvolve { get; set; }
+        /// <summary>For "whenever this creature evolves" and "trains": the keyword that this ability is.</summary>
+        internal string Keyword { get; set; }
     }
 
     public enum TriggerType
@@ -368,6 +368,9 @@ namespace Commander.Core.Cards
         /// <summary>The source is the card that was revealed, if there was one.</summary>
         Explores,
         Fights,
+
+        /// <summary>A mentor ability resolved (702.134c). The card is the creature with mentor, and the source the one that got the counter.</summary>
+        Mentors,
         Transforms,
 
         /// <summary>A permanent was exerted. The player is who did it.</summary>

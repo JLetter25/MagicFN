@@ -328,8 +328,8 @@ namespace Commander.Core.State
         /// <summary>The same for everything that happened at the same moment, for "whenever one or more ...".</summary>
         internal object Moment { get; set; }
 
-        /// <summary>For CounterPlaced: the creature's own evolve ability did it.</summary>
-        internal bool IsByEvolve { get; set; }
+        /// <summary>For CounterPlaced: the creature's own ability that did it, if that is a keyword, such as evolve or training.</summary>
+        internal string ByKeyword { get; set; }
 
         /// <summary>For RollsDie.</summary>
         internal Effects.DieRoll Die { get; set; }

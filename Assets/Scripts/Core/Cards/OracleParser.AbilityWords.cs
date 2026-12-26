@@ -24,6 +24,7 @@ namespace Commander.Core.Cards
             (@"\b([Tt]arget player returns) a creature (they control to its owner's hand), then repeats this process for an artifact, an enchantment, and a land\.",
                 "$1 a creature $2. That player returns an artifact $2. That player returns an enchantment $2. That player returns a land $2."),
             (@"\bthe cards you revealed this way\b", "those cards"),
+            (@"\bput (the exiled cards) onto (the battlefield under their owners' control)\b", "return $1 to $2"),
             (@"^(?:~|This spell) has flash as long as ([^.""]+)\.$", "You may cast ~ as though it had flash if $1."),
             (@"^(?:If|As long as) ([^,.""]+), you may cast ~ as though it had flash\.$", "You may cast ~ as though it had flash if $1."),
             (@"^([^,.""]+ can't be blocked) if ([^.""]+)\.$", "$1 as long as $2."),
@@ -203,6 +204,12 @@ namespace Commander.Core.Cards
                 p._scope.ThatPlayer = PlayerSet.TriggerPlayer;
                 return One(new TriggerCondition(TriggerType.FacesDilemma) { Player = m.Groups["who"].Value == "you" ? Side.You : ParseSide(m.Groups["who"].Value) });
             }),
+            new Reading<List<TriggerCondition>>("(?<who>~|equipped creature|a creature you control) mentors a creature", (p, m) =>
+            {
+                var (subject, cards) = p.ParseSubject(m.Groups["who"].Value);
+                p._scope.Mention(CardSet.TriggerSource);
+                return One(new TriggerCondition(TriggerType.Mentors, subject, cards));
+            }),
             new Reading<List<TriggerCondition>>("(?<who>you cast|an opponent casts|a player casts) a modal spell", (p, m) => p.DemandOfSpell($"{m.Groups["who"].Value} a spell", (e, c) => e.Item?.Ability?.HasModesToChoose == true))
         };
 
@@ -245,6 +252,11 @@ namespace Commander.Core.Cards
                 var color = ParseColor(m.Groups["color"].Value).Value;
                 var symbols = new Amount("the symbols in its mana cost", c => CountSymbols(c.Affected?.Face, color));
                 return new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = cards, Change = new Modification { Power = symbols, Toughness = symbols } } };
+            }),
+            new StaticRule(@"boast abilities you activate cost \{(?<n>\d+)\} less to activate(?: for each (?<each>[^.]+))?", (p, m) =>
+            {
+                var times = m.Groups["each"].Success ? p.ParseCount(m.Groups["each"].Value) : 1;
+                return times == null ? null : Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = times.Times(int.Parse(m.Groups["n"].Value)), OnlyAbilities = a => a.IsBoast });
             }),
             // Power-up
             new StaticRule(@"power-up abilities of (?<who>[^.]+?) cost \{(?<n>\d+)\} less to activate", (p, m) => p.ParseRuleCards(m.Groups["who"].Value) is CardFilter cards

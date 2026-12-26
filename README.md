@@ -171,6 +171,9 @@ dotnet run -c Release -- explain 3500 0 "Sol Ring"    what the game understood o
 "Full" only means that the text was understood. `ignored`, `watch` and `explain` are there to compare it with what the card
 really does. `watch more` ends with what it could not set off either (NEVER SEEN), which needs a test of its own.
 
+With `HOLD=1` in front of `watch`, `play` or `dotnet test`, all cards that move wait as if somebody had to decide about them first. A card that then does
+something else looks at the result too early.
+
 The games are checked after every action, and the same seed gives the same game again. `play 40 1 3500 names.txt` makes half
 of each deck out of the cards in a list, which is how new cards are tried out.
 

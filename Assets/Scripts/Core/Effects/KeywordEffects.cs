@@ -29,7 +29,7 @@ namespace Commander.Core.Effects
             _isDiscover = isDiscover;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var maximum = _maximum.Evaluate(context);
             if (!(Who.Find(context).FirstOrDefault() is PlayerState player)) yield break;
@@ -56,6 +56,7 @@ namespace Commander.Core.Effects
                 foreach (var request in new CastNow(CardSet.Selected) { MaximumManaValue = maximum, Who = Who }.Run(context)) yield return request;
                 if (_isDiscover && exiled.Any(e => e.Card == found && e.Count == found.ZoneChangeCount)) context.Game.MoveCard(found.InstanceId, ZoneType.Hand);
             }
+            if (context.State.IsMoveOpen) yield return null;
             CardOrders.PutOnBottomAtRandom(context, exiled.Where(e => e.Card.Zone == ZoneType.Exile && e.Card.ZoneChangeCount == e.Count).Select(e => e.Card));
         }
     }
@@ -66,7 +67,7 @@ namespace Commander.Core.Effects
         private readonly int _count;
         public Hideaway(int count) => _count = count;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = context.Controller.Library.Take(_count).ToList();
             if (cards.Count == 0) yield break;
@@ -90,7 +91,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Recall(context))
             {
@@ -178,7 +179,7 @@ namespace Commander.Core.Effects
     /// <summary>Myriad: a copy for each opponent who is not attacked by the original, until the end of combat (702.116a).</summary>
     internal sealed class Myriad : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Whom it attacks now counts, or whom it attacked last (508.5).
             var original = context.Remember(context.Source);
@@ -222,7 +223,7 @@ namespace Commander.Core.Effects
         private readonly Func<int, Cost> _costFor;
         public CumulativeUpkeep(Func<int, Cost> costFor) => _costFor = costFor;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield) yield break;
             context.Game.AddCounters(context.Source.InstanceId, "age", 1);

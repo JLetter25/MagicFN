@@ -11,6 +11,17 @@ namespace Commander.Core.Effects
     /// <summary>What happens in the passages of OracleParser.WholeScenes.cs.</summary>
     internal static class SceneScripts
     {
+        /// <summary>For cards that are still in exile at the end of the turn, and the tokens for those of them that are yours.</summary>
+        /// <param name="token">What is created for each card that goes to your graveyard, or null for nothing.</param>
+        public static IEnumerable<ChoiceRequest> BuryRest(EffectContext c, CardSet cards, Func<EffectContext, CardDefinition> token)
+        {
+            var moved = cards.Find(c).ToList();
+            c.Game.MoveCards(moved.Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
+            if (c.State.IsMoveOpen) yield return null;
+            var count = moved.Count(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId);
+            if (token != null && count > 0) foreach (var request in new CreateToken(token, count, PlayerSet.You).Run(c)) yield return request;
+        }
+
         // ---------------------------------------------------------------- What is attached to what
 
         /// <summary>Whether an Aura or Equipment could be on this permanent. (303.4, 301.5)</summary>

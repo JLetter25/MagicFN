@@ -15,7 +15,7 @@ namespace Commander.Core.Effects
     {
         private const string Text = "Whenever this creature deals combat damage to a player, you may cast a copy of the encoded card without paying its mana cost.";
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var card = context.Source;
             var creatures = context.State.Battlefield.Where(c => c.IsCreature && c.ControllerId == context.ControllerId).ToList();

@@ -41,6 +41,9 @@ namespace Commander.Core.State
 
         /// <summary>On an Equipment. Each gives +1/+0 to the creature it is attached to (122.1j).</summary>
         public const string Hone = "hone";
+
+        /// <summary>What the player who controls a permanent has reason to want few of, apart from those that make it smaller.</summary>
+        internal static readonly IReadOnlyList<string> Unwanted = new[] { Stun, "age", "ice", "slumber", "incarnation" };
     }
 
     /// <summary>One physical card or token in a game. Two copies of the same card are two instances.</summary>
@@ -671,7 +674,7 @@ namespace Commander.Core.State
 
         internal void AddCounters(string type, int amount)
         {
-            var count = GetCounters(type) + amount;
+            var count = Numbers.Add(GetCounters(type), amount);
             if (count > 0) _counters[type] = count;
             else _counters.Remove(type);
             if (count > 0 && amount > 0 && Keyword.Simple.Any(k => Keyword.Is(k, type))) _keywordCounterTimestamps[type] = _state.NextId++;

@@ -14,7 +14,7 @@ namespace Commander.Core.Effects
         private readonly Effect _effect;
         public OnceEachTurn(Effect effect) => _effect = effect;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (context.Source.WasUsedThisTurn(this)) yield break;
             context.LastAmount = 0;

@@ -24,7 +24,7 @@ namespace Commander.Core.Effects
             _movesAll = movesAll;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var from = _from.Find(context).FirstOrDefault();
             var to = _to.Find(context).FirstOrDefault();
@@ -87,7 +87,7 @@ namespace Commander.Core.Effects
             _becomesAura = becomesAura;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (!context.IsSourceStillThere) yield break;
             var aura = context.Source;

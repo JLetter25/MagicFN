@@ -84,6 +84,7 @@ namespace Commander.Core.Effects
                 if (isOnce) break;
             }
             c.Game.PayTogether(payments);
+            if (c.State.IsMoveOpen) yield return null;
             if (yes != null) foreach (var request in Effect.RunFor(doing, yes, c)) yield return request;
             if (then != null) foreach (var request in Effect.RunFor(isAny ? doing.Take(1).ToList() : doing, then, c)) yield return request;
             c.DecidingPlayerId = before;

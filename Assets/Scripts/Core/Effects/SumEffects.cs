@@ -24,7 +24,7 @@ namespace Commander.Core.Effects
             _verb = verb;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var kept = new HashSet<int>();
             var all = _filter.FindIn(ZoneType.Battlefield, context).ToList();

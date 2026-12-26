@@ -132,15 +132,18 @@ namespace Commander.Core.State
         internal int NextPriorityPlayerId { get; set; }
         internal bool CleanupNeedsPriority { get; set; }
 
-        internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
-        internal List<HeldMove> HeldMoves { get; } = new List<HeldMove>();
+        /// <summary>What waits until somebody has decided about it. The first one comes first.</summary>
+        internal List<HeldEvent> HeldEvents { get; } = new List<HeldEvent>();
         internal List<OpenOrder> OpenOrders { get; } = new List<OpenOrder>();
 
         /// <summary>Of several legendary permanents with the same name, those that their controllers keep. The others go once all of that is decided.</summary>
         internal List<CardInstance> KeptLegends { get; } = new List<CardInstance>();
 
-        /// <summary>Whether somebody still has to decide where a card goes, or in which order several cards lie there.</summary>
-        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0 || OpenOrders.Count > 0;
+        /// <summary>What saves permanents with lethal damage, for those that have more than one such thing. It happens once all of that is decided.</summary>
+        internal Dictionary<CardInstance, Substitute> ChosenSubstitutes { get; } = new Dictionary<CardInstance, Substitute>();
+
+        /// <summary>Whether somebody still has to decide what happens to a card, where it goes, or in which order several cards lie there.</summary>
+        internal bool IsMoveOpen => HeldEvents.Count > 0 || OpenOrders.Count > 0;
 
         /// <summary>
         /// Cards that have just been drawn and have an ability for being revealed: their own, which is miracle, or one of a permanent.
@@ -276,10 +279,11 @@ namespace Commander.Core.State
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {
-                _stack, CommanderMoves, HeldMoves, OpenOrders, KeptLegends, _orderWatchers, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
+                _stack, HeldEvents, OpenOrders, KeptLegends, _orderWatchers, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
                 DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
             }) list.Clear();
             CombatDamageThisGame.Clear();
+            ChosenSubstitutes.Clear();
             Touch();
         }
 
@@ -484,43 +488,6 @@ namespace Commander.Core.State
             state.TryGetCard(CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == CardZoneChanges ? card : null;
     }
 
-    /// <summary>A commander on its way to its owner's hand or library, waiting for the owner's decision.</summary>
-    internal sealed class CommanderMove
-    {
-        public CommanderMove(int cardId, ZoneType destination, bool toBottom)
-        {
-            CardId = cardId;
-            Destination = destination;
-            ToBottom = toBottom;
-        }
-
-        public int CardId { get; }
-        public ZoneType Destination { get; }
-        public bool ToBottom { get; }
-    }
-
-    /// <summary>
-    /// Cards that would be put into a graveyard at the same moment, while somebody decides whether some of them go on top of a library instead.
-    /// They stay where they are until then, so that whatever triggers sees all of them leave together.
-    /// </summary>
-    internal sealed class HeldMove
-    {
-        public HeldMove(IEnumerable<CardInstance> cards, object moment)
-        {
-            Cards = cards.Select(c => (c, c.ZoneChangeCount)).ToList();
-            Moment = moment;
-        }
-
-        public IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Cards { get; }
-        public object Moment { get; }
-
-        /// <summary>The players who want to put no more cards on a library.</summary>
-        public List<int> Done { get; } = new List<int>();
-
-        /// <summary>What goes on top of a library, the topmost card last.</summary>
-        public List<CardInstance> ToLibrary { get; } = new List<CardInstance>();
-    }
-
     /// <summary>
     /// Cards that went to the same place at the same moment. Their owner may arrange them (401.4 and 404.3) before anything else happens.
     /// Until then they lie there in the order in which they came.
@@ -576,6 +543,10 @@ namespace Commander.Core.State
 
         /// <summary>Who decides whether it happens, or null when it always does.</summary>
         public int? AskedPlayerId { get; set; }
+
+        /// <summary>Whose spell or ability says so, and its name.</summary>
+        public int? ControllerId { get; set; }
+        public string Cause { get; set; }
 
         /// <summary>A counter that it is exiled with, or null.</summary>
         public string CounterType { get; set; }

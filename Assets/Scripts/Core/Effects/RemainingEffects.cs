@@ -65,6 +65,7 @@ namespace Commander.Core.Effects
             }
             if (given.Count == 0) yield break;
             c.Game.Sacrifice(given);
+            if (c.State.IsMoveOpen) yield return null;
             var returned = new List<int>();
             while (returned.Count < given.Count)
             {

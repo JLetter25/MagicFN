@@ -222,7 +222,7 @@ namespace Commander.Core.Cards
                 p._scope.Targets.Add(new TargetSpec("target face-up exiled card", new CardFilter("face-up exiled card") { Where = (card, _) => !card.IsHidden && !card.IsFaceDown }, ZoneType.Exile));
                 return new MoveToZone(CardSet.Target(p._scope.Targets.Count - 1), ZoneType.Graveyard);
             }),
-            new Rule(@"put (?<cards>target [^.]+?) into its owner's library just beneath the top (?<n>X|#) cards of that library", (p, m) => p.On(m, cards => p.With(m, n => new Act(c => SeldomLine.Bury(c, cards, n.Evaluate(c)))))),
+            new Rule(@"put (?<cards>target [^.]+?) into its owner's library just beneath the top (?<n>X|#) cards of that library", (p, m) => p.On(m, cards => p.With(m, n => new PutIntoLibraryAt(cards, n.Plus(1))))),
             new Rule(@"(?<cards>target creature) an opponent controls attacks during its controller's next combat phase if able", (p, m) =>
                 p.ParseCards("target creature an opponent controls") is CardSet cards ? new Act(c => SeldomLine.MakeAttackNext(c, cards)) : null),
             new Rule(@"return (?<cards>target [^.]+? from your graveyard) to the battlefield if its mana value is less than or equal to their total power", (p, m) =>

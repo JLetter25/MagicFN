@@ -130,8 +130,8 @@ namespace Commander.Core.State
         {
             var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
             var (power, toughness) = card.FindOtherStatCounters();
-            card.Effective.Power += bonus + power;
-            card.Effective.Toughness += bonus + toughness;
+            card.Effective.Power = Numbers.Limit((long)card.Effective.Power + bonus + power);
+            card.Effective.Toughness = Numbers.Limit((long)card.Effective.Toughness + bonus + toughness);
         }
 
         public static void Recalculate(GameState state) => Recalculate(state, null);
@@ -279,8 +279,8 @@ namespace Commander.Core.State
                     looks.HasUnknownToughness = false;
                     break;
                 case Layer.ChangeStats:
-                    looks.Power += change.Power?.Evaluate(context) ?? 0;
-                    looks.Toughness += change.Toughness?.Evaluate(context) ?? 0;
+                    looks.Power = Numbers.Add(looks.Power, change.Power?.Evaluate(context) ?? 0);
+                    looks.Toughness = Numbers.Add(looks.Toughness, change.Toughness?.Evaluate(context) ?? 0);
                     break;
                 case Layer.SwitchStats:
                     (looks.Power, looks.Toughness) = (looks.Toughness, looks.Power);

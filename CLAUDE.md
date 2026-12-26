@@ -335,6 +335,9 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
 - **Effects draw cards only through `Draws.Take`,** which asks what happens instead (dredge, Notion Thief, "draws two cards instead"). `IGameEffects.DrawCards` just draws. Who puts counters or taps something is
   the player who is told to (`GameEngine.DoAs`), or else whoever controls the spell, the ability or the source of the damage.
+- **Cards that move may have to wait** for a decision, such as a commander on its way to a hand, or two effects that replace the graveyard. An effect overrides `Do`, and `Effect.Run` lets
+  all of it happen before the next effect. Inside one effect, write `if (c.State.IsMoveOpen) yield return null;` before you look at cards that it has just moved, destroyed or discarded. `HOLD=1 dotnet test`
+  lets every move wait and shows where that is missing.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On

@@ -21,13 +21,15 @@ namespace Commander.Core.Engine
             RemoveNoncreaturesFromCombat();
             while (ApplyStateBasedActions())
             {
-                if (State.IsGameOver || State.IsMoveOpen) return false;
+                // What was exiled "until this leaves the battlefield" comes back right afterwards (610.3), before anything else is checked.
+                if (State.IsGameOver || State.IsMoveOpen || HasCardsToReturn()) return false;
                 LoopGuard.Check(nameof(GameLimits.StateBasedActionRounds), ++rounds, _guard.Limits.StateBasedActionRounds, DescribeSituation);
                 UpdateControl();
                 RemoveNoncreaturesFromCombat();
                 UpdateDesignations();
             }
             if (State.Decision != DecisionType.None) return false; // Which legendary permanent stays.
+            if (HasCardsToReturn()) return false;
             FireStateTriggers();
             return !AskAboutCommanders();
         }
@@ -46,7 +48,20 @@ namespace Commander.Core.Engine
             if (losers.Any(l => TryKeepPlaying(l.Player))) return true;
             var permanents = State.Battlefield.ToList();
             var leaving = permanents.Select(c => (Card: c, Reason: FindReasonToLeave(c))).Where(d => d.Reason != null).ToList();
-            if (leaving.RemoveAll(l => l.Reason == StateBasedAction.LethalDamage && (TryRegenerate(l.Card) || TryUmbraArmor(l.Card))) > 0) return true;
+            var harmed = leaving.Where(l => l.Reason == StateBasedAction.LethalDamage).Select(l => l.Card).ToList();
+            if (AskWhatSaves(harmed, State.ChosenSubstitutes, canRegenerate: true, isByEffect: false) is HeldQuestion question)
+            {
+                AskAbout(question);
+                return false;
+            }
+            var saved = FindSaved(harmed, State.ChosenSubstitutes, canRegenerate: true, isByEffect: false);
+            State.ChosenSubstitutes.Clear();
+            if (saved.Count > 0)
+            {
+                var moment = new object();
+                foreach (var (card, substitute) in saved) Save(card, substitute, moment);
+                return true;
+            }
             var newestWorld = permanents.Where(c => c.Effective.HasType("World")).OrderByDescending(c => c.Timestamp).FirstOrDefault();
             if (newestWorld != null)
             {
@@ -98,6 +113,8 @@ namespace Commander.Core.Engine
             {
                 ReportStateBasedAction(reason.Value, State.GetPlayer(card.ControllerId), card, DescribeDeath(card, reason.Value));
             }
+            // Lethal damage destroys a creature, too (701.8b), but no spell or ability does it.
+            foreach (var (card, _) in leaving.Where(l => l.Reason == StateBasedAction.LethalDamage)) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId });
             // Sacrificing is what "whenever you sacrifice" looks for, so it is not the same as just dying.
             SacrificeCards(leaving.Where(l => l.Reason == StateBasedAction.SagaFinished).Select(l => l.Card).ToList());
             MoveTogether(leaving.Where(l => l.Reason != StateBasedAction.SagaFinished).Select(l => l.Card).ToList(), ZoneType.Graveyard);
@@ -346,7 +363,6 @@ namespace Commander.Core.Engine
                 State.MutableStack.Remove(item);
             }
             MoveTogether(player.Battlefield.Concat(FindPhasedOut().Where(c => c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
-            State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);
             State.Miracles.RemoveAll(m => m.Card.HasLeftGame);
             player.ManaPool.Clear();
 

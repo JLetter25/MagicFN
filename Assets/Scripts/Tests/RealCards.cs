@@ -2086,6 +2086,9 @@ namespace Commander.Tests
                 "This creature enters with X +1/+1 counters on it.\n{2}: Put a +1/+1 counter on this creature, then you may reselect which player this " +
                 "creature is attacking. Only the player this creature is attacking may activate this ability and only during the declare attackers step. " +
                 "(It can't attack its controller.)", "0", "0"),
+            Card("Capsize", "{1}{U}{U}", "Instant",
+                "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nReturn " +
+                "target permanent to its owner's hand."),
             Card("Captain America, First Avenger", "{R}{W}{U}", "Legendary Creature — Human Soldier Hero",
                 "Throw ... — {3}, Unattach an Equipment from Captain America: He deals damage equal to that Equipment's mana value divided as you choose " +
                 "among one, two, or three targets.\n... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to " +
@@ -3198,6 +3201,8 @@ namespace Commander.Tests
             Card("Dalkovan Encampment", "", "Land",
                 "This land enters tapped unless you control a Swamp or a Mountain.\n{T}: Add {W}.\n{2}{W}, {T}: Whenever you attack this turn, create two 1/1 red " +
                 "Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step."),
+            Card("Damnation", "{2}{B}{B}", "Sorcery",
+                "Destroy all creatures. They can't be regenerated."),
             Card("Damping Sphere", "{2}", "Artifact",
                 "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.\nEach spell a player casts costs {1} more to cast " +
                 "for each other spell that player has cast this turn."),
@@ -3266,6 +3271,10 @@ namespace Commander.Tests
             Card("Darkblast", "{B}", "Instant",
                 "Target creature gets -1/-1 until end of turn.\nDredge 3 (If you would draw a card, you may mill three cards instead. If you do, return this card " +
                 "from your graveyard to your hand.)"),
+            Card("Darksteel Colossus", "{11}", "Artifact Creature — Golem",
+                "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)\nIndestructible (Damage and effects " +
+                "that say \"destroy\" don't destroy this creature.)\nIf Darksteel Colossus would be put into a graveyard from anywhere, reveal Darksteel " +
+                "Colossus and shuffle it into its owner's library instead.", "11", "11"),
             Card("Darksteel Juggernaut", "{5}", "Artifact Creature — Juggernaut",
                 "Indestructible\nDarksteel Juggernaut's power and toughness are each equal to the number of artifacts you control.\nThis creature attacks each " +
                 "combat if able.", "*", "*"),
@@ -4535,6 +4544,8 @@ namespace Commander.Tests
                 "put into a graveyard this way.\nEncore {6}{B}{B} ({6}{B}{B}, Exile this card from your graveyard: For each opponent, create a token copy " +
                 "that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a " +
                 "sorcery.)", "4", "4"),
+            Card("Evacuation", "{3}{U}{U}", "Instant",
+                "Return all creatures to their owners' hands."),
             Card("Even the Score", "{X}{U}{U}{U}", "Instant",
                 "This spell costs {U}{U}{U} less to cast if an opponent has drawn four or more cards this turn.\nDraw X cards."),
             Card("Evendo Brushrazer", "{2}{R}", "Creature — Insect Warrior",
@@ -4707,6 +4718,9 @@ namespace Commander.Tests
                 "Faerie creature tokens with flying and \"This token can block only creatures with flying.\""),
             Card("Faith of the Devoted", "{2}{B}", "Enchantment",
                 "Whenever you cycle or discard a card, you may pay {1}. If you do, each opponent loses 2 life and you gain 2 life."),
+            Card("Faithless Looting", "{R}", "Sorcery",
+                "Draw two cards, then discard two cards.\nFlashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile " +
+                "it.)"),
             Card("Faithless Salvaging", "{1}{R}", "Instant",
                 "Discard a card, then draw a card.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next " +
                 "upkeep, you may cast this card from exile without paying its mana cost.)"),
@@ -6669,6 +6683,9 @@ namespace Commander.Tests
             Card("Hydra's Growth", "{2}{G}", "Enchantment — Aura",
                 "Enchant creature\nWhen this Aura enters, put a +1/+1 counter on enchanted creature.\nAt the beginning of your upkeep, double the number of " +
                 "+1/+1 counters on enchanted creature."),
+            Card("Hyena Umbra", "{W}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature gets +1/+1 and has first strike.\nUmbra armor (If enchanted creature would be destroyed, instead " +
+                "remove all damage from it and destroy this Aura.)"),
             Card("Hylda of the Icy Crown", "{2}{W}{U}", "Legendary Creature — Human Warlock",
                 "Whenever you tap an untapped creature an opponent controls, you may pay {1}. When you do, choose one —\n• Create a 4/4 white and blue Elemental " +
                 "creature token.\n• Put a +1/+1 counter on each creature you control.\n• Scry 2, then draw a card.", "3", "4"),
@@ -8421,6 +8438,8 @@ namespace Commander.Tests
                 "Whenever a player taps a land for mana, that player adds one mana of any type that land produced."),
             Card("Mana Geyser", "{3}{R}{R}", "Sorcery",
                 "Add {R} for each tapped land your opponents control."),
+            Card("Mana Reflection", "{4}{G}{G}", "Enchantment",
+                "If you tap a permanent for mana, it produces twice as much of that mana instead."),
             Card("Mana Sculpt", "{1}{U}{U}", "Instant",
                 "Counter target spell. If you control a Wizard, add an amount of {C} equal to the amount of mana spent to cast that spell at the beginning of your " +
                 "next main phase."),
@@ -9883,6 +9902,9 @@ namespace Commander.Tests
             Card("Progenitor's Icon", "{3}", "Artifact",
                 "As this artifact enters, choose a creature type.\n{T}: Add one mana of any color.\n{T}: The next spell of the chosen type you cast this turn can " +
                 "be cast as though it had flash."),
+            Card("Progenitus", "{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}", "Legendary Creature — Hydra Avatar",
+                "Protection from everything\nIf Progenitus would be put into a graveyard from anywhere, reveal Progenitus and shuffle it into its owner's " +
+                "library instead.", "10", "10"),
             Card("Psychic Impetus", "{2}{U}", "Enchantment — Aura",
                 "Enchant creature\nEnchanted creature gets +2/+2 and is goaded. (It attacks each combat if able and attacks a player other than you if able.)\n" +
                 "Whenever enchanted creature attacks, you scry 2."),
@@ -10227,6 +10249,9 @@ namespace Commander.Tests
             Card("The Rollercrusher Ride", "{X}{2}{R}", "Legendary Enchantment",
                 "Delirium — If a source you control would deal noncombat damage to a permanent or player while there are four or more card types among cards in " +
                 "your graveyard, it deals double that damage instead.\nWhen The Rollercrusher Ride enters, it deals X damage to each of up to X target creatures."),
+            Card("The Water Crystal", "{2}{U}{U}", "Legendary Artifact",
+                "Blue spells you cast cost {1} less to cast.\nIf an opponent would mill one or more cards, they mill that many cards plus four " +
+                "instead.\n{4}{U}{U}, {T}: Each opponent mills cards equal to the number of cards in your hand."),
             Card("Themberchaud", "{4}{R}{R}{R}", "Legendary Creature — Dragon",
                 "Trample\nWhen Themberchaud enters, he deals X damage to each other creature without flying and each player, where X is the number of " +
                 "Mountains you control.\nYou may exert Themberchaud as he attacks. When you do, he gains flying until end of turn. (An exerted creature " +

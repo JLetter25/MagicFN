@@ -170,6 +170,7 @@ namespace Commander.Core.Effects
                 if (payment.IsSuccess) payments.Add(payment);
             }
             c.Game.PayTogether(payments);
+            if (c.State.IsMoveOpen) yield return null;
             if (payments.Count > 0) foreach (var request in then.Run(c)) yield return request;
         }
 
@@ -479,6 +480,7 @@ namespace Commander.Core.Effects
         {
             var back = c.State.LivingPlayers.SelectMany(o => o.Graveyard).Where(o => o.Face.IsCreature).Select(o => (Card: o, o.ZoneChangeCount)).ToList();
             c.Game.Sacrifice(c.State.Battlefield.Where(o => o.IsCreature && o != c.Source).Select(o => o.InstanceId).ToList());
+            if (c.State.IsMoveOpen) yield return null;
             var ids = back.Where(o => o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == o.ZoneChangeCount).Select(o => o.Card.InstanceId).ToList();
             foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, o => o.OwnerId, false)) yield return request;
         }
@@ -764,6 +766,7 @@ namespace Commander.Core.Effects
             if (!(ask.CardId is int id)) yield break;
             var before = new CardSnapshot(c.State.GetCard(id));
             c.Game.Sacrifice(new[] { id });
+            if (c.State.IsMoveOpen) yield return null;
             if (c.State.GetCard(id).Zone == ZoneType.Battlefield) yield break;
             c.RememberAs("the sacrificed creature", new[] { id });
             c.Pay(new[] { (CostKind.Sacrifice, before) });

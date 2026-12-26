@@ -29,6 +29,7 @@ namespace Commander.Core.Effects
             c.Selected.Clear();
             if (toHand) c.Game.MoveCards(cards, ZoneType.Hand);
             else foreach (var request in c.Game.PutOntoBattlefieldTogether(cards, o => isYours ? c.ControllerId : o.OwnerId, isTapped)) yield return request;
+            if (c.State.IsMoveOpen) yield return null;
             c.Selected.AddRange(cards.Where(id => c.State.TryGetCard(id, out var card) && card.Zone == (toHand ? ZoneType.Hand : ZoneType.Battlefield)));
         }
 
@@ -95,6 +96,7 @@ namespace Commander.Core.Effects
             }
             if (ask.Value == 1) c.Game.MoveCards(chosen, ZoneType.Exile);
             else c.Game.Sacrifice(chosen);
+            if (c.State.IsMoveOpen) yield return null;
             foreach (var request in then.Run(c)) yield return request;
         }
     }

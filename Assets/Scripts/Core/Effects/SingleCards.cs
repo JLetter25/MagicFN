@@ -146,6 +146,7 @@ namespace Commander.Core.Effects
             var own = gone.FirstOrDefault(o => o.ControllerId == c.ControllerId);
             c.Game.Sacrifice(Ids(gone));
             if (own == null) yield break;
+            if (c.State.IsMoveOpen) yield return null;
             var back = c.Controller.Graveyard.Where(o => o != own && o.Face.IsPermanent).ToList();
             if (back.Count == 0) yield break;
             var pick = Pick(c, c.Controller, "return a permanent card from your graveyard to the battlefield?", back, "Return {0}", "Return nothing");
@@ -548,6 +549,7 @@ namespace Commander.Core.Effects
             var player = c.State.GetPlayer(target.ControllerId);
             var types = PermanentTypes.Where(target.Effective.HasType).ToList();
             c.Game.Destroy(new[] { target.InstanceId });
+            if (c.State.IsMoveOpen) yield return null;
             var revealed = new List<CardInstance>();
             CardInstance found = null;
             foreach (var card in player.Library.ToList())
@@ -615,10 +617,31 @@ namespace Commander.Core.Effects
             for (var i = 0; i < Math.Min(theirs.Count, tokens.Count); i++) new Fight(These(new[] { tokens[i] }), These(new[] { theirs[i] })).Run(c).ToList();
         }
 
-        public static void Terastodon(EffectContext c, CardDefinition token)
+        public static IEnumerable<ChoiceRequest> BloodMoney(EffectContext c)
+        {
+            var all = c.State.Battlefield.Where(o => o.IsCreature).ToList();
+            c.Game.Destroy(Ids(all));
+            if (c.State.IsMoveOpen) yield return null;
+            var count = all.Count(o => !o.IsToken && o.Zone != ZoneType.Battlefield);
+            if (count > 0) c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), count, true);
+        }
+
+        public static IEnumerable<ChoiceRequest> ThawDarkDepths(EffectContext c)
+        {
+            if (!c.IsSourceStillThere || c.Source.ControllerId != c.ControllerId) yield break;
+            c.Game.Sacrifice(new[] { c.Source.InstanceId });
+            if (c.State.IsMoveOpen) yield return null;
+            if (c.Source.Zone == ZoneType.Battlefield) yield break;
+            var token = Tokens.Creature("Avatar", 20, 20, new[] { "B" }, "Flying, indestructible", new[] { "Legendary" });
+            token.Name = "Marit Lage";
+            c.Game.CreateTokens(c.ControllerId, token, 1, false);
+        }
+
+        public static IEnumerable<ChoiceRequest> Terastodon(EffectContext c, CardDefinition token)
         {
             var targets = Enumerable.Range(0, 3).SelectMany(i => CardSet.Target(i).Find(c)).Distinct().Select(o => (Card: o, o.ControllerId)).ToList();
             c.Game.Destroy(Ids(targets.Select(t => t.Card)));
+            if (c.State.IsMoveOpen) yield return null;
             c.Game.CreateTokens(targets.Where(t => t.Card.Zone == ZoneType.Graveyard || (t.Card.IsToken && t.Card.Zone != ZoneType.Battlefield)).GroupBy(t => t.ControllerId).Select(g => (g.Key, token, g.Count(), false)).ToList());
         }
 

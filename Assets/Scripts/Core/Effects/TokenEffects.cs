@@ -17,7 +17,7 @@ namespace Commander.Core.Effects
         /// <summary>For "that's attacking that player". Otherwise their controller chooses.</summary>
         internal PlayerSet Whom { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
@@ -74,7 +74,7 @@ namespace Commander.Core.Effects
         /// <summary>For "its controller amasses Zombies X". Only one player does it.</summary>
         public PlayerSet Who { get; internal set; } = PlayerSet.You;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
             if (!(Who.Find(context).FirstOrDefault() is PlayerState player)) yield break;

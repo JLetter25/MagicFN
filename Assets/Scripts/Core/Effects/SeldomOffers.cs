@@ -214,7 +214,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> DiscardToReturn(EffectContext c, CardFilter filter, CardFilter buried)
         {
             var chosen = new List<CardInstance>();
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which cards do you discard?", "Discard {0}", picked => c.Controller.Hand.Where(o => filter.Matches(o, c)).Except(picked), chosen)) yield return request;
+            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, "which cards do you discard", "Discard {0}", picked => c.Controller.Hand.Where(o => filter.Matches(o, c)).Except(picked), chosen)) yield return request;
             if (chosen.Count == 0) yield break;
             foreach (var request in c.Game.DiscardByEffect(c.ControllerId, Ids(chosen))) yield return request;
             var yours = new CardFilter(buried.Text + " from your graveyard") { Where = (card, x) => card.OwnerId == x.ControllerId && buried.Matches(card, x) };
@@ -362,7 +362,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeSome(EffectContext c, CardFilter filter, int most, Effect then)
         {
             var chosen = new List<CardInstance>();
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which {filter.Text} do you sacrifice?", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => o.CanBeSacrificed && filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
+            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"which {Wording.Several(filter.Text)} do you sacrifice", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => o.CanBeSacrificed && filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
             if (chosen.Count == 0) yield break;
             c.Game.Sacrifice(Ids(chosen));
             if (c.State.IsMoveOpen) yield return null;
@@ -384,7 +384,7 @@ namespace Commander.Core.Effects
             IEnumerable<ChoiceRequest> Stun(EffectContext x)
             {
                 var chosen = new List<CardInstance>();
-                foreach (var request in SeldomPlays.PickAny(x, x.ControllerId, $"{x.Source.Name}: which creatures get a stun counter?", "Stun {0}", picked => tapped.Except(picked), chosen, x.ChosenNumber)) yield return request;
+                foreach (var request in SeldomPlays.PickAny(x, x.ControllerId, "which creatures get a stun counter", "Stun {0}", picked => tapped.Except(picked), chosen, x.ChosenNumber)) yield return request;
                 foreach (var card in chosen) x.Game.AddCounters(card.InstanceId, "stun", 1);
             }
         }
@@ -393,7 +393,7 @@ namespace Commander.Core.Effects
         {
             List<CardInstance> Find() => c.Controller.Battlefield.Where(o => o.IsCreature && o.GetCounters(type) > 0).ToList();
             if (Find().Count < 2) yield break;
-            var ask = AskWhether(c, $"remove a {type} counter from each of two creatures you control?", "Remove them", "Don't");
+            var ask = AskWhether(c, $"remove {Wording.AddArticle(type)} counter from each of two creatures you control?", "Remove them", "Don't");
             yield return ask;
             if (!ask.IsYes) yield break;
             var chosen = new List<CardInstance>();
@@ -544,7 +544,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SearchFor(EffectContext c, PlayerSet who, CardFilter filter)
         {
             if (!(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
-            var ask = AskWhether(c, $"search your library for a {filter.Text} for {player.Name}?", "Search", "Don't search");
+            var ask = AskWhether(c, $"search your library for {Wording.One(filter.Text)} for {player.Name}?", "Search", "Don't search");
             yield return ask;
             if (!ask.IsYes) yield break;
             var found = new List<CardInstance>();
@@ -616,7 +616,7 @@ namespace Commander.Core.Effects
         /// <summary>For Guidelight Pathmaker.</summary>
         public static IEnumerable<ChoiceRequest> SearchAndPlace(EffectContext c, CardFilter filter, int most)
         {
-            var ask = AskWhether(c, $"search your library for a {filter.Text}?", "Search", "Don't search");
+            var ask = AskWhether(c, $"search your library for {Wording.One(filter.Text)}?", "Search", "Don't search");
             yield return ask;
             if (!ask.IsYes) yield break;
             var found = new List<CardInstance>();

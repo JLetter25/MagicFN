@@ -276,7 +276,7 @@ namespace Commander.Core.Effects
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (IsOncePerTurn && context.WasDone(this)) yield break;
-            var question = _question.Replace("~", context.Source.Name);
+            var question = context.FillIn(_question);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
             var players = Who.Find(context).ToList();

@@ -465,8 +465,8 @@ namespace Commander.Core.Cards
                 });
             }),
             new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
-            new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?: or a planeswalker they control)?", (p, m) =>
-                p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) : null),
+            new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?<walkers> or a planeswalker they control)?", (p, m) =>
+                p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) { OrTheirPlaneswalker = m.Groups["walkers"].Success } : null),
             new Rule("for each (?<what>[^,]+? you control(?: that entered this turn)?), create a (?<tapped>tapped and attacking )?token that's a copy of (?:that [a-z]+|it)", (p, m) =>
             {
                 if (!(p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter)) return null;

@@ -778,16 +778,15 @@ namespace Commander.Core.Engine
             // Another cost for what can be cast from there anyway. Only one such cost can be paid, so not for what already has one.
             bool IsUsual(PlayPermission p) => p.ForSpells && !p.IsFree && !p.PaysLifeInstead && p.InsteadOfMana == null;
             var usual = own.Where(IsUsual).Concat(rules.Where(r => !r.Ability.Rule.OnlyIfCastable).Select(r => PermitBy(player, r, card)).Where(IsUsual)).ToList();
-            if (IsCastableByItself(player, card)) usual.Add(null);
+            if (card.Zone == ZoneType.Graveyard)
+            {
+                usual.AddRange(FindOptions(state, player, card, face, true).Where(o => o.InsteadOfMana == null && !o.IsWithoutMana)
+                    .Select(o => new PlayPermission { PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, Extra = o.Extra, ExilesAfterwards = !o.StaysAfterwards }));
+            }
+            else if (IsCastableByItself(player, card)) usual.Add(null);
             foreach (var active in rules.Where(r => r.Ability.Rule.OnlyIfCastable))
             {
-                foreach (var from in usual.GroupBy(p => p?.Extra?.Text ?? "").Select(g => g.First()))
-                {
-                    var free = PermitBy(player, active, card);
-                    (free.ExilesAfterwards, free.Extra, free.Gift) = (from?.ExilesAfterwards == true, from?.Extra, from?.Gift);
-                    free.AlsoUses = from;
-                    yield return free;
-                }
+                foreach (var from in usual.GroupBy(p => p?.Extra?.Text ?? "").Select(g => g.First())) yield return PermitBy(player, active, card).For(from);
             }
         }
 
@@ -998,7 +997,7 @@ namespace Commander.Core.Engine
                 (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
-            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
+            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return Wording.FindLimit(ability.Text) ?? $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
 
             var announcement = Announcement.ForActivated(state, player, card, ability, action.TapsForMana);
             return announcement.FindProblem() ?? GetGivenChoicesError(announcement, action.Targets, action.Modes, action.X, null);

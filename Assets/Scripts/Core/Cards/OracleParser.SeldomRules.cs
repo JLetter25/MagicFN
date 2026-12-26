@@ -375,10 +375,8 @@ namespace Commander.Core.Cards
             new StaticRule(@"you may pay (?<n>[a-z]+) \{E\} rather than pay the mana cost for (?<what>(?:[a-z]+ )?spells) you cast", (p, m) =>
             {
                 var (n, spells) = (ParseWord(m.Groups["n"].Value.ToLowerInvariant()), p.ParseSpells(m.Groups["what"].Value));
-                return n < 1 || spells == null ? null : new[] { ZoneType.Hand, ZoneType.Command }.Select(zone => Rules(m, new RuleChange(RuleType.PlayFromZone)
-                {
-                    Player = Side.You, Zone = zone, ForSpells = true, InsteadOfMana = ManaCost.Parse("{0}"), Extra = new Cost { Energy = n }, Cards = spells.Value.Filter
-                }));
+                return n < 1 || spells == null ? null : new RuleChange(RuleType.PlayFromZone) { Player = Side.You, ForSpells = true, InsteadOfMana = ManaCost.Parse("{0}"), Extra = new Cost { Energy = n }, Cards = spells.Value.Filter }
+                    .ForEveryZone().Select(rule => Rules(m, rule));
             }),
 
             // Casting from elsewhere.
@@ -412,7 +410,7 @@ namespace Commander.Core.Cards
             new StaticRule(@"any player may cast (?<what>[a-z ]*?spells(?: with mana value \d+ or less)?) without paying their mana costs and as though they had flash", (p, m) =>
             {
                 var spells = p.ParseSpells(m.Groups["what"].Value);
-                return spells == null ? null : new[] { ZoneType.Hand, ZoneType.Command }.Select(zone => Rules(m, new RuleChange(RuleType.PlayFromZone) { Player = Side.Any, Zone = zone, ForSpells = true, IsFree = true, IsAnyTime = true, Cards = spells.Value.Filter }));
+                return spells == null ? null : new RuleChange(RuleType.PlayFromZone) { Player = Side.Any, ForSpells = true, IsFree = true, IsAnyTime = true, Cards = spells.Value.Filter }.ForEveryZone().Select(rule => Rules(m, rule));
             }),
             new StaticRule(@"each player may play lands and cast spells from among cards they exiled with ~ this turn", (p, m) => Only(m, new RuleChange(RuleType.PlayFromZone)
             {

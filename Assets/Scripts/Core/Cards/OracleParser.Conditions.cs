@@ -42,16 +42,16 @@ namespace Commander.Core.Cards
                 case "no spells were cast last turn": return new Condition(text, c => c.State.SpellsLastTurn.Count == 0);
                 case "a player cast two or more spells last turn": return new Condition(text, c => c.State.SpellsLastTurn.Values.Any(n => n >= 2));
                 case "you descended this turn":
-                    return Happened((e, c) => e.Type == TriggerType.PutIntoGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken && e.Card.Face.IsPermanent);
+                    return Happened((e, c) => e.Type == TriggerType.PutIntoGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken && e.Snapshot.Face.IsPermanent);
                 case "a creature card was put into your graveyard from anywhere this turn":
-                    return Happened((e, c) => e.Type == TriggerType.PutIntoGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken && e.Card.Face.HasType("Creature"));
+                    return Happened((e, c) => e.Type == TriggerType.PutIntoGraveyard && e.Card.OwnerId == c.ControllerId && !e.Card.IsToken && e.Snapshot.Looks.HasType("Creature"));
                 case "a player discarded a card this turn": return Happened((e, _) => e.Type == TriggerType.Discards);
-                case "~ entered this turn": return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == c.Source && e.Snapshot.ZoneChangeCount == c.Remember(c.Source).ZoneChangeCount));
+                case "~ entered this turn": return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && c.HappenedToSource(e)));
                 case "~ attacked this turn":
                 case "it attacked this turn" when _scope.It?.Text == CardSet.Source.Text:
-                    return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == c.Source && e.Snapshot.ZoneChangeCount == c.Remember(c.Source).ZoneChangeCount));
+                    return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.Attacks && c.HappenedToSource(e)));
                 case "a counter was put on ~ this turn":
-                    return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && e.Card == c.Source && e.Snapshot.ZoneChangeCount == c.Remember(c.Source).ZoneChangeCount));
+                    return new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && c.HappenedToSource(e)));
                 case "you put a counter on a creature this turn":
                 case "you've put a counter on a creature this turn":
                     return Happened((e, c) => e.Type == TriggerType.CounterPlaced && e.DoneBy == c.ControllerId && e.Snapshot.Looks.HasType("Creature"));

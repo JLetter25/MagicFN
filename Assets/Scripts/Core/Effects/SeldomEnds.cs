@@ -111,7 +111,7 @@ namespace Commander.Core.Effects
             if (!(CardSet.Target(0).Find(c).FirstOrDefault() is CardInstance card)) yield break;
             if (card.GetCounters(type) > 0)
             {
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: what happens to {card.Name}?", card.InstanceId, $"Add a {type} counter", $"Remove a {type} counter");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: what happens to {card.Name}?", card.InstanceId, $"Add {Wording.AddArticle(type)} counter", $"Remove {Wording.AddArticle(type)} counter");
                 yield return ask;
                 if (!ask.IsYes)
                 {

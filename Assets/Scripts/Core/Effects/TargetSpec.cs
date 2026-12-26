@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -33,6 +34,11 @@ namespace Commander.Core.Effects
         }
 
         public string Text { get; internal set; }
+
+        /// <summary>For the player who chooses: "up to one creature of Anna" and not "of opponent 2", for which seats would have to be counted.</summary>
+        internal string Describe(EffectContext context) => Seat.Replace(Text, m => context.State.Players[(context.ControllerId + int.Parse(m.Groups["n"].Value)) % context.State.Players.Count].Name);
+
+        private static readonly Regex Seat = new Regex(@"(?<=\bof )opponent (?<n>[1-3])$", RegexOptions.CultureInvariant);
 
         /// <summary>Null when only players can be targeted.</summary>
         public CardFilter Cards { get; private set; }

@@ -136,7 +136,7 @@ namespace Commander.Core.Engine
         private void ChangeLife(PlayerState player, int change, bool isReplaced = false)
         {
             if (change < 0 && _lostTogether != null && _rescued.Contains(player.PlayerId)) return;
-            if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
+            if (change > 0 && (State.FindRules(RuleType.CannotGainLife, player).Any() || State.FindRules(RuleType.GainsNoLife, player).Any())) return;
             if (change > 0 && State.FindRules(RuleType.LosesInsteadOfGaining, player).Any()) change = -change;
             if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change < 0 && State.FindRules(RuleType.CannotLoseLife, player).Any()) return;
@@ -424,16 +424,23 @@ namespace Commander.Core.Engine
             });
         }
 
-        int IGameEffects.MoveCounters(int fromId, int toId, string counterType, int count)
+        int IGameEffects.MoveCounters(int fromId, int toId, string counterType, int count) => ((IGameEffects)this).MoveCounters(new[] { (fromId, toId, counterType, count) });
+
+        int IGameEffects.MoveCounters(IReadOnlyList<(int FromId, int ToId, string CounterType, int Count)> moves)
         {
-            var (from, to) = (State.GetCard(fromId), State.GetCard(toId));
-            count = Math.Min(count, from.GetCounters(counterType));
-            if (count <= 0 || from == to || from.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield) return 0;
-            if (CannotGetCounters(to, counterType) || CannotLoseCounters(from, counterType)) return 0;
             IGameEffects game = this;
-            game.AddCounters(fromId, counterType, -count);
-            game.AddCounters(toId, counterType, count);
-            return count;
+            var moved = new List<(int ToId, string CounterType, int Count)>();
+            foreach (var (fromId, toId, type, wanted) in moves)
+            {
+                var (from, to) = (State.GetCard(fromId), State.GetCard(toId));
+                var count = Math.Min(wanted, from.GetCounters(type));
+                if (count <= 0 || from == to || from.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield) continue;
+                if (CannotGetCounters(to, type) || CannotLoseCounters(from, type)) continue;
+                game.AddCounters(fromId, type, -count);
+                moved.Add((toId, type, count));
+            }
+            foreach (var group in moved.GroupBy(m => (m.ToId, m.CounterType))) game.AddCounters(group.Key.ToId, group.Key.CounterType, group.Sum(m => m.Count));
+            return moved.Sum(m => m.Count);
         }
 
         void IGameEffects.TakeFromStack(int cardId, ZoneType destination)

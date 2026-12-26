@@ -387,7 +387,6 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Cards:** see step 3B above. "As this enters, choose a land type", with all land types, is still missing.
 - **Face-down cards:** a changed app of a guest could compare the number of a face-down card with one it was shown before. The game itself shows nothing.
 - **Brackets:** combos of two cards are not found, and the bracket on Archidekt is not read.
-- **Rooftop Storm and Dracogenesis** make spells free only from the hand and the command zone.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.

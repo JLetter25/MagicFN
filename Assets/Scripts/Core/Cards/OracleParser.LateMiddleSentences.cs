@@ -23,12 +23,7 @@ namespace Commander.Core.Cards
             var match = OwnerAndOthers.Match(text);
             if (!match.Success || !((_scope.It ?? _scope.That) is CardSet card)) return null;
             var owner = PlayerSet.OwnerOf(card);
-            var others = new PlayerSet("each other player", c =>
-            {
-                var ids = owner.Find(c).Select(o => o.PlayerId).ToList();
-                return PlayerSet.Everyone.Find(c).Where(o => !ids.Contains(o.PlayerId)).ToList();
-            });
-            var (one, two) = (ParsePredicate(owner, ToBaseVerb(match.Groups["one"].Value)), ParsePredicate(others, ToBaseVerb(match.Groups["two"].Value)));
+            var (one, two) = (ParsePredicate(owner, ToBaseVerb(match.Groups["one"].Value)), ParsePredicate(OthersThan(owner), ToBaseVerb(match.Groups["two"].Value)));
             return one == null || two == null ? null : new Sequence(one, two);
         }
 
@@ -71,7 +66,7 @@ namespace Commander.Core.Cards
             {
                 var card = p._scope.That ?? p._scope.It;
                 var then = card == null ? null : p.ParseSentence("~ deals " + m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay($"Have it deal {m.Groups["then"].Value}?", then) { Who = PlayerSet.ControllerOf(card) };
+                return then == null ? null : new OptionalMay($"Have ~ deal {m.Groups["then"].Value}?", then) { Who = PlayerSet.ControllerOf(card) };
             }),
             new Rule(@"~ deals (?<n>\d+|X) damage to up to one (?<to>target player or planeswalker|target creature)", (p, m) =>
             {
@@ -138,10 +133,7 @@ namespace Commander.Core.Cards
                 if (spells == null) return null;
                 var isFlash = m.Groups["how"].Value.StartsWith("as", StringComparison.OrdinalIgnoreCase);
                 return new ChangeRules(isFlash ? new[] { new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.CastAsThoughFlash) { Player = Side.You, Cards = spells, IsOnlyNext = true } } }
-                    : new[] { ZoneType.Hand, ZoneType.Command, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library }.Select(zone => new StaticAbility(m.Value)
-                    {
-                        Rule = new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = zone, ForSpells = true, IsFree = true, Cards = spells, IsOnlyNext = true, OnlyIfCastable = zone != ZoneType.Hand && zone != ZoneType.Command, OfAnyOwner = zone == ZoneType.Exile }
-                    }).ToArray(), Duration.EndOfTurn);
+                    : new RuleChange(RuleType.PlayFromZone) { Player = Side.You, ForSpells = true, IsFree = true, Cards = spells, IsOnlyNext = true }.ForEveryZone().Select(rule => new StaticAbility(m.Value) { Rule = rule }).ToArray(), Duration.EndOfTurn);
             }),
             new Rule("destroy (?<cards>target [^.]+?) unless its controller has ~ deal damage to them equal to (?:his|her|its) power", (p, m) => p.On(m, cards => new AskPlayer(PlayerSet.ControllerOf(cards), "Take the damage, or let {0} be destroyed?",
                 new DealDamage(Amount.PowerOf(CardSet.Source), null, PlayerSet.ControllerOf(cards)), new DestroyPermanent(cards)) { About = cards, Answers = ("Take the damage", "Let it be destroyed") })),

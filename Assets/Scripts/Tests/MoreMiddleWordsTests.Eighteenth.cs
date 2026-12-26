@@ -516,7 +516,7 @@ namespace Commander.Tests
             game.Use(0, game.Put(0, Real("Necropotence")), "Pay 1 life");
             game.ResolveStack();
             Assert.That(hidden.Zone, Is.EqualTo(ZoneType.Exile));
-            game.Use(0, karn, "You may choose");
+            game.Use(0, karn, "choose a face-up artifact");
             game.ResolveStack();
             Assert.That(game.Options, Is.EqualTo(new[] { "Take Mine", "None" }));
             game.Say("Take");
@@ -528,7 +528,7 @@ namespace Commander.Tests
         {
             var game = Start(2);
             var karn = game.Put(0, Real("Karn, the Great Creator"));
-            game.Use(0, karn, "You may choose");
+            game.Use(0, karn, "choose a face-up artifact");
             game.ResolveStack();
             Assert.That((game.State.PendingChoice, karn.GetCounters("loyalty")), Is.EqualTo(((PendingChoice)null, 3)));
         }
@@ -541,7 +541,7 @@ namespace Commander.Tests
             var spell = game.Put(0, Real("Mastermind's Acquisition"), ZoneType.Hand);
             game.GiveMana(0, "BBBB");
             game.Submit(new CastSpell(0, spell.InstanceId));
-            Assert.That(game.Options.Take(2), Is.EqualTo(new[] { "Search your library for a card, put it into your hand, then shuffle.", "Put a card you own from outside the game into your hand. (A Commander game has no such cards.)" }));
+            Assert.That(game.Options.Take(2), Is.EqualTo(new[] { "Search your library for a card, put it into your hand, then shuffle.", "Put a card you own from outside the game into your hand. (A Commander game has no cards outside the game.)" }));
             game.Say("Search");
             game.ResolveStack();
             game.Say("Wanted");

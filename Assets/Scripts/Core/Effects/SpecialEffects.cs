@@ -121,6 +121,9 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context) => SetUp(context.Game, context);
 
+        /// <summary>Whether there is anything that it could target now. Without that, nothing would come of it (603.3d).</summary>
+        internal bool HasTargets(EffectContext context) => _modes.Any(m => Targeting.CanChooseAll(m.Targets, context));
+
         /// <summary>Also for what happens without an effect that resolves, such as "when damage is prevented this way".</summary>
         internal void SetUp(IGameEffects game, EffectContext context)
         {

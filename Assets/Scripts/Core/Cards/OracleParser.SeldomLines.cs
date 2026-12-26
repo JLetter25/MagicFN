@@ -50,7 +50,7 @@ namespace Commander.Core.Cards
             var match = CrewedOrSaddledIt.Match(text);
             if (match.Success)
             {
-                conditions.Add((card, c) => MiddleScripts.FindCrew(c, c.Source).Contains(card));
+                conditions.Add((card, c) => FindCrewOf(c).Any(o => o.CardId == card.InstanceId && o.ZoneChangeCount == card.ZoneChangeCount));
                 text = match.Groups["noun"].Value;
                 return true;
             }

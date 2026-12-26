@@ -84,6 +84,9 @@ namespace Commander.Core.Engine
         /// </summary>
         int MoveCounters(int fromId, int toId, string counterType, int count = 1);
 
+        /// <summary>Moves counters between several permanents at once. What comes to one of them from everywhere is put there together.</summary>
+        int MoveCounters(IReadOnlyList<(int FromId, int ToId, string CounterType, int Count)> moves);
+
         /// <summary>False while something says that it cannot get counters of this kind.</summary>
         bool CanGetCounters(int cardId, string counterType);
         void AddPoison(int playerId, int amount);

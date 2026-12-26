@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
@@ -386,6 +387,9 @@ namespace Commander.Core.Effects
         /// <summary>How much excess damage there was in this game before this spell or ability began to resolve.</summary>
         internal int ExcessBefore { get; }
 
+        /// <summary>For "for each flip you won": which of the coins that were flipped last were won.</summary>
+        internal IReadOnlyList<bool> Flips { get; set; } = Array.Empty<bool>();
+
         /// <summary>What the dice of this effect show.</summary>
         internal IReadOnlyList<int> DieResults { get; set; } = Array.Empty<int>();
         internal int DieResult => DieResults.Sum();
@@ -431,6 +435,13 @@ namespace Commander.Core.Effects
         internal bool IsSourceSaddled => IsSourceStillThere ? Source.IsSaddled : Remember(Source).IsSaddled;
         internal bool IsSourceMonstrous => IsSourceStillThere ? Source.IsMonstrous : Remember(Source).IsMonstrous;
         internal bool IsSourceTapped => IsSourceStillThere ? Source.IsTapped : Remember(Source).IsTapped;
+        /// <summary>"The player or planeswalker it's attacking", also after it has left combat. None when it attacks a battle.</summary>
+        internal GameTarget FindAttacked(CardInstance attacker)
+        {
+            var target = Remember(attacker).Attacks;
+            return target.CardId is int id && !(State.GetCard(id) is CardInstance card && card.Zone == ZoneType.Battlefield && card.Effective.HasType("Planeswalker")) ? GameTarget.None : target;
+        }
+
         internal bool IsSourceAttacking => IsSourceStillThere ? State.Combat?.Attackers.Any(a => a.CardId == Source.InstanceId) == true : !Remember(Source).Attacks.Equals(GameTarget.None);
 
         /// <summary>Whether the source is equipped or enchanted, or was when it left the battlefield.</summary>
@@ -460,6 +471,12 @@ namespace Commander.Core.Effects
             return snapshot == null || snapshot.ZoneChangeCount == card.ZoneChangeCount ? new CardSnapshot(card)
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
         }
+
+        /// <summary>For "it was dealt damage this turn": whether that happened to the card as it is, or as it was when it left, and not before it was there (400.7).</summary>
+        internal bool HappenedTo(CardInstance card, TriggerEvent happened) => happened.Card == card && happened.Snapshot != null &&
+            (happened.Snapshot.ZoneChangeCount == Remember(card).ZoneChangeCount || (Trigger?.Card == card && Trigger.Snapshot?.ZoneChangeCount == happened.Snapshot.ZoneChangeCount));
+
+        internal bool HappenedToSource(TriggerEvent happened) => HappenedTo(Source, happened);
 
         /// <summary>
         /// After cards were put onto the battlefield: "that creature's toughness" is about what entered, but "that card's mana value"
@@ -508,5 +525,31 @@ namespace Commander.Core.Effects
         }
 
         public PlayerState Controller => State.GetPlayer(ControllerId);
+
+        /// <summary>What stands for the player whose card it is in a question to somebody else.</summary>
+        internal const string ControllerMark = "<controller>";
+
+        /// <summary>
+        /// Puts names into a question that was written while the card was read. What was targeted was chosen before, so its name says more than
+        /// "target creature". An ability in quotation marks belongs to something else, which does not have the name of this card.
+        /// </summary>
+        internal string FillIn(string question)
+        {
+            var owner = question.StartsWith("Create", StringComparison.OrdinalIgnoreCase) ? "this token" : "this creature";
+            question = Regex.Replace(question, "\"[^\"]*\"", quoted => quoted.Value.Replace("~", owner));
+            question = question.Replace("~", Source.Name).Replace(ControllerMark, Controller.Name).Replace("the permanent named ", "");
+            var from = 0;
+            for (var i = 0; Item != null && i < Item.TargetSpecs.Count && i < Item.Targets.Count; i++)
+            {
+                if (Item.Targets[i].IsNone) continue;
+                var text = Regex.Escape(Item.TargetSpecs[i].Text.Replace("~", Source.Name));
+                var words = new Regex($@"(?:\b(?:another|a second|up to one(?: other)?) )?\b{text}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Match(question, from);
+                if (!words.Success) continue;
+                var name = State.NameOf(Item.Targets[i]);
+                question = question.Substring(0, words.Index) + name + question.Substring(words.Index + words.Length);
+                from = words.Index + name.Length;
+            }
+            return question;
+        }
     }
 }

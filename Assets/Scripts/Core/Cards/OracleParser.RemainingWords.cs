@@ -171,7 +171,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 return Demand(ParseEvent(match.Groups["rest"].Value.Replace("enter under an opponent's control", "your opponents control enter")),
-                    (e, c) => !c.State.History.Any(p => p.Type == TriggerType.PlaysLand && p.Card == e.Card));
+                    (e, _) => !e.IsPlayed);
             }
             match = Regex.Match(text, "^one or more opponents lose life$", Options);
             if (match.Success) return One(new TriggerCondition(TriggerType.LoseLife) { Player = Side.Opponent, IsOncePerMoment = true });

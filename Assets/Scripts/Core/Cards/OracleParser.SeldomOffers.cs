@@ -123,7 +123,7 @@ namespace Commander.Core.Cards
             {
                 var isMany = Regex.IsMatch(m.Groups["who"].Value, "^(?:other|all|each of|any number|up to|creatures|attacking|those|them)\\b", Options);
                 var plain = m.Groups["who"].Value + " " + m.Groups["verb"].Value + (isMany ? "" : "s") + m.Groups["rest"].Value;
-                return p.ParseClause(plain) is Effect effect ? new OptionalMay(Wording.Capitalize(plain) + "?", effect) : null;
+                return p.ParseClause(plain) is Effect effect ? new OptionalMay("H" + m.Value.Substring("you may h".Length).Replace("become forced to block ~", "block it") + "?", effect) : null;
             }),
             new Rule(@"(?<cards>target creature|that creature) becomes forced to block ~ this turn", (p, m) => p.On(m, cards => new Act(c =>
             {
@@ -296,7 +296,7 @@ namespace Commander.Core.Cards
             {
                 var cost = p.ParseCost("Sacrifice a " + m.Groups["what"].Value);
                 var then = cost == null ? null : p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value));
-                return then == null ? null : new Script(c => SeldomDeed.PayOr(c, cost, $"Sacrifice a {m.Groups["what"].Value}?", then, null));
+                return then == null ? null : new Script(c => SeldomDeed.PayOr(c, cost, $"Sacrifice {Wording.One(m.Groups["what"].Value)}?", then, null));
             }),
             new Rule(@"(?:You )?mill (?<n>#|that many|X) cards\. You may put an? (?<a>[A-Za-z ]+?) card and/or an? (?<b>[A-Za-z ]+?) card from among them (?<to>into your hand|onto the battlefield)\.", (p, m) =>
             {

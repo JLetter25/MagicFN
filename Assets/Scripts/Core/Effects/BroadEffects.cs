@@ -158,13 +158,8 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> MoveAny(EffectContext c, CardSet to)
         {
             var target = to.Find(c).FirstOrDefault();
-            var most = c.Source.GetCounters(CounterType.PlusOnePlusOne);
-            if (target == null || !c.IsSourceStillThere || most == 0) yield break;
-            var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many +1/+1 counters move onto {target.Name}?",
-                Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
-            yield return ask;
-            if (ask.Value == 0) yield break;
-            c.Game.MoveCounters(c.Source.InstanceId, target.InstanceId, CounterType.PlusOnePlusOne, ask.Value);
+            if (target == null || !c.IsSourceStillThere) yield break;
+            foreach (var request in CounterMoves.Choose(c, new[] { c.Source }, new[] { target }, CounterType.PlusOnePlusOne)) yield return request;
         }
 
         /// <summary>"Return this card from your graveyard to the battlefield attached to target creature."</summary>

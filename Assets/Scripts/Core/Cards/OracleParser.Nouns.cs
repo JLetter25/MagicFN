@@ -661,7 +661,8 @@ namespace Commander.Core.Cards
                 case "you and that player": return _scope.ThatPlayer == null ? null : PlayerSet.You.And(_scope.ThatPlayer);
                 case "each player": return PlayerSet.Everyone;
                 case "each opponent": return PlayerSet.Opponents;
-                case "each other player": return PlayerSet.Opponents;
+                // "Whenever a player casts ..., each other player ..." is about everybody but that player, whoever controls this.
+                case "each other player": return _scope.ThatPlayer?.Text == PlayerSet.TriggerPlayer.Text ? OthersThan(_scope.ThatPlayer) : PlayerSet.Opponents;
                 case "that player":
                 case "they":
                 case "the player":
@@ -683,6 +684,12 @@ namespace Commander.Core.Cards
                 default: return ParseMorePlayers(text.Trim());
             }
         }
+
+        private static PlayerSet OthersThan(PlayerSet who) => new PlayerSet("each other player", c =>
+        {
+            var ids = who.Find(c).Select(o => o.PlayerId).ToList();
+            return PlayerSet.Everyone.Find(c).Where(o => !ids.Contains(o.PlayerId)).ToList();
+        });
 
         private PlayerSet AddPlayerTarget(TargetSpec spec)
         {

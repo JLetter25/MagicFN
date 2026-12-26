@@ -10,7 +10,7 @@ using static Commander.Tests.TestGame;
 namespace Commander.Tests
 {
     /// <summary>Abilities of real cards that neither a test nor a test game had used before, each used once as its text says.</summary>
-    public sealed class QuietPartTests
+    public sealed partial class QuietPartTests
     {
         private static CardDefinition Real(string name) => RealCards.Real(name);
         private static CardDefinition Two(string name) => RealTwoFacedCards.Real(name);
@@ -7878,7 +7878,7 @@ namespace Commander.Tests
             Assert.That(game.State.ActivePlayerId, Is.EqualTo(1), "The extra turn is skipped.");
             var (bear, old) = (game.Put(1, Bear), game.Put(1, Named("Old", 1, 1), ZoneType.Graveyard));
             Kill(game, bear);
-            Spend(game, pendant, "Return all artifact", "CCCC");
+            Spend(game, pendant, "tapped all artifact", "CCCC");
             Assert.That((bear.Zone, bear.IsTapped, old.Zone, pendant.Zone), Is.EqualTo((ZoneType.Battlefield, true, ZoneType.Graveyard, ZoneType.Exile)));
 
             // Gold-Forge Garrison

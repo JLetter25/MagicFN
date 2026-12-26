@@ -69,14 +69,14 @@ namespace Commander.Core.Effects
                 if (cost != null)
                 {
                     var payment = new Outcome { IsHeld = true };
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), question, c.Source, payment)) yield return request;
+                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), c.FillIn(question), c.Source, payment)) yield return request;
                     if (!payment.IsSuccess) continue;
                     payments.Add(payment);
                 }
                 else
                 {
                     // "Take 3 damage?" is easier to answer than "have it deal that much damage to you?".
-                    var words = yes?.DescribeForDeciding(c) is string shorter ? shorter + "?" : question.Replace("~", c.Source.Name);
+                    var words = yes?.DescribeForDeciding(c) is string shorter ? shorter + "?" : c.FillIn(question);
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: {words}", c.Source.InstanceId);
                     yield return ask;
                     if (players.Count > 1) c.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {c.Source.Name}.");

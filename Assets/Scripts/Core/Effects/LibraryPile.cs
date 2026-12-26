@@ -201,7 +201,7 @@ namespace Commander.Core.Effects
                     {
                         var options = pile.Rest.Except(taken).Where(o => filter.Matches(o, c) && o.ManaValue <= left).ToList();
                         if (options.Count == 0) break;
-                        var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: {_to.Describe()} {Wording.One(filter.Text)} from {pile.Names}.", options, _to == null ? "Choose {0}" : "{0}", IsOptional ? taken.Count == 0 ? "None" : "Nothing more" : null);
+                        var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: {_to.Describe(Wording.One(filter.Text))}. You see {pile.Names}.", options, _to == null ? "Choose {0}" : "{0}", IsOptional ? taken.Count == 0 ? "None" : "Nothing more" : null);
                         yield return ask;
                         if (ask.CardId == null) break;
                         var card = c.State.GetCard(ask.CardId.Value);
@@ -263,17 +263,17 @@ namespace Commander.Core.Effects
 
     internal static class PilePlaceWords
     {
-        /// <summary>For the question which card it is.</summary>
-        public static string Describe(this PilePlace place)
+        /// <summary>"put a land card onto the battlefield", for the question which card it is.</summary>
+        public static string Describe(this PilePlace place, string what)
         {
-            if (place == null) return "choose";
+            if (place == null) return "choose " + what;
             switch (place.Zone)
             {
-                case ZoneType.Hand: return "put into your hand";
-                case ZoneType.Battlefield: return "put onto the battlefield";
-                case ZoneType.Graveyard: return "put into the graveyard";
-                case ZoneType.Exile: return "exile";
-                default: return place.IsOnTop ? "put on top of the library" : "put on the bottom of the library";
+                case ZoneType.Hand: return $"put {what} into your hand";
+                case ZoneType.Battlefield: return $"put {what} onto the battlefield";
+                case ZoneType.Graveyard: return $"put {what} into the graveyard";
+                case ZoneType.Exile: return "exile " + what;
+                default: return $"put {what} on {(place.IsOnTop ? "top" : "the bottom")} of the library";
             }
         }
     }

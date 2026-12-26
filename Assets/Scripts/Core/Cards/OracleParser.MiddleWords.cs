@@ -89,7 +89,7 @@ namespace Commander.Core.Cards
                 parser = new OracleParser("", "", key.IsSpell ? "Instant" : "Creature") { _seldomLines = new HashSet<string> { key.Text } };
                 parser.ParseLine(key.Text);
             }
-            WriteNames(parser._behavior, "that card");
+            parser.WriteNames("that card");
             if (parser._behavior.UnimplementedLines.Count > 0) return null;
             foreach (var option in parser._behavior.CastingOptions) option.Given = parser._behavior;
             return parser._behavior;

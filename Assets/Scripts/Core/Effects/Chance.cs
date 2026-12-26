@@ -60,16 +60,30 @@ namespace Commander.Core.Effects
             _lose = lose;
         }
 
+        /// <summary>How many flips were won or lost. An effect that uses this is not repeated for each of them, but does everything at once (608.2f).</summary>
+        internal static Amount CountOf(bool areWon) => new Amount(areWon ? "flips won" : "flips lost", c => c.Flips.Count(f => f == areWon));
+
+        /// <summary>Whether what won flips do uses <see cref="CountOf"/>.</summary>
+        internal bool WinsTogether { get; set; }
+
+        /// <summary>The same for lost flips.</summary>
+        internal bool LosesTogether { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var results = new List<bool>();
+            context.Flips = results;
             var count = _count?.Evaluate(context) ?? Maximum;
             while (results.Count < count && results.Count < Maximum && (_count != null || results.Count == 0 || results[results.Count - 1])) results.Add(FlipCoin.Flip(context));
-            foreach (var hasWon in results.OrderByDescending(r => r))
+            foreach (var areWon in new[] { true, false })
             {
-                var effect = hasWon ? _win : _lose;
-                if (effect == null) continue;
-                foreach (var request in effect.Run(context)) yield return request;
+                var effect = areWon ? _win : _lose;
+                var times = effect == null ? 0 : results.Count(r => r == areWon);
+                if (areWon ? WinsTogether : LosesTogether) times = System.Math.Min(1, times);
+                for (; times > 0; times--)
+                {
+                    foreach (var request in effect.Run(context)) yield return request;
+                }
             }
         }
     }
@@ -188,21 +202,22 @@ namespace Commander.Core.Effects
     /// <summary>"For each even result, ..." and "for each odd result, ...".</summary>
     internal sealed class ForEachResult : Effect
     {
-        private readonly System.Func<int, bool> _fits;
-        private readonly bool _onlyDifferent;
+        private readonly Amount _count;
         private readonly Effect _effect;
 
-        public ForEachResult(System.Func<int, bool> fits, bool onlyDifferent, Effect effect)
+        public ForEachResult(Amount count, Effect effect)
         {
-            _fits = fits;
-            _onlyDifferent = onlyDifferent;
+            _count = count;
             _effect = effect;
         }
 
+        /// <summary>Whether the effect uses the count itself, and does everything at once.</summary>
+        internal bool IsTogether { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            var results = context.DieResults.Where(_fits);
-            foreach (var _ in (_onlyDifferent ? results.Distinct() : results).ToList())
+            var times = _count.Evaluate(context);
+            for (var i = 0; i < (IsTogether ? System.Math.Min(1, times) : times); i++)
             {
                 foreach (var request in _effect.Run(context)) yield return request;
             }

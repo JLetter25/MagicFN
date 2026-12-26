@@ -91,7 +91,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var filter = match.Groups["cards"].Value == "~" ? Such("~", (card, c) => card == c.Source) : Kind("creatures you control");
-                Always(line, filter, new Modification { Power = new Amount("the times it has attacked", c => c.State.History.Count(e => e.Type == TriggerType.Attacks && e.Card != null && e.Card == c.Affected)) });
+                Always(line, filter, new Modification { Power = new Amount("the times it has attacked", c => c.State.History.Count(e => e.Type == TriggerType.Attacks && c.Affected != null && e.IsAbout(c.Affected))) });
                 return true;
             }
             match = BuriedElsewhere.Match(line);

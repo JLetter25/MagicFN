@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.State;
 
 namespace Commander.Core.Engine
@@ -67,12 +68,22 @@ namespace Commander.Core.Engine
         public override string Describe(GameState state)
         {
             var card = state.GetCard(CardId);
-            return Describe(card, card.Effective.ManaOptions[OptionIndex]);
+            return Describe(state, card, card.Effective.ManaOptions[OptionIndex]);
         }
 
-        internal static string Describe(CardInstance card, ManaOption option) =>
-            $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {(option.AnyCombinationOf != null ? "mana in any colors" : option.IsOfSacrificed && option.Produces.Count == 0 ? "no mana" : ManaCost.Format(option.Produces))}" +
-            (option.CountOf == null ? "" : $" x {option.CountOf.Text}") +
+        /// <summary>"{W}{W}{W}", "12 x {G}" or "3 mana in any colors": what a mana ability adds now.</summary>
+        private static string DescribeMana(GameState state, CardInstance card, ManaOption option)
+        {
+            // How much it is can depend on what is sacrificed for it, which nobody has chosen yet.
+            if (option.CountOf != null && option.Sacrifice != null) return $"{ManaCost.Format(option.Produces)} x {option.CountOf.Text}";
+            var mana = ManaPlanner.FindOwnMana(state, state.GetPlayer(card.ControllerId), card, option).Select(unit => unit.Type).ToList();
+            if (mana.Count == 0) return "no mana";
+            if (option.AnyCombinationOf is IReadOnlyList<ManaType> types) return $"{mana.Count} mana in {(types.Count >= 5 ? "any colors" : $"any combination of {string.Join(" and ", types.Select(type => $"{{{type}}}"))}")}";
+            return mana.Count <= 7 ? ManaCost.Format(mana) : $"{mana.Count / option.Produces.Count} x {ManaCost.Format(option.Produces)}";
+        }
+
+        internal static string Describe(GameState state, CardInstance card, ManaOption option) =>
+            $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {DescribeMana(state, card, option)}" +
             (option.IsForAnother ? " for another player" : "") +
             (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
             (option.Cost == null ? "" : $" (pay {option.Cost.Text})") +
@@ -80,7 +91,7 @@ namespace Commander.Core.Engine
             (option.Extra == null ? "" : $" ({option.Extra.Text})") +
             (option.LifeGain == 0 ? "" : $" (gain {option.LifeGain} life)") +
             (option.SacrificesSource ? " (sacrifice it)" : "") +
-            (option.Sacrifice == null ? "" : $" (sacrifice {option.Sacrifice.Text})") +
+            (option.Sacrifice == null ? "" : $" (sacrifice {Wording.One(option.Sacrifice.Text)})") +
             (option.DamageToController == 0 ? "" : $" (take {option.DamageToController} damage)");
     }
 

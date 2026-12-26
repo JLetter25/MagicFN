@@ -848,6 +848,11 @@ namespace Commander.Tests
                     "Flash\nWhen this creature enters, you may change the target of target instant or sorcery spell with a single target to this creature.", "1", "4"),
                 Card("Hydroelectric Laboratory", "", "Land",
                     "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}.")),
+            TestCards.TwoFaced("adventure",
+                Card("Hypnotic Sprite", "{U}{U}", "Creature — Faerie",
+                    "Flying", "2", "1"),
+                Card("Mesmeric Glare", "{2}{U}", "Instant — Adventure",
+                    "Counter target spell with mana value 3 or less. (Then exile this card. You may cast the creature later from exile.)")),
             TestCards.TwoFaced("transform",
                 Card("Ill-Tempered Loner", "{2}{R}{R}", "Creature — Human Werewolf",
                     "Whenever this creature is dealt damage, it deals that much damage to any target.\n{1}{R}: This creature gets +2/+0 until end of " +
@@ -1045,6 +1050,11 @@ namespace Commander.Tests
                     "Enchant creature\nEnchanted creature has flying, lifelink, and protection from Vampires, and it gets +X/+X, where X is the number of " +
                     "permanents you control that are Spirits and/or enchantments.\nIf Katilda's Rising Dawn would be put into a graveyard from anywhere, exile " +
                     "it instead.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Kazandu Mammoth", "{1}{G}{G}", "Creature — Elephant",
+                    "Landfall — Whenever a land you control enters, this creature gets +2/+2 until end of turn.", "3", "3"),
+                Card("Kazandu Valley", "", "Land",
+                    "This land enters tapped.\n{T}: Add {G}.")),
             TestCards.TwoFaced("transform",
                 Card("Kefka, Court Mage", "{2}{U}{B}{R}", "Legendary Creature — Human Wizard",
                     "Whenever Kefka enters or attacks, each player discards a card. Then you draw a card for each card type among cards discarded this way.\n{8}: " +

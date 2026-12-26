@@ -127,7 +127,7 @@ namespace Commander.Core.Effects
             if (seen.Count == 0) yield break;
             c.Game.Write($"{c.Controller.Name} reveals {Names(seen)}.");
             var chosen = new List<CardInstance>();
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which cards do you put onto the battlefield?", "Put {0}", picked => found.Except(picked), chosen)) yield return request;
+            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, "which cards do you put onto the battlefield", "Put {0}", picked => found.Except(picked), chosen)) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(chosen), _ => c.ControllerId, false)) yield return request;
             CardOrders.PutOnBottomAtRandom(c, seen.Where(o => o.Zone == ZoneType.Library));
         }

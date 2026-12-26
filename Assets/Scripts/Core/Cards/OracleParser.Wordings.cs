@@ -133,7 +133,7 @@ namespace Commander.Core.Cards
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 var first = who == null ? null : p.ParsePredicate(PlayerSet.You, m.Groups["do"].Value);
                 var then = first == null ? null : p.ParseEffect(m.Groups["else"].Value);
-                return then == null ? null : new AskPlayer(who, "Have " + "the controller " + m.Groups["do"].Value + "?", first, then);
+                return then == null ? null : new AskPlayer(who, AskWhether(who, "have you " + m.Groups["do"].Value), first, then);
             }),
             new Rule(@"(?<who>Target opponent|Target player|That player) may (?<cost>(?:sacrifice|discard|pay) [^.]+?)(?: of their choice)?\. If (?:that player|the player|they) (?:doesn't|don't), (?<else>.+)", (p, m) =>
             {
@@ -283,7 +283,7 @@ namespace Commander.Core.Cards
             {
                 var plain = $"{have.Groups["cards"].Value} {have.Groups["verb"].Value}s{have.Groups["rest"].Value}";
                 var effect = ParseClause(plain);
-                return effect == null ? null : new OptionalMay(Capitalize(plain.Substring(0, 1)) + plain.Substring(1) + "?", effect);
+                return effect == null ? null : new OptionalMay("H" + text.Substring("you may h".Length) + "?", effect);
             }
 
             // "Any number of target players each lose 2 life", "two target players each draw a card"
@@ -1136,7 +1136,7 @@ namespace Commander.Core.Cards
                     Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Cause = cause, CausedBy = by }
                 }).ToArray();
             }),
-            new StaticRule("if a player would gain life, that player gains no life instead", (p, m) => Only(m, new RuleChange(RuleType.CannotGainLife)))
+            new StaticRule("if a player would gain life, that player gains no life instead", (p, m) => Only(m, new RuleChange(RuleType.GainsNoLife)))
         };
 
         private static StaticAbility[] ChangeCounters(Match m, Side who, int times, int plus) => new[]

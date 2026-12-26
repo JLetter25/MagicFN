@@ -65,7 +65,7 @@ namespace Commander.Core.Effects
                     var options = FindFor(player, context, among).Where(c => !context.Selected.Contains(c.InstanceId))
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
-                    var number = count == 1 ? "" : count == int.MaxValue ? $" ({i - 1} so far)" : $" ({i} of {(IsUpTo ? "up to " : "")}{count})";
+                    var number = count == 1 ? "" : count >= Numbers.Highest ? $" ({i - 1} so far)" : $" ({i} of {(IsUpTo ? "up to " : "")}{count})";
                     var what = Sentence == null ? "choose" : Wording.Capitalize(Sentence.Replace("~", context.Source.Name).TrimEnd('.')) + ". Choose";
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: {what} {Wording.One(_filter.Text)}{number}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
@@ -598,7 +598,7 @@ namespace Commander.Core.Effects
         {
             if (_cards != null) return FindCertain(context).Any();
             var count = _count.Evaluate(context);
-            return count <= 0 || count == int.MaxValue ||
+            return count <= 0 || count >= Numbers.Highest ||
                 _who.Find(context).Any(p => p.Battlefield.Count(c => c.CanBeSacrificed && _filter.Matches(c, context)) >= count);
         }
 
@@ -629,7 +629,7 @@ namespace Commander.Core.Effects
                             context.AmountByPlayer[player.PlayerId] += options.Count;
                             break;
                         }
-                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < int.MaxValue ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
+                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < Numbers.Highest ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
                         yield return ask;
                         chosen.Add(ask.CardId.Value);
                         context.AmountByPlayer[player.PlayerId]++;

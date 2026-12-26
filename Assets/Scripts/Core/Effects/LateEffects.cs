@@ -140,7 +140,7 @@ namespace Commander.Core.Effects
             c.Selected.Clear();
             var you = c.Controller;
             var found = new List<CardInstance>();
-            foreach (var request in Searching.Run(c, you, you, filter.Text, o => filter.Matches(o, c) && (leftOut == null || !o.IsNamed(leftOut)), count, found, isDifferent)) yield return request;
+            foreach (var request in Searching.Run(c, you, you, Wording.One(filter.Text), o => filter.Matches(o, c) && (leftOut == null || !o.IsNamed(leftOut)), count, found, isDifferent)) yield return request;
             if (found.Count > 0) c.Game.Write($"{you.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");
             if (!toTop) c.Game.MoveCards(Ids(found), ZoneType.Hand);
             c.Game.Shuffle(you.PlayerId);
@@ -169,11 +169,12 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- The battlefield
 
         /// <summary>Exchanging a life total with a stat: the life changes by the difference, and the stat becomes the old life total.</summary>
-        public static void SwapLife(EffectContext c, bool isPower)
+        public static void SwapLife(EffectContext c, PlayerState player, bool isPower)
         {
-            if (!c.IsSourceStillThere || !c.Source.IsCreature) return;
-            var (life, stat) = (c.Controller.Life, isPower ? c.Source.Power : c.Source.Toughness);
-            c.Game.ChangeLife(c.ControllerId, stat - life);
+            if (player == null || !c.IsSourceStillThere || !c.Source.IsCreature) return;
+            var (life, stat) = (player.Life, isPower ? c.Source.Power : c.Source.Toughness);
+            if (!NearScripts.CanLifeBecome(c, player, stat)) return;
+            c.Game.ChangeLife(player.PlayerId, stat - life);
             c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, isPower ? new Modification { SetPower = life } : new Modification { SetToughness = life }, Duration.Permanent, c.ControllerId));
         }
 

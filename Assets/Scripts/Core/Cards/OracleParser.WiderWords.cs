@@ -350,7 +350,7 @@ namespace Commander.Core.Cards
                 var noun = ParseNoun((match.Groups["other"].Success ? "other " : "") + what);
                 if (noun == null || noun.IsSpell || noun.IsCard != isGrave || noun.HasZone || noun.HasOpenLimit) return null;
                 var filter = noun.Filter;
-                _scope.Targets.Add(new TargetSpec($"{(match.Groups["upto"].Success ? "up to one " : "")}{what} of {(i == 0 ? "yours" : "opponent " + i)}", new CardFilter(filter.Text)
+                _scope.Targets.Add(new TargetSpec($"{(match.Groups["upto"].Success ? "up to one " + what : Wording.One(what))} of {(i == 0 ? "yours" : "opponent " + i)}", new CardFilter(filter.Text)
                 {
                     // Counted by seat, so that it stays the same player when another one leaves.
                     Where = (card, c) => number < c.State.Players.Count && (isGrave ? card.OwnerId : card.ControllerId) == (c.ControllerId + number) % c.State.Players.Count && filter.Matches(card, c)

@@ -44,7 +44,7 @@ namespace Commander.Core.Cards
             var match = GrownByYou.Match(text);
             if (match.Success)
             {
-                conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && e.CounterType == CounterType.PlusOnePlusOne && e.Card == card && (e.DoneBy ?? e.PlayerId) == c.ControllerId));
+                conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && e.CounterType == CounterType.PlusOnePlusOne && e.IsAbout(card) && (e.DoneBy ?? e.PlayerId) == c.ControllerId));
                 text = match.Groups["noun"].Value;
                 return true;
             }

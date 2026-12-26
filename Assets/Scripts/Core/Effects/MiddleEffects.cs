@@ -34,7 +34,7 @@ namespace Commander.Core.Effects
         /// <summary>The creatures that were tapped the last time that a Vehicle was crewed, from the turn's history.</summary>
         public static IReadOnlyList<CardInstance> FindCrew(EffectContext c, CardInstance vehicle)
         {
-            var item = c.State.History.LastOrDefault(e => e.Type == TriggerType.ActivatesAbility && e.Card == vehicle && e.Item?.Ability is ActivatedAbility ability && ability.Cost.TapPower > 0)?.Item;
+            var item = c.State.History.LastOrDefault(e => e.Type == TriggerType.ActivatesAbility && e.IsAbout(vehicle) && e.Item?.Ability is ActivatedAbility ability && ability.Cost.TapPower > 0)?.Item;
             return item == null ? new List<CardInstance>() : item.PaidCards.Where(o => o.Kind == CostKind.Tap).Select(o => c.State.GetCard(o.Card.CardId)).Distinct().ToList();
         }
 
@@ -159,7 +159,7 @@ namespace Commander.Core.Effects
             c.Votes.Clear();
             foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
             {
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: is {(player.PlayerId == c.ControllerId ? "yourself" : player.Name)} friend or foe?", c.Source.InstanceId, "Friend", "Foe");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: {(player.PlayerId == c.ControllerId ? "are you" : $"is {player.Name}")} a friend or a foe?", c.Source.InstanceId, "Friend", "Foe");
                 yield return ask;
                 c.Votes.Add((player.PlayerId, ask.IsYes ? 1 : 0));
                 c.Game.Write($"{c.Controller.Name} chooses {(ask.IsYes ? "friend" : "foe")} for {player.Name}.");
@@ -692,19 +692,8 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> MoveSomeCounters(EffectContext c, CardSet to)
         {
             var host = to.Find(c).FirstOrDefault(o => o.Zone == ZoneType.Battlefield);
-            var moved = 0;
-            while (host != null && c.IsSourceStillThere)
-            {
-                var kinds = c.Source.Counters.Where(o => o.Value > 0 && c.Game.CanGetCounters(host.InstanceId, o.Key)).Select(o => o.Key).ToList();
-                if (kinds.Count == 0) yield break;
-                var options = kinds.Select((k, i) => new ChoiceOption($"Move a {k} counter", value: i)).ToList();
-                if (moved > 0) options.Add(new ChoiceOption("Nothing more", value: -1));
-                var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which counter do you move onto {host.Name}?", options, host.InstanceId);
-                yield return ask;
-                if (ask.Value < 0) yield break;
-                if (c.Game.MoveCounters(c.Source.InstanceId, host.InstanceId, kinds[ask.Value]) == 0) yield break;
-                moved++;
-            }
+            if (host == null || !c.IsSourceStillThere) yield break;
+            foreach (var request in CounterMoves.Choose(c, new[] { c.Source }, new[] { host }, mustMove: true)) yield return request;
         }
 
         /// <summary>For Perplexing Chimera. Whoever controls the ability decides, also when somebody else has the creature by now (ruling).</summary>
@@ -826,7 +815,7 @@ namespace Commander.Core.Effects
             {
                 var options = top.Where(o => !chosen.Contains(o) && o.Effective.HasType(type)).ToList();
                 if (options.Count == 0) continue;
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: Take a {type.ToLowerInvariant()} card.", options, "Take {0}", "Take none");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: take {Wording.AddArticle(type.ToLowerInvariant())} card.", options, "Take {0}", "Take none");
                 yield return ask;
                 if (ask.CardId is int id) chosen.Add(c.State.GetCard(id));
             }

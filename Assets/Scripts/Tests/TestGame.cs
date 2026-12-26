@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -36,13 +37,20 @@ namespace Commander.Tests
             while (State.PendingChoice?.Type == ChoiceType.Mulligan) Choose(0);
         }
 
-        /// <summary>The reader of card texts writes "~" for the card itself. Players must never see that.</summary>
+        /// <summary>
+        /// What players must never read: "~", which the reader of card texts writes for the card itself, other signs for the program, the number that
+        /// stands for "any number", and texts that were put together wrongly, such as "a artifact" and "how many? (0 so far)?".
+        /// </summary>
+        private static readonly Regex Unreadable = new Regex(@"~|<controller>|up to \d{9}|\?[^?]*so far\)\?|\bis yourself\b|\b[Aa] (?:artifact|enchantment|instant|opponent|untapped|attacking|other|Aura|Elf|Island|Equipment)\b|\b[Aa]n other\b");
+
         private static void CheckWords(GameEvent e)
         {
-            Assert.That(e.Text ?? "", Does.Not.Contain("~"));
+            Check(e.Text ?? "");
             if (!(e is ChoiceRequested asked)) return;
-            Assert.That(asked.Choice.Prompt, Does.Not.Contain("~"));
-            foreach (var option in asked.Choice.Options) Assert.That(option.Label, Does.Not.Contain("~"));
+            Check(asked.Choice.Prompt);
+            foreach (var option in asked.Choice.Options) Check(option.Label);
+
+            static void Check(string words) => Assert.That(Unreadable.IsMatch(words), Is.False, words);
         }
 
         public GameEngine Engine { get; }

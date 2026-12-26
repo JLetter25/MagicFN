@@ -287,8 +287,9 @@ namespace Commander.Core.Engine
         /// </param>
         /// <param name="changes">The exceptions of a token that is a copy, for the counters among them.</param>
         /// <param name="plusOneCounters">For a token that something creates with this many +1/+1 counters.</param>
-        private IEnumerable<ChoiceRequest> EnterBattlefield(CardInstance card, int controllerId, bool isTapped, int faceIndex,
-            StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null, CopyChanges changes = null, int plusOneCounters = 0)
+        /// <param name="isPlayed">For a land that a player plays.</param>
+        private IEnumerable<ChoiceRequest> EnterBattlefield(CardInstance card, int controllerId, bool isTapped, int faceIndex, StackItem spell = null, string text = null,
+            CardCharacteristics copiedFace = null, List<CardInstance> entered = null, CopyChanges changes = null, int plusOneCounters = 0, bool isPlayed = false)
         {
             var player = State.GetPlayer(controllerId);
             if (copiedFace == null) faceIndex = FindFaceForEntering(card, faceIndex, wasCast: spell != null);
@@ -395,7 +396,7 @@ namespace Commander.Core.Engine
                         (price.IsDiscard || !c.HasKeyword(Keyword.CannotBeSacrificed))).ToList();
                     if (possible.Count == 0) break;
                     var word = price.IsDiscard ? "discard" : "sacrifice";
-                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: {word} {price.Cards.Text} for it to enter, or it goes to the graveyard.", possible, (price.IsDiscard ? "Discard" : "Sacrifice") + " {0}", price.IsOptional ? $"Put {face.Name} into the graveyard" : null);
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: {word} {Wording.One(price.Cards.Text)}{(price.Count == 1 ? "" : $" ({given.Count + 1} of {price.Count})")} for it to enter, or it goes to the graveyard.", possible, (price.IsDiscard ? "Discard" : "Sacrifice") + " {0}", price.IsOptional ? $"Put {face.Name} into the graveyard" : null);
                     yield return ask;
                     if (ask.CardId == null) break;
                     given.Add(State.GetCard(ask.CardId.Value));
@@ -669,7 +670,7 @@ namespace Commander.Core.Engine
             // It enters attacking, so it does already when something looks at it as it enters.
             if (_entersAttacking is (int attackerId, GameTarget attacked) && attackerId == card.InstanceId) ((IGameEffects)this).PutIntoAttack(attackerId, attacked);
             if (spell?.CastingOption == "Sneak" && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
-            if (entered == null) AnnounceEntering(card);
+            if (entered == null) AnnounceEntering(card, isPlayed: isPlayed);
             else entered.Add(card);
             if (HasChapters(card))
             {
@@ -808,11 +809,12 @@ namespace Commander.Core.Engine
 
         /// <param name="card">Has just entered.</param>
         /// <param name="moment">The same for everything that entered together, or null.</param>
-        private void AnnounceEntering(CardInstance card, object moment = null)
+        /// <param name="isPlayed">Whether it is a land that was played.</param>
+        private void AnnounceEntering(CardInstance card, object moment = null, bool isPlayed = false)
         {
             card.EnteredWith = moment ?? card;
             CheckBlessingAndStory(State.GetPlayer(card.ControllerId));
-            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
+            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom, IsPlayed = isPlayed });
         }
 
         // What an Aura that was not cast can enter attached to. Nothing is targeted, so hexproof does not matter, but protection does (303.4f).

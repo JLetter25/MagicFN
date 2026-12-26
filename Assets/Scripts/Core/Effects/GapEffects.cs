@@ -137,7 +137,7 @@ namespace Commander.Core.Effects
                 if (kinds.Count == 0) yield break;
                 var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: change a counter on {card.Name}.", kinds.SelectMany((kind, i) => new[]
                 {
-                    new ChoiceOption($"Remove a {kind} counter", value: -i - 1), new ChoiceOption($"Add a {kind} counter", value: i + 1)
+                    new ChoiceOption($"Remove {Wording.AddArticle(kind)} counter", value: -i - 1), new ChoiceOption($"Add {Wording.AddArticle(kind)} counter", value: i + 1)
                 }).ToList(), card.InstanceId);
                 yield return ask;
                 c.Game.AddCounters(card.InstanceId, kinds[Math.Abs(ask.Value) - 1], Math.Sign(ask.Value));

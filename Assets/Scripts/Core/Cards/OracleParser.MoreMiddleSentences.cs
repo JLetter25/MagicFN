@@ -155,8 +155,7 @@ namespace Commander.Core.Cards
                 p._scope.Those = CardSet.Selected;
                 return new Act(c =>
                 {
-                    var crew = c.State.History.Where(e => e.Type == TriggerType.ActivatesAbility && e.Card == c.Source && e.Item?.Ability is ActivatedAbility ability && ability.Cost.TapPower > 0)
-                        .SelectMany(e => e.Item.PaidCards.Where(o => o.Kind == CostKind.Tap)).Select(o => (Card: c.State.GetCard(o.Card.CardId), o.Card.ZoneChangeCount))
+                    var crew = FindCrewOf(c).Select(o => (Card: c.State.GetCard(o.CardId), o.ZoneChangeCount))
                         .Where(o => o.Card.Zone == ZoneType.Battlefield && o.Card.ZoneChangeCount == o.ZoneChangeCount).Select(o => o.Card.InstanceId).Distinct().ToList();
                     c.Game.MoveCards(crew, ZoneType.Exile);
                     c.Selected.Clear();
@@ -202,7 +201,7 @@ namespace Commander.Core.Cards
             new Rule("you may have (?<who>[^,.]+? you control) (?<does>(?:become|get|gain) .+)", (p, m) =>
             {
                 var does = p.ParseSentence($"{m.Groups["who"].Value} {m.Groups["does"].Value}");
-                return does == null ? null : new OptionalMay($"{Capitalize(m.Groups["who"].Value.Substring(0, 1))}{m.Groups["who"].Value.Substring(1)} {m.Groups["does"].Value}?", does);
+                return does == null ? null : new OptionalMay($"Have {m.Groups["who"].Value} {m.Groups["does"].Value}?", does);
             }),
             new Rule("defending player loses (?<n>#) life for each card they own in exile with an? (?<type>[a-z]+) counter on it", (p, m) =>
             {
@@ -540,7 +539,7 @@ namespace Commander.Core.Cards
                 var then = cost == null && !isHalf ? null : p.ParseSentence(m.Groups["then"].Value);
                 if (then == null) return null;
                 var who = m.Groups["who"].Value == "opponent" ? PlayerSet.Opponents : PlayerSet.Everyone;
-                var question = Capitalize(text.Substring(0, 1)) + text.Substring(1) + "?";
+                var question = AskWhether(who, text);
                 return p.Then(m, new Script(c => MiddleScripts.AskWhoPays(c, who, cost, question, then)));
             }),
             new Rule(@"(?<pump>~ gets \+1/\+0 until end of turn)\. When its power becomes (?<n>\d+) this way, (?<then>.+)", (p, m) =>
@@ -641,7 +640,7 @@ namespace Commander.Core.Cards
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 return filter == null || then == null || who == null ? null
-                    : new EachUnless(who, new[] { ($"Sacrifice a {m.Groups["what"].Value}", new Cost { Sacrifice = filter }), ($"Pay {m.Groups["n"].Value} life", new Cost { Life = int.Parse(m.Groups["n"].Value) }) }, then);
+                    : new EachUnless(who, new[] { ($"Sacrifice {Wording.One(m.Groups["what"].Value)}", new Cost { Sacrifice = filter }), ($"Pay {m.Groups["n"].Value} life", new Cost { Life = int.Parse(m.Groups["n"].Value) }) }, then);
             }),
             new Rule(@"You may choose new targets for (?<cards>target instant or sorcery spell)\. Then copy that spell and you may choose new targets for the copy\.", (p, m) => p.On(m, cards => new Script(c => MiddleScripts.RetargetAndCopy(c, cards)))),
             new Rule(@"(?<before>.+?\.) You may play lands and cast spells from among the exiled cards for as long as they remain exiled\.(?<any> If you cast a spell this way, you may spend mana as though it were mana of any (?:color|type) to cast it\.)?", (p, m) =>

@@ -92,6 +92,20 @@ namespace Commander.Core.State
         /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token". Null for always.</summary>
         internal Func<bool> IsUsable { get; set; }
 
+        /// <summary>Another cost for what a second permission allows. Everything else that this one says about the spell counts as well.</summary>
+        /// <param name="other">The second permission, or null when the card can be cast from there by itself.</param>
+        internal PlayPermission For(PlayPermission other)
+        {
+            if (other == null) return this;
+            var (ownExtra, own) = (Extra, AllowsManaValue);
+            Extra = ownExtra == null ? other.Extra : other.Extra == null ? ownExtra : ownExtra.With(other.Extra);
+            if (other.AllowsManaValue != null) AllowsManaValue = (faceIndex, value) => own?.Invoke(faceIndex, value) != false && other.AllowsManaValue(faceIndex, value);
+            if (Spends == ManaUse.AsItIs) Spends = other.Spends;
+            IsAnyTime |= other.IsAnyTime;
+            (ExilesAfterwards, GoesUnderLibrary, IsTransformed, CostsLess, Gift, AlsoUses) = (other.ExilesAfterwards, other.GoesUnderLibrary, other.IsTransformed, other.CostsLess, other.Gift, other);
+            return this;
+        }
+
         public bool IsFor(CardInstance card) => card.InstanceId == CardId && card.ZoneChangeCount == ZoneChanges && IsUsable?.Invoke() != false;
     }
 

@@ -41,9 +41,11 @@ namespace Commander.Core.Cards
             new Rule(@"Roll (?<n>an?|#)(?<x>) (?:d(?<sides>\d+)|(?<six>six-sided (?:die|dice)))(?:, where X is (?<what>[^.]+))?(?:\.| and)(?<rest> .+)", (p, m) => p.Then(m, p.ParseRoll(m))),
             new Rule($@"For each (?<kind>even|odd|different) result, (?<then>{Whole}){End}(?<rest>.*)", (p, m) =>
             {
-                var then = p._scope.HasRolled ? p.ParseSentence(m.Groups["then"].Value) : null;
+                if (!p._scope.HasRolled) return null;
                 var kind = m.Groups["kind"].Value.ToLowerInvariant();
-                return then == null ? null : p.Then(m, new ForEachResult(n => kind == "different" || n % 2 == (kind == "odd" ? 1 : 0), kind == "different", then));
+                var count = new Amount($"{kind} results", c => kind == "different" ? c.DieResults.Distinct().Count() : c.DieResults.Count(n => n % 2 == (kind == "odd" ? 1 : 0)));
+                var (then, isTogether) = p.ParseForEach(() => p.ParseSentence(m.Groups["then"].Value), count);
+                return then == null ? null : p.Then(m, new ForEachResult(count, then) { IsTogether = isTogether });
             }),
             // "Until end of turn, ~ becomes a 3/2 Goblin creature with "...". It's still a land."
             new Rule($@"(?<first>{Whole}?\b(?:becomes?|is|are)\b{Whole}){End} (?:It's|They're) still (?:an? )?(?<type>land|artifact|enchantment)s?\.(?<rest>.*)", (p, m) =>
@@ -84,14 +86,27 @@ namespace Commander.Core.Cards
         private Effect ParseFlips(Match m, Amount count)
         {
             if (m.Groups["how"].Success && count == null) return null;
-            var targets = _scope.Targets.Count;
-            var one = ParseSentence(m.Groups["one"].Value);
-            var two = m.Groups["two"].Success ? ParseSentence(m.Groups["two"].Value) : null;
-            // "Target creature" once for each flip would need as many targets.
-            if (one == null || (m.Groups["two"].Success && two == null) || _scope.Targets.Count != targets) return null;
             var isWinFirst = m.Groups["first"].Value.StartsWith("w", StringComparison.OrdinalIgnoreCase);
-            if (two != null && isWinFirst == m.Groups["second"].Value.StartsWith("w", StringComparison.OrdinalIgnoreCase)) return null;
-            return Then(m, new FlipCoins(count, isWinFirst ? one : two, isWinFirst ? two : one));
+            if (m.Groups["two"].Success && isWinFirst == m.Groups["second"].Value.StartsWith("w", StringComparison.OrdinalIgnoreCase)) return null;
+            var targets = _scope.Targets.Count;
+            var one = ParseForEach(() => ParseSentence(m.Groups["one"].Value), FlipCoins.CountOf(isWinFirst));
+            var two = m.Groups["two"].Success ? ParseForEach(() => ParseSentence(m.Groups["two"].Value), FlipCoins.CountOf(!isWinFirst)) : (null, false);
+            // "Target creature" once for each flip would need as many targets.
+            if (one.Effect == null || (m.Groups["two"].Success && two.Effect == null) || _scope.Targets.Count != targets) return null;
+            var (win, lose) = isWinFirst ? (one, two) : (two, one);
+            return Then(m, new FlipCoins(count, win.Effect, lose.Effect) { WinsTogether = win.IsTogether, LosesTogether = lose.IsTogether });
+        }
+
+        /// <summary>
+        /// Reads what happens for each flip, result or vote. "Create a token" for each of them creates all of these tokens at once (608.2f), so its
+        /// numbers are multiplied by the count. What has no number, such as "investigate", is done once for each.
+        /// </summary>
+        private (Effect Effect, bool IsTogether) ParseForEach(Func<Effect> parse, Amount count)
+        {
+            (_scope.Factor, _scope.UsesFactor) = (count, false);
+            var all = Try(() => parse() is Effect effect && _scope.UsesFactor ? effect : null);
+            (_scope.Factor, _scope.UsesFactor) = (null, false);
+            return all != null ? (all, true) : (parse(), false);
         }
 
         private Effect ParseRoll(Match m)

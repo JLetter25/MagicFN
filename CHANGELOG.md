@@ -54,6 +54,24 @@ Changes are first listed under Unreleased. To make a version:
   - Skrelv's Hive and Necrogen Rotpriest find creatures with toxic, Bothersome Quasit stops goaded creatures from blocking, and The Grim Captain's Locker gives escape to the cards in
     your graveyard. All of that did nothing before.
   - Questions, answers, emblems and the log name the card instead of "~".
+- **What finished cards do was read next to their texts:** those that had no test of their own, and the parts that were written for one card each. That corrected:
+  - Kaalia of the Vast, Owlbear Cub and Najeela, the Blade-Blossom let creatures attack whom the card says, also a planeswalker. The tokens of Adeline, Resplendent Cathar, Mirror March and Goblin
+    Traprunner come at the same time. One with the Kami triggers once for a creature that is enchanted and modified.
+  - Descendants' Path, Zenith Chronicler, Moxite Refinery and Halo Forager did something else than their texts say, or nothing.
+  - **Another cost for spells counts wherever you cast them from,** also the graveyard and exile: Rooftop Storm, Dracogenesis, Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation, As Foretold,
+    Aluren, Nissa, Worldsoul Speaker and World War Hulk.
+  - **"This turn" is about the permanent that is there now** (400.7). After it left and came back, it has not attacked, dealt damage or crewed anything yet, such as with Moraug, Fury of Akoum, Angel of
+    Destiny, Steel Hellkite, Port Razer, Wave of Rats and Golden Argosy. A card with mayhem that has died was not discarded since.
+  - Thousand-Year Storm counts the instant side of a card that is a creature now, and Smuggler's Share a land that has left again.
+  - Deep Gnome Terramancer no longer triggers when an opponent plays a land. Subterranean Schooner finds every creature that crewed it this turn.
+  - Counters that move from or onto several creatures all move at once (Forgotten Ancient, Slippery Bogbonder, Goldberry, River-Daughter, Scrounging Bandar), and you can stop at any time.
+  - What happens for each coin, die or vote happens at once (608.2f), as do the damage of Yusri, Fortune's Flame and the cards that Smuggler's Surprise puts into your hand.
+  - Hellrider, Raid Bombardment, Mage Slayer, Myr Battlesphere and others hurt nobody when a battle is attacked. Kazuul, Tyrant of the Cliffs also protects your battles.
+  - An exchange of a life total does not happen when a player can't gain or lose what it takes (119.7, 119.8).
+  - Agitator Ant and Promise of Loyalty let each player put their own counters, for cards such as Vorinclex, Monstrous Raider. Tempt with Discovery asks only players who can search.
+  - Terastodon gives an Elephant only for what really went into a graveyard. Braids, Arisen Nightmare and Wild Magic Surge know kindred as a card type.
+- **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
+  card is the reason when its ability cannot be used.
 
 ## 0.16.0 - 2026-12-26
 

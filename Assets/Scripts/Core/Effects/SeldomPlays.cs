@@ -276,7 +276,7 @@ namespace Commander.Core.Effects
         {
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                var count = c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && e.Card == c.Source && e.DoneBy == player.PlayerId).Sum(e => e.Amount);
+                var count = c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && c.HappenedToSource(e) && e.DoneBy == player.PlayerId).Sum(e => e.Amount);
                 if (count == 0) continue;
                 foreach (var request in new DrawCards(new PlayerSet(player.Name, _ => new[] { player }), count).Run(c)) yield return request;
             }
@@ -338,7 +338,7 @@ namespace Commander.Core.Effects
             c.Votes.Clear();
             foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
             {
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: is {(player == c.Controller ? "yourself" : player.Name)} a friend or a foe?", c.Source.InstanceId, "Friend", "Foe");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: {(player == c.Controller ? "are you" : $"is {player.Name}")} a friend or a foe?", c.Source.InstanceId, "Friend", "Foe");
                 yield return ask;
                 c.Votes.Add((player.PlayerId, ask.IsYes ? 1 : 0));
             }

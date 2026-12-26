@@ -113,8 +113,8 @@ namespace Commander.Core.Cards
             new StaticRule(@"You may pay (?<cost>(?:\{[^{}E]+\})+) rather than pay the mana cost for (?<what>(?:[a-z ]+ )?spells) you cast", (p, m) =>
             {
                 var spells = p.ParseSpells(m.Groups["what"].Value);
-                return spells == null ? null : new[] { ZoneType.Hand, ZoneType.Command }.Select(zone =>
-                    Rules(m, new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = zone, ForSpells = true, InsteadOfMana = ManaCost.Parse(m.Groups["cost"].Value), Cards = spells.Value.Filter }));
+                return spells == null ? null : new RuleChange(RuleType.PlayFromZone) { Player = Side.You, ForSpells = true, InsteadOfMana = ManaCost.Parse(m.Groups["cost"].Value), Cards = spells.Value.Filter }
+                    .ForEveryZone().Select(rule => Rules(m, rule));
             }),
             new StaticRule(@"(?<when>Once each turn|Once during each of your turns), you may cast an? (?<what>[a-z ]+ spell) by paying life equal to its mana value rather than paying its mana cost", (p, m) =>
             {
@@ -219,8 +219,8 @@ namespace Commander.Core.Cards
             var attacker = _scope.It ?? _scope.That;
             if (attacker == null) return null;
             // An attacker that has left combat still counts for what it was attacking.
-            GameTarget Find(EffectContext c) => attacker.Recall(c).FirstOrDefault() is CardInstance card ? c.Remember(card).Attacks : GameTarget.None;
-            return new DealDamage(amount, new CardSet("what it attacks", c => Find(c).CardId is int id ? new[] { c.State.GetCard(id) }.Where(card => card.Zone == ZoneType.Battlefield) : Array.Empty<CardInstance>()),
+            GameTarget Find(EffectContext c) => attacker.Recall(c).FirstOrDefault() is CardInstance card ? c.FindAttacked(card) : GameTarget.None;
+            return new DealDamage(amount, new CardSet("what it attacks", c => Find(c).CardId is int id ? new[] { c.State.GetCard(id) } : Array.Empty<CardInstance>()),
                 new PlayerSet("the player it attacks", c => Find(c).PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>()));
         }
 

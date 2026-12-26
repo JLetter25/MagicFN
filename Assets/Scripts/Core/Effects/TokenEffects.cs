@@ -24,7 +24,7 @@ namespace Commander.Core.Effects
                 if (context.State.Combat == null || card.ControllerId != context.State.ActivePlayerId) yield break;
                 if (Whom != null)
                 {
-                    if (Whom.Find(context).FirstOrDefault(p => p.PlayerId != card.ControllerId) is Core.State.PlayerState player) context.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
+                    if (Whom.Find(context).FirstOrDefault(p => p.PlayerId != card.ControllerId) is PlayerState player) context.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
                     continue;
                 }
                 var options = context.State.TurnOrderFrom(card.ControllerId).Where(p => p.PlayerId != card.ControllerId).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })
@@ -35,6 +35,21 @@ namespace Commander.Core.Effects
                 context.Game.PutIntoAttack(card.InstanceId, ask.Answer.Target);
             }
         }
+
+        /// <summary>For "attacking that player or a planeswalker they control". It is only asked when they have one.</summary>
+        internal static IEnumerable<ChoiceRequest> PlayerOrWalker(EffectContext context, CardInstance card, PlayerState player)
+        {
+            if (context.State.Combat == null || !card.IsCreature || context.State.ActivePlayerId != context.ControllerId) yield break;
+            var target = GameTarget.Player(player.PlayerId);
+            var walkers = player.Battlefield.Where(o => o.IsPlaneswalker).ToList();
+            if (walkers.Count > 0)
+            {
+                var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: whom does {card.Name} attack?", walkers, "{0}", player.Name);
+                yield return ask;
+                if (ask.CardId is int id) target = GameTarget.Card(id);
+            }
+            context.Game.PutIntoAttack(card.InstanceId, target);
+        }
     }
 
     /// <summary>"Whenever you attack, for each opponent, create a creature token that's tapped and attacking that player."</summary>
@@ -43,18 +58,22 @@ namespace Commander.Core.Effects
         private readonly Models.CardDefinition _token;
         public CreateAttackerForEachOpponent(Models.CardDefinition token) => _token = token;
 
+        /// <summary>For "or a planeswalker they control".</summary>
+        internal bool OrTheirPlaneswalker { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.Selected.Clear();
-            foreach (var opponent in PlayerSet.Opponents.Find(context))
+            var (opponents, created) = (PlayerSet.Opponents.Find(context), new List<int>());
+            if (opponents.Count == 0) yield break;
+            // All of them are created together. What creates more creates as many more for each opponent.
+            foreach (var request in context.CreateTokens(context.ControllerId, _token, opponents.Count, isTapped: true, created)) yield return request;
+            for (var i = 0; i < created.Count; i++)
             {
-                var created = new List<int>();
-                foreach (var request in context.CreateTokens(context.ControllerId, _token, 1, isTapped: true, created)) yield return request;
-                foreach (var id in created)
-                {
-                    context.Game.PutIntoAttack(id, GameTarget.Player(opponent.PlayerId));
-                    context.Selected.Add(id);
-                }
+                var opponent = opponents[i % opponents.Count];
+                if (OrTheirPlaneswalker) foreach (var request in JoinAttack.PlayerOrWalker(context, context.State.GetCard(created[i]), opponent)) yield return request;
+                else context.Game.PutIntoAttack(created[i], GameTarget.Player(opponent.PlayerId));
+                context.Selected.Add(created[i]);
             }
         }
     }

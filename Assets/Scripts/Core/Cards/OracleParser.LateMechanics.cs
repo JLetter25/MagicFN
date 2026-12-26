@@ -183,7 +183,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var who = match.Groups["who"].Value.EndsWith("attacked this turn", StringComparison.OrdinalIgnoreCase)
-                    ? new PlayerSet("each player it attacked", c => c.State.LivingPlayers.Where(p => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == c.Source && e.DoneTo == p.PlayerId)))
+                    ? new PlayerSet("each player it attacked", c => c.State.LivingPlayers.Where(p => c.State.History.Any(e => e.Type == TriggerType.Attacks && c.HappenedToSource(e) && e.DoneTo == p.PlayerId)))
                     : ParsePlayersWho(match.Groups["who"].Value);
                 return who == null ? null : new Act(c =>
                 {

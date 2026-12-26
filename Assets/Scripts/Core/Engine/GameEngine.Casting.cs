@@ -20,7 +20,7 @@ namespace Commander.Core.Engine
             var permission = needsNone ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).Where(p => p.ForLands)
                 .OrderBy(p => p.IsLimited).ThenBy(p => p.LandsEnterTapped).First();
             if (permission != null) UsePermission(permission, card);
-            foreach (var request in EnterBattlefield(card, player.PlayerId, permission?.LandsEnterTapped == true, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
+            foreach (var request in EnterBattlefield(card, player.PlayerId, permission?.LandsEnterTapped == true, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.", isPlayed: true)) yield return request;
             if (permission?.Gift != null && card.Zone == ZoneType.Battlefield) GiveAfterPlaying(card, permission.Gift, player.PlayerId);
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = AsSeenBy(player.PlayerId, card, from) });
         }
@@ -307,12 +307,20 @@ namespace Commander.Core.Engine
             item.ManaGifts = item.ManaGifts.Concat(used.Where(e => e.Ability.Rule?.Type == RuleType.SpellsGetMore).Select(e => e.Ability.Rule.Gift)).ToList();
         }
 
-        private static string DescribeWay(Announcement way) =>
-            way.Permission != null ? $"{way.Option?.Name ?? way.Permission.Name ?? (way.Permission.IsFree ? "Without paying its mana cost" : CastSpell.Normally)}{(way.Permission.As == null ? "" : $" as {Wording.AddArticle(way.Permission.As)} spell")} for {string.Join(", ", new[] { way.Mana.Text }.Concat(way.Costs.Select(c => c.Text)))}"
-            : way.Option == null ? $"{CastSpell.Normally} for {way.Mana.Text}"
-            : way.Option.InsteadOfMana != null || way.Option.IsWithoutMana
-                ? string.Join(" ", new[] { way.Option.Name, way.Option.InsteadOfMana?.Text, way.Option.Extra?.Text }.Where(t => !string.IsNullOrEmpty(t)).Distinct())
-                : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text}{(way.Option.Extra.Text == way.Option.Extra.Mana?.Text ? " more" : "")})";
+        /// <summary>One way to cast a card, for the question which one it is.</summary>
+        private static string DescribeWay(Announcement way)
+        {
+            var option = way.Option;
+            if (way.Permission != null)
+            {
+                var isFree = option == null && way.Permission.Name == null && way.Permission.IsFree;
+                var costs = string.Join(", ", new[] { (isFree || way.Costs.Count > 0) && way.Mana.ManaValue == 0 && way.Mana.XCount == 0 ? null : way.Mana.Text }.Concat(way.Costs.Select(c => c.Text)).Where(t => t != null));
+                return $"{option?.Name ?? way.Permission.Name ?? (isFree ? "Without paying its mana cost" : CastSpell.Normally)}{(way.Permission.As == null ? "" : $" as {Wording.AddArticle(way.Permission.As)} spell")}" +
+                    (costs.Length == 0 ? "" : $" for {costs}");
+            }
+            if (option == null || (option.InsteadOfMana == null && option.Extra == null && !option.IsWithoutMana)) return $"{option?.Name ?? CastSpell.Normally} for {way.Mana.Text}";
+            return Wording.DescribeWay(option.Name, option.InsteadOfMana?.Text, option.Extra?.Text, option.InsteadOfMana == null && !option.IsWithoutMana);
+        }
 
         /// <summary>Who is activating a craft ability right now, or null.</summary>
         private int? _crafterId;
@@ -484,7 +492,7 @@ namespace Commander.Core.Engine
                 if (times.Count > 0) a.TimesPaid = times[0];
                 if (times.Count > 1)
                 {
-                    var ask = Request(ChoiceType.X, $"how many times do you pay {a.Option.Extra.Text}?", times.Select(n => new ChoiceOption(Wording.Count(n, "time"), value: n)));
+                    var ask = Request(ChoiceType.X, $"how many times do you {(a.Option.Extra.Text[0] == '{' ? "pay " : "")}{a.Option.Extra.Text}?", times.Select(n => new ChoiceOption(Wording.Count(n, "time"), value: n)));
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
                     a.TimesPaid = ask.Value;
@@ -550,8 +558,8 @@ namespace Commander.Core.Engine
                 options.AddRange(OfferAll(a, specs, options).ToList());
                 if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop) && a.CanStopAddingTargets()) options.Add(new ChoiceOption("No target"));
                 // Somebody else cannot take back what this player has begun.
-                var ask = chooserId == a.Player.PlayerId ? Request(ChoiceType.Target, $"choose {spec.Text}.", options)
-                    : new ChoiceRequest(ChoiceType.Target, chooserId, $"{name}: choose {spec.Text}.", options, a.Card.InstanceId);
+                var ask = chooserId == a.Player.PlayerId ? Request(ChoiceType.Target, $"choose {spec.Describe(a.Context)}.", options)
+                    : new ChoiceRequest(ChoiceType.Target, chooserId, $"{name}: choose {spec.Describe(a.Context)}.", options, a.Card.InstanceId);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 a.Targets.AddRange(ask.Answer.AllTargets ?? new[] { ask.Answer.Target });
@@ -721,7 +729,7 @@ namespace Commander.Core.Engine
                 {
                     var counters = a.FindCostCounters(cost).ToList();
                     if (counters.Count == 0) yield break;
-                    var options = counters.Select((n, i) => new ChoiceOption($"Remove a {n.Type} counter from {n.Card.Name}", n.Card.InstanceId, i)).ToList();
+                    var options = counters.Select((n, i) => new ChoiceOption($"Remove {Wording.AddArticle(n.Type)} counter from {n.Card.Name}", n.Card.InstanceId, i)).ToList();
                     if (canCancel) options.Add(CreateCancel());
                     var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose a counter to remove ({left} to go).", options, a.Card.InstanceId);
                     yield return ask;
@@ -984,7 +992,7 @@ namespace Commander.Core.Engine
                 {
                     var options = new List<ChoiceOption>();
                     if (canPay) options.Add(new ChoiceOption(Wording.DescribePayment(cost.Text), value: -1));
-                    options.AddRange(manaAbilities.Select((m, i) => new ChoiceOption(TapForMana.Describe(m.Card, m.Option), m.Card.InstanceId, i + 1)));
+                    options.AddRange(manaAbilities.Select((m, i) => new ChoiceOption(TapForMana.Describe(State, m.Card, m.Option), m.Card.InstanceId, i + 1)));
                     options.Add(new ChoiceOption("Don't pay"));
                     var ask = new ChoiceRequest(ChoiceType.Payment, playerId, $"{source.Name}: {question}", options, source.InstanceId);
                     yield return ask;
@@ -1016,7 +1024,7 @@ namespace Commander.Core.Engine
                     yield break;
                 }
                 PayCosts(payment, outcome: outcome);
-                WriteLog($"{player.Name} pays {cost.Text} for {source.Name}.");
+                WriteLog($"{player.Name} pays {(char.IsLetter(cost.Text[0]) ? "the cost" : cost.Text)} for {source.Name}.");
                 if (State.IsMoveOpen) yield return null;
                 yield break;
             }
@@ -1097,7 +1105,7 @@ namespace Commander.Core.Engine
         private List<(CardInstance Card, ManaOption Option)> FindManaAbilities(PlayerState player) =>
             player.Battlefield.Concat(player.CommandZone.Where(c => c.IsEmblem)).SelectMany(c => c.Effective.ManaOptions.Select(o => (Card: c, Option: o)))
                 .Where(m => !m.Option.IsForAnother && ActionRules.GetManaError(State, player, m.Card, m.Option) == null)
-                .GroupBy(m => TapForMana.Describe(m.Card, m.Option)).Select(g => g.First()).ToList();
+                .GroupBy(m => TapForMana.Describe(State, m.Card, m.Option)).Select(g => g.First()).ToList();
 
         /// <summary>A rough check by numbers, so that players are not asked about costs far beyond their means.</summary>
         private bool CouldPay(PlayerState player, ManaCost mana, List<(CardInstance Card, ManaOption Option)> abilities)

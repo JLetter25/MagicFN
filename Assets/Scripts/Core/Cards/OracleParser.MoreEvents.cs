@@ -73,7 +73,7 @@ namespace Commander.Core.Cards
                 var isFirst = match.Groups["first"].Success;
                 return One(new TriggerCondition(TriggerType.ActivatesAbility, TriggerSubject.Source)
                 {
-                    Fits = (e, c) => IsCrew(e) && (!isFirst || c.State.History.Count(o => IsCrew(o) && o.Card == e.Card) <= 1)
+                    Fits = (e, c) => IsCrew(e) && (!isFirst || c.State.History.Count(o => IsCrew(o) && o.IsAboutSame(e)) <= 1)
                 });
                 bool IsCrew(TriggerEvent e) => e.Type == TriggerType.ActivatesAbility && e.Item?.Ability is ActivatedAbility used && used.Cost.TapPower > 0;
             }
@@ -105,10 +105,10 @@ namespace Commander.Core.Cards
                 case "~ is in the command zone": return new Condition(text, c => c.Source.Zone == ZoneType.Command);
                 case "~ is in your graveyard": return new Condition(text, c => c.Source.Zone == ZoneType.Graveyard);
                 case "they're not a token": return !(_scope.It is CardSet they) ? null : new Condition(text, c => they.Recall(c).All(o => !o.IsToken));
-                case "it's attacking": return OfThatCard(text, o => o.Game.Combat?.Attackers.Any(a => a.CardId == o.InstanceId) == true);
+                case "it's attacking": return OfThatCard(text, (o, c) => c.State.Combat?.Attackers.Any(a => a.CardId == o.InstanceId) == true);
                 case "that creature entered this turn":
-                case "that permanent entered this turn": return OfThatCard(text, o => o.Game.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == o && e.Snapshot.ZoneChangeCount == o.ZoneChangeCount));
-                case "it dealt combat damage to a player this turn": return OfThatCard(text, o => o.Game.History.Any(e => e.Type == TriggerType.DealsCombatDamage && e.PlayerId != null && e.Card == o));
+                case "that permanent entered this turn": return OfThatCard(text, (o, c) => c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && c.HappenedTo(o, e)));
+                case "it dealt combat damage to a player this turn": return OfThatCard(text, (o, c) => c.State.History.Any(e => e.Type == TriggerType.DealsCombatDamage && e.PlayerId != null && c.HappenedTo(o, e)));
                 case "it had a counter on it": return new Condition(text, c => c.Trigger?.Snapshot != null && c.Trigger.Snapshot.Counters.Values.Sum() > 0);
                 case "it was kicked" when _scope.It?.Text == CardSet.TriggerCard.Text: return new Condition(text, c => c.Trigger?.Item?.CastingOption == "Kicker");
                 case "the amount of mana spent to cast it was less than its mana value": return new Condition(text, c => c.Trigger?.Card is CardInstance card && (c.Trigger.Item?.ManaSpent ?? card.ManaSpent ?? Array.Empty<ManaType>()).Count < card.ManaValue);
@@ -118,10 +118,10 @@ namespace Commander.Core.Cards
             }
         }
 
-        private Condition OfThatCard(string text, Func<CardInstance, bool> fits)
+        private Condition OfThatCard(string text, Func<CardInstance, EffectContext, bool> fits)
         {
             var it = _scope.It;
-            return it == null ? null : new Condition(text, c => it.Find(c).Any(fits));
+            return it == null ? null : new Condition(text, c => it.Find(c).Any(o => fits(o, c)));
         }
 
         // ---------------------------------------------------------------- What a copy keeps

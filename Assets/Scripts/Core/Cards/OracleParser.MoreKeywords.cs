@@ -225,7 +225,7 @@ namespace Commander.Core.Cards
         private static Condition WasPaid(string option) => new Condition($"its {option.ToLowerInvariant()} cost was paid", c => c.Trigger?.Item?.CastingOption == option);
 
         private static readonly Condition DiscardedThisTurn = new Condition("you discarded it this turn",
-            c => c.State.History.Any(e => e.Type == TriggerType.Discards && e.Card == c.Source));
+            c => c.State.History.Any(e => e.Type == TriggerType.Discards && e.IsAbout(c.Source)));
 
         private void AddDiscount(string text, Amount less)
         {

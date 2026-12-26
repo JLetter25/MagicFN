@@ -112,7 +112,7 @@ namespace Commander.Core.Engine
             var (player, card) = (State.GetPlayer(playerId), State.GetCard(cardId));
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
-            foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.")) yield return request;
+            foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.", isPlayed: true)) yield return request;
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = AsSeenBy(playerId, card, from) });
         }
 
@@ -314,7 +314,7 @@ namespace Commander.Core.Engine
                 if (options.Count > 0)
                 {
                     if (isKept) options.Insert(0, new ChoiceOption("Keep " + State.NameOf(old[i])) { Target = old[i] });
-                    var ask = new ChoiceRequest(ChoiceType.Target, playerId, $"{item.Name}: choose {specs[i].Text}.", options, item.SourceCardId);
+                    var ask = new ChoiceRequest(ChoiceType.Target, playerId, $"{item.Name}: choose {specs[i].Describe(context)}.", options, item.SourceCardId);
                     yield return ask;
                     chosen.Add(ask.Answer.Target);
                 }

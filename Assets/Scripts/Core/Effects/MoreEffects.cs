@@ -160,7 +160,7 @@ namespace Commander.Core.Effects
             {
                 var before = cards.ToList();
                 var one = new List<CardInstance>();
-                foreach (var request in Searching.Choose(context, you, you, _ => filter.Text, c => filter.Matches(c, context) && !before.Contains(c), 1, one)) yield return request;
+                foreach (var request in Searching.Choose(context, you, you, _ => Wording.One(filter.Text), c => filter.Matches(c, context) && !before.Contains(c), 1, one)) yield return request;
                 cards.AddRange(one);
             }
             Searching.Finish(context, you, you, cards);
@@ -345,7 +345,7 @@ namespace Commander.Core.Effects
             foreach (var player in _who.Find(context))
             {
                 var question = About == null ? _question : _question.Replace("{0}", string.Join(" and ", About.Find(context).Select(c => c.Name)));
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId, Answers.Yes, Answers.No);
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {context.FillIn(question)}", context.Source.InstanceId, Answers.Yes, Answers.No);
                 yield return ask;
                 answers.Add((player, ask.IsYes));
             }

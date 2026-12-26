@@ -343,7 +343,7 @@ namespace Commander.Core.Cards
                     _scope.Targets.Add(new TargetSpec("target player who was dealt combat damage by it this turn", null)
                     {
                         Players = isOpponent ? Side.Opponent : Side.Any,
-                        PlayersWho = (o, c) => c.State.History.Any(e => e.Type == TriggerType.DealsCombatDamage && e.Card == c.Source && e.PlayerId == o.PlayerId)
+                        PlayersWho = (o, c) => c.State.History.Any(e => e.Type == TriggerType.DealsCombatDamage && c.HappenedToSource(e) && e.PlayerId == o.PlayerId)
                     });
                     who = PlayerSet.Target(_scope.Targets.Count - 1);
                 }

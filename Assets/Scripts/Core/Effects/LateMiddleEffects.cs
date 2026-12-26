@@ -254,11 +254,7 @@ namespace Commander.Core.Effects
             var flips = new FlipCoins(ask.Value, new Act(_ => won++), null);
             foreach (var request in flips.Run(c)) yield return request;
             for (var i = 0; i < won; i++) foreach (var request in new DrawCards(PlayerSet.You, 1).Run(c)) yield return request;
-            for (var i = won; i < ask.Value; i++)
-            {
-                c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(c.ControllerId), 2);
-                if (c.State.IsMoveOpen) yield return null;
-            }
+            if (won < ask.Value) c.Game.DealDamage(c.Source.InstanceId, Enumerable.Repeat((GameTarget.Player(c.ControllerId), 2), ask.Value - won).ToList());
             if (won < 5) yield break;
             foreach (var request in new ChangeRules(freeSpells, Duration.EndOfTurn).Run(c)) yield return request;
         }
@@ -272,8 +268,7 @@ namespace Commander.Core.Effects
             c.IsFriend.Clear();
             foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
             {
-                var name = player.PlayerId == c.ControllerId ? "you" : player.Name;
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: friend or foe for {name}?", c.Source.InstanceId, "Friend", "Foe");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: {(player.PlayerId == c.ControllerId ? "are you" : $"is {player.Name}")} a friend or a foe?", c.Source.InstanceId, "Friend", "Foe");
                 yield return ask;
                 c.IsFriend[player.PlayerId] = ask.IsYes;
             }
@@ -363,7 +358,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SearchToExile(EffectContext c, CardFilter filter, int count)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Searching.Run(c, c.Controller, c.Controller, filter.Text, o => filter.Matches(o, c), count, found, true)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), count, found, true)) yield return request;
             var ids = found.Select(o => o.InstanceId).ToList();
             c.Selected.Clear();
             if (ids.Count > 0)

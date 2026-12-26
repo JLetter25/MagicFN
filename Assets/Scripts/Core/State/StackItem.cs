@@ -199,6 +199,12 @@ namespace Commander.Core.State
         /// <summary>The card as it was at that moment, because it may have left the battlefield.</summary>
         public CardSnapshot Snapshot { get; internal set; }
 
+        /// <summary>Whether it happened to this very card, and not to what it was before it went somewhere else (400.7).</summary>
+        internal bool IsAbout(CardInstance card) => Card == card && Snapshot?.ZoneChangeCount == card.ZoneChangeCount;
+
+        /// <summary>Whether both happened to the same object, and not to what a card was before and after it went somewhere else (400.7).</summary>
+        internal bool IsAboutSame(TriggerEvent other) => Card == other.Card && Snapshot?.ZoneChangeCount == other.Snapshot?.ZoneChangeCount;
+
         /// <summary>Whose step it is, or who cast, drew, gained life, attacked or was dealt damage.</summary>
         public int? PlayerId { get; internal set; }
         public int Amount { get; internal set; }
@@ -216,6 +222,9 @@ namespace Commander.Core.State
 
         /// <summary>For cards put into a graveyard, lands that were played, and permanents that entered: where they were.</summary>
         internal ZoneType? CameFrom { get; set; }
+
+        /// <summary>For a permanent that entered: whether it is a land that a player played.</summary>
+        internal bool IsPlayed { get; set; }
 
         /// <summary>For a card that was drawn. It is not <see cref="Card"/>, because the others may not know which one it is.</summary>
         internal CardInstance Drawn { get; set; }

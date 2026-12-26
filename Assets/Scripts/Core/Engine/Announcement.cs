@@ -458,7 +458,7 @@ namespace Commander.Core.Engine
                 if (cost.UsesGiver != null && FindGiver(cost) == null) return $"{cost.UsesGiver} is not attached to {Card.Name}.";
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
-                if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
+                if (cost.TakesCounterCount > 0 && CountCostCounters(cost) < cost.TakesCounterCount) return "There are not enough counters to remove.";
                 if (cost.Evidence > 0 && FindEvidence().Sum(c => c.ManaValue) < cost.Evidence) return "The cards in your graveyard do not have enough mana value.";
                 if (cost.SacrificesSource && !CanSacrifice(Card)) return $"{Card.Name} can't be sacrificed.";
                 if (cost.SacrificesSource && IsOnlyPayment && (Card.Zone != ZoneType.Battlefield || Card.ControllerId != Player.PlayerId)) return $"{Card.Name} is not yours to sacrifice.";
@@ -556,9 +556,24 @@ namespace Commander.Core.Engine
         public List<(int CardId, string Type)> CostCounters { get; } = new List<(int, string)>();
 
         /// <summary>The counters that can still be picked for a cost, and how many of each there are.</summary>
-        public IEnumerable<(CardInstance Card, string Type, int Count)> FindCostCounters(Cost cost) => Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context))
-            .SelectMany(c => c.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key)
-                .Select(n => (Card: c, Type: n.Key, Count: n.Value - CostCounters.Count(p => p.CardId == c.InstanceId && p.Type == n.Key)))).Where(n => n.Count > 0);
+        public IEnumerable<(CardInstance Card, string Type, int Count)> FindCostCounters(Cost cost)
+        {
+            var needed = cost.TakesCounterX ? X : cost.TakesCounterCount;
+            // The first counter decides for all when they come from one permanent, which therefore has to have enough.
+            return Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context) &&
+                    (!cost.TakesCountersFromOne || (CostCounters.Count > 0 ? CostCounters[0].CardId == c.InstanceId : CountCounters(cost, c) >= needed)))
+                .SelectMany(c => c.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key)
+                    .Select(n => (Card: c, Type: n.Key, Count: n.Value - CostCounters.Count(p => p.CardId == c.InstanceId && p.Type == n.Key)))).Where(n => n.Count > 0);
+        }
+
+        /// <summary>How many counters a cost can take.</summary>
+        private int CountCostCounters(Cost cost)
+        {
+            var counts = Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context)).Select(c => CountCounters(cost, c)).DefaultIfEmpty(0);
+            return cost.TakesCountersFromOne ? counts.Max() : counts.Sum();
+        }
+
+        private static int CountCounters(Cost cost, CardInstance card) => card.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key).Sum(n => n.Value);
 
         /// <summary>The cards that can still be exiled to collect evidence.</summary>
         public IEnumerable<CardInstance> FindEvidence() => Player.Graveyard.Where(c => c != Card && c.ManaValue > 0 && IsFree(c));
@@ -667,7 +682,7 @@ namespace Commander.Core.Engine
             limits.AddRange(Costs.Where(c => c.IsGraveyardExileX).Select(c => GetCostOptions(c, CostKind.ExileFromGraveyard).Count()));
             limits.AddRange(Costs.Where(c => c.IsBlightX).Select(c => GetCostOptions(c, CostKind.Blight).Select(o => o.Toughness).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.IsDiscardX).Select(c => GetCostOptions(c, CostKind.Discard).Count()));
-            limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
+            limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => CountCostCounters(c)));
             limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => Player.GetCounters(CounterType.Energy)));
             limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => Card.GetCounters(c.RemovesCounterType)));
             limits.AddRange(Costs.Where(c => c.IsOfValueX).Select(c => GetCostOptions(c, c.Sacrifice != null ? CostKind.Sacrifice : c.Exile != null ? CostKind.Exile : CostKind.Discard).Select(o => o.ManaValue).DefaultIfEmpty(0).Max()));

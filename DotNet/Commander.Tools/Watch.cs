@@ -440,7 +440,9 @@ namespace Commander.Tools
             var player = State.DecisionPlayerId;
             var all = _blocks ? LegalActionGenerator.GetPossibleBlocks(State, player).GroupBy(b => b.BlockerId).Select((g, i) => g.ElementAt(i % g.Count())).ToArray() : Array.Empty<BlockDeclaration>();
             if (all.Length > 0 && _engine.SubmitAction(new DeclareBlockers(player, all)).Error == null) return;
-            Submit(new DeclareBlockers(player));
+            // Without blockers, unless some have to block.
+            if (_engine.SubmitAction(new DeclareBlockers(player)).Error == null) return;
+            Submit(LegalActionGenerator.GetLegalActions(State, player).OfType<DeclareBlockers>().First());
         }
 
         /// <summary>Passes until the stack is empty.</summary>
@@ -560,7 +562,7 @@ namespace Commander.Tools
                 // What always happens: the card goes from one place to the next, and creatures tap to attack.
                 mine.RemoveAll(m => m == $"-1 P0 Hand {_card.Name}" || (stage == "CARD DIES" && m == $"+1 P0 Graveyard {_card.Name}") || (stage is "CAST" or "OR" && !_card.Face.IsPermanent && m == $"+1 P0 Graveyard {_card.Name}"));
                 mine = Merge(mine);
-                if (stage == "TO MY TURN" || stage.Contains("ATTACK")) mine.RemoveAll(m => m.Contains(" => ") && m.Replace(" tapped", "").Split(" => ") is var halves && halves[0].EndsWith(halves[1]));
+                if (stage == "TO MY TURN" || stage.Contains("ATTACK")) mine.RemoveAll(m => m.Contains(" => ") && m.Replace(" tapped", "").Split(" => ") is var halves && (halves.Length < 2 || halves[0].EndsWith(halves[1])));
                 // Its own attack.
                 if (stage == "I ATTACK P1") mine.RemoveAll(m => m == $"-{8 + _card.Power} P1 life");
                 if (stage == "I ATTACK P1" && !mine.Any(m => m.Contains("P1 life"))) missing.RemoveAll(m => m == "-8 P1 life");

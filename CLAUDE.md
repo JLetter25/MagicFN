@@ -284,6 +284,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   (`ExtraManaTests`), cards that went somewhere else than into the graveyard (`MovedElsewhereTests`), other tokens instead of those you create (`TokenKind`), and cards that look for others outside the
   game. Reading a deck takes about a sixth of the time, because .NET keeps the patterns of the text reader now (`OracleParser.KeptPatterns`). Guests are asked nothing of a new kind, so `Protocol.Version`
   stays 11. The new questions were looked at with the skill `run-magicfn`.
+- After 0.16.0, pull request 92 decides for all attackers together, and for all blockers, what they have to do (508.1d, 509.1c). `AttackDemands` and `BlockDemands` look for what meets the most demands
+  without breaking a restriction, and `GainNetwork` works that out. `CombatDemandTests` compares them on random boards with a plain count of all attacks and blocks. It changes only `Core`, `Table3D/Model`
+  and one line of `Client`, and guests are sent nothing new, so `Protocol.Version` stays 11. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -353,6 +356,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
 - **Effects draw cards only through `Draws.Take`,** which asks what happens instead (dredge, Notion Thief, "draws two cards instead"). `IGameEffects.DrawCards` just draws. Who puts counters or taps something is
   the player who is told to (`GameEngine.DoAs`), or else whoever controls the spell, the ability or the source of the damage.
+- **Attacks and blocks are made complete by the game:** `ActionRules.CompleteAttacks` and `CompleteBlocks` add what has to be done and keep as much as possible of what was chosen. A new restriction or
+  demand for combat has to be known to `AttackDemands` or `BlockDemands`, too, or the game may ask for something that it then refuses.
 - **Cards that move may have to wait** for a decision, such as a commander on its way to a hand, or two effects that replace the graveyard. An effect overrides `Do`, and `Effect.Run` lets
   all of it happen before the next effect. Inside one effect, write `if (c.State.IsMoveOpen) yield return null;` before you look at what it has just moved, destroyed, discarded or damaged. `HOLD=1 dotnet test`
   lets every move wait and shows where that is missing.

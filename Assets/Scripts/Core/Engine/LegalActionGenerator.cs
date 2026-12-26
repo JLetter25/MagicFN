@@ -37,7 +37,8 @@ namespace Commander.Core.Engine
                         break;
                     case DecisionType.DeclareBlockers:
                         candidates.Add(GetSmallestBlock(state, playerId));
-                        candidates.AddRange(GetPossibleBlocks(state, playerId).Select(b => new DeclareBlockers(playerId, ActionRules.CompleteBlocks(state, playerId, new[] { b }))));
+                        var known = new Dictionary<(int BlockerId, int AttackerId), bool>();
+                        candidates.AddRange(GetPossibleBlocks(state, playerId).Select(b => new DeclareBlockers(playerId, ActionRules.CompleteBlocks(state, playerId, new[] { b }, known))));
                         break;
                     case DecisionType.AssignDamage:
                         AddAssignments(state, playerId, candidates);
@@ -152,6 +153,10 @@ namespace Commander.Core.Engine
         /// <summary>How many attackers a creature can block at once.</summary>
         public static int GetMostBlocks(CardInstance creature) => ActionRules.GetMostBlocks(creature);
 
+        /// <summary>Only the attacks that have to be made. Usually there are none.</summary>
+        public static DeclareAttackers GetSmallestAttack(GameState state, int playerId) =>
+            new DeclareAttackers(playerId, ActionRules.CompleteAttacks(state, playerId, Array.Empty<AttackDeclaration>()));
+
         /// <summary>Only the blocks that have to be made. Usually there are none.</summary>
         public static DeclareBlockers GetSmallestBlock(GameState state, int playerId) =>
             new DeclareBlockers(playerId, ActionRules.CompleteBlocks(state, playerId, Array.Empty<BlockDeclaration>()));
@@ -230,30 +235,14 @@ namespace Commander.Core.Engine
 
         private static void AddAttacks(GameState state, int playerId, List<GameAction> candidates)
         {
-            var attacks = GetPossibleAttacks(state, playerId);
+            var (attacks, known) = (GetPossibleAttacks(state, playerId), new Dictionary<(int AttackerId, GameTarget Target), bool>());
             // Creatures that have to attack are part of every option.
-            List<AttackDeclaration> FindForced(bool isAttacking)
-            {
-                var ids = ActionRules.GetForcedAttackers(state, playerId, isAttacking).Select(c => c.InstanceId).ToList();
-                return FindForcedAttacks(state, attacks.Where(a => ids.Contains(a.AttackerId))).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
-            }
+            DeclareAttackers Complete(IEnumerable<AttackDeclaration> chosen) => new DeclareAttackers(playerId, ActionRules.CompleteAttacks(state, playerId, chosen.ToList(), known));
 
-            var (always, whenAttacking) = (FindForced(false), FindForced(true));
-
-            DeclareAttackers WithForced(IEnumerable<AttackDeclaration> chosen)
-            {
-                var list = chosen.ToList();
-                return new DeclareAttackers(playerId, (list.Count + always.Count > 0 ? whenAttacking : always).Where(f => list.All(a => a.AttackerId != f.AttackerId)).Concat(list).ToArray());
-            }
-
-            candidates.Add(WithForced(Enumerable.Empty<AttackDeclaration>()));
-            candidates.AddRange(attacks.GroupBy(a => a.Target).Where(g => g.Count() > 1).Select(WithForced));
-            candidates.AddRange(attacks.Select(a => WithForced(new[] { a })));
+            candidates.Add(GetSmallestAttack(state, playerId));
+            candidates.AddRange(attacks.GroupBy(a => a.Target).Where(g => g.Count() > 1).Select(Complete));
+            candidates.AddRange(attacks.Select(a => Complete(new[] { a })));
         }
-
-        /// <summary>One attack for each creature: at best one that costs nothing, and at a player rather than at a planeswalker or a battle.</summary>
-        internal static IEnumerable<AttackDeclaration> FindForcedAttacks(GameState state, IEnumerable<AttackDeclaration> possible) => possible.GroupBy(a => a.AttackerId)
-            .Select(g => g.OrderBy(a => ActionRules.GetAttackTax(state, new[] { a }) == null ? 0 : 1).ThenBy(a => a.Target.PlayerId == null ? 1 : 0).First());
 
         /// <summary>Whether the creature that deals damage now may deal it as though it was not blocked.</summary>
         public static bool CanDamageAsUnblocked(GameState state) => state.AssigningCardId is int id &&

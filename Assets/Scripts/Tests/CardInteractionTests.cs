@@ -595,7 +595,7 @@ namespace Commander.Tests
             game.Attack((bears, GameTarget.Player(1)));
             game.PassAround();
 
-            game.AssertRejected(new DeclareBlockers(1), "has to block");
+            game.AssertRejected(new DeclareBlockers(1), "Grizzly Bears has to be blocked.");
             var smallest = LegalActionGenerator.GetSmallestBlock(game.State, 1);
             Assert.That(smallest.Blocks.Count, Is.EqualTo(1));
             game.Submit(smallest);

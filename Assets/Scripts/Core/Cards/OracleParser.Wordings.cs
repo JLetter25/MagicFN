@@ -646,6 +646,7 @@ namespace Commander.Core.Cards
                 case "that permanent's owner": return _scope.That == null ? null : PlayerSet.OwnerOf(_scope.That);
                 case "the attacking player":
                 case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
+                case "the other chosen player": return !_choosesPlayer ? null : new PlayerSet("the other chosen player", c => c.State.LivingPlayers.Where(p => p.PlayerId != c.Trigger?.PlayerId && c.Remember(c.Source).ChosenPlayerIds.Contains(p.PlayerId)));
                 case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => c.Remember(c.Source).ChosenPlayerIds.Contains(p.PlayerId))) : null;
                 case "each other opponent" when _scope.ThatPlayer is PlayerSet but && _scope.Targets.Count == 0: return new PlayerSet(text, c => PlayerSet.Opponents.Find(c).Except(but.Find(c)));
                 default: return ParsePlayersWho(text) ?? ParseBroadPlayers(text) ?? (_isSeldom ? ParseLinePlayers(text) : null);
@@ -804,7 +805,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) : null)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ReadFrom(OwnAmounts, "the number of " + text) ?? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) : null)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {

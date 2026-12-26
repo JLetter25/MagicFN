@@ -1083,6 +1083,13 @@ namespace Commander.Tests
                 Card("Azcanta, the Sunken Ruin", "", "Legendary Land",
                     "(Transforms from Search for Azcanta.)\n{T}: Add {U}.\n{2}{U}, {T}: Look at the top four cards of your library. You may reveal a noncreature, " +
                     "nonland card from among them and put it into your hand. Put the rest on the bottom of your library in any order.")),
+            TestCards.TwoFaced("split",
+                Card("Secret Arcade", "{4}{W}", "Enchantment — Room",
+                    "Nonland permanents you control and permanent spells you control are enchantments in addition to their other types.\n(You may cast either half. " +
+                    "That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"),
+                Card("Dusty Parlor", "{2}{W}", "Enchantment — Room",
+                    "Whenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature.\n(You may " +
+                    "cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)")),
             TestCards.TwoFaced("transform",
                 Card("Sephiroth, Fabled SOLDIER", "{2}{B}", "Legendary Creature — Human Avatar Soldier",
                     "Whenever Sephiroth enters or attacks, you may sacrifice another creature. If you do, draw a card.\nWhenever another creature dies, target " +
@@ -1465,6 +1472,12 @@ namespace Commander.Tests
                     "(Transforms from Welcome to ....)\nEach Dinosaur card in your graveyard has escape. The escape cost is equal to the card's mana cost plus " +
                     "exile three other cards from your graveyard. (You may cast cards from your graveyard for their escape cost.)\n{T}: Add {G} for each Dinosaur " +
                     "you control.")),
+            TestCards.TwoFaced("transform",
+                Card("Zenos yae Galvus", "{3}{B}{B}", "Legendary Creature — Human Noble Warrior",
+                    "My First Friend — When Zenos yae Galvus enters, choose a creature an opponent controls. Until end of turn, creatures other than Zenos yae Galvus " +
+                    "and the chosen creature get -2/-2.\nWhen the chosen creature leaves the battlefield, transform Zenos yae Galvus.", "4", "4"),
+                Card("Shinryu, Transcendent Rival", "", "Legendary Creature — Dragon",
+                    "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", "8", "8"))
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

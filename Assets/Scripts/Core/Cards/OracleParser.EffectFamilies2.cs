@@ -115,7 +115,7 @@ namespace Commander.Core.Cards
                 var words = Regex.Replace(part.Trim(), "^to ", "", Options);
                 var first = Regex.Match(words, "^(?<verb>cast|activate|on costs) (?<rest>.+)$", Options);
                 if (first.Success) (verb, words) = (first.Groups["verb"].Value.ToLowerInvariant(), first.Groups["rest"].Value);
-                var one = Regex.IsMatch(words, "^gain a Class level$", Options) ? p => p.IsAbilityOf("Class") : verb == "cast" ? ParseSpellPurpose(words) : verb == "activate" ? ParseAbilityPurpose(words)
+                var one = Regex.IsMatch(words, "^gain a Class level$", Options) ? p => p.Ability?.Modes.Any(mode => mode.Effect is SetClassLevel) == true : verb == "cast" ? ParseSpellPurpose(words) : verb == "activate" ? ParseAbilityPurpose(words)
                     : verb == "on costs" && words == "that contain {X}" ? p => p.HasX : (Func<ManaPurpose, bool>)null;
                 if (one == null) return null;
                 allowed.Add(one);
@@ -167,11 +167,12 @@ namespace Commander.Core.Cards
         private Func<ManaPurpose, bool> ParseAbilityPurpose(string text)
         {
             if (Regex.IsMatch(text, "^(?:an ability|abilities)$", Options)) return p => p.AbilitySource != null;
-            if (Regex.IsMatch(text, "^(?:an equip ability|equip abilities)$", Options)) return p => p.IsAbilityOf("Equipment");
-            var match = Regex.Match(text, "^(?:an ability|abilities) of (?:an? )?(?<source>.+?)(?: sources?)?$", Options);
+            if (Regex.IsMatch(text, "^(?:an equip ability|equip abilities)$", Options)) return p => p.Ability?.IsEquip == true;
+            var match = Regex.Match(text, "^(?:an ability|abilities) of (?:an? )?(?<source>.+?)(?<any> sources?)?$", Options);
             if (!match.Success) return null;
             var types = Regex.Split(match.Groups["source"].Value, ",? or |, ").Select(t => ParseType(t) ?? ParseType(Regex.Replace(t, "s$", ""))).ToList();
-            return types.Contains(null) ? (Func<ManaPurpose, bool>)null : p => types.Any(p.IsAbilityOf);
+            var isAnywhere = match.Groups["any"].Success;
+            return types.Contains(null) ? (Func<ManaPurpose, bool>)null : p => (isAnywhere || p.IsAbilityOfPermanent) && types.Any(p.IsAbilityOf);
         }
     }
 }

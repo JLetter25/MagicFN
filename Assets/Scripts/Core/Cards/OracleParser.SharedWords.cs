@@ -61,7 +61,7 @@ namespace Commander.Core.Cards
         private static readonly Regex KeepsAttached = new Regex("^(?<rule>Enchanted creature [^.]*?has protection from [^.]+)\\. This effect doesn't remove (?:this Aura|~|(?<all>Auras)|(?<yours>Auras and Equipment you control that are already attached to it))\\.$", Options);
         private static readonly Regex Unattaches = new Regex("^Whenever ~ becomes unattached from a permanent, sacrifice that permanent\\.$", Options);
         private static readonly Regex CannotCopy = new Regex("^~ can't be copied\\.$", Options);
-        private static readonly Regex ManaForCounters = new Regex(@"^(?<cost>[^:""]*\b(?:Remove X [a-z]+ counters from ~|Tap X untapped [a-z ]+ you control)): (?<add>Add X mana in any combination of (?:colors|(?:\{[WUBRG]\})(?: and/or \{[WUBRG]\})))\.$", Options);
+        private static readonly Regex ManaForCounters = new Regex(@"^(?<cost>[^:""]*\b(?:Remove X [a-z]+ counters from ~|Tap X untapped [a-z ]+ you control)): (?<add>Add X mana in any combination of (?:colors|(?:\{[WUBRG]\})(?: and/or \{[WUBRG]\}))\.(?: Spend this mana only [^.""]+\.)?)$", Options);
 
         private bool TrySharedLine(string line)
         {
@@ -105,7 +105,7 @@ namespace Commander.Core.Cards
                 // The amount is only known once X is chosen, so it is no option of the automatic payment. It still does not use the stack. (605.3b)
                 var cost = ParseCost(match.Groups["cost"].Value);
                 _scope = new Scope();
-                var add = cost == null || !cost.HasX ? null : ParseSentence(match.Groups["add"].Value);
+                var add = cost == null || !cost.HasX ? null : ParseEffect(match.Groups["add"].Value);
                 if (add == null) return false;
                 _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(line, add)) { IsSpecialAction = true });
                 return true;

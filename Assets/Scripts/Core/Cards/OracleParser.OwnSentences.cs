@@ -21,6 +21,9 @@ namespace Commander.Core.Cards
                 p.On(m, cards => ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is var most && most > 0 ? new Script(c => OwnScripts.PutUpTo(c, cards, m.Groups["type"].Value.ToLowerInvariant(), most)) : null)),
             new Rule(@"add (?<first>(?:\{[WUBRGC]\})+)(?<more>(?:, (?:\{[WUBRGC]\})+)+),? and (?<last>(?:\{[WUBRGC]\})+)", (p, m) =>
                 p.ParseSentence("add " + m.Groups["first"].Value + m.Groups["more"].Value.Replace(", ", "") + m.Groups["last"].Value)),
+            new Rule("change the text of (?<cards>that creature|target creature) by replacing all instances of one creature type with (?<to>[A-Z][a-z]+)", (p, m) =>
+                p.On(m, cards => ParseType(m.Groups["to"].Value) is string to ? new Script(c => OwnScripts.ReplaceType(c, cards, to)) : null)),
+            new Rule("remove all counters from any number of (?<what>[a-z, ]+)", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter ? new Script(c => OwnScripts.RemoveAllCounters(c, filter)) : null),
             new Rule("until the end of your next turn, whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value, Duration.UntilEndOfYourNextTurn)),
         };
 
@@ -28,6 +31,23 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OwnPassages =
         {
+            new Rule(@"You may have ~ become an? (?<look>[A-Za-z ]+) named (?<name>[^.""]+)\. If you do, (?:it|~) gains (?<all>.+) and loses all other abilities\.", (p, m) =>
+            {
+                var types = m.Groups["look"].Value.Split(' ').Select(ParseType).ToArray();
+                if (types.Contains(null) || ParseAbilityList(m.Groups["all"].Value) is not CardBehavior abilities) return null;
+                var change = new Modification { Name = m.Groups["name"].Value, ReplacesTypes = true, AddTypes = types, RemovesAbilities = true, Abilities = abilities };
+                return new OptionalMay($"Have it become {m.Groups["name"].Value}?", new Act(c =>
+                {
+                    if (c.IsSourceStillThere) c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, change, Duration.Permanent, c.ControllerId));
+                }) { Needs = c => c.IsSourceStillThere });
+            }),
+            new Rule(@"Choose an? (?<what>[^.""]*?\bcreature\b[^.""]*)\. (?<rest>[^""]*\bthe chosen creature\b[^""]*)", (p, m) =>
+            {
+                if (p._isSpell || p.ParsePermanents(m.Groups["what"].Value) is not CardFilter filter) return null;
+                p._notesCreature = true;
+                var rest = p.ParseEffect(m.Groups["rest"].Value);
+                return rest == null ? null : new Sequence(new Script(c => OwnScripts.NoteCreature(c, filter)), rest);
+            }),
             new Rule(@"Put the top (?<n>[a-z]+) cards of (?<whose>that player|target player|target opponent)'s library onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value) is var count && count > 0 && p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet who && FaceDown.FindFace(m.Groups["look"].Value) is int face
                     ? new Script(c => SeldomLine.EnterAsStrangers(c, who.Find(c).SelectMany(o => o.Library.Take(count)).ToList(), face, false)) : null),

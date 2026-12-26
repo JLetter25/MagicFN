@@ -89,6 +89,9 @@ namespace Commander.Core.Cards
         /// <summary>Matching cards can be cast in the ways that <see cref="RuleChange.Gives"/> has, such as for a prowl cost.</summary>
         SpellsHaveAbilities,
 
+        /// <summary>"You may cast creature spells from your graveyard using their sneak abilities": <see cref="RuleChange.Keyword"/> is the name of the option.</summary>
+        GraveyardSpellsUse,
+
         /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
         ExtraMana,
 

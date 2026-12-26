@@ -54,6 +54,25 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void SpecialActionsAreNoAbilities()
+        {
+            // 116.2b and 116.2h: neither a discount nor mana for activated abilities counts for them.
+            var game = new TestGame().Main();
+            game.Put(0, Real("Training Grounds"));
+            var fate = game.Put(0, MockDecks.Card("Fate", "{4}", "Sorcery", "You gain 1 life.\nForetell {W}"), ZoneType.Hand);
+            var card = CastFaceDown(game, "Nantuko Vigilante");
+            game.ResolveStack();
+            bool CanUse(CardInstance one) => LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Any(a => a.CardId == one.InstanceId);
+            game.GiveMana(0, "G");
+            Assert.That(CanUse(card), Is.False, "Training Grounds does not count");
+            var battery = game.Put(0, MockDecks.Card("Battery", "{1}", "Artifact", "{T}: Add {C}{C}. Spend this mana only to activate abilities."));
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().Single(a => a.CardId == battery.InstanceId));
+            Assert.That((game.Player(0).ManaPool.Total, CanUse(card), CanUse(fate)), Is.EqualTo((3, false, false)));
+            game.GiveMana(0, "C");
+            Assert.That((CanUse(card), CanUse(fate)), Is.EqualTo((true, true)));
+        }
+
+        [Test]
         public void MegamorphAddsACounter()
         {
             var game = new TestGame().Main();

@@ -55,7 +55,15 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context) =>
             Steps.Count == 0 || Steps[0].IsPossible(context) || (Steps[0] is SimpleEffect && Steps.Skip(1).Any(step => step.IsPossible(context)));
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Steps.SelectMany(step => step.Run(context));
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var step in Steps)
+            {
+                foreach (var request in step.Run(context)) yield return request;
+                // What a permanent does as something happens to it does not wait for the other steps.
+                foreach (var request in context.Game?.DoWhatHappened() ?? Enumerable.Empty<ChoiceRequest>()) yield return request;
+            }
+        }
     }
 
     /// <summary>

@@ -24,6 +24,12 @@ Changes are first listed under Unreleased. To make a version:
   - Tokens that you may turn into other tokens: Jinnie Fay, Esix, Moonlit Meditation, Mirrormind Crown, Draconic Visitor. All tokens of one instruction are created together.
   - Daybreak Coronet, Unable to Scream, Abstruse Appropriation, Monastery Siege, Pyre of Heroes, Shelob, Sorceress's Schemes, Season of Loss, Season of the Bold, Magus
     Sisters, Terra, Magical Adept, Cybership and Gilgamesh work completely.
+  - What is chosen as a card enters, transforms, is attached or is turned face up, and what permanents become: Sower of Discord, Greymond, Mariposa Military Base,
+    Neverwinter Hydra, Sin, Unending Cataclysm, Zenos, Psychic Paper, Thran Portal, Gift of Doom, Crucible of the Spirit Dragon, New Blood, Bloatfly Swarm, Khârn, The
+    Irencrag, Gemcutter Buccaneer, Secret Arcade, Squandered Resources, Tyvar the Bellicose and Ninja Teen work completely.
+  - Turning a card face up, foretell, plot, suspend, unlocking a door and a companion are no abilities: neither discounts nor mana for abilities count for them any more.
+  - Mana for "abilities of Dragons" only counts for permanents, and mana for "abilities of Dragon sources" also for cards elsewhere (Crucible of the Spirit Dragon).
+  - A card with sneak that you may play from exile can also be cast with sneak.
   - "Mana of any type" pays for colorless symbols, and "mana of any color" does not. Chromatic Orrery and its like also count for abilities and other payments.
   - What a spell costs more or less for its targets only counts players and what is on the battlefield (Killian).
 - **155 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,927, and of the first

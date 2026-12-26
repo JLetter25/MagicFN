@@ -597,6 +597,8 @@ namespace Commander.Core.Engine
                     continue;
                 }
                 if (controllerId == card.ControllerId) continue;
+                // It is still an ability of whoever loses control.
+                Trigger(new TriggerEvent(TriggerType.LosesControl) { Card = card, PlayerId = card.ControllerId });
                 State.Combat?.Remove(card.InstanceId);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Remove(card);
                 State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield).Add(card);
@@ -690,9 +692,13 @@ namespace Commander.Core.Engine
             DiscardCards(player, FindCards(cardIds), onTop);
         }
 
+        /// <summary>How much mana effects have added in all, to find out what one ability did.</summary>
+        private int _manaAdded;
+
         void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept, ManaRestriction restriction)
         {
             foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, restriction: restriction, isKept: isKept));
+            _manaAdded += mana.Length;
             if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
         }
 

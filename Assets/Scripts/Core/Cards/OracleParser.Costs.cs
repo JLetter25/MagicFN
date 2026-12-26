@@ -316,6 +316,9 @@ namespace Commander.Core.Cards
                 case color + " that a land you control could produce": return Colors.Select(c => new ManaOption(c) { NeedsOwnLandColor = true }).ToList();
                 case "add one mana of any type that a land you control could produce": return Colors.Concat(new[] { ManaType.C }).Select(c => new ManaOption(c) { NeedsOwnLandColor = true }).ToList();
                 case "add one mana of any of the exiled card's colors": return OfColors("a color of the exiled card", c => FindExiledWith(c));
+                // A land that could produce nothing can be sacrificed too, for no mana.
+                case "add one mana of any type the sacrificed land could produce":
+                    return Colors.Append(ManaType.C).Select(c => new ManaOption(c) { IsOfSacrificed = true }).Append(new ManaOption { IsOfSacrificed = true }).ToList();
                 case "add one mana of the chosen color":
                     return !_choosesColor ? null : Colors.Select(c => new ManaOption(c) { Condition = new Condition("the chosen color", x => IsChosen(x, c)), IsColorCondition = true }).ToList();
             }
@@ -471,10 +474,11 @@ namespace Commander.Core.Cards
             var isAnySource = !match.Groups["source"].Success;
             var sources = isAnySource ? null : ParsePermanents(Regex.Replace(Regex.Replace(match.Groups["source"].Value, "^an? ", "", Options), @"\bsources?$", "permanents", Options));
             if (!isAnySource && sources == null) return ParsePurposes(text);
+            var isAnywhere = isAnySource || Regex.IsMatch(match.Groups["source"].Value, @"\bsources?$", Options);
             // The filters only look at the card itself, so it does not matter whose point of view it is.
             return new ManaRestriction("only " + text, p =>
                 (spells != null && p.Spell != null && spells.Value.Filter?.MatchesFace(p.Spell, p.SpellCard) != false) ||
-                (hasAbilities && p.AbilitySource != null && sources?.MatchesFace(p.AbilitySource.Face, p.AbilitySource) != false));
+                (hasAbilities && p.AbilitySource != null && (isAnywhere || p.IsAbilityOfPermanent) && sources?.MatchesFace(p.AbilitySource.Face, p.AbilitySource) != false));
         }
     }
 }

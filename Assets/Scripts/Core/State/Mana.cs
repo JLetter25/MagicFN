@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Commander.Core.Models;
 
 namespace Commander.Core.State
 {
     public enum ManaType { W, U, B, R, G, C }
 
-    /// <summary>What mana is about to be spent on. Exactly one of the two is set.</summary>
+    /// <summary>What mana is about to be spent on: a spell, an ability or a special action.</summary>
     public sealed class ManaPurpose
     {
         private readonly CardInstance _spellCard;
@@ -22,10 +23,18 @@ namespace Commander.Core.State
         public CardCharacteristics Spell { get; }
         public CardInstance AbilitySource { get; }
 
+        /// <summary>The card of a special action (116.2), such as turning it face up or foretelling it. That is no ability.</summary>
+        internal CardInstance ActionSource { get; private set; }
+
+        /// <summary>The ability, unless it is a mana ability.</summary>
+        internal Cards.ActivatedAbility Ability { get; private set; }
+
         /// <param name="spell">The face that is cast.</param>
         /// <param name="card">The card, if that face is the one that is up. Effects may have changed its types.</param>
         public static ManaPurpose Cast(CardCharacteristics spell, CardInstance card = null) => new ManaPurpose(spell, card, null);
         public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, null, source);
+        internal static ManaPurpose Activate(CardInstance source, Cards.ActivatedAbility ability) =>
+            ability.IsNoAbility ? new ManaPurpose(null, null, null) { ActionSource = source } : new ManaPurpose(null, null, source) { Ability = ability };
 
         /// <summary>Whether what is paid contains {X}.</summary>
         internal bool HasX { get; set; }
@@ -41,6 +50,9 @@ namespace Commander.Core.State
         internal bool IsSpellOfOnly(ManaType color) => Spell != null && (_spellCard?.Effective.Colors ?? Spell.Colors).Distinct().SequenceEqual(new[] { color });
         internal bool IsSpellOf(string type) => Spell != null && type != null && (_spellCard?.Effective.HasType(type) ?? Spell.HasType(type));
         internal bool IsAbilityOf(string type) => AbilitySource != null && type != null && AbilitySource.Effective.HasType(type);
+
+        /// <summary>For "abilities of Dragons": without the word "source" or "card" that means permanents (109.2).</summary>
+        internal bool IsAbilityOfPermanent => AbilitySource?.Zone == ZoneType.Battlefield;
     }
 
     /// <summary>A limit on what mana may pay for, as in "Spend this mana only to cast creature spells."</summary>
@@ -507,6 +519,9 @@ namespace Commander.Core.State
 
         /// <summary>For "Sacrifice a creature: Add {C}{C}." The player picks one.</summary>
         public Effects.CardFilter Sacrifice { get; internal set; }
+
+        /// <summary>For "Sacrifice a land: Add one mana of any type the sacrificed land could produce." Without <see cref="Produces"/> it is for lands that could produce nothing.</summary>
+        internal bool IsOfSacrificed { get; set; }
 
         /// <summary>Only for colors in the commander's color identity, as on Command Tower.</summary>
         public bool NeedsCommanderColor { get; internal set; }

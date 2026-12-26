@@ -107,6 +107,22 @@ namespace Commander.Core.State
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
+        /// <summary>The same card after "change the text by replacing all instances of one creature type" (612.2). Its name stays.</summary>
+        private CardCharacteristics(CardCharacteristics original, string from, string to)
+        {
+            (Name, ManaCost, Colors) = (original.Name, original.ManaCost, original.Colors);
+            (Power, Toughness, Loyalty, Defense) = (original.Power, original.Toughness, original.Loyalty, original.Defense);
+            (HasLoyaltyX, HasVariableToughness, IsEveryCreatureType) = (original.HasLoyaltyX, original.HasVariableToughness, original.IsEveryCreatureType);
+            _types = original._types.Select(t => t == from ? to : t).Distinct().ToArray();
+            (TypeLine, OracleText, Behavior) = (WriteTypeLine(_types), OracleParser.ReplaceType(original.OracleText, original.Name, from, to), original.Behavior);
+            if (OracleText == original.OracleText) return;
+            var behavior = OracleParser.Parse(Name, ManaCost?.Text, TypeLine, OracleText);
+            // The new word is one of the same kind, so what could be read before can be read now.
+            if (behavior.UnimplementedLines.Count <= original.Behavior.UnimplementedLines.Count) Behavior = behavior;
+        }
+
+        internal CardCharacteristics WithType(string from, string to) => new CardCharacteristics(this, from, to);
+
         public string Name { get; }
 
         /// <summary>Null for lands and other cards that cannot be cast for a mana cost.</summary>

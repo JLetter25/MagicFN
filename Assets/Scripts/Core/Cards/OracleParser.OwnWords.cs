@@ -21,12 +21,81 @@ namespace Commander.Core.Cards
         private static readonly (Regex From, string To)[] OwnRewords = new (string, string)[]
         {
             (@"\bPut up to one ([a-z, ]+ card) milled this way into your hand\b", "You may put a $1 from among them into your hand"),
+            (@"\bthe other chosen player also loses\b", "the other chosen player loses"),
+            (@"\bprevent that damage, (remove that many [^ ]+ counters from it, then give each player a rad counter)", "prevent that damage and $1"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines
 
+        /// <summary>The card has chosen a creature that its other abilities are about. It is in <see cref="CardInstance.NotedCard"/>.</summary>
+        private bool _notesCreature;
+
+        private static CardSet NotedCreature => new CardSet("the chosen creature", c => c.Remember(c.Source).NotedCard is (int id, int zoneChanges) && c.State.TryGetCard(id, out var card) && card.ZoneChangeCount == zoneChanges ? new[] { card } : Array.Empty<CardInstance>());
+
+        /// <summary>"As ~ enters, ...": what is done before its counters are counted.</summary>
+        private bool DoFirst(Effect first)
+        {
+            if (first == null) return false;
+            _behavior.Enters = _behavior.Enters ?? new EntersRule();
+            _behavior.Enters.First = _behavior.Enters.First == null ? first : new Sequence(_behavior.Enters.First, first);
+            return true;
+        }
+
+        private bool DoAsItHappens(TriggerType when, Effect does)
+        {
+            if (does == null) return false;
+            _behavior.AsHappens.Add((when, does));
+            return true;
+        }
+
         private static readonly Reading<object>[] OwnLines =
         {
+            // Spells have the type as well.
+            new Reading<object>(@"(?<who>Nonland permanents you control) and permanent spells you control (?<are>are [A-Za-z]+ in addition to their other types)\.", (p, m) =>
+            {
+                if (p.ParseModification($"{m.Groups["who"].Value} {m.Groups["are"].Value}", m.Value) is not StaticAbility ability) return null;
+                (ability.AppliesInAllZones, ability.OnlySpellsElsewhere) = (true, true);
+                ability.CardsElsewhere = looks => !looks.HasType("Instant") && !looks.HasType("Sorcery");
+                p._behavior.Statics.Add(ability);
+                return true;
+            }),
+            new Reading<object>(@"As ~ enters, choose two players\.", (p, m) => (p._choosesPlayer = true) && p.DoFirst(new Script(c => OwnScripts.ChoosePlayers(c, 2)))),
+            new Reading<object>(@"As ~ enters, choose (?<n>two|three) abilities from among (?<all>[a-z, ]+)\.", (p, m) =>
+                ParseKeywords(m.Groups["all"].Value) is string[] all && all.Length >= ParseWord(m.Groups["n"].Value.ToLowerInvariant())
+                    ? p.DoFirst(new Script(c => OwnScripts.ChooseKeywords(c, all, ParseWord(m.Groups["n"].Value.ToLowerInvariant())))) : (object)null),
+            new Reading<object>(@"As ~ enters, (?<first>[^.""]+)\. (?:It|~) enters with (?:X (?<type>[+-]1/[+-]1|[a-z]+) counters on it, where X is|a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on it equal to) (?<count>[^.""]+)\.", (p, m) =>
+            {
+                var roll = Regex.Match(m.Groups["first"].Value, $@"^roll (?<n>{Number}) d(?<sides>\d+)$", Options);
+                var first = roll.Success ? p.ParseRoll(roll) : p.ParseEffect(m.Groups["first"].Value + ".");
+                var count = first == null ? null : p.ParseExpression(m.Groups["count"].Value);
+                if (count == null || !p.DoFirst(first)) return null;
+                p._behavior.Enters.MoreCounters.Add((m.Groups["type"].Value.ToLowerInvariant(), count));
+                return true;
+            }),
+            new Reading<object>(@"You may have ~ enter tapped\. If you do, (?<then>[^.""]+\.)", (p, m) =>
+            {
+                var then = p._behavior.Enters?.MayTapFor == null ? p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) : null;
+                if (then == null) return null;
+                p._behavior.Enters = p._behavior.Enters ?? new EntersRule();
+                (p._behavior.Enters.MayTapFor, p._behavior.Enters.MayTapForText) = (then, m.Groups["then"].Value.TrimEnd('.'));
+                return true;
+            }),
+            new Reading<object>(@"As ~ becomes attached to a creature, choose a creature card name and a creature type\.", (p, m) => (p._notesNameAndType = true) &&
+                p.DoAsItHappens(TriggerType.BecomesAttached, new Script(OwnScripts.ChooseNameAndType))),
+            new Reading<object>(@"(?<rest>Equipped creature .+), and its name and creature type are the last chosen name and creature type\.", (p, m) =>
+            {
+                if (!p._notesNameAndType || !p.TryStatic(m.Groups["rest"].Value.Replace(", it can't be blocked", " and can't be blocked") + ".")) return null;
+                p._behavior.NamesHostAsChosen = true;
+                p._behavior.Statics.Add(new StaticAbility(m.Value)
+                {
+                    AppliesTo = TriggerSubject.Attached, Change = new Modification { RemovesCreatureTypes = true, AddsChosenType = true }, Condition = new Condition("a type was chosen", c => c.Source.ChosenType != null)
+                });
+                return true;
+            }),
+            new Reading<object>(@"As ~ is turned face up, you may attach it to an? (?<to>[^.""]+)\.", (p, m) =>
+                p.ParsePermanents(m.Groups["to"].Value) is CardFilter to ? p.DoAsItHappens(TriggerType.TurnedFaceUp, new Script(c => OwnScripts.MayAttach(c, to))) : (object)null),
+            new Reading<object>(@"As ~ transforms into (?:~|[^.,""]+), choose an opponent\.", (p, m) => (p._choosesPlayer = true) &&
+                p.DoAsItHappens(TriggerType.Transforms, new Script(c => OwnScripts.ChoosePlayers(c, 1, onlyOpponents: true)))),
             new Reading<object>(@"As long as enchanted creature is face down, it can't be turned face up\.", (p, m) =>
             {
                 p.Always(m.Value, new RuleChange(RuleType.CannotTurnFaceUp) { Player = Side.Any, Cards = new CardFilter("the enchanted creature") { Where = (card, c) => card.InstanceId == c.Source.AttachedToId } });
@@ -36,8 +105,22 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Rules
 
+        private bool _notesNameAndType;
+
         private static readonly StaticRule[] OwnStaticRules =
         {
+            new StaticRule("(?<what>[a-z ]+?) have each of the chosen abilities", (p, m) => p._behavior.Enters?.First == null || p.ParsePermanents(m.Groups["what"].Value) is not CardFilter who ? null : new[]
+            {
+                new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = who, Change = new Modification { KeywordsOf = c => c.Source.ChosenKeywords } }
+            }),
+            new StaticRule(@"(?<what>[a-z ]+? you control) are (?<type>[a-z]+) in addition to their other types and have (?<all>"".+)", (p, m) =>
+                p.ParsePermanents(m.Groups["what"].Value) is CardFilter those && ParseType(m.Groups["type"].Value) is string type && ParseAbilityList(m.Groups["all"].Value) is CardBehavior abilities ? new[]
+                {
+                    new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = those, Change = new Modification { AddTypes = new[] { type }, Abilities = abilities } }
+                } : null),
+            new StaticRule($@"you may cast (?<what>[a-z ]+?spells) from your graveyard using their (?<name>{GivenNames}) abilities", (p, m) => p.ParseSpells(m.Groups["what"].Value)?.Filter is CardFilter spells
+                ? Only(m, new RuleChange(RuleType.GraveyardSpellsUse) { Player = Side.You, Cards = spells, Keyword = Wording.Capitalize(m.Groups["name"].Value) }) : null),
+            new StaticRule(@"mana abilities of ~ cost an additional (?<n>\d+) life to activate", (p, m) => new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Source, Change = new Modification { LifeForMana = int.Parse(m.Groups["n"].Value) } } }),
             // Other tokens, if the player wants them
             new StaticRule("if you would create one or more tokens, you may instead create that many (?<one>.+? tokens with [a-z ]+?) or that many (?<two>.+? tokens with [a-z ]+)", (p, m) =>
             {
@@ -78,10 +161,63 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Amount>[] OwnAmounts =
         {
+            new Reading<Amount>("the number of rad counters? you have", (p, m) => new Amount(m.Value, c => c.Controller.GetCounters(CounterType.Rad))),
+            new Reading<Amount>("the amount of mana ~ produced", (p, m) => p._scope.ThatMuch),
+            new Reading<Amount>("the total of those results", (p, m) => p._scope.HasRolled ? new Amount(m.Value, c => c.DieResults.Sum()) : null),
+            new Reading<Amount>("twice (?<what>the number of counters removed this way)", (p, m) => p.ParseExpression(m.Groups["what"].Value) is Amount one ? new Amount(m.Value, c => 2 * one.Evaluate(c)) : null),
         };
 
         private static readonly Reading<List<TriggerCondition>>[] OwnEvents =
         {
+            new Reading<List<TriggerCondition>>("damage is dealt to one of the chosen players", (p, m) => p._choosesPlayer ? Demand(p.ParseEvent("a player is dealt damage"), (e, c) => e.PlayerId is int who && c.Remember(c.Source).ChosenPlayerIds.Contains(who)) : null),
+            new Reading<List<TriggerCondition>>("you lose control of (?:~|it)", (p, m) => new List<TriggerCondition>
+            {
+                new TriggerCondition(TriggerType.LosesControl, TriggerSubject.Source), new TriggerCondition(TriggerType.LeavesBattlefield, TriggerSubject.Source)
+            }),
+            new Reading<List<TriggerCondition>>("a mana ability of ~ resolves", (p, m) =>
+            {
+                p._scope.Mention(CardSet.Source);
+                p._scope.ThatMuch = Amount.FromTrigger;
+                return One(new TriggerCondition(TriggerType.ManaAbilityResolves, TriggerSubject.Source));
+            }),
+            new Reading<List<TriggerCondition>>("the chosen creature leaves the battlefield", (p, m) => !p._notesCreature ? null
+                : One(new TriggerCondition(TriggerType.LeavesBattlefield, TriggerSubject.Anything) { Fits = (e, c) => c.Source.NotedCard is (int id, int zoneChanges) && e.Card.InstanceId == id && (e.Snapshot?.ZoneChangeCount ?? e.Card.ZoneChangeCount) == zoneChanges })),
+        };
+
+        // ---------------------------------------------------------------- Abilities and words
+
+        /// <summary>A list of abilities with and without quotes: "equip {3} and "Equipped creature gets +3/+3"". Null if any of them is unknown.</summary>
+        private static CardBehavior ParseAbilityList(string text)
+        {
+            var all = new CardBehavior();
+            // A comma after a text in quotes stands inside of them.
+            foreach (var part in Regex.Split(Regex.Replace(text.Trim(), "([,.])\"(?= |$)", "\"$1"), "(?:,? and |, )(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", Options))
+            {
+                if (ParseQuoted(Wording.Capitalize(part.Trim('"', '.', ' '))) is not CardBehavior one) return null;
+                all.Include(one);
+            }
+            return all;
+        }
+
+        private static readonly Regex CapitalWord = new Regex("(?<![A-Za-z'])[A-Z][A-Za-z']*(?:-[A-Z][A-Za-z']+)*");
+
+        /// <summary>A text with one creature type instead of another, also in the plural and in "non-Human". The name of the card stays.</summary>
+        internal static string ReplaceType(string text, string name, string from, string to)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            const string placeholder = "\u0001";
+            text = (name.Length == 0 ? text : text.Replace(name, placeholder)).Replace(Subtypes.TimeLord, "Time-Lord");
+            text = CapitalWord.Replace(text, m => ParseType(m.Value) != from ? m.Value : m.Value.Equals(from.Replace(' ', '-'), StringComparison.Ordinal) ? to : to + "s");
+            text = Regex.Replace(text, $@"\b([Aa])n? (?={to}\b)", "AEIOU".Contains(to[0]) ? "$1n " : "$1 ");
+            return text.Replace("Time-Lord", Subtypes.TimeLord).Replace(placeholder, name);
+        }
+
+        // ---------------------------------------------------------------- Kinds of cards
+
+        /// <summary>What is left after a kind of cards stands in the group "noun".</summary>
+        private static readonly Reading<Func<CardInstance, EffectContext, bool>>[] OwnQualifiers =
+        {
+            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+? other than ~) and the chosen creature", (p, m) => !p._notesCreature ? null : (card, c) => !NotedCreature.Find(c).Contains(card)),
         };
 
         // ---------------------------------------------------------------- Costs

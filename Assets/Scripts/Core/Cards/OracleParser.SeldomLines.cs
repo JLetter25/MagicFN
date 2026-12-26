@@ -564,7 +564,7 @@ namespace Commander.Core.Cards
         private static ManaRestriction ParseLineRestriction(string text)
         {
             if (Regex.IsMatch(text, "^on costs other than spells from your hand$", Options)) return new ManaRestriction("not to cast spells from your hand", p => p.Spell == null || (p.SpellCard != null && p.SpellCard.Zone != ZoneType.Hand)) { AllowsOtherCosts = true };
-            if (Regex.IsMatch(text, "^to turn permanents face up$", Options)) return new ManaRestriction("only " + text, p => p.AbilitySource?.IsFaceDown == true);
+            if (Regex.IsMatch(text, "^to turn permanents face up$", Options)) return new ManaRestriction("only " + text, p => p.ActionSource?.IsFaceDown == true);
             return !Regex.IsMatch(text, @"^to cast a spell that's one or more colors without \{X\} in its mana cost$", Options) ? null
                 : new ManaRestriction("only " + text, p => p.Spell != null && p.Spell.Colors.Any(o => o != ManaType.C) && !(p.Spell.ManaCost?.XCount > 0));
         }

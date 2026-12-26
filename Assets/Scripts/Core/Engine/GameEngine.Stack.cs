@@ -22,7 +22,7 @@ namespace Commander.Core.Engine
             Record(happened);
             foreach (var (when, does) in happened.Card?.Face.Behavior.AsHappens ?? NothingToDo)
             {
-                if (when == happened.Type && happened.Card.Zone == ZoneType.Battlefield && !happened.Card.Effective.HasLostAbilities) State.AsItHappened.Enqueue((happened.Card, happened.Card.ZoneChangeCount, does));
+                if (when == happened.Type && happened.Card.Zone == ZoneType.Battlefield && !happened.Card.Effective.HasLostAbilities) ((IGameEffects)this).DoAsItHappens(happened.Card, does);
             }
             FireDelayedTriggers(happened);
             var sources = State.Battlefield.Concat(State.Emblems).ToList();
@@ -33,24 +33,32 @@ namespace Commander.Core.Engine
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield && !happened.Card.IsEmblem) sources.Add(happened.Card);
             foreach (var source in sources)
             {
-                foreach (var ability in source.Effective.Triggers)
+                var looks = source.Effective;
+                for (var i = 0; i < looks.Triggers.Count; i++)
                 {
+                    var ability = looks.Triggers[i];
                     // Abilities of cards in graveyards only work there, except for those on what has just happened to the card itself.
                     if ((ability.Zone == ZoneType.Graveyard) != (source.Zone == ZoneType.Graveyard) && (source != happened.Card || ability.Zone == ZoneType.Graveyard)) continue;
                     if (ability.Zone == ZoneType.Hand || (ability.Zone == ZoneType.Exile ? source.Zone != ZoneType.Exile : source.Zone == ZoneType.Exile && source != happened.Card)) continue;
                     if (source.Zone == ZoneType.Command && !source.IsEmblem && source != happened.Card && !ability.IsAlsoInCommandZone) continue;
-                    if (IsTriggered(ability, source, happened)) AddTrigger(ability, source, happened);
+                    if (IsTriggered(ability, source, happened, looks.FindGrant(i))) AddTrigger(ability, source, happened);
                 }
             }
         }
 
         private static readonly List<(TriggerType When, Effect Does)> NothingToDo = new List<(TriggerType When, Effect Does)>();
 
+        void IGameEffects.DoAsItHappens(CardInstance card, Effect does) => State.AsItHappened.Enqueue((card, card.ZoneChangeCount, does));
+
         /// <summary>For "As this Aura is turned face up, you may attach it to a creature." It comes before everything else, and nobody can respond.</summary>
-        private void DoAsItHappened()
+        IEnumerable<ChoiceRequest> IGameEffects.DoWhatHappened()
         {
-            var (card, moves, does) = State.AsItHappened.Dequeue();
-            if (card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == moves) StartProcess(State.GetPlayer(card.ControllerId), does.Run(ContextOf(card, card.ControllerId)));
+            while (State.AsItHappened.Count > 0)
+            {
+                var (card, moves, does) = State.AsItHappened.Dequeue();
+                if (card.Zone != ZoneType.Battlefield || card.ZoneChangeCount != moves) continue;
+                foreach (var request in does.Run(ContextOf(card, card.ControllerId))) yield return request;
+            }
         }
 
         /// <summary>For what a card does by itself, without the stack.</summary>
@@ -102,7 +110,11 @@ namespace Commander.Core.Engine
             return replacement.CausedBy.MatchesSnapshot(happened.Snapshot, new EffectContext(State, source, source.ControllerId));
         }
 
-        private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
+        /// <param name="ability">The ability.</param>
+        /// <param name="source">What has it.</param>
+        /// <param name="happened">What has happened.</param>
+        /// <param name="grant">When something gave the ability to the source, or 0 for its own. The same ability given twice has its own limit each time.</param>
+        private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened, int grant)
         {
             var when = ability.When;
             var type = when.Type == TriggerType.OpponentCastsSpell ? TriggerType.CastSpell
@@ -133,7 +145,7 @@ namespace Commander.Core.Engine
             }
             if (when.Fits?.Invoke(happened, context) == false) return false;
             return FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
-                   (!when.IsOncePerMoment || IsNewMoment(ability, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability.SharedLimit ?? ability));
+                   (!when.IsOncePerMoment || IsNewMoment(ability, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(grant == 0 ? ability.SharedLimit ?? ability : (ability.SharedLimit ?? ability, grant)));
         }
 
         private static bool FitsSubject(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)

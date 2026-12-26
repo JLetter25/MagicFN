@@ -140,7 +140,7 @@ namespace Commander.Core.Cards
         internal bool IsCycling { get; set; }
         internal bool IsEquip { get; set; }
 
-        /// <summary>For suspend, foretell and plot, which happen at once and do not use the stack.</summary>
+        /// <summary>For suspend, foretell and plot, and for mana abilities with X, which happen at once and do not use the stack.</summary>
         internal bool IsSpecialAction { get; set; }
 
         /// <summary>For the door of a Room: which half it unlocks.</summary>
@@ -157,6 +157,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Whether it belongs to the permanent by the rules and not by its text, so that it cannot be lost or forbidden.</summary>
         internal bool IsByRules => IsUnlock || IsTurnUp || IsCompanionMove;
+
+        /// <summary>Whether it is a special action (116.2) and no ability. What counts for activated abilities does not count for it.</summary>
+        internal bool IsNoAbility => IsByRules || (IsSpecialAction && (Zone == ZoneType.Hand || IsForOthers));
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -352,6 +355,12 @@ namespace Commander.Core.Cards
 
         /// <summary>A face-down permanent was turned face up. The amount is the X that was paid for it.</summary>
         TurnedFaceUp,
+
+        /// <summary>Somebody else gets control of a permanent. The player is who had it before. Leaving the battlefield is an event of its own.</summary>
+        LosesControl,
+
+        /// <summary>A mana ability of a permanent has resolved. The amount is how much mana that permanent produced.</summary>
+        ManaAbilityResolves,
 
         /// <summary>A spell was countered. The player is who did it.</summary>
         CountersSpell,
@@ -791,6 +800,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For AppliesInAllZones: which cards outside the battlefield it is about, by what they look like. Creature cards if it is null.</summary>
         internal Func<Characteristics, bool> CardsElsewhere { get; set; }
+
+        /// <summary>For AppliesInAllZones: only for spells besides the battlefield, as in "permanent spells you control are enchantments".</summary>
+        internal bool OnlySpellsElsewhere { get; set; }
 
         /// <summary>For "You control enchanted creature."</summary>
         public bool GrantsControl { get; internal set; }

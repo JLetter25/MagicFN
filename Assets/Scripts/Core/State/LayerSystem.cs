@@ -101,6 +101,7 @@ namespace Commander.Core.State
             {
                 foreach (var (source, ability) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId))
                 {
+                    if (ability.OnlySpellsElsewhere && card.Zone != ZoneType.Stack) continue;
                     if (ability.CardsElsewhere?.Invoke(looks) ?? looks.HasType("Creature")) looks.ChangeTypes(ability.Change, source.ChosenType);
                 }
             }

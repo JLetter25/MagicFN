@@ -77,10 +77,11 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             if (state.FindRules(RuleType.PaysLifeForBlack, player).Any()) used.Mana = used.Mana.WithPhyrexianBlack();
-            used.Mana = used.Mana.PaidWith(FindManaUse(state, player, r => !r.Ability.Rule.ForSpells && r.Fits(r.Ability.Rule.Cards, card)));
+            used.Mana = used.Mana.PaidWith(FindManaUse(state, player, r => !r.Ability.Rule.ForSpells && !(r.Ability.Rule.ForAbilities && ability.IsNoAbility) && r.Fits(r.Ability.Rule.Cards, card)));
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
-            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false))
+            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip) &&
+                (r.Ability.Rule.OnlyAbilities?.Invoke(ability) ?? !ability.IsNoAbility)))
             {
                 if (rule.Ability.Rule.IfTarget is CardFilter target)
                 {
@@ -612,7 +613,8 @@ namespace Commander.Core.Engine
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
             ExtraGeneric = FindExtraGeneric(x, phyrexianPaidWithLife),
             OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (Ability as ActivatedAbility)?.OnlyColor,
-            Purpose = IsOnlyPayment ? null : (Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)).With(Mana?.XCount > 0)
+            Purpose = IsOnlyPayment ? null : (Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null)
+                : Ability is ActivatedAbility activated ? ManaPurpose.Activate(Card, activated) : ManaPurpose.Activate(Card)).With(Mana?.XCount > 0)
         };
 
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>

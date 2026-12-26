@@ -183,6 +183,18 @@ namespace Commander.Core.Cards
             {
                 return (game, c, _, __, amount) => game.MoveCards(c.Controller.Library.Take(game.FindMillCount(c.ControllerId, amount * (mill.Groups["times"].Success ? 2 : 1))).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
             }
+            if (Regex.IsMatch(text, "^an opponent of your choice gains control of (?:it|~)$", Options)) return (game, c, _, __, ___) => game.DoAsItHappens(c.Source, new Script(OwnScripts.GiveToOpponent));
+            var radiates = Regex.Match(text, @"^remove that many (?<type>[^ ]+) counters from (?:it|~), then give each player a rad counter for each \k<type> counter removed this way$", Options);
+            if (radiates.Success)
+            {
+                return (game, c, _, __, amount) =>
+                {
+                    var count = Math.Min(amount, c.Source.GetCounters(radiates.Groups["type"].Value));
+                    if (count <= 0) return;
+                    game.AddCounters(c.Source.InstanceId, radiates.Groups["type"].Value, -count);
+                    foreach (var player in c.State.LivingPlayers.ToList()) game.AddPlayerCounters(player.PlayerId, CounterType.Rad, count);
+                };
+            }
             return null;
         }
 

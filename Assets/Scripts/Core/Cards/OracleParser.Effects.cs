@@ -331,7 +331,7 @@ namespace Commander.Core.Cards
         private static readonly Regex ForEach = new Regex(@"^(?:for each (?<noun>[^,]+), (?<rest>.+)|(?<rest>.+) for each (?<noun>[^,]+?)(?<tail> until end of turn)?)$", Options);
         private static readonly Regex May = new Regex(@"^(?<who>.+?) may (?<rest>.+)$", Options);
         private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
-            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|the exiled card's owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
+            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|the exiled card's owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents|the (?:other )?chosen player) (?<rest>[a-z]+(?: .+)?)$", Options);
 
         /// <summary>
         /// How many parts of the current line have been tried. A long list of conditions can be taken apart in millions of ways, which

@@ -543,7 +543,7 @@ namespace Commander.Core.Engine
             enterContext.ChosenType = chosenType;
             if (entered != null) enterContext.EntersWith = entered;
             foreach (var request in rule?.First?.Run(enterContext) ?? Enumerable.Empty<ChoiceRequest>()) yield return request;
-            isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true;
+            isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true || spell?.CastingOption == "Sneak";
             var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
             {

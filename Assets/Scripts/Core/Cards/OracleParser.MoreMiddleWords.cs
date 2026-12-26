@@ -505,7 +505,7 @@ namespace Commander.Core.Cards
         private bool AddMoreMiddleQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             if (!_isSeldom) return false;
-            foreach (var reading in MoreMiddleQualifiers.Concat(LateMiddleQualifiers))
+            foreach (var reading in MoreMiddleQualifiers.Concat(LateMiddleQualifiers).Concat(OwnQualifiers))
             {
                 if (!reading.TryApply(this, text, out var fits, out var match) || fits == null) continue;
                 conditions.Add(fits);

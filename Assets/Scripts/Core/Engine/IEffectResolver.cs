@@ -122,6 +122,12 @@ namespace Commander.Core.Engine
         void TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
         void TurnFaceDown(int cardId, int faceIndex = SpecialFace.FaceDown);
 
+        /// <summary>For what a permanent does by itself as something happens to it: it is done before anything else, and nobody can respond to it.</summary>
+        void DoAsItHappens(CardInstance card, Effect does);
+
+        /// <summary>Does it now, between two parts of an effect.</summary>
+        IEnumerable<ChoiceRequest> DoWhatHappened();
+
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
         void Sacrifice(IReadOnlyList<int> cardIds);
         void CounterSpell(int cardId);

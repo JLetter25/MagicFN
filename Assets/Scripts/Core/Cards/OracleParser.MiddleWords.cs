@@ -58,7 +58,7 @@ namespace Commander.Core.Cards
         private static readonly Regex Renowns = new Regex(@"^Renown (?<n>\d+)\.?$", Options);
         private static readonly Regex Poisons = new Regex(@"^Poisonous (?<n>\d+)\.?$", Options);
         private static readonly Regex Flanks = new Regex(@"^Flanking\.?$", Options);
-        private const string GivenNames = "prowl|evoke|replicate|emerge|blitz|dash|spectacle|buyback|offspring|warp|flashback|mayhem|ninjutsu|foretell|miracle|encore|freerunning";
+        private const string GivenNames = "prowl|evoke|replicate|emerge|blitz|dash|spectacle|buyback|offspring|warp|flashback|mayhem|ninjutsu|foretell|miracle|encore|freerunning|sneak";
         private static readonly Regex GivenToSpells = new Regex($@"^(?:Each )?(?<what>[A-Za-z ,-]*?spells?(?: with mana value \d+ or (?:greater|less))?) you cast(?<from> from your hand)? (?:has|have|gains?) (?<name>{GivenNames})(?: (?<cost>\{{[^. ]+\}}))?(?: as you cast (?:it|them))?\." +
             @"(?<equal> (?:The|Its) \k<name> cost is equal to (?:its|that card's) mana cost(?: reduced by \{(?<less>\d+)\})?\.)?$", Options);
         private static readonly Regex GivenToCards = new Regex($@"^(?<turn>During your turn, )?(?:each )?(?<what>[A-Za-z ,-]+? cards?)(?: and (?<other>[A-Za-z ,-]+? cards?))? in your (?<where>hand|graveyard)(?: without (?<without>[a-z]+))? (?:has|have) (?<name>{GivenNames})" +
@@ -75,7 +75,7 @@ namespace Commander.Core.Cards
             if (_alsoFromGraveyard == null) return;
             var option = _behavior.CastingOptions.FirstOrDefault(o => o.Name == _alsoFromGraveyard);
             if (option == null) _behavior.UnimplementedLines.Add($"You may cast this card from your graveyard using its {_alsoFromGraveyard.ToLowerInvariant()} ability.");
-            else _behavior.CastingOptions.Add(new CastingOption(option.Name) { InsteadOfMana = option.InsteadOfMana, IsWithoutMana = option.IsWithoutMana, Extra = option.Extra, Condition = option.Condition, IsFromGraveyard = true, StaysAfterwards = true });
+            else _behavior.CastingOptions.Add(option.FromGraveyard());
         }
 
         /// <summary>What a keyword with a cost does on a card that gets it from another one. Null if it does nothing on such a card.</summary>

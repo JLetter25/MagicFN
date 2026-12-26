@@ -522,7 +522,8 @@ namespace Commander.Core.Engine
         public static IEnumerable<CardInstance> GetSacrificesForMana(GameState state, PlayerState player, CardInstance card, ManaOption option)
         {
             var context = new EffectContext(state, card, player.PlayerId);
-            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context) && !IsBarredAsCost(state, c));
+            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context) && !IsBarredAsCost(state, c) &&
+                (!option.IsOfSacrificed || (option.Produces.Count > 0 ? CouldProduce(state, c, option.Produces[0]) : !AllTypes.Any(type => CouldProduce(state, c, type)))));
         }
 
         /// <summary>"Players can't pay life or sacrifice creatures to cast spells or activate abilities."</summary>
@@ -533,10 +534,15 @@ namespace Commander.Core.Engine
         /// does not matter, but what its ability looks for does.
         /// </summary>
         private static bool CanLandsProduce(GameState state, IEnumerable<PlayerState> players, ManaType color, Func<CardInstance, bool> isWanted = null) =>
-            players.Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land") && isWanted?.Invoke(c) != false).Any(land => land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && !o.NeedsOwnLandColor &&
-                ((o.ProducesNow?.Invoke(new EffectContext(state, land, p.PlayerId)) ?? o.Produces).Contains(color) || o.AnyCombinationOf?.Contains(color) == true) &&
-                (!o.IsColorCondition || o.Condition.IsMet(new EffectContext(state, land, p.PlayerId))) &&
-                (!o.NeedsCommanderColor || p.CommanderColorIdentity.Contains(color.ToString())))));
+            players.Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land") && isWanted?.Invoke(c) != false).Any(land => CouldProduce(state, land, color)));
+
+        private static readonly ManaType[] AllTypes = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G, ManaType.C };
+
+        /// <summary>Whether a mana ability of this land makes such mana, if it could be used now or not (106.7).</summary>
+        private static bool CouldProduce(GameState state, CardInstance land, ManaType type) => land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && !o.NeedsOwnLandColor &&
+            ((o.ProducesNow?.Invoke(new EffectContext(state, land, land.ControllerId)) ?? o.Produces).Contains(type) || o.AnyCombinationOf?.Contains(type) == true) &&
+            (!o.IsColorCondition || o.Condition.IsMet(new EffectContext(state, land, land.ControllerId))) &&
+            (!o.NeedsCommanderColor || state.GetPlayer(land.ControllerId).CommanderColorIdentity.Contains(type.ToString())));
 
         private static string GetCastError(GameState state, PlayerState player, CastSpell action)
         {
@@ -691,9 +697,10 @@ namespace Commander.Core.Engine
                     .Where(o => isTime || o?.IsAnyTime == true).Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
                     .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, action.TapsForMana)));
             }
-            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells && (isTime || p.IsAnyTime)))
+            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells))
             {
                 ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
+                    .Where(w => isTime || permission.IsAnyTime || w.Option?.IsAnyTime == true)
                     .Where(w => action.Option == null || action.Option == (permission.Name ?? w.Option?.Name ?? CastSpell.Normally)));
             }
             return ways;
@@ -750,8 +757,13 @@ namespace Commander.Core.Engine
         {
             if (face.IsLand) return Enumerable.Empty<CastingOption>();
             var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
-            return state.FindRules(RuleType.SpellsHaveAbilities, player).Where(r => (r.Ability.Rule.Zone ?? card.Zone) == card.Zone && FitsSpell(state, player, r, card, index))
+            var options = state.FindRules(RuleType.SpellsHaveAbilities, player).Where(r => (r.Ability.Rule.Zone ?? card.Zone) == card.Zone && FitsSpell(state, player, r, card, index))
                 .Select(r => r.Ability.Rule.Gives(card)).Where(given => given != null).SelectMany(given => given.CastingOptions);
+            if (card.Zone != ZoneType.Graveyard) return options;
+            var usable = state.FindRules(RuleType.GraveyardSpellsUse, player).Where(r => FitsSpell(state, player, r, card, index)).Select(r => r.Ability.Rule.Keyword).ToList();
+            if (usable.Count == 0) return options;
+            var all = options.ToList();
+            return all.Concat(face.Behavior.CastingOptions.Concat(all).Where(o => !o.IsFromGraveyard && usable.Contains(o.Name)).Select(o => o.FromGraveyard()).ToList());
         }
 
         private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
@@ -827,7 +839,7 @@ namespace Commander.Core.Engine
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
-            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (!ability.IsNoAbility && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";

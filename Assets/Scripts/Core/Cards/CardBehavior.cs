@@ -213,6 +213,14 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Sliver spells you cast have replicate": the abilities that the card has once it is cast this way. Null for its own.</summary>
         internal CardBehavior Given { get; set; }
+
+        /// <summary>The same way to cast the card, but from the graveyard.</summary>
+        internal CastingOption FromGraveyard()
+        {
+            var copy = (CastingOption)MemberwiseClone();
+            (copy.IsFromGraveyard, copy.StaysAfterwards) = (true, true);
+            return copy;
+        }
     }
 
     /// <summary>

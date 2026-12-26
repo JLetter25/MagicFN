@@ -99,6 +99,7 @@ namespace Commander.Core.Engine
             DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
+            Trigger(new TriggerEvent(TriggerType.ManaAbilityResolves) { Card = card, PlayerId = player.PlayerId, Amount = mana.Count(u => u.From == card) });
             if (option.After != null)
             {
                 // It needs a source and a controller like any ability, but never goes on the stack (605.3b).
@@ -265,7 +266,14 @@ namespace Commander.Core.Engine
                 // The item never gets onto the stack, but it knows what was paid, such as the creature that Food Chain exiled.
                 var direct = CreateItem(announcement, StackItemKind.Ability);
                 PayCosts(announcement, direct);
+                var before = _manaAdded;
                 foreach (var request in _effects.Resolve(direct, this)) yield return request;
+                // With X it is no option of the automatic payment, but still a mana ability.
+                if (_manaAdded > before)
+                {
+                    if (ability.Cost.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
+                    Trigger(new TriggerEvent(TriggerType.ManaAbilityResolves) { Card = card, PlayerId = player.PlayerId, Amount = _manaAdded - before });
+                }
                 if (ability.IsCompanionMove) WriteLog($"{player.Name} puts their companion {card.Name} into their hand.");
                 // Nobody else may learn which card was foretold.
                 if (card.Zone == ZoneType.Battlefield && !ability.IsByRules) WriteLog($"{player.Name} uses {card.Name}.");

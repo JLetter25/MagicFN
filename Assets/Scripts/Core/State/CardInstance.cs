@@ -360,8 +360,13 @@ namespace Commander.Core.State
             get
             {
                 var face = FaceToCopy;
-                if (_textBox == null || IsFaceDown) return face;
-                if (_faceWithText.Before != face) _faceWithText = (face, face.WithTextOf(_textBox));
+                if ((_textBox == null && _otherWords == null) || IsFaceDown) return face;
+                if (_faceWithText.Before != face)
+                {
+                    var after = _textBox == null ? face : face.WithTextOf(_textBox);
+                    foreach (var (from, to) in _otherWords ?? new List<(string From, string To)>()) after = after.WithType(from, to);
+                    _faceWithText = (face, after);
+                }
                 return _faceWithText.After;
             }
         }
@@ -378,6 +383,16 @@ namespace Commander.Core.State
             var (mine, theirs) = (Face, other.Face);
             (_textBox, other._textBox) = (theirs, mine);
             (_faceWithText, other._faceWithText) = (default, default);
+            _state.Touch();
+        }
+
+        private List<(string From, string To)> _otherWords;
+
+        /// <summary>For "change the text of that creature by replacing all instances of one creature type with Vampire", for as long as this is the same permanent.</summary>
+        internal void ReplaceType(string from, string to)
+        {
+            (_otherWords = _otherWords ?? new List<(string From, string To)>()).Add((from, to));
+            _faceWithText = default;
             _state.Touch();
         }
 
@@ -639,6 +654,7 @@ namespace Commander.Core.State
             IsExiledFromStack = false;
             CopiedFace = null;
             _textBox = null;
+            _otherWords = null;
             ChosenType = null;
             ChosenPlayerIds = Array.Empty<int>();
             ChosenKeywords = Array.Empty<string>();

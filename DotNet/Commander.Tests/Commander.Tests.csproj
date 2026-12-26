@@ -1,16 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- This one is only for compiling: with the library that Unity has, which lacks what .NET added later. -->
+    <TargetFramework Condition="'$(NUnitVersion)' == '3.5.0'">netstandard2.1</TargetFramework>
     <IsPackable>false</IsPackable>
     <!-- An older one shows what fails in Unity. CLAUDE.md says how. -->
     <NUnitVersion Condition="'$(NUnitVersion)' == ''">3.14.0</NUnitVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(ScriptsPath)Tests/**/*.cs" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Condition="'$(NUnitVersion)' != '3.5.0'" Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <!-- Unity's test framework is built on NUnit 3, so do not move to NUnit 4. -->
     <PackageReference Include="NUnit" Version="$(NUnitVersion)" />
-    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Condition="'$(NUnitVersion)' != '3.5.0'" Include="NUnit3TestAdapter" Version="4.6.0" />
     <ProjectReference Include="../Commander.Core/Commander.Core.csproj" />
     <ProjectReference Include="../Commander.Network/Commander.Network.csproj" />
     <ProjectReference Include="../Commander.Services/Commander.Services.csproj" />

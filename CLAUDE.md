@@ -261,7 +261,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   `Protocol.Version` is 11, because a guest is asked new questions and is shown open hands and top cards.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
-  Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, and
+  Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
   `dotnet test DotNet/Commander.Tests -p:NUnitVersion=3.7.1` what fails. Version 3.5.0 itself cannot run on .NET 10.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section
   when it changes.

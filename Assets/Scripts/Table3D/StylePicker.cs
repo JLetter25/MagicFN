@@ -50,7 +50,7 @@ namespace Commander.Table3D
         private void ShowTiles()
         {
             _tiles.Clear();
-            AddTile(StyleChoice.Automatic, "Fits your deck", _fitting, "auto").tooltip = "In the colors of your commander.";
+            AddTile(StyleChoice.Automatic, "Fits your deck", _fitting, "auto").tooltip = _kind == StyleKind.Mat ? "The mats of all colors of your deck, as one picture." : "In a color of your deck.";
             foreach (var ready in TableStyles.Get(_kind)) AddTile(StyleChoice.Of(ready), ready.Name, _pictures.Get(ready), ready.Id);
             if (_kind == StyleKind.Mat) AddTile(StyleChoice.Plain, "No picture", null, "plain");
             var own = _own.GetAll(_kind);

@@ -167,7 +167,7 @@ namespace Commander.Table3D
                 var printed = new FlatShapes { ImagePart = new Rect(part.X, part.Y, part.Width, part.Height) };
                 printed.AddBox(area, Vector2.one * (MatCorner - EdgeWidth), Color.white);
                 printed.WriteTo(mesh);
-                var shade = MatShape.FindShade(picture.Light);
+                var shade = picture.Shade;
                 material.color = new Color(shade, shade, shade).gamma; // Unity makes colors of a material linear again.
                 material.mainTexture = picture.Texture;
                 shape.SetActive(true);

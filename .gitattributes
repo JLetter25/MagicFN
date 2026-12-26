@@ -175,3 +175,7 @@ Assets/Scripts/Client/Resources/Fonts/*.ttf !filter !diff !merge binary
 
 # The icon of the app, for the same reason.
 Assets/Icon/*.png !filter !diff !merge binary
+
+# The play mats and card backs, for the same reason.
+Assets/Scripts/Table3D/Resources/Mats/*.jpg !filter !diff !merge binary
+Assets/Scripts/Table3D/Resources/Backs/*.jpg !filter !diff !merge binary

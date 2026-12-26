@@ -89,6 +89,7 @@ namespace Commander.Table3D
             _arrowObjects = new ArrowObjects(transform);
             _effects = new EffectLayer(transform);
             _art = new CardArt(_services.Scryfall);
+            LoadStyles();
             LoadSettings();
             LoadOnline();
             LoadUpdates();
@@ -120,6 +121,7 @@ namespace Commander.Table3D
             _services = null;
             _playMat?.Dispose();
             _playMat = null;
+            UnloadStyles();
             _arrowObjects?.Dispose();
             _arrowObjects = null;
             _effects?.Dispose();
@@ -229,6 +231,7 @@ namespace Commander.Table3D
             _lastPreviewed = null;
             _shownLife.Clear();
             _commanders.Clear();
+            _commanderCards.Clear();
             _endPanel.Close();
             StartStory();
             _view.ShowBoard();
@@ -303,7 +306,7 @@ namespace Commander.Table3D
             _layout = new TableLayout(view, _tableWidth, _view.Seat, IsAskingOnTable);
             FindCommanders(view);
             ShowEvents();
-            _playMat.Show(_layout.Areas);
+            _playMat.Show(_layout.Areas, _layout.Mats, player => FindPicture(StyleKind.Mat, player));
             if (!_motion.IsBeforeHit) ShowTurn(view);
             ShowView();
             ShowLabels(view);
@@ -311,6 +314,7 @@ namespace Commander.Table3D
             if (!_motion.IsBeforeHit || !_game.IsOver) ShowPanel(); // The end is not told before the last hit.
             ShowEnd(view);
             _images.ReleaseUnused();
+            if (!_settings.IsOpen) _stylePictures.ReleaseUnused(); // The settings show more of them than the table.
         }
     }
 }

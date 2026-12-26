@@ -130,6 +130,8 @@ namespace Commander.Network
         {
             var card = new TableCard(_reader.ReadByte(), (ZoneType)_reader.ReadByte(), _reader.ReadInt32(), _reader.ReadList(_reader.ReadInt32));
             if (!card.IsFaceUp) return card;
+            card.OwnerId = _reader.ReadByte();
+            card.IsTurned = _reader.ReadBoolean();
             var face = ReadFace();
             card.Name = face.Name;
             card.TypeLine = face.TypeLine;

@@ -82,7 +82,7 @@ namespace Commander.Table3D
             }
             _motion.Show(_layout, events, look == _shownLook);
             _shownLook = look;
-            _cardObjects.Show(_motion.DrawOrder, _images);
+            _cardObjects.Show(_motion.DrawOrder, _images, FindBack);
             ShowEffects();
 
             var turn = events.LastOrDefault(e => e.Kind == TableEventKind.TurnBegins);

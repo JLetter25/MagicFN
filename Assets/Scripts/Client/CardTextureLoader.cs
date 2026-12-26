@@ -14,17 +14,7 @@ namespace Commander.Client
             var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Cards are often drawn much smaller than their image. Without the smaller versions of a mip chain, the
-            // text and lines on them break up into dots.
-            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true)
-            {
-                name = Path.GetFileNameWithoutExtension(path),
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Trilinear,
-                anisoLevel = 4,
-                mipMapBias = -0.5f,
-                hideFlags = HideFlags.DontSave
-            };
+            var texture = CreateTexture(Path.GetFileNameWithoutExtension(path));
             if (texture.LoadImage(bytes, markNonReadable: false))
             {
                 DarkenCorners(texture);
@@ -36,6 +26,20 @@ namespace Commander.Client
             File.Delete(path); // Unreadable, so let the next attempt download it again.
             throw new InvalidDataException("The saved card image was damaged. Select the card again to download it.");
         }
+
+        /// <summary>
+        /// For a picture that is loaded into it. Cards are often drawn much smaller than their image. Without the smaller versions of a
+        /// mip chain, the text and lines on them break up into dots.
+        /// </summary>
+        public static Texture2D CreateTexture(string name) => new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true)
+        {
+            name = name,
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 4,
+            mipMapBias = -0.5f,
+            hideFlags = HideFlags.DontSave
+        };
 
         /// <summary>
         /// The see-through corners of a card image are white underneath, which shows as light marks when the image is drawn

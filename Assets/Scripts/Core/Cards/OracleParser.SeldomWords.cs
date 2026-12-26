@@ -109,7 +109,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSeldomCondition(string text)
         {
-            if ((ParseStoryCondition(text) ?? ParseDeedCondition(text) ?? ParseStepCondition(text) ?? ParseLineCondition(text) ?? ParseOfferCondition(text) ?? ParseRestCondition(text) ?? ParseEndCondition(text) ?? ReadFrom(OwnConditions, text)) is Condition told) return told;
+            if ((ParseStoryCondition(text) ?? ParseDeedCondition(text) ?? ParseStepCondition(text) ?? ParseLineCondition(text) ?? ParseOfferCondition(text) ?? ParseRestCondition(text) ?? ParseEndCondition(text) ?? ReadFrom(OwnConditions, text) ?? ReadFrom(OddConditions, text)) is Condition told) return told;
             foreach (var (from, to) in SeldomConditions)
             {
                 if (from.IsMatch(text)) return ParseCondition(from.Replace(text, to));

@@ -444,7 +444,7 @@ namespace Commander.Table3D
             var isAttacked = State.Combat?.Attackers.Any(a => a.DefendingPlayerId == Actor) == true;
             var isBeforeBlocks = isAttacked && State.Step == TurnStep.DeclareAttackers;
             var isBeforeDamage = isAttacked && State.Step == TurnStep.DeclareBlockers;
-            _isResponse = (isLastChance && CanPlaySomething) || (isBeforeDamage && CanAnswer) || (isBeforeBlocks && Plays.Any(IsCreatureSpell));
+            _isResponse = (isLastChance && CanPlaySomething) || (isBeforeDamage && CanAnswer) || (isBeforeBlocks && Plays.Any(p => IsCreatureSpell(p) || LegalActionGenerator.IsOnlyForThisStep(State, p)));
             return pass;
         }
 

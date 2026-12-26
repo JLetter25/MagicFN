@@ -145,5 +145,43 @@ namespace Commander.Core.Effects
             c.LastAmount = chosen.Count;
             foreach (var request in then.Run(c)) yield return request;
         }
+
+        // ---------------------------------------------------------------- What returns as something else
+
+        /// <summary>"Return it to the battlefield. It's an Aura enchantment with enchant creature you control and ..., and it loses all other abilities."</summary>
+        /// <param name="c">For the trigger of the permanent that died.</param>
+        /// <param name="enchant">What it can enchant.</param>
+        /// <param name="given">The only other abilities that it has.</param>
+        public static IEnumerable<ChoiceRequest> ReturnAsAura(EffectContext c, TargetSpec enchant, CardBehavior given)
+        {
+            if (!(c.Trigger?.Card is CardInstance dead) || dead.IsToken || dead.Zone != ZoneType.Graveyard || dead.ZoneChangeCount != c.Remember(dead).ZoneChangeCount + 1) yield break;
+            c.Selected.Clear();
+            // It keeps its name, its colors and its supertypes.
+            var change = new Modification { ReplacesTypes = true, AddTypes = new[] { "Enchantment", "Aura" }, RemovesAbilities = true, Abilities = given };
+            var enter = new MoveToZone(new CardSet(dead.Name, _ => new[] { dead }), ZoneType.Battlefield) { UnderYourControl = true };
+            c.Game.EntersEnchanting = enchant;
+            try
+            {
+                foreach (var request in EnterAs.Create(enter, new ChangeUntilEot(CardSet.Selected, _ => change) { Duration = Duration.Permanent }).Run(c)) yield return request;
+            }
+            finally
+            {
+                c.Game.EntersEnchanting = null;
+            }
+        }
+
+        /// <summary>"Turn this creature face up. If you can't, exile it, then you may cast the exiled card without paying its mana cost."</summary>
+        public static IEnumerable<ChoiceRequest> TurnUpOrCast(EffectContext c)
+        {
+            var card = c.Source;
+            if (!c.IsSourceStillThere || card.Zone != ZoneType.Battlefield) yield break;
+            // What is face up already cannot be turned face up either.
+            var isTurned = card.IsFaceDown;
+            foreach (var request in c.Game.TurnFaceUp(card.InstanceId)) yield return request;
+            if (isTurned && !card.IsFaceDown) yield break;
+            c.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+            if (card.IsToken || card.Zone != ZoneType.Exile) yield break;
+            foreach (var request in new CastNow(new CardSet(card.Name, _ => new[] { card })) { IsFree = true }.Run(c)) yield return request;
+        }
     }
 }

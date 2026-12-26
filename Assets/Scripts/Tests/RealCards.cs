@@ -1669,6 +1669,10 @@ namespace Commander.Tests
             Card("Bronzebeak Foragers", "{3}{W}", "Creature — Dinosaur",
                 "When this creature enters, for each opponent, exile up to one target nonland permanent that player controls until this creature leaves the " +
                 "battlefield.\n{X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard. You gain X life.", "3", "4"),
+            Card("Bronzehide Lion", "{G}{W}", "Creature — Cat",
+                "{G}{W}: This creature gains indestructible until end of turn.\nWhen this creature dies, return it to the battlefield. It's an Aura " +
+                "enchantment with enchant creature you control and \"{G}{W}: Enchanted creature gains indestructible until end of turn,\" and it loses all " +
+                "other abilities.", "3", "3"),
             Card("Brood Sliver", "{4}{G}", "Creature — Sliver",
                 "Whenever a Sliver deals combat damage to a player, its controller may create a 1/1 colorless Sliver creature token.", "3", "3"),
             Card("Broodcaller Scourge", "{5}{G}{G}", "Creature — Dragon",
@@ -1871,6 +1875,10 @@ namespace Commander.Tests
             Card("Capital Punishment", "{4}{B}{B}", "Sorcery",
                 "Council's dilemma — Starting with you, each player votes for death or taxes. Each opponent sacrifices a creature of their choice for each death " +
                 "vote and discards a card for each taxes vote."),
+            Card("Capricopian", "{X}{G}", "Creature — Goat Hydra",
+                "This creature enters with X +1/+1 counters on it.\n{2}: Put a +1/+1 counter on this creature, then you may reselect which player this " +
+                "creature is attacking. Only the player this creature is attacking may activate this ability and only during the declare attackers step. " +
+                "(It can't attack its controller.)", "0", "0"),
             Card("Captain America, First Avenger", "{R}{W}{U}", "Legendary Creature — Human Soldier Hero",
                 "Throw ... — {3}, Unattach an Equipment from Captain America: He deals damage equal to that Equipment's mana value divided as you choose " +
                 "among one, two, or three targets.\n... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to " +
@@ -4061,6 +4069,9 @@ namespace Commander.Tests
             Card("Espers to Magicite", "{3}{B}", "Instant",
                 "Exile each opponent's graveyard. When you do, choose up to one target creature card exiled this way. Create a token that's a copy of that card, " +
                 "except it's an artifact and it loses all other card types."),
+            Card("Essence Anchor", "{2}{U}", "Artifact",
+                "At the beginning of your upkeep, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\n{T}: Create a " +
+                "2/2 black Zombie Druid creature token. Activate only during your turn and only if a card left your graveyard this turn."),
             Card("Essence Channeler", "{1}{W}", "Creature — Bat Cleric",
                 "As long as you've lost life this turn, this creature has flying and vigilance.\nWhenever you gain life, put a +1/+1 counter on this " +
                 "creature.\nWhen this creature dies, put its counters on target creature you control.", "2", "1"),
@@ -4104,6 +4115,10 @@ namespace Commander.Tests
                 "the battlefield.)", "4", "4"),
             Card("Ethersworn Canonist", "{1}{W}", "Artifact Creature — Human Cleric",
                 "Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells.", "2", "2"),
+            Card("Etrata, Deadly Fugitive", "{1}{U}{B}", "Legendary Creature — Vampire Assassin",
+                "Deathtouch\nFace-down creatures you control have \"{2}{U}{B}: Turn this creature face up. If you can't, exile it, then you may cast the " +
+                "exiled card without paying its mana cost.\"\nWhenever an Assassin you control deals combat damage to an opponent, cloak the top card of " +
+                "that player's library.", "1", "4"),
             Card("Etrata, the Silencer", "{2}{U}{B}", "Legendary Creature — Vampire Assassin",
                 "Etrata can't be blocked.\nWhenever Etrata deals combat damage to a player, exile target creature that player controls and put a hit " +
                 "counter on that card. That player loses the game if they own three or more exiled cards with hit counters on them. Etrata's owner " +
@@ -5576,6 +5591,10 @@ namespace Commander.Tests
                 "Nonbasic lands are Islands.", "2", "2"),
             Card("Harmonic Sliver", "{1}{G}{W}", "Creature — Sliver",
                 "All Slivers have \"When this permanent enters, destroy target artifact or enchantment.\"", "1", "1"),
+            Card("Harold and Bob, First Numens", "{2}{G}", "Legendary Creature — Treefolk Mutant",
+                "Reach, vigilance\nWhen Harold and Bob dies, if it was a creature, return it to the battlefield. It's an Aura enchantment with enchant " +
+                "Forest you control and \"Enchanted Forest has '{T}: Add three mana of any one color. You get two rad counters.'\" Harold and Bob loses " +
+                "all other abilities.", "3", "3"),
             Card("Haru, Hidden Talent", "{1}{G}", "Legendary Creature — Human Peasant Ally",
                 "Whenever another Ally you control enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a " +
                 "+1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)", "1", "1"),
@@ -7757,6 +7776,9 @@ namespace Commander.Tests
             Card("Marisi, Breaker of the Coil", "{1}{R}{G}{W}", "Legendary Creature — Cat Warrior",
                 "Your opponents can't cast spells during combat.\nWhenever a creature you control deals combat damage to a player, goad each creature that player " +
                 "controls. (Until your next turn, those creatures attack each combat if able and attack a player other than you if able.)", "5", "4"),
+            Card("Market Gnome", "{W}", "Artifact Creature — Gnome",
+                "When this creature dies, you gain 1 life and draw a card.\nWhen this creature is exiled from the battlefield while you're activating a " +
+                "craft ability, you gain 1 life and draw a card.", "0", "3"),
             Card("Markov Baron", "{2}{B}", "Creature — Vampire Noble",
                 "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's " +
                 "color.)\nLifelink\nOther Vampires you control get +1/+1.\nMadness {2}{B} (If you discard this card, discard it into exile. When you do, cast it " +

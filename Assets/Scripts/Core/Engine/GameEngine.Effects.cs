@@ -767,6 +767,7 @@ namespace Commander.Core.Engine
 
         Action<CardInstance> IGameEffects.AsItEnters { get; set; }
         bool IGameEffects.IsEnteringWithoutAbilities { get; set; }
+        TargetSpec IGameEffects.EntersEnchanting { get; set; }
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
         {

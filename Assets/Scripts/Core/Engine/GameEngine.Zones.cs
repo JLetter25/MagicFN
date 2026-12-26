@@ -54,7 +54,7 @@ namespace Commander.Core.Engine
                 };
                 if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host)) snapshot.Host = (host, host.ZoneChangeCount);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
-                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
+                Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment, CrafterId = _crafterId });
                 EndLinkedExiles(card);
             }
             // "Instead exile it with a void counter on it": found while whatever says so is still there.
@@ -566,17 +566,20 @@ namespace Commander.Core.Engine
 
             int? attachTo = null;
             int? enchantedPlayerId = null;
-            if (face.HasType("Aura") && face.Behavior.Enchant != null)
+            // Some effects make an Aura of a card that is none.
+            var enchantGiven = card.IsToken ? null : ((IGameEffects)this).EntersEnchanting;
+            var enchant = enchantGiven ?? (face.HasType("Aura") ? face.Behavior.Enchant : null);
+            if (enchant != null)
             {
                 // A copy of an Aura was not cast as one, so its spell has no target.
-                if (spell != null && copiedFace == null)
+                if (spell != null && copiedFace == null && enchantGiven == null)
                 {
                     attachTo = spell.LegalTargets[0].CardId;
                     enchantedPlayerId = spell.LegalTargets[0].PlayerId;
                 }
-                else if (face.Behavior.Enchant.Cards == null)
+                else if (enchant.Cards == null)
                 {
-                    var players = State.TurnOrderFrom(controllerId).Where(p => face.Behavior.Enchant.Players != Side.Opponent || p != player).ToList();
+                    var players = State.TurnOrderFrom(controllerId).Where(p => enchant.Players != Side.Opponent || p != player).ToList();
                     if (players.Count == 0) yield break;
                     var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which player it enchants.", players.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
                     yield return ask;
@@ -586,7 +589,7 @@ namespace Commander.Core.Engine
                 {
                     // Without a spell nothing is targeted, so hexproof does not matter.
                     var context = new EffectContext(State, card, controllerId);
-                    var hosts = face.Behavior.Enchant.Cards?.FindIn(face.Behavior.Enchant.Zone, context).Where(c => !c.IsProtectedFrom(card) && entered?.Contains(c) != true).ToList();
+                    var hosts = enchant.Cards?.FindIn(enchant.Zone, context).Where(c => !c.IsProtectedFrom(card) && entered?.Contains(c) != true).ToList();
                     if (hosts == null || hosts.Count == 0) yield break;
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it enchants.", hosts, "Enchant {0}");
                     yield return ask;
@@ -666,6 +669,7 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            card.EnchantGiven = enchantGiven;
             if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
             card.ChosenPlayerId = chosenPlayerId;
@@ -705,7 +709,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{card.Name} is attached to {State.GetPlayer(enchantedId).Name}.");
             }
             // Animate Dead is attached to a card in a graveyard at first.
-            if (attachTo != null && face.Behavior.Enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
+            if (attachTo != null && enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
             else if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters, entered), controllerId);
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
@@ -930,7 +934,7 @@ namespace Commander.Core.Engine
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
             if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature && !MakesCreature(card)) || !MayAttachTo(card, to)) return;
-            if (card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
+            if (card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;
             Trigger(new TriggerEvent(TriggerType.BecomesAttached) { Card = card, PlayerId = card.ControllerId, Amount = to.InstanceId });

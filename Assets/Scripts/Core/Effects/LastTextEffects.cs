@@ -183,13 +183,13 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"You may reselect which player or permanent target attacking creature is attacking." Not its controller or what they control.</summary>
-        public static IEnumerable<ChoiceRequest> Reselect(EffectContext c, CardSet cards)
+        public static IEnumerable<ChoiceRequest> Reselect(EffectContext c, CardSet cards, bool onlyPlayers = false)
         {
-            foreach (var card in cards.Find(c).ToList())
+            foreach (var card in cards.Find(c).Where(o => c.State.Combat?.Attackers.Any(a => a.CardId == o.InstanceId) == true).ToList())
             {
                 var current = card.AttackTarget;
                 var options = c.State.TurnOrderFrom(c.ControllerId).Select(p => (p.Name, Target: GameTarget.Player(p.PlayerId)))
-                    .Concat(c.State.Battlefield.Where(o => o.IsPlaneswalker || o.IsBattle).Select(o => (o.Name, Target: GameTarget.Card(o.InstanceId))))
+                    .Concat(c.State.Battlefield.Where(o => !onlyPlayers && (o.IsPlaneswalker || o.IsBattle)).Select(o => (o.Name, Target: GameTarget.Card(o.InstanceId))))
                     .Where(o => o.Target != current && ActionRules.GetDefendingPlayer(c.State, o.Target) is int defender && defender != card.ControllerId)
                     .Select(o => new ChoiceOption("Attack " + o.Name, o.Target.CardId) { Target = o.Target }).ToList();
                 if (options.Count == 0) continue;

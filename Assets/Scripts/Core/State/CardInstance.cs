@@ -272,6 +272,12 @@ namespace Commander.Core.State
         /// <summary>For Animate Dead: the only creature that this Aura can enchant any more, as it is now. Null for other Auras.</summary>
         internal (int CardId, int ZoneChanges)? EnchantsOnly { get; set; }
 
+        /// <summary>What it can enchant because an effect made it an Aura, or null.</summary>
+        internal Effects.TargetSpec EnchantGiven { get; set; }
+
+        /// <summary>What it can enchant, or null when it has no such ability.</summary>
+        internal Effects.TargetSpec Enchant => EnchantGiven ?? Face.Behavior.Enchant;
+
         /// <summary>Has menace and can't block. It stays suspected until it leaves (701.60).</summary>
         public bool IsSuspected { get => _isSuspected; internal set => Change(ref _isSuspected, value); }
         private bool _isSuspected;
@@ -651,6 +657,7 @@ namespace Commander.Core.State
             IsHarnessed = false;
             IsSuspected = false;
             EnchantsOnly = null;
+            EnchantGiven = null;
             MonstrousX = 0;
             IsManifested = false;
             FaceWhenUp = 0;

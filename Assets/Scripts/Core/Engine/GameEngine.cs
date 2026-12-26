@@ -301,6 +301,7 @@ namespace Commander.Core.Engine
         {
             if (_process != null) throw new InvalidOperationException("Another spell or ability is not finished yet.");
             _process = steps.GetEnumerator();
+            _crafterId = null;
             _processOwnerId = owner.PlayerId;
         }
 

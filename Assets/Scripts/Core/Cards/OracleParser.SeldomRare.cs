@@ -28,6 +28,8 @@ namespace Commander.Core.Cards
             // The number is what is sacrificed, and nobody is asked for it before that.
             (@"\byou may sacrifice X ([A-Z][a-z]+s)\. When you do, ", "you may choose X and sacrifice X $1. When you do, "),
             (@"\bexile a number of cards from the top of your library equal to ([^.]+)\.", "exile the top X cards of your library, where X is $1."),
+            // Capricopian
+            (@" Only the player ~ is attacking may activate this ability and only during the declare attackers step\.", " Only your opponents may activate this ability. Activate only during the declare attackers step and only if ~ is attacking you."),
             // Both last equally long.
             (@"\buntil your next turn, (you may cast [^,.]+ as though they had flash), and ([^.]+)\.", "until your next turn, $1. Until your next turn, $2.")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
@@ -63,11 +65,23 @@ namespace Commander.Core.Cards
                 p._scope.ThatMuch = Amount.FromTrigger;
                 return One(new TriggerCondition(TriggerType.ScriesToBottom) { Player = Side.You });
             }),
+            // Market Gnome: also while the mana for it is made.
+            new Reading<List<TriggerCondition>>("~ is exiled from the battlefield while you're activating a craft ability", (p, m) => One(new TriggerCondition(TriggerType.LeavesBattlefield, TriggerSubject.Source)
+            {
+                Fits = (e, c) => e.MovesTo == ZoneType.Exile && e.CrafterId == c.ControllerId
+            })),
             new Reading<List<TriggerCondition>>("players finish voting", (p, m) => One(new TriggerCondition(TriggerType.FinishesVoting))),
             new Reading<List<TriggerCondition>>("the creature put onto the battlefield with ~ leaves the battlefield", (p, m) => One(new TriggerCondition(TriggerType.LeavesBattlefield)
             {
                 Fits = (e, c) => e.Snapshot != null && c.Source.HasPutOntoBattlefield.Contains((e.Card.InstanceId, e.Snapshot.ZoneChangeCount))
             }))
+        };
+
+        // ---------------------------------------------------------------- Conditions
+
+        private static readonly Reading<Condition>[] OddConditions =
+        {
+            new Reading<Condition>("~ is attacking you", (p, m) => new Condition("it is attacking you", c => c.Source.AttackTarget.PlayerId == c.ControllerId))
         };
 
         // ---------------------------------------------------------------- Rules that are always true

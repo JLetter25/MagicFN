@@ -599,8 +599,10 @@ namespace Commander.Core.Cards
             if (Take(OnlyThen, out var then) && (condition = ParseTiming(then.Groups["when"].Value)) == null) return false;
             if (Take(OnlyIf, out var only))
             {
-                condition = ParseCondition(only.Groups["condition"].Value);
-                if (condition == null) return false;
+                // "Activate only during your turn and only if ..." has both limits.
+                var also = ParseCondition(only.Groups["condition"].Value);
+                if (also == null) return false;
+                condition = And(condition, also);
             }
 
             // "This ability can't be copied and X can't be 0."

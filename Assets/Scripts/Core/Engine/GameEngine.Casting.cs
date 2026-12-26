@@ -254,6 +254,9 @@ namespace Commander.Core.Engine
                 ? string.Join(" ", new[] { way.Option.Name, way.Option.InsteadOfMana?.Text, way.Option.Extra?.Text }.Where(t => !string.IsNullOrEmpty(t)).Distinct())
                 : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text}{(way.Option.Extra.TapPower > 0 ? "" : " more")})";
 
+        /// <summary>Who is activating a craft ability right now, or null.</summary>
+        private int? _crafterId;
+
         private IEnumerable<ChoiceRequest> Activate(PlayerState player, ActivateAbility action)
         {
             var card = State.GetCard(action.CardId);
@@ -262,6 +265,8 @@ namespace Commander.Core.Engine
             var choices = new Outcome();
             foreach (var request in MakeChoices(announcement, action.Modes, action.X, action.Targets, null, true, choices)) yield return request;
             if (!choices.IsSuccess) yield break;
+            // Making the mana for it is a part of activating it (602.2b).
+            _crafterId = ability.Cost.Craft == null ? (int?)null : player.PlayerId;
             foreach (var request in TapForCost(player, announcement)) yield return request;
             var payment = announcement.FindPayment();
             if (payment == null) yield break;
@@ -288,6 +293,7 @@ namespace Commander.Core.Engine
             var isPermanent = card.Zone == ZoneType.Battlefield;
             if (ability.IsExhaust || ability.IsOnlyOnceEver) card.Exhaust(ability);
             PayCosts(announcement, item);
+            _crafterId = null;
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
             Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item, IsFromBattlefield = isPermanent });
             if (ability.IsCycling) player.Cycled.Add(card.Name);

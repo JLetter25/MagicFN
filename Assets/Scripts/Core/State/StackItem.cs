@@ -237,6 +237,9 @@ namespace Commander.Core.State
         /// <summary>For RollsDice: what each die showed, and how many sides it has.</summary>
         internal (IReadOnlyList<int> Results, int Sides)? Dice { get; set; }
 
+        /// <summary>For LeavesBattlefield: who is activating a craft ability at that moment, or null.</summary>
+        internal int? CrafterId { get; set; }
+
         /// <summary>For FinishesVoting: who voted for what.</summary>
         internal IReadOnlyList<(int PlayerId, int Choice)> Votes { get; set; }
 

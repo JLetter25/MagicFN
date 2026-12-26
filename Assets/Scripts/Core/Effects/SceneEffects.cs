@@ -19,7 +19,7 @@ namespace Commander.Core.Effects
             if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card)) return false;
             var face = card.Zone == ZoneType.Battlefield ? card.Effective : null;
             var isAura = face?.HasType("Aura") ?? card.Face.HasType("Aura");
-            return isAura ? card.Face.Behavior.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature;
+            return isAura ? card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature;
         }
 
         /// <summary>Puts cards onto the battlefield attached to a permanent. An Aura that cannot be there stays where it is. (303.4i)</summary>

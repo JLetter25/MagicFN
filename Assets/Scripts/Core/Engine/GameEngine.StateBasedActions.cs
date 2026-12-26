@@ -160,7 +160,7 @@ namespace Commander.Core.Engine
             {
                 return StateBasedAction.SagaFinished;
             }
-            return card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !HasLegalHost(card) ? StateBasedAction.IllegalAura : (StateBasedAction?)null;
+            return card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !HasLegalHost(card) ? StateBasedAction.IllegalAura : (StateBasedAction?)null;
         }
 
         private bool HasOpenTrigger(CardInstance card, TriggerType type) =>
@@ -171,16 +171,16 @@ namespace Commander.Core.Engine
         private static bool HasChapters(CardInstance card) =>
             card.Face.Behavior.LastChapter > 0 && card.Effective.Triggers.Any(t => t.When.Type == TriggerType.ChapterReached);
 
-        private bool HasLegalHost(CardInstance aura) => aura.EnchantsOnly == null && aura.Face.Behavior.Enchant.Cards == null
+        private bool HasLegalHost(CardInstance aura) => aura.EnchantsOnly == null && aura.Enchant.Cards == null
             ? !aura.IsCreature && aura.AttachedToPlayerId is int playerId && !State.GetPlayer(playerId).HasLost && !State.GetPlayer(playerId).IsProtectedFrom(aura) &&
-                (aura.Face.Behavior.Enchant.Players != Side.Opponent || playerId != aura.ControllerId)
+                (aura.Enchant.Players != Side.Opponent || playerId != aura.ControllerId)
             : !aura.IsCreature && aura.AttachedToId is int id && State.TryGetCard(id, out var host) && (host.Zone != ZoneType.Battlefield || StaysOn(host, aura)) &&
             CanEnchant(aura, host);
 
         /// <summary>Animate Dead enchants a card in a graveyard, until it has put that card onto the battlefield.</summary>
         private bool CanEnchant(CardInstance aura, CardInstance host) => aura.EnchantsOnly is (int cardId, int zoneChanges)
             ? host.InstanceId == cardId && host.ZoneChangeCount == zoneChanges && host.Zone == ZoneType.Battlefield && host.IsCreature
-            : host.Zone == aura.Face.Behavior.Enchant.Zone && aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
+            : host.Zone == aura.Enchant.Zone && aura.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
 
         /// <summary>Nothing stays on a permanent with protection from it, unless the one that gives the protection makes an exception.</summary>
         private bool StaysOn(CardInstance host, CardInstance card) => !host.IsProtectedFrom(card) ||

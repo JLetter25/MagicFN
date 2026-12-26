@@ -180,7 +180,7 @@ namespace Commander.Core.Effects
             var host = to.Find(c).FirstOrDefault();
             if (host == null || c.Source.Zone != ZoneType.Graveyard || !c.IsSourceStillThere) yield break;
             // An Aura that cannot enchant the creature stays where it is. (303.4i)
-            var enchant = c.Source.Face.Behavior.Enchant;
+            var enchant = c.Source.Enchant;
             if (enchant?.Cards?.Matches(host, c) == false || host.IsProtectedFrom(c.Source)) yield break;
             foreach (var request in c.Game.PutOntoBattlefield(c.Source.InstanceId, c.ControllerId, false)) yield return request;
             if (c.Source.Zone == ZoneType.Battlefield) c.Game.Attach(c.Source.InstanceId, host.InstanceId);

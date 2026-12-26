@@ -43,6 +43,7 @@ namespace Commander.Core.Cards
                 case "combat": return When((s, isYours) => s.Step.IsCombat());
                 case "combat on your turn": return When((s, isYours) => isYours && s.Step.IsCombat());
                 case "combat on an opponent's turn": return When((s, isYours) => !isYours && s.Step.IsCombat());
+                case "the declare attackers step": return When((s, _) => s.Step == TurnStep.DeclareAttackers);
                 case "the declare blockers step on an opponent's turn": return When((s, isYours) => !isYours && s.Step == TurnStep.DeclareBlockers);
                 case "the end of combat step": return When((s, isYours) => s.Step == TurnStep.EndOfCombat);
                 case "your turn, before attackers are declared": return When((s, isYours) => isYours && s.Step < TurnStep.DeclareAttackers);
@@ -65,7 +66,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- After mana
 
         private static readonly Regex CounterAfterMana = new Regex(@"^Put an? (?<type>[a-z]+) counter on (?:~|it)\.$", Options);
-        private static readonly Regex OtherAfterMana = new Regex(@"^(?:Draw a card|Roll a d\d+|Each player loses \d+ life|Each opponent gains \d+ life|If you control [^.]+, you gain \d+ life|When you next cast an? [^,.]+? spell this turn, that [a-z]+ enters with [^.]+)\.$", Options);
+        private static readonly Regex OtherAfterMana = new Regex(@"^(?:Draw a card|You get (?:an?|one|two|three) rad counters?|Roll a d\d+|Each player loses \d+ life|Each opponent gains \d+ life|If you control [^.]+, you gain \d+ life|When you next cast an? [^,.]+? spell this turn, that [a-z]+ enters with [^.]+)\.$", Options);
 
         /// <summary>What a mana ability does besides making mana. Only things for which nobody has to be asked.</summary>
         private Effect ParseAfterMana(string sentence)

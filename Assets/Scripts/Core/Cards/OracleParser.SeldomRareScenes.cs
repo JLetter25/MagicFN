@@ -27,6 +27,7 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddSentences =
         {
+            new Rule("you may reselect which player ~ is attacking", (p, m) => new Script(c => LastTextScripts.Reselect(c, CardSet.Source, onlyPlayers: true))),
             new Rule(@"~ gains your choice of (?<one>[a-z ]+?) or (?<two>[a-z ]+?) at random until end of turn", (p, m) =>
             {
                 var keywords = new[] { "one", "two" }.Select(g => ParseKeywords(m.Groups[g].Value)).ToList();
@@ -69,6 +70,15 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddPassages =
         {
+            // Bronzehide Lion, Harold and Bob
+            new Rule("Return (?:it|~) to the battlefield\\. It's an Aura enchantment with enchant (?<what>[^\"]+?) and \"(?<quote>.+?)[,.]?\"(?:,? and it| ~) loses all other abilities\\.", (p, m) =>
+            {
+                var hosts = p.ParsePermanents(m.Groups["what"].Value);
+                var given = ParseQuoted(Regex.Replace(m.Groups["quote"].Value, "'(\\{T\\}.+?)'?$", "\"$1\"") + ".");
+                return hosts == null || given == null ? null : new Script(c => SeldomRare.ReturnAsAura(c, new TargetSpec("something to enchant", hosts), given));
+            }),
+            // Etrata, for face-down creatures
+            new Rule(@"Turn ~ face up\. If you can't, exile it, then you may cast the exiled card without paying its mana cost\.", (p, m) => new Script(SeldomRare.TurnUpOrCast)),
             new Rule(@"You may copy it\. If you do, those spells gain (?<keyword>wither|deathtouch|lifelink|infect)\. You may choose new targets for the copy\.", (p, m) => !p._scope.IsAboutCastSpell ? null
                 : new Script(c => SeldomRare.CopyAndGive(c, Capitalize(m.Groups["keyword"].Value), those => Fixed(those, "those spells")))),
             new Rule(@"Exile (?<cards>it|~) face down\. It becomes foretold\.", (p, m) => p.On(m, cards => new Act(c => SeldomRare.BecomeForetold(c, cards)))),

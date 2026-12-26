@@ -37,6 +37,9 @@ namespace Commander.Core.Engine
         /// <summary>While something enters that "has no abilities": they do not change how it enters (614.12). False most of the time.</summary>
         bool IsEnteringWithoutAbilities { get; set; }
 
+        /// <summary>For "It's an Aura enchantment with enchant creature you control": what the card that enters now can enchant. Null most of the time.</summary>
+        TargetSpec EntersEnchanting { get; set; }
+
         GameState State { get; }
 
         void DealDamage(int sourceCardId, GameTarget target, int amount);

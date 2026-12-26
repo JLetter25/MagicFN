@@ -167,7 +167,7 @@ namespace Commander.Core.Effects
             {
                 // An Aura token that could not be on this permanent is not created at all (303.4g).
                 var trial = new CardInstance(context.State, 0, _role, context.ControllerId, false, true);
-                if (host.IsProtectedFrom(trial) || trial.Face.Behavior.Enchant?.Cards?.Matches(host, context) == false) continue;
+                if (host.IsProtectedFrom(trial) || trial.Enchant?.Cards?.Matches(host, context) == false) continue;
                 foreach (var id in context.Game.CreateTokens(context.ControllerId, _role, 1, false)) context.Game.Attach(id, host.InstanceId);
             }
         }

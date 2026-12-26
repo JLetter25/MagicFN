@@ -42,7 +42,7 @@ namespace Commander.Core.Effects
             if (!context.IsSourceStillThere) yield break;
             var siege = context.Source;
             context.Game.MoveCard(siege.InstanceId, ZoneType.Exile);
-            if (siege.HasLeftGame || siege.Zone != ZoneType.Exile || siege.Definition.CardFaces.Length < 2) yield break;
+            if (siege.HasLeftGame || siege.Zone != ZoneType.Exile || !siege.IsDoubleFaced) yield break;
             foreach (var request in new CastNow(new CardSet("it", _ => new[] { siege })) { IsTransformed = true }.Run(context)) yield return request;
         }
     }

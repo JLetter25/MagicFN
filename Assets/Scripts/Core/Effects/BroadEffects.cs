@@ -164,15 +164,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Return this card from your graveyard to the battlefield attached to target creature."</summary>
-        public static IEnumerable<ChoiceRequest> ReturnAttached(EffectContext c, CardSet to)
-        {
-            var host = to.Find(c).FirstOrDefault();
-            if (host == null || c.Source.Zone != ZoneType.Graveyard || !c.IsSourceStillThere) yield break;
-            // An Aura that cannot enchant the creature stays where it is. (303.4i)
-            var enchant = c.Source.Enchant;
-            if (enchant?.Cards?.Matches(host, c) == false || host.IsProtectedFrom(c.Source)) yield break;
-            foreach (var request in c.Game.PutOntoBattlefield(c.Source.InstanceId, c.ControllerId, false)) yield return request;
-            if (c.Source.Zone == ZoneType.Battlefield) c.Game.Attach(c.Source.InstanceId, host.InstanceId);
-        }
+        public static IEnumerable<ChoiceRequest> ReturnAttached(EffectContext c, CardSet to) =>
+            c.Source.Zone == ZoneType.Graveyard && c.IsSourceStillThere ? SceneScripts.PutAttached(c, new[] { c.Source }, to) : Enumerable.Empty<ChoiceRequest>();
     }
 }

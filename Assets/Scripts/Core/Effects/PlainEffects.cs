@@ -52,8 +52,7 @@ namespace Commander.Core.Effects
         /// <summary>"You may pay any amount of life. If you do, draw that many cards."</summary>
         public static IEnumerable<ChoiceRequest> PayLifeToDraw(EffectContext c)
         {
-            // Nobody can draw more cards than there are, so more life would only be lost.
-            var most = Math.Min(c.Controller.Life, c.Controller.Library.Count);
+            var most = c.Controller.Life;
             if (most <= 0 || !c.Game.CouldPay(c.ControllerId, new Cost { Life = 1 }, c.Source)) yield break;
             var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how much life do you pay?",
                 Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n == 0 ? "Pay nothing" : $"Pay {n} life", value: n)), c.Source.InstanceId);

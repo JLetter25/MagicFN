@@ -28,6 +28,9 @@ namespace Commander.Core.Effects
         /// <summary>The rest goes there and not to the bottom of the library.</summary>
         public bool RestToGraveyard { get; set; }
 
+        /// <summary>The rest goes to the bottom in any order, and not in a random one.</summary>
+        internal bool IsInAnyOrder { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = _whose.Find(context).FirstOrDefault();
@@ -45,6 +48,7 @@ namespace Commander.Core.Effects
             context.Game.LinkExiledCards(context.Item, chosen, false);
             var rest = cards.Where(c => !chosen.Contains(c.InstanceId)).ToList();
             if (RestToGraveyard) context.Game.MoveCards(rest.Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+            else if (IsInAnyOrder) context.Game.MoveCards(rest.Select(c => c.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
             else CardOrders.PutOnBottomAtRandom(context, rest);
             context.Selected.AddRange(chosen.Where(id => context.State.GetCard(id).Zone == ZoneType.Exile));
         }

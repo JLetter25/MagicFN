@@ -32,14 +32,32 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>"For each creature exiled this way, its controller ...": one at a time, with that card as <see cref="CardSet.Selected"/>.</summary>
+    /// <summary>"For each creature exiled this way, its controller ...": all of it at the same time if that is possible (608.2f), with those cards as <see cref="CardSet.Selected"/>.</summary>
     internal sealed class ForEachSelected : Effect
     {
         private readonly Effect _effect;
-        public ForEachSelected(Effect effect) => _effect = effect;
+        private readonly Effect _together;
+
+        public ForEachSelected(Effect effect)
+        {
+            var theirs = new Amount("the number of them", c => c.Selected.Count(id => FindController(c, id) == c.CurrentPlayerId));
+            _effect = effect;
+            _together = effect is CreateToken tokens ? tokens.Times(theirs) : (effect as SearchLibrary)?.Times(theirs);
+        }
+
+        /// <summary>Whoever controlled it before something happened to it.</summary>
+        private static int FindController(EffectContext context, int cardId) => context.Remember(context.State.GetCard(cardId)).ControllerId;
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
+            var controllers = context.Selected.Select(id => FindController(context, id)).ToList();
+            // When each of them is somebody else's, everybody does it once anyway.
+            var together = controllers.Distinct().Count() == controllers.Count ? _effect : _together;
+            if (together != null)
+            {
+                foreach (var request in together.Run(context)) yield return request;
+                yield break;
+            }
             foreach (var id in context.Selected.ToList())
             {
                 context.Selected.Clear();
@@ -630,15 +648,15 @@ namespace Commander.Core.Effects
             yield return may;
             if (!may.IsYes) yield break;
             foreach (var request in Draws.Take(context, player.PlayerId, 2)) yield return request;
-            var chosen = new List<CardInstance>();
-            while (chosen.Count < 2)
+            var drawn = player.Hand.Where(c => c.DrawnOnTurn == context.State.TurnNumber).ToList();
+            var chosen = drawn.Count <= 2 ? drawn : new List<CardInstance>();
+            while (chosen.Count < Math.Min(2, drawn.Count))
             {
-                var options = player.Hand.Where(c => c.DrawnOnTurn == context.State.TurnNumber && !chosen.Contains(c)).ToList();
-                if (options.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose a card that you drew this turn.", options, "Choose {0}");
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose a card that you drew this turn.", drawn.Except(chosen), "Choose {0}");
                 yield return ask;
                 chosen.Add(context.State.GetCard(ask.CardId.Value));
             }
+            var back = new List<int>();
             foreach (var card in chosen)
             {
                 if (player.CanPayLife(4))
@@ -651,8 +669,10 @@ namespace Commander.Core.Effects
                         continue;
                     }
                 }
-                context.Game.MoveCard(card.InstanceId, ZoneType.Library);
+                back.Add(card.InstanceId);
             }
+            // Together, so that the player can put them in any order (401.4).
+            context.Game.MoveCards(back, ZoneType.Library);
         }
     }
 

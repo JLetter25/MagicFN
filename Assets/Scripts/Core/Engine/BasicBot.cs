@@ -452,7 +452,8 @@ namespace Commander.Core.Engine
                     if (choice.Prompt.Contains("secretly")) return options.OrderBy(o => o.Value).ElementAt(Math.Min(options.Count - 1, player.Life > 2 * LowLife ? 2 : 1));
 
                     // Life is the one thing it must not spend all of.
-                    var isLife = choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
+                    var isLife = options.Any(o => o.Label.EndsWith(" life", StringComparison.Ordinal)) ||
+                        choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
                     return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);
 
                 case ChoiceType.Miracle: return options[0];

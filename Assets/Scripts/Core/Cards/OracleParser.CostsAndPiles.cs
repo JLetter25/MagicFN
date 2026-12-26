@@ -121,7 +121,11 @@ namespace Commander.Core.Cards
                 var count = p.ParseNumber(m.Groups["n"].Value);
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
-                return p.Then(m, new ExileFromTop(who, count, ParseWord(m.Groups["k"].Value.ToLowerInvariant())) { RestToGraveyard = m.Groups["where"].Value.StartsWith("into", StringComparison.OrdinalIgnoreCase) });
+                return p.Then(m, new ExileFromTop(who, count, ParseWord(m.Groups["k"].Value.ToLowerInvariant()))
+                {
+                    RestToGraveyard = m.Groups["where"].Value.StartsWith("into", StringComparison.OrdinalIgnoreCase),
+                    IsInAnyOrder = m.Groups["order"].Value.Equals("any", StringComparison.OrdinalIgnoreCase)
+                });
             })
         };
 

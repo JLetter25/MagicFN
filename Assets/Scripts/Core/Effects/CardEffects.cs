@@ -267,6 +267,9 @@ namespace Commander.Core.Effects
             return this;
         }
 
+        /// <summary>The same tokens, but as often as the number says for whoever creates them.</summary>
+        internal CreateToken Times(Amount number) => new CreateToken(_token, _count.Times(number), _who) { Also = Also?.Times(number), IsInAddition = IsInAddition, IsTapped = IsTapped };
+
         /// <summary>For tokens that count as "those cards" together with what was selected before.</summary>
         internal bool IsInAddition { get; set; }
 

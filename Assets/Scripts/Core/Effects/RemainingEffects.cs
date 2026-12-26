@@ -43,6 +43,12 @@ namespace Commander.Core.Effects
             var top = new List<int>();
             foreach (var card in cards.OrderBy(o => c.State.TurnOrderFrom(c.State.ActivePlayerId).ToList().FindIndex(p => p.PlayerId == o.OwnerId)))
             {
+                // A token ceases to exist in any library.
+                if (card.IsToken)
+                {
+                    top.Add(card.InstanceId);
+                    continue;
+                }
                 var ask = ChoiceRequest.YesOrNo(card.OwnerId, $"{c.Source.Name}: where does {card.Name} go?", card.InstanceId, "On top of the library", "On the bottom of the library");
                 yield return ask;
                 (ask.IsYes ? top : bottom).Add(card.InstanceId);
@@ -101,7 +107,7 @@ namespace Commander.Core.Effects
             IEnumerable<ChoiceRequest> Return(EffectContext x)
             {
                 if (card.ZoneChangeCount != changes) return Enumerable.Empty<ChoiceRequest>();
-                return EnterWith.Create(new Script(_ => x.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false)), type, had - 1).Run(x);
+                return EnterWith.Create(new Script(_ => x.Game.PutOntoBattlefield(card.InstanceId, x.ControllerId, false)), type, had - 1).Run(x);
             }
         }
     }

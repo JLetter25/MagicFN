@@ -336,6 +336,10 @@ namespace Commander.Core.Effects
 
         private static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
 
+        /// <summary>The same search, but for as many cards as the number says for whoever searches. Null when that is not possible.</summary>
+        internal Effect Times(Amount number) =>
+            _destinations.Length != 1 || IsByYou || MustShareLandType || IsUpTo || Instead != null || Most != null ? null : new SearchForAmount(_filter, number, _destinations[0], IsTapped) { Who = Who };
+
         /// <summary>Who searches simply for "a card", without saying which kind, has to find one (rule 701.23d).</summary>
         private bool HasToFind => !IsUpTo && (_filter.Text == "card" || _filter.Text == "cards");
         internal override bool IsForGroup => Who.IsDeciding;

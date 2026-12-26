@@ -3655,5 +3655,203 @@ namespace Commander.Tests
             Finish(game);
             Assert.That((copy.Zone, copy.Name), Is.EqualTo((where, becomes)));
         }
+        // ---------------------------------------------------------------- What happens for each card
+
+        /// <summary>Whoever loses several creatures searches once, and all of the lands enter at the same time (608.2f).</summary>
+        [Test]
+        public void WindsOfAbandonSearchesOnceForAllLands()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Ob Nixilis, Unshackled"));
+            game.Put(2, Enchantment("Whenever one or more lands you control enter, you gain 1 life."));
+            foreach (var player in new[] { 2, 1, 2, 2 }) game.Put(player, Bear);
+            for (var player = 1; player <= 3; player++) for (var i = 0; i < 4; i++) game.PutOnTop(player, Forest);
+            PlayFace(game, 0, game.Put(0, Real("Winds of Abandon"), ZoneType.Hand), 0, "CCCCWW", "Overload");
+            var askedPlayers = new List<int>();
+            while (game.State.PendingChoice != null || game.State.Stack.Count > 0)
+            {
+                if (game.State.PendingChoice == null) game.Pass();
+                else
+                {
+                    if (game.State.PendingChoice.Prompt.Contains("Winds")) askedPlayers.Add(game.State.PendingChoice.PlayerId);
+                    game.Choose(0);
+                }
+            }
+            Assert.That(Enumerable.Range(1, 3).Select(i => game.Named(i, "Forest").Count(f => f.IsTapped)), Is.EqualTo(new[] { 1, 3, 0 }));
+            Assert.That(askedPlayers, Is.EqualTo(new[] { 1, 2, 2, 2 }), "In turn order, and not in the order of the creatures.");
+            Assert.That(game.State.Players.Select(p => p.Life), Is.EqualTo(new[] { 40, 30, 31, 40 }));
+        }
+
+        [TestCase("Curse of the Swine")]
+        [TestCase("Rampage of the Clans")]
+        public void TokensForEachLostPermanentAreCreatedTogether(string name)
+        {
+            var game = new TestGame().Main();
+            var things = Enumerable.Range(0, 3).Select(i => game.Put(1, ArtifactCreature("Thing " + i, 1, 1))).Append(game.Put(2, ArtifactCreature("Other", 1, 1))).ToList();
+            game.Put(1, Creature(2, 2, "If one or more tokens would be created under your control, those tokens plus an additional Food token are created instead."));
+            var isSwine = name == "Curse of the Swine";
+            Play(game, 0, game.Put(0, Real(name), ZoneType.Hand), isSwine ? "CCCCUU" : "CCCG", null, isSwine ? (int?)4 : null, isSwine ? things.Select(On).ToArray() : new GameTarget[0]);
+            Finish(game);
+            var token = isSwine ? "Boar" : "Centaur";
+            Assert.That((Tokens(game, 1, token), Tokens(game, 1, "Food"), Tokens(game, 2, token), Tokens(game, 0, token)), Is.EqualTo((3, 1, 1, 0)));
+        }
+
+        /// <summary>Two cards that go back together can be put in any order.</summary>
+        [Test]
+        public void SylvanLibraryPutsTwoCardsBackInAnyOrder()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Sylvan Library"));
+            foreach (var name in new[] { "Third", "Second", "First" }) game.PutOnTop(0, Named(name, 1, 1));
+            game.AdvanceTo(TurnStep.Draw, 0);
+            Finish(game, "Draw two cards", "Choose First", "Choose Third", "on top");
+            var library = game.State.GetPlayer(0).Library.Take(2).Select(c => c.Name).ToList();
+            Assert.That(library, Is.EquivalentTo(new[] { "First", "Third" }));
+            Assert.That((game.State.GetPlayer(0).Life, game.State.GetPlayer(0).Hand.Any(c => c.Name == "Second")), Is.EqualTo((40, true)));
+        }
+
+        /// <summary>101.4: the active player goes first, whoever controls the spell.</summary>
+        [Test]
+        public void TheActivePlayerActsBeforeWhoeverControlsTheSpell()
+        {
+            var game = new TestGame().Main();
+            for (var i = 0; i < 2; i++) FillHand(game, i, 3);
+            HandOver(game, 1);
+            game.Cast(1, Instant("You and target opponent each discard a card."), "G", At(0));
+            var asked = new List<int>();
+            while (game.State.PendingChoice != null || game.State.Stack.Count > 0)
+            {
+                if (game.State.PendingChoice == null) game.Pass();
+                else
+                {
+                    asked.Add(game.State.PendingChoice.PlayerId);
+                    game.Choose(0);
+                }
+            }
+            Assert.That(asked, Is.EqualTo(new[] { 0, 1 }));
+        }
+        // ---------------------------------------------------------------- Small steps of an effect
+
+        /// <summary>It enters attached, so nobody chooses something else for it first.</summary>
+        [TestCase("Gryff's Boon")]
+        [TestCase("Smoke Shroud")]
+        public void AnAuraThatReturnsAttachedEntersThatWay(string name)
+        {
+            var game = new TestGame().Main();
+            var (aura, other) = (game.Put(0, Real(name), ZoneType.Graveyard), game.Put(0, Bear));
+            game.Put(0, Enchantment("Whenever an Aura you control becomes attached to a creature you control, you gain 1 life."));
+            var ninja = game.Put(0, Named("Kunoichi", 1, 1, "Ninja"), ZoneType.Hand);
+            Play(game, 0, ninja, "CCG");
+            Finish(game, "Yes");
+            if (name == "Gryff's Boon")
+            {
+                game.GiveMana(0, "CCCW");
+                game.Use(0, aura, "to the battlefield attached", On(ninja));
+                Finish(game);
+            }
+            Assert.That((aura.Zone, aura.AttachedToId == ninja.InstanceId, game.State.Battlefield.Any(o => o.AttachedToId == other.InstanceId), game.Player(0).Life), Is.EqualTo((ZoneType.Battlefield, true, false, 41)));
+        }
+
+        /// <summary>The rest goes to the bottom in any order, and not in a random one.</summary>
+        [Test]
+        public void VivienPutsTheRestOnTheBottomInAnyOrder()
+        {
+            var game = new TestGame().Main();
+            var vivien = game.Put(0, Real("Vivien, Champion of the Wilds"));
+            foreach (var name in new[] { "Third", "Second", "First" }) game.PutOnTop(0, Named(name, 1, 1));
+            game.Use(0, vivien, "-2");
+            game.ResolveStack();
+            game.Say("Exile Second");
+            Assert.That(game.State.PendingChoice?.Type, Is.EqualTo(ChoiceType.CardOrder));
+            Finish(game);
+            Assert.That(game.Player(0).Library.Skip(game.Player(0).Library.Count - 2).Select(c => c.Name), Is.EquivalentTo(new[] { "First", "Third" }));
+        }
+
+        /// <summary>Who has no more than that keeps everything, and is not asked.</summary>
+        [Test]
+        public void PlanetaryAnnihilationAsksOnlyWhoeverHasTooManyLands()
+        {
+            var game = new TestGame().Main();
+            foreach (var (player, lands) in new[] { (0, 6), (1, 8), (2, 3) }) for (var i = 0; i < lands; i++) game.Put(player, Forest);
+            var asked = new List<int>();
+            Play(game, 0, Real("Planetary Annihilation"), "CCCRR");
+            while (game.State.PendingChoice != null || game.State.Stack.Count > 0)
+            {
+                if (game.State.PendingChoice == null) game.Pass();
+                else
+                {
+                    asked.Add(game.State.PendingChoice.PlayerId);
+                    game.Choose(0);
+                }
+            }
+            Assert.That(asked.Distinct(), Is.EqualTo(new[] { 1 }));
+            Assert.That(Enumerable.Range(0, 3).Select(i => game.Named(i, "Forest").Count()), Is.EqualTo(new[] { 6, 6, 3 }));
+        }
+
+        /// <summary>Any amount of life is more than the library has cards, too: with Laboratory Maniac that wins the game.</summary>
+        [Test]
+        public void NecrodominanceDrawsMoreCardsThanThereAre()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Necrodominance"));
+            game.Put(0, Real("Laboratory Maniac"));
+            var cards = game.Player(0).Library.Count;
+            Effects(game).ChangeLife(0, cards + 10 - game.Player(0).Life);
+            game.AdvanceTo(TurnStep.EndStep, 0);
+            game.ResolveStack();
+            game.Say($"Pay {cards + 1} life");
+            game.Notice();
+            Assert.That((game.State.IsGameOver, game.State.WinnerId), Is.EqualTo((true, (int?)0)));
+        }
+
+        /// <summary>Whoever returns it controls it, as it does not say "under its owner's control" (110.2a).</summary>
+        [Test]
+        public void ABorrowedNineLivesFamiliarComesBackToWhoeverBorrowedIt()
+        {
+            var game = new TestGame().Main();
+            var familiar = game.Put(1, Real("Nine-Lives Familiar"));
+            Effects(game).AddCounters(familiar.InstanceId, "revival", 3);
+            Take(game, 0, familiar);
+            Kill(game, familiar);
+            Finish(game);
+            Assert.That(familiar.Zone, Is.EqualTo(ZoneType.Graveyard));
+            game.AdvanceTo(TurnStep.EndStep, 0);
+            game.ResolveStack();
+            Assert.That((familiar.Zone, familiar.ControllerId, familiar.OwnerId, familiar.GetCounters("revival")), Is.EqualTo((ZoneType.Battlefield, 0, 1, 2)));
+        }
+
+        /// <summary>A token ceases to exist in any library, so nobody has to say where it goes.</summary>
+        [Test]
+        public void AetherspoutsAsksOnlyAboutCards()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            Effects(game).CreateTokens(0, Named("Cub", 2, 2), 1, false);
+            var token = game.State.Battlefield.Single(o => o.IsToken);
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Attack((bear, GameTarget.Player(1)), (token, GameTarget.Player(1)));
+            HandOver(game, 1);
+            Play(game, 1, Real("Aetherspouts"), "CCCUU");
+            game.ResolveStack();
+            Assert.That(game.State.PendingChoice.CardId, Is.EqualTo(bear.InstanceId));
+            game.Choose(0);
+            Assert.That((game.State.PendingChoice == null, bear.Zone, game.State.Battlefield.Any(o => o.IsToken)), Is.EqualTo((true, ZoneType.Library, false)));
+        }
+
+        /// <summary>Counters that others put on their creatures are not put by whoever controls the ability.</summary>
+        [Test]
+        public void OrzhovAdvokistLetsEverybodyPutTheirOwnCounters()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Orzhov Advokist"));
+            game.Put(0, Enchantment("Whenever you put one or more +1/+1 counters on a creature, you gain 1 life."));
+            var bears = Enumerable.Range(0, 3).Select(i => game.Put(i, Bear)).ToList();
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            Finish(game, "Grizzly Bears", "Bear");
+            Assert.That(bears.Select(Counters), Is.EqualTo(new[] { 2, 2, 2 }));
+            Assert.That(game.State.Players.Select(p => p.Life), Is.EqualTo(new[] { 41, 40, 40, 40 }));
+        }
     }
 }

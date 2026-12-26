@@ -284,7 +284,12 @@ namespace Commander.Core.Effects
 
         public string Text { get; }
 
-        public List<PlayerState> Find(EffectContext context) => _find(context).Where(p => !p.HasLost).ToList();
+        /// <summary>In turn order, beginning with the active player, because that is how several players choose and act (101.4).</summary>
+        public List<PlayerState> Find(EffectContext context)
+        {
+            var (first, all) = (context.State.ActivePlayerId, context.State.Players.Count);
+            return _find(context).Where(p => !p.HasLost).OrderBy(p => (p.PlayerId - first + all) % all).ToList();
+        }
 
         public static PlayerSet You => new PlayerSet("you", c => new[] { c.Controller });
 

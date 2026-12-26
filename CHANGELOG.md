@@ -111,6 +111,10 @@ Changes are first listed under Unreleased. To make a version:
     the spells and not the cards, and Spelltwine has to cast its copies if it can.
   - Oblivion Sower no longer takes face-down cards. Valakut Exploration counts what really reached a graveyard. G'raha Tia, Scion Reborn also makes a Hero when you pay 0 life. Gluntch, the Bestower
     and blight let the right player put the counters. Yusri, Fortune's Flame draws all its cards at once.
+  - **When several players choose, the active player begins** and the others follow in turn order (101.4), whoever controls the spell.
+  - Winds of Abandon lets a player search once for all of the lands. The tokens of Curse of the Swine, Rampage of the Clans and Chaos Mutation come at the same time.
+  - Sylvan Library and Vivien, Champion of the Wilds let you put cards back in any order. Gryff's Boon and Smoke Shroud return attached, so nobody is asked first what they enchant. Nine-Lives
+    Familiar comes back to whoever had borrowed it. Necrodominance lets you pay for more cards than your library has.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
   card is the reason when its ability cannot be used.
 

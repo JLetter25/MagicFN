@@ -32,7 +32,9 @@ namespace Commander.Core.Effects
             {
                 var own = all.Where(c => c.ControllerId == player.PlayerId).ToList();
                 var count = _count.Evaluate(context);
-                for (var i = 0; i < count && own.Any(c => !kept.Contains(c.InstanceId)); i++)
+                // Whoever has no more than that keeps all of them.
+                if (own.Count <= count) kept.UnionWith(own.Select(c => c.InstanceId));
+                else for (var i = 0; i < count; i++)
                 {
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose what you keep.", own.Where(c => !kept.Contains(c.InstanceId)), "Keep {0}");
                     yield return ask;

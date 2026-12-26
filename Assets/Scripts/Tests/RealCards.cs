@@ -7561,6 +7561,10 @@ namespace Commander.Tests
                 "creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.\n−2: You may " +
                 "sacrifice a creature. When you do, destroy target creature or planeswalker.\n−5: Each opponent loses life equal to the number of creature cards " +
                 "in your graveyard.", loyalty: 3),
+            Card("Grizzlegom, Hurloon Hero", "{5}{R}{G}", "Legendary Creature — Minotaur Warrior",
+                "Rulebreaker — A deck with this commander can have any land cards.\nWhenever Grizzlegom attacks, create a 1/1 white Soldier creature token " +
+                "for each Plains you control. Draw a card for each Island you control. Each opponent loses 1 life for each Swamp you control. Put a +1/+1 " +
+                "counter on Grizzlegom for each Mountain you control. You gain 1 life for each Forest you control.", "4", "4"),
             Card("Grizzly Bears", "{1}{G}", "Creature — Bear",
                 "", "2", "2"),
             Card("Groundchuck & Dirtbag", "{4}{G}{G}", "Legendary Creature — Ox Mole Mutant",
@@ -10821,6 +10825,9 @@ namespace Commander.Tests
             Card("Maul of the Skyclaves", "{2}{W}", "Artifact — Equipment",
                 "When this Equipment enters, attach it to target creature you control.\nEquipped creature gets +2/+2 and has flying and first strike.(It deals " +
                 "combat damage before creatures without first strike.)\nEquip {2}{W}{W}"),
+            Card("Maular, the Next Evolution", "{5}{G}{G}", "Legendary Creature — Dinosaur Mutant",
+                "Rulebreaker — A deck with this commander can have creature cards with mana value 7 or greater of any color identity and any basic land " +
+                "cards.\nWhenever a creature you control with mana value 7 or greater attacks, double its power and toughness until end of turn.", "10", "10"),
             Card("Mausoleum Secrets", "{1}{B}", "Instant",
                 "Undergrowth — Search your library for a black card with mana value less than or equal to the number of creature cards in your graveyard, " +
                 "reveal it, put it into your hand, then shuffle."),
@@ -13156,6 +13163,9 @@ namespace Commander.Tests
             Card("Selfless Samurai", "{1}{W}", "Creature — Fox Samurai",
                 "Whenever a Samurai or Warrior you control attacks alone, it gains lifelink until end of turn.\nSacrifice this creature: Another target " +
                 "creature you control gains indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy it.)", "2", "2"),
+            Card("Seluma, Light of Aysen", "{4}{W}", "Legendary Creature — Angel Warrior",
+                "Rulebreaker — A deck with this commander can have Angel cards of any color identity and any basic land cards.\nFlying\nWhenever Seluma " +
+                "deals combat damage to a player, return target Angel creature card from your graveyard to the battlefield.", "4", "4"),
             Card("Sengir Autocrat", "{3}{B}", "Creature — Human",
                 "When this creature enters, create three 0/1 black Serf creature tokens.\nWhen this creature leaves the battlefield, exile all Serf tokens.", "2", "2"),
             Card("Sensation Gorger", "{1}{R}{R}", "Creature — Goblin Shaman",
@@ -13897,6 +13907,10 @@ namespace Commander.Tests
                 "This spell costs {2} less to cast if your life total is 5 or less.\nExile target creature or planeswalker. Search its controller's " +
                 "graveyard, hand, and library for any number of cards with the same name as that permanent and exile them. That player shuffles, then " +
                 "draws a card for each card exiled from their hand this way."),
+            Card("The Everforger", "{6}", "Legendary Artifact Creature — Construct",
+                "Rulebreaker — A deck with this commander can have artifact creature and Equipment cards of any color identity and any basic land " +
+                "cards.\nWhenever you cast an artifact creature or Equipment spell, you may copy that spell. Do this only once each turn. (The copy " +
+                "becomes a token.)", "4", "5"),
             Card("The Falcon, Airship Restored", "{2}{B}", "Legendary Artifact — Vehicle",
                 "Flying\nWhenever The Falcon deals combat damage to a player, you may sacrifice it. When you do, return target creature card from your " +
                 "graveyard to the battlefield.\n{4}{B}: Return this card from your graveyard to the battlefield tapped.\nCrew 2", "4", "3"),
@@ -13960,6 +13974,11 @@ namespace Commander.Tests
             Card("The Unicomplex", "", "Land",
                 "This land enters tapped unless you control two or more other lands.\nWhen this land enters untapped, choose one —\n• Put target creature card " +
                 "from your graveyard on top of your library.\n• Surveil 1.\n{T}: Add {B}."),
+            Card("The Unluckiest Planeswalker", "{2}{R}", "Legendary Planeswalker",
+                "Rulebreaker — A deck with this commander can have Aura cards of any color identity and any basic land cards.\n+1: Add one mana of any " +
+                "color. When you spend this mana to cast an Aura spell this turn, create a 1/1 red Gremlin creature token.\n−3: Discard your hand, then " +
+                "draw cards equal to twice the number of Auras you control. For each Aura attached to you, attach it to an opponent of your choice.\nThe " +
+                "Unluckiest Planeswalker can be your commander.", loyalty: 4),
             Card("The Water Crystal", "{2}{U}{U}", "Legendary Artifact",
                 "Blue spells you cast cost {1} less to cast.\nIf an opponent would mill one or more cards, they mill that many cards plus four " +
                 "instead.\n{4}{U}{U}, {T}: Each opponent mills cards equal to the number of cards in your hand."),
@@ -14045,6 +14064,11 @@ namespace Commander.Tests
             Card("Titans' Vanguard", "{3}{R}{G}", "Creature — Eldrazi",
                 "Devoid (This card has no color.)\nWhen you cast this spell and whenever this creature attacks, put a +1/+1 counter on each colorless creature " +
                 "you control.\nTrample", "5", "5"),
+            Card("Tolabow, Loch Rascal", "{2}{U}{U}", "Legendary Creature — Otter",
+                "Rulebreaker — If Tolabow, Loch Rascal is your commander, the color identity of instant and sorcery cards in your deck can include one " +
+                "color of your choice not in your commander's color identity, and your deck can have any basic land cards.\nWhenever you cast an instant " +
+                "or sorcery spell, create a 1/1 blue and red Otter creature token with prowess. (Whenever you cast a noncreature spell, it gets +1/+1 " +
+                "until end of turn.)", "3", "2"),
             Card("Tolarian Drake", "{2}{U}", "Creature — Drake",
                 "Flying\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it " +
                 "doesn't exist.)", "2", "4"),
@@ -14299,6 +14323,9 @@ namespace Commander.Tests
                 "trample and haste. Exile those tokens at the beginning of the next end step.", "3", "2"),
             Card("Valgavoth's Faithful", "{B}", "Creature — Human Cleric",
                 "{3}{B}, Sacrifice this creature: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.", "1", "1"),
+            Card("Valko Indorian", "{3}{B}", "Legendary Creature — Human Wizard",
+                "Rulebreaker — A deck with this commander can have Phyrexian cards of any color identity and any basic land cards.\nPhyrexian creatures " +
+                "you control have menace and lifelink.", "2", "4"),
             Card("Valley Flamecaller", "{2}{R}", "Creature — Lizard Warlock",
                 "If a Lizard, Mouse, Otter, or Raccoon you control would deal damage to a permanent or player, it deals that much damage plus 1 instead.", "3", "3"),
             Card("Vampire Hexmage", "{B}{B}", "Creature — Vampire Shaman",
@@ -14490,6 +14517,9 @@ namespace Commander.Tests
             Card("White Orchid Phantom", "{W}{W}", "Creature — Spirit Knight",
                 "Flying, first strike\nWhen this creature enters, destroy up to one target nonbasic land. Its controller may search their library for a basic " +
                 "land card, put it onto the battlefield tapped, then shuffle.", "2", "2"),
+            Card("Whtz, the Bibliophile", "{1}{W}{U}", "Legendary Creature — Homunculus",
+                "Rulebreaker — A deck with this commander has no maximum deck size.\n{3}, {T}: You draw a card and gain 1 life. This ability costs {3} " +
+                "less to activate if you had 200 or more cards in your starting deck.", "1", "3"),
             Card("Wight of Precinct Six", "{1}{B}", "Creature — Zombie",
                 "This creature gets +1/+1 for each creature card in your opponents' graveyards.", "1", "1"),
             Card("Wild Beastmaster", "{2}{G}", "Creature — Human Shaman",

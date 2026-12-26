@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Better arrows for attacks and blocks.** An arrow grows straight out of a socket in the middle of the edge of its card, instead of beginning somewhere beside it, and comes down on its target, where light spreads.
+  A block ends in a shield before the attacker, and an attack that is blocked steps back. Arrows to the same target end next to each other in the order of their cards.
 - **A play mat in all colors of your deck.** Until you choose a mat, a deck with several colors gets the mats of all of them as one picture, each flowing into the next, and so do the bots. Before, it got only one of its
   colors. Both commanders of a pair count. A mat that you have chosen stays.
 - In the lobby there is a gap between Mats & Backs and Settings.

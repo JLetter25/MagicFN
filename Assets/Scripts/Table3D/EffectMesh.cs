@@ -17,10 +17,13 @@ namespace Commander.Table3D
         Smoke = 5,
         Rays = 6,
         Splinter = 7,
+        Pulse = 9,
         ArrowBody = 10,
         Band = 11,
+        Shield = 16,
+        Socket = 17,
 
-        /// <summary>Added to another one that covers what is under it instead of shining.</summary>
+        /// <summary>Added to another one that covers what is under it instead of shining. Those must not have the bits of 4, 32 or 64.</summary>
         Solid = 100
     }
 

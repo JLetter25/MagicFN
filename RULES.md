@@ -344,7 +344,23 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.71 | Empower Jace | Tested | `LateFamilyTests.EmpowerMakesAJaceAndThenStrengthensIt`, `SeldomSentencesTests.JaceRealitySculptorEmpowersAndEmptiesLibraries` |
 | 701.72 | Assimilate, also for "assimilated with" | Tested | `AssimilationTests.ACardFromAGraveyardEntersAsABorg`, `AssimilationTests.ItKeepsWhateverIsNoCreatureType`, `AssimilationTests.APermanentBecomesABorgUnderYourControl`, `AssimilationTests.TheThirdChapterFindsItWhateverItHasBecome` |
 | 701.67 | Waterbend | Tested | `RareRulesTests.HelpersOfWaterbendingPayOnlyForThat`, `MoreMiddleWordsTests.EveryWaterbendCostIsWaterbending`, `MoreMiddleWordsTests.HelpersOfWaterbendingDoNotChangeThatItIsWaterbending` |
-| 701 | All other keyword actions, such as venturing | Partly: investigate, amass, adapt, connive and support work, without tests in this list. Not built yet are assemble and what belongs to Attractions | |
+| 701.2, 701.5, 701.13, 701.18 | Activating, casting, exiling and playing are only words for what rules 602, 601, 406 and 305 say | Tested | `TurnAndPriorityTests.OneLandPerTurnAndOnlyInYourOwnMainPhase`, `StapleCardTests.CounterspellStopsASpell`, and the tests of those rules |
+| 701.10, 701.11 | Doubling and tripling power and toughness, also when they are negative, life totals and counters. For mana and damage see 106 and 614 | Tested | `KeywordTests.TwoGrowthsMakeABearAnEightEight`, `KeywordTests.ANegativePowerGetsMoreNegative`, `KeywordTests.DoublingALifeTotalGainsOrLosesLife`, `KeywordTests.VorelDoublesEachKindOfCounter` |
+| 701.16 | Investigate | Tested | `KeywordTests.InvestigatingMakesAClueThatDrawsACard` |
+| 701.26 | Only what is untapped can be tapped, and the other way around | Tested | `KeywordTests.OnlyWhatIsUntappedBecomesTapped` |
+| 701.28 | Converting is transforming with another name | Tested | `KeywordTests.ConvertingCountsAsTransforming`, `KeywordTests.ConvertingSomethingWithOneFaceDoesNothing`, `SeldomSentencesTests.OptimusPrimeCanBeCastConverted` |
+| 701.41 | Support, for other creatures when a permanent says it | Tested | `KeywordTests.ASpellSupportsAnyCreatures`, `KeywordTests.APermanentSupportsOthers` |
+| 701.45 | Assembling a Contraption is not part of these rules, so the only card that names it does nothing with it | Tested | `KeywordTests.SteamfloggerBossHelpsOtherRiggers` |
+| 701.46 | Adapt | Tested | `KeywordTests.ACreatureAdaptsAgainWithoutItsCounters` |
+| 701.47 | Amass, with one of several Armies | Tested | `KeywordTests.AnArmyCanBeOfOrcsAndZombies`, `KeywordTests.SomebodyWithTwoArmiesChoosesOne`, `KeywordTests.AnArmyWithoutCountersDies` |
+| 701.48 | Learn. There are no Lessons outside a Commander game | Tested | `KeywordTests.LearningMayDiscardACardToDrawOne` |
+| 701.50 | Connive, also X, 0, several at once, and by a permanent that is gone | Tested | `KeywordTests.ConnivingWithANonlandCardGivesACounter`, `KeywordTests.ACreatureThatIsGoneStillConnives`, `KeywordTests.ConniveXDrawsAndDiscardsThatMany`, `KeywordTests.SeveralCreaturesConniveOneAfterTheOther`, `KeywordTests.ConniveZeroIsNoConniving` |
+| 701.57 | Discover | Tested | `KeywordTests.ADiscoveredCardIsCastOrTaken`, `KeywordTests.ADiscoveredCardThatCannotBeCastGoesToTheHand`, `KeywordTests.XIsZeroForADiscoveredCard` |
+| 701.59 | Collect evidence | Tested | `KeywordTests.EvidenceNeedsEnoughManaValue`, `ExtractionTests.DeadlyCoverUpMayTakeABasicLand` |
+| 701.64, 702.186 | Harness and ∞ | Tested | `KeywordTests.ACopyOfAHarnessedStoneIsNotHarnessed`, `StapleGapTests.TheSoulStoneWorksOnceHarnessed` |
+| 701.68 | Blight, also as a choice or a cost that nobody can pay | Tested | `KeywordTests.EachOpponentBlightsACreatureOfTheirOwn`, `KeywordTests.NobodyMayBlightWithoutPuttingCounters` |
+| 701.69 | Healing damage | Tested | `KeywordTests.WolverineHealsAsHeIsHurtAgain`, `KeywordTests.WolverineDoesNotHealWhatIsDealtAtTheSameTime` |
+| 701.31 to 701.33 | Planeswalking, setting schemes in motion and abandoning them | Left out | |
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
 | 702.9, 702.13, 702.14, 702.17, 702.28, 702.31, 702.36, 702.118 | Flying, intimidate, landwalk, reach, shadow, horsemanship, fear, skulk | Tested | `RulesCombatTests.EvasionDecidesWhoCanBlock`, `RareKeywordTests.LandwalkLooksAtTheLandsOfTheDefendingPlayer`, `RareKeywordTests.SeveralLandwalksCountOneByOne`, `RareKeywordTests.SomeCardsLetLandwalkersBeBlocked` |
@@ -455,7 +471,39 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.117 | Surge | Tested | `RareKeywordTests.SurgeNeedsAnotherSpell`, `RareKeywordTests.WithoutSurgeNothingElseHappens`, `RareKeywordTests.SurgeCanHaveAnXOfItsOwn`, `RareKeywordTests.ACopyHadItsSurgeCostPaid` |
 | 702.193 | Power-up: once for each object, and cheaper in the turn in which the permanent entered | Tested | `PowerUpTests.ItCostsLessInTheTurnInWhichThePermanentEntered`, `PowerUpTests.EveryAbilityWorksOnlyOnce`, `PowerUpTests.ItCountsAlsoWhenTheAbilityWasCounteredOrAnotherPlayerUsedIt`, `PowerUpTests.ACopyTakesOffTheManaCostThatItHasCopied`, `PowerUpTests.SomethingThatPhasesInHasNotEntered` |
 | 702.196 | Beam me up | Tested | `OldKeywordTests.BeamMeUpCastsFromTheGraveyard`, `OldKeywordTests.BeamMeUpNeedsACreatureAndExilesACounteredSpell`, `OldKeywordTests.MaroonedCannotBeBeamedUp` |
-| 702 | All other keywords | Partly: some others work without a test of their own, such as dash, blitz, unearth, embalm, undying, persist, bargain and sneak. | |
+| 702.3 | Defender | Tested | `KeywordTests.DefendersAttackWithArcades`, `CombatTests.OnlySuitableCreaturesCanAttack` |
+| 702.5 | Enchant: what an Aura can be cast on, and what it can stay on | Tested | `KeywordTests.AnAuraFallsOffWhatItCanNoLongerEnchant`, `KeywordTests.AnAuraForYourOwnCreatureFallsOffWhenSomebodyTakesIt`. See 303.4 for the rest |
+| 702.8 | Flash | Tested | `KeywordTests.FlashIsForAnyTimeOfAnInstant` |
+| 702.10 | Haste | Tested | `KeywordTests.HasteLetsANewCreatureAttackAndUseItsTapSymbol` |
+| 702.32 | Fading | Tested | `KeywordTests.FadingLastsOneUpkeepLongerThanItsCounters`, `KeywordTests.ParallaxWaveReturnsWhatItHasExiled`, `KeywordTests.WhatParallaxWaveExilesTooLateStaysInExile`, `KeywordTests.EachSaprolingKnowsItsBurst` |
+| 702.43 | Modular | Tested | `KeywordTests.ModularGivesItsCountersToAnotherArtifactCreature`, `KeywordTests.ModularCountsWhatWasThereWithMinusCounters` |
+| 702.45, 702.130 | Bushido and afflict | Tested | `KeywordTests.BushidoWorksOnBothSidesAndOncePerFight`, `KeywordTests.ASecondBushidoTriggersOnItsOwn`, `KeywordTests.AfflictTriggersOnceAndIsNoDamage`, `KeywordTests.AfflictBeatsLifelink` |
+| 702.48 | Offering | Tested | `KeywordTests.OfferingTakesOffTheManaCostOfWhatIsSacrificed`, `KeywordTests.OfferingAlsoTakesCommanderTaxOff` |
+| 702.79, 702.93 | Persist and undying | Tested | `KeywordTests.PersistReturnsACreatureOnceUnderItsOwnersControl`, `KeywordTests.PersistLooksAtTheCountersThatItDiedWith`, `KeywordTests.PersistDoesNothingWhenTheCardIsNoLongerInTheGraveyard`, `KeywordTests.UndyingReturnsACreatureWithoutPlusCounters` |
+| 702.84 | Unearth | Tested | `KeywordTests.UnearthBringsBackForOneTurn`, `KeywordTests.WhatWasUnearthedIsExiledInsteadOfGoingAnywhereElse`, `KeywordTests.WhatIsExiledAndReturnedAfterUnearthIsNew` |
+| 702.91, 702.121 | Battle cry and melee | Tested | `KeywordTests.BattleCryHelpsEveryOtherAttacker`, `KeywordTests.MeleeCountsOpponentsWhoWereAttacked`, `KeywordTests.MeleeAlsoCountsAnOpponentWhoHasLeft`, `KeywordTests.MeleeDoesNotCountCreaturesThatEnterAttacking` |
+| 702.92, 702.163, 702.182 | Living weapon, For Mirrodin! and job select | Tested | `KeywordTests.ACreatureComesWithItsEquipment`, `KeywordTests.OnlyOneOfTwoGermsGetsTheWeapon`, `KeywordTests.AGermDiesWhenItsWeaponGoesToAnotherCreature`, `KeywordTests.AGermWithoutItsWeaponDiesAtOnce`, `KeywordTests.AWeaponThatIsACreatureCannotBeCarried` |
+| 702.100 | Evolve | Tested | `KeywordTests.EvolveComparesPowerWithPowerAndToughnessWithToughness`, `KeywordTests.EvolveComparesAgainForTheSecondOfTwoCreatures`, `KeywordTests.OnlyACreatureEvolves`, `KeywordTests.EachEvolveTriggers`, `NewCardRulingTests.WatchfulRadstagEvolves` |
+| 702.105 | Dethrone | Tested | `KeywordTests.DethroneNeedsThePlayerWithTheMostLife`, `KeywordTests.DethroneIsNotForPlaneswalkers`, `KeywordTests.EachDethroneTriggersSeparately` |
+| 702.107 | Outlast | Tested | `KeywordTests.OutlastTakesATurnAndACounterGivesFlying` |
+| 702.109, 702.152 | Dash and blitz | Tested | `KeywordTests.ADashedCreatureHasHasteAndGoesHome`, `KeywordTests.ADashedCreatureThatDiedStaysInTheGraveyard`, `KeywordTests.ACopyOfADashedCreatureStays`, `KeywordTests.ABlitzedCreatureHasHasteDrawsACardAndIsSacrificed`, `KeywordTests.TenaciousUnderdogIsBlitzedFromTheGraveyard` |
+| 702.114 | Devoid | Tested | `KeywordTests.DevoidIsColorlessEverywhere` |
+| 702.123 | Fabricate | Tested | `KeywordTests.FabricateIsDecidedWhenItResolves`, `KeywordTests.FabricateMakesServosWhenCountersAreImpossible`, `KeywordTests.EachFabricateIsItsOwnChoice`, `ImpossibleChoiceTests.FabricateMakesServosWhenTheCreatureIsGone` |
+| 702.125 | Undaunted | Tested | `KeywordTests.UndauntedCountsOpponentsWhoAreStillThere` |
+| 702.128, 702.129 | Embalm and eternalize | Tested | `KeywordTests.AnEmbalmedPriestIsAWhiteZombieWithoutAManaCost`, `KeywordTests.AnEternalizedPouncerIsBlackAndLarge`, `KeywordTests.EmbalmIsOnlyForYourMainPhase` |
+| 702.134 | Mentor | Tested | `KeywordTests.MentorComparesPowerTwice`, `KeywordTests.MentorRemembersThePowerOfWhoeverIsGone`, `KeywordTests.AegisOfTheLegionSeesWhoIsMentored` |
+| 702.136 | Riot | Tested | `KeywordTests.RiotIsDecidedBeforeAnybodyCanRespond`, `KeywordTests.RiotGivesHasteWhenCountersAreImpossible`, `KeywordTests.HasteFromRiotStaysWithoutRiot`, `KeywordTests.AGodThatIsNoCreatureHasNoRiot`, `RulingTests.TwoRhythmsGiveTwoThings` |
+| 702.137 | Spectacle | Tested | `KeywordTests.SpectacleNeedsAnOpponentWhoLostLife`, `KeywordTests.SpectacleDoesNotChangeWhenASpellCanBeCast`, `KeywordTests.SpectacleIsForgottenWithTheTurn` |
+| 702.142 | Boast | Tested | `KeywordTests.ACreatureBoastsOnceAfterItHasAttacked`, `KeywordTests.DragonkinBerserkerPaysLessForItsBoast`, `KeywordTests.ACreatureThatEntersAttackingCannotBoast`, `KeywordTests.WhoeverTakesACreatureThatAttackedCanLetItBoast` |
+| 702.149 | Training | Tested | `KeywordTests.TrainingNeedsAnAttackerWithGreaterPower`, `KeywordTests.SaviorOfOllenbockExilesWhenItTrains`, `KeywordTests.ACounterFromSomethingElseIsNoTraining` |
+| 702.150 | Compleated | Tested | `KeywordTests.CompleatedCostsTwoLoyaltyForEachSymbolPaidWithLife` |
+| 702.166, 702.194 | Bargain and teamwork | Tested | `KeywordTests.BargainSacrificesOneArtifactEnchantmentOrToken`, `KeywordTests.ACopyOfABargainedSpellIsBargained`, `KeywordTests.TeamworkTapsCreaturesWithEnoughPower`, `KeywordTests.WithoutTeamworkOnlyOneModeCanBeChosen` |
+| 702.175 | Offspring | Tested | `KeywordTests.OffspringMakesASmallCopy`, `KeywordTests.OffspringWorksWhenTheCreatureIsGone`, `KeywordTests.WithoutItsOffspringAbilityNothingTriggers` |
+| 702.181 | Mobilize | Tested | `KeywordTests.MobilizedWarriorsAttackWhomYouChoose`, `KeywordTests.AWarriorThatChangedHandsIsNotSacrificed` |
+| 702.185 | Warp, only from the hand | Tested | `KeywordTests.AWarpedCreatureCanBeCastAgainFromExile`, `KeywordTests.ACommanderIsNotWarpedFromTheCommandZone`, `KeywordTests.AWarpedCardCannotBeCastInTheSameTurn` |
+| 702.188 | Web-slinging | Tested | `KeywordTests.WebSlingingReturnsATappedCreature`, `KeywordTests.WebSlingingKeepsTheUsualTime` |
+| 702.191 | Increment | Tested | `KeywordTests.OnlyACreatureHasAnIncrement`, `KeywordTests.EachIncrementTriggers`, `KeywordTests.IncrementDoesNotNeedTheSpell`, `RulingTests4501To5750.PensiveProfessorComparesTwice` |
+| 702.195 | Storied and the enduring story | Tested | `KeywordTests.AStoryBeginsBeforeTheLegendRule`, `KeywordTests.ALegendaryArtifactCountsOnceForAStory`, `RulingTests7001To8200.ThorinLosesHisArtifacts` |
 | 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `CardOrderTests.TheLegendRuleHappensWithTheOtherDeaths`, `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
@@ -484,7 +532,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 709.5 | Rooms, also copies of them, and locking and unlocking their doors | Tested | `CopiedFacesTests.ATokenCopyOfARoomHasBothDoorsLockedAndEitherCanBeUnlocked`, `CopiedFacesTests.ACardThatEntersAsACopyOfARoomHasItsDoorsAndKeepsTheException`, `CopiedFacesTests.APermanentKeepsItsUnlockedDoorsWhileItIsSomethingElse`, `CopiedFacesTests.ACopyOfARoomSpellEntersWithTheSameDoorUnlocked`, `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `MechanicFamilyTests.ALockedDoorDoesNothing`, `SeldomSentencesTests.MarinaTakesEnchantmentsAndTurnsKeys` |
 | 717 | Class cards | Tested | `RealZoneTests.ClassesGainTheirAbilitiesLevelByLevel` |
 | 707.3, 710 | Flip cards, also copies of them | Tested | `CopiedFacesTests.ACopyOfAFlippedCardIsNotFlippedAndCanFlipForItself`, `CopiedFacesTests.ATokenCopyOfAFlippedCardCanFlipWithItsException`, `CopiedFacesTests.AFlippedPermanentStaysFlippedAndShowsThatHalfOfTheNextFlipCardThatItCopies`, `RulesGapTests.RuneTailIsFlippedForGood` |
-| 718 | Attraction cards | Missing | |
+| 701.51, 701.52, 702.159, 718 | Attraction cards: opening them, rolling to visit them, and visiting | Missing | |
 | 702.169, 720 | Case cards | Tested | `LateFamilyTests.ACaseIsSolvedAtTheEndOfYourTurnAndStaysSolved` |
 | 723 | Preparation cards | Tested | `CopiedFacesTests.ACopyOfAPreparationCardCanBePreparedToo`, `CopiedFacesTests.ThePreparedCopyIsBackWhenItsCreaturePhasesIn`, `MechanicFamilyTests.APreparedCreatureGivesACopyOfItsSpellOnce`, `RulesMechanicTests.WhatIsNotPreparedBecomesPreparedInTheUpkeep` |
 | 712 | Double-faced cards | Tested | `StackAndManaTests.ModalCardsCanBePlayedWithEitherFace`, `CopyTests.ATokenCopyOfADoubleFacedCardCanTransform`, `StapleGapTests.EddieBrockTurnsIntoVenom`, `SeldomSentencesTests.HavengulLaboratoryTurnsAroundAfterThreeCluesAndBack` |
@@ -540,7 +588,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 903.10a | 21 combat damage by one commander | Tested | `StateBasedActionTests.TwentyOneCombatDamageFromOneCommanderLoses`, `StateBasedActionTests.DamageFromTwoPartnersIsNotAddedUp`, `StateBasedActionTests.OnlyCombatDamageCountsAsCommanderDamage`, `RulesPlayerTests.CommanderDamageCountsAcrossDeathsAndControllers`, `RulesPlayerTests.YourOwnCommanderCanKillYou`, `RulesPlayerTests.InfectFromACommanderIsStillCommanderDamage` |
 | 903.11 | A Commander game has no cards outside the game. Cards that look for them find none, and do everything else (Karn, the Great Creator) | Tested | `MoreMiddleWordsTests.KarnTakesAnArtifactFromExile`, `MoreMiddleWordsTests.MastermindsAcquisitionSearchesTheLibrary`, `MoreMiddleWordsTests.WishesFindNothing`, `CommanderValidatorTests.CardsThatLookOutsideTheGameGetAWarning` |
 | 702.139 | Companions | Tested | `LevelCipherCompanionTests.LurrusWaitsOutsideTheGameAndComesForThree`, `LevelCipherCompanionTests.ACompanionThatDoesNotFitTheDeckStaysOut`, `LevelCipherCompanionTests.EachCompanionAsksForItsOwnDeck`, `LevelCipherCompanionTests.ACompanionNeedsTheColorsOfTheCommander` |
-| 901, 902, 904, 905, 903.12, 903.13 | Planechase, Vanguard, Archenemy, Conspiracy Draft, Brawl, Commander Draft | Left out | |
+| 702.106, 901, 902, 904, 905, 903.12, 903.13 | Planechase, Vanguard, Archenemy, Conspiracy Draft with its hidden agendas, Brawl, Commander Draft | Left out | |
 
 ## Whole games
 

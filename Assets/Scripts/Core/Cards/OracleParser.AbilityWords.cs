@@ -257,6 +257,8 @@ namespace Commander.Core.Cards
                 var symbols = new Amount("the symbols in its mana cost", c => CountSymbols(c.Affected?.Face, color));
                 return new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = cards, Change = new Modification { Power = symbols, Toughness = symbols } } };
             }),
+            // Nothing in the rules lets anybody assemble a Contraption (701.45), so this never has anything to change.
+            new StaticRule("If a Rigger you control would assemble a Contraption, it assembles two Contraptions instead", (p, m) => new[] { new StaticAbility(m.Value) }),
             new StaticRule("If damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to (?:him|her|it|them|~) is healed",
                 (p, m) => Only(m, new RuleChange(RuleType.HealsFirst) { Cards = p.ParseRuleCards("~") })),
             new StaticRule(@"boast abilities you activate cost \{(?<n>\d+)\} less to activate(?: for each (?<each>[^.]+))?", (p, m) =>

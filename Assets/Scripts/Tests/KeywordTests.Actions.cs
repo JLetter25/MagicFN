@@ -488,6 +488,18 @@ namespace Commander.Tests
             Assert.That((game.State.PendingChoice == null, game.Named(0, "Treasure").Count), Is.EqualTo((true, 1)));
         }
 
+        // ---------------------------------------------------------------- Assemble (701.45)
+
+        [Test]
+        public void SteamfloggerBossHelpsOtherRiggers()
+        {
+            // 701.45 has no action for it: Contraptions are not part of these rules, so the last line of the only card that names them never does anything.
+            var game = Start();
+            var (boss, rigger, goblin) = (game.Put(0, Real("Steamflogger Boss")), game.Put(0, Named("Rigger", 1, 1, type: "Rigger")), game.Put(0, Named("Goblin", 1, 1, type: "Goblin")));
+            game.Notice();
+            Assert.That((boss.Power, rigger.Power, goblin.Power, rigger.HasKeyword(Keyword.Haste), boss.HasKeyword(Keyword.Haste)), Is.EqualTo((3, 2, 1, true, false)));
+        }
+
         // ---------------------------------------------------------------- Heal (701.69)
 
         [Test]

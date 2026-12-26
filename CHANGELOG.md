@@ -31,6 +31,13 @@ Changes are first listed under Unreleased. To make a version:
   - Warp works only from your hand (702.185a), and no longer for a commander in the command zone or for the card in exile that was warped before.
   - Offering takes the mana cost of what you sacrifice off everything that the spell costs, also off commander tax (702.48c).
   - Emerge, harmonize and offering say what you pay in the end, let you choose between creatures with the same name, and do not ask twice for the same creature.
+  - Melee counts whom you attacked, also when that creature is gone, and not whom a creature attacks that has entered attacking (702.121a).
+  - Nothing connives 0 (701.50e), and when several creatures connive at once, you choose which one is next (701.50c). Nobody can blight who has no creature that can get the counters (701.68b), and
+    nothing evolves that is no creature (702.100c).
+  - Something that makes the first equip ability in your turn free no longer does so in the turns of others.
+- **Every official keyword has a test of its own now,** written from the rules and the rulings of its cards. What is left out are only Attractions, and what belongs to other formats.
+- Cards with fading, such as Parallax Wave and Saproling Burst, Aegis of the Legion, Savior of Ollenbock, Dragonkin Berserker, Frenzied Raider, Bottled Cloister, Steamflogger Boss, and Wolverine, Fierce Fighter
+  work completely.
 
 ## 0.18.0 - 2026-12-26
 

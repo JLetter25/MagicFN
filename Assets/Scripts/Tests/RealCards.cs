@@ -14217,6 +14217,9 @@ namespace Commander.Tests
             Card("Stature, Size Shifter", "{U}", "Legendary Creature — Human Hero",
                 "Stature can't be blocked if her power is 1 or less.\nPower-up — {X}{U}{U}: Put X +1/+1 counters on Stature. (Activate each power-up " +
                 "ability only once. Reduce the cost by her mana cost if she entered this turn.)", "1", "1"),
+            Card("Steamflogger Boss", "{3}{R}", "Creature — Goblin Rigger",
+                "Other Riggers you control get +1/+0 and have haste.\nIf a Rigger you control would assemble a Contraption, it assembles two Contraptions " +
+                "instead.", "3", "3"),
             Card("Steel of the Godhead", "{2}{W/U}", "Enchantment — Aura",
                 "Enchant creature\nAs long as enchanted creature is white, it gets +1/+1 and has lifelink. (Damage dealt by the creature also causes its " +
                 "controller to gain that much life.)\nAs long as enchanted creature is blue, it gets +1/+1 and can't be blocked."),

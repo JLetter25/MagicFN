@@ -401,7 +401,7 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void BottledClosterKeepsAHandAwayFromOpponents()
+        public void BottledCloisterKeepsAHandAwayFromOpponents()
         {
             // "only the cards you own go into your hand, so if you somehow gain control of the Cloister, your opponent's cards won't go to your hand."
             var game = Start(2);

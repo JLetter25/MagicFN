@@ -777,7 +777,7 @@ namespace Commander.Core.Engine
             {
                 var context = new EffectContext(State, active.Source, active.ControllerId);
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
-                var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
+                var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? State.Before(WithItself(card, together), () => active.Ability.Replacement.Amount.Evaluate(context));
                 if (count > 0) gets.Add((active.Ability.Replacement.CounterType, count));
                 if (active.Ability.Replacement.Becomes is Modification change) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, change, Duration.Permanent, active.ControllerId));
                 // "... and as a Mutant in addition to its other types."

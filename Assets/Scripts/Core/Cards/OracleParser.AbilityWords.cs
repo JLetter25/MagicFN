@@ -32,7 +32,7 @@ namespace Commander.Core.Cards
             (@"(?<=^|\. )If (you control an? (?:[a-z]+, ){2,}or [a-z]+), ([^,.""]+)\.", "$2 if $1."),
             // To detain a permanent is just that (701.35a).
             (@"\bUntil your next turn, (target [^,.""]+?) can't attack or block and its activated abilities can't be activated\.", "Detain $1."),
-            // What enters at the same moment does not count anyway.
+            // What enters at the same moment is never counted (614.12).
             (@"\b(for each [^.]+? among [^.]+? you) already control\b", "$1 control")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 

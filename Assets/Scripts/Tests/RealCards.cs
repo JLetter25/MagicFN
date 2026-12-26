@@ -6687,6 +6687,9 @@ namespace Commander.Tests
                 "their hand, draw a card.\nDiscard a card: This creature can't be blocked this turn.", "2", "1"),
             Card("Ghostway", "{2}{W}", "Instant",
                 "Exile each creature you control. Return those cards to the battlefield under their owner's control at the beginning of the next end step."),
+            Card("Giada, Font of Hope", "{1}{W}", "Legendary Creature — Angel",
+                "Flying, vigilance\nEach other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.\n{T}: " +
+                "Add {W}. Spend this mana only to cast an Angel spell.", "2", "2"),
             Card("Giantbaiting", "{2}{R/G}", "Sorcery",
                 "Create a 4/4 red and green Giant Warrior creature token with haste. Exile it at the beginning of the next end step.\nConspire (As you " +
                 "cast this spell, you may tap two untapped creatures you control that share a color with it. When you do, copy it.)"),

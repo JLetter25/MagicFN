@@ -358,9 +358,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 107 corrects about 180 finished cards, and words that were not clear in about 200 more. Everything that was written for one card or a few was read next to the texts of the cards, and so was
   the first third of the text reader. `QuietPartTests.Second.cs` and `.Third.cs` have a test for every kind of mistake (more than 200). New are extra turns that remember who gave them (`ExtraTurn`), crewing with
   more creatures than necessary, and questions that name what they are about. Guests get them as text, so `Protocol.Version` stays 13. Not looked at on the screen, and not compiled in Unity yet.
-- Mats and card backs (`TableStyleTests`, `OnlineTests.Styles.cs`): `Protocol.Version` is 14, because guests are sent what everybody has chosen. Looked at with the skill `run-manafn`, also online between two copies and with the
-  file window of Windows in Wine, and with the new styles put in by hand.
-- On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
+- Pull request 109 adds mats and card backs (`TableStyleTests`, `OnlineTests.Styles.cs`): `Protocol.Version` is 14, because guests are sent what everybody has chosen. Looked at with the skill `run-manafn`, also online between two copies and with the
+  file window of Windows in Wine. A built Mac app was looked at with scripted clicks: the menu, the settings and a game with three bots. The file window of macOS has not been tried.
+- On 2026-12-26 everything up to pull request 109 compiled in Unity 6000.7.1f1 on the Mac, and all 18,840 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

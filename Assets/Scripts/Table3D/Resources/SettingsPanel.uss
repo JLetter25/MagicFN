@@ -136,6 +136,7 @@
 .choice.style-tile--back {
     width: 92px;
     height: 142px;
+    padding: 5px 3px 0 3px;
 }
 
 .style-image {
@@ -149,7 +150,7 @@
     -unity-background-scale-mode: scale-to-fit;
 }
 
-.style-name {
+.choice.style-tile > .style-name {
     flex-shrink: 0;
     height: 24px;
     margin: 0;
@@ -165,6 +166,7 @@
     right: 2px;
     top: 2px;
     min-width: 26px;
+    min-height: 26px;
     height: 26px;
     margin: 0;
     padding: 0 6px;

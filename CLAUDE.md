@@ -366,12 +366,14 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - On 2026-12-26 everything up to pull request 109 compiled in Unity 6000.7.1f1 on the Mac, and all 18,840 tests passed there. Nobody has played it by hand yet.
 - Version 0.18.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
 - Pull request 110 builds assist, banding and effects that change blocks (`AssistTests`, `BandingTests`). New on the screen are only questions, the note "in a band with" and lines of `WordHelp`, and guests are sent
-  nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`. Not compiled in Unity yet.
+  nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`.
 - Pull request 112: the default mat blends the mats of all colors of a deck (`MatBlend`, `MatBlender`, `TableStyleTests`). It is worked out on every computer from the commanders, and guests are sent nothing new, so `Protocol.Version` stays
   14. Looked at with the skill `run-manafn` with one to five colors and without any, in the settings and with four players. Not compiled in Unity yet.
 - Pull request 111 gives a test to every part of a finished card that no test had run at all, and to many decisions that had always gone the same way (about 170 tests in `QuietPartTests.Third.cs`). A throwaway
   build that noted for each condition in `Core` whether it was ever true and ever false found those. Counters that are put somewhere together are one event now, and "the life lost this way" is what was really
   lost. It changes only `Core` and tests, and guests are sent nothing of a new kind, so `Protocol.Version` stays 14. Not compiled in Unity yet.
+- Pull request 113 makes the arrows new (`ArrowObjects`, `GameTable.Combat.cs`): a socket at the card, a shield for a block, and ends next to each other. Only `Table3D` changed, so `Protocol.Version` stays 14. They were
+  looked at in Unity in scripted games: several attackers and blockers, the target of a spell, the free view, and without special effects. This also compiled pull request 110 in Unity. Not tried by hand.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

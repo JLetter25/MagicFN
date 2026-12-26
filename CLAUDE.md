@@ -239,12 +239,10 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   71 (283 more cards, nearly all of them between places 7,001 and 10,500: `OracleParser.Seldom*.cs`, `SeldomWordsTests`), 72 (finished cards compared with their official rulings: `RulingTests`
   and five more classes, named at the end of `RULES.md`; and a player can control another player's turn, which nobody has looked at on the screen yet), and 73 (102 more cards, all but one
   that were left of the 3,500 most played: `OracleParser.Last*.cs`, `LastStaplesTests`, `LastTextsTests`, `LastScenesTests`).
-- After 0.13.0, pull request 75 compares the finished cards ranked 2,001 to 3,500 with their official rulings (`RulingTests2001To2500` and three more classes, named at the end of `RULES.md`).
-  It changes nothing on the screen and in the messages. It was not compiled in Unity yet.
-- Pull request 76 adds 260 more cards, nearly all of them between places 3,501 and 7,000, with a test for each from the official text and rulings: `OracleParser.MoreMiddle*.cs`,
-  `MoreMiddleWordsTests`. It changes `WordHelp`, but no message. It was not compiled in Unity yet.
-- Pull request 77 makes 412 more cards work, nearly all of them between places 7,001 and 10,500 (`SeldomSentencesTests` has a test for each). On the screen it only adds
-  three lines to `WordHelp`, and nothing changes in the messages. It was not compiled in Unity yet.
+- Version 0.14.0 has pull requests 75 to 77. `Protocol.Version` is still 10, and on the screen only `WordHelp` has more words. They are 75 (the finished cards ranked 2,001 to 3,500 compared with
+  their official rulings: `RulingTests2001To2500` and three more classes, named at the end of `RULES.md`), 76 (260 more cards, nearly all of them between places 3,501 and 7,000, with a test for
+  each from the official text and rulings: `OracleParser.MoreMiddle*.cs`, `MoreMiddleWordsTests`) and 77 (412 more cards, nearly all of them between places 7,001 and 10,500: `SeldomSentencesTests`
+  has a test for each).
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
 - Check the current state with `git status`, `git log --oneline -15` and the pull requests on GitHub. Update this section

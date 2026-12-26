@@ -329,7 +329,7 @@ namespace Commander.Tests
             var hand = game.Player(0).Hand.Count;
             Begin(game, "Into the Roil", "UUCC");
             game.Say("Kicker", "Bear");
-            game.ResolveStack("Remove", "Ogre");
+            game.ResolveStack("Yes", "Ogre");
             Assert.That((first.Zone, second.Zone, verazol.GetCounters(CounterType.PlusOnePlusOne)), Is.EqualTo((ZoneType.Hand, ZoneType.Hand, 3)));
             Assert.That(game.Player(0).Hand.Count - hand, Is.EqualTo(2), "The copy is kicked as well.");
         }

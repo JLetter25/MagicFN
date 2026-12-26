@@ -126,7 +126,7 @@ namespace Commander.Tests
         // ---------------------------------------------------------------- Hands that are exiled face down
 
         /// <summary>The names of these cards without the Forests of the library and the first hand.</summary>
-        private static string[] Names(System.Collections.Generic.IEnumerable<CardInstance> cards) => cards.Select(c => c.Name).Where(n => n != "Forest").OrderBy(n => n).ToArray();
+        private static string Names(System.Collections.Generic.IEnumerable<CardInstance> cards) => string.Join(", ", cards.Select(c => c.Name).Where(n => n != "Forest").OrderBy(n => n));
 
         /// <summary>Puts a card with this name into the hand of player 0.</summary>
         private static CardInstance Hold(TestGame game, string name) => game.Put(0, MockDecks.Creature(name, "{G}", "Elf", 1, 1), ZoneType.Hand);
@@ -149,12 +149,12 @@ namespace Commander.Tests
             OnTop(game, "Drawn for the turn");
             game.AdvanceTo(TurnStep.Upkeep, 0);
             game.ResolveStack("Yes");
-            Assert.That((Names(game.Player(0).Hand), drawn.Zone, drawn.IsHidden), Is.EqualTo((new[] { "Mirrored" }, ZoneType.Exile, true)));
+            Assert.That((Names(game.Player(0).Hand), drawn.Zone, drawn.IsHidden), Is.EqualTo(("Mirrored", ZoneType.Exile, true)));
             game.AdvanceTo(TurnStep.PrecombatMain, 1);
             game.AdvanceTo(TurnStep.Upkeep, 0);
             // What was exiled from the hand a turn ago comes back together with what was mirrored since.
             game.ResolveStack("Yes");
-            Assert.That(Names(game.Player(0).Hand), Is.EqualTo(new[] { "Drawn", "Mirrored later" }));
+            Assert.That(Names(game.Player(0).Hand), Is.EqualTo("Drawn, Mirrored later"));
             Assert.That(mirrored.Zone, Is.EqualTo(ZoneType.Exile));
         }
 
@@ -176,7 +176,7 @@ namespace Commander.Tests
             }
             game.AdvanceTo(TurnStep.EndStep);
             game.ResolveStack();
-            Assert.That(Names(game.Player(0).Hand), Is.EqualTo(new[] { "Card", "Drawn" }));
+            Assert.That(Names(game.Player(0).Hand), Is.EqualTo("Card, Drawn"));
         }
 
         [Test]
@@ -208,7 +208,7 @@ namespace Commander.Tests
             game.AdvanceTo(TurnStep.PrecombatMain, 1);
             game.AdvanceTo(TurnStep.Upkeep, 0);
             game.ResolveStack("Yes");
-            Assert.That((second.Zone, string.Join(", ", Names(game.Player(0).Hand))), Is.EqualTo((ZoneType.Exile, "Top 1, Top 2, Top 3, Top 4, Top 5")));
+            Assert.That((second.Zone, Names(game.Player(0).Hand)), Is.EqualTo((ZoneType.Exile, "Top 1, Top 2, Top 3, Top 4, Top 5")));
             // "Taking control of another player's Duplicity will trigger the ability that causes the cards they exiled to be put into their owner's graveyard."
             game.AdvanceTo(TurnStep.PrecombatMain, 0);
             game.Pass();
@@ -269,7 +269,7 @@ namespace Commander.Tests
             game.Use(0, archive, "Put all cards");
             Assert.That((held.All(c => c.Zone == ZoneType.Graveyard), archive.Zone), Is.EqualTo((true, ZoneType.Graveyard)), "Both are part of the cost.");
             game.ResolveStack();
-            Assert.That(Names(game.Player(0).Hand), Is.EqualTo(new[] { "Stored" }));
+            Assert.That(Names(game.Player(0).Hand), Is.EqualTo("Stored"));
         }
     }
 }

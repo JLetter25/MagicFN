@@ -199,14 +199,14 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Tokens
 
-        private static readonly Regex VehicleToken = new Regex(@"^(?<p>\d+)/(?<t>\d+) colorless Vehicle artifact tokens?(?: named (?<name>[A-Za-z' ]+?))? with (?<text>[a-z0-9 ,]+)$", Options);
+        private static readonly Regex VehicleToken = new Regex(@"^(?<legendary>legendary )?(?<p>\d+)/(?<t>\d+) colorless Vehicle artifact tokens?(?: named (?<name>[A-Za-z' ]+?))? with (?<text>[a-z0-9 ,]+)$", Options);
 
         private static CardDefinition ParseVehicleToken(string what)
         {
             var match = VehicleToken.Match(what);
             if (!match.Success) return null;
             var text = string.Join("\n", Regex.Split(match.Groups["text"].Value, ", and |, | and ").Select(t => t.Substring(0, 1).ToUpperInvariant() + t.Substring(1)));
-            var token = Tokens.Thing(match.Groups["name"].Success ? match.Groups["name"].Value : "Vehicle", "Token Artifact — Vehicle", text);
+            var token = Tokens.Thing(match.Groups["name"].Success ? match.Groups["name"].Value : "Vehicle", match.Groups["legendary"].Success ? "Token Legendary Artifact — Vehicle" : "Token Artifact — Vehicle", text);
             (token.Power, token.Toughness) = (match.Groups["p"].Value, match.Groups["t"].Value);
             return CardCharacteristics.Of(token, 0).Behavior.UnimplementedLines.Count == 0 ? token : null;
         }
@@ -258,7 +258,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearSentence(string text)
         {
-            if ((ParseMeldClause(text) ?? Try(() => ParseOwnerAndOthers(text)) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Apply(LateMiddleSentences, text) ?? Apply(LastMiddleSentences, text) ?? Apply(RareRuleSentences, text) ?? Apply(RareKeywordSentences, text) ?? Apply(OldFamilySentences, text) ?? Apply(ExtractionSentences, text) ?? Apply(AbilityWordSentences, text) ?? Apply(AssimilationSentences, text) ?? Apply(GivenKeywordSentences, text) ?? Apply(LastMiddleCastingSentences, text) ?? Apply(LastMiddleStackSentences, text) ?? Apply(LastMiddleSingleSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
+            if ((ParseMeldClause(text) ?? Try(() => ParseOwnerAndOthers(text)) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Apply(LateMiddleSentences, text) ?? Apply(LastMiddleSentences, text) ?? Apply(RareRuleSentences, text) ?? Apply(RareKeywordSentences, text) ?? Apply(OldFamilySentences, text) ?? Apply(ExtractionSentences, text) ?? Apply(AbilityWordSentences, text) ?? Apply(AssimilationSentences, text) ?? Apply(GivenKeywordSentences, text) ?? Apply(LastMiddleCastingSentences, text) ?? Apply(LastMiddleStackSentences, text) ?? Apply(LastMiddleSingleSentences, text) ?? Apply(NewSetSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
             var other = TradesLife.Match(text);
             if (other.Success)
             {

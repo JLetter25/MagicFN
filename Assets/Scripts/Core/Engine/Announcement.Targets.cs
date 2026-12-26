@@ -14,6 +14,9 @@ namespace Commander.Core.Engine
         /// <summary>How much generic mana each of these takes off when a card is targeted. Less than 0 means that it costs more.</summary>
         private readonly List<Func<GameTarget, int>> _targetReductions = new List<Func<GameTarget, int>>();
 
+        /// <summary>For "costs {1}{U} less to cast if it targets ...": the colored mana, and which targets it is about. The generic mana is one of <see cref="_targetReductions"/>.</summary>
+        private (ManaCost Less, Func<GameTarget, int> Fits)? _coloredTargetReduction;
+
         /// <summary>How much generic mana it takes off when two targets are like this.</summary>
         private readonly List<(Func<CardInstance, bool> Fits, int Less)> _reductionsForTwo = new List<(Func<CardInstance, bool>, int)>();
 
@@ -25,14 +28,26 @@ namespace Commander.Core.Engine
         private void AddTargetReduction(Func<CardInstance, int> reduction) => AddTargetReduction((GameTarget t) => t.CardId is int id ? reduction(State.GetCard(id)) : 0);
 
         /// <summary>For spells and abilities on the stack as targets.</summary>
-        private void AddTargetReduction(Func<StackItem, int> reduction) => AddTargetReduction((GameTarget t) =>
-            State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Ability ? i.Id == t.AbilityId : i.SourceCardId == t.CardId) is StackItem item ? reduction(item) : 0);
+        private void AddTargetReduction(Func<StackItem, int> reduction) => AddTargetReduction((GameTarget t) => FindOnStack(t) is StackItem item ? reduction(item) : 0);
 
         private void AddTargetReduction(Func<GameTarget, int> reduction)
         {
             _targetReductions.Add(reduction);
             Context.CanPayWithTarget = CanPayWithTarget;
         }
+
+        /// <summary>Colored mana that is not in the cost takes off generic mana instead (118.7c).</summary>
+        private void AddColoredTargetReduction(ManaCost mana, ManaCost less, Func<StackItem, bool> fits)
+        {
+            mana.MinusColored(less, out var left);
+            AddTargetReduction((StackItem i) => fits(i) ? less.Generic + left : 0);
+            _coloredTargetReduction = (less, t => FindOnStack(t) is StackItem item && fits(item) ? 1 : 0);
+        }
+
+        private StackItem FindOnStack(GameTarget target) => State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Ability ? i.Id == target.AbilityId : i.SourceCardId == target.CardId);
+
+        private ManaCost TakeOffForTarget(ManaCost mana) =>
+            mana == null || _isWorkingOutTargets || !(_coloredTargetReduction is (ManaCost less, var fits)) || AddUpReductions(new[] { fits }) <= 0 ? mana : mana.MinusColored(less, out _);
 
         private void AddReductionForTwo(Func<CardInstance, bool> fits, int less)
         {
@@ -90,34 +105,32 @@ namespace Commander.Core.Engine
             }
         }
 
+        private int ReductionByCards => (_targetReductions.Count == 0 && _reductionsForTwo.Count == 0) || _isWorkingOutTargets ? 0 : AddUpReductions(_targetReductions, _reductionsForTwo);
+
         /// <summary>
         /// Each of these counts once, however many of the targets it is about. A target that costs more counts as soon as it is chosen,
         /// and as long as targets are open, the best ones for the player.
         /// </summary>
-        private int ReductionByCards
+        private int AddUpReductions(IReadOnlyList<Func<GameTarget, int>> reductions, IReadOnlyList<(Func<CardInstance, bool> Fits, int Less)> reductionsForTwo = null)
         {
-            get
+            var chosen = Targets.Where(t => !t.IsNone).ToList();
+            if (_candidate != null) chosen.Add(_candidate.Value);
+            // Until the modes are chosen, the best one counts.
+            var open = Ability != null && Modes.Count == 0
+                ? Ability.Modes.Select(m => FindOpenTargets(m.Targets)).ToList()
+                : new List<List<(bool, List<GameTarget> Targets)>> { FindOpenTargets(TargetSpecs.Skip(Targets.Count + (_candidate == null ? 0 : 1))) };
+            var forTwo = reductionsForTwo?.Sum(r =>
             {
-                if ((_targetReductions.Count == 0 && _reductionsForTwo.Count == 0) || _isWorkingOutTargets) return 0;
-                var chosen = Targets.Where(t => !t.IsNone).ToList();
-                if (_candidate != null) chosen.Add(_candidate.Value);
-                // Until the modes are chosen, the best one counts.
-                var open = Ability != null && Modes.Count == 0
-                    ? Ability.Modes.Select(m => FindOpenTargets(m.Targets)).ToList()
-                    : new List<List<(bool, List<GameTarget> Targets)>> { FindOpenTargets(TargetSpecs.Skip(Targets.Count + (_candidate == null ? 0 : 1))) };
-                var forTwo = _reductionsForTwo.Sum(r =>
-                {
-                    bool Fits(GameTarget target) => target.CardId is int id && r.Fits(State.GetCard(id));
-                    return chosen.Count(Fits) + open.Select(o => o.Count(t => t.Targets.Any(Fits))).DefaultIfEmpty(0).Max() >= 2 ? r.Less : 0;
-                });
-                return forTwo + _targetReductions.Sum(r =>
-                {
-                    var known = chosen.Select(r).OrderByDescending(Math.Abs).FirstOrDefault();
-                    if (known < 0) return known;
-                    var best = open.Select(o => FindBest(r, o)).DefaultIfEmpty(0).Max();
-                    return known == 0 ? best : Math.Max(known, best);
-                });
-            }
+                bool Fits(GameTarget target) => target.CardId is int id && r.Fits(State.GetCard(id));
+                return chosen.Count(Fits) + open.Select(o => o.Count(t => t.Targets.Any(Fits))).DefaultIfEmpty(0).Max() >= 2 ? r.Less : 0;
+            }) ?? 0;
+            return forTwo + reductions.Sum(r =>
+            {
+                var known = chosen.Select(r).OrderByDescending(Math.Abs).FirstOrDefault();
+                if (known < 0) return known;
+                var best = open.Select(o => FindBest(r, o)).DefaultIfEmpty(0).Max();
+                return known == 0 ? best : Math.Max(known, best);
+            });
         }
 
         /// <summary>The best that the open targets can do: one of them makes it cheaper, or all that are needed can be something that does not cost more.</summary>

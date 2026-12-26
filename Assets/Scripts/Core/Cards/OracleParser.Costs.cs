@@ -43,7 +43,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if ((AddLateMiddleCost(cost, part) ?? AddLastMiddleCost(cost, part) ?? AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) || AddGrandeurCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
+            if ((AddNewSetCost(cost, part) ?? AddLateMiddleCost(cost, part) ?? AddLastMiddleCost(cost, part) ?? AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) || AddGrandeurCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;
@@ -301,7 +301,7 @@ namespace Commander.Core.Cards
                 DiscardsHand = cost.DiscardsHand, ExilesSource = cost.ExilesSource, AddsCounterType = cost.AddsCounterType, AddsCounterCount = cost.AddsCounterCount, ExertsSource = cost.ExertsSource,
                 DiscardsSource = cost.DiscardsSource, RemovesCounterType = cost.RemovesCounterType, RemovesCounterCount = cost.RemovesCounterCount, MillCount = cost.MillCount, LifeAmount = cost.LifeAmount,
                 PermanentExile = cost.PermanentExile, PermanentExileCount = cost.PermanentExileCount, Untap = cost.Untap, UntapCount = cost.UntapCount, UntapsSource = cost.UntapsSource,
-                ReturnsSource = cost.ReturnsSource, Blight = cost.Blight, Evidence = cost.Evidence, Energy = cost.Energy, PutsSourceOnBottom = cost.PutsSourceOnBottom,
+                ReturnsSource = cost.ReturnsSource, Blight = cost.Blight, Evidence = cost.Evidence, Energy = cost.Energy, Poison = cost.Poison, PutsSourceOnBottom = cost.PutsSourceOnBottom,
                 TakesCountersFrom = cost.TakesCountersFrom, TakesCounterCount = cost.TakesCounterCount, TakesCounterType = cost.TakesCounterType
             };
             // A single sacrifice has its own place, because what it makes can depend on it.

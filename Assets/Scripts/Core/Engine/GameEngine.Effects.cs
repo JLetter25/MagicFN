@@ -16,6 +16,7 @@ namespace Commander.Core.Engine
         {
             if (player.HasLost || count <= 0) return;
             if (State.Step != TurnStep.Setup) player.LastDrawTurn = State.TurnNumber;
+            if (State.Step != TurnStep.Setup && (count > 1 || !IsFirstDrawInDrawStep(player))) player.LastFurtherDrawTurn = State.TurnNumber;
             var drawn = 0;
             for (; drawn < count; drawn++)
             {

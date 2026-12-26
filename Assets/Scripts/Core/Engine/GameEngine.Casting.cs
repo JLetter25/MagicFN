@@ -540,7 +540,7 @@ namespace Commander.Core.Engine
             {
                 var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
                 if (options.Count == 0) break;
-                if (a.Ability.ChoosesAtRandom)
+                if (a.Ability.ChoosesAtRandom && a.Ability.ChoosesItselfIf?.IsMet(a.Context) != true)
                 {
                     a.Modes.Add(options[State.Random.Next(options.Count)].Value);
                     WriteLog($"{name}: {a.Ability.Modes[a.Modes[a.Modes.Count - 1]].Text}");
@@ -1031,6 +1031,7 @@ namespace Commander.Core.Engine
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MillCards(a.Player.Library.Take(((IGameEffects)this).FindMillCount(a.Player.PlayerId, cost.MillCount)).ToList());
             foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
             PayLife(a.Player, life);
+            foreach (var cost in a.Costs.Where(c => c.Poison > 0)) AddPoison(a.Player, cost.Poison);
             DiscardCards(a.Player, CardsFor(CostKind.Discard), isCost: true);
             var exiled = CardsFor(CostKind.Exile).Concat(CardsFor(CostKind.ExileFromGraveyard)).Concat(CardsFor(CostKind.ExilePermanent)).ToList();
             if (a.Costs.Any(c => c.ExilesSource)) exiled.Add(a.Card);

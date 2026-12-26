@@ -561,7 +561,8 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>That player can't attack you or your permanents during their next turn.</summary>
-        public static void KeepAway(EffectContext c, int playerId)
+        /// <param name="onlyYou">Your planeswalkers and battles can still be attacked.</param>
+        public static void KeepAway(EffectContext c, int playerId, bool onlyYou = false)
         {
             var (you, turn) = (c.ControllerId, c.State.TurnNumber);
             int? banned = null;
@@ -570,8 +571,9 @@ namespace Commander.Core.Effects
                 Rule = new RuleChange(RuleType.AttackBan)
                 {
                     Player = Side.Any, Cards = new CardFilter("their creatures") { Where = (card, _) => card.ControllerId == playerId },
-                    Forbids = (state, _, __, defender) =>
+                    Forbids = (state, _, target, defender) =>
                     {
+                        if (onlyYou && target.PlayerId == null) return false;
                         // The first turn of theirs that begins after this one.
                         if (state.ActivePlayerId != playerId || state.TurnNumber <= turn) return false;
                         if (banned == null) banned = state.TurnNumber;

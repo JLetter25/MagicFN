@@ -29,7 +29,7 @@ namespace Commander.Core.Effects
 
         /// <summary>False when the player simply draws, so that nobody has to be asked anything.</summary>
         public static bool CanBeReplaced(GameState state, PlayerState player) =>
-            Dredge.IsPossible(player) || FindOthers(state, player, Array.Empty<object>(), false, IsFirstOfTurn(state, player)).Any() || state.FindRules(RuleType.SharesDraws, player).Any() || state.FindStatics(s => s.Replacement?.Type == ReplacementType.DrawSeveral).Any();
+            Dredge.IsPossible(player) || FindOthers(state, player, Array.Empty<object>(), false, IsFirstOfTurn(state, player), IsFirstFurther(state, player)).Any() || state.FindRules(RuleType.SharesDraws, player).Any() || state.FindStatics(s => s.Replacement?.Type == ReplacementType.DrawSeveral).Any();
 
         /// <param name="state">The game.</param>
         /// <param name="game">Does what is decided here.</param>
@@ -73,13 +73,16 @@ namespace Commander.Core.Effects
                 if (state.IsMoveOpen) yield return null;
                 var isFirst = IsFirstOfTurn(state, player) || used.Contains(StillFirst(player.PlayerId));
                 player.LastDrawTurn = state.TurnNumber;
+                var isForDrawStep = game.IsFirstDrawInDrawStep(player.PlayerId);
+                var isFirstFurther = !isForDrawStep && (IsFirstFurther(state, player) || used.Contains(StillFirst(player.PlayerId)));
+                if (!isForDrawStep) player.LastFurtherDrawTurn = state.TurnNumber;
                 used = used.Where(o => !StillFirst(player.PlayerId).Equals(o)).ToList();
-                var others = FindOthers(state, player, used, game.IsFirstDrawInDrawStep(player.PlayerId), isFirst);
+                var others = FindOthers(state, player, used, isForDrawStep, isFirst, isFirstFurther);
                 var canDredge = Dredge.IsPossible(player);
                 if (others.Count == 0 && !canDredge)
                 {
                     // Nothing changes the draws after it either, unless only the first one of a draw step is left alone, or the library runs out before the last one.
-                    var isPlain = FindOthers(state, player, used, false, false).Count == 0 &&
+                    var isPlain = FindOthers(state, player, used, false, false, IsFirstFurther(state, player)).Count == 0 &&
                         (count <= player.Library.Count || !state.FindRules(RuleType.DrawsOtherwise, player).Any(r => r.Ability.Rule.OnlyWithoutLibrary));
                     game.DrawCards(player.PlayerId, isPlain ? count : 1);
                     if (isPlain) break;
@@ -118,7 +121,7 @@ namespace Commander.Core.Effects
                 var item = new StackItem(state.NextId++, StackItemKind.Ability, player.PlayerId, source) { SourceSnapshot = new CardSnapshot(source) };
                 var context = new EffectContext(game, item, Array.Empty<GameTarget>());
                 context.UsedDraws.AddRange(now);
-                if (isFirst) context.UsedDraws.Add(StillFirst(player.PlayerId));
+                if (isFirst || isFirstFurther) context.UsedDraws.Add(StillFirst(player.PlayerId));
                 if (ability.Rule.IsOnlyNext) state.RuleEffects.RemoveAll(e => e.Ability == ability);
                 foreach (var request in ability.Rule.Instead.Run(context)) yield return request;
             }
@@ -153,13 +156,16 @@ namespace Commander.Core.Effects
         private const int Normally = -1;
 
         /// <summary>What can happen instead of a single draw of this player, without dredge. The player's own cards come first.</summary>
-        private static List<ActiveStatic> FindOthers(GameState state, PlayerState player, IReadOnlyCollection<object> used, bool isFirstInDrawStep, bool isFirstOfTurn) =>
+        private static List<ActiveStatic> FindOthers(GameState state, PlayerState player, IReadOnlyCollection<object> used, bool isFirstInDrawStep, bool isFirstOfTurn, bool isFirstFurther) =>
             state.FindRules(RuleType.DrawsOtherwise, player).Concat(state.FindRules(RuleType.StealsDraws, player))
                 .Where(r => !used.Contains(KeyOf(r)) && !(isFirstInDrawStep && r.Ability.Rule.ExceptFirstInDrawStep) && (!r.Ability.Rule.OnlyWithoutLibrary || player.Library.Count == 0) &&
-                    (!r.Ability.Rule.OnlyFirstDraw || isFirstOfTurn)).ToList();
+                    (!r.Ability.Rule.OnlyFirstDraw || (r.Ability.Rule.ExceptFirstInDrawStep ? isFirstFurther : isFirstOfTurn))).ToList();
 
         /// <summary>For "the first time you would draw a card each turn", also when something else happened instead.</summary>
         private static bool IsFirstOfTurn(GameState state, PlayerState player) => player.LastDrawTurn != state.TurnNumber;
+
+        /// <summary>For "the first time you would draw a card each turn except the first card you draw during each of your draw steps".</summary>
+        private static bool IsFirstFurther(GameState state, PlayerState player) => player.LastFurtherDrawTurn != state.TurnNumber;
 
         /// <summary>Among what changed a draw already: the next draw of this player is a part of what happens instead of the first one, and so it is still the first.</summary>
         private static object StillFirst(int playerId) => (nameof(RuleChange.OnlyFirstDraw), playerId);

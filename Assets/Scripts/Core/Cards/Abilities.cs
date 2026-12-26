@@ -61,6 +61,9 @@ namespace Commander.Core.Cards
         /// <summary>For "Choose one at random": nobody is asked, only modes that are possible count, and it is known before anybody can respond.</summary>
         internal bool ChoosesAtRandom { get; set; }
 
+        /// <summary>For "If you discarded a card this turn, you choose one instead", or null.</summary>
+        internal Condition ChoosesItselfIf { get; set; }
+
         /// <summary>For "An opponent chooses one": if there are several, whoever casts it decides which of them does (700.2e).</summary>
         internal bool OpponentChoosesModes { get; set; }
 

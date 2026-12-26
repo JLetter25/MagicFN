@@ -480,6 +480,9 @@ namespace Commander.Core.Cards
         /// <summary>For "This spell costs {U} less to cast if ...".</summary>
         internal (ManaCost Less, Condition If)? ColoredCostsLess { get; set; }
 
+        /// <summary>For "costs {1}{U} less to cast if it targets an instant or sorcery spell".</summary>
+        internal (ManaCost Less, CardFilter Spells)? ColoredCostsLessForSpell { get; set; }
+
         /// <summary>For "If X is 5 or more, this spell can't be countered and the damage can't be prevented." Null without such a line.</summary>
         internal Condition IsSureIf { get; set; }
 
@@ -576,6 +579,7 @@ namespace Commander.Core.Cards
                 CountsSnowMana = CountsSnowMana, ManaWishes = ManaWishes, IsCastFromExile = IsCastFromExile,
                 CastOnlyIf = CastOnlyIf,
                 ColoredCostsLess = ColoredCostsLess,
+                ColoredCostsLessForSpell = ColoredCostsLessForSpell,
                 IsSureIf = IsSureIf, GreatestX = GreatestX,
                 ElsewhereIs = ElsewhereIs
             };

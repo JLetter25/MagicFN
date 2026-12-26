@@ -87,7 +87,7 @@ namespace Commander.Core.Cards
         private static Condition HasCharges(int number) => new Condition($"{number} or more charge counters", c => c.Source.GetCounters(CounterType.Charge) >= number);
 
         private static readonly Regex Priced = new Regex($@"^(?<name>Spree|Tiered)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
-        private static readonly Regex Repeated = new Regex(@"^Choose (?<n>two|three|four|five|X)\. You may choose the same mode more than once\.\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Repeated = new Regex(@"^Choose (?<upto>up to )?(?<n>two|three|four|five|X)\. You may choose the same mode more than once\.\n(?<modes>.+)$", Options | RegexOptions.Singleline);
         private static readonly Regex PricedMode = new Regex($@"^(?:\+ |[A-Z][^.\n]*? — )(?<cost>{Mana}) — (?<text>.+)$", Options);
 
         /// <summary>Spells whose modes cost something, or can be chosen more than once.</summary>
@@ -98,7 +98,7 @@ namespace Commander.Core.Cards
             var repeated = Repeated.Match(line);
             if (!priced.Success && !repeated.Success) return false;
             var isX = repeated.Groups["n"].Value == "X";
-            if (isX && !_hasX) return false;
+            if (isX && (!_hasX || repeated.Groups["upto"].Success)) return false;
             var modes = new List<Mode>();
             foreach (var option in (priced.Success ? priced : repeated).Groups["modes"].Value.Split('\n').Select(m => m.TrimStart('•', ' ')))
             {
@@ -113,6 +113,7 @@ namespace Commander.Core.Cards
             if (repeated.Success)
             {
                 ability.MinimumModes = ability.MaximumModes = isX ? 1 : ParseWord(repeated.Groups["n"].Value.ToLowerInvariant());
+                if (repeated.Groups["upto"].Success) ability.MinimumModes = 0;
                 ability.ChoosesXModes = isX;
                 ability.MayRepeatModes = true;
             }

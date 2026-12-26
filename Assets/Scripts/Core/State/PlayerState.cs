@@ -51,6 +51,9 @@ namespace Commander.Core.State
         /// <summary>The turn in which this player last would have drawn a card, also when something else happened instead. Zero for never.</summary>
         internal int LastDrawTurn { get; set; }
 
+        /// <summary>The same without the first card that the player draws in each of their draw steps.</summary>
+        internal int LastFurtherDrawTurn { get; set; }
+
         /// <summary>The names of all cards that this player has cycled this game.</summary>
         internal List<string> Cycled { get; } = new List<string>();
 
@@ -208,7 +211,7 @@ namespace Commander.Core.State
         /// <summary>Forgets the game so far, because it begins anew. Whoever has lost it does not come back.</summary>
         internal void Restart(int life)
         {
-            (Life, PoisonCounters, EnergyLostThisTurn, LastDrawTurn, Speed, TimesTempted, LandsPlayedThisTurn, SpellsCastThisGame, TurnsTaken, TurnsToSkip, MulligansTaken, CardsToPutOnBottom) = (life, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            (Life, PoisonCounters, EnergyLostThisTurn, LastDrawTurn, LastFurtherDrawTurn, Speed, TimesTempted, LandsPlayedThisTurn, SpellsCastThisGame, TurnsTaken, TurnsToSkip, MulligansTaken, CardsToPutOnBottom) = (life, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             (HasCitysBlessing, HasEnduringStory, AttemptedDrawFromEmptyLibrary, HasKeptHand, HasDecidedMulligan, HasPassedPriority, LosesToWinner) = (false, false, false, false, false, false, false);
             (RingBearerChoice, ReasonToLose, NoMaximumHandSizeSince) = (null, null, null);
             foreach (var zone in _zones.Values) zone.Clear();

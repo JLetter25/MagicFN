@@ -49,6 +49,7 @@ namespace Commander.Core.Cards
             cost.TakesCounterCount *= times;
             cost.Life *= times;
             cost.Energy *= times;
+            cost.Poison *= times;
             return cost;
         }
 
@@ -93,6 +94,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "pay X {E}".</summary>
         internal bool IsEnergyX { get; set; }
+
+        /// <summary>For "get five poison counters".</summary>
+        internal int Poison { get; set; }
 
         /// <summary>For "tap X untapped artifacts you control".</summary>
         public bool IsTapX { get; internal set; }
@@ -274,6 +278,7 @@ namespace Commander.Core.Cards
             if (Life > 0) parts.Add($"{Life} life");
             if (IsLifeX) parts.Add("X life");
             if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
+            if (Poison > 0) parts.Add($"get {Wording.Count(Poison, "poison counter")}");
             if (SacrificesSource) parts.Add("sacrifice this");
             if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Sacrifice.Text : Count(SacrificeCount, Sacrifice))}");
             if (DiscardsSource) parts.Add("discard this");

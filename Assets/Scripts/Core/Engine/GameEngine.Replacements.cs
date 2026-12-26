@@ -52,10 +52,14 @@ namespace Commander.Core.Engine
             return ChangeNumber(amount, Find(card.ControllerId, false).Concat(Find(doneBy, true)).Where(r => (isByEffect || !r.OnlyByEffects) && (r.CounterType == null || r.CounterType == type)), IsUnwanted(card, type));
         }
 
+        /// <summary>For "You can't get rad counters". Then nobody can pay with them either (118.3).</summary>
+        internal static bool CannotGetCounters(GameState state, PlayerState player, string type) =>
+            state.FindRules(RuleType.CannotGetCounters, player).Any(r => r.Ability.Rule.Cards == null && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
+
         /// <summary>The number of counters that a player gets.</summary>
         private int CountCounters(PlayerState player, string type, int amount)
         {
-            if (State.FindRules(RuleType.CannotGetCounters, player).Any(r => r.Ability.Rule.Cards == null && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type))) return 0;
+            if (CannotGetCounters(State, player, type)) return 0;
             // The same as for counters on permanents, but only for abilities that say "or player".
             var changes = State.FindStatics(s => s.Replacement?.IncludesPlayers == true).Where(s =>
             {

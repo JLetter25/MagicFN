@@ -237,7 +237,7 @@ namespace Commander.Core.Engine
         /// <summary>Null when there is no way to pay, as for a card without a mana cost.</summary>
         public ManaCost Mana
         {
-            get => AddStrive(AddRepeats(AddModeCosts(_mana, Modes)));
+            get => AddStrive(AddRepeats(AddModeCosts(TakeOffForTarget(_mana), Modes)));
             private set => _mana = value;
         }
         private ManaCost _mana;
@@ -520,6 +520,7 @@ namespace Commander.Core.Engine
                 if (cost.SacrificesSource && IsOnlyPayment && (Card.Zone != ZoneType.Battlefield || Card.ControllerId != Player.PlayerId)) return $"{Card.Name} is not yours to sacrifice.";
                 if (!CanPayLife(GetLife(cost, 0))) return GetLife(cost, 0) > Player.Life ? "You do not have enough life." : "You cannot pay life now.";
                 if (cost.Energy > FreeEnergy) return "You do not have enough energy.";
+                if (cost.Poison > 0 && GameEngine.CannotGetCounters(State, Player, "poison")) return "You can't get poison counters.";
                 if (cost.Loyalty is int loyalty && !cost.IsLoyaltyX && Card.Loyalty + loyalty + ActionRules.FindMoreLoyalty(State, Player) < 0) return $"{Card.Name} does not have enough loyalty.";
                 if (cost.RemovesCounterType != null && CountFree(Card, cost.RemovesCounterType) < cost.RemovesCounterCount)
                 {
@@ -1054,6 +1055,8 @@ namespace Commander.Core.Engine
             {
                 mana = mana.WithOnePhyrexian(rule.Ability.Rule.ManaSymbol);
             }
+            // The last reduction, because the symbols that are left matter for it.
+            if (Face.Behavior.ColoredCostsLessForSpell is (ManaCost colored, CardFilter spells)) AddColoredTargetReduction(mana, colored, i => i.Kind == StackItemKind.Spell && spells.Matches(State.GetCard(i.SourceCardId), Context));
             Mana = mana;
             return true;
         }

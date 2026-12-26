@@ -58,6 +58,7 @@ namespace Commander.Core.Cards
         private bool _hasOwnPlayers;
         private bool _mayChooseNoMode;
         private bool _choosesAtRandom;
+        private Condition _choosesItselfIf;
         private bool _opponentChooses;
 
         /// <summary>Gives an ability what <see cref="ParseModes"/> has found out about the choice of its modes.</summary>
@@ -65,7 +66,7 @@ namespace Commander.Core.Cards
         {
             (ability.MinimumModes, ability.MaximumModes, ability.MoreModesIf, ability.NeedsMoreModes) = (minimum, maximum, _moreModesIf, _needsMoreModes);
             (ability.OnlyNewModes, ability.OnlyNewModesForGood, ability.HasOwnPlayerForEachMode, ability.MayChooseNoMode) = (_onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode);
-            (ability.ChoosesAtRandom, ability.OpponentChoosesModes) = (_choosesAtRandom, _opponentChooses);
+            (ability.ChoosesAtRandom, ability.ChoosesItselfIf, ability.OpponentChoosesModes) = (_choosesAtRandom, _choosesItselfIf, _opponentChooses);
             return ability;
         }
 
@@ -705,7 +706,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Choose = new Regex(@"^(?<may>You may )?Choose (?<count>one|two|three|up to one|up to two|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)(?<own> Each mode must target a different player\.)?|\. If (?<if>[^,.]+), (?<free>you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
-        private static readonly Regex AtRandom = new Regex("^(Choose one) at random(?= —)", Options);
+        private static readonly Regex AtRandom = new Regex(@"^(Choose one) at random(?:(?= —)|\. If (?<if>[^.""]+), you choose one instead\.(?=\n))", Options);
 
         private static readonly Regex ByOpponent = new Regex("^An opponent chooses one(?= —)", Options);
         private static readonly Regex YouDo = new Regex("^You (?!may |can)(?<rest>[a-z]+ .+)$", Options);
@@ -715,8 +716,10 @@ namespace Commander.Core.Cards
         {
             minimum = maximum = 1;
             (_moreModesIf, _needsMoreModes, _onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode) = (null, false, false, false, false, false);
-            _choosesAtRandom = _isSeldom && AtRandom.IsMatch(text);
-            if (_choosesAtRandom) text = AtRandom.Replace(text, "$1");
+            var random = _isSeldom ? AtRandom.Match(text) : Match.Empty;
+            (_choosesAtRandom, _choosesItselfIf) = (random.Success, null);
+            if (random.Groups["if"].Success && (_choosesItselfIf = ParseCondition(random.Groups["if"].Value)) == null) return null;
+            if (_choosesAtRandom) text = AtRandom.Replace(text, random.Groups["if"].Success ? "$1 —" : "$1");
             _opponentChooses = _isSeldom && ByOpponent.IsMatch(text);
             if (_opponentChooses) (text, _scope.ThatPlayer) = (ByOpponent.Replace(text, "Choose one"), PlayerSet.ModeChooser);
             var choose = Choose.Match(text);
@@ -737,8 +740,8 @@ namespace Commander.Core.Cards
             foreach (var option in choose.Groups["modes"].Value.Split('\n').Select(m => m.TrimStart('•', ' ')))
             {
                 _scope = start.Copy();
-                // Newer cards give each mode a name.
-                var optionText = Regex.Replace(option, @"^[A-Z][^.]{1,40}? — ", "");
+                // Newer cards give each mode a name, which can be that of the card.
+                var optionText = Regex.Replace(option, @"^(?:~|[A-Z][^.]{1,40}?) — ", "");
                 // Somebody else reads them, so they say who does it.
                 if (_opponentChooses) optionText = YouDo.Replace(optionText, m => Wording.Capitalize(m.Groups["rest"].Value));
                 var effect = ParseEffect(optionText);

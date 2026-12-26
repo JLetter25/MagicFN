@@ -548,9 +548,6 @@ namespace Commander.Core.Cards
             // Lion's Eye Diamond
             ["Discard your hand, Sacrifice ~: Add three mana of any one color. Activate only as an instant."] = (p, line) => p._behavior.Activated.Add(
                 new ActivatedAbility(line, new Cost { SacrificesSource = true }, new Mode(line, new Sequence(new Act(c => c.Game.Discard(c.ControllerId, c.Controller.Hand.Select(o => o.InstanceId).ToList())), new AddMana(3) { IsOneColor = true }))) { IsSpecialAction = true }),
-            // Vivi Ornitier
-            ["{0}: Add X mana in any combination of {U} and/or {R}, where X is ~'s power. Activate only during your turn and only once each turn."] = (p, line) => p._behavior.Activated.Add(
-                new ActivatedAbility(line, new Cost(), new Mode(line, new AddMana(Amount.PowerOf(CardSet.Source)) { Colors = new[] { ManaType.U, ManaType.R } })) { IsSpecialAction = true, IsOncePerTurn = true, Condition = Condition.YourTurn }),
             // Selvala, Explorer Returned
             ["{T}: Each player reveals the top card of their library. For each nonland card revealed this way, add {G} and you gain 1 life. Then each player draws a card."] = (p, line) => p._behavior.Activated.Add(
                 new ActivatedAbility(line, new Cost { TapsSource = true }, new Mode(line, new Script(SingleCards.Selvala)))),

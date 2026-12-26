@@ -326,7 +326,7 @@ namespace Commander.Core.Engine
         /// <returns>False when there are too many kinds for one number.</returns>
         private bool SetPlaces(Dictionary<(CardUse Use, bool), IReadOnlyList<Demand>> prices)
         {
-            var bySource = prices.GroupBy(p => p.Key.Use.Card).Select(g => g.SelectMany(p => p.Value).ToList()).ToList();
+            var bySource = prices.GroupBy(p => (p.Key.Use.Card, p.Key.Use.Part)).Select(g => g.SelectMany(p => p.Value).ToList()).ToList();
             _sizes = Enumerable.Range(0, _kinds.Count).Select(kind => 1 + _ways.Max(w => w.CountOf(kind)) + bySource.Sum(s => s.Max(p => p.CountOf(kind)))).ToArray();
             _places = new long[_sizes.Length];
             if (_sizes.Length > 60 || _sizes.Aggregate((double)_life.Size * _energy.Size, (product, size) => product * size) > long.MaxValue / 4) return false;

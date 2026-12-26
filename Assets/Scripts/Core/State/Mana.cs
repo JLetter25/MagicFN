@@ -725,8 +725,8 @@ namespace Commander.Core.State
         /// <summary>For "Put a counter on this artifact" and "Draw a card" after the mana. It happens right away, without the stack.</summary>
         internal Effects.Effect After { get; set; }
 
-        /// <summary>The game does not use it by itself, because it does more than make mana.</summary>
-        internal bool IsCareful { get; set; }
+        /// <summary>It does more than make mana, so the automatic payment uses other cards first.</summary>
+        internal bool DoesMore { get; set; }
 
         /// <summary>For "A player of your choice adds {C}": this one is for another player, who is chosen while it is used.</summary>
         internal bool IsForAnother { get; set; }
@@ -735,7 +735,7 @@ namespace Commander.Core.State
         internal ManaOption ForAnother()
         {
             var copy = (ManaOption)MemberwiseClone();
-            copy.IsForAnother = copy.IsCareful = true;
+            copy.IsForAnother = true;
             return copy;
         }
 
@@ -772,6 +772,9 @@ namespace Commander.Core.State
 
         /// <summary>For delve, convoke and improvise: not a mana ability, but something that helps to pay for one spell.</summary>
         internal string Help { get; set; }
+
+        /// <summary>The card is tapped or sacrificed for it, or exiled for delve. Without that it can do the same again, or something else as well.</summary>
+        internal bool TakesCard => TapsSource || SacrificesSource || Help != null;
 
         /// <summary>What the automatic payment has decided. Null when the player uses the ability, who is asked then.</summary>
         internal ManaChoices Choices { get; private set; }

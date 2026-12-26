@@ -10,7 +10,8 @@ namespace Commander.Core.Engine
 {
     /// <summary>Finds everything that a player could make mana with now, and what each of it brings and costs.</summary>
     /// <remarks>
-    /// Each permanent can be used once, and only for abilities that ask the player for nothing: no other card is sacrificed or discarded for them.
+    /// Only abilities that ask the player for nothing: no other card is sacrificed or discarded for them. A permanent can be tapped or sacrificed once.
+    /// Besides that it can do what works once each turn, or give up one counter after the other.
     /// </remarks>
     internal sealed class ManaUses
     {
@@ -19,6 +20,9 @@ namespace Commander.Core.Engine
 
         /// <summary>For so much mana at most, every combination of types is tried when other cards add something to it. With five colors those are 126.</summary>
         private const int MostChosen = 5;
+
+        /// <summary>So many counters of one permanent at most are looked at one by one.</summary>
+        private const int MostCounters = 100;
 
         private readonly GameState _state;
         private readonly PlayerState _player;
@@ -78,11 +82,11 @@ namespace Commander.Core.Engine
             var counting = supply.Sources.Where(s => s.Uses.Any(u => u.Price?.Count > 0 && u.Option.DependsOnGame)).ToList();
             // Those that look the same count the same, such as many Treasures.
             var leaving = counting.Count == 0 ? new List<List<ManaSource>>() : supply.Sources.Where(s => s.Uses.Any(u => u.Leaves)).GroupBy(s => (s.Card.Name, s.Card.IsToken, string.Join(" ", s.Card.Effective.Types))).Select(g => g.ToList()).ToList();
-            List<CardUse> FindWithout(IReadOnlyList<ManaSource> gone) => _state.WithoutPermanents(gone.Select(s => s.Card).ToList(), () => counting.Where(s => !gone.Contains(s)).SelectMany(s => Find(s.Card)).ToList());
-            leaving.RemoveAll(g => FindWithout(g.Take(1).ToList()) is var after && counting.All(s => s == g[0] || (after.Where(u => u.Card == s.Card).ToList() is var now && now.Count == s.Uses.Count && now.Zip(s.Uses, (a, b) => a.IsAsGoodAs(b)).All(same => same))));
+            List<CardUse> FindWithout(IReadOnlyList<ManaSource> gone) => _state.WithoutPermanents(gone.Select(s => s.Card).ToList(), () => counting.Select(s => s.Card).Distinct().Where(c => !gone.Any(s => s.Card == c)).SelectMany(Find).ToList());
+            leaving.RemoveAll(g => FindWithout(g.Take(1).ToList()) is var after && counting.All(s => s.Card == g[0].Card || (after.Where(s.IsFor).ToList() is var now && now.Count == s.Uses.Count && now.Zip(s.Uses, (a, b) => a.IsAsGoodAs(b)).All(same => same))));
             if (leaving.Count == 0) return null;
 
-            var usual = supply.Only(u => !leaving.Any(g => g.Any(s => s.Card == u.Card))).With(leaving.SelectMany(g => g).SelectMany(s => s.Uses).Select(u => u.Leaves ? u.AsLast() : u));
+            var usual = supply.Only(u => !leaving.Any(g => g.Any(s => s.IsFor(u)))).With(leaving.SelectMany(g => g).SelectMany(s => s.Uses).Select(u => u.Leaves ? u.AsLast() : u));
             var supplies = new List<ManaSupply> { usual };
             Add(new List<ManaSource>(), 0);
             return supplies;
@@ -102,14 +106,26 @@ namespace Commander.Core.Engine
         private IEnumerable<CardUse> Find(CardInstance card)
         {
             var options = card.Effective.ManaOptions.Where(option =>
-                option.Sacrifice == null && !option.IsCareful && option.Zone == ZoneType.Battlefield && (option.TapsSource || option.SacrificesSource) && option.Extra?.TakesOnlyCounters != false &&
+                option.Sacrifice == null && !option.IsForAnother && option.Zone == ZoneType.Battlefield && option.Extra?.TakesOnlyCounters != false && (option.TakesCard || FindParts(card, option).Any()) &&
                 ActionRules.GetManaError(_state, _player, card, option, ignoresMana: true) == null).ToList();
             var whenTapped = options.Any(o => o.TapsSource) ? FindWatchers(card) : default;
-            return options.SelectMany(option => Find(card, option, option.TapsSource ? whenTapped : default));
+            return options.SelectMany(option => option.TakesCard ? Find(card, option, option.TapsSource ? whenTapped : default) : FindParts(card, option).SelectMany(part => Find(card, option, default, part)));
+        }
+
+        /// <summary>
+        /// What a mana ability uses up for which the card is neither tapped nor sacrificed: that it works once each turn, or one counter after the
+        /// other. There is nothing for what only the player can decide, such as to give up +1/+1 counters.
+        /// </summary>
+        private static IEnumerable<(string What, int Number)> FindParts(CardInstance card, ManaOption option)
+        {
+            var counter = option.Extra?.RemovesCounterType;
+            if (counter == CounterType.PlusOnePlusOne) return Enumerable.Empty<(string, int)>();
+            if (option.OnceFor != null) return new[] { (option.OnceFor, 1) };
+            return counter == null ? Enumerable.Empty<(string, int)>() : Enumerable.Range(1, Math.Min(MostCounters, card.GetCounters(counter) / option.Extra.RemovesCounterCount)).Select(n => (counter, n));
         }
 
         /// <summary>One mana ability as it is now. If some of its price can be paid with life, there is one use for each way to pay.</summary>
-        private IEnumerable<CardUse> Find(CardInstance card, ManaOption option, (int Damage, bool IsWatched) whenTapped)
+        private IEnumerable<CardUse> Find(CardInstance card, ManaOption option, (int Damage, bool IsWatched) whenTapped, (string, int) part = default)
         {
             var changes = FindChanges(_state, _player, card, option);
             var own = FindOwnMana(_state, _player, card, option);
@@ -119,13 +135,14 @@ namespace Commander.Core.Engine
                 // What other cards add can depend on the types that the player chooses, so then there is one way for every choice.
                 : ManaOption.FindCombinations(option.AnyCombinationOf, own.Count).Select(types => (Find(changes.Apply(own.Zip(types, (unit, type) => unit.As(type)).ToList())), types));
 
-            var life = Lose(null, option.LifeCost) + Lose(card, option.DamageToController) + changes.Damage.Sum(d => Lose(d.Source, d.Amount)) + whenTapped.Damage;
+            var after = option.After is LoseLife loses ? loses.CountForPlayer(new EffectContext(_state, card, _player.PlayerId), _player.PlayerId) : 0;
+            var life = Lose(null, option.LifeCost + after) + Lose(card, option.DamageToController) + changes.Damage.Sum(d => Lose(d.Source, d.Amount)) + whenTapped.Damage;
             var leaves = option.SacrificesSource || (option.SacrificedWithout != null && card.GetCounters(option.SacrificedWithout) <= (option.Extra?.RemovesCounterCount ?? 0));
             var prices = option.Cost == null ? new ManaPrice[] { null } : Announcement.ForMana(_state, _player, card, option, countsFirst: false).FindPrices().ToArray();
             foreach (var (mana, chosen) in ways)
             {
                 var joined = ComingMana.Join(mana);
-                foreach (var price in prices) yield return new CardUse(card, option, joined, life + Lose(null, price?.Life ?? 0), price) { Chosen = chosen, Leaves = leaves, IsWatched = whenTapped.IsWatched && !leaves };
+                foreach (var price in prices) yield return new CardUse(card, option, joined, life + Lose(null, price?.Life ?? 0), price) { Part = part, Chosen = chosen, Leaves = leaves, IsWatched = whenTapped.IsWatched && !leaves };
             }
         }
 

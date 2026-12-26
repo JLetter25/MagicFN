@@ -93,6 +93,9 @@ namespace Commander.Core.Engine
         public CardInstance Card { get; }
         public ManaOption Option { get; }
 
+        /// <summary>What is used up of the card if it is neither tapped nor sacrificed: one of its counters, or what it can do once each turn. The card can be used once for each part.</summary>
+        public (string What, int Number) Part { get; set; }
+
         /// <summary>All of its mana. What the ability makes itself comes before what other cards add.</summary>
         public IReadOnlyList<ComingMana> Mana { get; private set; }
         public int Count { get; }
@@ -140,18 +143,24 @@ namespace Commander.Core.Engine
         public bool IsAsGoodAs(CardUse other) => Life == other.Life && Energy == other.Energy && Price?.Kind == other.Price?.Kind && Mana.Count == other.Mana.Count && Mana.Zip(other.Mana, (a, b) => a.Count == b.Count && a.PaysLike(b)).All(s => s);
     }
 
-    /// <summary>A card that can be used for a payment once, in one of several ways.</summary>
+    /// <summary>A card, or a part of what it can do, that can be used for a payment once, in one of several ways.</summary>
     internal sealed class ManaSource
     {
-        public ManaSource(CardInstance card, IReadOnlyList<CardUse> uses)
+        private readonly (string, int) _part;
+
+        public ManaSource(IReadOnlyList<CardUse> uses)
         {
-            Card = card;
+            Card = uses[0].Card;
+            _part = uses[0].Part;
             Uses = uses;
             Gain = Math.Max(0, uses.Max(u => u.Gain));
         }
 
         public CardInstance Card { get; }
         public IReadOnlyList<CardUse> Uses { get; }
+
+        /// <summary>Whether this is what a use takes.</summary>
+        public bool IsFor(CardUse use) => use.Card == Card && use.Part == _part;
 
         /// <summary>The most mana that a player can get out of it.</summary>
         public int Gain { get; }
@@ -173,7 +182,7 @@ namespace Commander.Core.Engine
             _kinds = kinds;
             Pool = pool;
             Energy = energy;
-            Sources = uses.GroupBy(u => u.Card).Select(g => new ManaSource(g.Key, g.ToList())).ToList();
+            Sources = uses.GroupBy(u => (u.Card, u.Part)).Select(g => new ManaSource(g.ToList())).ToList();
             foreach (var mana in Pool.Concat(Sources.SelectMany(s => s.Uses).SelectMany(u => u.Mana)))
             {
                 mana.Kind = _kinds.FindIndex(mana.PaysLike);
@@ -204,7 +213,7 @@ namespace Commander.Core.Engine
         public ManaSupply With(IEnumerable<CardUse> uses) => new ManaSupply(_kinds.ToList(), Pool, Energy, Uses.Concat(uses));
 
         /// <summary>What is there after a payment.</summary>
-        public ManaSupply After(ManaPlan plan) => new ManaSupply(_kinds.ToList(), Count(plan.Left), Energy - plan.Uses.Sum(u => u.Use.Energy), Uses.Where(use => plan.Uses.All(u => u.Use.Card != use.Card)));
+        public ManaSupply After(ManaPlan plan) => new ManaSupply(_kinds.ToList(), Count(plan.Left), Energy - plan.Uses.Sum(u => u.Use.Energy), Uses.Where(use => plan.Uses.All(u => u.Use.Card != use.Card || (u.Use.Part != use.Part && !u.Use.Leaves))));
 
         private static List<ComingMana> Count(IEnumerable<ManaUnit> pool) => ComingMana.Join(pool.Select(unit => new ComingMana(unit, new[] { unit.Type })));
     }

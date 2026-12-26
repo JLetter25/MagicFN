@@ -3462,6 +3462,8 @@ namespace Commander.Tests
             Card("Cryptic Gateway", "{5}", "Artifact",
                 "Tap two untapped creatures you control: You may put a creature card from your hand that shares a creature type with each creature tapped " +
                 "this way onto the battlefield."),
+            Card("Cryptolith Rite", "{1}{G}", "Enchantment",
+                "Creatures you control have \"{T}: Add one mana of any color.\""),
             Card("Crystal Quarry", "", "Land",
                 "{T}: Add {C}.\n{5}, {T}: Add {W}{U}{B}{R}{G}."),
             Card("Crystal Spray", "{2}{U}", "Instant",
@@ -4614,6 +4616,9 @@ namespace Commander.Tests
                 "this way.", "2", "3"),
             Card("Druid's Deliverance", "{1}{G}", "Instant",
                 "Prevent all combat damage that would be dealt to you this turn. Populate. (Create a token that's a copy of a creature token you control.)"),
+            Card("Druids' Repository", "{1}{G}{G}", "Enchantment",
+                "Whenever a creature you control attacks, put a charge counter on this enchantment.\nRemove a charge counter from this enchantment: Add one mana " +
+                "of any color."),
             Card("Drumhunter", "{3}{G}", "Creature — Human Druid Warrior",
                 "At the beginning of your end step, if you control a creature with power 5 or greater, you may draw a card.\n{T}: Add {C}.", "2", "2"),
             Card("Dryad of the Ilysian Grove", "{2}{G}", "Enchantment Creature — Nymph Dryad",
@@ -11843,6 +11848,8 @@ namespace Commander.Tests
             Card("Rhystic Circle", "{2}{W}{W}", "Enchantment",
                 "{1}: Any player may pay {1}. If no one does, the next time a source of your choice would deal damage to you this turn, prevent that " +
                 "damage."),
+            Card("Rhystic Study", "{2}{U}", "Enchantment",
+                "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."),
             Card("Ricochet Trap", "{3}{R}", "Instant — Trap",
                 "If an opponent cast a blue spell this turn, you may pay {R} rather than pay this spell's mana cost.\nChange the target of target spell with a " +
                 "single target."),
@@ -12092,6 +12099,8 @@ namespace Commander.Tests
             Card("Shining Shoal", "{X}{W}{W}", "Instant — Arcane",
                 "You may exile a white card with mana value X from your hand rather than pay this spell's mana cost.\nThe next X damage that a source of " +
                 "your choice would deal to you and/or creatures you control this turn is dealt to any target instead."),
+            Card("Shivan Reef", "", "Land",
+                "{T}: Add {C}.\n{T}: Add {U} or {R}. This land deals 1 damage to you."),
             Card("Shore Up", "{U}", "Instant",
                 "Target creature you control gets +1/+1 and gains hexproof until end of turn. Untap it. (It can't be the target of spells or abilities your " +
                 "opponents control.)"),
@@ -19121,7 +19130,7 @@ namespace Commander.Tests
                 "equipped, it gains first strike and vigilance until end of turn instead.\nEquip abilities you activate cost {1} less to activate.", "2", "4"),
             Card("Óin the Brave", "{1}{R}", "Legendary Creature — Dwarf Warrior",
                 "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you " +
-                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3"),
+                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3")
         }.ToDictionary(c => c.Name);
 
         public static IEnumerable<string> Names => ByName.Keys;

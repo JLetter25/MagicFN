@@ -141,6 +141,9 @@ namespace Commander.Core.Effects
             foreach (var (player, amount) in losses) context.Game.ChangeLife(player.PlayerId, -amount);
             context.LastAmount = losses.Sum(l => l.Amount);
         }
+
+        /// <summary>How much life one player would lose now.</summary>
+        internal int CountForPlayer(EffectContext context, int playerId) => _who.Find(context).Where(p => p.PlayerId == playerId).Sum(p => Math.Max(0, context.EvaluateFor(p, _amount)));
     }
 
     public sealed class DealDamage : Effect

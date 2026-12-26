@@ -27,6 +27,8 @@ Changes are first listed under Unreleased. To make a version:
   - Spells get the mana that they do more with: as many colors as possible for converge and sunburst, three mana of one color for adamant, {B}{R} for Mythos of Snapdax, and that of Cavern of Souls,
     Path of Ancestry or Pyromancer's Goggles when it helps them.
   - It never kills you. The damage of City of Brass, Manabarbs and Burning Earth counts, also when something doubles or triples it.
+  - Cards that make mana without being tapped, or that do something besides, are used when nothing else is enough: Vivi Ornitier, Pentad Prism, Druids' Repository, Grove of the Burnwillows, Yuna,
+    Grand Summoner and others. Before, you had to use them yourself.
 - **Other cards change what mana abilities cost** (605.3, 601.2f), such as Training Grounds, Heartstone, Blossoming Tortoise, Forensic Gadgeteer, Tezzeret, Betrayer of Flesh for the first ability of
   an artifact in a turn, and K'rrik for {B}. The buttons show the price and the mana as they are now, such as "Tap Cabal Coffers for {B} x 4 (pay {1})".
 - **What a spell costs is certain before the mana is made for it** (601.2f), so a Treasure that makes it cheaper can still be sacrificed for it.

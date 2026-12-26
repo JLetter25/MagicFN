@@ -772,7 +772,9 @@ namespace Commander.Core.Engine
             // Permanents such as Treasures may have to stay for the rest of the cost.
             var canSacrifice = Costs.All(c => c.Sacrifice == null && (c.Gathering == null || c.Gathering.Kind == CostKind.ExileFromGraveyard));
             var reserved = FindReserved();
-            return new ManaPlanner(State, Player, use => !reserved.Contains(use.Card) && (use.Option.Help != null || (TapsForMana && (canSacrifice || !use.Leaves))),
+            // The same counters cannot pay twice either.
+            var takesCounters = Costs.Any(c => c.RemovesCounterType != null || c.TakesCountersFrom != null);
+            return new ManaPlanner(State, Player, use => !(use.Option.TakesCard ? reserved.Contains(use.Card) : takesCounters && use.Option.Extra != null) && (use.Option.Help != null || (TapsForMana && (canSacrifice || !use.Leaves))),
                 FindHelpers(), ChosenHelpers != null, FindMostTapHelpers(x), Costs.Sum(c => GetLife(c, x)), Begun);
         }
 

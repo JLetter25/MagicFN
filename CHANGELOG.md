@@ -54,6 +54,15 @@ Changes are first listed under Unreleased. To make a version:
   - Skrelv's Hive and Necrogen Rotpriest find creatures with toxic, Bothersome Quasit stops goaded creatures from blocking, and The Grim Captain's Locker gives escape to the cards in
     your graveyard. All of that did nothing before.
   - Questions, answers, emblems and the log name the card instead of "~".
+- **Words on cards can change** (612). Mind Bend, Magical Hack, Sleight of Mind, Artificial Evolution, Glamerdye and others exchange a color, a basic land type or a creature type everywhere on a
+  card, and Exchange of Words exchanges two texts. Volrath's Shapeshifter has the full text of the top card of your graveyard, and a creature with Spy Kit has the names of all nonlegendary creatures.
+- **"When" waits for everything that a card can ask with "if"** (603.8), such as Last Laugh, Hidden Predators and Opal Avenger.
+- **Creatures that can attack only some players** (508.1c), such as Dandân, Goblin Goon and Crown-Hunter Hireling.
+- **What can't happen is no way to pay** (614.17). While your opponents can't gain life, nobody can cast Invigorate by letting one gain life.
+- **Tokens without a name of their own are called after their type and "Token"** (111.4), so a creature card named Elf no longer has the same name as an Elf token.
+- The sectors of Space Beleren (702.158), counters that a permanent can only have so many of (Rasputin Dreamweaver), several creatures that deal damage together (Allies at Last), all others with
+  the same name (Declaration in Stone), any number of counters as a cost (Geistflame Reservoir), and "your team", which is you alone (102.4).
+- 122 more cards are Full with these rules. Nearly all of them are seldom played.
 
 ## 0.16.0 - 2026-12-26
 

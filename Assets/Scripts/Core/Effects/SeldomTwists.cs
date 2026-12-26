@@ -64,6 +64,7 @@ namespace Commander.Core.Effects
                     if (!c.Selected.Any()) continue;
                     exiled.AddRange(c.Selected);
                     c.Game.DealDamage(c.Source.InstanceId, next, c.State.GetCard(c.Selected[0]).ManaValue);
+                    if (c.State.IsMoveOpen) yield return null;
                 }
             }
             c.Selected.Clear();
@@ -196,7 +197,8 @@ namespace Commander.Core.Effects
             var tapped = pack.Where(o => o.IsTapped).ToList();
             var target = prey.Find(c).FirstOrDefault();
             if (target == null) yield break;
-            foreach (var wolf in tapped) if (wolf.Power > 0) c.Game.DealDamage(wolf.InstanceId, GameTarget.Card(target.InstanceId), wolf.Power);
+            c.Game.DealDamage(tapped.Select(wolf => (wolf.InstanceId, GameTarget.Card(target.InstanceId), wolf.Power)).ToList());
+            if (c.State.IsMoveOpen) yield return null;
             var hits = new Dictionary<int, int>();
             for (var left = Math.Max(0, target.Power); left > 0 && tapped.Count > 0; left--)
             {

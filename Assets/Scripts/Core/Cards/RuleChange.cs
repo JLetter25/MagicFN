@@ -503,7 +503,7 @@ namespace Commander.Core.Cards
         /// <summary>For Prevents: "prevent half that damage, rounded up".</summary>
         public Rounding? PreventsHalf { get; internal set; }
 
-        /// <summary>For Prevents: "the next 3 damage" or "the next time". Null for what does not get used up.</summary>
+        /// <summary>"The next 3 damage" or "the next time". Null for what does not get used up.</summary>
         internal DamageShield Shield { get; set; }
 
         /// <summary>For WhenPrevented: once for each source, and not once for all damage that is dealt at the same time.</summary>
@@ -515,10 +515,17 @@ namespace Commander.Core.Cards
 
         /// <summary>For "for each 1 damage prevented this way": gets what would have dealt it, who would have been dealt it, and how much.</summary>
         internal System.Action<Engine.IGameEffects, EffectContext, CardInstance, GameTarget, int> WhenPrevented { get; set; }
+
+        /// <summary>For WhenPrevented: greater than zero when that is good for whoever would have been dealt the damage, less than zero when it is bad, and zero when that depends.</summary>
+        internal int Worth { get; set; }
         public bool OnlyNoncombat { get; internal set; }
 
         /// <summary>For Damage: the permanent that is dealt the damage instead.</summary>
         public CardSet RedirectsTo { get; internal set; }
+
+        /// <summary>For Damage: who is dealt it instead, when that can be a player or depends on what would deal it. Null for nobody.</summary>
+        internal System.Func<CardInstance, GameTarget?> FindsTaker { get; set; }
+        internal bool IsRedirection => RedirectsTo != null || FindsTaker != null;
 
         /// <summary>For SkipsStep. The beginning of combat stands for the whole combat phase.</summary>
         public TurnStep Step { get; internal set; }

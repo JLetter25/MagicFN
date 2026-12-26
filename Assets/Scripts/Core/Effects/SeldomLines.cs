@@ -559,7 +559,7 @@ namespace Commander.Core.Effects
             {
                 Rule = new RuleChange(RuleType.Damage)
                 {
-                    Player = Side.Any, OnlyCombat = true, OnlyToPlayers = true, Cards = new CardFilter(card.Name) { Where = (o, _) => o == card && o.ZoneChangeCount == changes && state.CombatsThisTurn == combat && IsNow() }, Prevents = true,
+                    Player = Side.Any, OnlyCombat = true, OnlyToPlayers = true, Cards = new CardFilter(card.Name) { Where = (o, _) => o == card && o.ZoneChangeCount == changes && state.CombatsThisTurn == combat && IsNow() }, Prevents = true, IsForEachSource = true, Worth = -1,
                     WhenPrevented = (game, _, __, ___, n) =>
                     {
                         usedAt = (state.TurnNumber, state.Step);

@@ -48,6 +48,10 @@ namespace Commander.Core.State
         InsteadOfGraveyard,
         /// <summary>Which of several things is lost instead of a permanent that would be destroyed.</summary>
         InsteadOfDestruction,
+        /// <summary>In which order several effects change damage before it is dealt.</summary>
+        InsteadOfDamage,
+        /// <summary>Which damage "the next 3 damage" is, when several sources deal damage at the same time.</summary>
+        ShieldedDamage,
 
         /// <summary>How much of its combat damage a creature deals to one of those that it fights.</summary>
         CombatDamage,

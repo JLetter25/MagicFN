@@ -342,10 +342,7 @@ namespace Commander.Core.Effects
                 c.Votes.Add((player.PlayerId, ask.IsYes ? 1 : 0));
             }
             foreach (var request in forFriends.Run(c)) yield return request;
-            foreach (var foe in c.Votes.Where(v => v.Choice == 0).Select(v => c.State.GetPlayer(v.PlayerId)).Where(o => !o.HasLost).ToList())
-            {
-                if (foe.Hand.Count > 0) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(foe.PlayerId), foe.Hand.Count);
-            }
+            c.Game.DealDamage(c.Source.InstanceId, c.Votes.Where(v => v.Choice == 0).Select(v => (GameTarget.Player(v.PlayerId), c.State.GetPlayer(v.PlayerId).Hand.Count)).ToList());
         }
 
         /// <summary>For Protection Racket.</summary>

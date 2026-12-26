@@ -185,7 +185,7 @@ namespace Commander.Core.Cards
             {
                 Rule = new RuleChange(RuleType.Damage)
                 {
-                    Prevents = true, OnlyCombat = true, OnlyToPlayers = true, Harmed = Side.You,
+                    Prevents = true, OnlyCombat = true, OnlyToPlayers = true, Harmed = Side.You, Worth = 1,
                     WhenPrevented = (game, c, _, __, amount) => game.CreateTokens(c.ControllerId, Tokens.Creature("Inkling", 2, 1, new[] { "W", "B" }, "Flying"), amount, false)
                 }
             } }, Duration.EndOfTurn),
@@ -636,13 +636,13 @@ namespace Commander.Core.Cards
             // Vigor
             ["If damage would be dealt to another creature you control, prevent that damage. Put a +1/+1 counter on that creature for each 1 damage prevented this way."] = (p, line) => p.Always(line, new RuleChange(RuleType.Damage)
             {
-                Prevents = true, HarmedCards = new CardFilter("other creatures you control", "Creature") { Side = Side.You, ExcludesSource = true },
+                Prevents = true, Worth = 1, HarmedCards = new CardFilter("other creatures you control", "Creature") { Side = Side.You, ExcludesSource = true },
                 WhenPrevented = (game, _, __, target, amount) => game.AddCounters(target.CardId.Value, CounterType.PlusOnePlusOne, amount)
             }),
             // The Mindskinner
             ["If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."] = (p, line) => p.Always(line, new RuleChange(RuleType.Damage)
             {
-                Prevents = true, ActsOnAllDamage = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
+                Prevents = true, ActsOnAllDamage = true, IsForEachSource = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
                 WhenPrevented = (game, c, _, __, amount) =>
                     game.Mill(PlayerSet.Opponents.Find(c).SelectMany(player => player.Library.Take(game.FindMillCount(player.PlayerId, amount))).Select(o => o.InstanceId).ToList())
             }),

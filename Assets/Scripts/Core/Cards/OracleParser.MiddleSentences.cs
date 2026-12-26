@@ -603,7 +603,7 @@ namespace Commander.Core.Cards
                 var those = Fixed(cards.Find(c), "that creature");
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("If damage would be dealt to that creature this turn, prevent that damage and put that many +1/+1 counters on it.")
                 {
-                    Rule = new RuleChange(RuleType.Damage) { Player = Side.Any, OtherCards = those, Prevents = true, ActsOnAllDamage = true, WhenPrevented = (game, _, __, target, n) => { if (target.CardId is int id) game.AddCounters(id, CounterType.PlusOnePlusOne, n); } }
+                    Rule = new RuleChange(RuleType.Damage) { Player = Side.Any, OtherCards = those, Prevents = true, ActsOnAllDamage = true, Worth = 1, WhenPrevented = (game, _, __, target, n) => { if (target.CardId is int id) game.AddCounters(id, CounterType.PlusOnePlusOne, n); } }
                 }, Duration.EndOfTurn);
             }))),
             new Rule(@"You may exchange control of ~ and that spell\. If you do, you may choose new targets for the spell\.", (p, m) => new Script(MiddleScripts.TradeWithSpell)),

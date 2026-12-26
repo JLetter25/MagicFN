@@ -430,6 +430,7 @@ namespace Commander.Core.Effects
                 if (!ask.IsYes) (damage, treasures) = (treasures, damage);
             }
             c.Game.DealDamage(c.Source.InstanceId, c.State.Battlefield.Where(o => o.IsCreature).Select(o => GameTarget.Card(o.InstanceId)).ToList(), damage);
+            if (c.State.IsMoveOpen) yield return null;
             c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), treasures, false);
         }
 

@@ -38,6 +38,8 @@ Changes are first listed under Unreleased. To make a version:
   - Numbers are worked out in the best order: Xorn adds a Treasure before Academy Manufactor makes one of each, and Vorinclex of an opponent halves your counters when that costs the least.
   - Cards that go to a hand or library together with a commander wait until its owner has decided, and then all of them leave at the same moment (Evacuation). That also works when the commander is
     countered (Remand), drawn, or shuffled into the library (Chaos Warp).
+  - When damage is about to be dealt, whoever would be dealt it decides what happens to it when that can matter: which of two Palisade Giants takes it, whether Vigor turns it into counters before
+    Furnace of Rath doubles it, or which attackers a shield against "the next 3 damage" stops. One answer counts for all attackers when the effect is about all of the damage.
   - Dredge mills, and so does the cost of Millikin, so "whenever you mill" and Bruvac count for them.
   - What Banisher Priest and similar cards have exiled is back at once when they die of damage, before anybody can do anything.
   - What you put on top of your library with Library of Leng is not named in the log, and does not count as a discarded creature or land card.

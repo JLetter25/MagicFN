@@ -152,6 +152,8 @@ namespace Commander.Core.Cards
             // "This way" counts what was really prevented. Everything else happens for damage that can't be prevented too (615.12).
             rule.ActsOnAllDamage = !m.Groups["then"].Value.Contains("prevented this way");
             rule.WhenPrevented = ParseWhenPrevented(m.Groups["then"].Value);
+            // All other counters that are put on something then are bad for its controller, and so is losing any. Cards in a graveyard can be both.
+            rule.Worth = Regex.IsMatch(m.Groups["then"].Value, @"^put [^.]*\+1/\+1 counter", Options) ? 1 : Regex.IsMatch(m.Groups["then"].Value, "^(?:put|remove) ", Options) ? -1 : 0;
             return rule.WhenPrevented != null;
         }
 

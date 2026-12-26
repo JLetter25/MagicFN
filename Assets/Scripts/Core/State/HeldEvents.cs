@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 
 namespace Commander.Core.State
@@ -94,6 +97,104 @@ namespace Commander.Core.State
 
         /// <summary>For permanents that more than one thing can save: which one does.</summary>
         public Dictionary<CardInstance, Substitute> Chosen { get; } = new Dictionary<CardInstance, Substitute>();
+    }
+
+    /// <summary>Damage that is dealt at the same moment.</summary>
+    internal sealed class HeldDamage : HeldEvent
+    {
+        public HeldDamage(IEnumerable<DamagePart> parts, bool isCombat, object moment = null) : base(Array.Empty<CardInstance>(), moment)
+        {
+            Parts = parts.ToList();
+            IsCombat = isCombat;
+        }
+
+        public List<DamagePart> Parts { get; }
+        public bool IsCombat { get; }
+
+        /// <summary>How much of it was dealt, for whoever waits for that.</summary>
+        public DealtDamage Dealt { get; } = new DealtDamage();
+
+        // What has been decided so far.
+
+        /// <summary>The damage that a shield is used for before any other.</summary>
+        public DamagePart Next { get; set; }
+
+        /// <summary>What somebody is dividing among the damage of several sources. Null most of the time.</summary>
+        public DividedShield Divided { get; set; }
+
+        /// <summary>What has prevented or redirected all damage that would be dealt to somebody.</summary>
+        public HashSet<(GameTarget Target, object By)> Ends { get; } = new HashSet<(GameTarget, object)>();
+
+        /// <summary>What was prevented, for abilities that do something else then.</summary>
+        public List<PreventedDamage> Prevented { get; } = new List<PreventedDamage>();
+
+        /// <summary>Permanents that lose a shield counter.</summary>
+        public HashSet<CardInstance> Shielded { get; } = new HashSet<CardInstance>();
+
+        /// <summary>What counts only for "the next 3 damage" or "the next time", and was needed for this.</summary>
+        public HashSet<DamageShield> Shields { get; } = new HashSet<DamageShield>();
+
+        /// <summary>What everybody reads as soon as it happens.</summary>
+        public List<string> Log { get; } = new List<string>();
+    }
+
+    /// <summary>What one source would deal to one player or permanent.</summary>
+    internal sealed class DamagePart
+    {
+        public DamagePart(CardInstance source, GameTarget target, int amount, CardSnapshot lastKnown = null, IEnumerable<object> changed = null)
+        {
+            (Source, Target, Amount, LastKnown) = (source, target, amount, lastKnown);
+            Changed = new HashSet<object>(changed ?? Array.Empty<object>());
+        }
+
+        public CardInstance Source { get; }
+
+        /// <summary>The source as it last was, if it has left the battlefield since. Its keywords still count.</summary>
+        public CardSnapshot LastKnown { get; }
+        public IReadOnlyList<string> Keywords => LastKnown?.Keywords ?? Source.Effective.Keywords;
+
+        // These two change until everything is decided.
+        public GameTarget Target { get; set; }
+        public int Amount { get; set; }
+        public bool IsDecided { get; set; }
+
+        /// <summary>What has changed it. Each effect does that only once (614.5).</summary>
+        public HashSet<object> Changed { get; }
+
+        /// <summary>How much of a shield is used for it, if somebody has divided that.</summary>
+        public Dictionary<DamageShield, int> Shares { get; } = new Dictionary<DamageShield, int>();
+    }
+
+    /// <summary>"The next 3 damage", while a player divides it among the damage of several sources (615.7).</summary>
+    internal sealed class DividedShield
+    {
+        public DividedShield(DamageShield shield, IReadOnlyList<DamagePart> parts, CardInstance by, string what) => (Shield, Parts, By, What) = (shield, parts, by, what);
+
+        public DamageShield Shield { get; }
+        public IReadOnlyList<DamagePart> Parts { get; }
+
+        /// <summary>The card that says so.</summary>
+        public CardInstance By { get; }
+
+        /// <summary>What becomes of the damage, after the amount: "of this damage is prevented".</summary>
+        public string What { get; }
+    }
+
+    /// <summary>Damage that one effect prevented, or that it would have prevented if that were possible.</summary>
+    internal sealed class PreventedDamage
+    {
+        public PreventedDamage(ActiveStatic by, CardInstance source, GameTarget target, int amount, int really)
+        {
+            (By, Source, Target, Amount, Really) = (by, source, target, amount, really);
+        }
+
+        public ActiveStatic By { get; }
+        public CardInstance Source { get; }
+        public GameTarget Target { get; }
+
+        /// <summary>What the rest of the effect is about.</summary>
+        public int Amount { get; }
+        public int Really { get; }
     }
 
     /// <summary>What a permanent loses instead of being destroyed.</summary>

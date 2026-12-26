@@ -102,7 +102,7 @@ namespace Commander.Core.Engine
             Raise(new ManaAdded(receiver.PlayerId, card.InstanceId, types),
                 $"{player.Name} {(option.TapsSource ? "taps" : "uses")} {card.Name} for {ManaCost.Format(types)}{(receiver == player ? "" : " for " + receiver.Name)}.");
             Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
-            DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
+            DealDamage(new[] { new DamagePart(card, GameTarget.Player(player.PlayerId), option.DamageToController) }, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
             if (option.After != null)

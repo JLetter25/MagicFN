@@ -317,10 +317,7 @@ namespace Commander.Core.Cards
                 var to = from == null ? null : ParseCards(match.Groups["to"].Value);
                 return to == null || _scope.Targets.Count != index + 1 ? null : new Act(c =>
                 {
-                    foreach (var card in from.FindIn(ZoneType.Battlefield, c).ToList())
-                    {
-                        foreach (var hurt in to.Find(c).ToList()) c.Game.DealDamage(card.InstanceId, GameTarget.Card(hurt.InstanceId), card.Power);
-                    }
+                    c.Game.DealDamage(to.Find(c).SelectMany(hurt => from.FindIn(ZoneType.Battlefield, c).Select(card => (card.InstanceId, GameTarget.Card(hurt.InstanceId), card.Power))).ToList());
                 });
             }
             match = Detains.Match(text);

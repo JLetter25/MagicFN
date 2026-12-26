@@ -42,13 +42,16 @@ namespace Commander.Core.Engine
 
         GameState State { get; }
 
-        void DealDamage(int sourceCardId, GameTarget target, int amount);
+        /// <returns>How much was really dealt, after everything that adds to damage or prevents it.</returns>
+        int DealDamage(int sourceCardId, GameTarget target, int amount);
 
         /// <summary>Deals this much to each of them at the same time.</summary>
-        void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
+        /// <returns>How much was really dealt to all of them together.</returns>
+        int DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
 
         /// <summary>Deals a different amount to each of them at the same time.</summary>
-        void DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
+        /// <returns>How much was really dealt to all of them together.</returns>
+        int DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
         /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
@@ -67,6 +70,12 @@ namespace Commander.Core.Engine
         /// <summary>A negative amount removes counters.</summary>
         /// <param name="byPlayerId">Who puts them there, when that is not the player whose spell or ability resolves.</param>
         void AddCounters(int cardId, string counterType, int amount, int? byPlayerId = null);
+
+        /// <summary>
+        /// Moves counters from one permanent to another, and says how many. When one of the two parts is not possible, such as for a permanent that
+        /// cannot have counters, nothing happens (122.5).
+        /// </summary>
+        int MoveCounters(int fromId, int toId, string counterType, int count = 1);
 
         /// <summary>False while something says that it cannot get counters of this kind.</summary>
         bool CanGetCounters(int cardId, string counterType);

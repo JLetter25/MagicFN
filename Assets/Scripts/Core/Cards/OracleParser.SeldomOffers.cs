@@ -239,9 +239,7 @@ namespace Commander.Core.Cards
             new Rule(@"you may move an? (?<type>[a-z]+) counter from ~ onto (?<to>that [a-z]+)", (p, m) => p._scope.That is CardSet that ? new OptionalMay("Move a counter?", new Act(c =>
             {
                 var type = m.Groups["type"].Value.ToLowerInvariant();
-                if (!c.IsSourceStillThere || c.Source.GetCounters(type) == 0 || !(that.Find(c).FirstOrDefault() is CardInstance to) || !c.Game.CanGetCounters(to.InstanceId, type)) return;
-                c.Game.AddCounters(c.Source.InstanceId, type, -1);
-                c.Game.AddCounters(to.InstanceId, type, 1);
+                if (c.IsSourceStillThere && that.Find(c).FirstOrDefault() is CardInstance to) c.Game.MoveCounters(c.Source.InstanceId, to.InstanceId, type);
             })) : null),
             new Rule(@"you may activate loyalty abilities of ~ twice this turn rather than only once", (p, m) => new Act(c =>
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.LoyaltyTwice) { Player = Side.You, Cards = Fixed(CardSet.Source.Find(c), "it") } }, Duration.EndOfTurn))),

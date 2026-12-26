@@ -344,7 +344,9 @@ namespace Commander.Core.Cards
         private const int MaximumClauses = 1000;
 
         /// <summary>A sentence or a part of one. Longer ones are taken apart until every part is known.</summary>
-        private Effect ParseClause(string text)
+        private Effect ParseClause(string text) => AfterChoices(ParseWithoutChoices(text), text);
+
+        private Effect ParseWithoutChoices(string text)
         {
             if (++_clauses > MaximumClauses) return null;
             text = Regex.Replace(text.Trim(), "^(?:then|also) ", "", Options);
@@ -482,7 +484,7 @@ namespace Commander.Core.Cards
                 var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
                 return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
             }
-            var effect = ParsePredicate(actor, rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
+            var effect = AfterChoices(ParsePredicate(actor, rest), rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
             return effect == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", effect) { Who = who };
         }
 

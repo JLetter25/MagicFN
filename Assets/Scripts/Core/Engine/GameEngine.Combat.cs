@@ -245,7 +245,7 @@ namespace Commander.Core.Engine
             }
             foreach (var block in action.Blocks)
             {
-                Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = State.GetCard(block.AttackerId), Source = State.GetCard(block.BlockerId), PlayerId = player.PlayerId });
+                Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = State.GetCard(block.AttackerId), Source = State.GetCard(block.BlockerId), PlayerId = player.PlayerId, Moment = action });
             }
             foreach (var attacker in action.Blocks.Select(b => b.AttackerId).Distinct().Select(State.GetCard))
             {

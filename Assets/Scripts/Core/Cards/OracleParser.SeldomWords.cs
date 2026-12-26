@@ -283,7 +283,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseSeldomAmount(string text)
         {
-            if ((ReadLast(NewSetAmounts, text) ?? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount(text) ?? ParseEndAmount(text) ?? ReadFrom(OwnAmounts, text) ?? ReadFrom(AbilityWordAmounts, text)) is Amount told) return told;
+            if ((ReadLast(NewSetAmounts, text) ?? ReadLast(MoreNewSetAmounts, text) ?? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount(text) ?? ParseEndAmount(text) ?? ReadFrom(OwnAmounts, text) ?? ReadFrom(AbilityWordAmounts, text)) is Amount told) return told;
             var match = BasePowerOf.Match(text);
             if (match.Success)
             {

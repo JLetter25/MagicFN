@@ -55,6 +55,14 @@ namespace Commander.Core.Cards
             switch (name)
             {
                 case "Mutavault": return Create(name, "Token Land", "{T}: Add {C}.\n{1}: Mutavault becomes a 2/2 creature with all creature types until end of turn. It's still a land.");
+                case "Scryb Sprites": return OfColors(Being(name, "Token Creature — Faerie", "1", "1", "Flying", "{G}"), "G");
+                case "Black Lotus": return Being(name, "Token Artifact", null, null, "{T}, Sacrifice this artifact: Add three mana of any one color.", "{0}");
+                case "Lord of the Pit": return OfColors(Being(name, "Token Creature — Demon", "7", "7", "Flying, trample\nAt the beginning of your upkeep, sacrifice a creature other than this creature. If you can't, this creature deals 7 damage to you.", "{4}{B}{B}{B}"), "B");
+                case "Feroz's Ban": return Being(name, "Token Artifact", null, null, "Creature spells cost {2} more to cast.", "{6}");
+                case "Akroma, Angel of Wrath":
+                    return OfColors(Being(name, "Token Legendary Creature — Angel", "6", "6", "Flying, first strike, vigilance, trample, haste, protection from black and from red", "{5}{W}{W}{W}"), "W");
+                case "Baneslayer Angel": return OfColors(Being(name, "Token Creature — Angel", "5", "5", "Flying, first strike, lifelink, protection from Demons and from Dragons", "{3}{W}{W}"), "W");
+                case "Giant Badger": return OfColors(Being(name, "Token Creature — Badger", "2", "2", "Whenever this creature blocks, it gets +2/+2 until end of turn.", "{1}{G}{G}"), "G");
                 default: return null;
             }
         }

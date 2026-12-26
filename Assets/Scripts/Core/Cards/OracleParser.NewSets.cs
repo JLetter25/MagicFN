@@ -90,9 +90,11 @@ namespace Commander.Core.Cards
             (@"^(When you cast ~ while [^,]+, copy) ~\. You may choose a new target for the copy\.", "$1 it. You may choose new targets for the copy."),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
+        private Effect ParseNewSetSentence(string text) => _isLast ? Apply(NewSetSentences, text) ?? Apply(MoreNewSetSentences, text) : null;
+
         private static string RewordNewSets(string line)
         {
-            foreach (var (from, to) in NewSetRewords) line = from.Replace(line, to);
+            foreach (var (from, to) in NewSetRewords.Concat(MoreNewSetRewords)) line = from.Replace(line, to);
             return line;
         }
 
@@ -263,7 +265,7 @@ namespace Commander.Core.Cards
         /// <summary>
         /// A delayed ability about certain cards. What it targets is chosen when it triggers, and not by the spell or ability that sets it up (603.7, 603.3d).
         /// </summary>
-        private Effect WatchWithTargets(string text, CardSet cards, TriggerType type, string then, Duration lasts, bool isRepeated)
+        private Effect WatchWithTargets(string text, CardSet cards, TriggerType type, string then, Duration lasts, bool isRepeated, Func<TriggerEvent, EffectContext, bool> fits = null)
         {
             if (cards == null) return null;
             var before = _scope;
@@ -275,7 +277,7 @@ namespace Commander.Core.Cards
             var effect = ParseEffect(Wording.Capitalize(then.TrimEnd('.')) + ".");
             var targets = _scope.Targets.ToArray();
             _scope = before;
-            return effect == null ? null : new SetUpTrigger(Wording.Capitalize(text), new TriggerCondition(type) { OnlyToPlayers = type == TriggerType.DealsCombatDamage }, effect)
+            return effect == null ? null : new SetUpTrigger(Wording.Capitalize(text), new TriggerCondition(type) { OnlyToPlayers = type == TriggerType.DealsCombatDamage, Fits = fits }, effect)
             {
                 Cards = cards, IsRepeated = isRepeated, Lasts = lasts, Targets = targets
             };

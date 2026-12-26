@@ -29,7 +29,7 @@ namespace Commander.Core.Cards
         private static readonly Regex DamageTime = new Regex(" (?<when>this turn|this combat|until end of turn|until your next turn)(?![a-z])", Options);
 
         /// <summary>One player or permanent, or several that are known when the spell or ability resolves. All others are a kind of permanents.</summary>
-        private static readonly Regex KnownObjects = new Regex("^(?:you|~|it|he|she|him|her|this [a-z]+|any (?:other )?target|(?:another )?target .+|each .+|(?:that|those|enchanted|equipped) .+|the chosen .+)$", Options);
+        private static readonly Regex KnownObjects = new Regex("^(?:you|~|it|he|she|him|her|this [a-z]+|any (?:other )?target|(?:up to one )?(?:another |other )?target .+|each .+|(?:that|those|enchanted|equipped) .+|the chosen .+)$", Options);
 
         /// <summary>What a spell or ability does to certain damage for a while. Null for everything else.</summary>
         private Effect ParseDamageForNow(string text)

@@ -561,7 +561,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
-            if (ReadLast(NewSetLines, line) is true) return true;
+            if ((ReadLast(NewSetLines, line) ?? ReadLast(MoreNewSetLines, line)) is true) return true;
             if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryMiddleLine(line) || TryMoreMiddleLine(line) || TryGapLine(line) || TryLastLine(line) || TryLastWordLine(line) || TryLastTextLine(line) || (_isSeldom && TrySeldomLine(line)) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 

@@ -271,7 +271,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in (_isLast ? NewSetPassages : Array.Empty<Rule>()).Concat(Passages).Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(LastMiddlePassages).Concat(RareRulePassages).Concat(RareKeywordPassages).Concat(GivenKeywordPassages).Concat(LastMiddleCastingPassages).Concat(LastMiddleStackPassages).Concat(LastMiddleSinglePassages).Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages).Concat(ExtractionPassages).Concat(AbilityWordPassages).Concat(AssimilationPassages) : Array.Empty<Rule>()))
+            foreach (var passage in (_isLast ? NewSetPassages.Concat(MoreNewSetPassages) : Array.Empty<Rule>()).Concat(Passages).Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(LastMiddlePassages).Concat(RareRulePassages).Concat(RareKeywordPassages).Concat(GivenKeywordPassages).Concat(LastMiddleCastingPassages).Concat(LastMiddleStackPassages).Concat(LastMiddleSinglePassages).Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages).Concat(ExtractionPassages).Concat(AbilityWordPassages).Concat(AssimilationPassages) : Array.Empty<Rule>()))
             {
                 if (passage.Apply(this, text) is Effect effect) return effect;
             }
@@ -325,8 +325,8 @@ namespace Commander.Core.Cards
             }
             else if (until.Success)
             {
-                if (Regex.IsMatch(sentence, "^until your next turn, when(?:ever)? ", Options)) return Try(() => ParseOtherClause(sentence)) ?? (_isLast ? Apply(NewSetSentences, sentence) : null);
-                if (_isLast && Regex.IsMatch(sentence, "^until end of turn, when(?:ever)? ", Options) && Apply(NewSetSentences, sentence) is Effect watch) return watch;
+                if (Regex.IsMatch(sentence, "^until your next turn, when(?:ever)? ", Options)) return Try(() => ParseOtherClause(sentence)) ?? ParseNewSetSentence(sentence);
+                if (_isLast && Regex.IsMatch(sentence, "^until end of turn, when(?:ever)? ", Options) && ParseNewSetSentence(sentence) is Effect watch) return watch;
                 var time = " until " + until.Groups["when"].Value.ToLowerInvariant();
                 if (Try(() => ParseTemporaryRule(until.Groups["rest"].Value + time) ?? ParsePermission(sentence)) is Effect rule) return rule;
                 // "Until your next turn, your life total can't change and you gain protection from everything."
@@ -852,6 +852,8 @@ namespace Commander.Core.Cards
                 var artifact = Tokens.FindArtifact(simple.Groups["name"].Value) ?? Tokens.FindNamedCard(simple.Groups["name"].Value);
                 return artifact == null ? null : new Func<EffectContext, CardDefinition>(_ => artifact);
             }
+            // "Create a Baneslayer Angel token": it is what that card is (111.11).
+            if (Tokens.FindNamedCard(Regex.Replace(what, " tokens?$", "").Replace("~", _nameInTokens)) is CardDefinition known) return _ => known;
 
             // "With "{T}: Add {G}" and "{2}: Draw a card."": both are abilities of the token.
             what = Regex.Replace(what, "( with \"[^\"]+)\" and \"([^\"]+\")$", "$1\n$2", RegexOptions.CultureInvariant);

@@ -306,7 +306,10 @@ namespace Commander.Core.Cards
         CounterLimit,
 
         /// <summary>"If damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to it is healed" (701.69).</summary>
-        DamageHeals
+        DamageHeals,
+
+        /// <summary>Creatures with toughness greater than their power count with their toughness when they are tapped for station.</summary>
+        StationsWithToughness
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>

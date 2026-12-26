@@ -82,6 +82,10 @@ namespace Commander.Core.Cards
         }
 
         private const string Station = "Station";
+
+        /// <summary>The creature as it is now, or as it was when it left. What changes this has to be there as the ability resolves.</summary>
+        private static int FindStationPower(EffectContext c, CardSnapshot tapped) =>
+            tapped.Toughness > tapped.Power && c.State.FindRules(RuleType.StationsWithToughness, c.Controller).Any() ? tapped.Toughness : tapped.Power;
         private int? _chargesNeeded;
 
         private static Condition HasCharges(int number) => new Condition($"{number} or more charge counters", c => c.Source.GetCounters(CounterType.Charge) >= number);
@@ -145,7 +149,7 @@ namespace Commander.Core.Cards
                 var other = new CardFilter("other creature", "Creature") { ExcludesSource = true };
                 _behavior.Activated.Add(new ActivatedAbility(Station, new Cost { TapCount = 1, Tap = other },
                     new Mode("Put charge counters equal to the tapped creature's power on it.", new AddCounters(CardSet.Source, CounterType.Charge,
-                        new Amount("the power of the tapped creature", c => Math.Max(0, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => c.Update(p.Card).Power).FirstOrDefault()))))) { IsSorcerySpeed = true });
+                        new Amount("the power of the tapped creature", c => Math.Max(0, c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => FindStationPower(c, c.Update(p.Card))).FirstOrDefault()))))) { IsSorcerySpeed = true });
                 return true;
             }
             var match = Regex.Match(text, @"^firebending (?:(?<n>\d+)|X, where X is (?<what>.+?)\.?)$", Options);

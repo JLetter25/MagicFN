@@ -111,7 +111,7 @@ namespace Commander.Core.Cards
                 p._behavior.CastingOptions.Add(new CastingOption($"An opponent gains {life} life")
                 {
                     IsWithoutMana = true, Condition = condition,
-                    Variants = c => PlayerSet.Opponents.Find(c).Select(o => new CastingOption($"{o.Name} gains {life} life") { IsWithoutMana = true, Extra = new Cost { Gives = (o, life) } })
+                    Variants = c => PlayerSet.Opponents.Find(c).Where(c.State.CanGainLife).Select(o => new CastingOption($"{o.Name} gains {life} life") { IsWithoutMana = true, Extra = new Cost { Gives = (o, life) } })
                 });
                 return true;
             }),

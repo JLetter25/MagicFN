@@ -273,5 +273,190 @@ namespace Commander.Tests
             var token = game.Player(0).Battlefield.Single(c => c.IsToken);
             Assert.That(token.HasKeyword("Protection from red"), Is.True);
         }
+
+        [Test]
+        public void BalduvianShamanChangesAColorAndMakesTheEnchantmentCostMore()
+        {
+            var game = new TestGame().Main();
+            var shaman = game.Put(0, Real("Balduvian Shaman"));
+            var honor = game.Put(0, Real("Honor of the Pure"));
+            var bear = game.Put(0, Bear);
+            var angel = game.Put(0, Creature("Angel", "{W}", "Flying", "Angel"));
+            var upkeep = game.Put(0, MockDecks.Card("Slow Light", "{W}", "Enchantment", "Cumulative upkeep {1}"));
+            Assert.That((bear.Power, angel.Power), Is.EqualTo((2, 3)));
+
+            game.Use(0, shaman, "Change the text", On(honor));
+            game.ResolveStack("white becomes green");
+            Assert.That((bear.Power, angel.Power), Is.EqualTo((3, 2)));
+            Assert.That(game.State.PendingChoice, Is.Null);
+
+            // It cannot be used on something that has cumulative upkeep, which is so for both of them now.
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Any(a => a.CardId == shaman.InstanceId), Is.False);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.Choose(0);
+            game.ResolveStack();
+            Assert.That(honor.Zone, Is.EqualTo(ZoneType.Graveyard));
+            Assert.That(upkeep.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        // ---------------------------------------------------------------- The full text of another card
+
+        private static readonly CardDefinition Shapeshifter = Real("Volrath's Shapeshifter");
+
+        /// <summary>
+        /// "If the top card in your graveyard is a creature card, this card uses the listed characteristics, including color and any other types. But, this card keeps the granted
+        /// ability in addition to those from the card being copied." Without one, "it's just a 0/1 blue creature".
+        /// </summary>
+        [Test]
+        public void VolrathsShapeshifterIsTheTopCardOfTheGraveyard()
+        {
+            var game = new TestGame().Main();
+            var shifter = game.Put(0, Shapeshifter);
+            string Looks() => $"{shifter.Name} {shifter.Power}/{shifter.Toughness} {string.Concat(shifter.Effective.Colors)} {shifter.ManaValue}";
+            Assert.That(Looks(), Is.EqualTo("Volrath's Shapeshifter 0/1 U 3"));
+
+            var angel = game.Put(0, Creature("Angel", "{3}{W}{W}", "Flying, vigilance", "Angel"), ZoneType.Hand);
+            game.GiveMana(0, "CC");
+            game.Use(0, shifter, "Discard a card");
+            game.ResolveStack("Angel");
+            Assert.That(angel.Zone, Is.EqualTo(ZoneType.Graveyard));
+            Assert.That(Looks(), Is.EqualTo("Angel 2/2 W 5"));
+            Assert.That((shifter.HasKeyword(Keyword.Flying), shifter.Effective.HasType("Angel"), shifter.Effective.HasType("Shapeshifter")), Is.EqualTo((true, true, false)));
+
+            // It still has the ability to discard a card, and the next one is no creature.
+            var spell = game.Put(0, Instant("You gain 1 life."), ZoneType.Hand);
+            game.GiveMana(0, "CC");
+            game.Use(0, shifter, "Discard a card");
+            game.ResolveStack(spell.Name);
+            Assert.That(Looks(), Is.EqualTo("Volrath's Shapeshifter 0/1 U 3"));
+            Assert.That(shifter.HasKeyword(Keyword.Flying), Is.False);
+        }
+
+        /// <summary>"When it changes forms, any "enters" abilities of the card it "copies" do not trigger." An ability for its death does, because that looks back (603.10a).</summary>
+        [Test]
+        public void VolrathsShapeshifterDoesWhatTheCardDoes()
+        {
+            var game = new TestGame().Main();
+            var shifter = game.Put(0, Shapeshifter);
+            game.Put(0, Real("Elvish Visionary"), ZoneType.Graveyard);
+            var cards = game.Player(0).Hand.Count;
+            game.Resolve(0, Instant("You gain 1 life."), "G");
+            Assert.That((game.Player(0).Hand.Count, shifter.Name), Is.EqualTo((cards, "Volrath's Shapeshifter")));
+
+            game.Put(0, Real("Doomed Traveler"), ZoneType.Graveyard);
+            Assert.That((shifter.Name, shifter.Power), Is.EqualTo(("Doomed Traveler", 1)));
+            game.Resolve(0, Instant("Destroy target creature."), "G", On(shifter));
+            game.ResolveStack();
+            Assert.That(game.Player(0).Battlefield.Count(c => c.IsToken && c.Effective.HasType("Spirit")), Is.EqualTo(1));
+            Assert.That((shifter.Zone, shifter.Name), Is.EqualTo((ZoneType.Graveyard, "Volrath's Shapeshifter")));
+        }
+
+        /// <summary>"A copy of a Volrath's Shapeshifter will have the shapeshifting ability", and looks at the graveyard of whoever controls it.</summary>
+        [Test]
+        public void ACopyOfVolrathsShapeshifterChangesByItself()
+        {
+            var game = new TestGame().Main();
+            var shifter = game.Put(1, Shapeshifter);
+            game.Put(1, Creature("Angel", "{W}", "Flying", "Angel"), ZoneType.Graveyard);
+            Assert.That(shifter.Name, Is.EqualTo("Angel"));
+
+            game.Resolve(0, Sorcery("Create a token that's a copy of target creature."), "G", On(shifter));
+            var token = game.Player(0).Battlefield.Single(c => c.IsToken);
+            Assert.That((token.Name, token.Power), Is.EqualTo(("Volrath's Shapeshifter", 0)));
+            game.Put(0, Real("Nightmare"), ZoneType.Graveyard);
+            game.Put(0, MockDecks.BasicLand('B'));
+            game.Put(0, MockDecks.BasicLand('B'));
+            Assert.That((token.Name, token.Power, token.Toughness, shifter.Name), Is.EqualTo(("Nightmare", 2, 2, "Angel")));
+        }
+
+        // ---------------------------------------------------------------- More than one name
+
+        /// <summary>612.7, and 201.2a: two objects have the same name if they have at least one name in common.</summary>
+        [Test]
+        public void SpyKitGivesTheNamesOfAllNonlegendaryCreatures()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            var rats = game.Put(0, Real("Relentless Rats"));
+            var hound = game.Put(0, Real("Isamaru, Hound of Konda"));
+            var kit = game.Put(0, Real("Spy Kit"));
+            Assert.That(rats.Power, Is.EqualTo(2));
+            game.GiveMana(0, "CC");
+            game.Use(0, kit, "Equip", On(bear));
+            game.ResolveStack();
+            Assert.That((bear.Power, rats.Power, bear.Name), Is.EqualTo((3, 3, Bear.Name)));
+
+            // It is no Isamaru, because that one is legendary.
+            Assert.That((bear.HasNameOf(rats), bear.HasNameOf(hound), rats.HasNameOf(hound)), Is.EqualTo((true, false, false)));
+            game.Resolve(0, Real("Bile Blight"), "BB", On(rats));
+            Assert.That((bear.Zone, rats.Zone, hound.Zone), Is.EqualTo((ZoneType.Graveyard, ZoneType.Graveyard, ZoneType.Battlefield)));
+        }
+
+        /// <summary>"The equipped creature won't gain the names of tokens." Two creatures with a Spy Kit have the same names.</summary>
+        [Test]
+        public void SpyKitDoesNotGiveTheNamesOfTokens()
+        {
+            var game = new TestGame().Main();
+            var (bear, angel) = (game.Put(0, Bear), game.Put(0, Creature("Angel", "{W}", "Flying", "Angel")));
+            game.Resolve(0, Sorcery("Create two 1/1 white Bird creature tokens."), "G");
+            var token = game.Player(0).Battlefield.First(c => c.IsToken);
+            foreach (var creature in new[] { bear, angel })
+            {
+                var kit = game.Put(0, Real("Spy Kit"));
+                game.GiveMana(0, "CC");
+                game.Use(0, kit, "Equip", On(creature));
+                game.ResolveStack();
+            }
+            Assert.That((bear.HasNameOf(angel), bear.HasNameOf(token)), Is.EqualTo((true, false)));
+            game.Resolve(0, Sorcery("Destroy target creature and all other creatures with the same name as that creature."), "G", On(token));
+            Assert.That((bear.Zone, angel.Zone, game.Player(0).Battlefield.Count(c => c.IsToken)), Is.EqualTo((ZoneType.Battlefield, ZoneType.Battlefield, 0)));
+        }
+
+        /// <summary>"Declaration in Stone has only one target. The other creatures with that name aren't targeted." A token that is a copy has that name too, and those of other players stay.</summary>
+        [Test]
+        public void DeclarationInStoneTakesAllOfThatName()
+        {
+            var game = new TestGame().Main();
+            var (one, two, other, mine) = (game.Put(1, Bear), game.Put(1, Bear), game.Put(1, Creature("Angel", "{W}", "Flying", "Angel")), game.Put(0, Bear));
+            game.Resolve(0, Sorcery("Create a token that's a copy of target creature. Target opponent gains control of that token."), "G", On(two), GameTarget.Player(1));
+            Assert.That(game.Player(1).Battlefield.Count(c => c.Name == Bear.Name), Is.EqualTo(3));
+            game.Resolve(0, Real("Declaration in Stone"), "WC", On(one));
+            Assert.That((one.Zone, two.Zone, other.Zone, mine.Zone), Is.EqualTo((ZoneType.Exile, ZoneType.Exile, ZoneType.Battlefield, ZoneType.Battlefield)));
+            Assert.That((game.Player(1).Battlefield.Count(c => c.IsToken && c.Name == Bear.Name), game.Player(1).Battlefield.Count(c => c.Name == "Clue")), Is.EqualTo((0, 2)));
+        }
+
+        /// <summary>"This ability has only one target. The other permanents with that name aren't targeted." All of them come back when Deputy of Detention leaves.</summary>
+        [Test]
+        public void DeputyOfDetentionHoldsAllOfThatName()
+        {
+            var game = new TestGame().Main();
+            var (one, two, others) = (game.Put(1, Bear), game.Put(1, Bear), game.Put(2, Bear));
+            var deputy = game.Cast(0, Real("Deputy of Detention"), "CWU");
+            game.PassAround();
+            game.Say(game.Options.First(o => o.Contains("P1")));
+            game.ResolveStack();
+            Assert.That((one.Zone, two.Zone, others.Zone), Is.EqualTo((ZoneType.Exile, ZoneType.Exile, ZoneType.Battlefield)));
+            game.Resolve(0, Instant("Destroy target creature."), "G", On(deputy));
+            Assert.That((one.Zone, two.Zone, one.ControllerId), Is.EqualTo((ZoneType.Battlefield, ZoneType.Battlefield, 1)));
+        }
+
+        // ---------------------------------------------------------------- A keyword in quotation marks
+
+        [Test]
+        public void BreathOfDreamsMakesGreenCreaturesCostMore()
+        {
+            var game = new TestGame().Main();
+            var breath = game.Put(1, Real("Breath of Dreams"));
+            var bear = game.Put(0, Bear);
+            var angel = game.Put(0, Creature("Angel", "{W}", "Flying", "Angel"));
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            game.ResolveStack();
+            Assert.That(breath.Zone, Is.EqualTo(ZoneType.Graveyard));
+
+            game.Put(1, Real("Breath of Dreams"));
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack();
+            Assert.That((bear.Zone, angel.Zone), Is.EqualTo((ZoneType.Graveyard, ZoneType.Battlefield)));
+        }
     }
 }

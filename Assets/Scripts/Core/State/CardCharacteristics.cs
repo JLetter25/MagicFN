@@ -59,7 +59,9 @@ namespace Commander.Core.State
             string power, string toughness, string loyalty, string defense, CardBehavior behavior)
         {
             Name = name;
-            Names = FaceDown.IsName(name) ? Array.Empty<string>() : new[] { name };
+            // A token without a name of its own is a "Bird Token", so it has another name than a card that is called Bird (111.4).
+            var isNamedByType = typeLine.StartsWith("Token ", StringComparison.Ordinal) && typeLine.EndsWith("— " + name, StringComparison.Ordinal);
+            Names = FaceDown.IsName(name) ? Array.Empty<string>() : new[] { isNamedByType ? name + " Token" : name };
             ManaCost = ManaCost.Parse(manaCost);
             TypeLine = typeLine;
             OracleText = oracleText;

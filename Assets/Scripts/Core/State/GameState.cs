@@ -148,7 +148,7 @@ namespace Commander.Core.State
             {
                 if (_creatureNames.Cards != _cards.Count)
                 {
-                    var faces = _cards.Values.Select(c => c.Definition).Distinct().SelectMany(d => Enumerable.Range(0, Math.Max(1, d.CardFaces.Length)).Select(i => CardCharacteristics.Of(d, i)));
+                    var faces = _cards.Values.Where(c => !c.IsToken).Select(c => c.Definition).Distinct().SelectMany(d => Enumerable.Range(0, Math.Max(1, d.CardFaces.Length)).Select(i => CardCharacteristics.Of(d, i)));
                     _creatureNames = (_cards.Count, faces.Where(f => f.IsCreature && !f.IsLegendary).SelectMany(f => f.Names).Append("All nonlegendary creature cards").Distinct().ToArray());
                 }
                 return _creatureNames.Names;
@@ -514,6 +514,9 @@ namespace Commander.Core.State
                 .Select(id => (id, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId)));
 
         /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
+        /// <summary>False when an effect says that this player can't gain life. One that replaces it with nothing does not count (119.7, 614.17).</summary>
+        internal bool CanGainLife(PlayerState player) => !FindRules(RuleType.CannotGainLife, player).Any(r => !r.Ability.Rule.IsInstead);
+
         public bool IsHandRevealed(int playerId) => FindRules(RuleType.HandIsRevealed, GetPlayer(playerId)).Any();
 
         /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>

@@ -25,6 +25,21 @@ namespace Commander.Core.Cards
                 return new Script(c => SectorScripts.ForOne(c, effect));
             }),
             new Rule("creatures in each sector can be blocked this turn only by creatures in the same sector", (p, m) => new Act(c => SectorScripts.Separate(c, m.Value))),
+            new Rule("(?<verb>exile|destroy) (?<one>target [^,]+?) and all other (?<two>[^,]+? with the same name as that [a-z]+)(?<from>)(?<after> until ~ leaves the battlefield)?", (p, m) => p.ParseWithSameName(m)),
+            new Rule("(?<verb>)(?<one>target creature) and all other (?<two>[^,]+? with the same name as that creature)(?<from>)(?<after> gets? .+)", (p, m) => p.ParseWithSameName(m)),
+            new Rule("discard (?<cards>it|that card)", (p, m) => p.On(m, cards => new Act(c =>
+            {
+                foreach (var hand in cards.Find(c).Where(o => o.Zone == ZoneType.Hand).GroupBy(o => o.OwnerId)) c.Game.Discard(hand.Key, hand.Select(o => o.InstanceId).ToList());
+            }))),
+            // Each of them is a source of its own, and all of it is dealt at the same time.
+            new Rule("(?<cards>.+?) each deal damage equal to their power to (?<to>(?:another )?target .+)", (p, m) =>
+            {
+                var from = p.ParseCards(m.Groups["cards"].Value);
+                var to = from == null ? null : p.ParseCards(m.Groups["to"].Value);
+                return to == null ? null : new Act(c => c.Game.DealDamage(from.Find(c).SelectMany(source => to.Find(c).Select(hurt => (source.InstanceId, GameTarget.Card(hurt.InstanceId), source.Power))).ToList()));
+            }),
+            // Nobody has teammates here (102.4).
+            new Rule("each of your teammates creates .+", (p, m) => new Nothing()),
             // It loses its other card types (205.1a).
             new Rule("(?<cards>it|~) becomes an enchantment", (p, m) => p.On(m, cards =>
                 new ChangeUntilEot(cards, _ => new Modification { ReplacesTypes = true, AddTypes = new[] { "Enchantment" } }) { Duration = Duration.Permanent })),
@@ -63,6 +78,16 @@ namespace Commander.Core.Cards
             // 612.7
             new Reading<object>("(?<first>Equipped creature gets [^.]+?) and has all names of nonlegendary creature cards in addition to its name\\.", (p, m) =>
                 p.TryLine(m.Groups["first"].Value + ".") ? (object)(p._behavior.GivesCreatureNames = true) : null),
+        };
+
+        private static readonly Reading<CardSet>[] UnusualCards =
+        {
+            new Reading<CardSet>("(?<one>(?:[a-z ]+ )?target .+?) and (?<two>(?:up to one )?(?:other|another) target .+)", (p, m) =>
+            {
+                var one = p.ParseCards(m.Groups["one"].Value);
+                var two = one == null ? null : p.ParseCards(m.Groups["two"].Value);
+                return two == null ? null : p._scope.Mention(new CardSet("the targets", c => one.Find(c).Concat(two.Find(c)), c => one.Recall(c).Concat(two.Recall(c))));
+            }),
         };
 
         private static readonly StaticRule[] UnusualStatics =

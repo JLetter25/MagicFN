@@ -52,7 +52,7 @@ namespace Commander.Core.Effects
             // If one of them could not get the other number, nothing happens (119.7 and 119.8).
             var (gains, loses) = first < second ? (one, two) : (two, one);
             if (c.State.FindRules(RuleType.LifeCannotChange, one).Concat(c.State.FindRules(RuleType.LifeCannotChange, two)).Any()) return;
-            if (c.State.FindRules(RuleType.CannotGainLife, gains).Any() || c.State.FindRules(RuleType.CannotLoseLife, loses).Any()) return;
+            if (!c.State.CanGainLife(gains) || c.State.FindRules(RuleType.CannotLoseLife, loses).Any()) return;
             c.Game.ChangeLife(one.PlayerId, second - first);
             c.Game.ChangeLife(two.PlayerId, first - second);
         }

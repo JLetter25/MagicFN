@@ -1,4 +1,6 @@
 using System.Linq;
+using Commander.Core.Cards;
+using Commander.Core.Effects;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -243,6 +245,89 @@ namespace Commander.Tests
             game.Say("Alpha");
             Assert.That(theirs.Append(mine).Select(c => c.Zone == ZoneType.Battlefield), Is.EqualTo(new[] { false, false, true, true }));
             Assert.That(mine.Sector, Is.Null);
+        }
+
+        // ---------------------------------------------------------------- Several creatures that deal damage together
+
+        /// <summary>"If one of the two target creatures you control is an illegal target as Band Together resolves, the other will still deal damage equal to its power."</summary>
+        [TestCase(false, 5)]
+        [TestCase(true, 3)]
+        public void CreaturesThatBandTogetherHurtAtOnce(bool oneIsGone, int expected)
+        {
+            var game = new TestGame().Main();
+            var (small, large) = (game.Put(0, MockDecks.Creature("Small", "{G}", "Elf", 2, 2)), game.Put(0, MockDecks.Creature("Large", "{G}", "Elf", 3, 3)));
+            var wall = game.Put(1, MockDecks.Creature("Wall", "{W}", "Wall", 0, 9));
+            game.Cast(0, Real("Band Together"), "GCC", On(small), On(large), On(wall));
+            if (oneIsGone) game.Resolve(0, Instant("Return target creature to its owner's hand."), "G", On(small));
+            game.ResolveStack();
+            Assert.That((wall.DamageMarked, small.DamageMarked + large.DamageMarked), Is.EqualTo((expected, 0)));
+        }
+
+        /// <summary>The second creature is another one, and does not have to be there.</summary>
+        [Test]
+        public void FriendlyRivalryNeedsALegendForItsSecondCreature()
+        {
+            var game = new TestGame().Main();
+            var (bear, hound) = (game.Put(0, Bear), game.Put(0, Real("Isamaru, Hound of Konda")));
+            var wall = game.Put(1, MockDecks.Creature("Wall", "{W}", "Wall", 0, 9));
+            game.Resolve(0, Real("Friendly Rivalry"), "RG", On(bear), On(hound), On(wall));
+            Assert.That(wall.DamageMarked, Is.EqualTo(4));
+
+            game.Put(0, Real("Friendly Rivalry"), ZoneType.Hand);
+            game.GiveMana(0, "RG");
+            var again = game.Player(0).Hand.Last();
+            game.Submit(new CastSpell(0, again.InstanceId));
+            game.Say(game.Options.First(o => o.StartsWith("Isamaru")));
+            Assert.That(game.Options.Any(o => o.StartsWith("Isamaru") || o.StartsWith("Bear")), Is.False);
+        }
+
+        /// <summary>"You choose how many counters to remove from Geistflame Reservoir as you activate its second ability, not as it resolves."</summary>
+        [Test]
+        public void AnyNumberOfCountersIsChosenWithTheCost()
+        {
+            var game = new TestGame().Main();
+            var man = game.Put(0, Real("The Astonishing Ant-Man"));
+            ((IGameEffects)game.Engine).AddCounters(man.InstanceId, CounterType.PlusOnePlusOne, 3);
+            game.GiveMana(0, "GCC");
+            game.Submit(new ActivateAbility(0, man.InstanceId, 0, x: 2));
+            Assert.That(man.GetCounters(CounterType.PlusOnePlusOne), Is.EqualTo(1));
+            game.ResolveStack();
+            Assert.That(game.Player(0).Battlefield.Count(c => c.IsToken && c.Effective.HasType("Insect")), Is.EqualTo(2));
+
+            var reservoir = game.Put(0, Real("Geistflame Reservoir"));
+            ((IGameEffects)game.Engine).AddCounters(reservoir.InstanceId, "charge", 4);
+            game.GiveMana(0, "RC");
+            game.Submit(new ActivateAbility(0, reservoir.InstanceId, 0, targets: new[] { GameTarget.Player(1) }, x: 4));
+            game.ResolveStack();
+            Assert.That((game.Player(1).Life, reservoir.GetCounters("charge")), Is.EqualTo((36, 0)));
+        }
+
+        // ---------------------------------------------------------------- Teams
+
+        /// <summary>102.4: in a game without teams, "your team" is you, and nobody has teammates.</summary>
+        [Test]
+        public void YourTeamIsYou()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Regna, the Redeemer"));
+            game.Put(0, Real("Sylvia Brightspear"));
+            var (mine, other) = (game.Put(0, MockDecks.Creature("Drake", "{R}", "Dragon", 1, 1)), game.Put(1, MockDecks.Creature("Wyrm", "{R}", "Dragon", 1, 1)));
+            Assert.That((mine.HasKeyword(Keyword.DoubleStrike), other.HasKeyword(Keyword.DoubleStrike)), Is.EqualTo((true, false)));
+            game.Resolve(0, Instant("Target player gains 3 life."), "G", GameTarget.Player(1));
+            game.AdvanceTo(TurnStep.EndStep, 0);
+            game.ResolveStack();
+            int Warriors() => game.State.Battlefield.Count(c => c.IsToken && c.Effective.HasType("Warrior"));
+            Assert.That(Warriors(), Is.EqualTo(0));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            while (game.State.PriorityPlayerId != 0) game.Pass();
+            game.Resolve(0, Instant("You gain 3 life."), "G");
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            game.ResolveStack();
+            Assert.That((Warriors(), game.Player(0).Battlefield.Count(c => c.IsToken)), Is.EqualTo((2, 2)));
+
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Resolve(0, Real("Imperial Mask"), "WCCCC");
+            Assert.That(game.State.Battlefield.Count(c => c.Name == "Imperial Mask"), Is.EqualTo(1));
         }
     }
 }

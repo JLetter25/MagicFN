@@ -384,6 +384,9 @@ namespace Commander.Core.Cards
         /// <summary>For spells: only the next one that is cast, and then it is used up.</summary>
         public bool IsOnlyNext { get; internal set; }
 
+        /// <summary>For "gains no life instead", which replaces something with nothing. So it can still be done, such as for a cost (614.17).</summary>
+        internal bool IsInstead { get; set; }
+
         /// <summary>For AbilitiesCostLess: "This effect can't reduce the mana in that cost to less than one mana."</summary>
         public bool LeavesOneMana { get; internal set; }
 

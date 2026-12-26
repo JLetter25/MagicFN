@@ -104,7 +104,7 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context)
         {
             var players = _who.Find(context);
-            return players.Count > 0 && players.All(p => !context.State.FindRules(RuleType.CannotGainLife, p).Any());
+            return players.Count > 0 && players.All(context.State.CanGainLife);
         }
 
         internal override bool IsForGroup => _who.IsDeciding;

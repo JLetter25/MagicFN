@@ -29,9 +29,8 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- Rooms, combat and damage
 
         /// <summary>The names of all halves of a player's Rooms that are unlocked.</summary>
-        public static IEnumerable<string> FindOpenDoors(PlayerState player) => player.Battlefield.Where(o => o.IsRoom).SelectMany(o =>
-            o.CurrentFaceIndex == SpecialFace.RoomWithoutDoors ? Enumerable.Empty<string>()
-            : o.CurrentFaceIndex == SpecialFace.RoomWithBothDoors ? new[] { o.GetFace(0).Name, o.GetFace(1).Name } : new[] { o.GetFace(o.CurrentFaceIndex).Name });
+        public static IEnumerable<string> FindOpenDoors(PlayerState player) =>
+            player.Battlefield.Where(o => o.IsRoom).SelectMany(o => Enumerable.Range(0, 2).Where(o.IsUnlocked).Select(half => o.Doors[half].Name));
 
         /// <summary>The attacking creature that an ability is about: the permanent itself, or the one that it equips or enchants.</summary>
         public static CardInstance FindAttacker(EffectContext c) => c.Source.IsCreature ? c.Source : c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var host) ? host : null;
@@ -100,12 +99,7 @@ namespace Commander.Core.Effects
             PutOnBottom(c, cards);
         }
 
-        private static void PutOnBottom(EffectContext c, IEnumerable<CardInstance> cards)
-        {
-            var rest = cards.Where(o => o.Zone == ZoneType.Library).ToList();
-            c.State.Random.Shuffle(rest);
-            c.Game.MoveCards(Ids(rest), ZoneType.Library, toLibraryBottom: true);
-        }
+        private static void PutOnBottom(EffectContext c, IEnumerable<CardInstance> cards) => CardOrders.PutOnBottomAtRandom(c, cards.Where(o => o.Zone == ZoneType.Library));
 
         /// <summary>For Amped Raptor.</summary>
         public static IEnumerable<ChoiceRequest> CastForEnergy(EffectContext c)
@@ -114,11 +108,11 @@ namespace Commander.Core.Effects
             foreach (var card in c.Controller.Library)
             {
                 seen.Add(card);
-                if (!card.GetFace(0).IsLand) break;
+                if (!card.Face.IsLand) break;
             }
             c.Game.MoveCards(Ids(seen), ZoneType.Exile);
             var last = seen.LastOrDefault();
-            if (last == null || last.Zone != ZoneType.Exile || last.GetFace(0).IsLand) yield break;
+            if (last == null || last.Zone != ZoneType.Exile || last.Face.IsLand) yield break;
             var permission = new PlayPermission
             {
                 PlayerId = c.ControllerId, CardId = last.InstanceId, ZoneChanges = last.ZoneChangeCount, IsFree = true, IsAnyTime = true, ForLands = false, Extra = new Cost { Energy = last.ManaValue }
@@ -135,7 +129,7 @@ namespace Commander.Core.Effects
             foreach (var card in cards.Find(c).ToList())
             {
                 var permission = new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, PaysLifeInstead = true, IsAnyTime = true, ForLands = false };
-                if (card.GetFace(0).IsLand || !c.Game.CanCast(c.ControllerId, card.InstanceId, permission, null)) continue;
+                if (card.Face.IsLand || !c.Game.CanCast(c.ControllerId, card.InstanceId, permission, null)) continue;
                 var ask = AskWhether(c, $"cast {card.Name} for {card.ManaValue} life?", "Cast it", "Don't cast it");
                 yield return ask;
                 if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, card.InstanceId, permission, null, new Outcome())) yield return request;
@@ -250,7 +244,7 @@ namespace Commander.Core.Effects
             var before = chosen.ToDictionary(o => o.Card.InstanceId, o => o.Card.ZoneChangeCount);
             foreach (var (player, card) in chosen.Where(o => o.Card.Zone == ZoneType.Hand)) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, new[] { card.InstanceId })) yield return request;
             c.Game.Sacrifice(Ids(chosen.Select(o => o.Card).Where(o => o.Zone == ZoneType.Battlefield)));
-            var lands = chosen.Count(o => o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == before[o.Card.InstanceId] + 1 && o.Card.GetFace(0).IsLand);
+            var lands = chosen.Count(o => o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == before[o.Card.InstanceId] + 1 && o.Card.Face.IsLand);
             foreach (var request in Draws.Take(c, c.ControllerId, lands)) yield return request;
         }
 
@@ -275,7 +269,7 @@ namespace Commander.Core.Effects
         /// <summary>For Shadow Kin.</summary>
         public static IEnumerable<ChoiceRequest> BecomeMilled(EffectContext c)
         {
-            var options = c.Selected.Select(c.State.GetCard).Where(o => (o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile) && o.GetFace(0).HasType("Creature")).ToList();
+            var options = c.Selected.Select(c.State.GetCard).Where(o => (o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile) && o.Face.HasType("Creature")).ToList();
             if (options.Count == 0) yield break;
             var ask = Ask(c, "which creature card do you exile, to become a copy of it?", options, "Exile {0}", "None");
             yield return ask;
@@ -292,7 +286,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ExileForDelirium(EffectContext c, int types, string counter)
         {
             var kinds = new[] { "Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery" };
-            int Count(IEnumerable<CardInstance> cards) => kinds.Count(t => cards.Any(o => o.GetFace(0).HasType(t)));
+            int Count(IEnumerable<CardInstance> cards) => kinds.Count(t => cards.Any(o => o.Face.HasType(t)));
             if (Count(c.Controller.Graveyard) < types) yield break;
             var ask = AskWhether(c, $"exile cards with {types} or more card types among them from your graveyard, to put one of them onto the battlefield?", "Exile cards", "Don't");
             yield return ask;
@@ -300,7 +294,7 @@ namespace Commander.Core.Effects
             var chosen = new List<CardInstance>();
             while (true)
             {
-                var isEnough = Count(chosen) >= types && chosen.Any(o => o.GetFace(0).IsPermanent);
+                var isEnough = Count(chosen) >= types && chosen.Any(o => o.Face.IsPermanent);
                 var options = c.Controller.Graveyard.Except(chosen).ToList();
                 if (options.Count == 0) break;
                 var pick = Ask(c, $"which card do you exile? {Count(chosen)} card types so far.", options, "Exile {0}", isEnough ? "No more cards" : null);
@@ -310,7 +304,7 @@ namespace Commander.Core.Effects
             }
             c.Game.MoveCards(Ids(chosen), ZoneType.Exile);
             if (Count(chosen) < types) yield break;
-            var permanents = chosen.Where(o => o.Zone == ZoneType.Exile && o.GetFace(0).IsPermanent).ToList();
+            var permanents = chosen.Where(o => o.Zone == ZoneType.Exile && o.Face.IsPermanent).ToList();
             if (permanents.Count == 0) yield break;
             var put = Ask(c, "which card do you put onto the battlefield?", permanents, "{0}");
             yield return put;
@@ -332,7 +326,7 @@ namespace Commander.Core.Effects
         /// <summary>For Dragon's Approach. The spell itself is still on the stack.</summary>
         public static IEnumerable<ChoiceRequest> ExileNamesakes(EffectContext c, int count, Effect then)
         {
-            var others = c.Controller.Graveyard.Where(o => o.Name == c.Source.Name).Take(count).ToList();
+            var others = c.Controller.Graveyard.Where(o => o.HasNameOf(c.Source)).Take(count).ToList();
             if (others.Count < count || c.Source.Zone != ZoneType.Stack) yield break;
             var ask = AskWhether(c, $"exile this spell and {count} cards named {c.Source.Name} from your graveyard?", "Exile them", "Don't");
             yield return ask;
@@ -478,7 +472,7 @@ namespace Commander.Core.Effects
         {
             var tapped = c.Item.PaidCards.Where(o => o.Kind == CostKind.Tap).Select(o => c.Update(o.Card).Looks).ToList();
             if (tapped.Count == 0) yield break;
-            var options = c.Controller.Hand.Where(o => o.GetFace(0).HasType("Creature") && tapped.All(t => Subtypes.ShareCreatureType(t, o.Effective))).ToList();
+            var options = c.Controller.Hand.Where(o => o.Face.HasType("Creature") && tapped.All(t => Subtypes.ShareCreatureType(t, o.Effective))).ToList();
             if (options.Count == 0) yield break;
             var ask = Ask(c, "which creature card do you put onto the battlefield?", options, "{0}", "None");
             yield return ask;
@@ -542,21 +536,8 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- Libraries
 
         /// <summary>Finds up to a number of cards in your library. The library is not shuffled yet.</summary>
-        private static IEnumerable<ChoiceRequest> Search(EffectContext c, Func<CardInstance, bool> fits, int most, List<CardInstance> found, string what)
-        {
-            if (!Searching.IsPossible(c, c.Controller)) yield break;
-            c.Game.ReportSearch(c.ControllerId);
-            while (found.Count < most)
-            {
-                var options = Searching.FindCards(c, c.Controller, c.Controller).Where(o => fits(o) && !found.Contains(o)).ToList();
-                if (options.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(Searching.FindChooser(c, c.Controller, c.Controller), $"{c.Source.Name}: which {what} do you find?", options, "Find {0}", "Find nothing");
-                yield return ask;
-                if (!(ask.CardId is int id)) break;
-                found.Add(c.State.GetCard(id));
-            }
-            Searching.GiveAway(c, c.Controller, c.Controller, found);
-        }
+        private static IEnumerable<ChoiceRequest> Search(EffectContext c, Func<CardInstance, bool> fits, int most, List<CardInstance> found, string what) =>
+            Searching.Run(c, c.Controller, c.Controller, Wording.One(what), fits, most, found);
 
         public static IEnumerable<ChoiceRequest> SearchFor(EffectContext c, PlayerSet who, CardFilter filter)
         {
@@ -577,9 +558,9 @@ namespace Commander.Core.Effects
             var ask = AskWhether(c, $"search your library for a Curse for {player.Name}?", "Search", "Don't search");
             yield return ask;
             if (!ask.IsYes) yield break;
-            var names = new HashSet<string>(c.State.Battlefield.Where(o => o.AttachedToPlayerId == player.PlayerId && o.Effective.HasType("Curse")).Select(o => o.Name));
+            var names = c.State.Battlefield.Where(o => o.AttachedToPlayerId == player.PlayerId && o.Effective.HasType("Curse")).SelectMany(o => o.Names).ToList();
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, o => o.GetFace(0).HasType("Curse") && !names.Contains(o.Name) && (o.GetFace(0).Behavior.Enchant?.Players != Side.Opponent || player.PlayerId != c.ControllerId), 1, found, "Curse")) yield return request;
+            foreach (var request in Search(c, o => o.Face.HasType("Curse") && !o.HasNameOf(names) && (o.Face.Behavior.Enchant?.Players != Side.Opponent || player.PlayerId != c.ControllerId), 1, found, "Curse")) yield return request;
             foreach (var card in found)
             {
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
@@ -602,15 +583,15 @@ namespace Commander.Core.Effects
             foreach (var request in c.Game.Pay(c.ControllerId, cost, $"pay {{3}} and sacrifice it, to search for two basic lands?", c.Source, outcome)) yield return request;
             var lands = c.Controller.Battlefield.Where(o => o.Effective.HasType("Land")).ToList();
             if (!outcome.IsSuccess) yield break;
-            string name = null;
+            IReadOnlyList<string> names = Array.Empty<string>();
             if (lands.Count > 0)
             {
                 var ask = Ask(c, "which land do you choose?", lands.GroupBy(o => o.Name).Select(g => g.First()).ToList(), "{0}");
                 yield return ask;
-                name = c.State.GetCard(ask.CardId.Value).Name;
+                names = c.State.GetCard(ask.CardId.Value).Names;
             }
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, o => o.GetFace(0).HasType("Basic") && o.GetFace(0).IsLand && o.Name == name, 2, found, "basic land")) yield return request;
+            foreach (var request in Search(c, o => o.Face.HasType("Basic") && o.Face.IsLand && o.HasNameOf(names), 2, found, "basic land")) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found), _ => c.ControllerId, true)) yield return request;
             c.Game.Shuffle(c.ControllerId);
         }
@@ -622,7 +603,7 @@ namespace Commander.Core.Effects
             yield return ask;
             if (!ask.IsYes || !Searching.IsPossible(c, c.Controller)) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, o => o.GetFace(0).HasType("Basic") && o.GetFace(0).IsLand, 1, found, "basic land")) yield return request;
+            foreach (var request in Search(c, o => o.Face.HasType("Basic") && o.Face.IsLand, 1, found, "basic land")) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found), _ => c.ControllerId, true)) yield return request;
             var owner = c.Source.OwnerId;
             if (c.IsSourceStillThere) c.Game.MoveCard(c.Source.InstanceId, ZoneType.Library, toLibraryBottom: true);
@@ -651,7 +632,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> FindMouse(EffectContext c)
         {
             var cards = c.Controller.Library.Take(5).ToList();
-            var options = cards.Where(o => o.GetFace(0).HasType("Creature") && o.ManaValue <= 3).ToList();
+            var options = cards.Where(o => o.Face.HasType("Creature") && o.ManaValue <= 3).ToList();
             var ask = Ask(c, options.Count > 0 ? "which creature card do you reveal?" : $"you see {Names(cards)}. None of them can be revealed.", options, "Reveal {0}", "None");
             yield return ask;
             if (ask.CardId is int id)
@@ -693,12 +674,12 @@ namespace Commander.Core.Effects
                 foreach (var card in c.Controller.Library)
                 {
                     seen.Add(card);
-                    if (!card.GetFace(0).IsLand) break;
+                    if (!card.Face.IsLand) break;
                 }
                 if (seen.Count == 0) break;
                 c.Game.MoveCards(Ids(seen), ZoneType.Exile);
                 var last = seen[seen.Count - 1];
-                if (last.GetFace(0).IsLand || last.Zone != ZoneType.Exile) break;
+                if (last.Face.IsLand || last.Zone != ZoneType.Exile) break;
                 c.Game.MoveCard(last.InstanceId, ZoneType.Hand);
                 if (last.Zone == ZoneType.Hand) hits++;
                 if (last.ManaValue < least) break;

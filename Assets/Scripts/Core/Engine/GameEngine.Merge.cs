@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
@@ -10,11 +11,7 @@ namespace Commander.Core.Engine
     public sealed partial class GameEngine
     {
         /// <summary>Without a legal target the spell is an ordinary creature spell again.</summary>
-        private static void StopMutating(CardInstance card)
-        {
-            if (card.CopiedFace != null) card.CopiedFace = card.GetFace(0);
-            card.CurrentFaceIndex = 0;
-        }
+        private static void StopMutating(CardInstance card) => card.CurrentFaceIndex = 0;
 
         /// <summary>
         /// The creature stays the same object, so nothing enters the battlefield: it keeps its counters, what is attached to it, and
@@ -32,12 +29,15 @@ namespace Commander.Core.Engine
             var wasFaceDown = host.IsFaceDown;
             WriteLog($"{part.Name} mutates {(isOnTop ? "over" : "under")} {host.Name}.");
 
-            var printed = wasFaceDown ? host.GetFace(host.FaceWhenUp) : host.GetFace(host.CurrentFaceIndex);
+            var printed = host.GetFace(wasFaceDown ? host.FaceWhenUp : host.CurrentFaceIndex);
             var results = new Dictionary<CardCharacteristics, CardCharacteristics>();
             CardCharacteristics Merge(CardCharacteristics old)
             {
-                if (!results.TryGetValue(old ?? printed, out var result)) results[old ?? printed] = result = isOnTop ? Combine(part, old ?? printed) : Combine(old ?? printed, part);
-                return result;
+                if (results.TryGetValue(old ?? printed, out var result)) return result;
+                // A card that is a copy of something else can turn over as well, but nothing about it changes then (701.27c).
+                var parts = (old?.Parts ?? new[] { (Flip((old ?? printed).WithoutParts, host.IsFlipped), old == null && host.IsDoubleFaced) }).ToList();
+                parts.Insert(isOnTop ? 0 : parts.Count, (part, card.IsDoubleFaced));
+                return results[old ?? printed] = CardCharacteristics.Merge(parts);
             }
             // A copy that ends later leaves the rest of the merged permanent as it is.
             foreach (var copy in State.CopiesForAWhile.Where(o => o.Card == host && !o.IsGone)) (copy.Before, copy.Face) = (Merge(copy.Before), Merge(copy.Face));
@@ -51,12 +51,26 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.Mutates) { Card = host, PlayerId = host.ControllerId });
         }
 
-        private static CardCharacteristics Combine(CardCharacteristics top, CardCharacteristics below)
+        private static CardCharacteristics Flip(CardCharacteristics face, bool isFlipped) => isFlipped && face.Faces?.IsFlipCard == true ? face.Faces[1] : face;
+
+        /// <summary>For a merged permanent that is flipped (731.2h) or transformed (731.2i): exchanges the faces of the cards that it is made of.</summary>
+        private void ChangeParts(CardInstance card, Func<CardCharacteristics, bool, CardCharacteristics> change)
         {
-            var changes = new CopyChanges { MoreText = below.OracleText };
-            changes.Abilities.Include(below.Behavior);
-            return top.With(changes);
+            CardCharacteristics Change(CardCharacteristics merged) => merged?.Parts == null ? merged : CardCharacteristics.Merge(merged.Parts.Select(p => (change(p.Face, p.IsDoubleFaced), p.IsDoubleFaced)).ToList());
+            var now = card.CopiedFace;
+            card.CopiedFace = Change(now);
+            foreach (var copy in State.CopiesForAWhile.Where(o => o.Card == card && !o.IsGone))
+            {
+                (copy.Before, copy.Face) = (Change(copy.Before), copy.Face == now ? card.CopiedFace : Change(copy.Face));
+            }
         }
+
+        /// <summary>Whether one of the cards of a merged permanent has another face that a permanent can have.</summary>
+        private static bool HasPartToTurnOver(CardInstance card, int face) =>
+            card.CopiedFace?.Parts?.Any(p => p.IsDoubleFaced && p.Face.Index == face && p.Face.Faces[1 - face].IsPermanent) == true;
+
+        private void TurnPartsOver(CardInstance card) =>
+            ChangeParts(card, (face, isDoubleFaced) => isDoubleFaced && face.Faces[1 - face.Index].IsPermanent ? face.Faces[1 - face.Index] : face);
 
         /// <summary>A card that was exiled, and those that were exiled with it as parts of the same permanent and are still there.</summary>
         private static IEnumerable<CardInstance> WithExiledParts(CardInstance card) => card.Zone != ZoneType.Exile ? new[] { card }

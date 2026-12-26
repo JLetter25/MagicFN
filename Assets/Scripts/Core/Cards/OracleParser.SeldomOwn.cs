@@ -328,7 +328,7 @@ namespace Commander.Core.Cards
                     new StaticAbility(m.Value)
                     {
                         AppliesTo = TriggerSubject.Source,
-                        Condition = name == null ? null : new Condition($"you don't control a creature named {name}", c => !c.Controller.Battlefield.Any(o => o.IsCreature && o.Name == name)),
+                        Condition = name == null ? null : new Condition($"you don't control a creature named {name}", c => !c.Controller.Battlefield.Any(o => o.IsCreature && o.IsNamed(name))),
                         Change = new Modification
                         {
                             KeywordsOf = c =>

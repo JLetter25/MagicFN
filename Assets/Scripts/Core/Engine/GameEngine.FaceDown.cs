@@ -17,6 +17,18 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) card.IsManifested = true;
         }
 
+        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked)
+        {
+            var entered = new List<CardInstance>();
+            foreach (var (cardId, controllerId) in cards)
+            {
+                foreach (var request in EnterBattlefield(State.GetCard(cardId), controllerId, false, isCloaked ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown, entered: entered)) yield return request;
+            }
+            foreach (var card in entered.Where(c => c.IsFaceDown)) card.IsManifested = true;
+            RememberPutOntoBattlefield(entered);
+            foreach (var card in entered) AnnounceEntering(card, entered);
+        }
+
         IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownAsForest(int cardId, int controllerId) => EnterBattlefield(State.GetCard(cardId), controllerId, false, SpecialFace.FaceDownForest);
 
         IEnumerable<ChoiceRequest> IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)
@@ -64,8 +76,8 @@ namespace Commander.Core.Engine
         void IGameEffects.TurnFaceDown(int cardId)
         {
             var card = State.GetCard(cardId);
-            // Double-faced and meld cards cannot be turned face down (712.13).
-            if (card.Zone != ZoneType.Battlefield || card.IsFaceDown || card.Definition.Layout == "transform" || card.Definition.Layout == "modal_dfc" || card.Definition.Layout == "meld") return;
+            // Double-faced and meld cards cannot be turned face down (712.13), and nothing that has one of them in it (731.2j).
+            if (card.Zone != ZoneType.Battlefield || card.IsFaceDown || card.MergedCards.Append(card).Any(c => c.IsDoubleFaced || c.Definition.Layout == "meld")) return;
             var name = card.Name;
             card.FaceWhenUp = card.CurrentFaceIndex;
             card.CurrentFaceIndex = SpecialFace.FaceDown;

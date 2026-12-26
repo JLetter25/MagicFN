@@ -18,6 +18,8 @@ namespace Commander.Core.Effects
     {
         public static IEnumerable<ChoiceRequest> Take(EffectContext context, int playerId, int count)
         {
+            // What goes to a library first may be what is drawn.
+            if (context.State.IsMoveOpen) yield return null;
             foreach (var request in Take(context.State, context.Game, context.State.GetPlayer(playerId), count, context.UsedDraws)) yield return request;
             if (count > 0) context.UsedDraws.Remove(StillFirst(playerId));
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Effects;
 using Commander.Core.State;
 
 namespace Commander.Core.Engine
@@ -32,15 +33,32 @@ namespace Commander.Core.Engine
             _tapping = null;
             // The attackers are tapped before the cost is paid, so they cannot be tapped for it.
             var tax = ActionRules.GetAttackTax(State, action.Attacks);
-            if (tax != null) StartProcess(player, PayToAttack(player, action, tax, attackers));
+            if (tax != null || attackers.Any(a => FindAttackOffers(State.GetCard(a.CardId)).Any())) StartProcess(player, PayToAttack(player, action, tax, attackers));
             else AnnounceAttack(player, action, attackers);
         }
 
         private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, Cost tax, List<AttackingCreature> attackers)
         {
-            foreach (var request in PayForCombat(player, ActionRules.CreateAttackPayment(State, action, tax), "to attack")) yield return request;
+            if (tax != null) foreach (var request in PayForCombat(player, ActionRules.CreateAttackPayment(State, action, tax), "to attack")) yield return request;
+            // Then what the player may pay as a creature attacks (508.1g). "When you do" triggers together with "whenever this creature attacks" (508.2b).
+            foreach (var attack in attackers)
+            {
+                var card = State.GetCard(attack.CardId);
+                foreach (var offer in FindAttackOffers(card).ToList())
+                {
+                    // It needs a source and a controller like any ability, but it never goes on the stack.
+                    var item = new StackItem(State.NextId++, StackItemKind.Ability, player.PlayerId, card)
+                    {
+                        SourceSnapshot = new CardSnapshot(card), Trigger = new TriggerEvent(TriggerType.Attacks) { Card = card, PlayerId = attack.DefendingPlayerId, DoneTo = attack.Target.PlayerId, Moment = attackers }
+                    };
+                    foreach (var request in offer.AsItAttacks.Run(new EffectContext(this, item, Array.Empty<GameTarget>()))) yield return request;
+                }
+            }
             AnnounceAttack(player, action, attackers);
         }
+
+        private IEnumerable<StaticAbility> FindAttackOffers(CardInstance card) =>
+            card.Effective.Statics.Where(s => s.AsItAttacks != null && s.Condition?.IsMet(new EffectContext(State, card, card.ControllerId)) != false);
 
         /// <summary>Pays what cards ask for attacks and blocks. For Phyrexian mana the player chooses between mana and life.</summary>
         private IEnumerable<ChoiceRequest> PayForCombat(PlayerState player, Announcement payment, string why)
@@ -204,14 +222,9 @@ namespace Commander.Core.Engine
         /// <returns>False when the player has to decide first.</returns>
         private bool AssignCombatDamage()
         {
-            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && a.BlockerIds.Count == 1 && DealsDamageNow(State.GetCard(a.CardId)) &&
-                State.GetCard(a.CardId).HasKeyword(Keyword.Trample) && !ActionRules.DamagesAsUnblocked(State, a) && !ActionRules.TramplesOverPlaneswalker(State, a) &&
-                State.Combat.FindBlockedBy(a.BlockerIds[0]).Skip(1).Any()))
-            {
-                attack.Assignment = LegalActionGenerator.GetDefaultAssignment(State, attack);
-            }
-            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && (a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a) || ActionRules.TramplesOverPlaneswalker(State, a)))
-                .OrderBy(a => ActionRules.TramplesOverPlaneswalker(State, a) ? 1 : 0).ToList())
+            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && a.IsBlocked && (a.BlockerIds.Count > 1 || ActionRules.CanGoBeyondBlockers(State, a)))
+                .Concat(State.Combat.Attackers.Where(a => a.Assignment == null && !a.IsBlocked && ActionRules.TramplesOverPlaneswalker(State, a)))
+                .OrderBy(a => ActionRules.TramplesOverPlaneswalker(State, a) ? 2 : a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a) ? 1 : 0).ToList())
             {
                 var attacker = State.GetCard(attack.CardId);
                 if (ActionRules.GetCombatDamage(State, attacker) <= 0 || !DealsDamageNow(attacker)) continue;
@@ -233,6 +246,41 @@ namespace Commander.Core.Engine
                 return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Asks how much each one gets, beginning with what goes beyond the blockers. Only what is allowed is offered: nothing goes beyond
+        /// them before each has enough to die (702.19b), and the last one gets what is left.
+        /// </summary>
+        private IEnumerable<ChoiceRequest> DivideDamage(PlayerState player, int creatureId)
+        {
+            var creature = State.GetCard(creatureId);
+            var attack = State.Combat.Attackers.FirstOrDefault(a => a.CardId == creatureId);
+            var shares = ActionRules.GetDamageShares(State, creatureId).OrderByDescending(s => s.Level).ToList();
+            var left = ActionRules.GetCombatDamage(State, creature);
+            var parts = new List<DamageAssignment>();
+            var isBeyond = false;
+            for (var i = 0; i < shares.Count; i++)
+            {
+                var (target, needs, level) = shares[i];
+                var least = isBeyond ? needs : 0;
+                var most = Math.Max(0, left - shares.Skip(i + 1).Where(s => isBeyond || s.Level < level).Sum(s => s.Needs));
+                var share = i == shares.Count - 1 ? left : most;
+                if (i < shares.Count - 1 && most > least)
+                {
+                    var name = State.NameOf(target);
+                    var numbers = Enumerable.Range(least, most - least + 1).Select(n => new ChoiceOption($"{n} for {name}{(level == 0 && n > 0 && n == needs ? " (lethal)" : "")}", value: n));
+                    var ask = new ChoiceRequest(ChoiceType.CombatDamage, player.PlayerId, $"{creature.Name}: how much of the {left} damage {(level > 0 ? "goes on to" : "for")} {name}?", numbers.Concat(new[] { CreateCancel() }), creatureId);
+                    yield return ask;
+                    if (ask.Answer.IsCancel) yield break; // Then the usual divisions are offered again.
+                    share = ask.Value;
+                }
+                isBeyond |= level > 0 && share > 0;
+                if (share > 0) parts.Add(new DamageAssignment(target, share));
+                left -= share;
+            }
+            if (attack != null) attack.Assignment = parts;
+            else State.Combat.BlockerAssignments[creatureId] = parts;
         }
 
         /// <summary>All combat damage is worked out first and then dealt at once.</summary>

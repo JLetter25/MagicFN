@@ -409,8 +409,10 @@ namespace Commander.Table3D
             if (_timedOutTurn == State.TurnNumber) return FindHurriedAction();
             if (State.Decision == DecisionType.Priority) _isAnyOrder = false;
             if (_isAnyOrder && IsOrderQuestion) return new ResolveChoice(Actor, State.PendingChoice.Id, 0);
+            if (!_pace.StopsEverywhere && LegalActionGenerator.IsPlainOrder(State)) return new ResolveChoice(Actor, State.PendingChoice.Id, State.PendingChoice.Options.Count - 1);
             var isEnding = _endedTurn == State.TurnNumber;
             if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? GetSmallestAttack() : null;
+            if (State.Decision == DecisionType.AssignDamage && !_pace.StopsEverywhere && LegalActionGenerator.IsPlainTrample(State)) return LegalActionGenerator.GetLegalActions(State, Actor)[0];
             if (State.Decision != DecisionType.Priority) return null;
 
             var pass = new PassPriority(Actor);
@@ -544,6 +546,7 @@ namespace Commander.Table3D
                         var fighter = State.GetCard(State.AssigningCardId.Value);
                         var isAttacker = State.Combat.Attackers.Any(a => a.CardId == fighter.InstanceId);
                         if (LegalActionGenerator.CanTrampleOverPlaneswalker(State)) return $"{fighter.Name} tramples over a planeswalker. Who gets its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage?";
+                        if (LegalActionGenerator.IsPlainTrample(State)) return $"{fighter.Name} tramples over its blocker. Who gets its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage?";
                         var isOne = isAttacker && State.Combat.Attackers.First(a => a.CardId == fighter.InstanceId).BlockerIds.Count < 2;
                         if (isOne) return $"{fighter.Name} is blocked, but may deal its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage as though it was not. Who gets it?";
                         return $"{fighter.Name} {(isAttacker ? "is blocked by" : "blocks")} several creatures. Who gets its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage?";
@@ -562,7 +565,9 @@ namespace Commander.Table3D
                 if (IsOver) return "";
                 if (YourDecision == DecisionType.Choice) return QuestionHelp.Explain(State);
                 if (YourDecision == DecisionType.AssignDamage && LegalActionGenerator.CanTrampleOverPlaneswalker(State)) return "Deal Damage gives blockers enough to die, the planeswalker as much as its loyalty, and its player the rest.";
-                if (YourDecision == DecisionType.AssignDamage) return LegalActionGenerator.CanDamageAsUnblocked(State) ? "Deal Damage hits the blockers. Or choose whom it attacks, and the blockers get none of it." : "Deal Damage gives each creature enough to die, one after the other.";
+                if (YourDecision == DecisionType.AssignDamage && LegalActionGenerator.IsPlainTrample(State)) return "Deal Damage gives the blocker enough to die, and the rest goes on to whom it attacks.";
+                if (YourDecision == DecisionType.AssignDamage && LegalActionGenerator.CanDamageAsUnblocked(State)) return "Deal Damage hits the blockers. Or choose whom it attacks, and the blockers get none of it.";
+                if (YourDecision == DecisionType.AssignDamage) return LegalActionGenerator.CanTrample(State) ? "Deal Damage gives each blocker enough to die, and the rest goes on to whom it attacks." : "Deal Damage gives each creature enough to die, one after the other.";
                 if (!_isResponse) return "";
                 var what = State.Stack.Count > 0 ? "it happens" : "the game goes on";
                 return _isHeld ? $"Press \"{ResponseText}\" when you are done, and {what}." : $"If you do nothing, {what} when the time is up.";

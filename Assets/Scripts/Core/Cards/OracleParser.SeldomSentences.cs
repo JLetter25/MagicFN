@@ -322,8 +322,9 @@ namespace Commander.Core.Cards
             {
                 var (cards, others) = (p.ParseCards("target " + m.Groups["what"].Value), p.ParsePermanents(m.Groups["other"].Value));
                 if (cards == null || others == null) return null;
-                var by = FindDifference(m.Groups["by"].Value + "s");
-                var all = new CardSet("those permanents", c => cards.Find(c).SelectMany(o => others.FindIn(ZoneType.Battlefield, c).Where(x => x != o && Equals(by(x), by(o))).Prepend(o)));
+                var name = m.Groups["by"].Value.Equals("name", StringComparison.OrdinalIgnoreCase);
+                var differ = FindDifference(m.Groups["by"].Value + "s");
+                var all = new CardSet("those permanents", c => cards.Find(c).SelectMany(o => others.FindIn(ZoneType.Battlefield, c).Where(x => x != o && (name ? x.HasNameOf(o) : !differ(x, o))).Prepend(o)));
                 var verb = m.Groups["verb"].Value.ToLowerInvariant();
                 return verb == "return" ? new ReturnToHand(all) : verb == "destroy" ? new DestroyPermanent(all) : (Effect)new ExilePermanent(all);
             }),

@@ -58,6 +58,14 @@ namespace Commander.Core.Engine
             if (State.TryGetCard(cardId, out var card) && card.Zone == ZoneType.Battlefield) card.SkipsNextUntap = true;
         }
 
+        void IGameEffects.Exert(int cardId, int playerId)
+        {
+            if (!State.TryGetCard(cardId, out var card) || card.Zone != ZoneType.Battlefield) return;
+            card.ExertedBy.Add(playerId);
+            WriteLog($"{State.GetPlayer(playerId).Name} exerts {card.Name}, so it stays tapped in the next untap step.");
+            Trigger(new TriggerEvent(TriggerType.Exerts) { Card = card, PlayerId = playerId });
+        }
+
         void IGameEffects.SkipNextUntap(int playerId, Func<CardInstance, bool> which) => State.GetPlayer(playerId).StayTapped.Add(which);
 
         void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;
@@ -154,7 +162,8 @@ namespace Commander.Core.Engine
                 {
                     Zone = ZoneType.Stack,
                     CurrentFaceIndex = spell.CurrentFaceIndex,
-                    CopiedFace = changes == null ? spell.CopiedFace : spell.Face.With(changes),
+                    // A copy of a double-faced spell has both faces, and becomes a token that can transform (707.10g).
+                    OwnFaces = spell.OwnFaces.With(changes),
                     SpellX = original.X,
                     ChosenType = spell.ChosenType
                 };

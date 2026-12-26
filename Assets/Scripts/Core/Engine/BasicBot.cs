@@ -452,6 +452,9 @@ namespace Commander.Core.Engine
                 // Another card is worth as much as the same one again.
                 case ChoiceType.LibraryInstead: return options[options.Count - 1];
 
+                // The usual division is good enough, and "Cancel" leads back to it.
+                case ChoiceType.CombatDamage: return options.First(o => o.IsCancel);
+
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.
                     var harmed = choice.CardId is int shareId && state.TryGetCard(shareId, out var sharing) && !IsMine(sharing) && sharing.IsCreature ? sharing : null;
@@ -465,6 +468,10 @@ namespace Commander.Core.Engine
 
                 case ChoiceType.Card:
                     return ChooseCard(state, player, options);
+
+                // Of cards that go on top of its library, the best one first. It does not think about any other order.
+                case ChoiceType.CardOrder:
+                    return options.Any(o => o.Label == "Any order") ? options.Last() : ChooseCard(state, player, options.Where(o => o.CardId != null).ToList());
 
                 case ChoiceType.YesOrNo:
                     // Scry and surveil, and lands that cost life to enter untapped.

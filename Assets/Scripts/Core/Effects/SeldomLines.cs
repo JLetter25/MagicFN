@@ -58,14 +58,16 @@ namespace Commander.Core.Effects
         /// <summary>A permanent is chosen by its owner, whoever controls it.</summary>
         public static IEnumerable<ChoiceRequest> ShuffleOwn(EffectContext c, PlayerSet who, CardFilter filter)
         {
+            var chosen = new List<CardInstance>();
             foreach (var player in who.Find(c).ToList())
             {
                 var options = c.State.Battlefield.Where(o => o.OwnerId == player.PlayerId && !o.IsToken && filter.Matches(o, c)).ToList();
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which {filter.Text} do you shuffle into your library?", options, "Shuffle {0}");
                 yield return ask;
-                foreach (var request in new ShuffleIntoLibrary(new CardSet("it", _ => new[] { c.State.GetCard(ask.CardId.Value) })).Run(c)) yield return request;
+                chosen.Add(c.State.GetCard(ask.CardId.Value));
             }
+            foreach (var request in new ShuffleIntoLibrary(new CardSet("the chosen cards", _ => chosen)).Run(c)) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> TurnUpOrGrow(EffectContext c, CardSet cards)
@@ -154,9 +156,7 @@ namespace Commander.Core.Effects
             var chosen = new List<CardInstance>();
             foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which cards do you put onto the battlefield?", "Put {0}", picked => found.Except(picked), chosen)) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(chosen), _ => c.ControllerId, false)) yield return request;
-            var rest = seen.Where(o => o.Zone == ZoneType.Library).ToList();
-            c.State.Random.Shuffle(rest);
-            c.Game.MoveCards(Ids(rest), ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(c, seen.Where(o => o.Zone == ZoneType.Library));
         }
 
         /// <summary>For Dack Fayden, Helping Hand.</summary>
@@ -167,7 +167,7 @@ namespace Commander.Core.Effects
             foreach (var card in c.Controller.Library.TakeWhile(_ => found.Count < opponents.Count))
             {
                 seen.Add(card);
-                if (card.GetFace(0).HasType("Creature")) found.Add(card);
+                if (card.Face.HasType("Creature")) found.Add(card);
             }
             c.Game.Write($"{c.Controller.Name} reveals {Names(seen)}.");
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found), _ => c.ControllerId, false)) yield return request;
@@ -225,46 +225,35 @@ namespace Commander.Core.Effects
         {
             var card = cards.Find(c).FirstOrDefault();
             if (card == null) yield break;
-            var name = card.Name;
+            var (name, names) = (card.Name, card.Names);
             c.Game.MoveCard(card.InstanceId, ZoneType.Exile);
-            var chosen = new List<CardInstance>();
-            c.Game.ReportSearch(c.ControllerId);
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which cards named {name} do you put into your hand?", "Take {0}", picked => c.Controller.Library.Where(o => o.Name == name).Except(picked), chosen)) yield return request;
-            c.Game.Write($"{c.Controller.Name} reveals {Names(chosen)}.");
-            c.Game.MoveCards(Ids(chosen), ZoneType.Hand);
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, $"any number of cards named {name} to put into your hand", o => o.HasNameOf(names), int.MaxValue, found)) yield return request;
+            if (found.Count > 0) c.Game.Write($"{c.Controller.Name} reveals {Names(found)}.");
+            c.Game.MoveCards(Ids(found), ZoneType.Hand);
             c.Game.Shuffle(c.ControllerId);
         }
 
         /// <summary>For Kassandra, Eagle Bearer.</summary>
         public static IEnumerable<ChoiceRequest> FetchNamed(EffectContext c, string name)
         {
-            c.Game.ReportSearch(c.ControllerId);
-            var found = c.Controller.Graveyard.Concat(c.Controller.Hand).Concat(c.Controller.Library).Where(o => o.GetFace(0).Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (found.Count > 0)
-            {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which {name} do you put onto the battlefield?", found, "{0}", "None");
-                yield return ask;
-                if (ask.CardId is int id) foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, false)) yield return request;
-            }
-            c.Game.Shuffle(c.ControllerId);
+            var (you, found) = (c.Controller, new List<CardInstance>());
+            foreach (var request in Searching.Run(c, you, you, $"{name} to put onto the battlefield", o => o.IsNamed(name), 1, found, others: you.Graveyard.Concat(you.Hand).ToList())) yield return request;
+            foreach (var card in found) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, you.PlayerId, false)) yield return request;
+            c.Game.Shuffle(you.PlayerId);
         }
 
         /// <summary>For Sphinx Ambassador. The other player does not see the card before they name one.</summary>
         public static IEnumerable<ChoiceRequest> Riddle(EffectContext c, PlayerSet who)
         {
             if (!(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
-            c.Game.ReportSearch(c.ControllerId);
-            CardInstance card = null;
-            if (player.Library.Count > 0)
-            {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card of {player.Name}'s library do you choose?", player.Library.OrderBy(o => o.IsCreature ? 0 : 1).ThenBy(o => o.Name, StringComparer.Ordinal).ToList(), "{0}", "None");
-                yield return ask;
-                if (ask.CardId is int id) card = c.State.GetCard(id);
-            }
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, player, c.Controller, $"a card in {player.Name}'s library. {player.Name} names a card after that", _ => true, 1, found, mustFind: true)) yield return request;
+            var card = found.FirstOrDefault();
             var guess = ChooseCardName.CreateRequest(c.State, player.PlayerId, c.Source, c.Source.Name, "creature");
             yield return guess;
             c.Game.Write($"{player.Name} names {guess.Answer.Label}.");
-            if (card != null && card.GetFace(0).HasType("Creature") && card.Name != guess.Answer.Label)
+            if (card != null && card.Face.HasType("Creature") && !card.IsNamed(guess.Answer.Label))
             {
                 var put = ChoiceRequest.YesOrNo(c.ControllerId, $"Put {card.Name} onto the battlefield under your control?", card.InstanceId);
                 yield return put;
@@ -298,7 +287,7 @@ namespace Commander.Core.Effects
                 if (player.Library.Count == 0) continue;
                 var card = player.Library[0];
                 c.Game.Write($"{player.Name} reveals {card.Name}.");
-                if (!card.GetFace(0).HasType("Instant") && !card.GetFace(0).HasType("Sorcery")) entering.Add(card);
+                if (!card.Face.HasType("Instant") && !card.Face.HasType("Sorcery")) entering.Add(card);
             }
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(entering), o => o.OwnerId, false)) yield return request;
         }
@@ -403,7 +392,7 @@ namespace Commander.Core.Effects
                 }
                 if (sum == 0) break;
             }
-            foreach (var player in players) if (paid.TryGetValue(player.PlayerId, out var count)) c.Game.CreateTokens(player.PlayerId, token, count, false);
+            c.Game.CreateTokens(players.Where(p => paid.ContainsKey(p.PlayerId)).Select(p => (p.PlayerId, token, paid[p.PlayerId], false)).ToList());
         }
 
         // ---------------------------------------------------------------- Secrets and dice
@@ -475,7 +464,7 @@ namespace Commander.Core.Effects
         /// <summary>"If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able."</summary>
         private static IEnumerable<ChoiceRequest> MakePlay(EffectContext c, PlayerState player, CardInstance card)
         {
-            if (card.GetFace(0).IsLand) return c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false);
+            if (card.Face.IsLand) return c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false);
             var permission = new PlayPermission { PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = true, IsAnyTime = true, IsForced = true, ForLands = false };
             return c.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome());
         }

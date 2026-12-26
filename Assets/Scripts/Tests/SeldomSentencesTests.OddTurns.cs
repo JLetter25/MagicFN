@@ -172,7 +172,7 @@ namespace Commander.Tests
                 game.Use(0, marina, "Lock or unlock", At(room));
                 game.ResolveStack(door);
             }
-            Assert.That((room.Zone, room.IsRoom, room.ManaValue, room.Name), Is.EqualTo((ZoneType.Battlefield, true, 0, "")));
+            Assert.That((room.Zone, room.IsRoom, room.ManaValue, room.Name), Is.EqualTo((ZoneType.Battlefield, true, 0, "Bottomless Pool // Locker Room (locked)")));
             game.GiveMana(0, "U");
             game.Use(0, room, "Unlock Bottomless Pool");
             game.ResolveStack("No target");

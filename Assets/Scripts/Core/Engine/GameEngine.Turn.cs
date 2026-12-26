@@ -313,7 +313,7 @@ namespace Commander.Core.Engine
                     CheckDayAndNight();
                     foreach (var card in active.Battlefield.Where(c => active.StayTapped.Any(fits => fits(c)))) card.SkipsNextUntap = true;
                     active.StayTapped.Clear();
-                    var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap).ToList();
+                    var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.IsHeldInUntapStep(active.PlayerId)).ToList();
                     var limited = FindUntapLimits(active);
                     choosable.RemoveAll(c => limited.Any(l => l.Cards.Contains(c)));
                     if (choosable.Count > 0 || limited.Count > 0) StartProcess(active, AskWhetherToUntap(active, choosable).Concat(ChooseWhatUntaps(active, limited)));
@@ -321,9 +321,10 @@ namespace Commander.Core.Engine
                     {
                         card.IsNewThisTurn = card.SummoningSickness;
                         card.SummoningSickness = false;
-                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap && !choosable.Contains(card) && !limited.Any(l => l.Cards.Contains(card))) SetTapped(card, false);
+                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.IsHeldInUntapStep(active.PlayerId) && !choosable.Contains(card) && !limited.Any(l => l.Cards.Contains(card))) SetTapped(card, false);
                         card.SkipsNextUntap = false;
                     }
+                    foreach (var card in State.Battlefield) card.ExertedBy.Remove(active.PlayerId);
                     foreach (var rule in State.FindRules(RuleType.UntapsInOtherTurns).Where(r => r.ControllerId != active.PlayerId))
                     {
                         foreach (var card in State.Battlefield.Where(c => c.IsTapped && rule.Fits(rule.Ability.Rule.Cards, c)).ToList()) SetTapped(card, false);
@@ -430,7 +431,7 @@ namespace Commander.Core.Engine
 
         /// <summary>For "players can't untap more than one land": the tapped cards that such a limit is about, when there are too many of them.</summary>
         private List<(ActiveStatic Rule, List<CardInstance> Cards)> FindUntapLimits(PlayerState player) => State.FindRules(RuleType.UntapLimit, player)
-            .Select(r => (Rule: r, Cards: player.Battlefield.Where(c => c.IsTapped && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap && r.Fits(r.Ability.Rule.Cards, c)).ToList()))
+            .Select(r => (Rule: r, Cards: player.Battlefield.Where(c => c.IsTapped && !c.HasKeyword(Keyword.DoesNotUntap) && !c.IsHeldInUntapStep(player.PlayerId) && r.Fits(r.Ability.Rule.Cards, c)).ToList()))
             .Where(l => l.Cards.Count > l.Rule.Ability.Rule.Number).ToList();
 
         private IEnumerable<ChoiceRequest> ChooseWhatUntaps(PlayerState player, List<(ActiveStatic Rule, List<CardInstance> Cards)> limits)
@@ -519,9 +520,7 @@ namespace Commander.Core.Engine
                     break;
 
                 case ChoiceType.LegendRule:
-                    var others = choice.Options.Where(o => o != option).Select(o => State.GetCard(o.CardId.Value)).ToList();
-                    foreach (var other in others) ReportStateBasedAction(StateBasedAction.LegendRule, player, other, $"The legend rule applies to {other.Name}.");
-                    MoveTogether(others, ZoneType.Graveyard);
+                    State.KeptLegends.Add(State.GetCard(option.CardId.Value));
                     break;
 
                 case ChoiceType.CommanderReturn:
@@ -553,7 +552,17 @@ namespace Commander.Core.Engine
                     State.CommanderMoves.RemoveAt(0);
                     var moving = State.GetCard(move.CardId);
                     if (optionIndex == 0) MoveCard(moving, ZoneType.Command, text: $"{moving.Name} goes to the command zone instead.");
-                    else MoveCard(moving, move.Destination, move.ToBottom);
+                    else
+                    {
+                        MoveCard(moving, move.Destination, move.ToBottom);
+                        // It goes there together with the others, so it is one of those that can be arranged.
+                        if (moving.Zone == ZoneType.Library) State.OpenOrders.FirstOrDefault(o => o.OwnerId == moving.OwnerId && o.Zone == ZoneType.Library && o.IsBottom == move.ToBottom)?.Add(moving);
+                    }
+                    break;
+
+                case ChoiceType.CardOrder:
+                    if (option.CardId is int next) State.OpenOrders[0].Chosen.Add(State.GetCard(next));
+                    else State.OpenOrders[0].IsDone = true;
                     break;
             }
         }

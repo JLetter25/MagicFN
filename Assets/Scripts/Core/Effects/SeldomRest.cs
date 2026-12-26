@@ -34,7 +34,7 @@ namespace Commander.Core.Effects
             c.Game.Write($"{c.Controller.Name} chooses {ask.Answer.Label}.");
         }
 
-        public static CardFilter Named(string name) => new CardFilter($"creatures named {name}", "Creature") { Where = (card, _) => card.Name == name };
+        public static CardFilter Named(string name) => new CardFilter($"creatures named {name}", "Creature") { Where = (card, _) => card.IsNamed(name) };
 
         /// <summary>For Tamiyo, Collector of Tales.</summary>
         public static IEnumerable<ChoiceRequest> NameAndTake(EffectContext c, int count)
@@ -43,32 +43,24 @@ namespace Commander.Core.Effects
             yield return ask;
             var cards = c.Controller.Library.Take(count).ToList();
             c.Game.Write($"{c.Controller.Name} chooses {ask.Answer.Label} and reveals {string.Join(", ", cards.Select(o => o.Name).DefaultIfEmpty("nothing"))}.");
-            c.Game.MoveCards(Ids(cards.Where(o => o.Name == ask.Answer.Label)), ZoneType.Hand);
+            c.Game.MoveCards(Ids(cards.Where(o => o.IsNamed(ask.Answer.Label))), ZoneType.Hand);
             c.Game.MoveCards(Ids(cards.Where(o => o.Zone == ZoneType.Library)), ZoneType.Graveyard);
         }
 
         /// <summary>For Jace, Architect of Thought: you search the library of each player for a nonland card and exile it.</summary>
         public static IEnumerable<ChoiceRequest> SearchEveryLibrary(EffectContext c)
         {
-            var found = new List<int>();
+            var all = new List<int>();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                if (Searching.IsPossible(c, c.Controller))
-                {
-                    var options = Searching.FindCards(c, c.Controller, player).Where(o => !o.Face.IsLand).ToList();
-                    if (options.Count > 0)
-                    {
-                        var ask = Ask(c, $"which card of {player.Name}'s library do you exile?", options, "Exile {0}", "None");
-                        yield return ask;
-                        if (ask.CardId is int id) found.Add(id);
-                    }
-                    c.Game.ReportSearch(c.ControllerId);
-                }
-                c.Game.MoveCards(found.Where(id => c.State.GetCard(id) is var card && card.Zone == ZoneType.Library && card.OwnerId == player.PlayerId).ToList(), ZoneType.Exile);
+                var found = new List<CardInstance>();
+                foreach (var request in Searching.Run(c, player, c.Controller, $"a nonland card of {player.Name} to exile", o => !o.Face.IsLand, 1, found)) yield return request;
+                c.Game.MoveCards(found.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
+                all.AddRange(found.Select(o => o.InstanceId));
                 c.Game.Shuffle(player.PlayerId);
             }
             c.Selected.Clear();
-            c.Selected.AddRange(found.Where(id => c.State.GetCard(id).Zone == ZoneType.Exile));
+            c.Selected.AddRange(all.Where(id => c.State.GetCard(id).Zone == ZoneType.Exile));
         }
 
         /// <summary>For Ashiok, Nightmare Muse: face-up cards that opponents own in exile.</summary>
@@ -135,7 +127,7 @@ namespace Commander.Core.Effects
         {
             var chosen = new List<CardInstance>();
             foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, "which tokens do you copy", "Copy {0}", picked => c.Controller.Battlefield
-                .Where(o => o.IsToken && (o.IsCreature || o.Effective.HasType("Artifact")) && picked.All(x => x.Name != o.Name)), chosen)) yield return request;
+                .Where(o => o.IsToken && (o.IsCreature || o.Effective.HasType("Artifact")) && CardNames.IsNew(o, picked)), chosen)) yield return request;
             foreach (var request in c.Game.CreateTokenCopies(c.ControllerId, chosen.Select(o => new CardSnapshot(o)).ToList(), 1, false, null, new List<int>())) yield return request;
         }
 
@@ -179,9 +171,9 @@ namespace Commander.Core.Effects
         {
             foreach (var card in CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile).ToList())
             {
-                if (card.GetFace(0).HasType(type))
+                if (card.Face.HasType(type))
                 {
-                    var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: put {card.GetFace(0).Name} onto the battlefield?", card.InstanceId, "Onto the battlefield", "Into its owner's hand");
+                    var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: put {card.Name} onto the battlefield?", card.InstanceId, "Onto the battlefield", "Into its owner's hand");
                     yield return ask;
                     if (ask.IsYes) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
                 }

@@ -3160,7 +3160,7 @@ namespace Commander.Tests
             Assert.That((small.Zone, big.Zone, bear.Zone, game.Player(0).Life, game.Named(0, "First Mate Ragavan").Count), Is.EqualTo((ZoneType.Graveyard, ZoneType.Hand, ZoneType.Hand, 141, 0)));
             GoTo(game, TurnStep.PrecombatMain, 1);
             GoTo(game, TurnStep.PrecombatMain, 0);
-            Effects(game).MoveCards(game.Player(0).Hand.Select(c => c.InstanceId).ToList(), ZoneType.Library);
+            Effects(game).MoveCards(game.Player(0).Hand.Select(c => c.InstanceId).ToList(), ZoneType.Library, isInOrder: true);
             game.Resolve(0, Sorcery("You gain 100 life.", "{2}{G}"), "GCC");
             Finish(game);
             var ragavan = game.Named(0, "First Mate Ragavan").Single();

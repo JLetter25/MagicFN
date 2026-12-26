@@ -377,7 +377,7 @@ namespace Commander.Core.Cards
             {
                 if (!p.IsYou || !(p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who)) return null;
                 p._scope.It = CardSet.Selected;
-                return new ShowHand(who) { SelectsCards = true };
+                return LookAtCards.Hand(who);
             }),
             new Rule("reveal (?:your|their) hand", (p, m) => new ShowHand(p._who)),
             new Rule("search (?:your|their) library for (?<what>an? (?:basic )?(?:[A-Z][a-z]+, )+or [A-Z][a-z]+ card), put it (?<to>onto the battlefield)(?<tapped> tapped)?, then shuffle", (p, m) => p.ParseSearch(m)),

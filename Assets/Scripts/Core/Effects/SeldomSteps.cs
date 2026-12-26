@@ -179,6 +179,7 @@ namespace Commander.Core.Effects
         {
             var cards = c.Controller.Library.Take(count).ToList();
             c.Game.Write($"{c.Controller.Name} looks at the top {Wording.Count(cards.Count, "card")} of their library.");
+            c.Game.LookAt(c.ControllerId, cards);
             var options = cards.Where(o => filter.Matches(o, c)).ToList();
             var ask = new ChoiceRequest(ChoiceType.Card, c.ControllerId, $"{c.Source.Name}: you see {string.Join(", ", cards.Select(o => o.Name).DefaultIfEmpty("nothing"))}. Which one do you put onto the battlefield?",
                 options.Select(o => new ChoiceOption("Put " + o.Name, cardId: o.InstanceId)).Append(new ChoiceOption("None")), c.Source.InstanceId).Showing(cards);

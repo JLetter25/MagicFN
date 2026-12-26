@@ -629,7 +629,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>Looks at the top cards, takes some of them, and puts the rest away.</summary>
+    /// <summary>Looks at the top cards or reveals them, takes some of them, and puts the rest away.</summary>
     public sealed class TakeFromTop : Effect
     {
         private readonly Amount _count;
@@ -660,6 +660,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For "put all creature cards revealed this way into your hand". There is nothing to choose.</summary>
         public bool TakesAll { get; internal set; }
+
+        /// <summary>For "reveal the top four cards of your library". Without it only the player looks at them.</summary>
+        public bool IsRevealed { get; internal set; }
         public bool IsTapped { get; internal set; }
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
@@ -667,11 +670,9 @@ namespace Commander.Core.Effects
             var player = context.Controller;
             var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             var taken = new List<CardInstance>();
-            if (TakesAll)
-            {
-                if (cards.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", cards.Select(c => c.Name))}.");
-                taken.AddRange(cards.Where(c => _filter.Matches(c, context)));
-            }
+            if (!IsRevealed) context.Game.LookAt(player.PlayerId, cards);
+            else if (cards.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", cards.Select(c => c.Name))}.");
+            if (TakesAll) taken.AddRange(cards.Where(c => _filter.Matches(c, context)));
             for (var i = 0; i < _taken && !TakesAll; i++)
             {
                 var options = cards.Except(taken).Where(c => _filter.Matches(c, context)).ToList();

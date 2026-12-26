@@ -188,6 +188,7 @@ namespace Commander.Core.Cards
             {
                 IsOptional = m.Groups["may"].Success || match.Groups["upto"].Success || match.Groups["any"].Success,
                 TakesAll = takesAll,
+                IsRevealed = m.Value.StartsWith("Reveal", StringComparison.OrdinalIgnoreCase),
                 Destination = m.Groups["to"].Value.Contains("hand") ? ZoneType.Hand : ZoneType.Battlefield,
                 IsTapped = m.Groups["to"].Value.EndsWith("tapped", StringComparison.Ordinal),
                 Rest = m.Groups["rest1"].Value.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library,

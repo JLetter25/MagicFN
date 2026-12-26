@@ -16,13 +16,12 @@ namespace Commander.Core.Effects
         {
             var card = c.Controller.Library.FirstOrDefault();
             if (card == null) yield break;
-            var prompt = $"{c.Source.Name}: the top card of your library is {card.Name}.";
-            // Nobody has to say no to a card that cannot be revealed, but the player has looked at it all the same.
-            var shares = Subtypes.ShareCreatureType(card.Effective, c.Remember(c.Source).Looks);
-            var ask = shares ? ChoiceRequest.YesOrNo(c.ControllerId, prompt + " Reveal it?", c.Source.InstanceId, "Reveal it", "Don't reveal it")
-                : new ChoiceRequest(ChoiceType.Mode, c.ControllerId, prompt, new[] { new ChoiceOption("OK") }, c.Source.InstanceId);
-            yield return ask.Showing(new[] { card });
-            if (!shares || !ask.IsYes) yield break;
+            // The player has looked at it also when it cannot be revealed.
+            c.Game.LookAt(c.ControllerId, new[] { card });
+            if (!Subtypes.ShareCreatureType(card.Effective, c.Remember(c.Source).Looks)) yield break;
+            var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: the top card of your library is {card.Name}. Reveal it?", c.Source.InstanceId, "Reveal it", "Don't reveal it");
+            yield return ask;
+            if (!ask.IsYes) yield break;
             c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
             c.Selected.Clear();
             c.Selected.Add(card.InstanceId);

@@ -318,7 +318,7 @@ namespace Commander.Core.Cards
             },
             // Gishath, Sun's Avatar
             ["reveal that many cards from the top of your library. Put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order."] = p =>
-                new TakeFromTop(Amount.FromTrigger, new CardFilter("Dinosaur creature card") { AllOf = new[] { "Dinosaur", "Creature" } }, int.MaxValue) { Destination = ZoneType.Battlefield, IsOptional = true, IsRandom = true },
+                new TakeFromTop(Amount.FromTrigger, new CardFilter("Dinosaur creature card") { AllOf = new[] { "Dinosaur", "Creature" } }, int.MaxValue) { IsRevealed = true, Destination = ZoneType.Battlefield, IsOptional = true, IsRandom = true },
             // Winds of Change
             ["Each player shuffles the cards from their hand into their library, then draws that many cards."] = p => new Script(c => Draws.ShuffleHandsAndDraw(c, PlayerSet.Everyone)),
             // Whelming Wave

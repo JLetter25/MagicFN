@@ -48,6 +48,7 @@ namespace Commander.Core.Effects
             foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).ToList())
             {
                 var (seen, taken) = (player.Library.Take(count).ToList(), new List<CardInstance>());
+                c.Game.LookAt(player.PlayerId, seen);
                 foreach (var kind in new[] { one, two })
                 {
                     var options = seen.Where(o => !taken.Contains(o) && kind.Matches(o, c)).ToList();

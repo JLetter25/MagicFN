@@ -427,6 +427,12 @@ namespace Commander.Core.Engine
 
         /// <summary>Adds a line to the game log.</summary>
         void Write(string text);
+
+        /// <summary>
+        /// A player looks at these cards, which are hidden from others. The next question to that player shows them. When there is nothing to ask,
+        /// they are shown at the end of the spell or ability.
+        /// </summary>
+        void LookAt(int playerId, IEnumerable<CardInstance> cards);
     }
 
     /// <summary>Lets every spell and ability resolve without doing anything. Useful for tests of the basic rules.</summary>

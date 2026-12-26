@@ -300,28 +300,6 @@ namespace Commander.Core.Effects
             foreach (var request in context.Game.CreateTokens(tokens, context.Selected)) yield return request;
             var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
             foreach (var card in created) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
-            foreach (var card in created.Where(o => o.Face.Behavior.Enters?.Devours > 0))
-            {
-                foreach (var request in Devour(context, card, created)) yield return request;
-            }
-        }
-
-        /// <summary>Devour of a token. Tokens that are created together cannot devour each other.</summary>
-        private static IEnumerable<ChoiceRequest> Devour(EffectContext context, CardInstance token, IReadOnlyList<CardInstance> created)
-        {
-            var (rule, devoured) = (token.Face.Behavior.Enters, new List<int>());
-            while (true)
-            {
-                var prey = context.State.GetPlayer(token.ControllerId).Battlefield.Where(o => (rule.DevoursOnly == null ? o.IsCreature : rule.DevoursOnly.Matches(o, context)) && !devoured.Contains(o.InstanceId) && !created.Contains(o) && !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
-                if (prey.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(token.ControllerId, $"{token.Name}: sacrifice {(rule.DevoursOnly == null ? "a creature" : Wording.One(rule.DevoursOnly.Text))} to devour it? It gets {Wording.Count(rule.Devours, "+1/+1 counter")} for each.", prey, "Devour {0}", "Devour nothing more");
-                yield return ask;
-                if (ask.CardId == null) break;
-                devoured.Add(ask.CardId.Value);
-            }
-            if (devoured.Count == 0) yield break;
-            context.Game.Sacrifice(devoured, isByEffect: false);
-            context.Game.AddCounters(token.InstanceId, CounterType.PlusOnePlusOne, devoured.Count * rule.Devours);
         }
     }
 
@@ -713,16 +691,20 @@ namespace Commander.Core.Effects
 
         internal bool IsTapped { get; set; }
 
-        /// <summary>For a card that has just died: it returns from there, and to its owner.</summary>
+        /// <summary>For a card that has just died: it returns from there.</summary>
         internal bool FromGraveyard { get; set; }
+
+        /// <summary>For "under your control". Otherwise it returns under its owner's control.</summary>
+        internal bool UnderYourControl { get; set; }
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
                 if (!FromGraveyard) context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
-                if (card.Zone != (FromGraveyard ? ZoneType.Graveyard : ZoneType.Exile) || card.Definition.CardFaces.Length < 2) continue;
-                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, FromGraveyard ? card.OwnerId : context.ControllerId, IsTapped, faceIndex: 1)) yield return request;
+                // Something without another side stays where it is (712.11a), such as a Clone that was a copy of such a card.
+                if (card.Zone != (FromGraveyard ? ZoneType.Graveyard : ZoneType.Exile) || !card.IsDoubleFaced) continue;
+                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped, faceIndex: 1)) yield return request;
             }
         }
     }

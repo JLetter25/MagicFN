@@ -130,6 +130,11 @@ namespace Commander.Tests
                     "III — Exile this Saga, then return it to the battlefield transformed under your control."),
                 Card("Likeness of the Seeker", "", "Enchantment Creature — Human Monk",
                     "Whenever this creature becomes blocked, untap up to three lands you control.", "3", "3")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Bala Ged Recovery", "{2}{G}", "Sorcery",
+                    "Return target card from your graveyard to your hand."),
+                Card("Bala Ged Sanctuary", "", "Land",
+                    "This land enters tapped.\n{T}: Add {G}.")),
             TestCards.TwoFaced("transform",
                 Card("Balamb Garden, SeeD Academy", "", "Land — Town",
                     "This land enters tapped.\n{T}: Add {G} or {U}.\n{5}{G}{U}, {T}: Transform this land. This ability costs {1} less to activate for each other " +
@@ -231,6 +236,11 @@ namespace Commander.Tests
                     "{T}: Add {G}.\n{1}{G}, {T}, Discard a card: Return this creature to its owner's hand.", "2", "2"),
                 Card("Fetch Quest", "{5}{G}{G}", "Sorcery — Adventure",
                     "Mill seven cards. Then put a creature, enchantment, or land card from among the milled cards onto the battlefield.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Branchloft Pathway", "", "Land",
+                    "{T}: Add {G}."),
+                Card("Boulderloft Pathway", "", "Land",
+                    "{T}: Add {W}.")),
             TestCards.TwoFaced("transform",
                 Card("Brass's Tunnel-Grinder", "{2}{R}", "Legendary Artifact",
                     "When Brass's Tunnel-Grinder enters, discard any number of cards, then draw that many cards plus one.\nAt the beginning of your end step, if " +
@@ -674,6 +684,11 @@ namespace Commander.Tests
                 Card("Gleam of Death", "{3}{U}", "Sorcery — Adventure",
                     "Mill six cards, then put all instant and sorcery cards from among them into your hand. (Then exile this card. You may cast the artifact later " +
                     "from exile.)")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Glasspool Mimic", "{2}{U}", "Creature — Shapeshifter Rogue",
+                    "You may have this creature enter as a copy of a creature you control, except it's a Shapeshifter Rogue in addition to its other types.", "0", "0"),
+                Card("Glasspool Shore", "", "Land",
+                    "This land enters tapped.\n{T}: Add {U}.")),
             TestCards.TwoFaced("split",
                 Card("Glassworks", "{2}{R}", "Enchantment — Room",
                     "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.\n(You may cast either half. That door unlocks " +

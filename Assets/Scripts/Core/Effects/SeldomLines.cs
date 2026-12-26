@@ -189,7 +189,7 @@ namespace Commander.Core.Effects
             c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Goads = true }, Duration.Permanent, you) { IsOver = () => !IsBound(card) });
             var text = $"For as long as it has a {counter} counter on it, it can't attack you or a permanent you control, and can't block creatures you control.";
             var one = new CardFilter("that creature") { Where = (o, _) => IsBound(o) };
-            c.Game.AddRule(c.Source, you, new StaticAbility(text) { Rule = new RuleChange(RuleType.AttackBan) { Cards = one, Forbids = (_, o, __, defenderId) => defenderId == you } }, Duration.Permanent);
+            c.Game.AddRule(c.Source, you, new StaticAbility(text) { Rule = new RuleChange(RuleType.AttackBan) { Cards = one, Forbids = (state, _, target, __) => ActionRules.IsAttackOn(state, target, you, null) } }, Duration.Permanent);
             c.Game.AddRule(c.Source, you, new StaticAbility(text)
             {
                 Rule = new RuleChange(RuleType.BlockRestriction) { Cards = new CardFilter("creatures you control", "Creature") { Side = Side.You }, OtherCards = new CardFilter("other creatures") { Where = (o, _) => !IsBound(o) } }

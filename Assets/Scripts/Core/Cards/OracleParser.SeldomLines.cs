@@ -309,7 +309,7 @@ namespace Commander.Core.Cards
             var (ids, you) = (who.Find(c).Select(o => o.PlayerId).ToList(), c.ControllerId);
             c.Game.AddRule(c.Source, you, new StaticAbility("They can't attack you" + (alsoPlaneswalkers ? " or planeswalkers you control" : "") + " this turn.")
             {
-                Rule = new RuleChange(RuleType.AttackBan) { Cards = new CardFilter("creatures", "Creature"), Forbids = (_, card, target, defenderId) => ids.Contains(card.ControllerId) && defenderId == you && (alsoPlaneswalkers || target.PlayerId != null) }
+                Rule = new RuleChange(RuleType.AttackBan) { Cards = new CardFilter("creatures", "Creature"), Forbids = (state, card, target, _) => ids.Contains(card.ControllerId) && (alsoPlaneswalkers ? ActionRules.IsAttackOn(state, target, you) : target.PlayerId == you) }
             }, Duration.EndOfTurn);
         });
 

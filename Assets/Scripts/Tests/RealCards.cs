@@ -10619,6 +10619,9 @@ namespace Commander.Tests
                 "card.\n• Dragons — Spells your opponents cast that target you or a permanent you control cost {2} more to cast."),
             Card("Monastery Swiftspear", "{R}", "Creature — Human Monk",
                 "Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)", "1", "2"),
+            Card("Mondrak, Glory Dominus", "{2}{W}{W}", "Legendary Creature — Phyrexian Horror",
+                "If one or more tokens would be created under your control, twice that many of those tokens are created instead.\n{1}{W/P}{W/P}, Sacrifice two " +
+                "other artifacts and/or creatures: Put an indestructible counter on Mondrak. ({W/P} can be paid with either {W} or 2 life.)", "4", "4"),
             Card("Monk Class", "{W}{U}", "Enchantment — Class",
                 "(Gain the next level as a sorcery to add its ability.)\nThe second spell you cast each turn costs {1} less to cast.\n{W}{U}: Level " +
                 "2\nWhen this Class becomes level 2, return up to one target nonland permanent to its owner's hand.\n{1}{W}{U}: Level 3\nAt the beginning " +

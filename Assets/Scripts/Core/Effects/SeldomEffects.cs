@@ -329,10 +329,11 @@ namespace Commander.Core.Effects
 
         /// <summary>Copies cards that are in exile, and lets the controller cast the copies.</summary>
         /// <param name="pay">What a copy costs instead, or null.</param>
-        public static IEnumerable<ChoiceRequest> CastCopies(EffectContext c, CardSet cards, bool isFree, ManaCost pay)
+        /// <param name="isForced">For "Cast the copies if able".</param>
+        public static IEnumerable<ChoiceRequest> CastCopies(EffectContext c, CardSet cards, bool isFree, ManaCost pay, bool isForced = false)
         {
             var copies = cards.Find(c).Where(o => o.Zone == ZoneType.Exile).Select(o => c.Game.CopyCard(o.InstanceId, c.ControllerId)).ToList();
-            foreach (var request in new CastNow(new CardSet("the copies", _ => copies)) { IsAnyNumber = true, IsFree = isFree, InsteadOfMana = pay }.Run(c)) yield return request;
+            foreach (var request in new CastNow(new CardSet("the copies", _ => copies)) { IsAnyNumber = true, IsFree = isFree, InsteadOfMana = pay, IsForced = isForced }.Run(c)) yield return request;
             foreach (var copy in copies.Where(o => o.Zone == ZoneType.Exile && !c.State.StrayTokens.Contains(o))) c.State.StrayTokens.Add(copy);
         }
     }

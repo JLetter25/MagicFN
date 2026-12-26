@@ -193,12 +193,12 @@ namespace Commander.Core.Effects
             }
             if (whom.Count == 0) yield break;
 
-            // All of them enter at the same time. When something makes more tokens of them, each opponent gets as many of every kind.
+            // All of them enter at the same time.
             var created = new List<int>();
             foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, whom.Select(_ => original).ToList(), 1, true, null, created)) yield return request;
-            foreach (var kind in created.Select(context.State.GetCard).GroupBy(t => t.Definition).Select(g => g.ToList()).ToList())
+            foreach (var (token, opponent) in SharedTokens.Among(context, created, whom).Where(t => t.Token.IsCreature))
             {
-                for (var i = 0; i < kind.Count; i++) foreach (var request in Attack(context, kind[i], whom[i * whom.Count / kind.Count])) yield return request;
+                foreach (var request in Attack(context, token, opponent)) yield return request;
             }
             if (created.Count == 0) yield break;
             context.Selected.Clear();

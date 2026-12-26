@@ -90,7 +90,7 @@ namespace Commander.Core.Engine
 
         /// <summary>The ways in which an effect could let a player cast a card right now.</summary>
         private List<Announcement> FindWaysToCast(PlayerState player, CardInstance card, PlayPermission permission, CardFilter spells) => (permission.IsTransformed ? new[] { 1 } : card.PlayableFaces)
-            .Where(i => i < Math.Max(1, card.Definition.CardFaces.Length) && !card.GetFace(i).IsLand)
+            .Where(i => !card.GetFace(i).IsLand && !ActionRules.IsFusedElsewhere(player, card, i))
             .Where(i => spells?.MatchesSpell(card, i, new EffectContext(State, card, player.PlayerId)) != false && ActionRules.FindCastingBan(State, player, card, i) == null)
             .SelectMany(i => ActionRules.GetWaysToCast(State, player, card, i, permission, tapsForMana: true)).Where(w => w.FindProblem() == null).ToList();
 
@@ -104,16 +104,22 @@ namespace Commander.Core.Engine
             return Cast(player, card, FindWaysToCast(player, card, permission, spells), null, outcome);
         }
 
-        bool IGameEffects.CanPlayLand(int playerId, int cardId) => State.TryGetCard(cardId, out var card) && card.GetFace(0).IsLand && !State.FindRules(RuleType.CannotPlayLands, State.GetPlayer(playerId)).Any() &&
-            State.ActivePlayerId == playerId && State.GetPlayer(playerId).LandPlaysRemaining > 0;
-
-        IEnumerable<ChoiceRequest> IGameEffects.PlayLand(int playerId, int cardId)
+        IEnumerable<ChoiceRequest> IGameEffects.OfferLand(int playerId, int cardId, string asker, Outcome outcome)
         {
-            var (player, card) = (State.GetPlayer(playerId), State.GetCard(cardId));
-            var from = card.Zone;
+            var player = State.GetPlayer(playerId);
+            if (!State.TryGetCard(cardId, out var card) || State.ActivePlayerId != playerId || player.LandPlaysRemaining <= 0 || State.FindRules(RuleType.CannotPlayLands, player).Any()) yield break;
+            // Whoever plays a card with two faces chooses one that is a land (712.9).
+            var faces = card.PlayableFaces.Where(i => card.GetFace(i).IsLand).ToList();
+            if (faces.Count == 0) yield break;
+            var options = faces.Select(i => new ChoiceOption("Play " + card.GetFace(i).Name, value: i + 1)).Append(new ChoiceOption("Don't play it"));
+            var ask = new ChoiceRequest(ChoiceType.YesOrNo, playerId, $"{asker}: play {string.Join(" or ", faces.Select(i => card.GetFace(i).Name))}?", options, cardId);
+            yield return ask;
+            if (!ask.IsYes) yield break;
+            var (face, from) = (ask.Value - 1, card.Zone);
             player.LandsPlayedThisTurn++;
-            foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.", isPlayed: true)) yield return request;
+            foreach (var request in EnterBattlefield(card, playerId, false, face, text: $"{player.Name} plays {card.GetFace(face).Name}.", isPlayed: true)) yield return request;
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = AsSeenBy(playerId, card, from) });
+            outcome.IsSuccess = true;
         }
 
         void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo)

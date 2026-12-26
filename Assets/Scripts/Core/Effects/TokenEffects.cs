@@ -22,6 +22,8 @@ namespace Commander.Core.Effects
             foreach (var card in _cards.Find(context))
             {
                 if (context.State.Combat == null || card.ControllerId != context.State.ActivePlayerId) yield break;
+                // Such as a Food that something else creates together with an attacking token.
+                if (!card.IsCreature) continue;
                 if (Whom != null)
                 {
                     if (Whom.Find(context).FirstOrDefault(p => p.PlayerId != card.ControllerId) is PlayerState player) context.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
@@ -52,6 +54,27 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>For tokens that an effect creates together for several players or permanents, such as one that attacks each opponent.</summary>
+    internal static class SharedTokens
+    {
+        /// <summary>Which token belongs to whom. When something else creates more of them, everybody gets as many of every kind.</summary>
+        public static IReadOnlyList<(CardInstance Token, T For)> Among<T>(EffectContext context, IEnumerable<int> created, IReadOnlyList<T> receivers) =>
+            created.Select(context.State.GetCard).GroupBy(t => t.Definition).SelectMany(kind =>
+            {
+                var tokens = kind.ToList();
+                return tokens.Select((token, i) => (token, receivers[i * receivers.Count / tokens.Count]));
+            }).ToList();
+
+        /// <summary>"For each opponent, create a token that attacks that opponent this turn if able."</summary>
+        public static void LetAttack(EffectContext context, IEnumerable<int> created, IReadOnlyList<PlayerState> opponents)
+        {
+            foreach (var own in Among(context, created, opponents).GroupBy(t => t.For, t => t.Token))
+            {
+                context.Game.AddContinuousEffect(new ContinuousEffect(own.ToList(), new Modification { Keywords = new[] { Keyword.MustAttackPlayer + own.Key.PlayerId } }, Duration.EndOfTurn, context.ControllerId));
+            }
+        }
+    }
+
     /// <summary>"Whenever you attack, for each opponent, create a creature token that's tapped and attacking that player."</summary>
     public sealed class CreateAttackerForEachOpponent : Effect
     {
@@ -66,14 +89,12 @@ namespace Commander.Core.Effects
             context.Selected.Clear();
             var (opponents, created) = (PlayerSet.Opponents.Find(context), new List<int>());
             if (opponents.Count == 0) yield break;
-            // All of them are created together. What creates more creates as many more for each opponent.
             foreach (var request in context.CreateTokens(context.ControllerId, _token, opponents.Count, isTapped: true, created)) yield return request;
-            for (var i = 0; i < created.Count; i++)
+            foreach (var (token, opponent) in SharedTokens.Among(context, created, opponents))
             {
-                var opponent = opponents[i % opponents.Count];
-                if (OrTheirPlaneswalker) foreach (var request in JoinAttack.PlayerOrWalker(context, context.State.GetCard(created[i]), opponent)) yield return request;
-                else context.Game.PutIntoAttack(created[i], GameTarget.Player(opponent.PlayerId));
-                context.Selected.Add(created[i]);
+                if (OrTheirPlaneswalker) foreach (var request in JoinAttack.PlayerOrWalker(context, token, opponent)) yield return request;
+                else context.Game.PutIntoAttack(token.InstanceId, GameTarget.Player(opponent.PlayerId));
+                context.Selected.Add(token.InstanceId);
             }
         }
     }

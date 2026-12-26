@@ -187,13 +187,16 @@ namespace Commander.Core.Engine
             var entered = new List<CardInstance>();
             foreach (var (player, kind) in tokens)
             {
-                if (kind.Original == null && FindOpenMirrors(entered).Count == 0) MakeTogether(player, kind, entered, counters);
+                if (kind.Original == null && !AsksOnEntering(kind) && FindOpenMirrors(entered).Count == 0) MakeTogether(player, kind, entered, counters);
                 else foreach (var request in MakeOneByOne(player, kind, entered, counters)) yield return request;
             }
             created.AddRange(entered.Select(c => c.InstanceId));
             foreach (var token in entered) AnnounceEntering(token, entered);
             foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = token.ControllerId, Moment = entered });
         }
+
+        /// <summary>For the only tokens that let their player decide something as they enter without being a copy: those with devour.</summary>
+        private static bool AsksOnEntering(TokenKind kind) => kind.Face.Behavior.Enters?.Devours > 0;
 
         /// <summary>For cards that no deck has. The picture is all of a definition that is ever filled in later, and says nothing about the rules.</summary>
         private void AddPicture(CardDefinition definition)

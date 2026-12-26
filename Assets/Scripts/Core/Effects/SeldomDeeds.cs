@@ -42,16 +42,10 @@ namespace Commander.Core.Effects
         /// <summary>Tokens for each opponent, which have to attack that opponent this turn.</summary>
         public static IEnumerable<ChoiceRequest> SendTokens(EffectContext c, CardDefinition token, int count)
         {
-            var all = new List<CardInstance>();
-            foreach (var opponent in PlayerSet.Opponents.Find(c))
-            {
-                var made = new List<int>();
-                foreach (var request in c.CreateTokens(c.ControllerId, token, count, created: made)) yield return request;
-                var tokens = made.Select(c.State.GetCard).ToList();
-                c.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.MustAttackPlayer + opponent.PlayerId } }, Duration.EndOfTurn, c.ControllerId));
-                all.AddRange(tokens);
-            }
-            Select(c, all);
+            var (opponents, created) = (PlayerSet.Opponents.Find(c).ToList(), new List<int>());
+            foreach (var request in c.CreateTokens(c.ControllerId, token, count * opponents.Count, created: created)) yield return request;
+            SharedTokens.LetAttack(c, created, opponents);
+            Select(c, created.Select(c.State.GetCard));
         }
 
         /// <summary>For Eventide's Shadow. Later parts find the number as "that many".</summary>

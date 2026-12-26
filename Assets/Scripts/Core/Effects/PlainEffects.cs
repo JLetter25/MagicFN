@@ -94,8 +94,8 @@ namespace Commander.Core.Effects
             var moved = cards.Recall(c).Where(o => !there.Contains(o) && !o.HasLeftGame && c.MovedCards.Any(m => m.Card.CardId == o.InstanceId && m.To == o.Zone && m.Card.ZoneChangeCount == o.ZoneChangeCount - 1)).ToList();
             foreach (var card in there.Concat(moved))
             {
-                // Something without another face stays where it is (712.14b).
-                if (card.Definition.CardFaces.Length < 2) continue;
+                // Something without another side stays where it is (712.11a).
+                if (!card.IsDoubleFaced) continue;
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, isYours ? c.ControllerId : card.OwnerId, isTapped, 1)) yield return request;
             }
         }

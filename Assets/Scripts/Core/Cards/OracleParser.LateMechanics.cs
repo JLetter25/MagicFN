@@ -328,7 +328,7 @@ namespace Commander.Core.Cards
                 p._scope.X = x;
                 var then = p.ParseEffect(m.Groups["then"].Value);
                 (p._scope.X, p._scope.UsesX) = before;
-                return then == null ? null : new Script(c => LateScripts.PayLifeFor(c, x, then));
+                return then == null ? null : new Script(c => LateScripts.PayLifeFor(c, x, then, Regex.IsMatch(m.Groups["then"].Value, "^(?:draw|gain) X ", Options)));
             }),
             new Rule(@"(?<may>You may )?sacrifice any number of (?<what>[^.,]+?)(?:, then|\. If you do,|(?<when>\. When you do,)) (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {

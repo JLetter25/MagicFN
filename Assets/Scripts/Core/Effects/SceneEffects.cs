@@ -174,11 +174,7 @@ namespace Commander.Core.Effects
             var mine = cards.Find(c).Select(o => (Card: o, o.ZoneChangeCount)).ToList();
             foreach (var (land, count) in mine)
             {
-                if (land.ZoneChangeCount != count || !c.Game.CanPlayLand(c.ControllerId, land.InstanceId)) continue;
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: play {land.Name}?", land.InstanceId, "Play " + land.Name, "Don't play it");
-                yield return ask;
-                if (!ask.IsYes) continue;
-                foreach (var request in c.Game.PlayLand(c.ControllerId, land.InstanceId)) yield return request;
+                if (land.ZoneChangeCount == count) foreach (var request in c.Game.OfferLand(c.ControllerId, land.InstanceId, c.Source.Name, new Outcome())) yield return request;
             }
             var left = new CardSet("those cards", _ => mine.Where(o => o.Card.ZoneChangeCount == o.ZoneChangeCount && !o.Card.Face.IsLand).Select(o => o.Card).ToList());
             foreach (var request in new CastNow(left) { IsAnyNumber = true }.Run(c)) yield return request;
@@ -216,7 +212,7 @@ namespace Commander.Core.Effects
                 while (true)
                 {
                     // Nobody knows what a face-down card is.
-                    var options = player.Exile.Where(o => o.Face.IsLand && !o.IsFaceDown && !taken.Contains(o.InstanceId)).ToList();
+                    var options = player.Exile.Where(o => o.Face.IsLand && !o.IsHidden && !taken.Contains(o.InstanceId)).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which lands do you put onto the battlefield ({taken.Count} so far)?", options, "Take {0}", "Nothing more");
                     yield return ask;
@@ -324,7 +320,7 @@ namespace Commander.Core.Effects
             {
                 var ask = ChoiceRequest.ForCards(first.Value, $"{c.Source.Name}: which creature gets two +1/+1 counters?", creatures, "Choose {0}");
                 yield return ask;
-                c.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, 2);
+                c.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, 2, first.Value);
             }
             if (left.Count == 0) yield break;
             var second = WhichPlayer(c, left, "who draws a card?");
@@ -420,13 +416,15 @@ namespace Commander.Core.Effects
             yield return ask;
             if (!ask.IsYes) yield break;
             c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
-            if (card.ManaValue != c.Remember(c.Trigger.Card).ManaValue) yield break;
+            var value = c.Remember(c.Trigger.Card).ManaValue;
             if (!isCast)
             {
-                if (c.State.Stack.Contains(spell)) c.Game.CounterSpell(spell.SourceCardId);
+                if (card.ManaValue == value && c.State.Stack.Contains(spell)) c.Game.CounterSpell(spell.SourceCardId);
                 yield break;
             }
-            foreach (var request in new CastNow(new CardSet("the revealed card", _ => card.Zone == ZoneType.Library ? new[] { card } : Array.Empty<CardInstance>())).Run(c)) yield return request;
+            // The two spells are compared, so the half of a split card counts that is cast.
+            var revealed = new CardSet("the revealed card", _ => card.Zone == ZoneType.Library ? new[] { card } : Array.Empty<CardInstance>());
+            foreach (var request in new CastNow(revealed, new CardFilter("a spell with the same mana value") { Where = (o, _) => o.ManaValue == value }).Run(c)) yield return request;
         }
 
         /// <summary>For Repulsive Mutation: what it costs is only known after the counters.</summary>

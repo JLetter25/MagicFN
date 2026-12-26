@@ -506,7 +506,11 @@ namespace Commander.Core.Cards
                 return p.On(m, c => new ChangeUntilEot(c, _ => new Modification { AddTypes = types }) { Duration = m.Groups["eot"].Success ? Duration.EndOfTurn : Duration.Permanent });
             }),
             new Rule(@"(?<cards>.+?) becomes? an? (?<p>\d+|X)/(?<t>\d+|X) (?<words>[A-Za-z ,\-]*?)creatures?(?: with (?<keywords>[a-z, ]+?))?(?<still>(?:\.|,)? (?:that's|that are|it's|they're) still (?:an? )?[a-z]+)?(?<eot> until end of turn)(?<still>\. (?:it's|they're) still (?:an? )?[a-z]+)?", (p, m) => p.ParseAnimation(m)),
-            new Rule("it's an enchantment", (p, m) => p._scope.It == null ? null : new ChangeUntilEot(p._scope.It, _ => new Modification { ReplacesTypes = true, AddTypes = new[] { "Enchantment" } }) { Duration = Duration.Permanent }),
+            new Rule("it's an (?<type>artifact|enchantment)", (p, m) =>
+            {
+                var types = new[] { Capitalize(m.Groups["type"].Value) };
+                return p._scope.It == null ? null : new ChangeUntilEot(p._scope.It, _ => new Modification { ReplacesTypes = true, AddTypes = types }) { Duration = Duration.Permanent };
+            }),
             new Rule("(?<cards>.+?) loses? (?<keywords>[a-z, ]+?)(?: and can't have [a-z, ]+?)? until end of turn", (p, m) =>
             {
                 var keywords = Regex.IsMatch(m.Groups["keywords"].Value, "abilities|types", Options) ? null : ParseKeywords(m.Groups["keywords"].Value);

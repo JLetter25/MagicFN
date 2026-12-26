@@ -219,11 +219,12 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>Valakut Exploration: the cards that nobody has played go to the graveyard and burn the opponents.</summary>
-        public static void EmptyExploration(EffectContext c)
+        public static IEnumerable<ChoiceRequest> EmptyExploration(EffectContext c)
         {
             var cards = OracleParser.FindExiledWith(c).ToList();
             c.Game.MoveCards(Ids(cards), ZoneType.Graveyard);
-            c.Game.DealDamage(c.Source.InstanceId, PlayerSet.Opponents.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList(), cards.Count);
+            if (c.State.IsMoveOpen) yield return null;
+            c.Game.DealDamage(c.Source.InstanceId, PlayerSet.Opponents.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList(), cards.Count(o => o.Zone == ZoneType.Graveyard));
         }
 
         /// <summary>A spell on the stack gets something for the permanent that it becomes.</summary>
@@ -298,24 +299,31 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> Blight(EffectContext c, PlayerSet who, int count)
         {
-            var hurt = new List<int>();
+            var hurt = new List<(int CardId, int PlayerId)>();
             foreach (var player in who.Find(c).ToList())
             {
                 var options = player.Battlefield.Where(o => o.IsCreature).ToList();
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: blight {count}. Which creature gets {Wording.Count(count, "-1/-1 counter")}?", options, "{0}");
                 yield return ask;
-                hurt.Add(ask.CardId.Value);
+                hurt.Add((ask.CardId.Value, player.PlayerId));
             }
-            foreach (var id in hurt) c.Game.AddCounters(id, CounterType.MinusOneMinusOne, count);
+            foreach (var (id, playerId) in hurt) c.Game.AddCounters(id, CounterType.MinusOneMinusOne, count, playerId);
         }
 
-        public static IEnumerable<ChoiceRequest> PayLifeFor(EffectContext c, Amount amount, Effect then)
+        /// <param name="isOnlyX">Whether nothing at all follows when X is 0. Everybody can pay 0 life (119.4b).</param>
+        public static IEnumerable<ChoiceRequest> PayLifeFor(EffectContext c, Amount amount, Effect then, bool isOnlyX)
         {
             var life = Math.Max(0, amount.Evaluate(c));
-            if (life == 0 || !c.Controller.CanPayLife(life)) yield break;
+            if (life == 0 ? isOnlyX : !c.Controller.CanPayLife(life)) yield break;
             var payment = new Outcome();
-            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Life = life }, $"Pay {life} life?", c.Source, payment)) yield return request;
+            if (life > 0) foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Life = life }, $"Pay {life} life?", c.Source, payment)) yield return request;
+            else
+            {
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: Pay 0 life?", c.Source.InstanceId);
+                yield return ask;
+                payment.IsSuccess = ask.IsYes;
+            }
             if (!payment.IsSuccess) yield break;
             foreach (var request in then.Run(c)) yield return request;
         }

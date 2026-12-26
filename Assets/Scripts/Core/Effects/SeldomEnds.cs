@@ -180,15 +180,6 @@ namespace Commander.Core.Effects
             c.Game.LinkExiledCards(c.Item, new[] { id }, false);
         }
 
-        /// <summary>For Tom, Bert, and William: what comes back has only this type.</summary>
-        public static IEnumerable<ChoiceRequest> ReturnAs(EffectContext c, string type)
-        {
-            if (c.Source.Zone != ZoneType.Graveyard) yield break;
-            foreach (var request in c.Game.PutOntoBattlefield(c.Source.InstanceId, c.Source.OwnerId, false)) yield return request;
-            if (c.Source.Zone != ZoneType.Battlefield) yield break;
-            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, new Modification { AddTypes = new[] { type }, RemoveTypes = new[] { "Creature" }, RemovesCreatureTypes = true }, Duration.Permanent, c.ControllerId));
-        }
-
         public static IEnumerable<ChoiceRequest> ReturnOne(EffectContext c, CardSet those)
         {
             var options = those.Find(c).Where(o => o.Zone == ZoneType.Battlefield).ToList();

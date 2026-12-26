@@ -148,6 +148,9 @@ namespace Commander.Core.Effects
         /// <summary>For "you may play it", which can also be a land.</summary>
         internal bool IncludesLands { get; set; }
 
+        /// <summary>For "cast them if able". Only the order is up to the player then, and what still costs something.</summary>
+        internal bool IsForced { get; set; }
+
         /// <summary>For "you may cast it transformed".</summary>
         internal bool IsTransformed { get; set; }
 
@@ -170,23 +173,21 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, Spends = Spends, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, IsForced = IsForced, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, Spends = Spends, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
                 };
-                foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
+                foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
-                    var play = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: play {land.Name}?", land.InstanceId, "Play " + land.Name, "Don't play it");
-                    yield return play;
-                    if (!play.IsYes) continue;
-                    foreach (var request in context.Game.PlayLand(player.PlayerId, land.InstanceId)) yield return request;
-                    yield break;
+                    var played = new Outcome();
+                    foreach (var request in context.Game.OfferLand(player.PlayerId, land.InstanceId, context.Source.Name, played)) yield return request;
+                    if (played.IsSuccess) yield break;
                 }
                 while (most > 0)
                 {
                     var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count).Select(c => c.Card)
                         .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), spells)).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: cast {(IsTransformed ? options[0].GetFace(1).Name : "a spell")}{(IsFree ? " without paying its mana cost" : "")}?", options,
-                        IsTransformed ? "Cast " + options[0].GetFace(1).Name : "Cast {0}", "Cast nothing");
+                    var question = IsForced ? "which spell do you cast now?" : $"cast {(IsTransformed ? options[0].GetFace(1).Name : "a spell")}{(IsFree ? " without paying its mana cost" : "")}?";
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: {question}", options, IsTransformed ? "Cast " + options[0].GetFace(1).Name : "Cast {0}", IsForced ? null : "Cast nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
                     var card = context.State.GetCard(ask.CardId.Value);

@@ -390,7 +390,7 @@ namespace Commander.Core.Cards
                 var then = p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new ChooseCards(PlayerSet.You, filter, ZoneType.Battlefield, 1) { IsUpTo = true }, new Conditional(new Condition("one was chosen", c => c.Selected.Count > 0), then));
             }),
-            new Rule(@"put them into their owner's graveyard, then ~ deals that much damage to each opponent\.", (p, m) => new Act(LateScripts.EmptyExploration)),
+            new Rule(@"put them into their owner's graveyard, then ~ deals that much damage to each opponent\.", (p, m) => new Script(LateScripts.EmptyExploration)),
             new Rule(@"You may pay any amount of \{(?<color>[WUBRGC])\}\. When you do, (?<then>.+)", (p, m) =>
             {
                 var before = p._scope.ThatMuch;

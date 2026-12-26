@@ -557,12 +557,12 @@ namespace Commander.Core.Effects
                 Rule = new RuleChange(RuleType.AttackBan)
                 {
                     Player = Side.Any, Cards = new CardFilter("their creatures") { Where = (card, _) => card.ControllerId == playerId },
-                    Forbids = (state, _, __, defender) =>
+                    Forbids = (state, _, target, __) =>
                     {
                         // The first turn of theirs that begins after this one.
                         if (state.ActivePlayerId != playerId || state.TurnNumber <= turn) return false;
                         if (banned == null) banned = state.TurnNumber;
-                        return banned == state.TurnNumber && defender == you;
+                        return banned == state.TurnNumber && ActionRules.IsAttackOn(state, target, you, null);
                     }
                 }
             }, Duration.Permanent);

@@ -906,7 +906,8 @@ namespace Commander.Core.Cards
                 var player = m.Groups["all"].Success ? PlayerSet.Everyone : p.AddPlayerTarget(TargetSpec.Player);
                 return new ExilePermanent(new CardSet("the graveyard", c => player.Find(c).SelectMany(o => o.Graveyard)));
             }),
-            new Rule("exile ~, then return (?:it|him|her|them) to the battlefield transformed under (?:your|its owner's|his owner's|her owner's|their owner's) control", (p, m) => new ExileAndReturnTransformed(p._scope.This)),
+            new Rule("exile ~, then return (?:it|him|her|them) to the battlefield transformed under (?:(?<your>your)|(?:its|his|her|their) owner's) control", (p, m) =>
+                new ExileAndReturnTransformed(p._scope.This) { UnderYourControl = m.Groups["your"].Success }),
             new Rule("exile ~", (p, m) =>
             {
                 // It is a new object now, so "it" has to be what was really exiled.
@@ -1079,7 +1080,7 @@ namespace Commander.Core.Cards
             // They are new objects now, so "they gain haste" has to be about what really entered.
             _scope.Mention(CardSet.Selected);
             _scope.HasPut = true;
-            return new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success || m.Groups["tapped2"].Success, UnderYourControl = m.Groups["your"].Success, SelectsCards = true };
+            return new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success || m.Groups["tapped2"].Success, UnderYourControl = m.Groups["your"].Success || m.Value.IndexOf("owner", StringComparison.OrdinalIgnoreCase) < 0, SelectsCards = true };
         });
 
         /// <summary>For "it deals damage": lifelink, deathtouch and protection look at that card, not at the one with the ability.</summary>

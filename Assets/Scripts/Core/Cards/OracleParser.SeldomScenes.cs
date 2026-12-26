@@ -242,13 +242,13 @@ namespace Commander.Core.Cards
                 return new Script(c => SeldomScripts.PayEnergy(c, amount, n == "one or more" ? 1 : 0, then, isAlways));
             }),
             // "Copy it. You may cast the copy without paying its mana cost." The card was exiled before.
-            new Rule(@"Copy (?<cards>it|that card|those cards|each card exiled with ~|the exiled card)\. (?:You may cast (?:any number of )?the cop(?:y|ies)|Cast the copies if able)(?<free> without paying (?:its|their) mana costs?)?(?: by paying (?<pay>(?:\{[^}]+\})+) rather than paying its mana cost)?\.(?<rest>.*)", (p, m) =>
+            new Rule(@"Copy (?<cards>it|that card|those cards|each card exiled with ~|the exiled card)\. (?:You may cast (?:any number of )?the cop(?:y|ies)|(?<must>Cast the copies if able))(?<free> without paying (?:its|their) mana costs?)?(?: by paying (?<pay>(?:\{[^}]+\})+) rather than paying its mana cost)?\.(?<rest>.*)", (p, m) =>
             {
                 var which = m.Groups["cards"].Value.ToLowerInvariant();
                 var cards = which.StartsWith("each", StringComparison.Ordinal) ? p._isSpell ? null : CardSet.ExiledWithSource : p.ParseCards(which);
                 if (cards == null) return null;
                 var pay = m.Groups["pay"].Success ? ManaCost.Parse(m.Groups["pay"].Value) : null;
-                return p.Then(m, new Script(c => SeldomScripts.CastCopies(c, cards, m.Groups["free"].Success, pay)));
+                return p.Then(m, new Script(c => SeldomScripts.CastCopies(c, cards, m.Groups["free"].Success, pay, m.Groups["must"].Success)));
             }),
             new Rule(@"(?<who>Any player|Any opponent|Target opponent|Defending player|That player|Each opponent) may (?<what>[^.]+)\.(?: If (?:they|a player|that player|the player) do(?:es)?, (?<then>[^.]+)\.)?(?: (?:If (?:no one does|that player doesn't|they don't)|Otherwise), (?<else>[^.]+)\.)?(?<rest>.*)", (p, m) =>
             {

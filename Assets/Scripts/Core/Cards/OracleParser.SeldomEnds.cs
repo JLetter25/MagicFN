@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
             (@"(?<=^(equipped|enchanted) creature (?:gets|has) [^""]+)\. As long as it's ([a-z]+), it (gets|has) ", ". As long as $1 creature is $2, $1 creature $3 "),
             (@"\bcreate ((?:[A-Z][a-z]+, )?an? (?:legendary )?\d+/\d+) ([A-Z][a-z]+ (?:artifact )?creature token(?: with [a-z, ]+?)?) (?:that's all colors|that's white, blue, black, red, and green|and it's all colors)", "create $1 white, blue, black, red, and green $2"),
             (@"\ban? ([a-z]+), ([a-z]+), ([a-z]+), or ([a-z]+) you control(?=:)", "a permanent that's one of $1/$2/$3/$4 you control"),
-            (@"\breturn them to the battlefield\. They're an artifact\.", "return ~ to the battlefield under its owner's control. It's an artifact."),
+            (@"\breturn them to the battlefield\. They're an artifact\.", "return it to the battlefield. It's an artifact."),
             (@"\bat the beginning of the next end step, target land deals (\d+) damage to that creature\.", "it is dealt $1 damage by target land at the beginning of the next end step."),
             (@"\bcreate ([A-Z~][^,.""]+), a ((?:legendary )?colorless (?:[A-Z][a-z]+ )?artifact token) with ", "create a $2 named $1 with "),
             (@"\bThat player or that planeswalker's controller discards\b", "The player who was dealt damage discards"),
@@ -468,7 +468,6 @@ namespace Commander.Core.Cards
                 p._scope.ThatPlayer = player;
                 return then == null ? null : new Sequence(new ReturnToHand(CardSet.Target()), then);
             }),
-            new Rule(@"Return ~ to the battlefield under its owner's control\. It's an (?<type>artifact|enchantment)\.", (p, m) => new Script(c => SeldomEnds.ReturnAs(c, Wording.Capitalize(m.Groups["type"].Value)))),
             new Rule(@"Put up to one target creature card from that player's graveyard onto the battlefield under your control\. It enters tapped and attacking that player\.", (p, m) =>
             {
                 if (!(p._scope.ThatPlayer is PlayerSet harmed)) return null;

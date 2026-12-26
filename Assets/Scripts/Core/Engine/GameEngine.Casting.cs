@@ -320,14 +320,16 @@ namespace Commander.Core.Engine
         private static string DescribeWay(Announcement way)
         {
             var option = way.Option;
+            // A prototype has the name of the whole card.
+            var usual = way.FaceIndex == SpecialFace.Alternate ? AlternateFace.Prototype : CastSpell.Normally;
             if (way.Permission != null)
             {
                 var isFree = option == null && way.Permission.Name == null && way.Permission.IsFree;
                 var costs = string.Join(", ", new[] { (isFree || way.Costs.Count > 0) && way.Mana.ManaValue == 0 && way.Mana.XCount == 0 ? null : way.Mana.Text }.Concat(way.Costs.Select(c => c.Text)).Where(t => t != null));
-                return $"{option?.Name ?? way.Permission.Name ?? (isFree ? "Without paying its mana cost" : CastSpell.Normally)}{(way.Permission.As == null ? "" : $" as {Wording.AddArticle(way.Permission.As)} spell")}" +
+                return $"{option?.Name ?? way.Permission.Name ?? (isFree ? (usual == CastSpell.Normally ? "Without" : usual + " without") + " paying its mana cost" : usual)}{(way.Permission.As == null ? "" : $" as {Wording.AddArticle(way.Permission.As)} spell")}" +
                     (costs.Length == 0 ? "" : $" for {costs}");
             }
-            if (option == null || (option.InsteadOfMana == null && option.Extra == null && !option.IsWithoutMana)) return $"{option?.Name ?? CastSpell.Normally} for {way.Mana.Text}";
+            if (option == null || (option.InsteadOfMana == null && option.Extra == null && !option.IsWithoutMana)) return $"{option?.Name ?? usual} for {way.Mana.Text}";
             return Wording.DescribeWay(option.Name, option.InsteadOfMana?.Text, option.Extra?.Text, option.InsteadOfMana == null && !option.IsWithoutMana);
         }
 

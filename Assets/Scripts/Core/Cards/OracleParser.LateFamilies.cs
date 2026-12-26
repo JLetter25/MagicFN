@@ -180,7 +180,7 @@ namespace Commander.Core.Cards
                 return Only(m, new RuleChange(RuleType.AttackBan)
                 {
                     Cards = p.ParseRuleCards("~"),
-                    Forbids = (state, card, target, defenderId) => isOwner ? defenderId == card.OwnerId && (walkers || target.PlayerId != null)
+                    Forbids = (state, card, target, defenderId) => isOwner ? (walkers ? ActionRules.IsAttackOn(state, target, card.OwnerId) : target.PlayerId == card.OwnerId)
                         : target.PlayerId != null && state.History.Any(e => e.Type == TriggerType.Attacks && e.Card == card && e.DoneTo == defenderId && e.Snapshot?.ZoneChangeCount == card.ZoneChangeCount)
                 });
             }),

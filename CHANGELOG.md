@@ -101,6 +101,16 @@ Changes are first listed under Unreleased. To make a version:
   - What happens to several cards, tokens or players happens at once for Mardu Siegebreaker, Shredder, Shadow Master, Echoing Assault, Cybership, Inventory Management, Whirlwind Denial and Hex Parasite.
   - Oona, Queen of the Fae makes a Faerie for each card that really has the color, Danse Macabre returns only creature cards, This Is How It Ends also takes a token as the other creature, and Kozilek's
     Return stays where it is after it has left the graveyard. Players who can't gain or lose life exchange nothing with Profane Transfusion, and pay nothing for Plague of Vermin.
+  - **Whoever puts a card onto the battlefield controls it,** unless its text says "under its owner's control" (110.2a). That was wrong when you had borrowed a card, such as Tom, Bert, and William,
+    Risen Reef or a Saga that exiles itself. Nicol Bolas, the Ravager and others go back to their owner with their other side up, and a card without another side stays in exile (712.11a).
+  - **What one instruction creates comes at the same time** (111.2): the tokens of encore, myriad and Furygale Flocking, and the Roles of Asinine Antics and Twisted Sewer-Witch. So Peregrin Took adds
+    one Food for all of them, and nobody is asked whom that Food attacks. A token with devour enters with its counters (Dragon Broodmother).
+  - A battle is no planeswalker of its protector for cards that say who can be attacked, such as Pramikon, Sky Rampart, Xantcha, Sleeper Agent, Illusionist's Gambit and The Second Doctor. The roll of
+    Chaos Dragon counts for one combat, and not for the whole turn.
+  - What you play in the middle of an effect can be any side of a card: a land on its back (hideaway, Gix, Yawgmoth Praetor), a prototype, or both halves of a split card with fuse. Powerbalance compares
+    the spells and not the cards, and Spelltwine has to cast its copies if it can.
+  - Oblivion Sower no longer takes face-down cards. Valakut Exploration counts what really reached a graveyard. G'raha Tia, Scion Reborn also makes a Hero when you pay 0 life. Gluntch, the Bestower
+    and blight let the right player put the counters. Yusri, Fortune's Flame draws all its cards at once.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
   card is the reason when its ability cannot be used.
 

@@ -752,11 +752,12 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             var vivi = game.Put(0, Real("Vivi Ornitier"));
             RulesText.Effects(game).AddCounters(vivi.InstanceId, CounterType.PlusOnePlusOne, 2);
-            game.Use(0, vivi, "Add X mana");
-            for (var i = vivi.Power; i > 0 && game.State.PendingChoice != null; i--) game.Say("{U}");
+            game.Submit(new TapForMana(0, vivi.InstanceId));
+            game.Say("{U}", "{R}");
             Assert.That(game.State.Stack, Is.Empty);
-            Assert.That(game.Player(0).ManaPool.Total, Is.EqualTo(2));
-            game.AssertRejected(new ActivateAbility(0, vivi.InstanceId), "once each turn");
+            Assert.That(game.Player(0).ManaPool.ToString(), Is.EqualTo("{U}{R}"));
+            Assert.That(vivi.IsTapped, Is.False);
+            game.AssertRejected(new TapForMana(0, vivi.InstanceId), "once each turn");
         }
 
         [Test]

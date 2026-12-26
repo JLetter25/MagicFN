@@ -306,7 +306,7 @@ namespace Commander.Core.State
         {
             Restarts++;
             foreach (var player in Players) player.Restart(Rules.StartingLife);
-            (Combat, PendingChoice, Resolving, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, null, DecisionType.None, 0);
+            (Combat, PendingChoice, Resolving, Paying, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, null, null, DecisionType.None, 0);
             (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
             (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false);
             (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, ThisExtraTurn, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null, null);
@@ -352,6 +352,20 @@ namespace Commander.Core.State
         /// because it knows what changes damage.
         /// </summary>
         internal Func<PlayerState, CardInstance, int, int> CountLostLife { get; set; }
+
+        /// <summary>
+        /// What a player is making mana for by hand at this moment (605.3a). Null at any other time, also while they have priority. What it needs
+        /// besides mana cannot be used up for the mana.
+        /// </summary>
+        internal Engine.Announcement Paying
+        {
+            get => _paying;
+            set => (_paying, IsPaying) = (value, value != null);
+        }
+        private Engine.Announcement _paying;
+
+        /// <summary>Whether somebody is in the middle of a payment, where they can use mana abilities but nothing that takes priority.</summary>
+        internal bool IsPaying { get; set; }
 
         /// <summary>Answers a question that changes nothing. What <see cref="Recall"/> finds meanwhile is kept until the end of it.</summary>
         internal T Ask<T>(Func<T> find)

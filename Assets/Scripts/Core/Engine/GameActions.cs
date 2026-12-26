@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
+using Commander.Core.Effects;
 using Commander.Core.State;
 
 namespace Commander.Core.Engine
@@ -91,7 +93,7 @@ namespace Commander.Core.Engine
                 (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
                 (price == null || price.ManaValue == 0 ? "" : $" (pay {price.Text})") +
                 (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
-                (option.Extra == null ? "" : $" ({option.Extra.Text})") +
+                (option.Extra == null ? "" : $" ({Regex.Replace(option.Extra.Text, @"\bthis\b", "it")})") +
                 (option.LifeGain == 0 ? "" : $" (gain {option.LifeGain} life)") +
                 (option.SacrificesSource ? " (sacrifice it)" : "") +
                 (option.Sacrifice == null ? "" : $" (sacrifice {Wording.One(option.Sacrifice.Text)})") +
@@ -144,18 +146,26 @@ namespace Commander.Core.Engine
         /// </summary>
         public bool TapsForMana { get; set; }
 
+        /// <summary>
+        /// Once it is certain what the spell costs, the player makes mana for it themselves, also with what the game never uses by itself, such as Ashnod's
+        /// Altar (601.2g). It taps only for the rest. Whoever takes the spell back then keeps the mana that they have made.
+        /// </summary>
+        public bool PaysByHand { get; set; }
+
+        internal const string ByHand = " (make the mana yourself)";
+
         public override string Describe(GameState state)
         {
             var face = state.GetCard(CardId).GetFace(FaceIndex);
             var tax = ActionRules.GetCommanderTax(state, PlayerId, CardId);
-            if (face.Name == Cards.FaceDown.Name) return $"Cast {state.GetCard(CardId).GetFace(0).Name} face down {{3}}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax");
+            if (face.Name == Cards.FaceDown.Name) return $"Cast {state.GetCard(CardId).GetFace(0).Name} face down {{3}}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (PaysByHand ? ByHand : "");
             // With another cost, the mana cost in the corner would be misleading.
             var name = Option ?? (face.Behavior.NeedsOption && face.Behavior.CastingOptions.Count == 1 ? face.Behavior.CastingOptions[0].Name : null);
             var option = face.Behavior.CastingOptions.FirstOrDefault(o => o.Name == name);
             if (name == null && FaceIndex == SpecialFace.Alternate) name = Cards.AlternateFace.Prototype;
             var cost = option?.InsteadOfMana == null && option?.IsWithoutMana != true ? face.ManaCost?.Text
                 : string.Join(", ", new[] { option.InsteadOfMana?.Text, option.Extra?.Text }.Where(t => t != null));
-            return $"Cast {face.Name} {cost}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (name == null ? "" : $" ({name})");
+            return $"Cast {face.Name} {cost}" + (tax == 0 ? "" : $" + {{{tax}}} commander tax") + (name == null ? "" : $" ({name})") + (PaysByHand ? ByHand : "");
         }
     }
 
@@ -190,10 +200,13 @@ namespace Commander.Core.Engine
         /// <inheritdoc cref="CastSpell.TapsForMana"/>
         public bool TapsForMana { get; set; }
 
+        /// <inheritdoc cref="CastSpell.PaysByHand"/>
+        public bool PaysByHand { get; set; }
+
         public override string Describe(GameState state)
         {
             var card = state.GetCard(CardId);
-            return $"{card.Name}: {card.Effective.Activated[AbilityIndex].Text}";
+            return $"{card.Name}: {card.Effective.Activated[AbilityIndex].Text}" + (PaysByHand ? CastSpell.ByHand : "");
         }
     }
 
@@ -207,6 +220,12 @@ namespace Commander.Core.Engine
         }
 
         public IReadOnlyList<AttackDeclaration> Attacks { get; }
+
+        /// <summary>
+        /// Whether the player is asked before they pay for the attack, if they could make mana for it that the game does not make by itself, such as with
+        /// Ashnod's Altar. They can still take the attack back then.
+        /// </summary>
+        public bool PaysByHand { get; set; }
 
         public override string Describe(GameState state)
         {
@@ -228,6 +247,9 @@ namespace Commander.Core.Engine
         }
 
         public IReadOnlyList<BlockDeclaration> Blocks { get; }
+
+        /// <inheritdoc cref="DeclareAttackers.PaysByHand"/>
+        public bool PaysByHand { get; set; }
 
         public override string Describe(GameState state) => Blocks.Count == 0
             ? "Block nothing"

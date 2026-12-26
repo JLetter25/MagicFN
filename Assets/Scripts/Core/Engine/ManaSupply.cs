@@ -88,10 +88,24 @@ namespace Commander.Core.Engine
             Life = life;
             Price = price;
             Count = mana.Sum(m => m.Count);
+            TakesCard = option.TakesCard;
         }
 
-        public CardInstance Card { get; }
+        /// <summary>The card that is used up for it, which is nearly always the one with the ability.</summary>
+        public CardInstance Card { get; private set; }
+
+        /// <summary>Whether the card is tapped for it, or leaves the place where it is. Without that it can do the same again, or something else as well.</summary>
+        public bool TakesCard { get; private set; }
+
+        /// <summary>The card with the ability if that takes another one, as when Ashnod's Altar sacrifices a creature. Otherwise null.</summary>
+        public CardInstance By { get; private set; }
+
+        /// <summary>Whether <see cref="By"/> is used up as well, as when Phyrexian Tower is tapped to sacrifice a creature.</summary>
+        public bool TakesBy { get; private set; }
         public ManaOption Option { get; }
+
+        /// <summary>What is used up of the card if it is neither tapped nor sacrificed: one of its counters, or what it can do once each turn. The card can be used once for each part.</summary>
+        public (string What, int Number) Part { get; set; }
 
         /// <summary>All of its mana. What the ability makes itself comes before what other cards add.</summary>
         public IReadOnlyList<ComingMana> Mana { get; private set; }
@@ -112,7 +126,7 @@ namespace Commander.Core.Engine
         /// <summary>How much more mana the player has afterwards.</summary>
         public int Gain => Count - (Price?.Count ?? 0);
 
-        /// <summary>The card is sacrificed for it, or because this takes its last counter.</summary>
+        /// <summary>The card is sacrificed for it, or because this takes its last counter. By hand it can also be exiled, discarded or returned.</summary>
         public bool Leaves { get; set; }
 
         /// <summary>An opponent has an ability that triggers then, and hardly to help the player.</summary>
@@ -120,6 +134,23 @@ namespace Commander.Core.Engine
 
         /// <summary>The price is only so low if nothing else is used before it.</summary>
         public bool IsFirst { get; private set; }
+
+        /// <summary>Whether a card is tapped for it.</summary>
+        public bool Taps(CardInstance card) => (card == Card && TakesCard && (!Leaves || (By == null && Option.TapsSource))) || (card == By && Option.TapsSource);
+
+        /// <summary>Whether a card leaves the place where it is.</summary>
+        public bool Removes(CardInstance card) => (card == Card && Leaves) || (card == By && Option.SacrificesSource);
+
+        /// <summary>The same with what is given up for it.</summary>
+        /// <param name="card">The card, which can be another one or this one.</param>
+        /// <param name="isTapped">Whether it is only tapped. Otherwise it leaves the place where it is.</param>
+        public CardUse Taking(CardInstance card, bool isTapped)
+        {
+            var copy = (CardUse)MemberwiseClone();
+            if (card != Card) (copy.Card, copy.By, copy.TakesBy) = (card, Card, TakesCard);
+            (copy.TakesCard, copy.Leaves) = (true, !isTapped);
+            return copy;
+        }
 
         public CardUse AsFirst(ManaPrice price)
         {
@@ -140,18 +171,24 @@ namespace Commander.Core.Engine
         public bool IsAsGoodAs(CardUse other) => Life == other.Life && Energy == other.Energy && Price?.Kind == other.Price?.Kind && Mana.Count == other.Mana.Count && Mana.Zip(other.Mana, (a, b) => a.Count == b.Count && a.PaysLike(b)).All(s => s);
     }
 
-    /// <summary>A card that can be used for a payment once, in one of several ways.</summary>
+    /// <summary>A card, or a part of what it can do, that can be used for a payment once, in one of several ways.</summary>
     internal sealed class ManaSource
     {
-        public ManaSource(CardInstance card, IReadOnlyList<CardUse> uses)
+        private readonly (string, int) _part;
+
+        public ManaSource(IReadOnlyList<CardUse> uses)
         {
-            Card = card;
+            Card = uses[0].Card;
+            _part = uses[0].Part;
             Uses = uses;
             Gain = Math.Max(0, uses.Max(u => u.Gain));
         }
 
         public CardInstance Card { get; }
         public IReadOnlyList<CardUse> Uses { get; }
+
+        /// <summary>Whether this is what a use takes.</summary>
+        public bool IsFor(CardUse use) => use.Card == Card && use.Part == _part;
 
         /// <summary>The most mana that a player can get out of it.</summary>
         public int Gain { get; }
@@ -173,7 +210,7 @@ namespace Commander.Core.Engine
             _kinds = kinds;
             Pool = pool;
             Energy = energy;
-            Sources = uses.GroupBy(u => u.Card).Select(g => new ManaSource(g.Key, g.ToList())).ToList();
+            Sources = uses.GroupBy(u => (u.Card, u.Part)).Select(g => new ManaSource(g.ToList())).ToList();
             foreach (var mana in Pool.Concat(Sources.SelectMany(s => s.Uses).SelectMany(u => u.Mana)))
             {
                 mana.Kind = _kinds.FindIndex(mana.PaysLike);
@@ -197,6 +234,19 @@ namespace Commander.Core.Engine
 
         private IEnumerable<CardUse> Uses => Sources.SelectMany(s => s.Uses);
 
+        /// <summary>
+        /// For each card that several sources would use up: whether a use does so, because only one of them is possible. That is so when an ability takes
+        /// another card. A creature can be tapped for its mana and then be sacrificed for more, but not be sacrificed twice.
+        /// </summary>
+        public IEnumerable<Func<CardUse, bool>> FindShared()
+        {
+            var others = Uses.Where(u => u.By != null).ToList();
+            foreach (var by in others.Where(u => u.TakesBy).Select(u => u.By).Distinct()) yield return use => (use.By == by && use.TakesBy) || (use.Card == by && use.TakesCard && use.Part.What == null);
+            // What helps to pay has to be there until the end, too.
+            bool IsGone(CardUse use) => use.Leaves || use.Option.Help != null;
+            foreach (var card in others.Where(u => u.Leaves).Select(u => u.Card).Distinct().Where(c => Sources.Count(s => s.Card == c && s.Uses.Any(IsGone)) > 1)) yield return use => use.Card == card && IsGone(use);
+        }
+
         /// <summary>The same without some of the uses.</summary>
         public ManaSupply Only(Func<CardUse, bool> keep) => Uses.All(keep) ? this : new ManaSupply(_kinds.ToList(), Pool, Energy, Uses.Where(keep));
 
@@ -204,7 +254,7 @@ namespace Commander.Core.Engine
         public ManaSupply With(IEnumerable<CardUse> uses) => new ManaSupply(_kinds.ToList(), Pool, Energy, Uses.Concat(uses));
 
         /// <summary>What is there after a payment.</summary>
-        public ManaSupply After(ManaPlan plan) => new ManaSupply(_kinds.ToList(), Count(plan.Left), Energy - plan.Uses.Sum(u => u.Use.Energy), Uses.Where(use => plan.Uses.All(u => u.Use.Card != use.Card)));
+        public ManaSupply After(ManaPlan plan) => new ManaSupply(_kinds.ToList(), Count(plan.Left), Energy - plan.Uses.Sum(u => u.Use.Energy), Uses.Where(use => plan.Uses.All(u => u.Use.Card != use.Card || (u.Use.Part != use.Part && !u.Use.Leaves))));
 
         private static List<ComingMana> Count(IEnumerable<ManaUnit> pool) => ComingMana.Join(pool.Select(unit => new ComingMana(unit, new[] { unit.Type })));
     }

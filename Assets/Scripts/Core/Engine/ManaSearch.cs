@@ -20,6 +20,9 @@ namespace Commander.Core.Engine
         /// <summary>After so many states no more abilities that cost mana are tried. It takes a lot of different ones to get there.</summary>
         private const int MostStates = 20_000;
 
+        /// <summary>For so many cards at most it is remembered that only one of several abilities can use them up. With more, there is more mana than anybody needs.</summary>
+        private const int MostShared = 8;
+
         private readonly ManaSupply _supply;
 
         /// <summary>The ways to divide the cost into needs. None if it cannot be paid anyway.</summary>
@@ -38,6 +41,9 @@ namespace Commander.Core.Engine
 
         private readonly Limit _life;
         private readonly Limit _energy;
+
+        /// <summary>One for each number of permanents that the rest of the cost can do without, and for each card that several abilities could use up.</summary>
+        private readonly List<Limit> _spare;
         private Use _pool;
 
         /// <summary>Something else than mana that a player has only so much of. If it could run out, one more digit of a state says how much is left.</summary>
@@ -144,7 +150,10 @@ namespace Commander.Core.Engine
             public IReadOnlyList<Demand> Prices;
             public long Weight;
 
-            public bool IsAsGoodAs(Use other) => Weight == other.Weight && Of.Life == other.Of.Life && Of.Energy == other.Of.Energy && Mana.SequenceEqual(other.Mana) &&
+            /// <summary>What it takes of <see cref="_spare"/>.</summary>
+            public int[] Spare;
+
+            public bool IsAsGoodAs(Use other) => Weight == other.Weight && Of.Life == other.Of.Life && Of.Energy == other.Of.Energy && Spare.SequenceEqual(other.Spare) && Mana.SequenceEqual(other.Mana) &&
                 (Prices == null ? other.Prices == null : other.Prices != null && Prices.Select(p => p.State).SequenceEqual(other.Prices.Select(p => p.State)));
         }
 
@@ -189,11 +198,14 @@ namespace Commander.Core.Engine
         /// <param name="later">Another cost for which enough has to be left, or null.</param>
         /// <param name="mayTap">False when only the pool may be used now.</param>
         /// <param name="grantsWishes">Whether to look for the mana that the spell does more for.</param>
-        public ManaSearch(ManaSupply supply, ManaCost cost, PaymentTerms terms, int spareLife, int mostTapped = int.MaxValue, (ManaCost Cost, PaymentTerms Terms)? later = null, bool mayTap = true, bool grantsWishes = false)
+        /// <param name="rest">What the cost takes besides mana, or null.</param>
+        public ManaSearch(ManaSupply supply, ManaCost cost, PaymentTerms terms, int spareLife, int mostTapped = int.MaxValue, (ManaCost Cost, PaymentTerms Terms)? later = null, bool mayTap = true, bool grantsWishes = false, RestOfCost rest = null)
         {
             _supply = supply;
             _life = new Limit(spareLife, supply, use => use.Life);
-            _energy = new Limit(supply.Energy, supply, use => use.Energy);
+            _energy = new Limit(supply.Energy - (rest?.Energy ?? 0), supply, use => use.Energy);
+            _spare = (rest ?? new RestOfCost()).Needs.Select(need => new Limit(need.Spare, supply, need.CountTaken)).Where(limit => limit.CanRunOut).ToList();
+            _spare.AddRange(supply.FindShared().Select(isTaken => new Limit(1, supply, use => isTaken(use) ? 1 : 0)).Where(limit => limit.CanRunOut).Take(MostShared));
             _ways = new List<Demand>();
             if (!CanBeDivided(cost, terms) || (later != null && !CanBeDivided(later.Value.Cost, later.Value.Terms))) return;
             if (cost.CountLeast(terms) + (later?.Cost.CountLeast(later.Value.Terms) ?? 0) > supply.Most) return;
@@ -219,7 +231,7 @@ namespace Commander.Core.Engine
                 _kinds.RemoveRange(count, _kinds.Count - count);
                 SetPlaces(prices);
             }
-            Compile(prices, mayTap, later != null);
+            Compile(prices, mayTap, later == null ? (Func<CardUse, bool>)null : use => rest?.Leaving.Contains(use.Card) != true);
         }
 
         private static bool CanBeDivided(ManaCost cost, PaymentTerms terms) => cost.IsSupported && terms.PhyrexianPaidWithLife <= cost.PhyrexianCount;
@@ -326,23 +338,32 @@ namespace Commander.Core.Engine
         /// <returns>False when there are too many kinds for one number.</returns>
         private bool SetPlaces(Dictionary<(CardUse Use, bool), IReadOnlyList<Demand>> prices)
         {
-            var bySource = prices.GroupBy(p => p.Key.Use.Card).Select(g => g.SelectMany(p => p.Value).ToList()).ToList();
+            var bySource = prices.GroupBy(p => (p.Key.Use.Card, p.Key.Use.Part)).Select(g => g.SelectMany(p => p.Value).ToList()).ToList();
             _sizes = Enumerable.Range(0, _kinds.Count).Select(kind => 1 + _ways.Max(w => w.CountOf(kind)) + bySource.Sum(s => s.Max(p => p.CountOf(kind)))).ToArray();
             _places = new long[_sizes.Length];
-            if (_sizes.Length > 60 || _sizes.Aggregate((double)_life.Size * _energy.Size, (product, size) => product * size) > long.MaxValue / 4) return false;
+            var limits = new[] { _energy, _life }.Concat(_spare).ToList();
+            if (_sizes.Length > 60 || _sizes.Aggregate(limits.Aggregate(1.0, (product, limit) => product * limit.Size), (product, size) => product * size) > long.MaxValue / 4) return false;
             _end = 1;
             for (var i = 0; i < _sizes.Length; i++)
             {
                 _places[i] = _end;
                 _end *= _sizes[i];
             }
-            (_energy.Place, _life.Place) = (_end, _end * _energy.Size);
+            var place = _end;
+            foreach (var limit in limits)
+            {
+                limit.Place = place;
+                place *= limit.Size;
+            }
             foreach (var demand in _ways.Concat(prices.Values.SelectMany(p => p))) demand.State = demand.Parts.Sum(p => p.Count * _places[p.Need.Kind]);
             return true;
         }
 
         /// <summary>Works out for each use of a card which needs its mana can pay for.</summary>
-        private void Compile(Dictionary<(CardUse, bool), IReadOnlyList<Demand>> prices, bool mayTap, bool hasLater)
+        /// <param name="prices">The abilities that cost mana.</param>
+        /// <param name="mayTap">False when only the pool may be used now.</param>
+        /// <param name="isThereLater">What can still be used for the second cost, or null when there is none.</param>
+        private void Compile(Dictionary<(CardUse, bool), IReadOnlyList<Demand>> prices, bool mayTap, Func<CardUse, bool> isThereLater)
         {
             _pool = new Use { Mana = Count(_supply.Pool, false) };
             foreach (var source in _supply.Sources)
@@ -352,7 +373,7 @@ namespace Commander.Core.Engine
                 {
                     if (mayTap) Add(compiled, use, false);
                     // What helps to pay for this spell does not help with another one.
-                    if (hasLater && use.Option.Help == null) Add(compiled, use, true);
+                    if (isThereLater?.Invoke(use) == true && use.Option.Help == null) Add(compiled, use, true);
                 }
                 if (compiled.All.Count == 0) continue;
                 compiled.Most = compiled.All.Max(u => u.Mana.Sum(m => m.Count));
@@ -367,7 +388,7 @@ namespace Commander.Core.Engine
                 IReadOnlyList<Demand> price = null;
                 if (use.Price?.Count > 0 && !prices.TryGetValue((use, isLater), out price)) return;
                 var mana = Count(use.Mana, isLater);
-                if (mana.Length > 0) source.All.Add(new Use { Of = use, IsLater = isLater, Mana = mana, Prices = price });
+                if (mana.Length > 0) source.All.Add(new Use { Of = use, IsLater = isLater, Mana = mana, Prices = price, Spare = _spare.Select(s => s.Takes(use)).ToArray() });
             }
         }
 

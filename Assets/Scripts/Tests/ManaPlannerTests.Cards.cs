@@ -189,6 +189,23 @@ namespace Commander.Tests
             Assert.That(_game.Player(0).GetCounters(CounterType.Energy), Is.EqualTo(used == null ? 1 : 0));
         }
 
+        // Demon of Dark Schemes: "{2}{B}, Pay {E}{E}{E}{E}: Put target creature card from a graveyard onto the battlefield tapped under your control."
+        [TestCase("Aether Hub; 2 Swamp", 4, true)]
+        [TestCase("Aether Hub; 2 Forest", 4, false)]
+        [TestCase("Aether Hub; 2 Forest", 5, true)]
+        public void TheEnergyForTheRestOfTheCostIsNotSpentOnMana(string cards, int energy, bool isOffered)
+        {
+            PutCards("Demon of Dark Schemes; " + cards);
+            _game.Player(0).ChangeCounters(CounterType.Energy, energy);
+            _game.Put(0, TestGame.Bear, ZoneType.Graveyard);
+            var use = LegalActionGenerator.GetPlays(_game.State, 0).OfType<ActivateAbility>().SingleOrDefault(a => a.CardId == Mine("Demon of Dark Schemes").InstanceId);
+            Assert.That(use != null, Is.EqualTo(isOffered));
+            if (!isOffered) return;
+            _game.Submit(use);
+            while (_game.State.PendingChoice != null) _game.Say("Bear");
+            Assert.That((_game.State.Stack.Count, _game.Player(0).GetCounters(CounterType.Energy), _game.Player(0).Battlefield.Count(c => c.IsTapped)), Is.EqualTo((1, 0, 3)));
+        }
+
         // "This artifact doesn't untap during your untap step."
         [TestCase("Mana Vault")]
         [TestCase("Grim Monolith")]

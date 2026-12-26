@@ -198,7 +198,9 @@ namespace Commander.Core.Engine
 
         bool IGameEffects.CanGetCounters(int cardId, string counterType) => !CannotGetCounters(State.GetCard(cardId), counterType);
 
-        private bool CannotGetCounters(CardInstance card, string type) => State.FindRules(RuleType.CannotGetCounters).Any(r =>
+        private bool CannotGetCounters(CardInstance card, string type) => CannotGetCounters(State, card, type);
+
+        private static bool CannotGetCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.CannotGetCounters).Any(r =>
             r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
 
         private bool CannotLoseCounters(CardInstance card, string type) => State.FindRules(RuleType.KeepsCounters).Any(r =>

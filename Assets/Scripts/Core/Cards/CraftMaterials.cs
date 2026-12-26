@@ -32,6 +32,17 @@ namespace Commander.Core.Cards
 
         public bool IsComplete(int chosen) => chosen >= _each.Count;
 
+        /// <summary>How many of these cards can be used for something else before the player has to pick the rest. If in doubt, none.</summary>
+        /// <param name="chosen">How many the player has picked.</param>
+        /// <param name="cards">The other cards, wherever they are.</param>
+        /// <param name="context">Whose cards they are.</param>
+        /// <param name="wanted">Gets those that fit.</param>
+        public int CountSpare(int chosen, IEnumerable<CardInstance> cards, EffectContext context, out List<CardInstance> wanted)
+        {
+            wanted = IsComplete(chosen) ? new List<CardInstance>() : cards.Where(c => _each.Skip(chosen).Any(f => f.Matches(c, context))).ToList();
+            return ShareCardType || _each.Any(f => f != _each[0]) ? 0 : Math.Max(0, wanted.Count - (_each.Count - chosen));
+        }
+
         /// <summary>The cards that can be picked next.</summary>
         public List<CardInstance> FindNext(IReadOnlyList<CardInstance> chosen, IReadOnlyList<CardInstance> cards, EffectContext context)
         {

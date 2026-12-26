@@ -66,6 +66,17 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
+        /// The spells and abilities for which a player can make the mana by hand while they cast or activate them, where that makes a difference. Either the
+        /// game cannot pay for them by itself, or they would cost more after something has been sacrificed for mana.
+        /// </summary>
+        public static IReadOnlyList<PlayByHand> GetPlaysByHand(GameState state, int playerId)
+        {
+            if (state.IsGameOver || state.PriorityPlayerId != playerId) return Array.Empty<PlayByHand>();
+            var player = state.GetPlayer(playerId);
+            return state.Ask(() => ManaByHand.FindPlays(state, player, GetCardPlays(state, player, tapsForMana: true).Where(p => p is CastSpell).Concat(GetAbilities(state, player, tapsForMana: true))));
+        }
+
+        /// <summary>
         /// Whether most people would think of using this in answer to what is about to happen: because it can counter it, or
         /// because it is about the player's own things or about everybody.
         /// </summary>
@@ -299,8 +310,7 @@ namespace Commander.Core.Engine
             var player = state.GetPlayer(playerId);
             candidates.Add(new PassPriority(playerId));
             candidates.AddRange(GetCardPlays(state, player, tapsForMana: false));
-            candidates.AddRange(player.Battlefield.Concat(player.Hand.Where(c => c.Effective.ManaOptions.Any(o => o.Zone == ZoneType.Hand))).Concat(player.CommandZone.Where(c => c.IsEmblem)).SelectMany(card =>
-                card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
+            candidates.AddRange(ManaByHand.FindOptions(player));
             candidates.AddRange(GetAbilities(state, player, tapsForMana: false));
         }
 

@@ -20,6 +20,82 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **You can make mana in the middle of paying for something** (601.2g, 605.3a), also with what the game never uses by itself because it costs you something else: Ashnod's Altar, Phyrexian Altar,
+  Krark-Clan Ironworks, Spirit Guides, storage lands, Urza, Lord High Artificer and others.
+  - What a spell costs stays as it is, whatever you give up for it, as the official rulings say. With three creatures on the battlefield Blasphemous Act costs {5}{R}, and you can still sacrifice them for
+    it. The same goes for Ghalta, affinity, and what makes spells dearer.
+  - A card that the game cannot pay for says "Click it to make the rest of the mana yourself". An altar offers what would cost more after a sacrifice, and an answer to a spell that needs an altar glows.
+  - Only mana that the cost still needs is offered. When there is enough, the game taps your lands for the rest. Cancel takes the spell back, but not what you have given up.
+  - It works for Rhystic Study and Mana Leak, too, and for what attacks and blocks cost (Propaganda, Archangel of Tithes), even with one of the creatures that attack or block. Before, whoever could
+    only pay in this way was not asked at all.
+- **The automatic payment uses more cards:**
+  - Cards that make mana without being tapped, or that do something besides, are used when nothing else is enough: Vivi Ornitier, Pentad Prism, Druids' Repository, Grove of the Burnwillows, Yuna,
+    Grand Summoner, Energy Refractor, Blood Celebrant and others. Before, you had to use them yourself.
+  - Treasures pay for spells and abilities that also need a sacrifice, such as Deadly Dispute, Village Rites and Trading Post, and only the Treasures that are left over. Before, you had to use
+    them yourself first. What you cannot do without is not offered as the sacrifice. A creature that is sacrificed anyway is tapped for its mana before that.
+- **The page on GitHub is called ManaFN, too.** Old links to it still work. Apps up to version 0.16.0 can no longer update themselves, so download the newest version once by hand if you still have one.
+- **What finished cards do was read next to their texts:** those that had no test of their own, and the parts that were written for one card each. That corrected:
+  - Kaalia of the Vast, Owlbear Cub and Najeela, the Blade-Blossom let creatures attack whom the card says, also a planeswalker. The tokens of Adeline, Resplendent Cathar, Mirror March and Goblin
+    Traprunner come at the same time. One with the Kami triggers once for a creature that is enchanted and modified.
+  - Descendants' Path, Zenith Chronicler, Moxite Refinery and Halo Forager did something else than their texts say, or nothing.
+  - **Another cost for spells counts wherever you cast them from,** also the graveyard and exile: Rooftop Storm, Dracogenesis, Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation, As Foretold,
+    Aluren, Nissa, Worldsoul Speaker and World War Hulk.
+  - **"This turn" is about the permanent that is there now** (400.7). After it left and came back, it has not attacked, dealt damage or crewed anything yet, such as with Moraug, Fury of Akoum, Angel of
+    Destiny, Steel Hellkite, Port Razer, Wave of Rats and Golden Argosy. A card with mayhem that has died was not discarded since.
+  - Thousand-Year Storm counts the instant side of a card that is a creature now, and Smuggler's Share a land that has left again.
+  - Deep Gnome Terramancer no longer triggers when an opponent plays a land. Subterranean Schooner finds every creature that crewed it this turn.
+  - Counters that move from or onto several creatures all move at once (Forgotten Ancient, Slippery Bogbonder, Goldberry, River-Daughter, Scrounging Bandar), and you can stop at any time.
+  - What happens for each coin, die or vote happens at once (608.2f), as do the damage of Yusri, Fortune's Flame and the cards that Smuggler's Surprise puts into your hand.
+  - Hellrider, Raid Bombardment, Mage Slayer, Myr Battlesphere and others hurt nobody when a battle is attacked. Kazuul, Tyrant of the Cliffs also protects your battles.
+  - An exchange of a life total does not happen when a player can't gain or lose what it takes (119.7, 119.8).
+  - Agitator Ant and Promise of Loyalty let each player put their own counters, for cards such as Vorinclex, Monstrous Raider. Tempt with Discovery asks only players who can search.
+  - **What returns or is created "with a counter on it" has the counter from the start** (122.6a), as with undying, persist, Neoform, Aberrant Return, Ghost Vacuum and about 65 more cards. So Mentor of
+    the Meek and Elemental Bond see the power that it really has, and Hardened Scales counts once for all counters that it enters with.
+  - Cosima, God of the Voyage gains its ability in exile, and comes back. Before, it stayed there forever.
+  - Terastodon gives an Elephant only for what really went into a graveyard. Braids, Arisen Nightmare and Wild Magic Surge know kindred as a card type.
+  - **Krark's Thumb lets you choose which coin counts** (705.3), when all results are known. Nobody wins or loses a flip that only asks for heads or tails (705.2), and Edgar, King of Figaro wins all coins
+    that are flipped at the same time.
+  - Auras and Equipment that enter attached to something enter together, and an Aura that can't be there stays where it is (303.4i): Unfinished Business, Retether, Flickerform and Arna Kennerüd, Skycaptain.
+  - What happens to several cards, tokens or players happens at once for Mardu Siegebreaker, Shredder, Shadow Master, Echoing Assault, Cybership, Inventory Management, Whirlwind Denial and Hex Parasite.
+  - Oona, Queen of the Fae makes a Faerie for each card that really has the color, Danse Macabre returns only creature cards, This Is How It Ends also takes a token as the other creature, and Kozilek's
+    Return stays where it is after it has left the graveyard. Players who can't gain or lose life exchange nothing with Profane Transfusion, and pay nothing for Plague of Vermin.
+  - **Whoever puts a card onto the battlefield controls it,** unless its text says "under its owner's control" (110.2a). That was wrong when you had borrowed a card, such as Tom, Bert, and William,
+    Risen Reef or a Saga that exiles itself. Nicol Bolas, the Ravager and others go back to their owner with their other side up, and a card without another side stays in exile (712.11a).
+  - **What one instruction creates comes at the same time** (111.2): the tokens of encore, myriad and Furygale Flocking, and the Roles of Asinine Antics and Twisted Sewer-Witch. So Peregrin Took adds
+    one Food for all of them, and nobody is asked whom that Food attacks. A token with devour enters with its counters (Dragon Broodmother).
+  - A battle is no planeswalker of its protector for cards that say who can be attacked, such as Pramikon, Sky Rampart, Xantcha, Sleeper Agent, Illusionist's Gambit and The Second Doctor. The roll of
+    Chaos Dragon counts for one combat, and not for the whole turn.
+  - What you play in the middle of an effect can be any side of a card: a land on its back (hideaway, Gix, Yawgmoth Praetor), a prototype, or both halves of a split card with fuse. Powerbalance compares
+    the spells and not the cards, and Spelltwine has to cast its copies if it can.
+  - Oblivion Sower no longer takes face-down cards. Valakut Exploration counts what really reached a graveyard. G'raha Tia, Scion Reborn also makes a Hero when you pay 0 life. Gluntch, the Bestower
+    and blight let the right player put the counters. Yusri, Fortune's Flame draws all its cards at once.
+  - **When several players choose, the active player begins** and the others follow in turn order (101.4), whoever controls the spell.
+  - Winds of Abandon lets a player search once for all of the lands. The tokens of Curse of the Swine, Rampage of the Clans and Chaos Mutation come at the same time.
+  - Sylvan Library and Vivien, Champion of the Wilds let you put cards back in any order. Gryff's Boon and Smoke Shroud return attached, so nobody is asked first what they enchant. Nine-Lives
+    Familiar comes back to whoever had borrowed it. Necrodominance lets you pay for more cards than your library has.
+  - Archfiend of Depravity lets a player keep fewer than two creatures, as "up to two" says.
+  - **"Noncombat damage" is not combat damage any more:** Niv-Mizzet, Visionary, Chandra's Incinerator, Virtue of Courage and Fear of Burning Alive also triggered for creatures that attacked.
+  - **Final Fortune, Last Chance, Warrior's Oath and Chance for Glory end the game only in the extra turn that they gave you** (500.7), and not when that turn is skipped (Stranglehold) or ends early
+    (Sundial of the Infinite). Savor the Moment skips the untap step of its own extra turn.
+  - **Creatures that you have had since your turn began can attack, also when your untap step was skipped** (302.6), such as with Stasis. Echo asks for its cost then, too.
+  - **Damage belongs to whoever controlled its source as it was dealt,** also when the source is gone by now (113.7a): Phyrexian Obliterator, Archfiend of Spite, Shelob, Child of Ungoliant and Elesh Norn.
+    What Olivia's Attendants and others say about their own damage needs them to be there.
+  - A creature that has left and come back has dealt no damage and blocked nothing yet (400.7), for Predator Ooze, Wolverine, Best There Is, Markov Enforcer, Tinder Wall and Barrow-Blade.
+  - "Those creatures" and "that many" after an attack are the ones that attacked, and not what has come or gone since: Champions from Beyond, Frontier Warmonger, Zurzoth, Chaos Rider, Varina, Lich Queen and
+    Rabble Rousing. Jin Sakai looks for other creatures that attack the same player.
+  - **Spells with a side of their own count as that side:** Glamdring casts Stomp when 2 damage was dealt, although Bonecrusher Giant costs 3, and In Search of Greatness, Lady Octopus and Buster Sword do the same.
+    Amped Raptor and Bismuth Mindrender say how much energy or life each side costs.
+  - What Legion Loyalist says about blocks also counts for creatures that come later in the turn (611.2c), the price of Champions of Minas Tirith is for one combat, and Shiko and Narset, Unified copies only
+    spells that target a permanent or a player. Aurora Phoenix also sees cascade that another card has given.
+- **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
+  card is the reason when its ability cannot be used.
+  - When you look at the top card of your library, one question shows the card and names everything that can happen to it: "Forest is on top of your library", with "Put it onto the battlefield tapped"
+    and "Put it into your hand". Before, Risen Reef only asked "Use it?", Gathering Stone and others asked twice, and Explorer's Scope and Raiders' Karve did not show a card that stays there.
+  - Questions about "it", "that spell" or "that many" name it in about 190 cards: "Copy Lightning Bolt?", "Draw 3 cards?" and "Have Cub fight Grothama, All-Devouring?". The answers name the side of a card that
+    is cast, such as "Cast Stomp".
+
+## 0.17.0 - 2026-12-26
+
 - **The game is called ManaFN now,** with a logo of its own: a crown of three crystals. It was MagicFN before.
   - An app from before updates itself as usual, and keeps your decks and settings. Its file is still called MagicFN on your computer, so that shortcuts go on working. On a Mac you can rename it in the Finder.
 - **Cards, arrows and magic in three dimensions.** What lies on the table looks as before, and what moves has height now:
@@ -99,50 +175,6 @@ Changes are first listed under Unreleased. To make a version:
   the same name (Declaration in Stone), any number of counters as a cost (Geistflame Reservoir), and "your team", which is you alone (102.4).
 - 122 more cards are Full with these rules. Nearly all of them are seldom played.
 - The game stays fast when somebody uses a free ability hundreds of times (Opal Acrolith).
-- **What finished cards do was read next to their texts:** those that had no test of their own, and the parts that were written for one card each. That corrected:
-  - Kaalia of the Vast, Owlbear Cub and Najeela, the Blade-Blossom let creatures attack whom the card says, also a planeswalker. The tokens of Adeline, Resplendent Cathar, Mirror March and Goblin
-    Traprunner come at the same time. One with the Kami triggers once for a creature that is enchanted and modified.
-  - Descendants' Path, Zenith Chronicler, Moxite Refinery and Halo Forager did something else than their texts say, or nothing.
-  - **Another cost for spells counts wherever you cast them from,** also the graveyard and exile: Rooftop Storm, Dracogenesis, Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation, As Foretold,
-    Aluren, Nissa, Worldsoul Speaker and World War Hulk.
-  - **"This turn" is about the permanent that is there now** (400.7). After it left and came back, it has not attacked, dealt damage or crewed anything yet, such as with Moraug, Fury of Akoum, Angel of
-    Destiny, Steel Hellkite, Port Razer, Wave of Rats and Golden Argosy. A card with mayhem that has died was not discarded since.
-  - Thousand-Year Storm counts the instant side of a card that is a creature now, and Smuggler's Share a land that has left again.
-  - Deep Gnome Terramancer no longer triggers when an opponent plays a land. Subterranean Schooner finds every creature that crewed it this turn.
-  - Counters that move from or onto several creatures all move at once (Forgotten Ancient, Slippery Bogbonder, Goldberry, River-Daughter, Scrounging Bandar), and you can stop at any time.
-  - What happens for each coin, die or vote happens at once (608.2f), as do the damage of Yusri, Fortune's Flame and the cards that Smuggler's Surprise puts into your hand.
-  - Hellrider, Raid Bombardment, Mage Slayer, Myr Battlesphere and others hurt nobody when a battle is attacked. Kazuul, Tyrant of the Cliffs also protects your battles.
-  - An exchange of a life total does not happen when a player can't gain or lose what it takes (119.7, 119.8).
-  - Agitator Ant and Promise of Loyalty let each player put their own counters, for cards such as Vorinclex, Monstrous Raider. Tempt with Discovery asks only players who can search.
-  - **What returns or is created "with a counter on it" has the counter from the start** (122.6a), as with undying, persist, Neoform, Aberrant Return, Ghost Vacuum and about 65 more cards. So Mentor of
-    the Meek and Elemental Bond see the power that it really has, and Hardened Scales counts once for all counters that it enters with.
-  - Cosima, God of the Voyage gains its ability in exile, and comes back. Before, it stayed there forever.
-  - Terastodon gives an Elephant only for what really went into a graveyard. Braids, Arisen Nightmare and Wild Magic Surge know kindred as a card type.
-  - **Krark's Thumb lets you choose which coin counts** (705.3), when all results are known. Nobody wins or loses a flip that only asks for heads or tails (705.2), and Edgar, King of Figaro wins all coins
-    that are flipped at the same time.
-  - Auras and Equipment that enter attached to something enter together, and an Aura that can't be there stays where it is (303.4i): Unfinished Business, Retether, Flickerform and Arna Kennerüd, Skycaptain.
-  - What happens to several cards, tokens or players happens at once for Mardu Siegebreaker, Shredder, Shadow Master, Echoing Assault, Cybership, Inventory Management, Whirlwind Denial and Hex Parasite.
-  - Oona, Queen of the Fae makes a Faerie for each card that really has the color, Danse Macabre returns only creature cards, This Is How It Ends also takes a token as the other creature, and Kozilek's
-    Return stays where it is after it has left the graveyard. Players who can't gain or lose life exchange nothing with Profane Transfusion, and pay nothing for Plague of Vermin.
-  - **Whoever puts a card onto the battlefield controls it,** unless its text says "under its owner's control" (110.2a). That was wrong when you had borrowed a card, such as Tom, Bert, and William,
-    Risen Reef or a Saga that exiles itself. Nicol Bolas, the Ravager and others go back to their owner with their other side up, and a card without another side stays in exile (712.11a).
-  - **What one instruction creates comes at the same time** (111.2): the tokens of encore, myriad and Furygale Flocking, and the Roles of Asinine Antics and Twisted Sewer-Witch. So Peregrin Took adds
-    one Food for all of them, and nobody is asked whom that Food attacks. A token with devour enters with its counters (Dragon Broodmother).
-  - A battle is no planeswalker of its protector for cards that say who can be attacked, such as Pramikon, Sky Rampart, Xantcha, Sleeper Agent, Illusionist's Gambit and The Second Doctor. The roll of
-    Chaos Dragon counts for one combat, and not for the whole turn.
-  - What you play in the middle of an effect can be any side of a card: a land on its back (hideaway, Gix, Yawgmoth Praetor), a prototype, or both halves of a split card with fuse. Powerbalance compares
-    the spells and not the cards, and Spelltwine has to cast its copies if it can.
-  - Oblivion Sower no longer takes face-down cards. Valakut Exploration counts what really reached a graveyard. G'raha Tia, Scion Reborn also makes a Hero when you pay 0 life. Gluntch, the Bestower
-    and blight let the right player put the counters. Yusri, Fortune's Flame draws all its cards at once.
-  - **When several players choose, the active player begins** and the others follow in turn order (101.4), whoever controls the spell.
-  - Winds of Abandon lets a player search once for all of the lands. The tokens of Curse of the Swine, Rampage of the Clans and Chaos Mutation come at the same time.
-  - Sylvan Library and Vivien, Champion of the Wilds let you put cards back in any order. Gryff's Boon and Smoke Shroud return attached, so nobody is asked first what they enchant. Nine-Lives
-    Familiar comes back to whoever had borrowed it. Necrodominance lets you pay for more cards than your library has.
-  - Archfiend of Depravity lets a player keep fewer than two creatures, as "up to two" says.
-- **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
-  card is the reason when its ability cannot be used.
-  - When you look at the top card of your library, one question shows the card and names everything that can happen to it: "Forest is on top of your library", with "Put it onto the battlefield tapped"
-    and "Put it into your hand". Before, Risen Reef only asked "Use it?", Gathering Stone and others asked twice, and Explorer's Scope and Raiders' Karve did not show a card that stays there.
 
 ## 0.16.0 - 2026-12-26
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -141,6 +142,9 @@ namespace Commander.Core.Effects
             foreach (var (player, amount) in losses) context.Game.ChangeLife(player.PlayerId, -amount);
             context.LastAmount = losses.Sum(l => l.Amount);
         }
+
+        /// <summary>How much life one player would lose now.</summary>
+        internal int CountForPlayer(EffectContext context, int playerId) => _who.Find(context).Where(p => p.PlayerId == playerId).Sum(p => Math.Max(0, context.EvaluateFor(p, _amount)));
     }
 
     public sealed class DealDamage : Effect
@@ -241,11 +245,22 @@ namespace Commander.Core.Effects
             _anyColor = anyColor;
         }
 
+        private ManaType[] FindColors(EffectContext context) => ColorsOf == null ? Colors : ColorsOf.Recall(context).SelectMany(o => o.Effective.Colors).Distinct().ToArray();
+
+        internal override IEnumerable<IReadOnlyList<ComingMana>> FindMana(EffectContext context, ManaUnit like)
+        {
+            var colors = FindColors(context);
+            var (times, count) = (Math.Max(0, Times?.Evaluate(context) ?? 1), colors.Length == 0 ? 0 : Math.Max(0, _anyColor?.Evaluate(context) ?? 0));
+            var always = Enumerable.Repeat(_mana, times).SelectMany(m => m).Select(type => new[] { type }).ToList();
+            var choices = count == 0 || !IsOneColor ? new[] { colors } : colors.Select(color => new[] { color });
+            return choices.Select(choice => always.Concat(Enumerable.Repeat(choice, count)).Select(types => new ComingMana(like.As(types[0], Restriction, IsKept), types)).ToList());
+        }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Mana that is kept is not lost at the end of each step, only at the end of the turn.
             for (var i = Times?.Evaluate(context) ?? 1; i > 0; i--) context.Game.AddMana(context.ControllerId, _mana, IsKept, Restriction);
-            var colors = ColorsOf == null ? Colors : ColorsOf.Recall(context).SelectMany(o => o.Effective.Colors).Distinct().ToArray();
+            var colors = FindColors(context);
             var count = colors.Length == 0 ? 0 : _anyColor?.Evaluate(context) ?? 0;
             ManaType? same = null;
             for (var i = 0; i < count; i++)

@@ -668,11 +668,13 @@ namespace Commander.Core.Cards
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
             if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
-            if ((StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text)) && !MovesCardOfLibrary(cost, text))
+            var isAfterCounter = CounterBeforeMana.IsMatch(text);
+            if ((StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text) || isAfterCounter) && !MovesCardOfLibrary(cost, text))
             {
                 if (isForOthers || isOnlyOnce) return false;
                 var start = _behavior.ManaOptions.Count;
-                if (!TryManaAbility(cost, costText, text, isSorcerySpeed ? And(condition, SorceryTime) : condition)) return false;
+                var when = isSorcerySpeed ? And(condition, SorceryTime) : condition;
+                if (!(isAfterCounter ? TryManaAfterCounter(cost, costText, text, when) : TryManaAbility(cost, costText, text, when))) return false;
                 foreach (var option in _behavior.ManaOptions.Skip(start)) option.OnceFor = isOnce ? line : null;
                 return true;
             }

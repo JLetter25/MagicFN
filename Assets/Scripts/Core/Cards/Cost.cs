@@ -235,6 +235,12 @@ namespace Commander.Core.Cards
 
         public bool HasX => Gathering?.IsOfTotalX == true || IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsOfValueX || IsOfPowerX || IsEnergyX || IsGraveyardExileX || IsBlightX || Mana?.XCount > 0;
 
+        /// <summary>Whether the card itself leaves for it.</summary>
+        internal bool TakesSource => SacrificesSource || ReturnsSource || ExilesSource || PutsSourceOnBottom;
+
+        /// <summary>Whether the card itself has to stay where it is until this is paid.</summary>
+        internal bool NeedsSource => TakesSource || TapsSource || UntapsSource || DiscardsSource || ExertsSource || UnattachesSource || IsLoyalty || RemovesCounterType != null || AddsCounterType != null;
+
         /// <summary>Whether it takes nothing but counters of the card itself, or energy. Then nobody has to choose anything for it.</summary>
         internal bool TakesOnlyCounters => (Energy > 0 || RemovesCounterCount > 0) && Text == new Cost { Energy = Energy, RemovesCounterType = RemovesCounterType, RemovesCounterCount = RemovesCounterCount }.Text;
 

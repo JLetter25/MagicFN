@@ -262,7 +262,7 @@ namespace Commander.Table3D
             _questionPicture.style.display = DisplayStyle.None;
             var (title, text, help) = _shownView.Seats[pile.SeatId].DescribePile(pile.Zone, pile.SeatId == TableGame.You);
             ShowQuestionText(title, text, help);
-            var plays = cards.Select(c => _game.GetActions(c)).ToList();
+            var plays = cards.Select(c => _game.GetActions(c).Concat(_game.GetManaActions(c)).ToList()).ToList();
             if (!IsNewContent($"{pile.SeatId}|{pile.Zone}|{string.Join("|", cards.Select((c, i) => $"{c.CardIds[0]}{string.Join("/", plays[i].Select(a => a.Text))}"))}", hasPictures: true)) return;
             for (var i = 0; i < cards.Count; i++)
             {

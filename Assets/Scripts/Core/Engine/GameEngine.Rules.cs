@@ -88,11 +88,18 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Casting while something resolves
 
-        /// <summary>The ways in which an effect could let a player cast a card right now.</summary>
-        private List<Announcement> FindWaysToCast(PlayerState player, CardInstance card, PlayPermission permission, CardFilter spells) => (permission.IsTransformed ? new[] { 1 } : card.PlayableFaces)
-            .Where(i => !card.GetFace(i).IsLand && !ActionRules.IsFusedElsewhere(player, card, i))
-            .Where(i => spells?.MatchesSpell(card, i, new EffectContext(State, card, player.PlayerId)) != false && ActionRules.FindCastingBan(State, player, card, i) == null)
-            .SelectMany(i => ActionRules.GetWaysToCast(State, player, card, i, permission, tapsForMana: true)).Where(w => w.FindProblem() == null).ToList();
+        /// <summary>The ways in which an effect could let a player cast a card right now. Where the game cannot pay for any of them, the player may still be able to do it by hand (605.3a).</summary>
+        private List<Announcement> FindWaysToCast(PlayerState player, CardInstance card, PlayPermission permission, CardFilter spells)
+        {
+            var all = (permission.IsTransformed ? new[] { 1 } : card.PlayableFaces)
+                .Where(i => !card.GetFace(i).IsLand && !ActionRules.IsFusedElsewhere(player, card, i))
+                .Where(i => spells?.MatchesSpell(card, i, new EffectContext(State, card, player.PlayerId)) != false && ActionRules.FindCastingBan(State, player, card, i) == null)
+                .SelectMany(i => ActionRules.GetWaysToCast(State, player, card, i, permission, tapsForMana: true)).ToList();
+            var possible = all.Where(w => w.FindProblem() == null).ToList();
+            if (possible.Count > 0 || !ManaByHand.IsAvailable(State, player)) return possible;
+            foreach (var way in all) way.IsByHand = true;
+            return all.Where(w => w.FindProblem() == null).ToList();
+        }
 
         IReadOnlyList<int> IGameEffects.FindSidesToCast(int playerId, int cardId, PlayPermission permission, CardFilter spells) =>
             State.TryGetCard(cardId, out var card) ? FindWaysToCast(State.GetPlayer(playerId), card, permission, spells).Select(w => w.FaceIndex).Distinct().ToList() : new List<int>();

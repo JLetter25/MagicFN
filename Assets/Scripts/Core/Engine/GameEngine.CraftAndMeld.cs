@@ -33,7 +33,7 @@ namespace Commander.Core.Engine
             var chosen = new List<CardInstance>();
             while (true)
             {
-                var cards = materials.FindNext(chosen, a.FindCraftMaterials().ToList(), a.Context);
+                var cards = a.LeaveOutNeeded(CostKind.ExilePermanent, materials.FindNext(chosen, a.FindCraftMaterials().ToList(), a.Context));
                 var isEnough = materials.IsComplete(chosen.Count);
                 if (cards.Count == 0)
                 {

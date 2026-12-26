@@ -69,7 +69,25 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- After mana
 
         private static readonly Regex CounterAfterMana = new Regex(@"^Put an? (?<type>[a-z]+) counter on (?:~|it)\.$", Options);
+        private static readonly Regex CounterBeforeMana = new Regex(@"^(?<put>Put an? (?<type>[a-z]+) counter on ~\.) (?<add>Add X mana [^.]+, where X is the number of \k<type> counters on ~)\.$", Options);
         private static readonly Regex OtherAfterMana = new Regex(@"^(?:Draw a card|You get (?:an?|one|two|three) rad counters?|Roll a d\d+|Each player loses \d+ life|Each opponent gains \d+ life|If you control [^.]+, you gain \d+ life|When you next cast an? [^,.]+? spell this turn, that [a-z]+ enters with [^.]+)\.$", Options);
+
+        /// <summary>
+        /// "{T}: Put a charge counter on this artifact. Add X mana of any one color, where X is the number of charge counters on this artifact." The new
+        /// counter counts already, so this is the same as if it was put there after the mana, and X was as much more.
+        /// </summary>
+        private bool TryManaAfterCounter(Cost cost, string costText, string text, Condition condition)
+        {
+            var match = CounterBeforeMana.Match(text);
+            if (!match.Success) return false;
+            var (start, type) = (_behavior.ManaOptions.Count, match.Groups["type"].Value.ToLowerInvariant());
+            if (!TryManaAbility(cost, costText, $"{match.Groups["add"].Value}. {match.Groups["put"].Value}", condition)) return false;
+            foreach (var option in _behavior.ManaOptions.Skip(start))
+            {
+                option.CountOf = new Amount($"the {type} counters on ~ and the new one", c => c.Source.GetCounters(type) + GameEngine.CountNewCounters(c.State, c.Source, type, 1, c.ControllerId));
+            }
+            return true;
+        }
 
         /// <summary>What a mana ability does besides making mana. Only things for which nobody has to be asked.</summary>
         private Effect ParseAfterMana(string sentence)

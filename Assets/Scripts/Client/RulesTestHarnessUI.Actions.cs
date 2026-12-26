@@ -37,11 +37,11 @@ namespace Commander.Client
                     break;
                 case DecisionType.DeclareAttackers:
                     ShowCombatPicks(LegalActionGenerator.GetPossibleAttacks(State, player).ToLookup(a => a.AttackerId, a => a.Target), "attacks",
-                        "Declare Attackers", picks => new DeclareAttackers(player, picks.Select(p => new AttackDeclaration(p.Key, p.Value)).ToArray()));
+                        "Declare Attackers", picks => new DeclareAttackers(player, picks.Select(p => new AttackDeclaration(p.Key, p.Value)).ToArray()) { PaysByHand = true });
                     break;
                 case DecisionType.DeclareBlockers:
                     ShowCombatPicks(LegalActionGenerator.GetPossibleBlocks(State, player).ToLookup(b => b.BlockerId, b => GameTarget.Card(b.AttackerId)), "blocks",
-                        "Declare Blockers", picks => new DeclareBlockers(player, picks.Select(p => new BlockDeclaration(p.Key, p.Value.CardId.Value)).ToArray()));
+                        "Declare Blockers", picks => new DeclareBlockers(player, picks.Select(p => new BlockDeclaration(p.Key, p.Value.CardId.Value)).ToArray()) { PaysByHand = true });
                     break;
                 case DecisionType.AssignDamage:
                     ShowDamagePicks(player);
@@ -51,6 +51,7 @@ namespace Commander.Client
                     ShowGroup("Play a card", actions.Where(a => a is PlayLand || a is CastSpell));
                     ShowGroup("Use an ability", actions.OfType<ActivateAbility>());
                     ShowGroup("Get mana", actions.OfType<TapForMana>());
+                    ShowGroup("Get mana while you play it", LegalActionGenerator.GetPlaysByHand(State, player).Select(p => p.Play));
                     break;
             }
             ShowGroup("", actions.OfType<Concede>());

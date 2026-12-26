@@ -65,6 +65,7 @@ namespace Commander.Core.Engine
             _watched.Clear();
             if (_energy.CanRunOut) _watched.Add(_energy);
             if (_life.CanRunOut && watchesLife) _watched.Add(_life);
+            _watched.AddRange(_spare);
             _forWish = forWish;
             _wanted.Clear();
             _groups.Clear();

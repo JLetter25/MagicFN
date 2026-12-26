@@ -49,13 +49,17 @@ namespace Commander.Table3D
         /// <summary>What is happening right now, if that is what asks. What is still being cast is not on the stack yet.</summary>
         private static StackItem FindAsking(GameState state, PendingChoice choice)
         {
-            var top = IsAnnouncement(choice.Type) || IsFromTheRules(choice.Type) ? null : state.Stack.LastOrDefault();
+            var top = IsAnnouncement(choice) || IsFromTheRules(choice.Type) ? null : state.Stack.LastOrDefault();
             return top != null && (choice.CardId == top.SourceCardId || choice.Prompt.StartsWith(top.Name, StringComparison.Ordinal)) ? top : null;
         }
 
         /// <summary>For questions that come up while a spell or ability is announced, and not while it happens.</summary>
-        private static bool IsAnnouncement(ChoiceType type) =>
-            type == ChoiceType.Target || type == ChoiceType.CastingOption || type == ChoiceType.PhyrexianPayment || type == ChoiceType.TriggerOrder || type == ChoiceType.Division;
+        private static bool IsAnnouncement(PendingChoice choice) =>
+            choice.Type == ChoiceType.Target || choice.Type == ChoiceType.CastingOption || choice.Type == ChoiceType.PhyrexianPayment || choice.Type == ChoiceType.TriggerOrder ||
+            choice.Type == ChoiceType.Division || IsMakingMana(choice);
+
+        /// <summary>True while a player makes the mana for something that they can still take back: a spell, an ability, or attacks and blocks that cost something.</summary>
+        private static bool IsMakingMana(PendingChoice choice) => choice.Type == ChoiceType.Payment && choice.Options.Any(o => o.IsCancel);
 
         /// <summary>These questions come from the rules of the game and not from a card.</summary>
         private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize || type == ChoiceType.Sector ||
@@ -95,7 +99,11 @@ namespace Commander.Table3D
                     return choice.Prompt.Contains("graveyard") ? "Usually this does not matter, but one of the cards that you know of looks at how others lie in a graveyard."
                         : choice.Prompt.Contains("bottom") ? "You draw these only after all the others in your library, the highest one first." : "The card on top is the next one to be drawn.";
                 case ChoiceType.X when choice.Prompt.EndsWith("hoose X.", StringComparison.Ordinal): return "A higher X costs more and does more.";
-                case ChoiceType.Payment when choice.Options.Count > 2: return "If you pay, the game taps your lands for it. You can also tap them yourself first.";
+                case ChoiceType.Payment when canCancel && choice.Options.Count == 1: return "The mana that you have made stays until this step is over. You can still use it for something else.";
+                case ChoiceType.Payment when canCancel:
+                    return "The price stays as it is now, whatever you give up for it. Choose what to make mana with. When you pay, the game taps your lands for the rest. " +
+                           "Cancel takes it back, but not what you have given up.";
+                case ChoiceType.Payment when choice.Options.Count > 2: return "If you pay, the game taps your lands for it. You can also make mana for it yourself first.";
                 default: return null;
             }
         }
@@ -158,6 +166,7 @@ namespace Commander.Table3D
                 case ChoiceType.Division: return "divides something among several targets";
                 case ChoiceType.CombatDamage: return $"divides the damage of {card ?? "a creature"}";
                 case ChoiceType.X: return $"chooses a number{about}";
+                case ChoiceType.Payment when IsMakingMana(choice): return "makes mana to pay for something";
                 case ChoiceType.PhyrexianPayment:
                 case ChoiceType.Payment: return $"decides whether to pay{about}";
                 case ChoiceType.Color: return $"chooses a color{about}";

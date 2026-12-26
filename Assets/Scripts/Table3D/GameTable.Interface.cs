@@ -586,6 +586,7 @@ namespace Commander.Table3D
             {
                 actions = _game.GetActions(_selected).Concat(_game.GetManaActions(_selected)).ToList();
                 choices.Add(new Choice { Text = actions.Count == 0 ? $"{_selected.Name} has nothing to do right now." : _selected.Name });
+                if (actions.Count > 0 && _game.ExplainWhyNotPlay(_selected) is string reason) choices.Add(new Choice { Text = reason });
             }
             // Answers that read the same share a button.
             choices.AddRange(actions.GroupBy(a => a.Text).Select(g => new Choice

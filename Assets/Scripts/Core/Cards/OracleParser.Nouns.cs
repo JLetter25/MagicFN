@@ -143,7 +143,9 @@ namespace Commander.Core.Cards
             var types = parts.Select(p => p.Select(ParseType).Where(t => t != null).ToList()).ToList();
             var isOnlyFirstBasic = types[0].Contains("Basic") && types.Skip(1).Any(p => p.Any(t => t != "Land" && !Subtypes.BasicLandTypes.Contains(t)));
             var isOnlyLastCreature = types[types.Count - 1].Count > 1 && types[types.Count - 1].Last() == "Creature" && types.Take(types.Count - 1).Any(p => p.Any(t => Subtypes.FindCardType(t) != t && Subtypes.FindCardType(t) != "Creature"));
-            if (!areRepeated && !haveOwnWords && !isOnlyFirstBasic && !isOnlyLastCreature) return null;
+            // "Enchanted creature or enchantment creature": what is said twice has words of its own each time.
+            var isSameTwice = parts.Select(p => ParseType(p[p.Length - 1])).Where(t => t != null).GroupBy(t => t).Any(g => g.Count() > 1);
+            if (!areRepeated && !haveOwnWords && !isOnlyFirstBasic && !isOnlyLastCreature && !isSameTwice) return null;
             return parts.Select(p => string.Join(" ", p) + (shared == null || SharedNoun.IsMatch(p[p.Length - 1]) ? "" : " " + shared)).ToList();
         }
 

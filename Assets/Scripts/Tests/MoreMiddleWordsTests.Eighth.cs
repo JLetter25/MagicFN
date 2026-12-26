@@ -851,6 +851,23 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void OutOfTimeOfAPlayerWhoLeavesGivesBackOnlyTheOthers()
+        {
+            foreach (var isPhasedOut in new[] { false, true })
+            {
+                var game = Start();
+                var mine = game.Put(0, TestGame.Bear);
+                var theirs = game.Put(1, TestGame.Bear);
+                var time = game.Resolve(0, Real("Out of Time"), "WWW");
+                game.ResolveStack();
+                if (isPhasedOut) Effects(game).PhaseOut(new[] { time.InstanceId });
+                game.Submit(new Concede(0));
+                Assert.That((game.Player(0).HasLost, mine.HasLeftGame, game.Player(0).Battlefield.Count), Is.EqualTo((true, true, 0)), "702.26k");
+                Assert.That((theirs.Zone, GameChecks.FindProblem(game.State, false)), Is.EqualTo((ZoneType.Battlefield, (string)null)));
+            }
+        }
+
+        [Test]
         public void OmenpathJourneyPutsLandsOntoTheBattlefield()
         {
             var game = Start();

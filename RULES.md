@@ -288,6 +288,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.154 | Enlist, asked when the trigger resolves | Tested | `SeldomSentencesTests.EnlistAddsThePowerOfTheTappedCreature` |
 | 702.61 | Split second | Tested | `WordingFamilyTests.SamutGivesSplitSecond`, `MoreMiddleWordsTests.ShadowGivesSplitSecondForArtifactMana` |
 | 702.26 | Phasing out | Tested | `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn`, `RealEffectTests.PhasingOutDoesNotTriggerAnything`, `MoreMiddleWordsTests.KaitoHidesInHisFirstTurn` |
+| 702.26k | What is phased out leaves with its owner | Tested | `MoreMiddleWordsTests.OutOfTimeOfAPlayerWhoLeavesGivesBackOnlyTheOthers` |
 | 702.24, 702.30, 702.88 | Cumulative upkeep, echo and rebound | Tested | `RealKeywordTests.CumulativeUpkeepGrows`, `RealKeywordTests.EchoIsPaidOnce`, `RealKeywordTests.ReboundCastsTheSpellAgainInTheNextUpkeep` |
 | 702.53, 702.83, 702.116 | Transmute, exalted and myriad | Tested | `RealKeywordTests.TransmuteFindsTheSameManaValue`, `RealEffectTests.ExaltedOnlyCountsALoneAttacker`, `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents` |
 | 702.75 | Hideaway | Tested | `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |

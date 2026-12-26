@@ -82,10 +82,13 @@ namespace Commander.Core.Engine
             if (leaving.Count > 0) WriteLog($"{string.Join(", ", leaving.Select(c => c.Name))} {(leaving.Count == 1 ? "phases" : "phase")} out.");
         }
 
+        /// <summary>Without the cards of players who have left the game, who took them along (702.26k).</summary>
+        private List<CardInstance> FindPhasedOut() => State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && !c.HasLeftGame).ToList();
+
         /// <summary>Nothing enters the battlefield by this, so no ability triggers and no counters are lost.</summary>
         private void PhaseIn(PlayerState player)
         {
-            var away = State.Cards.Where(c => c.Zone == ZoneType.PhasedOut).ToList();
+            var away = FindPhasedOut();
             // What is attached to something comes back together with it, whoever controls it.
             PhaseIn(away, away.Where(c => c.ControllerId == player.PlayerId && !away.Any(host => host.InstanceId == c.AttachedToId) && State.LinkedPhases.All(l => l.Card != c)).ToList());
         }
@@ -177,7 +180,8 @@ namespace Commander.Core.Engine
             if (links.Count == 0) return;
             State.LinkedPhases.RemoveAll(links.Contains);
             foreach (var link in links.Where(l => l.ReturnsTapped)) link.Card.IsTapped = true;
-            PhaseIn(State.Cards.Where(c => c.Zone == ZoneType.PhasedOut).ToList(), links.Select(l => l.Card).Where(c => c.Zone == ZoneType.PhasedOut).ToList());
+            var away = FindPhasedOut();
+            PhaseIn(away, links.Select(l => l.Card).Where(away.Contains).ToList());
         }
 
         private bool HasCardsToReturn()

@@ -645,7 +645,7 @@ namespace Commander.Core.Cards
             // The Mindskinner
             ["If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."] = (p, line) => p.Always(line, new RuleChange(RuleType.Damage)
             {
-                Prevents = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
+                Prevents = true, ActsOnAllDamage = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
                 WhenPrevented = (game, c, _, __, amount) =>
                 {
                     foreach (var player in PlayerSet.Opponents.Find(c)) game.Mill(player.PlayerId, player.Library.Take(game.FindMillCount(player.PlayerId, amount)).Select(o => o.InstanceId).ToList());

@@ -98,6 +98,8 @@ namespace Commander.Core.Cards
                 var moved = FindMoved(match.Groups["how"].Value, filter, isOwn);
                 // "If you sacrificed an Angel this way, ... equal to its toughness."
                 if (isYou && n == 1 && _scope.Sacrificed != null && match.Groups["how"].Value.StartsWith("sacr", StringComparison.OrdinalIgnoreCase)) _scope.It = _scope.Sacrificed;
+                // "... you may return another permanent card from your graveyard": none of those.
+                if (isYou) _scope.MovedByYou = moved;
                 return new Condition(text, c => moved(c).Count() >= n);
             }
             match = HurtThisWay.Match(text);

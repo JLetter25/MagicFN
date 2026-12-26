@@ -496,6 +496,11 @@ namespace Commander.Core.Cards
                 if (noun == null || noun.IsSpell || noun.Filter.Side != Side.You || (noun.IsCard && !noun.HasZone)) return null;
                 var count = other ? 1 : ParseNumber(chosen.Groups["count"].Value);
                 if (count == null) return null;
+                if (other && _isSpell && _scope.MovedByYou is Func<EffectContext, IEnumerable<CardSnapshot>> moved)
+                {
+                    var before = noun.Filter.Where;
+                    noun.Filter.Where = (card, c) => before?.Invoke(card, c) != false && moved(c).All(m => m.CardId != card.InstanceId);
+                }
                 _scope.Before.Add(new ChooseCards(PlayerSet.You, noun.Filter, noun.Zone, count));
                 return _scope.Mention(CardSet.Selected);
             }
@@ -552,7 +557,8 @@ namespace Commander.Core.Cards
                     DependsOnX = noun.LimitIsX || (total.Success && total.Groups["n"].Value == "X"),
                     Total = limit,
                     CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),
-                    IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0)
+                    IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0),
+                    DistinctFrom = count > 1 && !target.Groups["other"].Success ? first : 0
                 });
             }
             // In "destroy target land an opponent controls. That player ...", that is its controller.

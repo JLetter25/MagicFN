@@ -144,6 +144,9 @@ namespace Commander.Core.Cards
             /// <summary>"Those creatures" after "for each creature you control".</summary>
             public CardSet Those;
 
+            /// <summary>What "if you sacrificed a permanent this way" was about, for "another" after it.</summary>
+            public Func<EffectContext, IEnumerable<CardSnapshot>> MovedByYou;
+
             /// <summary>What "destroyed this way" and "it can't be regenerated" are about.</summary>
             public DestroyPermanent Destroyed;
 

@@ -297,7 +297,7 @@ namespace Commander.Core.Cards
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 var (after, those) = (_scope.It, _scope.That);
-                if (before != null && Regex.IsMatch(where.Groups["rest"].Value, "^(?:create |(?:look at|reveal|exile) the top X cards of your library$)", Options)) (_scope.It, _scope.That) = (before, that);
+                if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:(?:you )?create |(?:look at|reveal|exile) the top X cards of your library$)", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
@@ -580,10 +580,10 @@ namespace Commander.Core.Cards
                 var isOther = m.Groups["n"].Value == "another";
                 var filter = p.ParsePermanents((isOther ? "another " : "") + m.Groups["what"].Value);
                 var count = isOther ? 1 : p.ParseNumber(m.Groups["n"].Value);
-                // Nothing keeps track of what was sacrificed, so "that creature" would be understood wrongly.
+                // "That creature" is only clear when one player sacrifices one.
                 p._scope.Mention(null);
                 var isOne = isOther || Regex.IsMatch(m.Groups["n"].Value, "^(?:an?|one)$", Options);
-                if (isOne && p.IsYou && p._scope.Sacrificed == null) p._scope.Sacrificed = p._scope.Mention(CardSet.Sacrificed);
+                if (isOne && !p._who.Text.StartsWith("each ", StringComparison.Ordinal) && p._scope.Sacrificed == null) p._scope.Sacrificed = p._scope.Mention(CardSet.Sacrificed);
                 return filter == null || count == null ? null : new Sacrifice(p._who, count, filter);
             }),
             new Rule("look at the top (?<n>#) cards of your library, then put them back in any order", (p, m) => p.IsYou ? p.With(m, n => new ArrangeTop(n)) : null),

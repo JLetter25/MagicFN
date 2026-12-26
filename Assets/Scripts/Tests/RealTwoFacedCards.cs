@@ -252,6 +252,13 @@ namespace Commander.Tests
                     "greater, transform this enchantment."),
                 Card("Gnarled Grovestrider", "", "Creature — Treefolk",
                     "Vigilance\nOther creatures you control have vigilance.", "3", "6")),
+            TestCards.TwoFaced("transform",
+                Card("Dowsing Device", "{1}{R}", "Artifact",
+                    "Whenever this artifact or another artifact you control enters, up to one target creature you control gets +1/+0 and gains haste until end of " +
+                    "turn. Then transform this artifact if you control four or more artifacts."),
+                Card("Geode Grotto", "", "Land — Cave",
+                    "(Transforms from Dowsing Device.)\n{T}: Add {R}.\n{2}{R}, {T}: Until end of turn, target creature gains haste and gets +X/+0, where X is the " +
+                    "number of artifacts you control. Activate only as a sorcery.")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Drowner of Truth", "{5}{G/U}{G/U}", "Creature — Eldrazi",
                     "Devoid (This card has no color.)\nWhen you cast this spell, if {C} was spent to cast it, create two 0/1 colorless Eldrazi Spawn creature " +

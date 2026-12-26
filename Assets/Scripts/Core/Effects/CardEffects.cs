@@ -438,6 +438,8 @@ namespace Commander.Core.Effects
         /// <summary>For "until your next turn", and for changes that never end, such as "it gains haste".</summary>
         public Duration Duration { get; internal set; }
 
+        internal bool RemovesAbilities(EffectContext context) => _create(context)?.RemovesAbilities == true;
+
         protected override void Apply(EffectContext context) =>
             context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration, context.ControllerId));
     }

@@ -109,20 +109,23 @@ namespace Commander.Core.State
         /// </summary>
         private int? FindHandSizeLimit()
         {
-            if (HasNoMaximumHandSizeForever) return null;
             int? size = MaximumHandSize;
-            foreach (var change in Game.FindStatics(s => s.RemovesMaximumHandSize || s.SetsHandSize != null || s.MaximumHandSize != 0).OrderBy(s => s.Source.Zone == ZoneType.Battlefield ? s.Source.Timestamp : int.MaxValue))
+            var since = NoMaximumHandSizeSince;
+            foreach (var change in Game.FindStatics(s => s.RemovesMaximumHandSize || s.SetsHandSize != null || s.MaximumHandSize != 0).OrderBy(BeginOf))
             {
+                if (BeginOf(change) > since) (size, since) = (null, null);
                 var (ability, isYours) = (change.Ability, change.ControllerId == PlayerId);
                 if (ability.RemovesMaximumHandSize) size = isYours || ability.IsForEveryone ? null : size;
                 else if (ability.SetsHandSize is int set) size = isYours ? set : size;
                 else if (Cards.RuleChange.IsAbout(ability.HandSizeOf, change.ControllerId, PlayerId)) size += ability.MaximumHandSize;
             }
-            return size == null ? size : Math.Max(0, size.Value);
+            return size == null || since != null ? null : (int?)Math.Max(0, size.Value);
         }
 
-        /// <summary>For "for the rest of the game".</summary>
-        internal bool HasNoMaximumHandSizeForever { get; set; }
+        private static int BeginOf(Cards.ActiveStatic change) => change.Source.Zone == ZoneType.Battlefield ? change.Source.Timestamp : int.MaxValue;
+
+        /// <summary>When "you have no maximum hand size for the rest of the game" began, or null.</summary>
+        internal int? NoMaximumHandSizeSince { get; set; }
 
         /// <summary>Paying life means losing it, so it does not work when the life total can't change.</summary>
         internal bool CanPayLife(int amount) => amount <= 0 || (Life >= amount && !Game.FindRules(Cards.RuleType.LifeCannotChange, this).Any() && !Game.FindRules(Cards.RuleType.CannotLoseLife, this).Any());

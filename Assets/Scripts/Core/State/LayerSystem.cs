@@ -135,6 +135,7 @@ namespace Commander.Core.State
             void Apply(Layer layer) => LayerSystem.Apply(layer, state, permanents, effects, record);
 
             Apply(Layer.Types);
+            foreach (var card in permanents) card.Effective.DropTypesOfOthers();
             foreach (var card in permanents) card.Effective.AddLandMana();
             Apply(Layer.Colors);
             Apply(Layer.Abilities);

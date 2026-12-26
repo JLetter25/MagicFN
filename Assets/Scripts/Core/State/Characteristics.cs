@@ -144,6 +144,17 @@ namespace Commander.Core.State
 
         internal void AddTypes(IEnumerable<string> types) => _types.UnionWith(types);
 
+        /// <summary>
+        /// "It's an Angel in addition to its other types" does nothing for what is no creature (205.3d). A land that is one only until
+        /// end of turn is no Angel after that, but is one again as soon as it becomes a creature again.
+        /// </summary>
+        internal void DropTypesOfOthers()
+        {
+            if (_types.Contains("Creature") || _types.Contains("Kindred")) return;
+            _types.RemoveWhere(Subtypes.IsCreatureType);
+            _isEveryCreatureType = false;
+        }
+
         internal void SetColors(IEnumerable<ManaType> colors)
         {
             _colors.Clear();

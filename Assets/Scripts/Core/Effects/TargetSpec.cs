@@ -94,6 +94,12 @@ namespace Commander.Core.Effects
         /// <summary>False when it may be the same target as another one, because the text says "target" again.</summary>
         public bool IsDistinct { get; internal set; }
 
+        /// <summary>
+        /// Which of the targets it has to differ from: this one and those after it. In "deals damage to any target. Tap two target permanents",
+        /// the second word "target" may choose the first one again (601.2c).
+        /// </summary>
+        internal int DistinctFrom { get; set; }
+
         /// <summary>For "that each have a different mana value": none of the other targets may have the same.</summary>
         internal bool HasOwnManaValue { get; set; }
 
@@ -124,7 +130,7 @@ namespace Commander.Core.Effects
         /// <summary>Whether this target goes together with the ones that were chosen before it.</summary>
         internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, EffectContext context) => GoesWith(target, before, context.State) && FitsAfter?.Invoke(target, before.ToList(), context.State) != false && (Total == null || Total.Allows(target, before, context));
 
-        private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Contains(target)) &&
+        private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Skip(DistinctFrom).Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
             (!HasOwnName || !(target.CardId is int own) || before.All(b => !(b.CardId is int other) || state.GetCard(other).Name != state.GetCard(own).Name)) &&
             (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId)) &&

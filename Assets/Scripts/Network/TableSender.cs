@@ -99,6 +99,8 @@ namespace Commander.Network
             {
                 _writer.Write((byte)mana.Type);
                 _writer.Write(mana.Count);
+                _writer.Write(mana.Limit);
+                _writer.Write(mana.IsKept);
             });
             WriteOptionalCard(seat.Library);
             WriteOptionalCard(seat.Graveyard);
@@ -166,6 +168,7 @@ namespace Commander.Network
             _writer.Write(_game.IsOver);
             _writer.Write(_game.Prompt);
             _writer.Write(_game.Explanation);
+            _writer.Write(_game.Outcome);
             _writer.Write(_game.WaitingFor ?? "");
             WriteOptionalCard(_game.GetTopOfStack());
             _writer.WriteList(_game.GameArrows.ToList(), arrow =>
@@ -241,6 +244,8 @@ namespace Commander.Network
                 _writer.WriteOptional(offer.PlayerId is int player ? Renumber(player) : (int?)null);
                 _writer.Write(offer.IsQuiet);
                 _writer.Write(offer.IsAbility);
+                _writer.Write(offer.Details != null);
+                if (offer.Details != null) WriteDetails(offer.Details);
             });
             // Only questions can be about cards that are not on the table, such as those in the guest's library.
             foreach (var answer in answers) WriteOptionalCard(_game.GetCard(answer));
@@ -251,6 +256,22 @@ namespace Commander.Network
                 _writer.Write(shown.IsAsked);
             });
             _writer.WriteList(_game.GetPlayProblems(), WriteReason);
+            _writer.WriteList(_game.GetClosedAnswers(), WriteDetails);
+            _writer.WriteList(_game.GetAllClosedActions(), card =>
+            {
+                _writer.Write(card.CardId);
+                _writer.WriteList(card.Closed, WriteDetails);
+            });
+        }
+
+        private void WriteDetails(ActionDetails details)
+        {
+            foreach (var text in new[] { details.Name, details.Cost, details.Text, details.Meaning, details.Now, details.Problem }) _writer.Write(text);
+            _writer.WriteList(details.Targets, target =>
+            {
+                _writer.WriteOptional(target.CardId);
+                _writer.WriteOptional(target.PlayerId is int player ? Renumber(player) : (int?)null);
+            });
         }
 
         private void WriteCombat()

@@ -196,7 +196,7 @@ namespace Commander.Table3D
             Graveyard = Pile(state, id, player.Graveyard, viewerId);
             Exile = Pile(state, id, player.Exile, viewerId);
 
-            Mana = player.ManaPool.Units.GroupBy(u => u.Type).OrderBy(g => g.Key).Select(g => (g.Key, g.Count())).ToList();
+            Mana = FloatingMana.Find(state, player);
 
             // What is attached to something lies with it, also on the side of another player.
             var rows = player.Battlefield.Where(c => FindHost(state, c) == null).ToLookup(GetRow);
@@ -233,7 +233,7 @@ namespace Commander.Table3D
         /// <summary>How many cards the player has in the hand and library.</summary>
         public string Sizes => $"Hand {Hand.Count}, Library {Library?.Count ?? 0}";
 
-        /// <summary>Poison, commander damage, commander tax, any mana, other counters, what the player is or has, and a hand that is revealed.</summary>
+        /// <summary>Poison, commander damage, commander tax, other counters, what the player is or has, and a hand that is revealed.</summary>
         public string Details { get; internal set; }
 
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
@@ -258,8 +258,11 @@ namespace Commander.Table3D
         /// <summary>All three rows.</summary>
         public IEnumerable<TableCard> Battlefield => FrontRow.Concat(SideRow).Concat(BackRow);
 
-        /// <summary>The mana that was made and not spent yet, which is lost at the end of this part of the turn.</summary>
-        public IReadOnlyList<(ManaType Type, int Count)> Mana { get; internal set; } = Array.Empty<(ManaType, int)>();
+        /// <summary>The mana that was made and not spent yet, most of which is lost at the end of this part of the turn.</summary>
+        public IReadOnlyList<FloatingMana> Mana { get; internal set; } = Array.Empty<FloatingMana>();
+
+        /// <summary>What some of the mana may only be spent on, such as "red mana only to cast a creature spell".</summary>
+        public IReadOnlyList<string> ManaLimits => Mana.Where(m => m.Limit.Length > 0).Select(m => $"{m.TypeName} mana {m.Limit}").Distinct().ToList();
 
         /// <summary>The same with other cards in the front row.</summary>
         internal SeatView With(IReadOnlyList<TableCard> frontRow)
@@ -353,7 +356,6 @@ namespace Commander.Table3D
             var hidden = player.Exile.Count(c => c.IsHidden);
             if (hidden > 0) details.Add($"Exiled face down {hidden}");
             // How much mana there is has a place of its own. This is only for what it may be spent on.
-            details.AddRange(player.ManaPool.Units.Where(u => u.Restriction != null).Select(u => $"Mana {u.Restriction.Text}").Distinct());
             details.AddRange(player.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{char.ToUpperInvariant(c.Key[0])}{c.Key.Substring(1)} {c.Value}"));
             if (state.MonarchId == player.PlayerId) details.Add("Monarch");
             if (state.InitiativeId == player.PlayerId) details.Add("Initiative");

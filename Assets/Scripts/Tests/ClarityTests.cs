@@ -227,6 +227,14 @@ namespace Commander.Tests
                 Assert.That(text, Does.Not.Contain("(#").And.Not.Contain("(s)").And.Not.Contain("player 0").And.Not.Contain("player 1").And.Not.Contain("~"), "Players do not know such words.");
             }
             foreach (var action in yours.GetActions()) Assert.That(action.Text, Is.Not.Empty);
+            var details = yours.GetActions().Concat(yours.GetAllPlays()).Concat(yours.GetAllManaActions()).Where(a => a.Details != null).Select(a => a.Details).ToList();
+            foreach (var one in details) Assert.That((one.Text + one.Meaning + one.Name + one.Cost).Length > 0 && one.Problem.Length == 0, Is.True, "It says something.");
+            var closed = yours.GetAllClosedActions().SelectMany(c => c.Closed).Concat(yours.GetClosedAnswers()).ToList();
+            foreach (var one in closed) Assert.That(one.Problem, Is.Not.Empty, one.Text);
+            foreach (var text in details.Concat(closed).SelectMany(d => new[] { d.Name, d.Cost, d.Text, d.Meaning, d.Now, d.Problem }).Append(yours.Outcome))
+            {
+                Assert.That(text, Does.Not.Contain("~").And.Not.Contain("  ").And.Not.Contain("..").And.Not.Contain("{}"));
+            }
             var question = yours.GetQuestion();
             Assert.That(question == null, Is.EqualTo(yours.GetActions().Count == 0));
             var shown = question?.Cards.Concat(question.Others).Select(a => a.Text) ?? new string[0];
@@ -284,6 +292,8 @@ namespace Commander.Tests
             Assert.That((games.Any(g => g.Reasons > 0), games.Any(g => g.Explanations > 0), games.Any(g => g.Waits > 0)), Is.EqualTo((true, true, true)));
         }
 
+        private static string Describe(TableAction action) => action.Details is ActionDetails d ? $"{action.Text}|{d.Name}|{d.Cost}|{d.Text}|{d.Meaning}|{d.Now}|{d.Targets.Count}" : action.Text;
+
         private static (int Reasons, int Explanations, int Waits) ReadAsAGuest(int seed)
         {
             var (engine, tables) = CreateGame(seed);
@@ -303,6 +313,9 @@ namespace Commander.Tests
                     if (remote == null) remote = new RemoteTable(news, _ => { });
                     else remote.Receive(news);
                     Assert.That((remote.Explanation, remote.WaitingFor, remote.Prompt), Is.EqualTo((guest.Explanation, guest.WaitingFor, guest.Prompt)));
+                    Assert.That((remote.Outcome, remote.WillLoseMana), Is.EqualTo((guest.Outcome, guest.WillLoseMana)));
+                    Assert.That(remote.GetActions().Select(Describe), Is.EqualTo(guest.GetActions().Select(Describe)));
+                    Assert.That(remote.GetClosedAnswers().Select(c => c.Text + c.Problem), Is.EqualTo(guest.GetClosedAnswers().Select(c => c.Text + c.Problem)));
                     Assert.That(remote.GetShownCards().Select(s => s.Card.Name + s.Note + s.IsAsked), Is.EqualTo(guest.GetShownCards().Select(s => s.Card.Name + s.Note + s.IsAsked)));
                     var here = remote.GetView().Seats.SelectMany(s => s.Battlefield).OrderBy(c => c.CardIds[0]).ToList();
                     var there = guest.GetView().Seats.SelectMany(s => s.Battlefield).OrderBy(c => c.CardIds[0]).ToList();

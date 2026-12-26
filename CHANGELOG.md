@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **You see what an ability does before you use it.** Click a card, and a list opens right beside it instead of at the edge of the screen. Each line has the cost with mana symbols, what it does in the words of the
+  card, and what comes of it now, such as how much loyalty is left. Point at a line, and everything it could be aimed at lights up. Abilities that you cannot use now are there as well, with the reason.
+- **You see what each option does before you choose it.** Every way to cast a spell, such as kicker, overload or flashback, has its whole price and what is different with it. Modes that cannot be chosen are shown with
+  the reason instead of missing. While you choose a target, the table says what will happen to it.
+- What keywords mean is a small line below, which goes away with "Explain words" in the settings.
+- **Unspent mana is hard to miss.** It is shown right above the buttons, too, and turns yellow when it would be lost if you go on. Mana that can only be spent on some things has a golden ring, with an explanation. The
+  mana of your opponents is larger and says that it is mana.
+- Rules text in questions has round mana symbols instead of {2}{U}.
+- Online play has a new version number (15), so everybody needs the new version to play together.
 - **Better arrows for attacks and blocks.** An arrow grows straight out of a socket in the middle of the edge of its card, instead of beginning somewhere beside it, and comes down on its target, where light spreads.
   A block ends in a shield before the attacker, and an attack that is blocked steps back. Arrows to the same target end next to each other in the order of their cards.
 - **A play mat in all colors of your deck.** Until you choose a mat, a deck with several colors gets the mats of all of them as one picture, each flowing into the next, and so do the bots. Before, it got only one of its

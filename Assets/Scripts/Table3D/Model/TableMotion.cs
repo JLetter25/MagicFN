@@ -410,6 +410,13 @@ namespace Commander.Table3D
                 var attacker = next.FirstOrDefault(c => c.Card.IsFaceUp && c.Card.CardIds[0] == hit.Card.CardIds[0] && c.Card.Zone == ZoneType.Battlefield);
                 if (attacker != null) (attacker.Hits, attacker.HitStart, attacker.IsMet) = (FindAim(hit, events), _time, IsMutual(hit, events));
             }
+            // What is attached to a card lies right before it in the layout, and goes along.
+            for (var i = next.Count - 2; i >= 0; i--)
+            {
+                var (card, host) = (next[i], next[i + 1]);
+                if (!card.Card.IsTucked || !(host.Hits is (float _, float _) aim) || host.HitStart != _time) continue;
+                (card.Hits, card.HitStart, card.IsMet) = ((aim.X + card.To.X - host.To.X, aim.Z + card.To.Z - host.To.Z), _time, host.IsMet);
+            }
 
             var shown = new Dictionary<int, MovingCard>();
             foreach (var card in next.Where(c => c.Card.IsFaceUp)) shown[card.Card.CardIds[0]] = card;

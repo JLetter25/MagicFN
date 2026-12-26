@@ -317,7 +317,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
   mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11.
 - The branch `claude/project-thread-vo0mfr` makes the animations three-dimensional: `ArrowObjects`, `EffectLayer`, `TableMotion.Effects.cs` and `CardLift`. It changes only `Table3D`, and guests are sent nothing new, so
-  it does not change `Protocol.Version`. It compiled in Unity together with everything up to pull request 98, and was looked at there in scripted games. The free view, the look without special effects,
+  it does not change `Protocol.Version`. It compiled in Unity together with everything up to pull request 98, including 97, and was looked at there in scripted games. The free view, the look without special effects,
   a built Mac app and a direct online game between two of them were checked with scripted play. Not tried by hand, and not measured how much work it is for the graphics card.
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
   cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-magicfn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.

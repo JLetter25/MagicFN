@@ -337,6 +337,31 @@ namespace Commander.Tests
             CheckArrived(motion, Lay(test));
         }
 
+        [Test]
+        public void WhatIsAttachedGoesAlongWithAnAttacker()
+        {
+            var test = new TestGame(2).Main();
+            var bear = test.Put(0, TestGame.Bear);
+            foreach (var name in new[] { "Boots", "Gloves" }) test.Put(0, MockDecks.Card(name, "{2}", "Artifact — Equipment", "Equipped creature has haste.\nEquip {1}")).AttachedToId = bear.InstanceId;
+            var motion = new TableMotion();
+            motion.Show(Lay(test), new TableEvent[0]);
+            var hit = new TableEvent(TableEventKind.Damage, 0) { Card = TableCard.FaceUp(test.State, 0, new[] { bear }, 0), TargetPlayerId = 1, Amount = 2, IsCombat = true };
+            motion.Show(Lay(test), new[] { hit });
+            var (host, attached) = (motion.Cards.Single(c => c.Card.Name == bear.Name), motion.Cards.Where(c => c.Card.IsTucked).ToList());
+            Assert.That(attached.Count, Is.EqualTo(2));
+            var places = attached.Select(c => (X: c.Now.X - host.Now.X, Z: c.Now.Z - host.Now.Z)).ToList();
+            var start = host.Now.Z;
+            motion.Tick(0.21f);
+            Assert.That(host.Now.Z - start, Is.GreaterThan(1));
+            for (var i = 0; i < 2; i++)
+            {
+                Assert.That(attached[i].Now.X - host.Now.X, Is.EqualTo(places[i].X).Within(0.05f));
+                Assert.That(attached[i].Now.Z - host.Now.Z, Is.EqualTo(places[i].Z).Within(0.05f));
+            }
+            motion.Tick(1);
+            CheckArrived(motion, Lay(test));
+        }
+
         /// <summary>The steps of a slow or fast computer do not end exactly when a flight does.</summary>
         [Test]
         public void ACardIsPutDownWhateverTheSteps([Values(0.007f, 0.0166667f, 0.05f, 0.1f, 0.13f)] float step)

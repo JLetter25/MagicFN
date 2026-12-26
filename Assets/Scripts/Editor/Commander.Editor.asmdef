@@ -1,7 +1,9 @@
 {
     "name": "Commander.Editor",
     "rootNamespace": "Commander.Editor",
-    "references": [],
+    "references": [
+        "Commander.Services"
+    ],
     "includePlatforms": [
         "Editor"
     ],

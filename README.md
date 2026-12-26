@@ -1,8 +1,10 @@
-# MagicFN
+<img src=".github/banner.svg" alt="ManaFN" width="640">
+
+# ManaFN
 
 [![Tests](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml/badge.svg)](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml)
 
-A desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play with friends on
+ManaFN (called MagicFN up to version 0.16.0) is a desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play with friends on
 other computers, against simple bots, or both. The game enforces the rules and carries out the cards, so nobody moves cards by hand. Decks come from
 [Archidekt](https://archidekt.com), and card data and images from [Scryfall](https://scryfall.com).
 
@@ -89,7 +91,7 @@ Services, with Relay turned on for it at [cloud.unity.com](https://cloud.unity.c
 
 ### Make an app for friends
 
-1. In Unity, select **MagicFN > Build App for Friends** in the menu at the top. The first time takes a while.
+1. In Unity, select **ManaFN > Build App for Friends** in the menu at the top. The first time takes a while.
 2. The folder `Builds` opens, with a zip file for Mac and one for Windows. Send your friend the one they need.
 
 The Windows one is only made when **Windows Build Support (Mono)** is installed: Unity Hub > Installs > Add modules.
@@ -98,7 +100,7 @@ The app is not signed by a developer known to Apple or Microsoft, so your friend
 in the zip file says what to do:
 
 - **Mac:** open the app once, then go to System Settings > Privacy & Security and select Open Anyway.
-- **Windows:** extract the zip file, open `MagicFN.exe`, then select More info and Run anyway. With Smart App Control on,
+- **Windows:** extract the zip file, open `ManaFN.exe`, then select More info and Run anyway. With Smart App Control on,
   Windows does not allow it at all.
 
 ### Publish a new version

@@ -13,8 +13,8 @@ namespace Commander.Client
 
         public DeckServices()
         {
-            var cards = new ScryfallDiskCache(Path.Combine(Application.persistentDataPath, "ScryfallCache"));
-            var decks = new DeckDiskCache(Path.Combine(Application.persistentDataPath, "DeckCache"));
+            var cards = new ScryfallDiskCache(Path.Combine(EarlierName.DataFolder, "ScryfallCache"));
+            var decks = new DeckDiskCache(Path.Combine(EarlierName.DataFolder, "DeckCache"));
             Importer = new ArchidektImporter(_http, decks, Debug.LogWarning);
             Scryfall = new ScryfallClient(_http, cards, log: Debug.LogWarning);
         }

@@ -1,6 +1,6 @@
 # Changelog
 
-What each version of MagicFN contains, newest first.
+What each version of ManaFN contains. Up to 0.16.0 it was called MagicFN, newest first.
 
 ## How versions work
 
@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The game is called ManaFN now,** with a logo of its own: a crown of three crystals. It was MagicFN before.
+  - An app from before updates itself as usual, and keeps your decks and settings. Its file is still called MagicFN on your computer, so that shortcuts go on working. On a Mac you can rename it in the Finder.
 - **Cards, arrows and magic in three dimensions.** What lies on the table looks as before, and what moves has height now:
   - Cards are lifted, lean into their flight, cast a shadow, and turn over when they come from a library or a hidden hand. Attackers draw back and then hit their target together with what is attached to them, and what is hit gives way.
   - Arrows are solid, rise over the table, and light runs along them to their target.

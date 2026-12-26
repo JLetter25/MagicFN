@@ -1,9 +1,9 @@
 ---
 name: run-magicfn
-description: Build, run, start, drive, play, test and screenshot the MagicFN app on Linux without Unity. Use when asked to run MagicFN, take a screenshot of the menu or table, click through a game, check that code in Client, Table3D or Relay compiles, try an online game between two players, or see what a card does.
+description: Build, run, start, drive, play, test and screenshot the ManaFN app on Linux without Unity. Use when asked to run ManaFN, take a screenshot of the menu or table, click through a game, check that code in Client, Table3D or Relay compiles, try an online game between two players, or see what a card does.
 ---
 
-MagicFN is a Unity game, and there is no Unity here. `driver.py` takes the newest published Windows app from GitHub Releases,
+ManaFN is a Unity game, and there is no Unity here. `driver.py` takes the newest published Windows app from GitHub Releases,
 compiles the C# code of this working tree into it, and runs it with Wine on a virtual screen. `Bridge.cs` is compiled in too, and
 lets the driver read the screen and use the mouse. So you see the real app with your changes, and you click the real buttons.
 

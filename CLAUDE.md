@@ -1,4 +1,4 @@
-# MagicFN
+# ManaFN
 
 A Unity game for playing the Commander format of Magic: The Gathering with 2 to 4 players. You play against basic
 bots, with friends on other computers, or both. Unity version: **6000.7.1f1**. The language
@@ -82,8 +82,13 @@ Bots take the free places, and are there to test against. They only have to play
   change because they are tapped. The table has no row for the stack: it appears at the right end of your creatures (`TableLayout`).
 - **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
-- **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit
+- **Apps for friends** are made by `AppBuilder` (ManaFN > Build App for Friends), and only `GameTable` is in them. Never commit
   a build. Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice, and Releases is the only place.
+- **The game is called ManaFN** since 2026-12-26 (Javon's choice). Up to version 0.16.0 it was MagicFN, which was too close to a trademark of Wizards. The logo is a crown of three crystals, our own drawing:
+  `Wordmark` in the menu, `Assets/Icon/AppIcon.png` and `.github/banner.svg`, so change all three together. The old name stays only where something depends on it: the app id, `Protocol.Greeting`,
+  Unity's cloud project, the skill `run-magicfn`, and what is needed for older apps. `EarlierName` finds decks and settings saved under it. `AppBuilder` makes every zip file under both names, because apps up to 0.16.0 look for the old
+  one, and an installed app keeps its file name (`AppPlace`). **Renaming the repository on GitHub ends updates for apps up to 0.16.0**, which accept downloads only from the old address. So do that after they
+  have updated. Then `AddForOldApps`, its files in `Tools/publish.sh`, and the old address in `ReleasePage.Address` and `README.md` can go. Newer apps find the page by its number.
 - **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
 - **The app updates itself from GitHub Releases.** Javon chose on 2026-12-25 that finished versions go on that public page. `Updater` in

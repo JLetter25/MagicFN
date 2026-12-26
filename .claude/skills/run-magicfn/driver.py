@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the real MagicFN app without Unity or a screen, and uses it. See SKILL.md next to this file.
+"""Runs the real ManaFN app without Unity or a screen, and uses it. See SKILL.md next to this file.
 
 It takes the newest published Windows app, puts the C# code of this working tree into it, and runs that with Wine.
 """
@@ -18,10 +18,10 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "../../.."))
 RUN = os.environ.get("MAGICFN_RUN", "/tmp/magicfn-run")
-GITHUB = "repos/JLetter25/MagicFN"
+GITHUB = "repos/JLetter25/MagicFN"  # GitHub follows this name after the repository is renamed, too.
 DISPLAY = ":77"
-APP = f"{RUN}/app/MagicFN"
-MANAGED = f"{APP}/MagicFN_Data/Managed"
+APP = f"{RUN}/app/ManaFN"
+MANAGED = f"{APP}/ManaFN_Data/Managed"
 SHOTS = f"{RUN}/shots"
 # In the order in which they need each other. The names are those of the .asmdef files.
 ASSEMBLIES = [
@@ -77,7 +77,7 @@ class App:
             return False
 
     def windows(self):
-        found = subprocess.run(["xdotool", "search", "--name", "^MagicFN$"], env=self.environment(), capture_output=True, text=True)
+        found = subprocess.run(["xdotool", "search", "--name", "^(ManaFN|MagicFN)$"], env=self.environment(), capture_output=True, text=True)
         return set(found.stdout.split())
 
     def focus(self):
@@ -113,7 +113,7 @@ class App:
 def setup():
     """Downloads the newest published app."""
     release = json.loads(run("gh", "api", f"{GITHUB}/releases/latest", capture_output=True).stdout)
-    asset = next(a for a in release["assets"] if a["name"].endswith("-Windows.zip"))
+    asset = max((a for a in release["assets"] if a["name"].endswith("-Windows.zip")), key=lambda a: a["name"])  # ManaFN before MagicFN.
     os.makedirs(RUN, exist_ok=True)
     archive = f"{RUN}/{asset['name']}"
     if not os.path.exists(archive) or os.path.getsize(archive) != asset["size"]:
@@ -122,6 +122,11 @@ def setup():
     shutil.rmtree(f"{RUN}/app", ignore_errors=True)
     shutil.rmtree(f"{RUN}/original", ignore_errors=True)
     run("unzip", "-q", archive, "-d", f"{RUN}/app")
+    old = f"{RUN}/app/MagicFN"
+    if os.path.exists(old):  # The name up to version 0.16.0. The program finds its data by its own name.
+        for ending in (".exe", "_Data"):
+            os.rename(f"{old}/MagicFN{ending}", f"{old}/ManaFN{ending}")
+        os.rename(old, APP)
     shutil.copytree(MANAGED, f"{RUN}/original")
     with open(f"{RUN}/release", "w") as file:
         file.write(release["tag_name"])
@@ -130,7 +135,7 @@ def setup():
 
 def build():
     """Compiles the working tree against the app, and puts it in."""
-    if not os.path.exists(f"{RUN}/release"):
+    if not os.path.exists(f"{RUN}/release") or not os.path.exists(APP):
         setup()
     compiler = sorted(glob.glob("/usr/lib/dotnet/sdk/*/Roslyn/bincore/csc.dll"))[-1]
     libraries = [f for f in glob.glob(f"{RUN}/original/*.dll") if not os.path.basename(f).startswith("Commander.")]
@@ -159,7 +164,7 @@ def build():
 
 
 def add_bridge():
-    path = f"{APP}/MagicFN_Data/RuntimeInitializeOnLoads.json"
+    path = f"{APP}/ManaFN_Data/RuntimeInitializeOnLoads.json"
     with open(path) as file:
         methods = json.load(file)
     if not any(m["className"] == "Bridge" for m in methods["root"]):
@@ -206,7 +211,7 @@ def start(app, size):
         os.remove(app.log)
     others = app.windows()
     width, height = size.split("x")
-    process = subprocess.Popen(["wine", f"{APP}/MagicFN.exe", "-logFile", "Z:" + app.log.replace("/", "\\"), "-screen-fullscreen", "0",
+    process = subprocess.Popen(["wine", f"{APP}/ManaFN.exe", "-logFile", "Z:" + app.log.replace("/", "\\"), "-screen-fullscreen", "0",
                                 "-screen-width", width, "-screen-height", height, "-bridge-port", str(app.port)], env=app.environment(), cwd=app.home, **quiet)
     with open(f"{app.home}/pid", "w") as file:
         file.write(str(process.pid))

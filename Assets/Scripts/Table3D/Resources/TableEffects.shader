@@ -1,6 +1,6 @@
 // The light, sparks and arrows over the table. Everything is one mesh, and each square of it says which shape to draw:
 // see EffectShape in EffectMesh.cs, which has the same numbers. No pictures are needed.
-Shader "MagicFN/Table Effects"
+Shader "ManaFN/Table Effects"
 {
     SubShader
     {

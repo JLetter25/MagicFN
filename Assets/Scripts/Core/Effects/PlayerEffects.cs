@@ -334,6 +334,22 @@ namespace Commander.Core.Effects
         /// <summary>For a number that is different for each player: how many of the places count for one of them. Null for all.</summary>
         internal Func<PlayerState, int> Most { get; set; }
 
+        /// <summary>
+        /// For "each player may search their library": what each of them is asked right before the search, or null. Whoever wants to also chooses
+        /// what they find before the next player decides (101.4, and the ruling for Noble Benefactor, 2008-04-01).
+        /// </summary>
+        private string _question;
+        private ICollection<PlayerState> _willing;
+
+        /// <param name="question">For all players who may search.</param>
+        /// <param name="willing">Gets those who do.</param>
+        internal SearchLibrary Asking(string question, ICollection<PlayerState> willing)
+        {
+            var copy = (SearchLibrary)MemberwiseClone();
+            (copy._question, copy._willing) = (question, willing);
+            return copy;
+        }
+
         private static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
 
         /// <summary>Who searches simply for "a card", without saying which kind, has to find one (rule 701.23d).</summary>
@@ -347,11 +363,24 @@ namespace Commander.Core.Effects
         {
             // Found first, because it may be the controller of the card that was selected before.
             var players = Who.Find(context).Select(p => (Player: p, Searcher: IsByYou ? context.Controller : p)).ToList();
-            var searches = players.Where(p => Searching.IsPossible(context, p.Searcher)).Select(p => (p.Player, p.Searcher, Found: new List<CardInstance>())).ToList();
+            var searches = players.Where(p => Searching.IsPossible(context, p.Searcher, p.Player)).Select(p => (p.Player, p.Searcher, Found: new List<CardInstance>())).ToList();
             context.Selected.Clear();
             // Several players choose one after the other, and then all of it happens at the same time (701.23i and 101.4).
-            foreach (var (player, searcher, found) in searches)
+            foreach (var (player, searcher, found) in searches.ToList())
             {
+                if (_question != null)
+                {
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {_question}", context.Source.InstanceId);
+                    yield return ask;
+                    context.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {context.Source.Name}.");
+                    if (ask.IsYes) _willing.Add(player);
+                    else
+                    {
+                        searches.RemoveAll(s => s.Player == player);
+                        players.RemoveAll(p => p.Player == player);
+                        continue;
+                    }
+                }
                 var most = Math.Min(_destinations.Length, Most?.Invoke(player) ?? _destinations.Length);
                 bool Fits(CardInstance card) => _filter.Matches(card, context) && (!MustShareLandType || found.All(f => BasicLandTypes.Any(t => f.Face.HasType(t) && card.Face.HasType(t))));
                 foreach (var request in Searching.Choose(context, player, searcher, i => $"{Wording.One(_filter.Text)} to put {Describe(_destinations[i])}", Fits, most, found, mustFind: HasToFind)) yield return request;

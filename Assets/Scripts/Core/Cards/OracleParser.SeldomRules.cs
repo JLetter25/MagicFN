@@ -420,7 +420,7 @@ namespace Commander.Core.Cards
             })),
             new StaticRule(@"your opponents can't cast spells with the same name as a card exiled with ~", (p, m) => Only(m, new RuleChange(RuleType.CannotCast)
             {
-                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.HasNameOf(card)) }
+                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsHidden && o.HasNameOf(card)) }
             })),
             new StaticRule(@"players can't cast spells from graveyards or activate abilities of cards in graveyards", (p, m) => new[]
             {

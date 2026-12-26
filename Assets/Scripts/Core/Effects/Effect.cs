@@ -282,6 +282,12 @@ namespace Commander.Core.Effects
             var players = Who.Find(context).ToList();
             // Everybody decides before anybody does it (101.4).
             var doing = new List<(PlayerState Player, Outcome Payment)>();
+            if (Cost == null && players.Count > 1 && _effect.IsForGroup && (_effect is SearchLibrary || _effect is SearchForAmount))
+            {
+                foreach (var player in players) did[player.PlayerId] = 0;
+                foreach (var request in SearchInTurn(context, players, question, did)) yield return request;
+                players.Clear();
+            }
             foreach (var player in players)
             {
                 did[player.PlayerId] = 0;
@@ -316,6 +322,18 @@ namespace Commander.Core.Effects
             if (did.Count < 2 && Who.Text == PlayerSet.You.Text) yield break;
             context.AmountByPlayer.Clear();
             foreach (var pair in did) context.AmountByPlayer[pair.Key] = pair.Value;
+        }
+
+        /// <summary>For searches, which belong to the decision: one player after the other says yes or no and finds something.</summary>
+        private IEnumerable<ChoiceRequest> SearchInTurn(EffectContext context, IReadOnlyCollection<PlayerState> players, string question, Dictionary<int, int> did)
+        {
+            var willing = new List<PlayerState>();
+            context.DecidingPlayers = context.State.TurnOrderFrom(context.State.ActivePlayerId).Where(p => players.Contains(p) && IsPossibleFor(p, context)).Select(p => p.PlayerId).ToList();
+            var search = _effect is SearchForAmount many ? many.Create(context) : (SearchLibrary)_effect;
+            foreach (var request in search.Asking(question, willing).Run(context)) yield return request;
+            context.DecidingPlayers = null;
+            foreach (var player in willing) did[player.PlayerId] = 1;
+            if (willing.Count > 0) context.DecidingPlayerId = willing[willing.Count - 1].PlayerId;
         }
 
         private bool IsPossibleFor(PlayerState player, EffectContext context)

@@ -101,7 +101,7 @@ namespace Commander.Core.Cards
             if (filter == null) return null;
             var (isBoth, type) = (match.Groups["and"].Success, match.Groups["type"].Value);
             return c => c.Controller.Exile.Concat(isBoth ? c.Controller.Graveyard : Enumerable.Empty<CardInstance>())
-                .Where(card => !card.IsFaceDown && filter.Matches(card, c) && (type.Length == 0 || card.GetCounters(type) > 0));
+                .Where(card => !card.IsHidden && filter.Matches(card, c) && (type.Length == 0 || card.GetCounters(type) > 0));
         }
 
         private Amount ParseSentenceAmount(string text)

@@ -21,15 +21,22 @@ namespace Commander.Core.Effects
         /// </summary>
         /// <param name="c">What makes its controller search.</param>
         /// <param name="player">Whose cards are searched.</param>
-        /// <param name="names">The names that are looked for. Without any the zones are searched all the same.</param>
+        /// <param name="names">The names that are looked for. Without any the zones are searched all the same, and for null nobody searches.</param>
         /// <param name="most">How many cards can be exiled.</param>
         /// <param name="isAll">True for "all cards with that name".</param>
         /// <param name="onlyLibrary">For cards that search nothing else.</param>
         public static IEnumerable<ChoiceRequest> ExileNamed(EffectContext c, PlayerState player, IReadOnlyList<string> names, int most, bool isAll, bool onlyLibrary = false)
         {
+            if (names == null)
+            {
+                c.Selected.Clear();
+                c.RememberAs(FromHand, Enumerable.Empty<int>());
+                c.Game.Shuffle(player.PlayerId);
+                yield break;
+            }
             // Whoever cannot search libraries still searches the other two zones.
             var searcher = c.Controller;
-            var canSearch = Searching.IsPossible(c, searcher);
+            var canSearch = Searching.IsPossible(c, searcher, player);
             var library = canSearch ? Searching.FindCards(c, searcher, player) : Enumerable.Empty<CardInstance>();
             var left = (onlyLibrary ? library : player.Graveyard.Concat(player.Hand).Concat(library)).Where(o => o.HasNameOf(names)).ToList();
             var found = isAll ? left.Where(o => o.Zone == ZoneType.Graveyard).ToList() : new List<CardInstance>();
@@ -111,7 +118,8 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ExchangeHand(EffectContext c, PlayerState player)
         {
             var (searcher, found, hand) = (c.Controller, new List<CardInstance>(), player.Hand.Select(o => o.InstanceId).ToList());
-            c.Game.MoveCards(hand, ZoneType.Library);
+            // Their order only matters for somebody who does not see the whole library.
+            c.Game.MoveCards(hand, ZoneType.Library, isInOrder: !c.State.FindRules(RuleType.SearchesOnlyTop, searcher).Any());
             if (c.State.IsMoveOpen) yield return null;
             // "That many" are those that were really put there, and not a commander that went elsewhere.
             var count = hand.Count(id => c.State.GetCard(id).Zone == ZoneType.Library);

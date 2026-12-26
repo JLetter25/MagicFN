@@ -271,11 +271,14 @@ namespace Commander.Core.Effects
             _isTapped = isTapped;
         }
 
-        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        /// <summary>The search with the numbers as they are now.</summary>
+        internal SearchLibrary Create(EffectContext context)
         {
             var counts = Who.Find(context).ToDictionary(p => p, p => Math.Min(100, Math.Max(0, context.EvaluateFor(p, _count))));
-            return new SearchLibrary(_filter, Enumerable.Repeat(_to, counts.Values.DefaultIfEmpty(0).Max()).ToArray()) { IsTapped = _isTapped, Who = Who, Most = player => counts[player] }.Run(context);
+            return new SearchLibrary(_filter, Enumerable.Repeat(_to, counts.Values.DefaultIfEmpty(0).Max()).ToArray()) { IsTapped = _isTapped, Who = Who, Most = player => counts[player] };
         }
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context) => Create(context).Run(context);
     }
 
     /// <summary>"Each player loses half their life, rounded up": an amount that is different for every player.</summary>

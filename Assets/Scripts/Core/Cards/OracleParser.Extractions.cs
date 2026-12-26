@@ -104,7 +104,11 @@ namespace Commander.Core.Cards
             // Read before the player, because "that card" is the one that was mentioned until now.
             var that = _scope.That ?? _scope.It;
             Func<EffectContext, IReadOnlyList<string>> names;
-            if (m.Groups["each"].Success) names = c => c.MovedCards.Where(o => o.To == ZoneType.Exile).SelectMany(o => o.Card.Names).Distinct().ToList();
+            if (m.Groups["each"].Success)
+            {
+                // Without any exiled card nobody searches (ruling for Reap Intellect, 2013-04-15).
+                names = c => c.MovedCards.Any(o => o.To == ZoneType.Exile) ? c.MovedCards.Where(o => o.To == ZoneType.Exile).SelectMany(o => o.Card.Names).Distinct().ToList() : null;
+            }
             else if (m.Groups["chosen"].Success && _scope.ChoosesName) names = c => new[] { c.ChosenType };
             else if (that != null) names = c => that.Recall(c).SelectMany(o => c.Remember(o).Names).Distinct().ToList();
             else return null;

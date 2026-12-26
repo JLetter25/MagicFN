@@ -382,7 +382,7 @@ namespace Commander.Core.State
         private bool _hasGainedSuspend;
 
         /// <summary>In exile, with suspend and with a time counter on it (702.62b).</summary>
-        public bool IsSuspended => Zone == ZoneType.Exile && !IsFaceDown && GetCounters(CounterType.Time) > 0 && (HasGainedSuspend || Face.Behavior.HasSuspend);
+        public bool IsSuspended => Zone == ZoneType.Exile && !IsHidden && GetCounters(CounterType.Time) > 0 && (HasGainedSuspend || Face.Behavior.HasSuspend);
 
         /// <summary>For a creature that was suspended: it has haste until somebody else controls it.</summary>
         internal bool HasSuspendHaste { get; set; }
@@ -715,7 +715,7 @@ namespace Commander.Core.State
         }
 
         /// <summary>True for a card with flashback. Whether it can be paid for is another question.</summary>
-        internal bool IsCastableFromExile => !IsFaceDown && Face.Behavior.IsCastFromExile;
+        internal bool IsCastableFromExile => !IsHidden && Face.Behavior.IsCastFromExile;
         internal bool HasFlashback => PlayableFaces.Any(i => GetFace(i).Behavior.CastingOptions.Any(o => o.IsFromGraveyard)) || GetFace(0).Behavior.BackOption?.IsFromGraveyard == true;
 
         /// <summary>Whether it is a permanent with two doors, also as a copy of one.</summary>

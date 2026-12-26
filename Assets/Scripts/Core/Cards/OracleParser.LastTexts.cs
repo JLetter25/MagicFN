@@ -62,7 +62,7 @@ namespace Commander.Core.Cards
             }
             if (LooksLikeExiled.IsMatch(line))
             {
-                CardInstance Last(EffectContext c) => FindExiledWith(c.State, c.Source).LastOrDefault(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.Face.IsCreature);
+                CardInstance Last(EffectContext c) => FindExiledWith(c.State, c.Source).LastOrDefault(o => o.Zone == ZoneType.Exile && !o.IsHidden && o.Face.IsCreature);
                 _behavior.Statics.Add(new StaticAbility(line)
                 {
                     AppliesTo = TriggerSubject.Source,

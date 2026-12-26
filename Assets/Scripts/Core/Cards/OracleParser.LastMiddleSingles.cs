@@ -77,6 +77,12 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] LastMiddleSinglePassages =
         {
+            // The name is chosen as this resolves, so nobody can respond to it.
+            new Rule(@"Choose an? (?<kind>nonland |land |creature |artifact )?card name\. Search (?<who>target (?:opponent|player))'s graveyard, hand, and library for (?:up to (?<n>[a-z]+)|any number of) cards with that name and exile them\. Then that player shuffles\.", (p, m) =>
+            {
+                var most = m.Groups["n"].Success ? WordIn(m, "n") : int.MaxValue;
+                return !(p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who) ? null : new Script(c => LastMiddleSingles.ExileNamed(c, who, m.Groups["kind"].Value.Trim().ToLowerInvariant(), most));
+            }),
             new Rule(@"Choose an opponent at random(?<fresh> that ~ didn't attack during your last combat)?\. (?<then>.+?) If you can't choose an opponent this way, (?<else>[^.]+)\.", (p, m) =>
             {
                 var before = p._scope.ThatPlayer;

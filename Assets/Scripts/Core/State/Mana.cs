@@ -380,39 +380,66 @@ namespace Commander.Core.State
         }
 
         /// <summary>For "For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
-        internal ManaCost WithPhyrexianBlack() => new ManaCost(Text.Replace("{B}", "{B/P}"));
+        internal ManaCost WithPhyrexianBlack() => new ManaCost(SymbolText.Replace(Text, m => IsFor(m.Groups[1].Value, "B") ? $"{{{m.Groups[1].Value}/P}}" : m.Value));
 
-        /// <summary>Lets 2 life be paid for one of these symbols.</summary>
+        /// <summary>Lets 2 life be paid for one symbol of a color, such as "{G}".</summary>
         internal ManaCost WithOnePhyrexian(string symbol)
         {
-            var at = Text.IndexOf(symbol, StringComparison.Ordinal);
-            return at < 0 ? this : new ManaCost(Text.Substring(0, at) + symbol.Replace("}", "/P}") + Text.Substring(at + symbol.Length));
+            var found = SymbolText.Matches(Text).Cast<Match>().Where(m => IsFor(m.Groups[1].Value, symbol.Trim('{', '}'))).OrderBy(m => m.Length).FirstOrDefault();
+            return found == null ? this : new ManaCost($"{Text.Substring(0, found.Index)}{{{found.Groups[1].Value}/P}}{Text.Substring(found.Index + found.Length)}");
         }
+
+        /// <summary>
+        /// Whether a symbol asks for this color. {B/R} and {2/B} do too, because the player chooses one half of them before anything else
+        /// is decided about the cost (601.2b). Those that can already be paid with life do not.
+        /// </summary>
+        private static bool IsFor(string symbol, string color) => symbol.Split('/') is var parts && parts.Contains(color) && !parts.Contains("P");
 
         public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
 
         /// <summary>
         /// Takes a reduction off this cost. Colored mana that the cost does not contain reduces the generic part
-        /// instead, and nothing goes below zero.
+        /// instead (118.7b, 118.7c), and nothing goes below zero.
         /// </summary>
-        /// <param name="reduction">What to take off.</param>
-        /// <param name="onlyColored">
-        /// For "This effect reduces only the amount of colored mana you pay." Hybrid symbols count as either color.
-        /// </param>
-        public ManaCost Minus(ManaCost reduction, bool onlyColored = false)
+        public ManaCost Minus(ManaCost reduction)
         {
-            var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
-            var generic = Generic - reduction.Generic;
-            var unused = reduction._symbols.Select(s => s.Types[0].ToString()).Where(s => !symbols.Remove(s)).ToList();
-            foreach (var symbol in unused)
-            {
-                if (!onlyColored) generic--;
-                else symbols.Remove(symbols.Find(s => s.Split('/').Contains(symbol)));
-            }
+            var symbols = FindSymbolsWithout(reduction, out var left);
+            var generic = Generic - reduction.Generic - left;
             var x = symbols.FindIndex(IsX);
             if (generic < 0 && x >= 0) symbols[x] = $"X-{-generic + (symbols[x].Length > 1 ? int.Parse(symbols[x].Substring(2)) : 0)}";
-            return new ManaCost((generic > 0 || symbols.Count == 0 ? "{" + Math.Max(0, generic) + "}" : "") +
-                                string.Concat(symbols.Select(s => "{" + s + "}")));
+            return Create(generic, symbols);
+        }
+
+        /// <summary>Takes only the colored mana of a reduction off this cost.</summary>
+        /// <param name="reduction">What to take off.</param>
+        /// <param name="left">How much of it this cost does not have. That counts as generic mana, unless "this effect reduces only the amount of colored mana you pay".</param>
+        internal ManaCost MinusColored(ManaCost reduction, out int left) => Create(Generic, FindSymbolsWithout(reduction, out left));
+
+        private static ManaCost Create(int generic, List<string> symbols) =>
+            new ManaCost((generic > 0 || symbols.Count == 0 ? "{" + Math.Max(0, generic) + "}" : "") + string.Concat(symbols.Select(s => "{" + s + "}")));
+
+        /// <summary>
+        /// The symbols that are left of this cost. One such as {W/U} or {2/W} is taken off by any of its colors, because the player chooses
+        /// that half before the cost is reduced (601.2b). They are shared out so that as many as possible are taken off.
+        /// </summary>
+        private List<string> FindSymbolsWithout(ManaCost reduction, out int left)
+        {
+            var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
+            var colors = reduction._symbols.Select(s => s.Types[0].ToString()).Where(s => !symbols.Remove(s)).ToList();
+            // Which color takes which symbol off. A color that finds none makes another one look for a different symbol.
+            var taken = new Dictionary<int, int>();
+            bool Take(int color, HashSet<int> tried)
+            {
+                for (var i = 0; i < symbols.Count; i++)
+                {
+                    if (!symbols[i].Split('/').Contains(colors[color]) || !tried.Add(i) || (taken.TryGetValue(i, out var other) && !Take(other, tried))) continue;
+                    taken[i] = color;
+                    return true;
+                }
+                return false;
+            }
+            left = Enumerable.Range(0, colors.Count).Count(i => !Take(i, new HashSet<int>()));
+            return symbols.Where((_, i) => !taken.ContainsKey(i)).ToList();
         }
 
         /// <summary>Works out which mana to spend.</summary>

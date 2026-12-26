@@ -28,6 +28,7 @@ namespace Commander.Core.Cards
             (@"(?<=— |, then )\[\+(\d+)\](?!:)", "put $1 loyalty counters on ~"),
             (@"(?<=— |, then )\[[-\u2212](\d+)\](?!:)", "remove $1 loyalty counters from ~"),
             (@"(?<=~ deals damage equal to the number of loyalty counters on )it\b", "~"),
+            (@"(?<=^Whenever you waterbend, earthbend, firebend, or airbend, .+ if you've )done all four\b", "waterbent and earthbent and firebent and airbent"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines
@@ -162,6 +163,12 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Condition>[] LastMiddleConditions =
         {
+            // The whole turn counts, also before the card with this was there.
+            new Reading<Condition>("you've (?<all>(?:water|earth|fire|air)bent(?: and (?:water|earth|fire|air)bent)*) this turn", (p, m) =>
+            {
+                var elements = FindElements(m.Groups["all"].Value);
+                return new Condition(m.Value, c => elements.All(e => c.State.History.Any(h => h.Type == TriggerType.Bends && h.PlayerId == c.ControllerId && h.Element == e)));
+            }),
         };
 
         private static readonly Reading<Amount>[] LastMiddleAmounts =
@@ -172,8 +179,16 @@ namespace Commander.Core.Cards
             new Reading<Amount>("twice (?<what>the number of counters removed this way)", (p, m) => p.ParseExpression(m.Groups["what"].Value) is Amount one ? new Amount(m.Value, c => 2 * one.Evaluate(c)) : null),
         };
 
+        /// <summary>"water" and the like from "waterbend, earthbend, firebend, or airbend".</summary>
+        private static List<string> FindElements(string text) => Regex.Matches(text, "(water|earth|fire|air)ben[dt]", Options).Cast<Match>().Select(m => m.Groups[1].Value.ToLowerInvariant()).ToList();
+
         private static readonly Reading<List<TriggerCondition>>[] LastMiddleEvents =
         {
+            new Reading<List<TriggerCondition>>("you (?<any>(?:water|earth|fire|air)bend(?:(?:, or |, | or )(?:water|earth|fire|air)bend)*)", (p, m) =>
+            {
+                var elements = FindElements(m.Groups["any"].Value);
+                return One(new TriggerCondition(TriggerType.Bends) { Player = Side.You, Fits = (e, _) => elements.Contains(e.Element) });
+            }),
             new Reading<List<TriggerCondition>>("damage is dealt to one of the chosen players", (p, m) => p._choosesPlayer ? Demand(p.ParseEvent("a player is dealt damage"), (e, c) => e.PlayerId is int who && c.Remember(c.Source).ChosenPlayerIds.Contains(who)) : null),
             new Reading<List<TriggerCondition>>("you lose control of (?:~|it)", (p, m) => new List<TriggerCondition>
             {

@@ -898,6 +898,8 @@ namespace Commander.Core.Engine
             foreach (var given in a.Costs.Where(c => c.Gives != null).Select(c => c.Gives.Value)) ((IGameEffects)this).ChangeLife(given.Player.PlayerId, given.Life);
             var sacrificed = CardsFor(CostKind.Sacrifice);
             if (sacrificed.Count > 0) SacrificeCards(sacrificed);
+            // However it was paid (701.67c).
+            foreach (var _ in a.Costs.Where(c => c.IsWaterbend)) Trigger(new TriggerEvent(TriggerType.Bends) { PlayerId = a.Player.PlayerId, Element = "water" });
         }
 
         /// <summary>The player can tap permanents one by one, or pay right away and leave the tapping to the game.</summary>

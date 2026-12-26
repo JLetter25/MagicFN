@@ -83,6 +83,43 @@ namespace Commander.Core.Effects
             if (times > 0) foreach (var request in new WhenYouDo(text, modes) { Number = (0, Math.Min(times, modes.Length)) }.Run(c)) yield return request;
         }
 
+        // ---------------------------------------------------------------- Three zones at once
+
+        /// <summary>
+        /// "Choose a card name. Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them. Then
+        /// that player shuffles." Nobody has to find a card.
+        /// </summary>
+        public static IEnumerable<ChoiceRequest> ExileNamed(EffectContext c, PlayerSet who, string kind, int most)
+        {
+            var names = ChooseCardName.CreateRequest(c.State, c.ControllerId, c.Source, c.Source.Name, kind);
+            yield return names;
+            var name = names.Answer.Label;
+            c.Game.Write($"{c.Controller.Name} names {name}.");
+            if (!(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
+
+            // A split card has two names (709.4a). Whoever cannot search libraries still searches the other two zones.
+            bool HasName(CardInstance card) => card.Name == name || (card.Definition.Layout == "split" && card.Definition.HasName(name));
+            var canSearch = Searching.IsPossible(c, c.Controller);
+            var library = canSearch ? Searching.FindCards(c, c.Controller, player) : Enumerable.Empty<CardInstance>();
+            var left = new (IEnumerable<CardInstance> Cards, string Name)[] { (player.Graveyard, "graveyard"), (player.Hand, "hand"), (library, "library") }
+                .SelectMany(zone => zone.Cards.Where(HasName).Select(o => (Card: o, Place: zone.Name))).ToList();
+            var found = new List<int>();
+            while (left.Count > 0 && found.Count < most)
+            {
+                // Those in the same zone are all alike.
+                var options = left.GroupBy(o => o.Place).Select(g => new ChoiceOption($"Exile {name} from the {g.Key}", g.First().Card.InstanceId)).Append(new ChoiceOption(found.Count == 0 ? "Exile nothing" : "Exile nothing more"));
+                var ask = new ChoiceRequest(ChoiceType.Card, c.ControllerId, $"{c.Source.Name}: which {name} of {player.Name} do you exile?{(most == int.MaxValue ? "" : $" ({found.Count} of {most} chosen)")}", options, c.Source.InstanceId);
+                yield return ask;
+                if (!(ask.CardId is int id)) break;
+                found.Add(id);
+                left.RemoveAll(o => o.Card.InstanceId == id);
+            }
+            if (canSearch) c.Game.ReportSearch(c.ControllerId, player.PlayerId);
+            c.Game.MoveCards(found, ZoneType.Exile);
+            c.Game.Write($"{c.Controller.Name} exiles {Wording.Count(found.Count, "card")} named {name}.");
+            c.Game.Shuffle(player.PlayerId);
+        }
+
         // ---------------------------------------------------------------- What an opponent chooses
 
         /// <summary>For Burning-Rune Demon: two cards from the library, and an opponent chooses which of them goes into the hand. The other one goes into the graveyard.</summary>

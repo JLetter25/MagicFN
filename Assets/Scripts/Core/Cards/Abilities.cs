@@ -420,7 +420,10 @@ namespace Commander.Core.Cards
         ChangesControl,
 
         /// <summary>A player has won a clash.</summary>
-        WinsClash
+        WinsClash,
+
+        /// <summary>A player has airbent, earthbent, firebent or waterbent. The event says which.</summary>
+        Bends
     }
 
     /// <summary>Which card a trigger watches.</summary>

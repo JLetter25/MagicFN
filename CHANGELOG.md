@@ -47,7 +47,10 @@ Changes are first listed under Unreleased. To make a version:
   - A token that leaves the battlefield is never found among cards, and a commander that is shuffled into a library is not on top of it.
   - Only the Role of a card is attached, and not a Food that is created with it (Peregrin Took).
   - Cards with a rule of their own: The Master, Multiplied, Mystic Reflection, Senu, The Deck of Many Things, Burning-Rune Demon, Sokrates, Intuition, Mechtitan Core, Faerie
-    Artisans, Omnath, Locus of All, Comet, Territorial Hellkite, Hofri Ghostforge and Tranquil Frillback work completely.
+    Artisans, Omnath, Locus of All, Comet, Territorial Hellkite, Hofri Ghostforge, Tranquil Frillback, Avatar Aang and The Rise of Sozin work completely.
+  - Abilities can trigger when you waterbend, earthbend, firebend or airbend.
+  - "Costs {W}{U}{B}{R}{G} less" and the like also take off commander tax and {X}, where the cost does not have that color. A symbol such as {W/U} or {2/W} is taken off by
+    its best half (Morophon), and K'rrik and the Defilers let you pay life for the half of their color.
   - A goaded creature attacks a player if it can, and not a planeswalker or a battle. When several effects say whom a creature has to attack, it does as much of it as possible. One
     that can attack nothing but a planeswalker has to do that, and when only one creature may attack, it is one that has to.
   - "Attacks this combat if able" is over with that combat, also when there is another one in the same turn.

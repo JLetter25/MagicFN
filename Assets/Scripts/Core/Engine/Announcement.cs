@@ -724,6 +724,19 @@ namespace Commander.Core.Engine
                 : Ability is ActivatedAbility activated ? ManaPurpose.Activate(Card, activated) : ManaPurpose.Activate(Card)).With(Mana?.XCount > 0, State)
         };
 
+        /// <summary>
+        /// Colored mana comes off first, and what the cost does not have of it is generic mana. (118.7b, 118.7c) That also counts against
+        /// commander tax and X, so it is kept apart.
+        /// </summary>
+        private ManaCost TakeOff(ManaCost mana, ManaCost less, bool isOnlyColored)
+        {
+            _extraGeneric -= less.Generic;
+            if (!less.Colors.Any()) return mana;
+            mana = mana.MinusColored(less, out var left);
+            if (!isOnlyColored) _extraGeneric -= left;
+            return mana;
+        }
+
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>
         private void ApplyCostChanges(ManaCost mana)
         {
@@ -763,20 +776,9 @@ namespace Commander.Core.Engine
             }
             foreach (var (change, times) in always.Where(c => c.Change.Less != null && c.Times > 0))
             {
-                // Generic reductions also count against commander tax and X, so they are kept apart.
-                if (change.Times != null && change.Less.Colors.Any())
-                {
-                    // Mana of that color first, and then generic mana. (118.7c)
-                    for (var i = 0; i < times; i++)
-                    {
-                        if (mana.Text.Contains(change.Less.Text)) mana = mana.Minus(change.Less);
-                        else _extraGeneric--;
-                    }
-                }
-                else if (change.Less.Colors.Any()) mana = mana.Minus(change.Less, change.ReducesOnlyColored);
-                else _extraGeneric -= change.Less.Generic * times;
+                for (var i = 0; i < times; i++) mana = TakeOff(mana, change.Less, change.ReducesOnlyColored);
             }
-            if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = mana.Minus(less, false);
+            if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = TakeOff(mana, less, false);
             if (Option != null)
             {
                 foreach (var rule in State.FindRules(RuleType.OptionCostsLess, Player).Where(r => r.Ability.Rule.Keyword == Option.Name))

@@ -276,6 +276,9 @@ namespace Commander.Core.State
         /// <summary>For FinishesVoting: who voted for what.</summary>
         internal IReadOnlyList<(int PlayerId, int Choice)> Votes { get; set; }
 
+        /// <summary>For Bends: "air", "earth", "fire" or "water".</summary>
+        internal string Element { get; set; }
+
         /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
         internal bool IsFirstInDrawStep { get; set; }
     }

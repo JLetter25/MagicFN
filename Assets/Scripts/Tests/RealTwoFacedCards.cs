@@ -99,6 +99,13 @@ namespace Commander.Tests
                     "Hexproof\nOther permanents you control have hexproof.\nAt the beginning of combat on your turn, put two +1/+1 counters on each creature you " +
                     "control.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "6", "6")),
             TestCards.TwoFaced("transform",
+                Card("Avatar Aang", "{R}{G}{W}{U}", "Legendary Creature — Human Avatar Ally",
+                    "Flying, firebending 2\nWhenever you waterbend, earthbend, firebend, or airbend, draw a card. Then if you've done all four this turn, transform " +
+                    "Avatar Aang.", "4", "4"),
+                Card("Aang, Master of Elements", "", "Legendary Creature — Avatar Ally",
+                    "Flying\nSpells you cast cost {W}{U}{B}{R}{G} less to cast. (This can reduce generic costs.)\nAt the beginning of each upkeep, you may transform " +
+                    "Aang, Master of Elements. If you do, you gain 4 life, draw four cards, put four +1/+1 counters on him, and he deals 4 damage to each opponent.", "6", "6")),
+            TestCards.TwoFaced("transform",
                 Card("Ayara, Widow of the Realm", "{1}{B}{B}", "Legendary Creature — Elf Noble",
                     "{T}, Sacrifice another creature or artifact: Ayara deals X damage to target opponent or battle and you gain X life, where X is the " +
                     "sacrificed permanent's mana value.\n{5}{R/P}: Transform Ayara. Activate only as a sorcery. ({R/P} can be paid with either {R} or 2 " +
@@ -1394,6 +1401,15 @@ namespace Commander.Tests
                 Card("Avatar Yangchen", "", "Legendary Creature — Avatar",
                     "Flying\nWhenever you cast your second spell each turn, airbend up to one other target nonland permanent. (Exile it. While it's exiled, its owner " +
                     "may cast it for {2} rather than its mana cost.)", "4", "5")),
+            TestCards.TwoFaced("transform",
+                Card("The Rise of Sozin", "{4}{B}{B}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Destroy all creatures.\nII — Choose a card name. Search target " +
+                    "opponent's graveyard, hand, and library for up to four cards with that name and exile them. Then that player shuffles.\nIII — Exile this Saga, " +
+                    "then return it to the battlefield transformed under your control."),
+                Card("Fire Lord Sozin", "", "Legendary Creature — Human Noble",
+                    "Menace, firebending 3 (Whenever this creature attacks, add {R}{R}{R}. This mana lasts until end of combat.)\nWhenever Fire Lord Sozin deals " +
+                    "combat damage to a player, you may pay {X}. When you do, put any number of target creature cards with total mana value X or less from that " +
+                    "player's graveyard onto the battlefield under your control.", "5", "5")),
             TestCards.TwoFaced("transform",
                 Card("Thing in the Ice", "{1}{U}", "Creature — Horror",
                     "Defender\nThis creature enters with four ice counters on it.\nWhenever you cast an instant or sorcery spell, remove an ice counter from this " +

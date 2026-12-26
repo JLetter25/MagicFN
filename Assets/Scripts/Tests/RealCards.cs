@@ -258,6 +258,8 @@ namespace Commander.Tests
                 "When this enchantment enters, airbend up to one target creature.\nWhenever a creature you control enters, put a quest counter on this " +
                 "enchantment.\nAt the beginning of your end step, if this enchantment has four or more quest counters on it, exile up to one target creature " +
                 "you control, then return it to the battlefield under its owner's control."),
+            Card("Airbending Lesson", "{2}{W}", "Instant — Lesson",
+                "Airbend target nonland permanent. (Exile it. While it's exiled, its owner may cast it for {2} rather than its mana cost.)\nDraw a card."),
             Card("Ajani, Mentor of Heroes", "{3}{G}{W}", "Legendary Planeswalker — Ajani",
                 "+1: Distribute three +1/+1 counters among one, two, or three target creatures you control.\n+1: Look at the top four cards of your library. " +
                 "You may reveal an Aura, creature, or planeswalker card from among them and put it into your hand. Put the rest on the bottom of your library " +
@@ -2917,6 +2919,9 @@ namespace Commander.Tests
                 "Emerge from artifact {5}{B}{B} (You may cast this spell by sacrificing an artifact and paying the emerge cost reduced by that artifact's mana " +
                 "value.)\nWhen this creature enters, target opponent exiles the top card of their library, a card at random from their graveyard, and a card at " +
                 "random from their hand. You may cast a spell from among cards exiled this way without paying its mana cost.", "5", "5"),
+            Card("Cracked Earth Technique", "{4}{G}", "Sorcery — Lesson",
+                "Earthbend 3, then earthbend 3. You gain 3 life. (To earthbend 3, target land you control becomes a 0/0 creature with haste that's still a land. " +
+                "Put three +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)"),
             Card("Crackle with Power", "{X}{X}{X}{R}{R}", "Sorcery",
                 "Crackle with Power deals five times X damage to each of up to X targets."),
             Card("Crackling Doom", "{R}{W}{B}", "Instant",
@@ -4047,6 +4052,9 @@ namespace Commander.Tests
             Card("Earth-Cult Elemental", "{4}{R}{R}", "Creature — Elemental",
                 "Siege Monster — When this creature enters, roll a d20.\n1—9 | Each player sacrifices a permanent of their choice.\n10—19 | Each opponent " +
                 "sacrifices a permanent of their choice.\n20 | Each opponent sacrifices two permanents of their choice.", "6", "6"),
+            Card("Earthbending Lesson", "{3}{G}", "Sorcery — Lesson",
+                "Earthbend 4. (Target land you control becomes a 0/0 creature with haste that's still a land. Put four +1/+1 counters on it. When it dies or is " +
+                "exiled, return it to the battlefield tapped.)"),
             Card("Earthquake Dragon", "{14}{G}", "Creature — Elemental Dragon",
                 "This spell costs {X} less to cast, where X is the total mana value of Dragons you control.\nFlying, trample\n{2}{G}, Sacrifice a land: Return " +
                 "this card from your graveyard to your hand.", "10", "10"),
@@ -7420,6 +7428,9 @@ namespace Commander.Tests
             Card("Kastral, the Windcrested", "{3}{W}{U}", "Legendary Creature — Bird Scout",
                 "Flying\nWhenever one or more Birds you control deal combat damage to a player, choose one —\n• You may put a Bird creature card from your hand or " +
                 "graveyard onto the battlefield with a finality counter on it.\n• Put a +1/+1 counter on each Bird you control.\n• Draw a card.", "4", "5"),
+            Card("Katara, Bending Prodigy", "{2}{U}", "Legendary Creature — Human Warrior Ally",
+                "At the beginning of your end step, if Katara is tapped, put a +1/+1 counter on her.\nWaterbend {6}: Draw a card. (While paying a waterbend cost, " +
+                "you can tap your artifacts and creatures to help. Each one pays for {1}.)", "2", "3"),
             Card("Katara, the Fearless", "{G}{W}{U}", "Legendary Creature — Human Warrior Ally",
                 "If a triggered ability of an Ally you control triggers, that ability triggers an additional time.", "3", "3"),
             Card("Katara, Waterbending Master", "{1}{U}", "Legendary Creature — Human Warrior Ally",

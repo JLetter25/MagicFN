@@ -17,8 +17,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "../../.."))
-RUN = os.environ.get("MAGICFN_RUN", "/tmp/magicfn-run")
-GITHUB = "repos/JLetter25/MagicFN"  # GitHub follows this name after the repository is renamed, too.
+RUN = os.environ.get("MANAFN_RUN", "/tmp/manafn-run")
 DISPLAY = ":77"
 APP = f"{RUN}/app/ManaFN"
 MANAGED = f"{APP}/ManaFN_Data/Managed"
@@ -77,7 +76,7 @@ class App:
             return False
 
     def windows(self):
-        found = subprocess.run(["xdotool", "search", "--name", "^(ManaFN|MagicFN)$"], env=self.environment(), capture_output=True, text=True)
+        found = subprocess.run(["xdotool", "search", "--name", "^ManaFN$"], env=self.environment(), capture_output=True, text=True)
         return set(found.stdout.split())
 
     def focus(self):
@@ -112,21 +111,19 @@ class App:
 
 def setup():
     """Downloads the newest published app."""
-    release = json.loads(run("gh", "api", f"{GITHUB}/releases/latest", capture_output=True).stdout)
-    asset = max((a for a in release["assets"] if a["name"].endswith("-Windows.zip")), key=lambda a: a["name"])  # ManaFN before MagicFN.
+    # As this copy calls the repository: a session that began before it was renamed may only use its old name.
+    origin = run("git", "-C", REPO, "remote", "get-url", "origin", capture_output=True, text=True).stdout.strip()
+    github = "repos/" + "/".join(re.split("[/:]", origin.removesuffix(".git"))[-2:])
+    release = json.loads(run("gh", "api", f"{github}/releases/latest", capture_output=True).stdout)
+    asset = next(a for a in release["assets"] if re.fullmatch(r"ManaFN-.*-Windows\.zip", a["name"]))
     os.makedirs(RUN, exist_ok=True)
     archive = f"{RUN}/{asset['name']}"
     if not os.path.exists(archive) or os.path.getsize(archive) != asset["size"]:
         with open(archive, "wb") as file:
-            run("gh", "api", f"{GITHUB}/releases/assets/{asset['id']}", "-H", "Accept: application/octet-stream", stdout=file)
+            run("gh", "api", f"{github}/releases/assets/{asset['id']}", "-H", "Accept: application/octet-stream", stdout=file)
     shutil.rmtree(f"{RUN}/app", ignore_errors=True)
     shutil.rmtree(f"{RUN}/original", ignore_errors=True)
     run("unzip", "-q", archive, "-d", f"{RUN}/app")
-    old = f"{RUN}/app/MagicFN"
-    if os.path.exists(old):  # The name up to version 0.16.0. The program finds its data by its own name.
-        for ending in (".exe", "_Data"):
-            os.rename(f"{old}/MagicFN{ending}", f"{old}/ManaFN{ending}")
-        os.rename(old, APP)
     shutil.copytree(MANAGED, f"{RUN}/original")
     with open(f"{RUN}/release", "w") as file:
         file.write(release["tag_name"])

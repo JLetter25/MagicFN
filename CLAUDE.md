@@ -85,10 +85,9 @@ Bots take the free places, and are there to test against. They only have to play
 - **Apps for friends** are made by `AppBuilder` (ManaFN > Build App for Friends), and only `GameTable` is in them. Never commit
   a build. Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice, and Releases is the only place.
 - **The game is called ManaFN** since 2026-12-26 (Javon's choice). Up to version 0.16.0 it was MagicFN, which was too close to a trademark of Wizards. The logo is a crown of three crystals, our own drawing:
-  `Wordmark` in the menu, `Assets/Icon/AppIcon.png` and `.github/banner.svg`, so change all three together. The old name stays only where something depends on it: the app id, `Protocol.Greeting`,
-  Unity's cloud project, the skill `run-magicfn`, and what is needed for older apps. `EarlierName` finds decks and settings saved under it. `AppBuilder` makes every zip file under both names, because apps up to 0.16.0 look for the old
-  one, and an installed app keeps its file name (`AppPlace`). **Renaming the repository on GitHub ends updates for apps up to 0.16.0**, which accept downloads only from the old address. So do that after they
-  have updated. Then `AddForOldApps`, its files in `Tools/publish.sh`, and the old address in `ReleasePage.Address` and `README.md` can go. Newer apps find the page by its number.
+  `Wordmark` in the menu, `Assets/Icon/AppIcon.png` and `.github/banner.svg`, so change all three together. The old name stays only where something depends on it: the app id, `Protocol.Greeting`, Unity's cloud project,
+  and `EarlierName`, which finds decks and settings saved under it. An app that was installed before keeps its file name (`AppPlace`). The repository on GitHub was renamed after version 0.17.0, which had zip files under both names.
+  GitHub forwards the old address, so never make a new repository called MagicFN. Apps up to 0.16.0 can no longer update themselves, because they accept downloads only from the old address. Newer ones find the page by its number.
 - **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
 - **The app updates itself from GitHub Releases.** Javon chose on 2026-12-25 that finished versions go on that public page. `Updater` in
@@ -278,7 +277,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   sets off triggered abilities that no test game had set off before (`QuietTriggerTests`). It changes only `Core` and tests, and nothing on the screen or in the messages.
 - Pull request 80 makes 155 more cards Full, nearly all of them between places 3,501 and 7,000 (`MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`), and asks nobody about something impossible
   (`ImpossibleChoiceTests`). On the screen only a revealed hand is new, in the details of its player (`SeatView.Details`). The messages are the same, so `Protocol.Version` stays 10.
-- Pull request 81 is the skill in `.claude/skills/run-magicfn`, which runs the real app without Unity.
+- Pull request 81 is the skill in `.claude/skills/run-manafn`, which runs the real app without Unity.
 - Pull request 82 compares the finished cards ranked 7,001 to 8,200 with their official rulings (`RulingTests7001To8200`, and `NewCardRulingTests` for the cards of pull request 76). All effects now
   draw cards in one way (`Draws`), "any number of targets" is any number, lists whose parts have words of their own are read right (`CardFilter.Kinds`), and the right player puts counters and taps
   (`WhoActsTests`). It changes only `Core` and tests. New on the screen are only the answer "All of them" and a question about who draws, which old apps can show too, so `Protocol.Version` stays 10.
@@ -291,21 +290,21 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 86 builds rules that `RULES.md` listed as missing, shortened or different: exert and enlist while attackers are declared, combat damage divided freely (`CombatChoiceTests`),
   copies with all faces (`CopiedFacesTests`, `FaceSet`), split cards and names (`SplitCardTests`, `CardNames`), the order of cards that go somewhere together (`CardOrderTests`,
   `CardOrders`), and several players who do something at once (`TogetherTests`). Every search goes through `Searching`, and tokens that are made together through `GameEngine.CreateTokens`.
-  New questions are sent as text like all others, so `Protocol.Version` stays 11. The new questions were looked at with the skill `run-magicfn`.
+  New questions are sent as text like all others, so `Protocol.Version` stays 11. The new questions were looked at with the skill `run-manafn`.
 - Pull request 87 compares the finished cards ranked 9,301 to 10,500 with their official rulings (`RulingTests9301To10500`), so those of all 10,500 are read now. Attacks have to do as much as
   possible of what creatures are told (`ActionRules`), costs are worked out without the card that is cast (`GameState.Without`), permanents that enter together do not see each other as they
   enter (`GameState.Before`), counters are moved with `IGameEffects.MoveCounters`, and `DealDamage` says how much was really dealt. It changes only `Core` and tests, and guests are asked
   nothing of a new kind, so `Protocol.Version` stays 11.
 - Pull request 88 lets the player whom something happens to choose between several effects that change it (616.1, `ReplacementOrderTests`). Cards that move and permanents that are destroyed are
   a `HeldEvent` until everything about them is decided (`GameEngine.Moves.cs`, `GameEngine.Replacements.cs`). Effects override `Do` instead of `Run`, see "Good to know". The questions are new kinds
-  that are sent as text, so `Protocol.Version` stays 11. They were looked at with the skill `run-magicfn`.
+  that are sent as text, so `Protocol.Version` stays 11. They were looked at with the skill `run-manafn`.
 - Pull request 89 decides what becomes of damage before any of it is dealt (`GameEngine.Damage.cs`): the order of effects that change it (616.1), which damage a shield
   stops (615.7), and damage that is dealt to something else (614.9). `OracleParser.DamageForNow.cs` reads such effects from their parts, `DamageShield` is one that is used up, and
   `DamageRedirectionTests`, `DamageShieldTests` and `DamageMomentTests` follow the official rulings. `ChoiceType` has three new kinds, which are sent as text, so `Protocol.Version` stays 11.
 - Pull request 90 makes 73 more cards Full, so all but one of the 10,500 most played are (`MoreMiddleWordsTests.Tenth.cs` to `.Eighteenth.cs`). With them came mana that other cards add or change
   (`ExtraManaTests`), cards that went somewhere else than into the graveyard (`MovedElsewhereTests`), other tokens instead of those you create (`TokenKind`), and cards that look for others outside the
   game. Reading a deck takes about a sixth of the time, because .NET keeps the patterns of the text reader now (`OracleParser.KeptPatterns`). Guests are asked nothing of a new kind, so `Protocol.Version`
-  stays 11. The new questions were looked at with the skill `run-magicfn`.
+  stays 11. The new questions were looked at with the skill `run-manafn`.
 - Version 0.17.0 has pull requests 92 to 100, and is the first one called ManaFN. `Protocol.Version` is 12, so it cannot play with 0.16.0.
 - Pull request 92 decides for all attackers together, and for all blockers, what they have to do (508.1d, 509.1c). `AttackDemands` and `BlockDemands` look for what meets the most demands
   without breaking a restriction, and `GainNetwork` works that out. `CombatDemandTests` compares them on random boards with a plain count of all attacks and blocks. It changes only `Core`, `Table3D/Model`
@@ -326,8 +325,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   it does not change `Protocol.Version`. It compiled in Unity together with everything up to pull request 98, including 97, and was looked at there in scripted games. The free view, the look without special effects,
   a built Mac app and a direct online game between two of them were checked with scripted play. Not tried by hand, and not measured how much work it is for the graphics card.
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
-  cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-magicfn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
-- Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-magicfn`. It shares `Protocol.Version` 12 with pull request 98.
+  cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-manafn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
+- Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-manafn`. It shares `Protocol.Version` 12 with pull request 98.
 - On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
@@ -361,7 +360,7 @@ A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LF
   put their names in a file and run `play` with it. "Full" only means that the text was understood.
 
 The tests without Unity do not compile `Client`, `Relay` or the Unity part of `Table3D`, so changes there need a look in the app. Without Unity,
-the skill in `.claude/skills/run-magicfn` compiles them into the published app and plays it on Linux, with clicks and screenshots. It cannot show changed `.uss` files, scenes or prefabs. Unity
+the skill in `.claude/skills/run-manafn` compiles them into the published app and plays it on Linux, with clicks and screenshots. It cannot show changed `.uss` files, scenes or prefabs. Unity
 cannot run tests from the command line on a folder that the editor has open.
 
 ## Where the code is

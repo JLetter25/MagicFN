@@ -2,7 +2,7 @@
 
 # ManaFN
 
-[![Tests](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml/badge.svg)](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml)
+[![Tests](https://github.com/JLetter25/ManaFN/actions/workflows/tests.yml/badge.svg)](https://github.com/JLetter25/ManaFN/actions/workflows/tests.yml)
 
 ManaFN (called MagicFN up to version 0.16.0) is a desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play with friends on
 other computers, against simple bots, or both. The game enforces the rules and carries out the cards, so nobody moves cards by hand. Decks come from
@@ -43,7 +43,7 @@ Of the 10,500 most played Commander cards, all but one were Full on December 26,
 
 ## Play it
 
-Finished apps for Mac and Windows are on the [Releases](https://github.com/JLetter25/MagicFN/releases) page, from version 0.8.0 on. `Read me
+Finished apps for Mac and Windows are on the [Releases](https://github.com/JLetter25/ManaFN/releases) page, from version 0.8.0 on. `Read me
 first.txt` in the zip file says how to open them. After that the app updates itself: it gets a new version while you play, and installs it when
 you quit. The main menu shows the version, and **Check for Updates** looks right away. When it cannot change its own folder, the main menu links to the download instead.
 

@@ -20,8 +20,8 @@ namespace Commander.Services
         public const string AppName = "ManaFN";
         public const string OldName = "MagicFN";
 
-        /// <summary>For people who download it themselves. GitHub leads on from the old name of the page to the new one, but not the other way.</summary>
-        public const string Address = "https://github.com/JLetter25/MagicFN/releases";
+        /// <summary>For people who download it themselves.</summary>
+        public const string Address = "https://github.com/JLetter25/ManaFN/releases";
 
         /// <summary>The newest stable version. Those that are marked as pre-releases, the betas, are only in the list.</summary>
         /// <remarks>By the number of the repository, which stays the same when its name changes.</remarks>

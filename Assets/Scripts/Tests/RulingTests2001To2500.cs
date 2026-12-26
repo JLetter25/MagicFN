@@ -1278,7 +1278,8 @@ namespace Commander.Tests
             var cards = Enumerable.Range(0, 3).Select(i => game.Put(0, MockDecks.Card("Shrine " + i, "{" + (i + 1) + "}", "Enchantment", ""))).ToList();
             var aura = game.Put(0, Aura("Enchant creature\nEnchanted creature gets +1/+1."));
             Effects(game).Attach(aura.InstanceId, game.Put(1, Bear).InstanceId);
-            Assert.That((starfield.IsCreature, aura.IsCreature, cards.Select(Stats).ToList()), Is.EqualTo((false, false, new[] { (1, 1), (2, 2), (3, 3) }.ToList())));
+            Assert.That((starfield.IsCreature, aura.IsCreature), Is.EqualTo((false, false)));
+            Assert.That(cards.Select(Stats), Is.EqualTo(new[] { (1, 1), (2, 2), (3, 3) }));
             Assert.That(cards.All(c => c.IsCreature), Is.True);
             Effects(game).Destroy(new[] { cards[0].InstanceId });
             Assert.That((cards[2].IsCreature, cards[2].Zone), Is.EqualTo((false, ZoneType.Battlefield)));
@@ -1545,7 +1546,7 @@ namespace Commander.Tests
             game.Pass();
             game.Resolve(1, Instant("You become the monarch."), "G");
             game.ResolveStack();
-            Assert.That((game.State.MonarchId, game.Player(0).Hand.Count), Is.EqualTo((1, cards + 1)));
+            Assert.That((game.State.MonarchId.Value, game.Player(0).Hand.Count), Is.EqualTo((1, cards + 1)));
         }
 
         [Test]

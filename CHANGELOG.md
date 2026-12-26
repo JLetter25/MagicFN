@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-25
+
 - **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,774.
   Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
   many planeswalkers and Backgrounds. Each one has a test from its official text and rulings.

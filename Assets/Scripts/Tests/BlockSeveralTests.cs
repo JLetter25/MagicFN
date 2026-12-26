@@ -94,7 +94,7 @@ namespace Commander.Tests
         }
 
         private static string CardReasonsOf(TestGame game, CardInstance card) => string.Join("; ",
-            new TableView(game.State, 1).Seats[1].FrontRow.Single(c => c.CardIds.Contains(card.InstanceId)).Reasons);
+            new TableView(game.State, 1).Seats[1].FrontRow.Single(c => c.CardIds.Contains(card.InstanceId)).Reasons.Where(r => !r.Contains("damage this turn")));
 
         [Test]
         public void TheDefendingPlayerDividesTheDamageOfTheBlocker()

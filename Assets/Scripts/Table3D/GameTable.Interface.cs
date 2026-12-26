@@ -127,6 +127,7 @@ namespace Commander.Table3D
             public Label Notes;
             public Label Stats;
             public Label Count;
+            public VisualElement Marks;
             public TableCard Card;
             public bool IsGlowing;
         }
@@ -140,6 +141,9 @@ namespace Commander.Table3D
             public Label LifeChange;
             public Label Sizes;
             public Label Details;
+
+            /// <summary>What the player has not spent yet.</summary>
+            public VisualElement Mana;
 
             /// <summary>Right of the life total.</summary>
             public VisualElement Text;
@@ -236,6 +240,7 @@ namespace Commander.Table3D
                 // Your label has lines of its own for these, over its whole width. In the close view it is less high.
                 var place = i == 0 && _view.Seat == null ? label.Root : label.Text;
                 if (label.Details.parent != place) place.Add(label.Details);
+                ShowMana(label, seat, i == 0 && _view.Seat == null);
                 label.Root.tooltip = seat.Details.Length == 0 ? seat.Sizes : $"{seat.Sizes}, {seat.Details}";
                 label.Root.EnableInClassList("seat--large", i == 0);
                 label.Root.EnableInClassList("seat--close", i == 0 && _view.Seat != null);
@@ -292,7 +297,7 @@ namespace Commander.Table3D
                 var isSmall = area.PlayerId != _layout.Seats[0].PlayerId && area.PlayerId != _shownView.NearSeat;
                 _areaLabels[i].text = isSmall && area.Area == MatArea.CommandZone ? "Command" : GetAreaName(area.Area);
                 _areaLabels[i].EnableInClassList("area-name--small", isSmall);
-                _areaLabels[i].EnableInClassList("area-name--row", area.Area == MatArea.Creatures || area.Area == MatArea.Lands);
+                _areaLabels[i].EnableInClassList("area-name--row", area.Area == MatArea.Creatures || area.Area == MatArea.Lands || area.Area == MatArea.Support);
             }
         }
 
@@ -302,6 +307,7 @@ namespace Commander.Table3D
             {
                 case MatArea.Creatures: return "Creatures";
                 case MatArea.Lands: return "Lands";
+                case MatArea.Support: return "Artifacts and enchantments";
                 case MatArea.CommandZone: return "Commander";
                 case MatArea.Library: return "Deck";
                 case MatArea.Graveyard: return "Grave";
@@ -345,6 +351,8 @@ namespace Commander.Table3D
             var notes = pick ?? string.Join(", ", isAcross || isAttacking ? card.Notes.Except(MinorNotes) : isNarrow ? ShortenNotes(card.Notes) : card.Notes);
             // On a small card there is only room for whom it attacks. Pointing at it tells the rest.
             var isShort = isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth));
+            // Only its left edge can be seen, and what it is on lies right next to it.
+            if (card.IsTucked) notes = pick ?? "";
             ShowTag(label.Notes, isShort ? "\u00BB " + (pick ?? card.Notes[0]).Substring(AttackNote.Length) : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
@@ -401,6 +409,7 @@ namespace Commander.Table3D
                 _cardLabels[i].Stats.style.minHeight = isTapped ? 0 : height * StatsHeight;
                 _cardLabels[i].Stats.style.minWidth = isTapped ? 0 : Mathf.Min(width, height * TableLayout.CardWidth / TableLayout.CardDepth * StatsWidth);
                 _cardLabels[i].Name.style.minHeight = isTapped ? 0 : height * NameLine;
+                PlaceMarks(_cardLabels[i], width, height, isTapped);
             }
             for (var i = 0; i < _layout.Seats.Count && i < _seatLabels.Count; i++)
             {
@@ -496,6 +505,7 @@ namespace Commander.Table3D
                 Notes = text.Add(new Label(), "table-card-notes")
             };
             text.Add(new VisualElement(), "table-card-space");
+            text.Add(label.Marks = CreateMarks());
             label.Count = text.Add(new Label(), "table-card-count");
             label.Stats = text.Add(new Label(), "table-card-stats");
             foreach (var child in root.Query<VisualElement>().ToList().Where(c => c != root)) child.pickingMode = PickingMode.Ignore;
@@ -526,6 +536,7 @@ namespace Commander.Table3D
             label.Name = heading.Add(new Label(), "seat-name");
             label.Sizes = heading.Add(new Label(), "seat-sizes");
             label.Details = text.Add(new Label(), "seat-details");
+            label.Mana = CreateMana(); // ShowMana puts it in its place.
             foreach (var child in root.Query<VisualElement>().ToList().Where(c => c != root)) child.pickingMode = PickingMode.Ignore;
             root.RegisterCallback<ClickEvent>(_ => SelectPlayer(label.PlayerId));
             return label;
@@ -648,6 +659,7 @@ namespace Commander.Table3D
                 : $"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}";
             var notes = current == null || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) ? Enumerable.Empty<string>() : new[] { card.Stats }.Concat(card.Notes);
             _previewNotes.text = string.Join(", ", notes.Where(n => n.Length > 0).Select(n => n.Length <= ShortNote ? n.Replace(' ', '\u00A0') : n));
+            ShowPreviewMarks(card);
             ShowCardReasons(card);
         }
 

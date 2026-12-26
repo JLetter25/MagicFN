@@ -20,6 +20,14 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The battlefield is easier to read,** as Javon's friends wished:
+  - A damaged creature shows the toughness that it has left: a 4/4 with 1 damage is a red 4/3 until the turn ends.
+  - Abilities have symbols on the card, with a golden edge when another card gives them. The large card at the side says their names. They are drawn for this game, because Wizards of the Coast does not
+    allow its own symbols.
+  - Artifacts and enchantments have a place of their own: next to your lands, and beside the creatures of an opponent.
+  - Tokens that are the same share a place with their number on it, as lands did before. When you attack or block, each click takes one of them.
+  - Auras and Equipment lie partly under the card that they are attached to, also on lands and on the cards of another player.
+  - Mana that is not spent yet is shown as colored circles next to the player's name.
 - **Choose the monitor** in Settings > Display, when there is more than one. The game goes there right away, in full screen or in a window, and also when it starts.
 - **Scry, surveil and other looks at hidden cards show the cards themselves,** not only their names. All of them lie next to each other, with what you have decided about each. Cards that you
   see but may not take are there too, a little darker. A card whose picture is still loading shows its text.

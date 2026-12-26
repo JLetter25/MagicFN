@@ -16,7 +16,23 @@ namespace Commander.Table3D
     {
         // ---------------------------------------------------------------- What there is to see
 
-        public abstract TableView GetView();
+        public TableView GetView() => Picks == null ? FindView() : Divide(FindView(), Picks);
+
+        protected abstract TableView FindView();
+
+        /// <summary>
+        /// Tokens that share a place get places of their own while you choose attacks and blocks: those that do the same stay together.
+        /// Selecting a place always means its first card.
+        /// </summary>
+        private static TableView Divide(TableView view, CombatPicks picks)
+        {
+            var does = picks.Pairs.ToLookup(p => p.CreatureId, p => p.Target);
+            var blockedBy = picks.Pairs.Where(p => p.Target.CardId != null).ToLookup(p => p.Target.CardId.Value, p => p.CreatureId);
+            string Find(int id) => string.Join(",", does[id].Select(t => $"{t.PlayerId}/{t.CardId}")) + "|" + string.Join(",", blockedBy[id].OrderBy(b => b)) + "|" + picks.Undecided.Contains(id) + picks.CanPick(id);
+            IReadOnlyList<TableCard> Split(IReadOnlyList<TableCard> row) => row.All(c => c.Count == 1) ? row
+                : row.SelectMany(c => c.Count == 1 ? new[] { c } : c.CardIds.GroupBy(Find).Select(g => c.Take(g.ToList()))).ToList();
+            return view.With(view.Seats.Select(s => s.With(Split(s.FrontRow))).ToList());
+        }
 
         /// <summary>The player whose cards lie in front of you: your own seat, or that of a player that you control.</summary>
         public abstract int NearSeat { get; }

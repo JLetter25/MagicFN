@@ -306,7 +306,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   (`ExtraManaTests`), cards that went somewhere else than into the graveyard (`MovedElsewhereTests`), other tokens instead of those you create (`TokenKind`), and cards that look for others outside the
   game. Reading a deck takes about a sixth of the time, because .NET keeps the patterns of the text reader now (`OracleParser.KeptPatterns`). Guests are asked nothing of a new kind, so `Protocol.Version`
   stays 11. The new questions were looked at with the skill `run-magicfn`.
-- After 0.16.0, pull request 92 decides for all attackers together, and for all blockers, what they have to do (508.1d, 509.1c). `AttackDemands` and `BlockDemands` look for what meets the most demands
+- Version 0.17.0 has pull requests 92 to 100, and is the first one called ManaFN. `Protocol.Version` is 12, so it cannot play with 0.16.0.
+- Pull request 92 decides for all attackers together, and for all blockers, what they have to do (508.1d, 509.1c). `AttackDemands` and `BlockDemands` look for what meets the most demands
   without breaking a restriction, and `GainNetwork` works that out. `CombatDemandTests` compares them on random boards with a plain count of all attacks and blocks. It changes only `Core`, `Table3D/Model`
   and one line of `Client`, and guests are sent nothing new, so `Protocol.Version` stays 11.
 - Pull request 93 builds more rules that `RULES.md` listed as missing or different: phasing (`PhasingTests`), who may look at hidden cards (`HiddenCardTests`), who chooses for a player who has left
@@ -321,7 +322,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 96 is a new automatic payment: `ManaPlanner` finds the best way to pay out of all there are, and leaves as much as possible for the other cards in the hand. `ManaPlannerTests` compares it
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
   mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11.
-- The branch `claude/project-thread-vo0mfr` makes the animations three-dimensional: `ArrowObjects`, `EffectLayer`, `TableMotion.Effects.cs` and `CardLift`. It changes only `Table3D`, and guests are sent nothing new, so
+- Pull request 99 makes the animations three-dimensional: `ArrowObjects`, `EffectLayer`, `TableMotion.Effects.cs` and `CardLift`. It changes only `Table3D`, and guests are sent nothing new, so
   it does not change `Protocol.Version`. It compiled in Unity together with everything up to pull request 98, including 97, and was looked at there in scripted games. The free view, the look without special effects,
   a built Mac app and a direct online game between two of them were checked with scripted play. Not tried by hand, and not measured how much work it is for the graphics card.
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown

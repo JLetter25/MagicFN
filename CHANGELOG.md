@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-26
+
 - **The game is called ManaFN now,** with a logo of its own: a crown of three crystals. It was MagicFN before.
   - An app from before updates itself as usual, and keeps your decks and settings. Its file is still called MagicFN on your computer, so that shortcuts go on working. On a Mac you can rename it in the Finder.
 - **Cards, arrows and magic in three dimensions.** What lies on the table looks as before, and what moves has height now:

@@ -60,7 +60,7 @@ namespace Commander.Core.Engine
                 {
                     Attachments = card.FindAttachments().ToList(), AttachedIds = State.Battlefield.Where(o => o.AttachedToId == card.InstanceId).Select(o => o.InstanceId).ToList()
                 };
-                if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host)) snapshot.Host = (host, host.ZoneChangeCount);
+                if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host) && host.Zone == ZoneType.Battlefield) snapshot.Host = (host, host.ZoneChangeCount);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment, CrafterId = _crafterId });
                 EndLinkedExiles(card);
@@ -578,7 +578,7 @@ namespace Commander.Core.Engine
                 }
                 else if (enchant.Cards == null)
                 {
-                    var players = State.TurnOrderFrom(controllerId).Where(p => enchant.Players != Side.Opponent || p != player).ToList();
+                    var players = FindPlayersToEnchant(card, enchant, player);
                     if (players.Count == 0) yield break;
                     var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which player it enchants.", players.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
                     yield return ask;
@@ -586,10 +586,8 @@ namespace Commander.Core.Engine
                 }
                 else
                 {
-                    // Without a spell nothing is targeted, so hexproof does not matter.
-                    var context = new EffectContext(State, card, controllerId);
-                    var hosts = enchant.Cards?.FindIn(enchant.Zone, context).Where(c => !c.IsProtectedFrom(card) && entered?.Contains(c) != true).ToList();
-                    if (hosts == null || hosts.Count == 0) yield break;
+                    var hosts = FindCardsToEnchant(card, enchant, controllerId, entered);
+                    if (hosts.Count == 0) yield break;
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it enchants.", hosts, "Enchant {0}");
                     yield return ask;
                     attachTo = ask.CardId;
@@ -610,7 +608,7 @@ namespace Commander.Core.Engine
             enterContext.ChosenType = chosenType;
             isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true;
             var isTappedAnyway = isTapped;
-            if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
+            if (!isTapped && rule?.IsTapped == true && (rule.UntappedIf == null || !State.Before(entered, () => rule.UntappedIf.IsMet(enterContext))))
             {
                 isTapped = true;
                 if (rule.LifeToEnterUntapped > 0 && player.CanPayLife(rule.LifeToEnterUntapped))
@@ -627,7 +625,7 @@ namespace Commander.Core.Engine
             }
             if (isTapped && rule?.RevealToEnterUntapped != null && !isTappedAnyway)
             {
-                var cards = player.Hand.Concat(rule.IsBeheld ? player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != card && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
+                var cards = player.Hand.Concat(rule.IsBeheld ? player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != card && entered?.Contains(c) != true && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
                 if (cards.Count > 0)
                 {
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: reveal a card so that it enters untapped?", cards, "Reveal {0}", "Let it enter tapped");
@@ -639,8 +637,9 @@ namespace Commander.Core.Engine
                     }
                 }
             }
-            var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
-            var moreCounters = (rule?.MoreCounters ?? new List<(string, Amount)>()).Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList();
+            var counters = rule?.CounterCount == null ? 0 : State.Before(entered, () => rule.CounterCount.Evaluate(enterContext));
+            var moreCounters = rule?.MoreCounters == null ? new List<(string Type, int Count)>()
+                : State.Before(entered, () => rule.MoreCounters.Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList());
             if (exiledToo?.Power > 0) moreCounters.Add((CounterType.PlusOnePlusOne, exiledToo.Power));
             if (rule?.CounterChoice != null)
             {
@@ -927,8 +926,8 @@ namespace Commander.Core.Engine
                     continue;
                 }
 
-                // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
-                var definition = State.GetCard(original.CardId).Definition;
+                // A plain copy is a token of the same card, so that one of a double-faced card can still transform. One of a face-down card must not tell what it is.
+                var definition = original.IsFaceDown ? FaceDown.GetPublicDefinition(original.Face) : State.GetCard(original.CardId).Definition;
                 var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, each, token: definition);
                 LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
                 var face = original.Face.With(changes);
@@ -952,6 +951,21 @@ namespace Commander.Core.Engine
             foreach (var kind in joining.GroupBy(j => j.Token.Name)) created.AddRange(CreateSameTokens(player, kind.First().Token, kind.Sum(j => j.Count), isTapped).Select(c => c.InstanceId));
         }
 
+        // What an Aura that was not cast can enter attached to. Nothing is targeted, so hexproof does not matter, but protection does (303.4f).
+
+        private List<CardInstance> FindCardsToEnchant(CardInstance aura, TargetSpec enchant, int controllerId, ICollection<CardInstance> entered) =>
+            enchant.Cards.FindIn(enchant.Zone, new EffectContext(State, aura, controllerId)).Where(c => !c.IsProtectedFrom(aura) && entered?.Contains(c) != true).ToList();
+
+        private List<PlayerState> FindPlayersToEnchant(CardInstance aura, TargetSpec enchant, PlayerState player) =>
+            State.TurnOrderFrom(player.PlayerId).Where(p => (enchant.Players != Side.Opponent || p != player) && !p.IsProtectedFrom(aura)).ToList();
+
+        bool IGameEffects.HasSomethingToEnchant(int cardId, int controllerId)
+        {
+            var card = State.GetCard(cardId);
+            if (!card.Face.HasType("Aura") || !(card.Face.Behavior.Enchant is TargetSpec enchant)) return true;
+            return enchant.Cards == null ? FindPlayersToEnchant(card, enchant, State.GetPlayer(controllerId)).Count > 0 : FindCardsToEnchant(card, enchant, controllerId, null).Count > 0;
+        }
+
         /// <summary>
         /// Attaches an Aura or Equipment, unless it is there already or could not stay on that permanent.
         /// </summary>
@@ -962,8 +976,10 @@ namespace Commander.Core.Engine
             if (card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;
-            Trigger(new TriggerEvent(TriggerType.BecomesAttached) { Card = card, PlayerId = card.ControllerId, Amount = to.InstanceId });
             card.Timestamp = State.NextId++;
+            // Whoever gets control of a creature this way has it already when their abilities look at what has happened to it.
+            if (card.Effective.Statics.Any(a => a.GrantsControl)) UpdateControl();
+            Trigger(new TriggerEvent(TriggerType.BecomesAttached) { Card = card, PlayerId = card.ControllerId, Amount = to.InstanceId });
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");
         }
 

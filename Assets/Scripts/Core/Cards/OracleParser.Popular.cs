@@ -321,13 +321,7 @@ namespace Commander.Core.Cards
         private Amount ParsePopularCount(string text)
         {
             if (Regex.IsMatch(text, "^colors of mana spent to cast (?:~|it|this spell)$", Options)) return new Amount(text, c => c.Item?.ManaSpent.Where(m => m != ManaType.C).Distinct().Count() ?? 0);
-            var match = Regex.Match(text, "^(?<kinds>Auras?|Equipment) attached to (?:it|~)$", Options);
-            if (match.Success)
-            {
-                var kind = match.Groups["kinds"].Value.StartsWith("aura", StringComparison.OrdinalIgnoreCase) ? "Aura" : "Equipment";
-                return new Amount(text, c => c.State.Battlefield.Count(o => o.AttachedToId == c.Source.InstanceId && o.Effective.HasType(kind)));
-            }
-            match = Regex.Match(text, "^opponents? who controls? (?<what>.+)$", Options);
+            var match = Regex.Match(text, "^opponents? who controls? (?<what>.+)$", Options);
             if (match.Success)
             {
                 var filter = ParsePermanents(Regex.Replace(match.Groups["what"].Value, "^an? ", "", Options));

@@ -693,7 +693,7 @@ namespace Commander.Core.Cards
             }
             else if (text.Equals("that many", StringComparison.OrdinalIgnoreCase) || text.Equals("that much", StringComparison.OrdinalIgnoreCase))
             {
-                amount = _scope.ThatMuch;
+                amount = OfEachPlayer(_scope.ThatMuch);
             }
             else
             {

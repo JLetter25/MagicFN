@@ -212,7 +212,7 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            if (IsOncePerTurn && context.Source.WasUsedThisTurn(this)) yield break;
+            if (IsOncePerTurn && context.WasDone(this)) yield break;
             var question = _question.Replace("~", context.Source.Name);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
@@ -261,7 +261,7 @@ namespace Commander.Core.Effects
                     yield return ask;
                     if (!ask.IsYes) continue;
                 }
-                if (IsOncePerTurn) context.Source.UseOncePerTurn(this);
+                if (IsOncePerTurn) context.NoteDone(this);
                 context.DecidingPlayerId = player.PlayerId;
                 context.AmountByPlayer.Clear();
                 foreach (var request in _effect.Run(context)) yield return request;

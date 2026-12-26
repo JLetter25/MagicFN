@@ -74,6 +74,12 @@ namespace Commander.Core.Effects
         internal bool IsNeededIfPossible { get; set; }
 
         /// <summary>
+        /// For "for each player, choose target permanent that player controls", which has one of these for each seat: whether somebody sits
+        /// there. Without a target for each of them, a spell cannot be cast and a triggered ability goes away.
+        /// </summary>
+        internal Func<EffectContext, bool> IsRequired { get; set; }
+
+        /// <summary>
         /// For "target creature of an opponent's choice": the players of whom one chooses this target, with the targets that were chosen
         /// before it. Null when the controller of the spell or ability chooses, as usual.
         /// </summary>
@@ -258,7 +264,7 @@ namespace Commander.Core.Effects
             for (var i = 0; i < specs.Count; i++)
             {
                 // "X target creatures" are needed as soon as it is known how many there are.
-                var isNeeded = !specs[i].IsOptional || (specs[i].Number != null && !specs[i].CanStop && !specs[i].IsNeededIfPossible && !specs[i].IsBeyondX(context));
+                var isNeeded = !specs[i].IsOptional || specs[i].IsRequired?.Invoke(context) == true || (specs[i].Number != null && !specs[i].CanStop && !specs[i].IsNeededIfPossible && !specs[i].IsBeyondX(context));
                 if (!isNeeded) continue;
                 // Distinct targets with the same wording share one pool, so it has to be large enough for all of them.
                 var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text) : 1;

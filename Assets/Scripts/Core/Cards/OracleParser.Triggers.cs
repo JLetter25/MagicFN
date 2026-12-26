@@ -31,6 +31,14 @@ namespace Commander.Core.Cards
             return false;
         }
 
+        /// <summary>"Do this only once each turn": the effect does it once, and after that the ability does not trigger any more in this turn.</summary>
+        private Effect DoOnce(Effect effect)
+        {
+            if (effect is OptionalMay may) may.IsOncePerTurn = true;
+            _scope.DoneOnce = effect;
+            return effect;
+        }
+
         private static int NextPart(string text, int start)
         {
             var comma = text.IndexOf(", ", start, StringComparison.Ordinal);
@@ -70,6 +78,7 @@ namespace Commander.Core.Cards
                 {
                     IsOncePerTurn = isOnce,
                     SharedLimit = limit,
+                    DoneOnce = _scope.DoneOnce,
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
                     Zone = onlyIn ?? ((FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source && when.Subject != TriggerSubject.Attached ? ZoneType.Graveyard : ZoneType.Battlefield)

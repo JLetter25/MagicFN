@@ -251,11 +251,15 @@ namespace Commander.Core.Effects
             c => c.Trigger?.Card != null ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>());
 
         /// <summary>The permanent that this Aura or Equipment is attached to, or was attached to when it left the battlefield.</summary>
-        public static CardSet Attached => new CardSet("the attached permanent", c =>
+        public static CardSet Attached => new CardSet("the attached permanent", c => FindHost(c, false), c => FindHost(c, true));
+
+        /// <param name="c">What is attached is the source.</param>
+        /// <param name="alsoIfGone">Also a permanent that left at the same moment as the source, or after it.</param>
+        private static CardInstance[] FindHost(EffectContext c, bool alsoIfGone)
         {
             if (c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var card)) return new[] { card };
-            return c.Source.Zone != ZoneType.Battlefield && c.Source.LastKnown?.Host is (CardInstance host, int moves) && host.ZoneChangeCount == moves ? new[] { host } : Array.Empty<CardInstance>();
-        });
+            return c.Source.Zone != ZoneType.Battlefield && c.Source.LastKnown?.Host is (CardInstance host, int moves) && (alsoIfGone || host.ZoneChangeCount == moves) ? new[] { host } : Array.Empty<CardInstance>();
+        }
 
         /// <summary>What was sacrificed as a cost or because an effect said so.</summary>
         internal static CardSet Sacrificed => new CardSet("the sacrificed permanent", _ => Array.Empty<CardInstance>(),

@@ -273,6 +273,13 @@ namespace Commander.Tests
                     "10 or less life, transform this artifact."),
                 Card("Aurora of Emrakul", "", "Creature — Eldrazi Reflection",
                     "Flying, deathtouch\nWhenever this creature attacks, each opponent loses 3 life.", "1", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Curious Homunculus", "{1}{U}", "Creature — Homunculus",
+                    "{T}: Add {C}. Spend this mana only to cast an instant or sorcery spell.\nAt the beginning of your upkeep, if there are three or more instant " +
+                    "and/or sorcery cards in your graveyard, transform this creature.", "1", "1"),
+                Card("Voracious Reader", "", "Creature — Eldrazi Homunculus",
+                    "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nInstant and sorcery spells you cast cost {1} " +
+                    "less to cast.", "3", "4")),
             TestCards.TwoFaced("split",
                 Card("Cut", "{1}{R}", "Sorcery",
                     "Cut deals 4 damage to target creature."),
@@ -1116,6 +1123,11 @@ namespace Commander.Tests
                 Card("Valkmira, Protector's Shield", "{3}{W}", "Legendary Artifact",
                     "If a source an opponent controls would deal damage to you or a permanent you control, prevent 1 of that damage.\nWhenever you or another " +
                     "permanent you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {1}.")),
+            TestCards.TwoFaced("split",
+                Card("Repudiate", "{G/U}{G/U}", "Instant",
+                    "Counter target activated or triggered ability. (Mana abilities can't be targeted.)"),
+                Card("Replicate", "{1}{G}{U}", "Sorcery",
+                    "Create a token that's a copy of target creature you control.")),
             TestCards.TwoFaced("split",
                 Card("Restricted Office", "{2}{W}{W}", "Enchantment — Room",
                     "When you unlock this door, destroy all creatures with power 3 or greater.\n(You may cast either half. That door unlocks on the battlefield. " +

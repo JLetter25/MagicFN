@@ -66,7 +66,7 @@ namespace Commander.Core.Engine
                 sacrificed = State.GetCard(ask.CardId.Value);
             }
 
-            var extra = option.Extra == null ? null : Announcement.ForPayment(State, player, card, option.Extra);
+            var extra = option.Extra == null ? null : Announcement.ForMana(State, player, card, option);
             if (extra != null)
             {
                 foreach (var request in ChooseCostCards(extra, false, new Outcome())) yield return request;
@@ -431,6 +431,8 @@ namespace Commander.Core.Engine
             if (a.TargetSpecs.Any(s => s.ChosenBy != null)) targets = Array.Empty<GameTarget>();
             a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets);
             var specs = targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs;
+            // Nobody is asked for the first targets when one of the others cannot be chosen.
+            if (specs.Any(s => s.IsRequired != null) && !Targeting.CanChooseAll(specs, a.Context)) yield break;
             while (a.Targets.Count < specs.Count)
             {
                 // "Any number of" and "X" targets have a specification for each of them.
@@ -465,7 +467,7 @@ namespace Commander.Core.Engine
                     if (!a.GetPhyrexianChoices(a.X).Any()) options.Clear();
                     a.Targets.RemoveAt(a.Targets.Count - 1);
                 }
-                if (options.Count == 0 && (!spec.IsOptional || (spec.NeedsX > 0 && !spec.CanStop))) yield break;
+                if (options.Count == 0 && (!spec.IsOptional || spec.IsRequired?.Invoke(a.Context) == true || (spec.NeedsX > 0 && !spec.CanStop))) yield break;
                 if (options.Count == 0)
                 {
                     a.Targets.Add(GameTarget.None);

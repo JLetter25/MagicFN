@@ -858,8 +858,9 @@ namespace Commander.Core.Cards
                 (p._scope.X, p._scope.UsesX) = before;
                 if (then == null) return null;
                 var mark = new object();
-                var marked = new Sequence(new Act(c => c.Source.UseOncePerTurn(mark)), then);
-                return new Script(c => c.Source.WasUsedThisTurn(mark) ? Enumerable.Empty<ChoiceRequest>() : LateScripts.PayLifeFor(c, x, marked));
+                var marked = new Sequence(new Act(c => c.NoteDone(mark)), then);
+                p._scope.DoneOnce = mark;
+                return new Script(c => c.WasDone(mark) ? Enumerable.Empty<ChoiceRequest>() : LateScripts.PayLifeFor(c, x, marked));
             }),
         };
     }

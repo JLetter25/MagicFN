@@ -110,6 +110,9 @@ namespace Commander.Core.Engine
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
 
+        /// <summary>Whether a card would enter if this player put it onto the battlefield: an Aura needs something that it can enchant, and other cards nothing (303.4g).</summary>
+        bool HasSomethingToEnchant(int cardId, int controllerId);
+
         /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 

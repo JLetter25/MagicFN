@@ -114,7 +114,7 @@ namespace Commander.Core.Engine
             {
                 return false;
             }
-            if (when.Fits?.Invoke(happened, context) == false) return false;
+            if (when.Fits?.Invoke(happened, context) == false || (ability.DoneOnce != null && context.WasDone(ability.DoneOnce))) return false;
             return FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
                    (!when.IsOncePerMoment || IsNewMoment(ability, when, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability.SharedLimit ?? ability));
         }

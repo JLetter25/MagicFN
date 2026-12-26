@@ -119,6 +119,10 @@ namespace Commander.Core.Effects
         internal int CountExiled() => MovedCards.Count(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile) + ExiledBefore;
         internal int ExiledBefore { get; set; }
 
+        /// <summary>For "Do this only once each turn": whether whoever controls this has already done it with this card in this turn (603.2h).</summary>
+        internal bool WasDone(object what) => Source.WasUsedThisTurn((what, ControllerId));
+        internal void NoteDone(object what) => Source.UseOncePerTurn((what, ControllerId));
+
         private string _chosenType;
 
         /// <summary>For "repeat this process": set by the part that says so.</summary>

@@ -275,7 +275,7 @@ namespace Commander.Core.Cards
         {
             // Of two things joined by "then", only both together can be chosen.
             new Rule(@"You may (?<all>[^.]+, then [^.]+)\. Do this only once each turn\.", (p, m) =>
-                p.ParseEffect(Wording.Capitalize(m.Groups["all"].Value) + ".") is Effect all ? new OptionalMay(Wording.Capitalize(m.Groups["all"].Value) + "?", all) { IsOncePerTurn = true } : null),
+                p.ParseEffect(Wording.Capitalize(m.Groups["all"].Value) + ".") is Effect all ? p.DoOnce(new OptionalMay(Wording.Capitalize(m.Groups["all"].Value) + "?", all)) : null),
             new Rule(@"You may exile ~ from your graveyard\. If you do, (?<then>.+)", (p, m) =>
                 p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) is Effect then ? new Script(c => SeldomOffer.ExileItself(c, then)) : null),
             new Rule(@"You may pay (?<cost>(?:\{[^}]+\})+) if (?<if>[^.]+)\. (?<then>When you do, .+)", (p, m) =>

@@ -263,7 +263,10 @@ namespace Commander.Core.Cards
         private StaticAbility ForbidAbilities(Match m, string what, Side who)
         {
             var cards = ParsePermanents(what.Trim());
-            return cards == null ? null : Rules(m, new RuleChange(RuleType.CannotActivate) { Player = who, Cards = cards, AllowsMana = m.Groups["mana"].Success });
+            if (cards == null) return null;
+            // "Artifacts" are only those on the battlefield, so an artifact card can still be cycled.
+            var permanents = new CardFilter(cards.Text) { Where = (card, c) => card.Zone == ZoneType.Battlefield && cards.Matches(card, c) };
+            return Rules(m, new RuleChange(RuleType.CannotActivate) { Player = who, Cards = permanents, AllowsMana = m.Groups["mana"].Success });
         }
 
         /// <summary>The permanents a rule is about, which can be the card itself or what it is attached to.</summary>

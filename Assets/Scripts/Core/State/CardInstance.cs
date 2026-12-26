@@ -396,15 +396,20 @@ namespace Commander.Core.State
         {
             get
             {
-                var face = FaceToCopy;
+                var face = OwnFace;
                 if (_textBox == null || IsFaceDown) return face;
                 if (_faceWithText.Before != face) _faceWithText = (face, face.WithTextOf(_textBox));
                 return _faceWithText.After;
             }
         }
 
-        /// <summary>The same without an exchanged text box, which copies don't get (707.2).</summary>
-        internal CardCharacteristics FaceToCopy
+        /// <summary>
+        /// The same for copies. They don't get an exchanged text box (707.2). Of a face-down permanent they are what everybody sees,
+        /// so they can neither be turned face up nor tell what it is (708.2).
+        /// </summary>
+        internal CardCharacteristics FaceToCopy => IsFaceDown && FaceDownLook == null ? CardCharacteristics.Of(FaceDown.GetPublicDefinition(OwnFace), 0) : OwnFace;
+
+        private CardCharacteristics OwnFace
         {
             get
             {

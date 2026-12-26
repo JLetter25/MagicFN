@@ -72,7 +72,8 @@ namespace Commander.Core.Cards
                 });
             }
             match = DoneByPlayer.Match(text);
-            if (!match.Success) return null;
+            // What was done stands before or after the verb. With both, the part before it says something else, as in "three or more cards left your graveyard this turn or if you've sacrificed a Food this turn".
+            if (!match.Success || (match.Groups["noun"].Success && match.Groups["object"].Success)) return null;
 
             var what = match.Groups["what"].Value.ToLowerInvariant();
             var noun = Regex.Replace(match.Groups["object"].Success ? match.Groups["object"].Value : match.Groups["noun"].Value, "^(?:an?|another) ", "", Options);

@@ -171,7 +171,8 @@ namespace Commander.Core.Cards
             var match = Regex.Match(text, "^(?:an ability|abilities) of (?:an? )?(?<source>.+?)(?: sources?)?$", Options);
             if (!match.Success) return null;
             var types = Regex.Split(match.Groups["source"].Value, ",? or |, ").Select(t => ParseType(t) ?? ParseType(Regex.Replace(t, "s$", ""))).ToList();
-            return types.Contains(null) ? (Func<ManaPurpose, bool>)null : p => types.Any(p.IsAbilityOf);
+            var isInAnyZone = IsAboutSources(text);
+            return types.Contains(null) ? (Func<ManaPurpose, bool>)null : p => types.Any(p.IsAbilityOf) && (isInAnyZone || p.AbilitySource.Zone == ZoneType.Battlefield);
         }
     }
 }

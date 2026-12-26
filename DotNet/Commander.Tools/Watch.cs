@@ -494,7 +494,7 @@ namespace Commander.Tools
                     break;
                 case ChoiceType.YesOrNo: index = Seek(o => o.Value != 0); break;
                 // Others do not pay, so that one sees what happens then.
-                case ChoiceType.Payment: index = ask.PlayerId == 0 ? 0 : options.Count - 1; break;
+                case ChoiceType.Payment: index = ask.PlayerId == 0 ? Math.Max(Seek(o => o.Label.StartsWith("Pay ")), 0) : options.Count - 1; break;
                 case ChoiceType.X: index = Math.Max(Seek(o => o.Label.EndsWith(" 3")), 0); break;
                 case ChoiceType.Target: index = Seek(o => o.Target.PlayerId == 1 || (o.Target.CardId is int id && State.TryGetCard(id, out var card) && card.ControllerId == 1)); break;
             }

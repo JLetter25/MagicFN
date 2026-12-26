@@ -208,7 +208,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 80 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 82 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -249,6 +249,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   sets off triggered abilities that no test game had set off before (`QuietTriggerTests`). It changes only `Core` and tests, and nothing on the screen or in the messages. Not compiled in Unity yet.
 - Pull request 80 makes 155 more cards Full, nearly all of them between places 3,501 and 7,000 (`MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`), and asks nobody about something impossible
   (`ImpossibleChoiceTests`). On the screen only a revealed hand is new, in the details of its player (`SeatView.Details`). The messages are the same, so `Protocol.Version` stays 10. Not compiled in Unity yet.
+- Pull request 82 compares the finished cards ranked 7,001 to 8,200 with their official rulings (`RulingTests7001To8200`, and `NewCardRulingTests` for the cards of pull request 76). All effects now
+  draw cards in one way (`Draws`), "any number of targets" is any number, lists whose parts have words of their own are read right (`CardFilter.Kinds`), and the right player puts counters and taps
+  (`WhoActsTests`). It changes only `Core` and tests. New on the screen are only the answer "All of them" and a question about who draws, which old apps can show too, so `Protocol.Version` stays 10. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, and
@@ -316,6 +319,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - Whole families of wordings are put together from parts: events in `OracleParser.Events.cs` (who, what, to whom, from where, when)
   and rules that are always true in `OracleParser.StaticFamilies.cs`. Prefer them over single sentences. `Commander.Tools why` lists
   the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
+- **Effects draw cards only through `Draws.Take`,** which asks what happens instead (dredge, Notion Thief, "draws two cards instead"). `IGameEffects.DrawCards` just draws. Who puts counters or taps something is
+  the player who is told to (`GameEngine.DoAs`), or else whoever controls the spell, the ability or the source of the damage.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On

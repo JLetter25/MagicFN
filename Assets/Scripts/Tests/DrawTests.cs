@@ -232,7 +232,7 @@ namespace Commander.Tests
             var before = Hands(game);
             game.Resolve(0, Real("Cut a Deal"), "WCC");
             game.ResolveStack("Dredge Stinkweed Imp");
-            Assert.That((imp.Zone, Drawn(game, before)), Is.EqualTo((ZoneType.Hand, new[] { 2, 2, 1, 1 })).Using<(ZoneType Zone, int[] Drawn)>((one, two) => one.Zone == two.Zone && one.Drawn.SequenceEqual(two.Drawn)));
+            Assert.That($"{imp.Zone}, {string.Join(" ", Drawn(game, before))}", Is.EqualTo("Hand, 2 2 1 1"));
         }
 
         [TestCase(false, 0)]

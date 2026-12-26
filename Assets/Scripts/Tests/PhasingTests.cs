@@ -54,6 +54,24 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void NothingPhasesInAnUntapStepThatIsSkipped()
+        {
+            // 702.26m
+            var game = new TestGame(2).Main();
+            var (djinn, bear, yosei) = (game.Put(0, Real("Breezekeeper")), game.Put(0, Bear), game.Put(1, Real("Yosei, the Morning Star")));
+            PhaseOut(game, 0, bear);
+            game.Resolve(0, Instant("Destroy target creature."), "G", On(yosei));
+            game.ResolveStack("P0");
+            Assert.That(yosei.Zone, Is.EqualTo(ZoneType.Graveyard));
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            Assert.That(Zones(djinn, bear), Is.EqualTo("here,out"));
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            Assert.That(Zones(djinn, bear), Is.EqualTo("out,here"));
+        }
+
+        [Test]
         public void SomePhaseOutWhileOthersPhaseIn()
         {
             // 502.1: both happen at the same moment.

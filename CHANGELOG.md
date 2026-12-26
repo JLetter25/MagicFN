@@ -26,6 +26,16 @@ Changes are first listed under Unreleased. To make a version:
 - **The limit of creatures that can block counts for each player alone** (802.4b), so a block of another player no longer takes the only place away.
 - The game says why an attack or block is not enough: "Goaded Bear has to attack Anna instead of Elf, because it is goaded."
 - A creature with Lure no longer makes the game stop for a minute when there are 30 creatures that can block.
+- **Phasing works as the rules say** (502.1, 702.26). Permanents with phasing leave and come back in each untap step of their controller, with their Auras and Equipment, and they come back
+  properly when somebody else had them or a player has left. 13 more cards work with it, such as Breezekeeper, Teferi's Imp, Taniwha and Warping Wurm.
+- **Somebody else chooses for a player who has left the game** (800.4g), such as the piles of Fact or Fiction. Before, the game took the last answer. Votes of players who have left no longer
+  count, and a battle whose protector has left gets another one (310.11).
+- **You can look again at cards that you were shown before they were hidden** (406.3), such as with Hideaway, and a card says what it hides and what it has exiled. When a player leaves and at the
+  end of the game, face-down cards are shown to everybody (708.9).
+- **Loot, the Pathfinder, Yurlok of Scorch Thrash and Empowered Autogenerator make their mana at once,** so nobody can respond to it (605.3b).
+- **Nobody can choose to draw more cards than they can** (121.2b, 121.3), such as with Narset, Parter of Veils on the table.
+- **Attackers with trample that share a blocker have to give it lethal damage only together** (510.1e).
+- The game no longer hangs when somebody pays with thousands of mana, and no longer fails when a player's time runs out while they divide combat damage by hand.
 
 ## 0.16.0 - 2026-12-26
 

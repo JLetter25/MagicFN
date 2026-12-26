@@ -461,7 +461,7 @@ namespace Commander.Core.Engine
                 case ChoiceType.LibraryInstead: return options[options.Count - 1];
 
                 // The usual division is good enough, and "Cancel" leads back to it.
-                case ChoiceType.CombatDamage: return options.First(o => o.IsCancel);
+                case ChoiceType.CombatDamage: return choice.Options.First(o => o.IsCancel);
 
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.

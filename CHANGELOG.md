@@ -37,6 +37,11 @@ Changes are first listed under Unreleased. To make a version:
   - A card with sneak that you may play from exile can also be cast with sneak.
   - "Mana of any type" pays for colorless symbols, and "mana of any color" does not. Chromatic Orrery and its like also count for abilities and other payments.
   - What a spell costs more or less for its targets only counts players and what is on the battlefield (Killian).
+
+## 0.15.0 - 2026-12-26
+
+This version cannot play online with 0.14.0 or older ones, so everybody in a game needs it.
+
 - **122 more cards work completely,** and with them all but one of the cards ranked 7,001 to 10,500. Of the first 10,500 it is now 10,426. Among them are Painter's Servant,
   Karn Liberated, Garth One-Eye, The Mimeoplasm, Sen Triplets, Koh, Volo, Galactus, Thrasta, Omen Machine, Pulmonic Sliver, Vesuvan Shapeshifter, God-Eternal Kefnet, Arlinn,
   Optimus Prime, Enduring Angel, Monk Class, and more planeswalkers. Each one has a test from its official text and rulings. Only Mastermind's Acquisition is left out: it looks for a card

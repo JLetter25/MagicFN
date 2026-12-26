@@ -468,6 +468,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   permanent did something, `StackItem.FindSource` finds what an ability came from, and `OracleParser.Together` which creatures attacked together with this trigger. Do not look at what is there now.
 - **Lasting effects change only permanents** (`ChangeUntilEot`), and colors of spells. What gives something to cards in a hand or a graveyard for a while adds a rule for exactly the cards that are
   there now, as `OracleParser.GiveInGraveyard` does.
+- **A name in quotation marks is what gives the ability** (201.5a). `Normalize` writes it as "the permanent named X" and not as "~", which means the new owner of the ability. `CardInstance.Give` binds such an ability
+  to the one permanent that gives it (`Ability.Giver`), and `CardBehavior.Giver` a token to what has created it. `OracleParser.FindGiver` finds it.
 - **Players must never read "~",** which stands for the card's name in the parser. `TestGame.CheckWords` makes every test look for it in questions, answers and the log.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On
   all others it may mean something else, so those lines stay unsupported. `CreatureTypeTests` checks this.

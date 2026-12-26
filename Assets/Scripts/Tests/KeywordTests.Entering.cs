@@ -390,6 +390,129 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void ParallaxTideGivesTheLandsBack()
+        {
+            var game = Start();
+            var tide = Enter(game, 0, Real("Parallax Tide"), "UUCC");
+            var (mine, theirs) = (game.Put(0, Forest), game.Put(1, Forest));
+            foreach (var land in new[] { mine, theirs })
+            {
+                game.Use(0, tide, "Remove a fade counter", On(land));
+                game.ResolveStack();
+                Assert.That(land.Zone, Is.EqualTo(ZoneType.Exile));
+            }
+            Destroy(game, tide);
+            game.ResolveStack();
+            Assert.That((mine.Zone, mine.ControllerId, theirs.Zone, theirs.ControllerId), Is.EqualTo((ZoneType.Battlefield, 0, ZoneType.Battlefield, 1)));
+        }
+
+        [Test]
+        public void TidewalkerIsAsLargeAsItsTimeCounters()
+        {
+            // "If you don't control any Islands when Tidewalker enters ... it will be 0/0 and will be put into its owner's graveyard unless something is
+            // boosting its toughness."
+            var game = Start(2);
+            Assert.That(game.Resolve(0, Real("Tidewalker"), "UCC").Zone, Is.EqualTo(ZoneType.Graveyard));
+            for (var i = 0; i < 2; i++) game.Put(0, MockDecks.BasicLand('U'));
+            var walker = game.Resolve(0, Real("Tidewalker"), "UCC");
+            Assert.That((walker.Power, walker.Toughness, walker.GetCounters("time")), Is.EqualTo((2, 2, 2)));
+            game.Put(0, TestCards.Enchantment("Whenever you sacrifice a permanent, you gain 1 life."));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.Main(0);
+            Assert.That((walker.Power, walker.Toughness), Is.EqualTo((1, 1)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            ResolveOne(game);
+            // "when the last time counter is removed, it will be put into the graveyard as a state-based action for having 0 toughness before it can be
+            // sacrificed as the result of vanishing."
+            Assert.That(walker.Zone, Is.EqualTo(ZoneType.Graveyard));
+            game.ResolveStack();
+            Assert.That(Life(game, 0), Is.EqualTo(40), "It was not sacrificed.");
+        }
+
+        [Test]
+        public void MwonvuliOozeGrowsWithItsUpkeep()
+        {
+            var game = Start(2);
+            var ooze = game.Resolve(0, Real("Mwonvuli Ooze"), "G");
+            Assert.That((ooze.Power, ooze.Toughness), Is.EqualTo((1, 1)));
+            for (var age = 1; age <= 2; age++)
+            {
+                game.AdvanceTo(TurnStep.PrecombatMain, 1);
+                game.AdvanceTo(TurnStep.Upkeep, 0);
+                game.GiveMana(0, new string('C', 2 * age));
+                // "Its power/toughness changes when the cumulative upkeep resolves, not when it triggers."
+                Assert.That(ooze.Power, Is.EqualTo(2 * age - 1));
+                ResolveOne(game);
+                Assert.That(ooze.Power, Is.EqualTo(2 * age + 1));
+                game.Choose(ChoiceType.Payment, "Pay", 0);
+                Assert.That((ooze.Zone, ooze.Power, ooze.Toughness), Is.EqualTo((ZoneType.Battlefield, 2 * age + 1, 2 * age + 1)));
+            }
+        }
+
+        [Test]
+        public void EachOozeCountsTheSlimeOfItsGutterGrime()
+        {
+            // "If you control more than one Gutter Grime, each Ooze token remembers which one created it."
+            var game = Start();
+            var grimes = new[] { game.Put(0, Real("Gutter Grime")), game.Put(0, Real("Gutter Grime")) };
+            Destroy(game, game.Put(0, Bear));
+            while (game.State.PendingChoice != null) game.Choose(0);
+            game.ResolveStack();
+            Assert.That(game.Named(0, "Ooze").Select(c => c.Power), Is.EqualTo(new[] { 1, 1 }));
+            Effects(game).AddCounters(grimes[1].InstanceId, "slime", 3);
+            Assert.That(game.Named(0, "Ooze").Select(c => c.Power).OrderBy(n => n), Is.EqualTo(new[] { 1, 4 }));
+            // "If Gutter Grime leaves the battlefield, the power and toughness of each Ooze token it created will become 0."
+            Destroy(game, grimes[1]);
+            Assert.That(game.Named(0, "Ooze").Select(c => c.Toughness), Is.EqualTo(new[] { 1 }));
+        }
+
+        [Test]
+        public void ACopyOfAnOozeCountsTheSameSlime()
+        {
+            // 201.5a: "A copy of that token would also have an ability that referred only to the Gutter Grime that created the original token."
+            var game = Start(2);
+            var grimes = new[] { game.Put(0, Real("Gutter Grime")), game.Put(0, Real("Gutter Grime")) };
+            Destroy(game, game.Put(0, Bear));
+            while (game.State.PendingChoice != null) game.Choose(0);
+            game.ResolveStack();
+            Effects(game).AddCounters(grimes[1].InstanceId, "slime", 3);
+            var large = game.Named(0, "Ooze").Single(o => o.Power == 4);
+            game.Resolve(0, TestCards.Instant("Create a token that's a copy of target creature you control."), "G", On(large));
+            game.Cast(0, MockDecks.Creature("Clone", "{3}{U}", "Shapeshifter", 0, 0, "You may have this creature enter as a copy of any creature on the battlefield."), "CCCU");
+            game.PassAround();
+            game.Choose(0);
+            Assert.That(game.Named(0, "Ooze").Select(c => c.Power).OrderBy(n => n), Is.EqualTo(new[] { 1, 4, 4, 4 }));
+            Destroy(game, grimes[1]);
+            Assert.That(game.Named(0, "Ooze").Select(c => c.Power), Is.EqualTo(new[] { 1 }), "No other Gutter Grime takes its place.");
+        }
+
+        [Test]
+        public void EachArcheryTrainingCountsItsOwnArrows()
+        {
+            // "If there is more than one Archery Training on a creature, each granted ability counts the counters on the Archery Training that granted that
+            // ability." "You do not remove counters when using the ability."
+            var game = Start(2);
+            var archer = game.Put(0, Bear);
+            var auras = new[] { game.Resolve(0, Real("Archery Training"), "W", On(archer)), game.Resolve(0, Real("Archery Training"), "W", On(archer)) };
+            Effects(game).AddCounters(auras[0].InstanceId, "arrow", 1);
+            Effects(game).AddCounters(auras[1].InstanceId, "arrow", 4);
+            var giant = PutReady(game, 1, Named("Giant", 5, 9));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.Fight(giant, GameTarget.Player(0));
+            PassTo(game, 0);
+            foreach (var (index, damage) in new[] { (1, 4), (0, 5) })
+            {
+                game.Submit(new ActivateAbility(0, archer.InstanceId, index, new[] { On(giant) }));
+                game.ResolveStack();
+                Assert.That(giant.DamageMarked, Is.EqualTo(damage));
+                Effects(game).SetTapped(archer.InstanceId, false);
+                PassTo(game, 0);
+            }
+            Assert.That(auras.Select(a => a.GetCounters("arrow")), Is.EqualTo(new[] { 1, 4 }));
+        }
+
+        [Test]
         public void RustingGolemShrinks()
         {
             var game = Start(2);

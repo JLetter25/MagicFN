@@ -90,6 +90,9 @@ namespace Commander.Core.State
         /// <summary>For an ability that its source only has because of another card: that card.</summary>
         internal (int CardId, int ZoneChanges)? Origin => Memory?.Origin ?? SourceSnapshot?.Looks.FindOrigin(Ability);
 
+        /// <summary>See <see cref="Cards.Ability.Giver"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Giver => Memory?.Giver ?? Ability?.Giver;
+
         /// <summary>One per target in the chosen modes, in order.</summary>
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = Array.Empty<GameTarget>();
 

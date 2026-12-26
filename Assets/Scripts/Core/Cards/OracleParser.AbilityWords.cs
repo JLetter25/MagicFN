@@ -85,7 +85,37 @@ namespace Commander.Core.Cards
         private static readonly Rule[] AbilityWordSentences =
         {
             new Rule("(?:you may )?play that card without paying its mana cost", (p, m) => p._scope.That is CardSet card ? new CastNow(card) { IncludesLands = true } : null),
-            new Rule("exile all cards (?:from|in) your hand face down", (p, m) => p.ParseCards("each card in your hand") is CardSet hand ? new ExileFaceDown(hand) : null),
+            new Rule("exile all cards (?:from|in) your hand face down", (p, m) =>
+            {
+                var hand = p.ParseCards("each card in your hand");
+                if (hand == null) return null;
+                // "Those cards" are the ones that were exiled, and not what is in the hand by then.
+                p._scope.Mention(CardSet.Selected);
+                return new ExileFaceDown(hand);
+            }),
+            // "Other" than the ones that were exiled just before.
+            new Rule("put all other cards you own exiled with ~ into your hand", (p, m) => new Act(c => c.Game.MoveCards(CardSet.ExiledWithSource.Find(c)
+                .Where(card => card.OwnerId == c.ControllerId && !c.Selected.Contains(card.InstanceId)).Select(card => card.InstanceId).ToList(), ZoneType.Hand))),
+            // What gave the ability deals the damage, and not the creature that has it (201.5a).
+            new Rule("the permanent named (?<giver>.+?) deals (?<n>#) damage to (?<to>.+)", (p, m) => p.With(m, n =>
+            {
+                var damage = p.ParseDamage(n, m.Groups["to"].Value) as DealDamage;
+                if (damage != null) damage.From = ParseGiver(m.Groups["giver"].Value);
+                return damage;
+            })),
+            new Rule("the permanent named (?<giver>.+?)'s controller sacrifices it and draws a card", (p, m) =>
+            {
+                var giver = ParseGiver(m.Groups["giver"].Value);
+                return new Script(c => AbilityWordScripts.SacrificeAndDraw(c, giver));
+            }),
+            new Rule("that creature's controller gains control of the permanent named (?<giver>.+?) unless it was unattached from an? (?<type>[A-Z][a-z]+)", (p, m) =>
+            {
+                var type = m.Groups["type"].Value;
+                return p.FindMeant("that creature") is CardSet creature && ParseType(type) != null
+                    ? new Conditional(new Condition($"it was not unattached from a {type}", c => !c.Remember(c.Source).Looks.HasType(type)),
+                        new GainControl(ParseGiver(m.Groups["giver"].Value), Duration.Permanent) { Who = PlayerSet.ControllerOf(creature) })
+                    : null;
+            }),
             // Two targets of which the second belongs to the first. "Instead", with other numbers, is about the same two.
             new Rule("(?:~|it) deals (?<n>#|X) damage to target (?<who>player|opponent) or planeswalker and (?<two>#|X) damage to (?<upto>up to one )?target creature that player or that planeswalker's controller controls", (p, m) =>
             {
@@ -221,6 +251,12 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Condition>[] AbilityWordConditions =
         {
+            new Reading<Condition>("an? (?<what>Equipment|Aura) named (?<name>.+?) is attached to an? (?<host>[^.]+)", (p, m) =>
+            {
+                var (type, name, host) = (Wording.Capitalize(m.Groups["what"].Value), m.Groups["name"].Value, p.ParsePermanents(m.Groups["host"].Value));
+                return host == null ? null : new Condition(m.Value, c => c.State.Battlefield.Any(o => o.Effective.HasType(type) && o.IsNamed(name) &&
+                    o.AttachedToId is int id && c.State.TryGetCard(id, out var on) && host.Matches(on, c)));
+            }),
             new Reading<Condition>("you(?:'ve| have)? (?:(?<dilemma>faced a dilemma)|committed a crime) this turn", (p, m) =>
             {
                 var times = HowOften(m.Groups["dilemma"].Success);
@@ -246,6 +282,26 @@ namespace Commander.Core.Cards
         };
 
         // ---------------------------------------------------------------- Rules that are always true
+
+        private const string Host = "(?<who>(?:Enchanted|Equipped) (?:creature|permanent))";
+
+        private static readonly Reading<object>[] AbilityWordLines =
+        {
+            // Two sentences about what the Aura or Equipment is attached to.
+            new Reading<object>(Host + @" (?<one>[^.""]+)\. It (?<two>(?:loses|can't|has) .+)", (p, m) =>
+                p.TryBoth($"{m.Groups["who"].Value} {m.Groups["one"].Value}.", $"{m.Groups["who"].Value} {m.Groups["two"].Value}") ? (object)true : null),
+            new Reading<object>(Host + @" gets (?<one>[+-]\d+/[+-]\d+)\. It gets (?:(?<two>[+-]\d+/[+-]\d+) instead|an additional (?<more>[+-]\d+/[+-]\d+[^.""]*?)) as long as (?<if>[^.""]+)\.", (p, m) =>
+            {
+                var (who, first) = (m.Groups["who"].Value, p._behavior.Statics.Count);
+                var then = m.Groups["two"].Success ? m.Groups["two"].Value : m.Groups["more"].Value;
+                if (!p.TryBoth($"{who} gets {m.Groups["one"].Value}.", $"{who} gets {then} as long as {m.Groups["if"].Value}.")) return null;
+                if (!m.Groups["two"].Success) return true;
+                var (always, instead) = (p._behavior.Statics[first], p._behavior.Statics[p._behavior.Statics.Count - 1]);
+                if (instead == always || !(instead.Condition is Condition condition)) return null;
+                always.Condition = new Condition("not " + condition.Text, c => !condition.IsMet(c));
+                return true;
+            })
+        };
 
         private static readonly StaticRule[] AbilityWordStatics =
         {

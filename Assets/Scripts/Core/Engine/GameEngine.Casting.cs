@@ -790,7 +790,7 @@ namespace Commander.Core.Engine
                 {
                     var cards = a.LeaveOutNeeded(kind.Kind, a.GetCostOptions(cost, kind.Kind).ToList());
                     if (cards.Count == 0) yield break;
-                    if (cost.IsNamed && a.WasPicked && cards.Count == 1)
+                    if (cost.IsNamed && (a.WasPicked || a.Ability is ActivatedAbility) && cards.Count == 1)
                     {
                         a.CostCards.Add((kind.Kind, cards[0].InstanceId));
                         continue;

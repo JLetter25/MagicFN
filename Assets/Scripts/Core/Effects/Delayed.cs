@@ -43,6 +43,7 @@ namespace Commander.Core.Effects
 
         /// <summary>See <see cref="EffectContext.Origin"/>. What an ability sets up for later belongs to the same card.</summary>
         internal (int CardId, int ZoneChanges)? Origin => _then.Origin;
+        internal (int CardId, int ZoneChanges)? Giver => _then.Giver;
 
         private List<int> Selected { get; }
         private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
@@ -74,7 +75,7 @@ namespace Commander.Core.Effects
         /// <summary>What is known already while the targets are chosen: "when you do, ... with mana value X or less, where X is the result".</summary>
         internal void RestoreAmounts(EffectContext now)
         {
-            (now.LastAmount, now.DieResults, now.MovedEarlier, now.Origin) = (LastAmount, DieResults, Moved, Origin);
+            (now.LastAmount, now.DieResults, now.MovedEarlier, now.Origin, now.Giver) = (LastAmount, DieResults, Moved, Origin, Giver);
             if (!HasOwnTargets) return;
             foreach (var named in Named) now.RememberAs(named.Key, named.Value);
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));

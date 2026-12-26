@@ -49,6 +49,20 @@ namespace Commander.Core.Cards
         public int MinimumModes { get; internal set; } = 1;
         public int MaximumModes { get; internal set; } = 1;
 
+        /// <summary>
+        /// For an ability that names the permanent which gives it to others, as in "Unattach Heartseeker": that permanent (201.5a). Null for all others, see
+        /// <see cref="CardInstance.Give"/>.
+        /// </summary>
+        internal (int CardId, int ZoneChanges)? Giver { get; private set; }
+
+        /// <summary>The same ability, given by this permanent.</summary>
+        internal Ability GivenBy(CardInstance giver)
+        {
+            var given = (Ability)MemberwiseClone();
+            given.Giver = (giver.InstanceId, giver.ZoneChangeCount);
+            return given;
+        }
+
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
 

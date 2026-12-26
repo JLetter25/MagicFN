@@ -21,7 +21,7 @@ namespace Commander.Core.Engine
             Player = player;
             Card = card;
             Ability = ability;
-            Context = new EffectContext(state, card, player.PlayerId, snapshot) { Origin = (snapshot?.Looks ?? card.Effective).FindOrigin(ability) };
+            Context = new EffectContext(state, card, player.PlayerId, snapshot) { Origin = (snapshot?.Looks ?? card.Effective).FindOrigin(ability), Giver = ability?.Giver };
         }
 
         /// <param name="state">The game.</param>
@@ -504,8 +504,10 @@ namespace Commander.Core.Engine
             return available < price ? $"{name} costs {price} mana, and you have {available} left." : $"Your mana is not of the right kind for {name}.";
         }
 
-        /// <summary>The Equipment that gave the ability and is unattached or exiled for it.</summary>
-        internal CardInstance FindGiver(Cost cost) => State.Battlefield.FirstOrDefault(o => o.AttachedToId == Card.InstanceId && o.IsNamed(cost.UsesGiver));
+        /// <summary>The Equipment that gave the ability and is unattached or exiled for it. Null when it is gone, or attached to nothing.</summary>
+        internal CardInstance FindGiver(Cost cost) => State.Battlefield.FirstOrDefault(o => Ability?.Giver is (int, int) giver
+            ? o.InstanceId == giver.CardId && o.ZoneChangeCount == giver.ZoneChanges && (o.AttachedToId != null || cost.GiverKind != CostKind.Unattach)
+            : o.AttachedToId == Card.InstanceId && o.IsNamed(cost.UsesGiver));
 
         /// <summary>Checks everything about the costs except mana.</summary>
         public string FindCostProblem()
@@ -515,7 +517,8 @@ namespace Commander.Core.Engine
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.UnattachesSource && Card.AttachedToId == null) return $"{Card.Name} is not attached to anything.";
-                if (cost.UsesGiver != null && FindGiver(cost) == null) return $"{cost.UsesGiver} is not attached to {Card.Name}.";
+                if (cost.UsesGiver != null && !(FindGiver(cost) is CardInstance giver && (cost.GiverKind != CostKind.Tap || !giver.IsTapped)))
+                    return cost.GiverKind == CostKind.Tap ? $"{cost.UsesGiver} is not there to be tapped." : $"{cost.UsesGiver} is not attached to {Card.Name}.";
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && CountCostCounters(cost) < cost.TakesCounterCount) return "There are not enough counters to remove.";

@@ -533,7 +533,9 @@ namespace Commander.Core.Cards
                 if (who == null) return null;
                 p._scope.ThatPlayer = PlayerSet.Deciding;
                 var amount = p.ParseExpression(m.Groups["what"].Value);
-                return amount == null ? null : new ForEachPlayer(who, new DealDamage(amount, null, PlayerSet.Deciding));
+                if (amount == null) return null;
+                // The same amount for everybody is dealt to all of them at once.
+                return Regex.IsMatch(m.Groups["what"].Value, @"\b(?:that (?:player|opponent)|they|their)\b", Options) ? new ForEachPlayer(who, new DealDamage(amount, null, PlayerSet.Deciding)) : new DealDamage(amount, null, who);
             })),
             new Rule("(?<from>~|it) deals (?<n>#) damage divided as you choose among (?<cards>(?:any number of|one or two|one, two, or three|up to (?<most>two|three|four|five|six|seven|eight|nine|ten)) (?:other )?target.*)", (p, m) =>
             {

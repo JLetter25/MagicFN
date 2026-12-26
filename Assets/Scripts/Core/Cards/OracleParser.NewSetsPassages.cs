@@ -87,10 +87,10 @@ namespace Commander.Core.Cards
             new Rule(@"Choose (?<cards>another target creature you control)\. For as long as ~ remains tapped, if a triggered ability of that creature triggers, that ability triggers an additional time\.", (p, m) =>
                 p.On(m, cards => new ForAsLongAs(new Act(c =>
                 {
-                    var chosen = cards.Find(c).ToDictionary(o => o.InstanceId, o => o.ZoneChangeCount);
+                    var (chosen, source) = (cards.Find(c).ToDictionary(o => o.InstanceId, o => o.ZoneChangeCount), c.Source);
                     c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("If a triggered ability of that creature triggers, that ability triggers an additional time.")
                     {
-                        Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Player = Side.Any, Cards = new CardFilter("that creature") { Where = (card, _) => chosen.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount } }
+                        Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Player = Side.Any, Cards = new CardFilter("that creature") { Where = (card, _) => source.IsTapped && chosen.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount } }
                     }, Duration.Permanent);
                 }), (source, _) => source.IsTapped))),
             new Rule(@"You may attach an Equipment you control to (?<it>that creature|it)\. If you do, unattach it at the beginning of the next end step\.", (p, m) =>

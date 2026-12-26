@@ -1640,7 +1640,7 @@ namespace Commander.Tests
             while (game.State.PendingChoice != null || game.State.Stack.Count > 0)
             {
                 if (game.State.PendingChoice == null) { game.Pass(); continue; }
-                if (asked.LastOrDefault(-1) != game.State.PendingChoice.PlayerId) asked.Add(game.State.PendingChoice.PlayerId);
+                if (asked.DefaultIfEmpty(-1).Last() != game.State.PendingChoice.PlayerId) asked.Add(game.State.PendingChoice.PlayerId);
                 game.Choose(0);
             }
             Assert.That(asked.Take(4), Is.EqualTo(new[] { 1, 2, 3, 0 }));

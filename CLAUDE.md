@@ -305,7 +305,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
   mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
 - The branch `claude/project-thread-vo0mfr` makes the animations three-dimensional: `ArrowObjects`, `EffectLayer`, `TableMotion.Effects.cs` and `CardLift`. It changes only `Table3D`, and guests are sent nothing new, so
-  `Protocol.Version` stays 11. It compiled in Unity together with pull requests 92 to 96, and was looked at there in scripted games. Not tried by hand, online, in the free view or in a built app.
+  `Protocol.Version` stays 11. It compiled in Unity together with pull requests 92 to 96, and was looked at there in scripted games. The free view, the look without special effects,
+  a built Mac app and a direct online game between two of them were checked with scripted play. Not tried by hand, and not measured how much work it is for the graphics card.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

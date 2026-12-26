@@ -682,6 +682,8 @@ namespace Commander.Tests
                 "damage to a player, its controller may cast a copy of the encoded card without paying its mana cost.)"),
             Card("Arcane Lighthouse", "", "Land",
                 "{T}: Add {C}.\n{1}, {T}: Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud."),
+            Card("Arcane Signet", "{2}", "Artifact",
+                "{T}: Add one mana of any color in your commander's color identity."),
             Card("Arcbond", "{2}{R}", "Instant",
                 "Choose target creature. Whenever that creature is dealt damage this turn, it deals that much damage to each other creature and each player."),
             Card("Arcbound Crusher", "{4}", "Artifact Creature — Juggernaut",
@@ -4919,6 +4921,8 @@ namespace Commander.Tests
             Card("Fell Stinger", "{2}{B}", "Creature — Zombie Scorpion",
                 "Deathtouch\nExploit (When this creature enters, you may sacrifice a creature.)\nWhen this creature exploits a creature, target player draws two " +
                 "cards and loses 2 life.", "3", "2"),
+            Card("Fellwar Stone", "{2}", "Artifact",
+                "{T}: Add one mana of any color that a land an opponent controls could produce."),
             Card("Felothar the Steadfast", "{1}{W}{B}{G}", "Legendary Creature — Human Warrior",
                 "Each creature you control assigns combat damage equal to its toughness rather than its power.\nCreatures you control can attack as though they " +
                 "didn't have defender.\n{3}, {T}, Sacrifice another creature: Draw cards equal to the sacrificed creature's toughness, then discard cards equal to " +
@@ -4934,6 +4938,8 @@ namespace Commander.Tests
             Card("Ferrafor, Young Yew", "{6}{G}", "Legendary Creature — Treefolk Druid",
                 "When Ferrafor enters, create a number of 1/1 green Saproling creature tokens equal to the number of counters among creatures target " +
                 "player controls.\n{T}: Double the number of each kind of counter on target creature.", "4", "7"),
+            Card("Fertile Ground", "{1}{G}", "Enchantment — Aura",
+                "Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional one mana of any color."),
             Card("Fervent Champion", "{R}", "Creature — Human Knight",
                 "First strike, haste\nWhenever this creature attacks, another target attacking Knight you control gets +1/+0 until end of turn.\nEquip abilities " +
                 "you activate that target this creature cost {3} less to activate.", "1", "1"),
@@ -5358,6 +5364,8 @@ namespace Commander.Tests
             Card("Gaea's Blessing", "{1}{G}", "Sorcery",
                 "Target player shuffles up to three target cards from their graveyard into their library.\nDraw a card.\nWhen this card is put into your graveyard " +
                 "from your library, shuffle your graveyard into your library."),
+            Card("Gaea's Cradle", "", "Legendary Land",
+                "{T}: Add {G} for each creature you control."),
             Card("Galactus, Devourer of Worlds", "{10}", "Legendary Creature — Elder Alien",
                 "Flying, trample, indestructible\nWhen Galactus enters, exile target permanent.\nInsatiable Hunger — Galactus attacks an opponent with the " +
                 "most life among your opponents each combat if able unless you control a creature named Silver Surfer, Galactus's Herald.", "12", "12"),
@@ -6107,6 +6115,8 @@ namespace Commander.Tests
             Card("Grothama, All-Devouring", "{3}{G}{G}", "Legendary Creature — Wurm",
                 "Other creatures have \"Whenever this creature attacks, you may have it fight Grothama, All-Devouring.\"\nWhen Grothama leaves the " +
                 "battlefield, each player draws cards equal to the amount of damage dealt to Grothama this turn by sources they controlled.", "10", "8"),
+            Card("Groundchuck & Dirtbag", "{4}{G}{G}", "Legendary Creature — Ox Mole Mutant",
+                "Trample\nWhenever you tap a land for mana, add {G}.", "8", "8"),
             Card("Groundswell", "{G}", "Instant",
                 "Target creature gets +2/+2 until end of turn.\nLandfall — If you had a land enter the battlefield under your control this turn, that " +
                 "creature gets +4/+4 until end of turn instead."),
@@ -7181,6 +7191,8 @@ namespace Commander.Tests
             Card("Izoni, Thousand-Eyed", "{2}{B}{B}{G}{G}", "Legendary Creature — Elf Shaman",
                 "Undergrowth — When Izoni enters, create a 1/1 black and green Insect creature token for each creature card in your graveyard.\n{B}{G}, " +
                 "Sacrifice another creature: You gain 1 life and draw a card.", "2", "3"),
+            Card("Izzet Boilerworks", "", "Land",
+                "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {U}{R}."),
             Card("Izzet Generatorium", "{U}{R}", "Artifact",
                 "If you would get one or more {E} (energy counters), you get that many plus one {E} instead.\n{T}: Draw a card. Activate only if you've paid or " +
                 "lost four or more {E} this turn."),
@@ -8525,6 +8537,8 @@ namespace Commander.Tests
                 "Whenever a player taps a land for mana, that player adds one mana of any type that land produced."),
             Card("Mana Geyser", "{3}{R}{R}", "Sorcery",
                 "Add {R} for each tapped land your opponents control."),
+            Card("Mana Reflection", "{4}{G}{G}", "Enchantment",
+                "If you tap a permanent for mana, it produces twice as much of that mana instead."),
             Card("Mana Sculpt", "{1}{U}{U}", "Instant",
                 "Counter target spell. If you control a Wizard, add an amount of {C} equal to the amount of mana spent to cast that spell at the beginning of your " +
                 "next main phase."),
@@ -9376,6 +9390,8 @@ namespace Commander.Tests
             Card("Mystic Forge", "{4}", "Artifact",
                 "You may look at the top card of your library any time.\nYou may cast artifact spells and colorless spells from the top of your library.\n{T}, Pay " +
                 "1 life: Exile the top card of your library."),
+            Card("Mystic Gate", "", "Land",
+                "{T}: Add {C}.\n{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}."),
             Card("Mystic Reflection", "{1}{U}", "Instant",
                 "Choose target nonlegendary creature. The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen " +
                 "creature.\nForetell {U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell " +
@@ -9986,6 +10002,8 @@ namespace Commander.Tests
             Card("Phyrexian Crusader", "{1}{B}{B}", "Creature — Phyrexian Zombie Knight",
                 "First strike, protection from red and from white\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players " +
                 "in the form of poison counters.)", "2", "2"),
+            Card("Phyrexian Tower", "", "Legendary Land",
+                "{T}: Add {C}.\n{T}, Sacrifice a creature: Add {B}{B}."),
             Card("Pillar of the Paruns", "", "Land",
                 "{T}: Add one mana of any color. Spend this mana only to cast a multicolored spell."),
             Card("Phyrexian Tyranny", "{U}{B}{R}", "Enchantment",
@@ -10133,6 +10151,9 @@ namespace Commander.Tests
                 "Imprint — Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it " +
                 "resolves.\nAt the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. You may cast " +
                 "it without paying its mana cost."),
+            Card("Roaming Throne", "{4}", "Artifact Creature — Golem",
+                "Ward {2}\nAs this creature enters, choose a creature type.\nThis creature is the chosen type in addition to its other types.\nIf a triggered " +
+                "ability of another creature you control of the chosen type triggers, it triggers an additional time.", "4", "4"),
             Card("Rogue Class", "{U}{B}", "Enchantment — Class",
                 "(Gain the next level as a sorcery to add its ability.)\nWhenever a creature you control deals combat damage to a player, exile the top card of " +
                 "that player's library face down. You may look at it for as long as it remains exiled.\n{1}{U}{B}: Level 2\nCreatures you control have " +
@@ -10689,6 +10710,9 @@ namespace Commander.Tests
                 "+1: Creatures you control get +1/+0 and gain haste until end of turn.\n0: Create a 1/1 red Devil creature token with \"When this token dies, it " +
                 "deals 1 damage to any target.\"\n−6: You get an emblem with \"At the end of the first combat phase on your turn, untap target creature you " +
                 "control. After this phase, there is an additional combat phase.\"", loyalty: 4),
+            Card("Zendikar Resurgent", "{5}{G}{G}", "Enchantment",
+                "Whenever you tap a land for mana, add one mana of any type that land produced. (The types of mana are white, blue, black, red, green, and " +
+                "colorless.)\nWhenever you cast a creature spell, draw a card."),
             Card("Zurzoth, Chaos Rider", "{2}{R}", "Legendary Creature — Devil",
                 "Whenever an opponent draws their first card each turn, if it's not their turn, you create a 1/1 red Devil creature token with \"When this token " +
                 "dies, it deals 1 damage to any target.\"\nWhenever one or more Devils you control attack one or more players, you and those players each draw a " +
@@ -16606,7 +16630,7 @@ namespace Commander.Tests
                 "equipped, it gains first strike and vigilance until end of turn instead.\nEquip abilities you activate cost {1} less to activate.", "2", "4"),
             Card("Óin the Brave", "{1}{R}", "Legendary Creature — Dwarf Warrior",
                 "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you " +
-                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3"),
+                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3")
         }.ToDictionary(c => c.Name);
 
         public static IEnumerable<string> Names => ByName.Keys;

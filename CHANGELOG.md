@@ -65,6 +65,16 @@ Changes are first listed under Unreleased. To make a version:
   - A card that Library of Leng puts on top of the library without showing it sets off nothing that asks what it was, and the log no longer names it.
   - Dredge and costs that mill are milling, for The Wise Mothman, Bruvac and others.
   - Tablet of Discovery lets you play the milled card. Before, it let you play the Tablet.
+- **Extra mana counts everywhere:**
+  - "One mana of any type that land produced" (Mirari's Wake, Kinnan, Vorinclex, Mana Flare) asks you when a land makes several types, and "one mana of any color" (Fertile
+    Ground, Dawn's Reflection, Regal Behemoth) always does. When the game pays for you, it counts this mana and chooses what the cost needs.
+  - Abilities with an X are changed by other cards too, such as those of storage lands by Nyxbloom Ancient.
+  - "Tapped for mana" only counts abilities with a tap symbol, and not Lion's Eye Diamond. A creature that is sacrificed for the mana adds nothing to it.
+  - The damage of Overabundance and Barbflare Gremlin, and the mana of Groundchuck & Dirtbag, come at once and not on the stack.
+  - When several cards change the mana of a land (Damping Sphere, Contamination, Mana Reflection), you get the order that gives the most.
+  - Fellwar Stone, Reflecting Pool and their like see what the lands would make right now, also with Contamination.
+  - Roaming Throne doubles these abilities, too.
+- With Gaddock Teeg in the game, a card without a mana cost, such as Ancestral Vision, no longer causes an error.
 - **An ability that moves a card to or from a library is no mana ability any more,** as in the rules of 2026: Millikin, Deranged Assistant, Chromatic Sphere and Selvala, Explorer
   Returned use the stack, and cannot be used while something is paid.
 - **Rules that were missing or shortened are now as they are in the official rules:**

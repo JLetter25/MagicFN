@@ -742,14 +742,24 @@ namespace Commander.Core.Engine
             DiscardCards(player, FindCards(cardIds), onTop);
         }
 
-        /// <summary>How much mana effects have added in all, to find out what one ability did.</summary>
-        private int _manaAdded;
+        /// <summary>
+        /// While a mana ability happens whose amount was not known before: the mana that it makes, what that is like, and for whom it is. It
+        /// only goes into the pool afterwards, together with what other cards do to it. Empty at any other time.
+        /// </summary>
+        private (List<ManaUnit> Mana, ManaUnit Like, int PlayerId) _making;
 
         void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept, ManaRestriction restriction)
         {
-            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, restriction: restriction, isKept: isKept));
-            _manaAdded += mana.Length;
-            if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
+            if (mana.Length == 0) return;
+            if (_making.Mana != null && _making.PlayerId == playerId)
+            {
+                var like = _making.Like;
+                _making.Mana.AddRange(mana.Select(type => like.As(type, restriction, isKept)));
+                return;
+            }
+            var source = State.Resolving == null ? null : State.GetCard(State.Resolving.SourceCardId);
+            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, source?.Effective.HasType("Snow") == true, restriction, isKept, from: source));
+            Raise(new ManaAdded(playerId, null, mana));
         }
 
         void IGameEffects.AddCounters(int cardId, string counterType, int amount, int? byPlayerId)

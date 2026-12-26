@@ -679,19 +679,20 @@ namespace Commander.Core.Cards
                 if (m.Groups["chosen"].Success && !p._choosesColor) return null;
                 return Only(m, p.CreateExtraMana(m, new CardFilter("the enchanted permanent") { Where = (card, context) => card.InstanceId == context.Source.AttachedToId }, Side.Any));
             }),
-            new StaticRule(@"Whenever (?<who>you tap|a player taps) (?<what>an? [a-z ]+?) for (?:mana|(?<only>\{C\})), (?:that player adds?|add) (?:an additional (?<mana>MANA)|(?<same>one mana of any type that (?:land|permanent|creature|artifact) produced)|one mana of any type (?<same>that [a-z]+ produced))", (p, m) =>
+            new StaticRule(@"Whenever (?<who>you tap|a player taps) (?<what>an? [a-z ]+?) for (?:mana|(?<only>\{C\}))(?: while (?<if>you're the monarch))?, (?:that player adds?|add) (?:(?:an additional )?(?<mana>MANA)|an additional (?<any>one mana of any color)|(?<same>one mana of any type that (?:land|permanent|creature|artifact) produced)|one mana of any type (?<same>that [a-z]+ produced))", (p, m) =>
             {
                 var cards = p.ParsePermanents(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));
-                if (cards == null) return null;
+                var condition = m.Groups["if"].Success ? p.ParseCondition(m.Groups["if"].Value) : null;
+                if (cards == null || m.Groups["if"].Success != (condition != null)) return null;
                 var rule = p.CreateExtraMana(m, cards, ParseSide(m.Groups["who"].Value));
-                if (rule != null && m.Groups["only"].Success) rule.OnlyFor = ManaType.C;
-                return Only(m, rule);
+                if (m.Groups["only"].Success) rule.OnlyFor = ManaType.C;
+                return new[] { new StaticAbility(m.Value) { Rule = rule, Condition = condition } };
             }),
             new StaticRule(@"If you tap a permanent for mana, it produces (?<n>twice|three times) as much of that mana instead", (p, m) => Only(m,
                 new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("permanents"), Times = m.Groups["n"].Value.StartsWith("tw", StringComparison.OrdinalIgnoreCase) ? 2 : 3 })),
 
             new StaticRule(@"Whenever a land's ability causes you to add one or more mana of the chosen color, add an additional one mana of that color", (p, m) => !p._choosesColor ? null : Only(m,
-                new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("lands", "Land"), AddsChosenColor = true, OnlyForChosenColor = true })),
+                new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("lands", "Land"), AddsChosenColor = true, OnlyForChosenColor = true, CountsUntapped = true })),
 
             // Playing cards from other places.
             new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (?<n>three) other cards from your graveyard", (p, m) =>

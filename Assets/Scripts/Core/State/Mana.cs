@@ -170,6 +170,20 @@ namespace Commander.Core.State
             IsHelp = isHelp;
         }
 
+        private ManaUnit(ManaUnit like, ManaType type, ManaRestriction restriction, bool isKept)
+        {
+            this = like;
+            Type = type;
+            Restriction = restriction;
+            IsKept = isKept;
+        }
+
+        /// <summary>Mana of another type that is the same in everything else.</summary>
+        internal ManaUnit As(ManaType type) => new ManaUnit(this, type, Restriction, IsKept);
+
+        /// <summary>Mana from the same permanent, with what an effect says about it.</summary>
+        internal ManaUnit As(ManaType type, ManaRestriction restriction, bool isKept) => new ManaUnit(this, type, restriction, isKept);
+
         public ManaType Type { get; }
 
         /// <summary>Produced by a snow permanent, so it can pay {S}.</summary>
@@ -678,6 +692,19 @@ namespace Commander.Core.State
 
         /// <summary>For delve, convoke and improvise: not a mana ability, but something that helps to pay for one spell.</summary>
         internal string Help { get; set; }
+
+        /// <summary>
+        /// The types of the mana that other cards add to it, where the player chooses them, in order. Null as long as nobody has chosen:
+        /// only the automatic payment knows them before the permanent is tapped.
+        /// </summary>
+        internal IReadOnlyList<ManaType> AddedTypes { get; private set; }
+
+        internal ManaOption WithAdded(IReadOnlyList<ManaType> types)
+        {
+            var copy = (ManaOption)MemberwiseClone();
+            copy.AddedTypes = types;
+            return copy;
+        }
 
         /// <summary>For "Add {G} for each creature you control". Null means once.</summary>
         internal Effects.Amount CountOf { get; set; }

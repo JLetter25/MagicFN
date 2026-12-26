@@ -611,6 +611,18 @@ namespace Commander.Core.Cards
         /// <summary>For "taps a permanent for {C}".</summary>
         public ManaType? OnlyFor { get; internal set; }
 
+        /// <summary>For "whenever a land's ability causes you to add ...": also when {T} is not in the cost of that ability.</summary>
+        internal bool CountsUntapped { get; set; }
+
+        /// <summary>
+        /// The damage to that player, for "that player adds one mana of any type that land produced, and ~ deals 1 damage to the player". It is
+        /// a part of the mana ability, so nobody can respond to it (605.4a).
+        /// </summary>
+        internal int DamageWithMana { get; set; }
+
+        /// <summary>For "Then that land deals 1 damage to that player": the land deals it, and not this card.</summary>
+        internal bool IsDamageOfTapped { get; set; }
+
         internal static bool IsAbout(Side side, int controllerId, int playerId) => side == Side.Any || (controllerId == playerId) == (side == Side.You);
     }
 

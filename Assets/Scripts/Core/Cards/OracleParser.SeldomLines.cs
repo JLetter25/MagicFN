@@ -574,14 +574,11 @@ namespace Commander.Core.Cards
         {
             new StaticRule(@"Whenever a player taps a land for mana, (?<if>if ~ is tapped, )?that player adds one mana of any type that land produced(?:, and ~|\. Then that land) deals (?<n>\d+) damage to (?:the|that) player", (p, m) =>
             {
-                var needsTap = m.Groups["if"].Success ? new Condition("~ is tapped", c => c.Source.IsTapped) : null;
-                var byLand = m.Value.Contains("that land deals");
-                var lands = new CardFilter("lands", "Land");
-                p.AddTrigger(m.Value, new TriggerCondition(TriggerType.TapsForMana, TriggerSubject.Matching, lands), new Act(c =>
+                var rule = new RuleChange(RuleType.ExtraMana)
                 {
-                    if (c.Trigger?.PlayerId is int id) c.Game.DealDamage(byLand && c.Trigger.Card != null ? c.Trigger.Card.InstanceId : c.Source.InstanceId, GameTarget.Player(id), int.Parse(m.Groups["n"].Value));
-                }), needsTap);
-                return new[] { new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.ExtraMana) { Player = Side.Any, Cards = lands, AddsSameMana = true }, Condition = needsTap } };
+                    Player = Side.Any, Cards = new CardFilter("lands", "Land"), AddsSameMana = true, DamageWithMana = int.Parse(m.Groups["n"].Value), IsDamageOfTapped = m.Value.Contains("that land deals")
+                };
+                return new[] { new StaticAbility(m.Value) { Rule = rule, Condition = m.Groups["if"].Success ? new Condition("~ is tapped", c => c.Source.IsTapped) : null } };
             }),
             new StaticRule(@"Each opponent who attacked you(?<walkers> or a planeswalker you control)? this turn can't cast spells", (p, m) => Only(m, new RuleChange(RuleType.CannotCast)
             {

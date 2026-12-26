@@ -686,11 +686,29 @@ namespace Commander.Core.Engine
 
         private static readonly ManaType[] AllTypes = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G, ManaType.C };
 
-        /// <summary>Whether a mana ability of this land makes such mana, if it could be used now or not (106.7).</summary>
-        private static bool CouldProduce(GameState state, CardInstance land, ManaType type) => land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && !o.NeedsOwnLandColor &&
-            ((o.ProducesNow?.Invoke(new EffectContext(state, land, land.ControllerId)) ?? o.Produces).Contains(type) || o.AnyCombinationOf?.Contains(type) == true) &&
-            (!o.IsColorCondition || o.Condition.IsMet(new EffectContext(state, land, land.ControllerId))) &&
-            (!o.NeedsCommanderColor || state.GetPlayer(land.ControllerId).CommanderColorIdentity.Contains(type.ToString())));
+        /// <summary>
+        /// Whether a mana ability of this land would make such mana if it happened now, whatever it costs and whether or not it could be used (106.7).
+        /// An ability that would make none now, such as "for each creature you control" without any, does not count.
+        /// </summary>
+        private static bool CouldProduce(GameState state, CardInstance land, ManaType type)
+        {
+            var controller = state.GetPlayer(land.ControllerId);
+            // "If a land is tapped for mana, it produces {B} instead" counts, too, but there is seldom such a card.
+            var isChanged = state.FindRules(RuleType.LandsProduceOnly).Any();
+            return land.Effective.ManaOptions.Any(option =>
+            {
+                if (option.NeedsOpponentLandColor || option.NeedsOwnLandColor) return false;
+                var context = new EffectContext(state, land, land.ControllerId);
+                if (option.IsColorCondition && !option.Condition.IsMet(context)) return false;
+                if (option.NeedsCommanderColor && !controller.CommanderColorIdentity.Contains(option.Produces[0].ToString())) return false;
+                bool IsMade(ManaType one) => option.AnyCombinationOf?.Contains(one) ?? (option.ProducesNow?.Invoke(context) ?? option.Produces).Contains(one);
+                if (!isChanged && !IsMade(type)) return false;
+                var mana = ManaPlanner.FindOwnMana(state, controller, land, option);
+                if (!isChanged) return mana.Count > 0;
+                if (option.AnyCombinationOf != null) mana = mana.Select(u => u.As(option.AnyCombinationOf.Contains(type) ? type : option.AnyCombinationOf[0])).ToList();
+                return ManaPlanner.FindChanges(state, controller, land, option).Apply(mana).Own.Any(u => u.Type == type);
+            });
+        }
 
         private static string GetCastError(GameState state, PlayerState player, CastSpell action)
         {

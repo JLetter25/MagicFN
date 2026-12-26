@@ -15,6 +15,8 @@ namespace Commander.Core.Cards
         private static readonly Regex OncePerTurn = new Regex(@" This ability triggers only once each turn\.$", Options);
         private static readonly Regex Intervening = new Regex(@"^if (?<condition>[^,]+), (?<rest>.+)$", Options | RegexOptions.Singleline);
 
+        private static readonly Regex AddsMana = new Regex(@"\badds?\b[^.]*(?:\bmana\b|\{[WUBRGC]\})", Options);
+
         private bool TryTrigger(string line)
         {
             var isOnce = OncePerTurn.IsMatch(line);
@@ -40,6 +42,8 @@ namespace Commander.Core.Cards
 
         private bool TryTriggerText(string line, string text, List<TriggerCondition> conditions, bool isOnce)
         {
+            // That is a mana ability, which does not use the stack (605.1b). They are rules of the kind ExtraMana, and others would come too late.
+            if (conditions.All(c => c.Type == TriggerType.TapsForMana) && AddsMana.IsMatch(text)) return false;
             Condition condition = null;
             _manaSaved = null;
             var isAlsoInCommandZone = false;

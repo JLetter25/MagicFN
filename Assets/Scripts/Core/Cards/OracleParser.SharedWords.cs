@@ -133,7 +133,7 @@ namespace Commander.Core.Cards
                 Player = Side.You, Cards = new CardFilter("your first creature spell each turn", "Creature") { Where = (card, c) => !c.State.History.Any(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && (e.Snapshot?.Looks.HasType("Creature") ?? e.Card.IsCreature)) }
             })),
             new StaticRule(@"players can't cast (?<what>noncreature spells) with \{X\} in their mana costs", (p, m) =>
-                Only(m, new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter("noncreature spells with {X}") { NoneOf = new[] { "Creature" }, Where = (card, _) => card.Face.ManaCost.XCount > 0 } })),
+                Only(m, new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter("noncreature spells with {X}") { NoneOf = new[] { "Creature" }, Where = (card, _) => card.Face.ManaCost?.XCount > 0 } })),
             new StaticRule(@"players can't cast noncreature spells with mana value equal to the chosen number", (p, m) =>
                 Only(m, new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter("noncreature spells of the chosen number") { NoneOf = new[] { "Creature" }, Where = (card, c) => c.ChosenType == card.ManaValue.ToString() } })),
             new StaticRule(@"(?<cards>~|enchanted creature) can't be the targets? of (?:non(?<not>[a-z]+) )?spells(?: your opponents control)? or abilities(?: from non(?<same>[a-z]+) sources)? your opponents control", (p, m) =>

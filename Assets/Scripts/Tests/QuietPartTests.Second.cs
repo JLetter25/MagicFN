@@ -2324,5 +2324,405 @@ namespace Commander.Tests
                 }
             }
         }
+
+        /// <summary>What a permanent was as it entered this turn, such as "3/2, 1 +1/+1". Abilities that look at it as it enters see the same (603.6a).</summary>
+        private static string Entered(TestGame game, CardInstance card)
+        {
+            var was = game.State.History.Last(e => e.Type == TriggerType.EntersBattlefield && e.Snapshot.CardId == card.InstanceId).Snapshot;
+            return $"{was.Power}/{was.Toughness}" + string.Concat(was.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key).Select(c => $", {c.Value} {c.Key}"));
+        }
+
+        /// <summary>What an effect returns "with a counter on it" has the counter from the start (122.6a).</summary>
+        [Test]
+        public void ReturnedCreaturesHaveTheirCounterAsTheyEnter()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Mentor of the Meek"));
+            game.Put(0, Real("Elemental Bond"));
+            var (finks, geist) = (game.Put(0, Creature(3, 2, "Persist")), game.Put(0, Creature(2, 1, "Undying")));
+            var hand = game.Player(0).Hand.Count;
+            // With persist, a 3/2 comes back as a 2/1, so Mentor of the Meek asks for {1}, and Elemental Bond does nothing.
+            game.GiveMana(0, "C");
+            Kill(game, finks);
+            Finish(game, "Pay");
+            Assert.That((Entered(game, finks), game.Player(0).Hand.Count), Is.EqualTo(("2/1, 1 -1/-1", hand + 1)));
+            // With undying, a 2/1 comes back as a 3/2: the other way around.
+            game.GiveMana(0, "C");
+            Kill(game, geist);
+            Finish(game, "Pay");
+            Assert.That((Entered(game, geist), game.Player(0).Hand.Count, game.Player(0).ManaPool.Total), Is.EqualTo(("3/2, 1 +1/+1", hand + 2, 1)));
+        }
+
+        /// <summary>All counters that something enters with are put on it at once, so "that many plus one" counts once for them, and whoever controls it puts them.</summary>
+        [Test]
+        public void AllCountersThatSomethingEntersWithAreOneEvent()
+        {
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Hardened Scales"));
+                var ascendancy = game.Put(0, Real("Simic Ascendancy"));
+                var hydra = game.Put(0, Creature(0, 0, "This creature enters with two +1/+1 counters on it.\nUndying"));
+                Kill(game, hydra);
+                Finish(game);
+                // Two of its own, one of undying, and one more. Simic Ascendancy sees all of them together.
+                Assert.That((Counters(hydra), ascendancy.GetCounters("growth")), Is.EqualTo((4, 4)));
+            }
+            foreach (var (raider, duty) in new[] { (0, 0), (1, 2), (2, 0) })
+            {
+                // The opponent who gets the creature back puts the duty counter on it. Vorinclex halves what the opponents of its player do.
+                var game = new TestGame().Main();
+                game.Put(raider, Real("Vorinclex, Monstrous Raider"));
+                var bear = game.Put(1, Bear, ZoneType.Graveyard);
+                game.Resolve(0, Real("Immortal Obligation"), "WC", On(bear));
+                Finish(game);
+                Assert.That((raider, bear.ControllerId, bear.GetCounters("duty")), Is.EqualTo((raider, 1, duty)));
+            }
+        }
+
+        [Test]
+        public void CreaturesFromGhostVacuumEnterAsSmallSpirits()
+        {
+            var game = new TestGame().Main();
+            var vacuum = game.Put(0, Real("Ghost Vacuum"));
+            game.Put(0, Real("Elemental Bond"));
+            var (giant, plain) = (game.Put(1, Named("Giant", 5, 5, "Giant"), ZoneType.Graveyard), game.Put(2, Forest, ZoneType.Graveyard));
+            var hand = game.Player(0).Hand.Count;
+            foreach (var card in new[] { giant, plain })
+            {
+                game.Use(0, vacuum, "", On(card));
+                Finish(game);
+                vacuum.IsTapped = false;
+            }
+            game.GiveMana(0, "CCCCCC");
+            game.Use(0, vacuum, "Sacrifice");
+            Finish(game);
+            Assert.That((Entered(game, giant), giant.ControllerId, giant.Effective.HasType("Spirit"), giant.Effective.HasType("Giant"), giant.HasKeyword(Keyword.Flying)), Is.EqualTo(("1/1, 1 flying", 0, true, true, true)));
+            Assert.That((plain.Zone, game.Player(0).Hand.Count), Is.EqualTo((ZoneType.Exile, hand)));
+        }
+
+        [Test]
+        public void AberrantReturnWeakensWhatItReturns()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Elemental Bond"));
+            var (small, middle, tiny) = (game.Put(0, Named("Small", 3, 3), ZoneType.Graveyard), game.Put(1, Named("Middle", 4, 4), ZoneType.Graveyard), game.Put(2, Named("Tiny", 1, 1), ZoneType.Graveyard));
+            var hand = game.Player(0).Hand.Count;
+            game.Resolve(0, Real("Aberrant Return"), "BBCCCC", On(small), On(middle), On(tiny));
+            Finish(game);
+            Assert.That((Entered(game, small), Entered(game, middle), Entered(game, tiny)), Is.EqualTo(("2/2, 1 -1/-1", "3/3, 1 -1/-1", "0/0, 1 -1/-1")));
+            Assert.That((tiny.Zone, small.ControllerId, middle.ControllerId, game.Player(0).Hand.Count), Is.EqualTo((ZoneType.Graveyard, 0, 0, hand + 1)));
+        }
+
+        /// <summary>"If it enters as a creature, it enters with an additional +1/+1 counter on it."</summary>
+        [Test]
+        public void WhatComesBackAsACreatureHasOneCounterMore()
+        {
+            {
+                var game = new TestGame().Main();
+                var (bear, rock) = (game.Put(0, Bear), game.Put(0, Artifact("Rock")));
+                foreach (var card in new[] { bear, rock })
+                {
+                    game.Resolve(0, Real("Teferi's Time Twist"), "UC", On(card));
+                    Finish(game);
+                    Assert.That(card.Zone, Is.EqualTo(ZoneType.Exile));
+                }
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That((Entered(game, bear), rock.Zone, Counters(rock)), Is.EqualTo(("3/3, 1 +1/+1", ZoneType.Battlefield, 0)));
+            }
+            {
+                var game = new TestGame().Main();
+                var (bear, walker, jace) = (game.Put(0, Bear), game.Put(0, Walker("Teferi")), game.Put(0, Walker("Jace")));
+                game.Resolve(0, Real("Semester's End"), "WCCC", On(bear), On(walker));
+                Finish(game);
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That((Entered(game, bear), Entered(game, walker), jace.GetCounters("loyalty")), Is.EqualTo(("3/3, 1 +1/+1", "0/0, 4 loyalty", 3)));
+            }
+            {
+                // An artifact that comes back has none, and a creature has one, also if it is an artifact.
+                var game = new TestGame().Main();
+                var (rock, golem) = (game.Put(0, Artifact("Rock"), ZoneType.Graveyard), game.Put(0, MockDecks.Card("Golem", "{3}", "Artifact Creature \u2014 Golem", ""), ZoneType.Graveyard));
+                foreach (var card in new[] { rock, golem })
+                {
+                    game.Resolve(0, Real("Recommission"), "WC", On(card));
+                    Finish(game);
+                }
+                Assert.That((rock.Zone, Counters(rock)), Is.EqualTo((ZoneType.Battlefield, 0)));
+                Assert.That(Entered(game, golem), Does.EndWith("1 +1/+1"));
+            }
+        }
+
+        [Test]
+        public void WhatIsFoundEntersWithItsCounters()
+        {
+            foreach (var isCheap in new[] { false, true })
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Elemental Bond"));
+                var creature = game.PutOnTop(0, isCheap ? MockDecks.Creature("Cub", "{G}", "Bear", 1, 1) : MockDecks.Creature("Cub", "{4}{G}", "Bear", 1, 1));
+                var hand = game.Player(0).Hand.Count;
+                PlayFace(game, 0, game.Put(0, Two("Turntimber Symbiosis"), ZoneType.Hand), 0, "GGGCCCC");
+                Finish(game, "Cub");
+                Assert.That((Entered(game, creature), game.Player(0).Hand.Count - hand), Is.EqualTo(isCheap ? ("4/4, 3 +1/+1", 1) : ("1/1", 0)));
+            }
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Elemental Bond"));
+                var (bear, giant) = (game.Put(0, Bear), game.PutOnTop(0, MockDecks.Creature("Giant", "{2}{G}", "Giant", 2, 2)));
+                var hand = game.Player(0).Hand.Count;
+                Play(game, 0, Real("Neoform"), "GU");
+                Finish(game, "Giant");
+                Assert.That((bear.Zone, Entered(game, giant), game.Player(0).Hand.Count - hand), Is.EqualTo((ZoneType.Graveyard, "3/3, 1 +1/+1", 1)));
+            }
+        }
+
+        [Test]
+        public void TokensEnterWithAsManyCountersAsTheySay()
+        {
+            {
+                // The other creatures: Printlifter Ooze and two more.
+                var game = new TestGame().Main();
+                game.Put(0, Real("Elemental Bond"));
+                game.Put(0, Bear);
+                game.Put(0, Bear);
+                var ooze = game.Put(0, Real("Printlifter Ooze"), ZoneType.Hand);
+                game.GiveMana(0, "CCC");
+                game.Submit(new CastSpell(0, ooze.InstanceId, faceIndex: ooze.PlayableFaces.Last()));
+                Finish(game);
+                var hand = game.Player(0).Hand.Count;
+                game.GiveMana(0, "GCCC");
+                game.Use(0, ooze, "disguise cost");
+                Finish(game);
+                var token = game.Player(0).Battlefield.Single(c => c.IsToken);
+                Assert.That((Entered(game, token), token.HasKeyword(Keyword.Trample), game.Player(0).Hand.Count - hand), Is.EqualTo(("3/3, 3 +1/+1", true, 1)));
+            }
+            foreach (var (x, tokens, was) in new[] { (5, 1, "2/2, 2 +1/+1"), (3, 1, "1/1, 1 +1/+1"), (1, 0, "") })
+            {
+                var game = new TestGame().Main();
+                var jelly = game.Put(0, Real("Ochre Jelly"), ZoneType.Hand);
+                Play(game, 0, jelly, new string('G', x + 1), x: x);
+                Finish(game);
+                Assert.That(Counters(jelly), Is.EqualTo(x));
+                Kill(game, jelly);
+                Finish(game);
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That((x, Tokens(game, 0)), Is.EqualTo((x, tokens)));
+                if (tokens > 0) Assert.That(Entered(game, game.Player(0).Battlefield.Single(c => c.IsToken)), Is.EqualTo(was));
+            }
+        }
+
+        [Test]
+        public void CardsOfOneKindReturnWithTheirCounters()
+        {
+            {
+                // Eight lives, and then one fewer each time.
+                var game = new TestGame().Main();
+                var familiar = game.Put(0, Real("Nine-Lives Familiar"), ZoneType.Hand);
+                Play(game, 0, familiar, "BBC");
+                Finish(game);
+                Assert.That(familiar.GetCounters("revival"), Is.EqualTo(8));
+                Kill(game, familiar);
+                Finish(game);
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That(Entered(game, familiar), Is.EqualTo("1/1, 7 revival"));
+            }
+            foreach (var returns in new[] { true, false })
+            {
+                var game = new TestGame().Main();
+                var (gilraen, bear) = (game.Put(0, Real("Gilraen, Dúnedain Protector")), game.Put(0, Bear));
+                game.GiveMana(0, "CC");
+                game.Use(0, gilraen, "", On(bear));
+                Finish(game, returns ? "Return it now" : "Return it later");
+                Assert.That(bear.Zone, Is.EqualTo(returns ? ZoneType.Battlefield : ZoneType.Exile));
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That((returns, Entered(game, bear), bear.HasKeyword(Keyword.Vigilance), bear.HasKeyword(Keyword.Lifelink)), Is.EqualTo((returns, returns ? "2/2" : "2/2, 1 lifelink, 1 vigilance", !returns, !returns)));
+            }
+        }
+
+        [Test]
+        public void KastralPutsABirdIntoPlayWithOneQuestion()
+        {
+            foreach (var takes in new[] { true, false })
+            {
+                var game = new TestGame().Main();
+                EmptyHand(game, 0);
+                var kastral = game.Put(0, Real("Kastral, the Windcrested"));
+                var (hawk, crow) = (game.Put(0, Named("Hawk", 1, 1, "Bird"), ZoneType.Hand), game.Put(0, Named("Crow", 1, 1, "Bird"), ZoneType.Graveyard));
+                game.Attack((kastral, At(1)));
+                game.AdvanceTo(TurnStep.CombatDamage);
+                game.Notice();
+                Answer(game, "You may put");
+                game.ResolveStack();
+                Assert.That(game.Options.Count, Is.EqualTo(3));
+                game.Choose(ChoiceType.Card, takes ? "Crow" : "None", 0);
+                game.ResolveStack();
+                Assert.That((takes, game.State.PendingChoice == null, hawk.Zone, crow.Zone), Is.EqualTo((takes, true, ZoneType.Hand, takes ? ZoneType.Battlefield : ZoneType.Graveyard)));
+                if (takes) Assert.That(Entered(game, crow), Is.EqualTo("1/1, 1 finality"));
+            }
+        }
+
+        [Test]
+        public void LateAbilitiesReturnCreaturesWithCounters()
+        {
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Elemental Bond"));
+                var talent = game.Put(0, Real("Scavenger's Talent"));
+                game.GiveMana(0, "BCBCC");
+                game.Use(0, talent, "Level 2");
+                Finish(game);
+                game.Use(0, talent, "Level 3");
+                Finish(game);
+                var food = new[] { game.Put(0, Artifact("Rock")), game.Put(0, Artifact("Stone")), game.Put(0, Artifact("Pebble")) };
+                var giant = game.Put(0, Named("Giant", 5, 5), ZoneType.Graveyard);
+                var hand = game.Player(0).Hand.Count;
+                game.AdvanceTo(TurnStep.EndStep);
+                Finish(game, "Rock", "Stone", "Pebble", "Giant", "Sacrifice", "Player");
+                Assert.That((food.All(c => c.Zone == ZoneType.Graveyard), Entered(game, giant), game.Player(0).Hand.Count - hand), Is.EqualTo((true, "5/5, 1 finality", 1)));
+            }
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Elemental Bond"));
+                var giant = game.Put(0, Named("Giant", 1, 1), ZoneType.Graveyard);
+                var (hand, life) = (game.Player(0).Hand.Count, game.Player(0).Life);
+                game.LoadDice(10, 7, 4);
+                game.Resolve(0, Real("Grave Endeavor"), "BBCCCCC");
+                Finish(game, "7");
+                Assert.That((Entered(game, giant), game.Player(0).Hand.Count - hand, game.Player(0).Life - life, game.Player(1).Life, game.Player(3).Life), Is.EqualTo(("8/8, 7 +1/+1", 1, 4, 36, 36)));
+            }
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Real("Elemental Bond"));
+                var sothera = game.Put(0, Real("Sothera, the Supervoid"));
+                var (cub, mine) = (game.Put(0, Bear), game.Put(1, Named("Ogre", 1, 1)));
+                Kill(game, cub);
+                Finish(game);
+                Assert.That(mine.Zone, Is.EqualTo(ZoneType.Exile));
+                var hand = game.Player(0).Hand.Count;
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That((sothera.Zone, mine.ControllerId, Entered(game, mine), game.Player(0).Hand.Count - hand), Is.EqualTo((ZoneType.Graveyard, 0, "3/3, 2 +1/+1", 1)));
+            }
+        }
+
+        [Test]
+        public void CosimaReturnsAsLargeAsItsVoyageWasLong()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("You may play two additional lands on each of your turns."));
+            var cosima = game.Put(0, Two("Cosima, God of the Voyage"));
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            Finish(game, "Yes");
+            Assert.That(cosima.Zone, Is.EqualTo(ZoneType.Exile));
+            game.Main(0);
+            var hand = 0;
+            for (var i = 0; i < 3; i++)
+            {
+                game.Submit(new PlayLand(0, game.Put(0, Forest, ZoneType.Hand).InstanceId));
+                if (i < 2) Assert.That(cosima.GetCounters("voyage"), Is.EqualTo(i));
+                hand = game.Player(0).Hand.Count;
+                Finish(game, i < 2 ? "Yes" : "No");
+            }
+            Assert.That((cosima.Zone, Entered(game, cosima), game.Player(0).Hand.Count - hand), Is.EqualTo((ZoneType.Battlefield, "4/6, 2 +1/+1", 2)));
+            // It is a new object now, and lands mean nothing to it any more.
+            Assert.That((cosima.GetCounters("voyage"), cosima.Given == null), Is.EqualTo((0, true)));
+        }
+
+        [Test]
+        public void AttackersThatComeBackHaveTheirCounters()
+        {
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Creature(2, 2, "Whenever another creature you control with power 2 or greater enters, you gain 1 life."));
+                var chick = game.Put(0, Real("Phoenix Chick"), ZoneType.Graveyard);
+                var bears = new[] { game.Put(0, Bear), game.Put(0, Bear), game.Put(0, Bear) };
+                foreach (var _ in new[] { 1, 2 }) game.Put(0, MockDecks.BasicLand('R'));
+                game.Attack(bears.Select(b => (b, At(1))).ToArray());
+                Finish(game, "Pay", "Player 2");
+                Assert.That((Entered(game, chick), IsAttacking(game, chick), chick.IsTapped, game.Player(0).Life), Is.EqualTo(("2/2, 1 +1/+1", true, true, 41)));
+            }
+            {
+                var game = new TestGame().Main();
+                game.Put(0, Creature(2, 2, "Whenever another Vampire you control with power 3 or greater enters, you gain 1 life."));
+                var (drana, bear) = (game.Put(0, Real("Drana, the Last Bloodchief")), game.Put(0, Bear, ZoneType.Graveyard));
+                game.Attack((drana, At(1)));
+                Finish(game);
+                Assert.That((Entered(game, bear), bear.Effective.HasType("Vampire"), bear.Effective.HasType("Bear"), game.Player(0).Life), Is.EqualTo(("3/3, 1 +1/+1", true, true, 41)));
+            }
+            {
+                // It counts as a blue creature with no more than what it is: a finality counter, menace, deathtouch and haste.
+                var game = new TestGame().Main();
+                var (gearhulk, ogre) = (game.Put(0, Real("Coalstoke Gearhulk"), ZoneType.Hand), game.Put(2, Named("Ogre", 3, 3), ZoneType.Graveyard));
+                Play(game, 0, gearhulk, "BBRRC");
+                Finish(game, "Ogre");
+                Assert.That((ogre.ControllerId, Entered(game, ogre), ogre.HasKeyword(Keyword.Menace), ogre.HasKeyword(Keyword.Haste)), Is.EqualTo((0, "3/3, 1 finality", true, true)));
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That(ogre.Zone, Is.EqualTo(ZoneType.Exile));
+            }
+        }
+
+        [Test]
+        public void SpellsAndTheirPermanentsHaveTheirCounters()
+        {
+            {
+                var game = new TestGame().Main();
+                var origins = game.Put(0, Two("Esper Origins"), ZoneType.Graveyard);
+                PlayFace(game, 0, origins, 0, "GCCC", "Flashback");
+                Finish(game);
+                Assert.That((origins.Zone, origins.Name, Entered(game, origins)), Is.EqualTo((ZoneType.Battlefield, "Summon: Esper Maduin", "4/4, 1 finality")));
+            }
+            {
+                var game = new TestGame().Main();
+                var ogre = game.Put(1, Named("Ogre", 3, 3), ZoneType.Graveyard);
+                game.Resolve(0, Real("From the Catacombs"), "BBCCC", On(ogre));
+                Finish(game);
+                Assert.That((ogre.ControllerId, Entered(game, ogre)), Is.EqualTo((0, "3/3, 1 corpse")));
+                Kill(game, ogre);
+                Finish(game);
+                Assert.That(ogre.Zone, Is.EqualTo(ZoneType.Exile));
+            }
+            {
+                var game = new TestGame().Main();
+                var (bones, ogre) = (game.Put(0, Real("Emperor of Bones")), game.Put(1, Named("Ogre", 3, 3), ZoneType.Graveyard));
+                game.AdvanceTo(TurnStep.BeginningOfCombat, 0);
+                Finish(game, "Ogre");
+                if (ogre.Zone == ZoneType.Graveyard)
+                {
+                    game.AdvanceTo(TurnStep.BeginningOfCombat, 0);
+                    Finish(game, "Ogre");
+                }
+                Assert.That(ogre.Zone, Is.EqualTo(ZoneType.Exile));
+                game.GiveMana(0, "BC");
+                game.Use(0, bones, "Adapt");
+                Finish(game);
+                Assert.That((ogre.ControllerId, Entered(game, ogre), ogre.HasKeyword(Keyword.Haste), Counters(bones)), Is.EqualTo((0, "3/3, 1 finality", true, 2)));
+                GoTo(game, TurnStep.EndStep, 0);
+                Finish(game);
+                Assert.That(ogre.Zone, Is.EqualTo(ZoneType.Exile));
+            }
+        }
+
+        [Test]
+        public void NissaPutsACreatureIntoPlayWithTwoCounters()
+        {
+            foreach (var zone in new[] { ZoneType.Hand, ZoneType.Graveyard })
+            {
+                var game = new TestGame().Main();
+                EmptyHand(game, 0);
+                game.Put(0, Real("Elemental Bond"));
+                var nissa = game.Put(0, Real("Nissa of Shadowed Boughs"));
+                Effects(game).AddCounters(nissa.InstanceId, "loyalty", 6);
+                foreach (var _ in new[] { 1, 2 }) game.Put(0, Forest);
+                var (cub, giant) = (game.Put(0, MockDecks.Creature("Cub", "{1}{G}", "Bear", 1, 1), zone), game.Put(0, MockDecks.Creature("Giant", "{2}{G}", "Giant", 3, 3), zone));
+                game.Use(0, nissa, "-5");
+                Finish(game, "Put", "Cub");
+                Assert.That((zone, Entered(game, cub), giant.Zone), Is.EqualTo((zone, "3/3, 2 +1/+1", zone)));
+            }
+        }
     }
 }

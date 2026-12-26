@@ -682,9 +682,8 @@ namespace Commander.Core.Effects
 
             IEnumerable<ChoiceRequest> Return(EffectContext x)
             {
-                if (card.Zone != ZoneType.Exile || card.ZoneChangeCount != zoneChanges) yield break;
-                foreach (var request in x.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false)) yield return request;
-                if (card.Zone == ZoneType.Battlefield) foreach (var type in counters) x.Game.AddCounters(card.InstanceId, type, 1);
+                if (card.Zone != ZoneType.Exile || card.ZoneChangeCount != zoneChanges) return Enumerable.Empty<ChoiceRequest>();
+                return EnterWith.Create(new Script(_ => x.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false)), counters.Select(type => (type, (Amount)1, (CardFilter)null)).ToArray()).Run(x);
             }
         }
 

@@ -55,7 +55,7 @@ namespace Commander.Core.Engine
             (_restart, _entersAttacking, _tapping, _lostTogether, _payment) = (null, null, null, null, null);
             _convoked.Clear();
             IGameEffects effects = this;
-            (effects.AsItEnters, effects.IsEnteringWithoutAbilities, effects.EntersEnchanting) = (null, false, null);
+            (effects.AsItEnters, effects.CountersForEntering, effects.IsEnteringWithoutAbilities, effects.EntersEnchanting) = (null, null, false, null);
         }
 
         /// <summary>The effect that restarted the game goes on just before the first turn (728.4).</summary>

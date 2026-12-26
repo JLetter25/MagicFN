@@ -27,7 +27,7 @@ namespace Commander.Core.Engine
             FireDelayedTriggers(happened);
             var sources = State.Battlefield.Concat(State.Emblems).ToList();
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
-            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && (c.HasGainedSuspend || c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Exile))));
+            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && (c.HasGainedSuspend || c.Face.Behavior.Triggers.Concat(c.Given?.Triggers ?? Enumerable.Empty<TriggeredAbility>()).Any(t => t.Zone == ZoneType.Exile))));
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c != happened.Card && !c.IsEmblem && c.Face.Behavior.Triggers.Any(t => t.IsAlsoInCommandZone)));
             // A spell can trigger when it is cast itself, and a card when it is discarded.
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield && !happened.Card.IsEmblem) sources.Add(happened.Card);

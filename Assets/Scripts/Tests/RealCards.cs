@@ -10192,6 +10192,8 @@ namespace Commander.Tests
                 "your control.", "3", "3"),
             Card("Mental Misstep", "{U/P}", "Instant",
                 "({U/P} can be paid with either {U} or 2 life.)\nCounter target spell with mana value 1."),
+            Card("Mentor of the Meek", "{2}{W}", "Creature — Human Soldier",
+                "Whenever another creature you control with power 2 or less enters, you may pay {1}. If you do, draw a card.", "2", "2"),
             Card("Mercenaries", "{3}{W}", "Creature — Human Mercenary",
                 "{3}: The next time this creature would deal damage to you this turn, prevent that damage. Any player may activate this ability.", "3", "3"),
             Card("Merchant of Venom", "{3}{B}", "Creature — Cat Warlock",
@@ -12102,6 +12104,11 @@ namespace Commander.Tests
                 "Sazh Katzroy attacks, put a +1/+1 counter on target creature, then double the number of +1/+1 counters on that creature.", "3", "3"),
             Card("Scampering Surveyor", "{4}", "Artifact Creature — Gnome",
                 "When this creature enters, search your library for a basic land card or Cave card, put it onto the battlefield tapped, then shuffle.", "3", "2"),
+            Card("Scavenger's Talent", "{B}", "Enchantment — Class",
+                "(Gain the next level as a sorcery to add its ability.)\nWhenever one or more creatures you control die, create a Food token. This ability " +
+                "triggers only once each turn.\n{1}{B}: Level 2\nWhenever you sacrifice a permanent, target player mills two cards.\n{2}{B}: Level 3\nAt the " +
+                "beginning of your end step, you may sacrifice three other nonland permanents. If you do, return a creature card from your graveyard to the " +
+                "battlefield with a finality counter on it."),
             Card("Scavenging Ooze", "{1}{G}", "Creature — Ooze",
                 "{G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on this creature and you gain 1 life.", "2", "2"),
             Card("Scheming Symmetry", "{B}", "Sorcery",

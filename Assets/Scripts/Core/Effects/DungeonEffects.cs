@@ -76,10 +76,9 @@ namespace Commander.Core.Effects
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creature do you put onto the battlefield?", creatures, "{0}");
                 yield return ask;
                 var card = c.State.GetCard(ask.CardId.Value);
-                foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
+                foreach (var request in EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)), CounterType.PlusOnePlusOne, 3).Run(c)) yield return request;
                 if (card.Zone == ZoneType.Battlefield)
                 {
-                    c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 3);
                     c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Hexproof } }, Duration.UntilYourNextTurn, c.ControllerId));
                 }
             }

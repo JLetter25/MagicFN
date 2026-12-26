@@ -36,7 +36,7 @@ namespace Commander.Core.Cards
             ("^(?<who>target opponent|that player|each opponent) chooses (?<what>an? .+? they control) and returns it to its owner's hand$", "${who} returns ${what} to its owner's hand"),
             ("^for each (?<what>[a-z ]+?) target player controls, create a token that's a copy of that [a-z]+$", "choose target player. For each ${what} that player controls, create a token that's a copy of it"),
             ("^until end of turn, that (?<what>creature|permanent) can't be blocked by creatures your opponents control$", "that ${what} can't be blocked this turn"),
-            ("^return (?<it>~|it) to the battlefield tapped and transformed under its owner's control with (?<n>[a-z]+) (?<type>[a-z]+) counters on it$", "return ${it} to the battlefield tapped and transformed under its owner's control. Put ${n} ${type} counters on ${it}"),
+            ("^return (?<it>~|it) to the battlefield tapped and transformed under its owner's control with (?<n>[a-z]+) (?<type>[a-z]+) counters on it$", "return ${it} to the battlefield tapped and transformed under its owner's control. It enters with ${n} ${type} counters on it"),
             ("^if a card would be put into (?<whose>your|a|an opponent's) graveyard from anywhere this turn, exile (?:it|that card) instead$", "this turn, if a card would be put into ${whose} graveyard from anywhere, exile it instead"),
             ("^look at the top (?<n>[a-z]+) cards of your library, then put one into your hand and the rest (?<where>into your graveyard|on the bottom of your library in any order|on the bottom of your library in a random order)$", "look at the top ${n} cards of your library. Put one of them into your hand and the rest ${where}"),
             ("^(?<rest>(?:you may )?(?:return|put|cast|exile|destroy) .+? with (?:mana value|power|toughness)) less than or equal to (?<x>~'s (?:power|toughness)|the number of [^,.]+? you control|the amount of life you (?:gained|lost) this turn|that damage)(?<more> from .+| to .+| onto .+| and .+)?$", "${rest} X or less${more}, where X is ${x}")
@@ -284,7 +284,6 @@ namespace Commander.Core.Cards
         private static readonly Regex MovesOne = new Regex(@"^move (?:a|one) (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counter from (?<from>~|(?:another )?target .+?) (?:on)?to (?<to>~|that creature|(?:a second |another )?target .+)$", Options);
         private static readonly Regex MayPutOnOwn = new Regex(@"^(?<who>each player|each opponent) may put (?<n>an?|two|three) (?<type>[+-]1/[+-]1|[a-z]+) counters? on an? (?<what>[a-z ]+?) they control$", Options);
         private static readonly Regex PutsExiled = new Regex(@"^(?<may>you may )?put an? (?<what>(?:[a-z]+ )?card) exiled with ~ (?<where>onto the battlefield under your control(?<attacks> tapped and attacking)?|into its owner's (?:graveyard|hand))$", Options);
-        private static readonly Regex PutsAllExiled = new Regex(@"^(?<rest>put each .+? onto the battlefield under your control) with an? (?<type>[^ ]+) counter on it$", Options);
         private static readonly Regex AnyGraveyards = new Regex(@"^until end of turn, you may cast (?<what>[a-z ]+ spells) from any graveyard$", Options);
 
         private static readonly Regex ReturnsOwn = new Regex(@"^(?<who>target opponent|target player|that player|each opponent|each player|defending player) returns? (?<n>an?|two|three) (?<what>[a-z ]+?) they control to (?:its|their) owner's hand$", Options);
@@ -401,16 +400,6 @@ namespace Commander.Core.Cards
                 var attacks = match.Groups["attacks"].Success;
                 var take = new Script(c => OtherScripts.TakeExiledWith(c, noun.Filter, zone, isOptional, attacks));
                 return attacks ? new Sequence(take, new JoinAttack(CardSet.Selected)) : (Effect)take;
-            }
-            match = PutsAllExiled.Match(text);
-            if (match.Success)
-            {
-                var put = ParseClause(match.Groups["rest"].Value);
-                var type = match.Groups["type"].Value;
-                return put == null ? null : new Sequence(put, new Act(c =>
-                {
-                    foreach (var card in c.MovedCards.Where(x => x.To == ZoneType.Battlefield).Select(x => c.State.GetCard(x.Card.CardId)).Where(o => o.Zone == ZoneType.Battlefield).Distinct().ToList()) c.Game.AddCounters(card.InstanceId, type, 1);
-                }));
             }
             match = AnyGraveyards.Match(text);
             if (match.Success)

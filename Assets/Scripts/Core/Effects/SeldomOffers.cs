@@ -307,7 +307,7 @@ namespace Commander.Core.Effects
             var put = Ask(c, "which card do you put onto the battlefield?", permanents, "{0}");
             yield return put;
             var card = c.State.GetCard(put.CardId.Value);
-            foreach (var request in SeldomPlays.ReturnWithCounter(c, new CardSet("it", _ => new[] { card }), counter, true)) yield return request;
+            foreach (var request in EnterWith.Create(new MoveToZone(new CardSet("it", _ => new[] { card }), ZoneType.Battlefield) { UnderYourControl = true }, counter, 1).Run(c)) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> ExileItself(EffectContext c, Effect then)

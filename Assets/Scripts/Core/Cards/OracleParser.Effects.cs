@@ -225,21 +225,44 @@ namespace Commander.Core.Cards
         /// <summary>"If it's a land card, create a Treasure token. If it's a nonland card, ...": both ask about the same card, and the token is none.</summary>
         private static readonly Regex IfItIsCard = new Regex(@"^If it's an? [^,.]*\bcard\b[^,.]*, ", Options);
 
+        /// <summary>
+        /// "Each of them enters with an additional -1/-1 counter on it." The sentence before it puts them onto the battlefield, but they have the counter from
+        /// the start (122.6a).
+        /// </summary>
+        private static readonly Regex EntersWithCounters = new Regex($@"^(?:If (?:it enters as an? (?<kind>[a-z]+)|an? (?<kind>[a-z ]+?) enters this way|(?:that card|it) has mana value (?<most>\d+) or less), )?" +
+            $@"(?:it|they|the token|each of them) enters? with (?<n>an|X|{Number}) (?:additional )?(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them)(?: if it's an? (?<kind>[a-z]+))?(?:, where X is (?<x>[^.]+))?\.$", Options);
+
+        private static readonly Regex Creates = new Regex("\\bcreates? .+ tokens?\\b", Options);
+
         /// <summary>One sentence after the other. When that does not work, the rest may be a passage of its own.</summary>
         private Effect ParseSteps(IReadOnlyList<string> sentences, int start) => Try(() =>
         {
             var (it, that) = (_scope.It, _scope.That);
             var step = ParseSentence(sentences[start]);
-            if (step == null || start == sentences.Count - 1) return step;
-            var isAboutTheSame = IfItIsCard.IsMatch(sentences[start]) && IfItIsCard.IsMatch(sentences[start + 1]);
+            var (last, enters) = (start, Enters.IsMatch(sentences[start]));
+            if (step != null && start + 1 < sentences.Count && (enters || Creates.IsMatch(sentences[start])) && ParseEnteringCounters(step, sentences[start + 1]) is Effect grown) (step, last) = (grown, start + 1);
+            if (step == null || last == sentences.Count - 1) return step;
+            var isAboutTheSame = IfItIsCard.IsMatch(sentences[last]) && IfItIsCard.IsMatch(sentences[last + 1]);
             if (isAboutTheSame) (_scope.It, _scope.That) = (it, that);
-            var rest = ParseSteps(sentences, start + 1);
+            var rest = ParseSteps(sentences, last + 1);
             if (rest == null) return null;
             if (isAboutTheSame) return new AboutTheSame(step, rest);
-            if (!Enters.IsMatch(sentences[start]) || !IsSo.IsMatch(sentences[start + 1])) return new Sequence(step, rest) { IsBySentence = true };
-            if (start + 1 == sentences.Count - 1) return EnterAs.Create(step, rest);
+            if (!enters || !IsSo.IsMatch(sentences[last + 1])) return new Sequence(step, rest) { IsBySentence = true };
+            if (last + 1 == sentences.Count - 1) return EnterAs.Create(step, rest);
             return rest is Sequence both && both.IsBySentence ? new Sequence(EnterAs.Create(step, both.Steps[0]), both.Steps[1]) { IsBySentence = true } : new Sequence(step, rest);
         }) ?? (start == 0 ? null : ParsePassage(string.Join(" ", sentences.Skip(start))));
+
+        private Effect ParseEnteringCounters(Effect enter, string sentence)
+        {
+            var match = EntersWithCounters.Match(sentence);
+            if (!match.Success) return null;
+            // They are counted before the token is there, so "other creatures" than the token are all.
+            var count = match.Groups["x"].Success ? ParseExpression(Regex.Replace(match.Groups["x"].Value, "^the number of other ", "the number of ", Options)) : match.Groups["n"].Value == "an" ? 1 : ParseNumber(match.Groups["n"].Value);
+            var filter = match.Groups["kind"].Success ? ParsePermanents(match.Groups["kind"].Value) : null;
+            if (count == null || (match.Groups["kind"].Success && filter == null)) return null;
+            if (match.Groups["most"].Success) filter = new CardFilter($"card with mana value {match.Groups["most"].Value} or less") { Where = (card, _) => card.ManaValue <= int.Parse(match.Groups["most"].Value) };
+            return EnterWith.Create(enter, match.Groups["type"].Value.ToLowerInvariant(), count, filter);
+        }
 
         private Effect ParsePassage(string text)
         {
@@ -316,7 +339,7 @@ namespace Commander.Core.Cards
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 var (after, those) = (_scope.It, _scope.That);
-                if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:(?:you )?create |(?:look at|reveal|exile) the top X cards of your library$|earthbend X$)", Options)) (_scope.It, _scope.That) = (before, that);
+                if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:(?:you )?create |(?:look at|reveal|exile) the top X cards of your library$|earthbend X$|return ~ to the battlefield with X )", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Target creature gets +X/+0, where X is that card's mana value": a permanent would not be called a card.
                 if (before != null && where.Groups["what"].Value.StartsWith("that card's ", StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(where.Groups["rest"].Value, @"\b(?:gets?|gain|gains) [+-]|\bcounters? on\b", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
@@ -324,6 +347,8 @@ namespace Commander.Core.Cards
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
                 var named = _scope.Those;
                 x = ParseExpression(where.Groups["what"].Value);
+                // "Return ~ to the battlefield with X +1/+1 counters on it and draw X cards": both are about ~ as it was before.
+                if (Regex.IsMatch(where.Groups["rest"].Value, "^return ~ to the battlefield with X ", Options)) x = x?.Once();
                 // "Look at the top X cards, where X is the number of lands you control": "those cards" are not the lands.
                 (_scope.It, _scope.That, _scope.Those) = (after, those, named);
                 return x == null ? null : effect;

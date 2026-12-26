@@ -79,17 +79,14 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>
-        /// Returns the exiled cards under their owners' control, with one more counter on those that have the type for it.
+        /// Returns the exiled cards under their owners' control. Those that have the type for it enter with one more counter.
         /// </summary>
-        /// <param name="find">Which counter a card gets, and what it has to be for that.</param>
+        /// <param name="c">The delayed trigger, which has the cards as the selected ones.</param>
+        /// <param name="counters">Which counter a card gets, and what it has to be for that.</param>
         public static IEnumerable<ChoiceRequest> ReturnGrown(EffectContext c, params (string Counter, string Type)[] counters)
         {
-            var cards = CardSet.Selected.Find(c).Where(o => o.Zone == ZoneType.Exile).ToList();
-            foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), id => id.OwnerId, false)) yield return request;
-            foreach (var card in cards.Where(o => o.Zone == ZoneType.Battlefield))
-            {
-                foreach (var counter in counters.Where(o => card.Effective.HasType(o.Type)).Select(o => o.Counter).ToList()) c.Game.AddCounters(card.InstanceId, counter, 1);
-            }
+            var cards = CardSet.Selected.Find(c).Where(o => o.Zone == ZoneType.Exile).Select(o => o.InstanceId).ToList();
+            return EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefieldTogether(cards, card => card.OwnerId, false)), counters.Select(o => (o.Counter, (Amount)1, new CardFilter(o.Type.ToLowerInvariant(), o.Type))).ToArray()).Run(c);
         }
 
         /// <summary>"Return it to the battlefield with one fewer revival counter on it at the beginning of the next end step."</summary>
@@ -103,9 +100,8 @@ namespace Commander.Core.Effects
 
             IEnumerable<ChoiceRequest> Return(EffectContext x)
             {
-                if (card.ZoneChangeCount != changes) yield break;
-                foreach (var request in x.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false)) yield return request;
-                if (card.Zone == ZoneType.Battlefield && had > 1) x.Game.AddCounters(card.InstanceId, type, had - 1);
+                if (card.ZoneChangeCount != changes) return Enumerable.Empty<ChoiceRequest>();
+                return EnterWith.Create(new Script(_ => x.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false)), type, had - 1).Run(x);
             }
         }
     }

@@ -264,8 +264,8 @@ namespace Commander.Core.Cards
         /// <summary>Undying and persist: it comes back once, with a counter that stops it from doing so again.</summary>
         private bool AddReturningOnce(string text, string counter)
         {
-            AddTrigger(text, new TriggerCondition(TriggerType.Dies, TriggerSubject.Source), new Sequence(new MoveToZone(CardSet.TriggerCard, ZoneType.Battlefield) { SelectsCards = true },
-                new AddCounters(CardSet.Selected, counter, 1)), new Condition($"it had no {counter} counters", c => !c.Remember(c.Source).Counters.TryGetValue(counter, out var n) || n == 0));
+            AddTrigger(text, new TriggerCondition(TriggerType.Dies, TriggerSubject.Source), EnterWith.Create(new MoveToZone(CardSet.TriggerCard, ZoneType.Battlefield), counter, 1),
+                new Condition($"it had no {counter} counters", c => !c.Remember(c.Source).Counters.TryGetValue(counter, out var n) || n == 0));
             return true;
         }
 

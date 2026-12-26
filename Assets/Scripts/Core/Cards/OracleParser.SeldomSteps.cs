@@ -116,10 +116,7 @@ namespace Commander.Core.Cards
                 }) { IsOnlyThisCombat = m.Value.Contains("this combat") }) : null),
             new Rule(@"it's (?<look>an? \d+/\d+ [A-Za-z ]+? creature(?: with [a-z, ]+?)? in addition to its other types)", (p, m) => p.ParseBecoming("it becomes " + m.Groups["look"].Value)),
             new Rule(@"(?<who>its controller) searches their library for (?<what>[^,]+), puts it onto the battlefield tapped with a (?<type>[a-z]+) counter on it, then shuffles", (p, m) =>
-                p.ParseSentence($"{m.Groups["who"].Value} searches their library for {m.Groups["what"].Value}, puts it onto the battlefield tapped, then shuffles") is Effect search ? new Sequence(search, new Act(c =>
-                {
-                    foreach (var moved in c.MovedCards.Where(o => o.From == ZoneType.Library && o.To == ZoneType.Battlefield).ToList()) c.Game.AddCounters(moved.Card.CardId, m.Groups["type"].Value.ToLowerInvariant(), 1);
-                })) : null),
+                p.ParseSentence($"{m.Groups["who"].Value} searches their library for {m.Groups["what"].Value}, puts it onto the battlefield tapped, then shuffles") is Effect search ? EnterWith.Create(search, m.Groups["type"].Value.ToLowerInvariant(), 1) : null),
             new Rule(@"it fights up to one target creature you don't control with the same mana value", (p, m) =>
             {
                 var one = p._scope.It;

@@ -285,10 +285,9 @@ namespace Commander.Core.Effects
         /// <summary>For Ghost Vacuum.</summary>
         public static IEnumerable<ChoiceRequest> ReleaseGhosts(EffectContext c, IReadOnlyList<CardInstance> cards)
         {
-            foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), _ => c.ControllerId, false)) yield return request;
-            var there = cards.Where(o => o.Zone == ZoneType.Battlefield).ToList();
-            foreach (var card in there) c.Game.AddCounters(card.InstanceId, "flying", 1);
-            if (there.Count > 0) c.Game.AddContinuousEffect(new ContinuousEffect(there, new Modification { SetPower = 1, SetToughness = 1, AddTypes = new[] { "Spirit" } }, Duration.Permanent, c.ControllerId));
+            c.Selected.Clear();
+            var put = EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), card => c.ControllerId, false)), "flying", 1);
+            return EnterAs.Create(put, new ChangeUntilEot(CardSet.Selected, _ => new Modification { SetPower = 1, SetToughness = 1, AddTypes = new[] { "Spirit" } }) { Duration = Duration.Permanent }).Run(c);
         }
 
         // ---------------------------------------------------------------- Everybody gets something

@@ -190,14 +190,6 @@ namespace Commander.Core.Cards
                     }, Duration.EndOfTurn);
                 }
             })),
-            new Rule("(?<put>(?:you may )?put an? .+? onto the battlefield(?: under your control)?) with (?<n>an?|two|three)(?: additional)? (?<type>[+-]1/[+-]1|[a-z]+) counters? on it", (p, m) =>
-            {
-                var put = p.ParseSentence(m.Groups["put"].Value);
-                if (put == null) return null;
-                p._scope.Mention(CardSet.Selected);
-                var isCount = m.Groups["n"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase);
-                return new Script(c => MiddleScripts.PutWithCounters(c, put, m.Groups["type"].Value.ToLowerInvariant(), isCount ? 1 : WordIn(m, "n")));
-            }),
             new Rule("you may have (?<who>[^,.]+? you control) (?<does>(?:become|get|gain) .+)", (p, m) =>
             {
                 var does = p.ParseSentence($"{m.Groups["who"].Value} {m.Groups["does"].Value}");

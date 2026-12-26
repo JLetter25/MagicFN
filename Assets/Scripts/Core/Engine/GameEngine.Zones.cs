@@ -177,13 +177,13 @@ namespace Commander.Core.Engine
             if (!HasCardsToReturn()) yield break;
             var game = (IGameEffects)this;
             // What an effect says about something else that it puts onto the battlefield is not about these.
-            var before = (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting);
-            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = (null, false, null);
+            var before = (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting);
+            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = (null, null, false, null);
             while (HasCardsToReturn())
             {
                 foreach (var request in ReturnNextExiledCards()) yield return request;
             }
-            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = before;
+            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = before;
         }
 
         private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
@@ -631,6 +631,7 @@ namespace Commander.Core.Engine
             }
             foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
             gets.AddRange(moreCounters);
+            gets.AddRange(FindCountersOfEffect(card));
             if (plusOneCounters > 0) gets.Add((CounterType.PlusOnePlusOne, plusOneCounters));
             gets.AddRange(FindCountersForEntering(card, entered));
             for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
@@ -775,6 +776,9 @@ namespace Commander.Core.Engine
                 ChangeCounters(card, type, number, card.ControllerId);
             }
         }
+
+        /// <summary>For "return it to the battlefield with a +1/+1 counter on it".</summary>
+        private IEnumerable<(string Type, int Amount)> FindCountersOfEffect(CardInstance card) => ((IGameEffects)this).CountersForEntering?.Invoke(card) ?? Enumerable.Empty<(string Type, int Amount)>();
 
         /// <summary>For "Each other creature you control enters with an additional +1/+1 counter on it."</summary>
         /// <param name="card">Has just entered.</param>

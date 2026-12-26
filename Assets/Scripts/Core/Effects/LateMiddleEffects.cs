@@ -475,7 +475,7 @@ namespace Commander.Core.Effects
             c.Game.TakeFromStack(card.InstanceId, ZoneType.Exile);
             if (card.Zone != ZoneType.Exile || card.Definition.CardFaces.Length < 2) yield break;
             var put = new Script(_ => c.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false, 1));
-            foreach (var request in EnterAs.Create(put, new AddCounters(CardSet.Selected, counter, 1)).Run(c)) yield return request;
+            foreach (var request in EnterWith.Create(put, counter, 1).Run(c)) yield return request;
         }
 
         // ---------------------------------------------------------------- Other things
@@ -483,7 +483,7 @@ namespace Commander.Core.Effects
         /// <summary>Ochre Jelly</summary>
         public static void SplitLater(EffectContext c, CardSet it, int counters, string text)
         {
-            var split = EnterAs.Create(new CreateTokenCopy(it, 1), new AddCounters(CardSet.Selected, CounterType.PlusOnePlusOne, counters));
+            var split = EnterWith.Create(new CreateTokenCopy(it, 1), CounterType.PlusOnePlusOne, counters);
             foreach (var _ in new SetUpTrigger(text, new TriggerCondition(TriggerType.EndStep), split).Run(c)) { }
         }
 

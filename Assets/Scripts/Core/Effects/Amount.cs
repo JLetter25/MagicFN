@@ -81,6 +81,8 @@ namespace Commander.Core.Effects
             c.OtherThan = before;
             return number;
         });
+        /// <summary>For an X that counts twice, although what it is about changes in between: the first time decides (608.2h).</summary>
+        internal Amount Once() => new Amount(Text, c => c.Settled.TryGetValue(this, out var number) ? number : c.Settled[this] = _evaluate(c));
         internal Amount NotNegative() => new Amount(Text, c => Math.Max(0, _evaluate(c)));
         public Amount Negate() => new Amount("-" + Text, c => -_evaluate(c));
         internal Amount Half(bool roundsUp) => new Amount("half " + Text, c => (Math.Max(0, _evaluate(c)) + (roundsUp ? 1 : 0)) / 2);

@@ -364,11 +364,6 @@ namespace Commander.Core.Cards
                     if (c.Selected.Count > 0) c.Game.Destroy(new[] { c.Selected[c.State.Random.Next(c.Selected.Count)] });
                 }));
             }),
-            new Rule(@"(?<first>Put .+ onto the battlefield under your control)\. Each of them enters with an additional (?<type>[+-]1/[+-]1) counter on it\.", (p, m) =>
-            {
-                var first = p.ParseSentence(m.Groups["first"].Value);
-                return first == null ? null : new Sequence(first, new AddCounters(CardSet.Selected, m.Groups["type"].Value, 1));
-            }),
             new Rule(@"Each opponent exiles cards from the top of their library until they have exiled cards with total mana value (?<n>\d+) or greater this way\. Until end of turn, you may cast cards exiled this way without paying their mana costs\.", (p, m) =>
                 new Sequence(new Act(c => TailScripts.ExileUpToTotal(c, PlayerSet.Opponents, int.Parse(m.Groups["n"].Value))), new AllowPlaying(CardSet.Selected, Duration.EndOfTurn) { OnlySpells = true, IsFree = true })),
             new Rule(@"Choose target instant or sorcery spell\. Each opponent may copy that spell and may choose new targets for the copy they control\. You copy that spell once plus an additional time for each opponent who copied the spell this way\. You may choose new targets for the copies you control\.", (p, m) =>

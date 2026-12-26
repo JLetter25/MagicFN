@@ -161,15 +161,20 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> Raise(EffectContext c, CardSet cards, ManaType color, string type, IReadOnlyList<string> keywords)
         {
-            var those = cards.Find(c).ToList();
-            foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(those), _ => c.ControllerId, false)) yield return request;
-            foreach (var card in those.Where(o => o.Zone == ZoneType.Battlefield))
+            var those = Ids(cards.Find(c));
+            c.Selected.Clear();
+            // They already are what they become as they enter (611.2e).
+            var become = new Act(x =>
             {
-                c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification
+                foreach (var card in x.Selected.Select(x.State.GetCard).ToList())
                 {
-                    AddTypes = new[] { type }, Keywords = keywords, SetColors = card.Effective.Colors.Where(o => o != ManaType.C).Append(color).Distinct().ToArray()
-                }, Duration.Permanent, c.ControllerId));
-            }
+                    c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification
+                    {
+                        AddTypes = new[] { type }, Keywords = keywords, SetColors = card.Effective.Colors.Where(o => o != ManaType.C).Append(color).Distinct().ToArray()
+                    }, Duration.Permanent, c.ControllerId));
+                }
+            });
+            return EnterAs.Create(new Script(_ => c.Game.PutOntoBattlefieldTogether(those, card => c.ControllerId, false)), become).Run(c);
         }
 
         /// <summary>For Immortal Obligation.</summary>
@@ -177,10 +182,8 @@ namespace Commander.Core.Effects
         {
             var card = cards.Find(c).FirstOrDefault();
             if (card == null) yield break;
-            foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false)) yield return request;
-            if (card.Zone != ZoneType.Battlefield) yield break;
-            c.Game.AddCounters(card.InstanceId, counter, 1);
-            if (card.GetCounters(counter) == 0) yield break;
+            foreach (var request in EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false)), counter, 1).Run(c)) yield return request;
+            if (card.Zone != ZoneType.Battlefield || card.GetCounters(counter) == 0) yield break;
             var (you, changes) = (c.ControllerId, card.ZoneChangeCount);
             bool IsBound(CardInstance o) => o == card && o.ZoneChangeCount == changes && o.GetCounters(counter) > 0;
             c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Goads = true }, Duration.Permanent, you) { IsOver = () => !IsBound(card) });

@@ -430,19 +430,6 @@ namespace Commander.Core.Effects
             }
         }
 
-        /// <summary>"Return target creature card from your graveyard to the battlefield with a finality counter on it."</summary>
-        public static IEnumerable<ChoiceRequest> ReturnWithCounter(EffectContext c, CardSet cards, string counter, bool isYours)
-        {
-            c.Selected.Clear();
-            foreach (var card in cards.Find(c).ToList())
-            {
-                foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, isYours ? c.ControllerId : card.OwnerId, false)) yield return request;
-                if (card.Zone != ZoneType.Battlefield) continue;
-                c.Game.AddCounters(card.InstanceId, counter, 1);
-                c.Selected.Add(card.InstanceId);
-            }
-        }
-
         /// <summary>For Hive Mind and Curse of Echoes: the other players copy a spell, and may choose new targets.</summary>
         public static IEnumerable<ChoiceRequest> LetOthersCopy(EffectContext c, bool isMay)
         {

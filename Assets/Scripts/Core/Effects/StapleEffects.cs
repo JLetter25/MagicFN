@@ -127,6 +127,15 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context).ToList();
+            // Lasting effects change only permanents and spells. A card in exile keeps what it gained until it moves again.
+            foreach (var card in cards.Where(c => c.Zone == ZoneType.Exile))
+            {
+                var given = new CardBehavior();
+                if (card.Given != null) given.Include(card.Given);
+                given.Include(_abilities);
+                card.Given = given;
+                context.State.Touch();
+            }
             // From the stack to the battlefield is exactly one move.
             var spells = cards.Where(c => c.Zone == ZoneType.Stack).ToDictionary(c => c, c => c.ZoneChangeCount + 1);
             context.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { Abilities = _abilities }, Duration.Permanent, context.ControllerId)

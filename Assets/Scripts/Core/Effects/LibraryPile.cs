@@ -56,8 +56,8 @@ namespace Commander.Core.Effects
             if (Zone == ZoneType.Battlefield)
             {
                 ids = cards.Where(o => o.Effective.IsPermanent).Select(o => o.InstanceId).ToList();
-                foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, o => IsYours ? c.ControllerId : o.OwnerId, IsTapped)) yield return request;
-                if (Counter != null) foreach (var card in cards.Where(o => o.Zone == ZoneType.Battlefield)) c.Game.AddCounters(card.InstanceId, Counter, 1);
+                Effect put = new Script(_ => c.Game.PutOntoBattlefieldTogether(ids, o => IsYours ? c.ControllerId : o.OwnerId, IsTapped));
+                foreach (var request in (Counter == null ? put : EnterWith.Create(put, Counter, 1)).Run(c)) yield return request;
                 if (IsAttacking) foreach (var request in new JoinAttack(new CardSet("them", _ => cards.Where(o => o.Zone == ZoneType.Battlefield))).Run(c)) yield return request;
             }
             else if (Zone == ZoneType.Exile)

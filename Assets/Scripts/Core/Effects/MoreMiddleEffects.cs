@@ -190,16 +190,6 @@ namespace Commander.Core.Effects
             c.Selected.Clear();
             c.Selected.AddRange(tails);
         }
-        /// <summary>"Put a creature card from your graveyard onto the battlefield with a finality counter on it."</summary>
-        public static IEnumerable<ChoiceRequest> PutWithCounters(EffectContext c, Effect put, string type, int count)
-        {
-            var moves = c.State.Moves.Count;
-            foreach (var request in put.Run(c)) yield return request;
-            foreach (var card in c.State.Moves.Skip(moves).Where(o => o.To == ZoneType.Battlefield).Select(o => c.State.GetCard(o.Card.CardId)).Distinct().Where(o => o.Zone == ZoneType.Battlefield).ToList())
-            {
-                c.Game.AddCounters(card.InstanceId, type, count);
-            }
-        }
 
         /// <summary>For Inferno of the Star Mounts.</summary>
         public static IEnumerable<ChoiceRequest> ReachPower(EffectContext c, Effect pump, int power, Effect then)
@@ -228,10 +218,9 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card does {c.Controller.Name} get back?", options, "Return {0}");
             yield return ask;
             var card = c.State.GetCard(ask.CardId.Value);
-            foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
-            if (card.Zone != ZoneType.Battlefield) yield break;
-            c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
-            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = new[] { type } }, Duration.Permanent, c.ControllerId));
+            var enters = EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)), CounterType.PlusOnePlusOne, 1);
+            c.Selected.Clear();
+            foreach (var request in EnterAs.Create(enters, new ChangeUntilEot(CardSet.Selected, _ => new Modification { AddTypes = new[] { type } }) { Duration = Duration.Permanent }).Run(c)) yield return request;
         }
 
         /// <summary>The permanents that the spell of the event had as targets then, for "that permanent".</summary>

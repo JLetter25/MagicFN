@@ -374,6 +374,9 @@ namespace Commander.Core.Effects
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
 
+        /// <summary>The amounts that do not change any more while this resolves. See <see cref="Amount.Once"/>.</summary>
+        internal Dictionary<Amount, int> Settled { get; } = new Dictionary<Amount, int>();
+
         /// <summary>Damage that was prevented, while what else happens then is done. "That source" is what would have dealt it.</summary>
         internal DamagePart Prevented { get; set; }
         internal int PreventedAmount { get; set; }

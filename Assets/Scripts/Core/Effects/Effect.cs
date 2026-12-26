@@ -228,6 +228,48 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>
+    /// "Return it to the battlefield with a +1/+1 counter on it." It has the counter as it enters (122.6a), so whatever looks at what enters sees it,
+    /// and what adds to counters does so once for all that it enters with.
+    /// </summary>
+    internal sealed class EnterWith : Effect
+    {
+        private readonly Effect _enter;
+        private readonly (string Type, Amount Count, CardFilter OnlyOn)[] _counters;
+
+        public static Effect Create(Effect enter, string type, Amount count, CardFilter onlyOn = null) => Create(enter, (type, count, onlyOn));
+
+        /// <summary>What returns only later, such as at the next end step, also gets its counters only then.</summary>
+        public static Effect Create(Effect enter, params (string Type, Amount Count, CardFilter OnlyOn)[] counters) =>
+            enter is SetUpTrigger later ? later.With(effect => new EnterWith(effect, counters)) : (Effect)new EnterWith(enter, counters);
+
+        private EnterWith(Effect enter, (string, Amount, CardFilter)[] counters)
+        {
+            _enter = enter;
+            _counters = counters;
+        }
+
+        internal override bool IsPossible(EffectContext context) => _enter.IsPossible(context);
+        internal override bool HasChoice => _enter.HasChoice;
+        internal override bool IsForGroup => _enter.IsForGroup;
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            // How many there are is certain before anything moves (608.2h).
+            var gets = _counters.Select(c => (c.Type, Amount: c.Count.Evaluate(context), c.OnlyOn)).Where(c => c.Amount > 0).ToList();
+            var before = context.Game.CountersForEntering;
+            context.Game.CountersForEntering = card => gets.Where(g => g.OnlyOn?.Matches(card, context) != false).Select(g => (g.Type, g.Amount)).Concat(before?.Invoke(card) ?? Array.Empty<(string, int)>());
+            try
+            {
+                foreach (var request in _enter.Run(context)) yield return request;
+            }
+            finally
+            {
+                context.Game.CountersForEntering = before;
+            }
+        }
+    }
+
     /// <summary>For "if ..., do this" and "... instead".</summary>
     public sealed class Conditional : Effect
     {

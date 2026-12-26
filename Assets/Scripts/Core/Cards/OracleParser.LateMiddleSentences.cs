@@ -35,7 +35,7 @@ namespace Commander.Core.Cards
                 return new Act(c => c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value) { ExtraLandPlays = c.X }, Duration.EndOfTurn));
             }),
             new Rule(@"return ~ from your graveyard to the battlefield tapped(?<attacks> and attacking)? with an? (?<type>[+-]1/[+-]1|[a-z]+) counter on it", (p, m) =>
-                p.ParseSentence($"return ~ from your graveyard to the battlefield tapped{m.Groups["attacks"].Value}") is Effect back ? EnterAs.Create(back, new AddCounters(CardSet.Selected, m.Groups["type"].Value.ToLowerInvariant(), 1)) : null),
+                p.ParseSentence($"return ~ from your graveyard to the battlefield tapped{m.Groups["attacks"].Value}") is Effect back ? EnterWith.Create(back, m.Groups["type"].Value.ToLowerInvariant(), 1) : null),
             new Rule("incubate (?<n>#) (?<times>two|three|four|five) times", (p, m) => p.With(m, n => new Repeat(WordIn(m, "times"), new Incubate(n)))),
             new Rule("copy (?<what>target [^.]*?spell) with (?<with>[^.]+?)(?<new> and (?:you )?may choose new targets for the copy)?", (p, m) =>
             {

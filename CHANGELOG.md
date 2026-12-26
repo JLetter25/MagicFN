@@ -91,6 +91,9 @@ Changes are first listed under Unreleased. To make a version:
   - Hellrider, Raid Bombardment, Mage Slayer, Myr Battlesphere and others hurt nobody when a battle is attacked. Kazuul, Tyrant of the Cliffs also protects your battles.
   - An exchange of a life total does not happen when a player can't gain or lose what it takes (119.7, 119.8).
   - Agitator Ant and Promise of Loyalty let each player put their own counters, for cards such as Vorinclex, Monstrous Raider. Tempt with Discovery asks only players who can search.
+  - **What returns or is created "with a counter on it" has the counter from the start** (122.6a), as with undying, persist, Neoform, Aberrant Return, Ghost Vacuum and about 65 more cards. So Mentor of
+    the Meek and Elemental Bond see the power that it really has, and Hardened Scales counts once for all counters that it enters with.
+  - Cosima, God of the Voyage gains its ability in exile, and comes back. Before, it stayed there forever.
   - Terastodon gives an Elephant only for what really went into a graveyard. Braids, Arisen Nightmare and Wild Magic Surge know kindred as a card type.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
   card is the reason when its ability cannot be used.

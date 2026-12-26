@@ -440,12 +440,8 @@ namespace Commander.Core.Cards
         private static readonly Rule[] MoreCardRules =
         {
             new Rule("(?:it's|they're|that's|that are) still (?:an? )?[a-z]+", (p, m) => new Nothing()),
-            new Rule(@"return (?<cards>.+?) to the battlefield(?<tapped> tapped)?(?: under (?:(?<your>your)|its owner's|their owner's|their owners') control)?(?<tapped> tapped)? with (?<n>#) (?:additional )?(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them)", (p, m) =>
-                p.On(m, c => p.With(m, n =>
-                {
-                    p._scope.Mention(CardSet.Selected);
-                    return new Sequence(new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success, UnderYourControl = m.Groups["your"].Success, SelectsCards = true }, new AddCounters(CardSet.Selected, m.Groups["type"].Value, n));
-                }))),
+            new Rule(@"(?<enter>(?:return|put) .+? (?:to|onto) the battlefield(?: tapped)?(?: under (?:your|their|its owner's|their owner's|their owners') control)?(?: tapped)?) with (?<n>#) (?:additional )?(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them)", (p, m) =>
+                p.ParseSentence(m.Groups["enter"].Value) is Effect enter ? p.With(m, n => EnterWith.Create(enter, m.Groups["type"].Value.ToLowerInvariant(), n)) : null),
             new Rule("exile each opponent's graveyard", (p, m) => new ExilePermanent(new CardSet("the graveyards", c => PlayerSet.Opponents.Find(c).SelectMany(o => o.Graveyard)))),
             new Rule("shuffle (?:~|it) and your graveyard into (?:their owner's|your) library", (p, m) =>
                 new ShuffleIntoLibrary(new CardSet("this and your graveyard", c => c.Controller.Graveyard.Concat(CardSet.Source.Find(c)).Distinct())) { AlsoShuffles = PlayerSet.You }),

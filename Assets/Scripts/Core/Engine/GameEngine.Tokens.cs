@@ -213,7 +213,7 @@ namespace Commander.Core.Engine
                 var token = CreateCard(player.PlayerId, kind.Token, ZoneType.Battlefield, isToken: true);
                 token.IsTapped = (kind.IsTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
                 Raise(new TokenCreated(token.InstanceId, player.PlayerId));
-                var gets = FindPrintedCounters(token).Concat(FindCountersForEntering(token, entered));
+                var gets = FindPrintedCounters(token).Concat(FindCountersOfEffect(token)).Concat(FindCountersForEntering(token, entered));
                 GiveOnEntering(token, counters > 0 ? gets.Append((CounterType.PlusOnePlusOne, counters)) : gets, entered);
                 entered.Add(token);
             }

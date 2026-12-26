@@ -41,6 +41,14 @@ namespace Commander.Core.Cards
             (@"\b(whenever|and|,) (?:he|she) (deals|gains|gets)\b", "$1 it $2"),
             (@"\bthat attacking creature\b", "that creature"),
             (@"\bit also (gains|deals|gets)\b", "it $1"),
+            (@"(?<=\. )Sacrifice those lands (at the beginning of your next end step)\.", "Sacrifice them $1."),
+            (@"\b(You may cast that card without paying its mana cost) if that spell's mana value is equal to or less than\b", "$1 if it's a spell with mana value less than or equal to"),
+            (@"\b([a-z]+ or more|the number of) differently named (lands)( you control)?\b", "$1 $2$3 with different names"),
+            (@"~'s base power and toughness become (\d+/\d+)\.", "~ has base power and toughness $1."),
+            (@"\b(For each opponent, choose up to one target creature that player controls\. ~ deals [^.]+?) to each of the chosen creatures\.", "$1 to each of those creatures."),
+            (@"\bPut each card exiled with ~ into its owner's graveyard, then create\b", "Put all cards exiled with ~ into their owners' graveyards. Create"),
+            (@"\b(becomes a copy of that creature) until ~ leaves the battlefield\.", "$1 for as long as ~ remains on the battlefield."),
+            (@"\b(mana value less than or equal to) (?:his|her) power\b", "$1 ~'s power"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Conditions and numbers
@@ -54,6 +62,27 @@ namespace Commander.Core.Cards
             }),
             // A planeswalker or a battle that is attacked is not the player.
             new Reading<Condition>("a creature is attacking you", (p, m) => new Condition(m.Value, c => c.State.Combat?.Attackers.Any(a => a.Target.PlayerId == c.ControllerId) == true)),
+            new Reading<Condition>("it(?:'s not| isn't) your main phase", (p, m) => p.ParseCondition("it's your main phase")?.Not),
+            new Reading<Condition>("it's a combat phase", (p, m) => new Condition(m.Value, c => c.State.Step.IsCombat())),
+            new Reading<Condition>("that card is still on top of your library", (p, m) => (p._scope.That ?? p._scope.It) is CardSet cards
+                ? new Condition(m.Value, c => c.Controller.Library.FirstOrDefault() is CardInstance top && cards.Find(c).Contains(top)) : null),
+            // Of the turn right before this one, whoever's it was. All players are asked, also those who have left since.
+            new Reading<Condition>("an opponent was dealt noncombat damage last turn", (p, m) =>
+                new Condition(m.Value, c => c.State.PastTurns.LastOrDefault().Events?.Any(e => e.Type == TriggerType.PlayerIsDealtDamage && !e.IsCombatDamage && e.PlayerId != c.ControllerId) == true)),
+            new Reading<Condition>("you put (?:a counter|one or more counters) on ~ this turn", (p, m) =>
+                new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && e.DoneBy == c.ControllerId && c.HappenedToSource(e)))),
+            // As it was right before it left the battlefield, if it did.
+            new Reading<Condition>("(?:it|that creature) wasn't attacking", (p, m) =>
+                (p._scope.That ?? p._scope.It) is CardSet cards ? new Condition(m.Value, c => cards.Recall(c).Any(o => c.Remember(o).Attacks.IsNone)) : null),
+            new Reading<Condition>("~ dealt damage to (?:it|that creature) this turn", (p, m) => (p._scope.That ?? p._scope.It) is CardSet cards && cards.Text != CardSet.Source.Text
+                ? new Condition(m.Value, c => cards.Recall(c).Any(o => c.State.History.Any(e => e.Type == TriggerType.IsDealtDamage && c.WasDoneBySource(e) && c.HappenedTo(o, e)))) : null),
+            new Reading<Condition>("~ didn't enter this turn", (p, m) => p.ParseCondition("~ entered this turn")?.Not),
+            new Reading<Condition>("you've activated a loyalty ability this turn", (p, m) =>
+                new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == c.ControllerId && IsLoyaltyAbility(e)))),
+            // Of creatures that have left meanwhile it counts what they were then.
+            new Reading<Condition>("any of those creatures have power or toughness equal to the chosen number", (p, m) => !p._choosesNumber ? null : new Condition(m.Value, c =>
+                int.TryParse(c.ChosenType, out var number) && c.Trigger?.Moment is List<AttackingCreature> attack &&
+                attack.Where(a => a.Target.PlayerId != null && a.Target.PlayerId == c.Trigger.DoneTo).Select(a => c.Remember(c.State.GetCard(a.CardId))).Any(o => o.Power == number || o.Toughness == number))),
         };
 
         private static readonly Reading<Amount>[] MoreNewSetAmounts =

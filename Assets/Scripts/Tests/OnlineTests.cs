@@ -114,10 +114,11 @@ namespace Commander.Tests
                 {
                     var (a, b) = (truth.Seats[(seat + player) % truth.Seats.Count], seen.Seats[player]);
                     Assert.That((b.PlayerId, b.Name, b.Life, b.HasLost, b.IsActive, b.IsDeciding, b.Details), Is.EqualTo((player, a.Name, a.Life, a.HasLost, a.IsActive, a.IsDeciding, a.Details)));
-                    Assert.That(b.FrontRow.Concat(b.BackRow).Concat(b.Hand).Concat(b.CommandZone).Select(Describe),
-                        Is.EqualTo(a.FrontRow.Concat(a.BackRow).Concat(a.Hand).Concat(a.CommandZone).Select(Describe)));
+                    Assert.That(b.Battlefield.Concat(b.Hand).Concat(b.CommandZone).Select(Describe),
+                        Is.EqualTo(a.Battlefield.Concat(a.Hand).Concat(a.CommandZone).Select(Describe)));
+                    Assert.That(b.Mana, Is.EqualTo(a.Mana));
                     Assert.That(b.Hand.All(c => c.IsFaceUp), Is.EqualTo(player == TableGame.You || a.Hand.Count == 0));
-                    Assert.That(b.FrontRow.All(c => c.SeatId == player), Is.True);
+                    Assert.That(b.Battlefield.All(c => c.SeatId == player), Is.True);
                     if (b.Graveyard != null) Assert.That(meeting.Guests[i].Table.GetCards(b.Graveyard).Select(c => c.Name), Is.EqualTo(state.GetPlayer(a.PlayerId).Graveyard.Reverse().Select(c => c.Name)));
                 }
                 Assert.That(meeting.Guests[i].Table.Log, Is.EqualTo(meeting.Host.Table.Log));
@@ -126,7 +127,7 @@ namespace Commander.Tests
         }
 
         private static string Describe(TableCard card) => $"{string.Join(",", card.CardIds)} {card.Name} {card.TypeLine} {card.Text} {card.ManaCost} {card.Stats} {string.Join(",", card.Notes)} " +
-                                                          $"{string.Join(",", card.Colors)} {card.IsTapped} {card.IsCommander} {card.Zone} {card.Count} {card.Definition?.Id}";
+                                                          $"{string.Join(",", card.Colors)} {card.IsTapped} {card.IsTucked} {string.Join(",", card.Marks.Select(m => m.Symbol.Name + m.IsGiven))} {card.IsCommander} {card.Zone} {card.Count} {card.Definition?.Id}";
 
         [Test]
         public void AWholeGameCanBePlayedOnline([Range(1, 3)] int guests)

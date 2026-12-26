@@ -638,7 +638,7 @@ namespace Commander.Core.Engine
             if (target.PlayerId is int playerId)
             {
                 var player = State.GetPlayer(playerId);
-                Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {player.Name}.");
+                Raise(new DamageDealt(source.InstanceId, source.ControllerId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {player.Name}.");
                 if (isCombatDamage && source.IsCommander) player.AddCommanderDamage(source.CommanderPart.InstanceId, amount);
 
                 var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
@@ -649,7 +649,7 @@ namespace Commander.Core.Engine
             }
 
             var card = State.GetCard(target.CardId.Value);
-            Raise(new DamageDealt(source.InstanceId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
+            Raise(new DamageDealt(source.InstanceId, source.ControllerId, target, amount, isCombatDamage), $"{source.Name} deals {amount} damage to {card.Name}.");
             // Looked up first, because removing the last loyalty counter does not change what it was.
             var (isPlaneswalker, isBattle) = (card.IsPlaneswalker, card.IsBattle);
             State.ExcessDamage += FindExcess(card, amount, Has(Keyword.Deathtouch));

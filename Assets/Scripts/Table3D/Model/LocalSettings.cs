@@ -54,6 +54,27 @@ namespace Commander.Table3D
         public int Height { get; private set; }
         public bool IsFullscreen { get; set; } = true;
 
+        /// <summary>The name of the monitor that was chosen for the game. Empty until somebody chooses: then the computer decides.</summary>
+        public string Monitor { get; private set; } = "";
+
+        /// <summary>Its place among all of them, because two of the same make can have the same name.</summary>
+        public int MonitorNumber { get; private set; }
+
+        public void SetMonitor(string name, int number)
+        {
+            Monitor = (name ?? "").Trim();
+            MonitorNumber = Monitor.Length > 0 ? Math.Max(0, number) : 0;
+        }
+
+        /// <summary>Which of the monitors that are there now is the chosen one. Null without a choice, or while it is not connected.</summary>
+        public int? FindMonitor(IReadOnlyList<string> names)
+        {
+            if (Monitor.Length == 0) return null;
+            if (MonitorNumber < names.Count && names[MonitorNumber]?.Trim() == Monitor) return MonitorNumber;
+            var place = names.ToList().FindIndex(n => n?.Trim() == Monitor);
+            return place < 0 ? (int?)null : place;
+        }
+
         /// <summary>How large text and buttons are, in percent of the usual size on this screen.</summary>
         public int InterfaceSize { get => _interfaceSize; set => _interfaceSize = Math.Max(SmallestInterface, Math.Min(LargestInterface, value)); }
 
@@ -124,6 +145,13 @@ namespace Commander.Table3D
             return new[] { (0, 0) }.Concat(listed.Append(chosen).Where(s => s.Item1 > 0).Distinct().OrderByDescending(s => (long)s.Item1 * s.Item2)).ToList();
         }
 
+        /// <summary>What to call the monitors in a list. The names of Windows are no help, such as "\\.\DISPLAY1", and they can be the same.</summary>
+        public static IReadOnlyList<string> NameMonitors(IEnumerable<(string Name, int Width, int Height)> monitors) => monitors.Select((m, i) =>
+        {
+            var name = m.Name?.Trim() ?? "";
+            return $"{i + 1}: {(name.Length == 0 || name.StartsWith("\\\\", StringComparison.Ordinal) ? "" : name + ", ")}{m.Width} x {m.Height}";
+        }).ToList();
+
         public string ToText()
         {
             var text = new SettingsText();
@@ -135,6 +163,8 @@ namespace Commander.Table3D
             text.Set("width", Width);
             text.Set("height", Height);
             text.Set("fullscreen", IsFullscreen);
+            text.Set("monitor", new[] { Monitor }.Where(m => m.Length > 0));
+            text.Set("monitor-number", MonitorNumber);
             text.Set("frame-rate", FrameRate);
             text.Set("interface-size", InterfaceSize);
             text.Set("volume", Volume);
@@ -157,6 +187,7 @@ namespace Commander.Table3D
             if (betas >= 0) settings.GetsBetas = betas > 0;
             settings.SetResolution(text.Get("width", 0), text.Get("height", 0));
             settings.IsFullscreen = text.Get("fullscreen", settings.IsFullscreen);
+            settings.SetMonitor(text.GetLines("monitor").FirstOrDefault(), text.Get("monitor-number", 0));
             settings.FrameRate = text.Get("frame-rate", settings.FrameRate);
             settings.InterfaceSize = text.Get("interface-size", settings.InterfaceSize);
             settings.Volume = text.Get("volume", settings.Volume);

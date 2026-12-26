@@ -433,7 +433,8 @@ namespace Commander.Core.Effects
                     var question = cards.Count == 1 ? $"{word}: {card.Name} is on top of your library. Where does it go?"
                         : $"{word} {cards.Count}: where does {card.Name} go? It is card {cards.IndexOf(card) + 1} of {cards.Count}. {all}";
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, question, card.InstanceId,
-                        _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top");
+                        _isSurveil ? "Put it into your graveyard" : "Put it on the bottom", "Leave it on top")
+                        .Showing(cards, c => cards.IndexOf(c) >= cards.IndexOf(card) ? null : !away.Contains(c.InstanceId) ? "stays on top" : _isSurveil ? "into the graveyard" : "to the bottom");
                     yield return ask;
                     if (ask.IsYes) away.Add(card.InstanceId);
                 }
@@ -676,7 +677,7 @@ namespace Commander.Core.Effects
                 var options = cards.Except(taken).Where(c => _filter.Matches(c, context)).ToList();
                 if (options.Count == 0) break;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: take {Wording.One(_filter.Text)} from {string.Join(", ", cards.Select(c => c.Name))}.",
-                    options, "Take {0}", IsOptional ? "Take nothing" : null);
+                    options, "Take {0}", IsOptional ? "Take nothing" : null).Showing(cards, c => taken.Contains(c) ? "taken" : null);
                 yield return ask;
                 if (ask.CardId == null) break;
                 taken.Add(context.State.GetCard(ask.CardId.Value));

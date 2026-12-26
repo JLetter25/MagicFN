@@ -201,7 +201,8 @@ namespace Commander.Core.Effects
                     {
                         var options = pile.Rest.Except(taken).Where(o => filter.Matches(o, c) && o.ManaValue <= left).ToList();
                         if (options.Count == 0) break;
-                        var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: {_to.Describe()} {Wording.One(filter.Text)} from {pile.Names}.", options, _to == null ? "Choose {0}" : "{0}", IsOptional ? taken.Count == 0 ? "None" : "Nothing more" : null);
+                        var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: {_to.Describe()} {Wording.One(filter.Text)} from {pile.Names}.", options, _to == null ? "Choose {0}" : "{0}", IsOptional ? taken.Count == 0 ? "None" : "Nothing more" : null)
+                            .Showing(pile.Rest, o => taken.Contains(o) ? "chosen" : null);
                         yield return ask;
                         if (ask.CardId == null) break;
                         var card = c.State.GetCard(ask.CardId.Value);

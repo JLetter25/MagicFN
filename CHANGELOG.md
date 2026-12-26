@@ -20,6 +20,20 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The battlefield is easier to read,** as Javon's friends wished:
+  - A damaged creature shows the toughness that it has left: a 4/4 with 1 damage is a red 4/3 until the turn ends.
+  - Abilities have symbols on the card, with a golden edge when another card gives them. The large card at the side says their names. They are drawn for this game, because Wizards of the Coast does not
+    allow its own symbols.
+  - Artifacts and enchantments have a place of their own: next to your lands, and beside the creatures of an opponent.
+  - Tokens that are the same share a place with their number on it, as lands did before. When you attack or block, each click takes one of them.
+  - Auras and Equipment lie partly under the card that they are attached to, also on lands and on the cards of another player.
+  - Mana that is not spent yet is shown as colored circles next to the player's name.
+- **Choose the monitor** in Settings > Display, when there is more than one. The game goes there right away, in full screen or in a window, and also when it starts.
+- **Scry, surveil and other looks at hidden cards show the cards themselves,** not only their names. All of them lie next to each other, with what you have decided about each. Cards that you
+  see but may not take are there too, a little darker. A card whose picture is still loading shows its text.
+- **Stats.** When a turn ends, one line below the name of the next player says what was done in it, such as cards drawn, creatures cast, tokens made, and damage. The game does not wait for it, and
+  the line stays in the side panel. **S** shows the numbers of this turn, the last turn and the whole game for each player, and so does the end of a game.
+- Online games of this version cannot be played together with 0.15.0 and 0.16.0, because guests are sent the new pictures and numbers.
 - **Automatic payment finds every way to pay, and loses as little as possible.** It knows what Signets, filter lands, Cabal Coffers, Cascading Cataracts and others can make together, and what
   they no longer count when something was sacrificed for them. A Treasure, a counter, energy or life is only used when nothing else is enough, and so is an artifact that stays tapped, such as Mana Vault.
   - It leaves enough for as many of the other cards in your hand as it can.

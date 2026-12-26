@@ -18,11 +18,31 @@ namespace Commander.Table3D
         OnTable
     }
 
+    /// <summary>A card to look at while you answer a question.</summary>
+    public sealed class ShownCard
+    {
+        internal ShownCard(TableCard card, string note, bool isAsked)
+        {
+            Card = card;
+            Note = note;
+            IsAsked = isAsked;
+        }
+
+        public TableCard Card { get; }
+
+        /// <summary>What was decided about it, such as "stays on top", or nothing.</summary>
+        public string Note { get; }
+
+        /// <summary>True for the one that is being decided about.</summary>
+        public bool IsAsked { get; }
+    }
+
     /// <summary>Something the game asks you, sorted for showing it.</summary>
     public sealed class TableQuestion
     {
-        internal TableQuestion(QuestionLook look, IReadOnlyList<TableAction> cards, IReadOnlyList<TableAction> others)
+        internal TableQuestion(QuestionLook look, IReadOnlyList<TableAction> cards, IReadOnlyList<TableAction> others, IReadOnlyList<ShownCard> shown)
         {
+            Shown = shown;
             Look = look;
             Cards = cards;
             Others = others;
@@ -36,6 +56,9 @@ namespace Commander.Table3D
         /// <summary>All other answers, such as "Find nothing" or a player. Those that read the same are there once.</summary>
         public IReadOnlyList<TableAction> Others { get; }
 
+        /// <summary>Cards that you look at but cannot choose. A single one is what the question is about.</summary>
+        public IReadOnlyList<ShownCard> Shown { get; }
+
         /// <returns>Null when you are not asked anything.</returns>
         internal static TableQuestion Find(Table table)
         {
@@ -46,11 +69,13 @@ namespace Commander.Table3D
             var others = answers.Except(cards).GroupBy(a => a.Text).Select(g => g.First()).ToList();
             var look = cards.Any(a => !IsOpen(table.GetCard(a), table.NearSeat)) ? QuestionLook.Pictures
                 : cards.Count > 0 || others.Any(a => a.PlayerId != null) ? QuestionLook.OnTable : QuestionLook.Answers;
-            return new TableQuestion(look, cards, others);
+            var answered = new HashSet<int>(cards.Select(a => a.CardId.Value));
+            var shown = table.GetShownCards().Where(s => !answered.Contains(s.Card.CardIds[0])).ToList();
+            return new TableQuestion(look, cards, others, shown);
         }
 
         /// <summary>True for a card that can be seen and selected on the table.</summary>
-        private static bool IsOpen(TableCard card, int nearSeat) => card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Command || card.Zone == ZoneType.Stack ||
+        internal static bool IsOpen(TableCard card, int nearSeat) => card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Command || card.Zone == ZoneType.Stack ||
                                                       (card.Zone == ZoneType.Hand && card.SeatId == nearSeat);
     }
 }

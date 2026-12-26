@@ -9,12 +9,19 @@ namespace Commander.Table3D
     /// <remarks>The viewer is called "you".</remarks>
     internal static class CardNotes
     {
+        /// <summary>
+        /// The numbers of a permanent as they count now. Damage is taken off the toughness until the turn ends, because a creature with
+        /// 4 toughness and 1 damage dies from 3 more.
+        /// </summary>
         public static string GetStats(CardInstance card)
         {
-            if (card.IsCreature) return $"{card.Power}/{card.Toughness}";
+            if (card.IsCreature) return $"{card.Power}/{card.ToughnessLeft}";
             if (card.Zone != ZoneType.Battlefield) return "";
             return card.IsPlaneswalker ? card.Loyalty.ToString() : card.IsBattle ? card.Defense.ToString() : "";
         }
+
+        /// <summary>A damaged creature counts as weaker, whatever makes it stronger.</summary>
+        public static int GetStatsTrend(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && card.DamageMarked > 0 ? -1 : CardReasons.GetStatsTrend(card);
 
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
@@ -43,7 +50,7 @@ namespace Commander.Table3D
             if (card.Sector != null) notes.Add($"{card.Sector} sector");
             if (card.IsSuspected) notes.Add("suspected");
             if (card.IsSolved) notes.Add("solved");
-            if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
+            if (card.DamageMarked > 0 && !card.IsCreature) notes.Add($"{card.DamageMarked} damage");
             AddCounters(notes, card);
             if (card.IsPrepared) notes.Add("prepared");
             if (card.IsSaddled) notes.Add("saddled");
@@ -51,7 +58,12 @@ namespace Commander.Table3D
             if (card.IsHarnessed) notes.Add("harnessed");
             if (state.GetPlayer(card.ControllerId).RingBearer == card) notes.Add("carries the Ring");
             if (card.AttachedToPlayerId is int enchanted) notes.Add($"on {state.GetPlayer(enchanted).Name}");
-            if (card.AttachedToId is int host) notes.Add($"on {state.GetCard(host).Name}");
+            if (card.AttachedToId is int host)
+            {
+                notes.Add($"on {state.GetCard(host).Name}");
+                // It lies next to that card, and so on the side of another player.
+                if (state.GetCard(host).ControllerId != card.ControllerId) notes.Add(card.ControllerId == viewerId ? "yours" : $"from {state.GetPlayer(card.ControllerId).Name}");
+            }
             if (card.IsCreature && card.SummoningSickness && !card.HasKeyword(Keyword.Haste)) notes.Add("summoning sick");
             if (card.IsToken) notes.Add("token");
             if (card.ProtectorId is int protector) notes.Add($"protected by {state.GetPlayer(protector).Name}");

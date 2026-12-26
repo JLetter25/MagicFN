@@ -264,11 +264,15 @@ namespace Commander.Table3D
             var lines = new List<string>();
             if (card.Zone == ZoneType.Battlefield && card.Notes.Contains("summoning sick")) lines.Add("Summoning sick: came this turn, so it cannot attack yet, or use abilities for which it taps. It can block.");
             // A name is not a word to explain, as in Storm-Kiln Artist. Legendary cards also call themselves by the first part.
+            foreach (var mark in card.Marks.Where(m => m.IsGiven)) lines.Add($"{mark.Symbol.Name}: {mark.Symbol.Meaning}");
             var text = Reminder.Replace(card.Text, "").Replace(card.Name, "").Replace(card.Name.Split(',')[0], "");
             text = AbilityName.Replace(text, match => Words.Any(w => w.Word == match.Groups["name"].Value) ? match.Value : "");
             lines.AddRange(ExplainWords(text, most));
-            return lines.Take(most).ToList();
+            return lines.Distinct().Take(most).ToList();
         }
+
+        /// <summary>The sentence for one word, or null.</summary>
+        internal static string FindMeaning(string word) => Words.FirstOrDefault(w => w.Word == word).Meaning;
 
         /// <summary>The same for any text.</summary>
         internal static IEnumerable<string> ExplainWords(string text, int most) =>

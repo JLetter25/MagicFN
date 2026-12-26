@@ -147,7 +147,7 @@ namespace Commander.Table3D
             }
             foreach (var seat in _shownView.Seats)
             {
-                if (seat.FrontRow.Concat(seat.BackRow).Any(c => c.CardIds.Contains(cardId))) return FindSeatBounds(seat.PlayerId);
+                if (seat.Battlefield.Any(c => c.CardIds.Contains(cardId))) return FindSeatBounds(seat.PlayerId);
             }
             return null;
         }

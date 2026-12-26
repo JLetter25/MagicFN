@@ -27,6 +27,7 @@ namespace Commander.Core.State
             else if (card.Face.Form is string form && card.Face.Name == card.GetFace(0).Name) lines.Add($"It entered as {form}, which its controller chose.");
             else if (card.CopiedFace != null && !card.IsToken) lines.Add($"A copy. The card itself is {card.GetFace(card.CurrentFaceIndex).Name}.");
             AddControl(lines, state, card, viewerId);
+            if (card.IsCreature && card.DamageMarked > 0) lines.Add($"{card.DamageMarked} damage this turn, so {card.ToughnessLeft} of its {card.Toughness} toughness is left. The damage goes away when the turn ends.");
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
             if (card.IsCreature && HasOtherStats(card)) lines.Add($"{card.Power}/{card.Toughness} now, {DescribeOwnStats(card)}:");
             var changes = IsUnchanged(card) ? new List<AppliedChange>() : state.GetAppliedChanges(card).ToList();

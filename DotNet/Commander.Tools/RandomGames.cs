@@ -110,6 +110,10 @@ namespace Commander.Tools
         {
             var playerId = state.DecisionPlayerId;
             var plays = LegalActionGenerator.GetPlays(state, playerId);
+            // Everybody may be asked to help pay for a spell with assist.
+            var others = state.LivingPlayers.Select(p => p.PlayerId).Where(id => id != playerId).ToList();
+            plays = plays.Concat(LegalActionGenerator.GetPlaysWithHelp(state, playerId, others)).ToList();
+            foreach (var spell in plays.OfType<CastSpell>()) spell.Assistants = others;
             if (plays.Count > 0 && random.Next(100) < 50) return plays[random.Next(plays.Count)];
             if (state.Decision == DecisionType.Priority && random.Next(100) < 10)
             {

@@ -113,9 +113,8 @@ namespace Commander.Core.Effects
             if (IsFaceDown != null && (card.IsFaceDown || card.IsHidden) != IsFaceDown) return false;
             if (IsAttacking != null || IsBlocking != null)
             {
-                var attackers = context.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>();
-                var fits = (IsAttacking == true && attackers.Any(a => a.CardId == card.InstanceId)) ||
-                           (IsBlocking == true && attackers.Any(a => a.BlockerIds.Contains(card.InstanceId)));
+                var combat = context.State.Combat;
+                var fits = (IsAttacking == true && combat?.Attackers.Any(a => a.CardId == card.InstanceId) == true) || (IsBlocking == true && combat?.IsBlocking(card.InstanceId) == true);
                 if (!fits) return false;
             }
             if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
@@ -319,6 +318,10 @@ namespace Commander.Core.Effects
         /// <summary>The player in the event that set off the trigger, such as whoever cast the spell.</summary>
         public static PlayerSet TriggerPlayer => new PlayerSet("that player", c =>
             c.Trigger?.PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+
+        /// <summary>The other player who has helped to pay for the spell in the event (702.132a).</summary>
+        internal static PlayerSet Assistant => new PlayerSet("the player who helped to pay for it", c =>
+            c.Trigger?.Item?.AssistantId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 
         /// <summary>For "an opponent chooses one": "that player" in the modes.</summary>
         internal static PlayerSet ModeChooser => new PlayerSet("the opponent who has chosen", c =>

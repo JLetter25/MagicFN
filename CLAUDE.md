@@ -219,6 +219,8 @@ cards that need something of their own.
 | "This way" when a milled, discarded or destroyed card went somewhere else | Done, in `MovedElsewhereTests`. `CardSnapshot.Cause` says why a card has moved. |
 | Old keywords (unleash, tribute, amplify, landwalk, rampage, provoke, soulshift, ingest, surge, conspire, transfigure, absorb, frenzy, recover, ripple, epic, haunt, aura swap, fortify, fateseal, beam me up) and keywords that a card gives to spells | Done, in `RareKeywordTests`, `OldKeywordTests` and `GivenKeywordTests`. `OracleParser.RareKeywords.cs`, `OracleParser.OldFamilies.cs` and `OracleParser.GivenKeywords.cs` read them. |
 | Several extra costs for one spell (601.2b), such as kicker and casualty | Done, in `PaidTogetherTests`. `CastingOption.IsInsteadOfMana` says which ones exclude each other. |
+| Assist | Done, in `AssistTests` and `TableTests.Assist.cs`. `CastSpell.Assistants` names the players who may be asked, which are only people. `Announcement.Assist.cs` counts what one of them could pay, and `GameEngine.Assist.cs` asks. |
+| Banding, and effects that change what blocks what | Done, in `BandingTests` and `TableTests.Banding.cs`, read by `OracleParser.Banding.cs`. `Banding` decides who may be one band and who divides damage, and `BlockScripts` has what cards do with blocks. `CombatState.IsBlocking` is what counts for "blocking creature", also when its attacker is gone. `Duration.EndOfCombat` ends with the combat phase. |
 | Searching a graveyard, a hand and a library of somebody else | Done, in `ExtractionTests`, read by `OracleParser.Extractions.cs`. |
 | Ability words (kinship, radiance, chroma, grandeur, federation), crimes, dilemmas, casting times, what has entered earlier in the turn, power-up, assimilate, modes that an opponent chooses, rulebreaker commanders | Done, in `AbilityWordTests`, `EarlierThisTurnTests`, `DilemmaTests`, `CastingTimeTests`, `PowerUpTests`, `AssimilationTests`, `ModeChoiceTests` and `RulebreakerTests`. An ability word is dropped while a text is read, so a new keyword that looks like one ("Power-up —") has to be known to `OracleParser`, or a line counts as Full without what the keyword means. |
 | Hands and top cards of opponents that you may see | Done. They lie on the table as a pile or an open card (`TableCard.IsPile`, `SeatView.FindPile`). `CardNotes` writes on a card what it has noted. |
@@ -250,7 +252,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 109 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 110 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -361,6 +363,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 109 adds mats and card backs (`TableStyleTests`, `OnlineTests.Styles.cs`): `Protocol.Version` is 14, because guests are sent what everybody has chosen. Looked at with the skill `run-manafn`, also online between two copies and with the
   file window of Windows in Wine. A built Mac app was looked at with scripted clicks: the menu, the settings and a game with three bots. The file window of macOS has not been tried.
 - On 2026-12-26 everything up to pull request 109 compiled in Unity 6000.7.1f1 on the Mac, and all 18,840 tests passed there. Nobody has played it by hand yet.
+- Version 0.18.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
+- Pull request 110 builds assist, banding and effects that change blocks (`AssistTests`, `BandingTests`). New on the screen are only questions, the note "in a band with" and lines of `WordHelp`, and guests are sent
+  nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

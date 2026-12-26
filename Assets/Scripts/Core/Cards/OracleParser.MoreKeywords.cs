@@ -133,17 +133,17 @@ namespace Commander.Core.Cards
 
                 case "harmonize":
                     if (!_isSpell || !isOnlyMana) return false;
-                    AddWithHelper("Harmonize", cost.Mana, c => c.Controller.Battlefield.Where(o => o.IsCreature && !o.IsTapped && o.Power > 0), (card, only) => new Cost { TapCount = 1, Tap = only }, card => card.Power, isFromGraveyard: true);
+                    AddWithHelper("Harmonize", cost.Mana, c => c.Controller.Battlefield.Where(o => o.IsCreature && !o.IsTapped && o.Power > 0), only => new Cost { TapCount = 1, Tap = only, IsNamed = true }, card => card.Power, isFromGraveyard: true);
                     return true;
 
                 case "emerge":
                     if (!isOnlyMana) return false;
-                    AddWithHelper("Emerge", cost.Mana, c => c.Controller.Battlefield.Where(o => o.IsCreature), (card, only) => new Cost { SacrificeCount = 1, Sacrifice = only }, card => card.ManaValue, isFromGraveyard: false);
+                    AddWithHelper("Emerge", cost.Mana, c => c.Controller.Battlefield.Where(o => o.IsCreature), only => new Cost { SacrificeCount = 1, Sacrifice = only, IsNamed = true }, card => card.ManaValue, isFromGraveyard: false);
                     return true;
 
                 case "emerge from artifact":
                     if (!isOnlyMana) return false;
-                    AddWithHelper("Emerge", cost.Mana, c => c.Controller.Battlefield.Where(o => o.Effective.HasType("Artifact")), (card, only) => new Cost { SacrificeCount = 1, Sacrifice = only }, card => card.ManaValue, isFromGraveyard: false);
+                    AddWithHelper("Emerge", cost.Mana, c => c.Controller.Battlefield.Where(o => o.Effective.HasType("Artifact")), only => new Cost { SacrificeCount = 1, Sacrifice = only, IsNamed = true }, card => card.ManaValue, isFromGraveyard: false);
                     return true;
 
                 case "disturb":
@@ -244,22 +244,27 @@ namespace Commander.Core.Cards
                 c.State.Combat.Attackers.Any(a => a.CardId == card.InstanceId && !a.IsBlocked)
         };
 
-        /// <summary>A cost that is lower by the power or the mana value of the one creature that helps. Each creature is a way of its own.</summary>
-        private void AddWithHelper(string name, ManaCost mana, Func<EffectContext, IEnumerable<CardInstance>> find, Func<CardInstance, CardFilter, Cost> pay, Func<CardInstance, int> getValue, bool isFromGraveyard)
+        /// <summary>
+        /// A cost that is lower by the power or the mana value of the one creature that helps. Each creature is a way of its own, but those
+        /// with the same name that help as much are only one, and which of them it is, is asked afterwards.
+        /// </summary>
+        private void AddWithHelper(string name, ManaCost mana, Func<EffectContext, IEnumerable<CardInstance>> find, Func<CardFilter, Cost> pay, Func<CardInstance, int> getValue, bool isFromGraveyard)
         {
             _behavior.CastingOptions.Add(new CastingOption(name)
             {
                 InsteadOfMana = mana, IsFromGraveyard = isFromGraveyard,
-                Variants = c => (isFromGraveyard ? new CastingOption[] { new CastingOption(name) { InsteadOfMana = mana, IsFromGraveyard = true } } : new CastingOption[0]).Concat(find(c).Select(card =>
+                Variants = c => (isFromGraveyard ? new CastingOption[] { new CastingOption(name) { InsteadOfMana = mana, IsFromGraveyard = true } } : new CastingOption[0]).Concat(find(c).GroupBy(card => (card.Name, Value: getValue(card))).Select(same => new CastingOption(name)
                 {
-                    var (id, value) = (card.InstanceId, getValue(card));
-                    return new CastingOption(name)
-                    {
-                        InsteadOfMana = mana, IsFromGraveyard = isFromGraveyard, CostsLess = value,
-                        Extra = pay(card, new CardFilter(card.Name) { Where = (other, _) => other.InstanceId == id })
-                    };
+                    InsteadOfMana = mana, IsFromGraveyard = isFromGraveyard, CostsLess = same.Key.Value, Extra = pay(NameOneOf(same.Key.Name, same))
                 }))
             });
+        }
+
+        /// <summary>For a way to cast a spell that already says by its name which card helps to pay.</summary>
+        private static CardFilter NameOneOf(string name, IEnumerable<CardInstance> cards)
+        {
+            var ids = cards.Select(c => c.InstanceId).ToList();
+            return new CardFilter(name) { Where = (card, _) => ids.Contains(card.InstanceId) };
         }
 
         /// <summary>"Equip {4}. This ability costs {3} less to activate if you're the monarch."</summary>

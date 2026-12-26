@@ -20,6 +20,18 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Assist** (702.132): another player can help to pay for a spell, such as The Crowd Goes Wild or Game Plan. You choose whom you ask, and they decide how much of the generic mana they pay. All 17 cards with
+  it work, also Yume, Chronicler of Valor, who gives assist to your first spell each turn. The game offers it with "Click it to ask another player to help pay for it", and asks only people and no bots.
+- **Banding and "bands with other"** (702.22), the last old combat keyword that was missing. While you attack, you are asked who attacks in a band. Whoever blocks one of them blocks all, and you divide the damage of
+  what fights your band. About 70 more cards work with it, also those that change blocks after they were made, such as Balduvian Warlord, Sorrow's Path, General Jarkeld, Curtain of Light and Choking Vines, those
+  whose effects last until the end of combat, such as Jade Statue and Serene Master, and those that burn out when they are used too often, such as Dragon Whelp.
+- **Corrected:**
+  - A creature goes on blocking when the attacker that it blocked is gone (509.1g), so it is still a target for what hits a blocking creature.
+  - In Thrall to the Pit asks as it resolves whether it was kicked, and sets up the sacrifice only then.
+  - Warp works only from your hand (702.185a), and no longer for a commander in the command zone or for the card in exile that was warped before.
+  - Offering takes the mana cost of what you sacrifice off everything that the spell costs, also off commander tax (702.48c).
+  - Emerge, harmonize and offering say what you pay in the end, let you choose between creatures with the same name, and do not ask twice for the same creature.
+
 ## 0.18.0 - 2026-12-26
 
 - **Play mats and card backs.** Choose them under Mats & Backs, in the main menu, in the lobby and in the settings, also in the middle of a game.

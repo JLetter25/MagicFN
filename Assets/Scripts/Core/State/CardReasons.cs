@@ -189,6 +189,7 @@ namespace Commander.Core.State
             switch (effect.Duration)
             {
                 case Duration.EndOfTurn: return ", until end of turn";
+                case Duration.EndOfCombat: return ", until end of combat";
                 case Duration.UntilYourNextTurn: return $", until {whose} next turn";
                 case Duration.UntilEndOfYourNextTurn: return $", until the end of {whose} next turn";
                 case Duration.UntilYourNextEndStep: return $", until {whose} next end step";

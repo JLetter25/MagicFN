@@ -647,14 +647,14 @@ namespace Commander.Core.Engine
         private void LeaveCombat()
         {
             State.IsCombatEnding = false;
-            LoseMana(isEndOfTurn: false, isEndOfCombat: true);
+            EndStep(isEndOfTurn: false, isEndOfCombat: true);
             EnterNextPhase(TurnStep.PostcombatMain);
         }
 
         private void GoToCleanup()
         {
             State.IsTurnEnding = false;
-            LoseMana(isEndOfTurn: true, isEndOfCombat: true);
+            EndStep(isEndOfTurn: true, isEndOfCombat: true);
             EnterStep(TurnStep.Cleanup);
         }
 

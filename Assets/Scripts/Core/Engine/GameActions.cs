@@ -152,6 +152,12 @@ namespace Commander.Core.Engine
         /// </summary>
         public bool PaysByHand { get; set; }
 
+        /// <summary>
+        /// For a spell with assist: the players who can be asked to pay for some of its generic mana, once everything else about it is settled (702.132a). The player
+        /// chooses one of them, who then says how much they pay. Nobody else is asked, so the spell can only be cast with their help when they are named here.
+        /// </summary>
+        public IReadOnlyList<int> Assistants { get; set; } = Array.Empty<int>();
+
         internal const string ByHand = " (make the mana yourself)";
 
         public override string Describe(GameState state)

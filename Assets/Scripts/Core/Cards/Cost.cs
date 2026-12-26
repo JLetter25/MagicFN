@@ -68,6 +68,9 @@ namespace Commander.Core.Cards
         public CardFilter Sacrifice { get; internal set; }
         public int SacrificeCount { get; internal set; } = 1;
 
+        /// <summary>For emerge and offering: the way to cast the spell already says which card it is.</summary>
+        internal bool IsNamed { get; set; }
+
         /// <summary>For "sacrifice X Treasures".</summary>
         public bool IsSacrificeX { get; internal set; }
         public int DiscardCount { get; internal set; }

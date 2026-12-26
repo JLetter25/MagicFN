@@ -65,7 +65,16 @@ namespace Commander.Core.State
         CardOrder,
 
         /// <summary>Heads or tails, before a coin is flipped.</summary>
-        CoinCall
+        CoinCall,
+
+        /// <summary>Which other player is asked to help pay for a spell with assist.</summary>
+        Assistant,
+
+        /// <summary>How much that player pays.</summary>
+        Assistance,
+
+        /// <summary>Which other attacker is in a band with a creature.</summary>
+        Band
     }
 
     public sealed class ChoiceOption

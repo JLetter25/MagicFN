@@ -24,6 +24,8 @@ namespace Commander.Core.Cards
             var rest = match.Groups["rest"].Value;
             // In "do this and do that at the beginning of the next end step" it is not clear how much of it is later.
             if (!match.Success || (!isFirst && Regex.IsMatch(rest, ", then |, and |\\.", Options))) return null;
+            // "If this is so, do that at the beginning of the next end step" asks now, and only what it does is later.
+            if (!isFirst && Regex.IsMatch(rest, "^If ", Options)) return null;
             return Try(() =>
             {
                 var targets = _scope.Targets.Count;

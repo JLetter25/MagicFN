@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
 
         private static string RewordSeldom(string line)
         {
-            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords).Concat(OwnRewords).Concat(OddRewords).Concat(ExtractionRewords).Concat(AbilityWordRewords)) line = from.Replace(line, to);
+            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords).Concat(OwnRewords).Concat(OddRewords).Concat(ExtractionRewords).Concat(AbilityWordRewords).Concat(BandRewords)) line = from.Replace(line, to);
             // What comes after a cost begins with a capital letter again.
             return AfterCost.Replace(line, m => m.Groups["cost"].Value + m.Groups["letter"].Value.ToUpperInvariant());
         }
@@ -206,7 +206,7 @@ namespace Commander.Core.Cards
             {
                 var (cards, how) = (FindMeant(match.Groups["what"].Value), match.Groups["how"].Value.ToLowerInvariant());
                 return cards == null ? null : new Condition(text, c => cards.Find(c).Any(o => o.Zone == ZoneType.Battlefield && (how == "attacking" ? c.State.Combat?.Attackers.Any(a => a.CardId == o.InstanceId) == true
-                    : how == "blocking" ? c.State.Combat?.FindBlockedBy(o.InstanceId).Any() == true : o.IsTapped == (how == "tapped"))));
+                    : how == "blocking" ? c.State.Combat?.IsBlocking(o.InstanceId) == true : o.IsTapped == (how == "tapped"))));
             }
             if (TwoShareTypes.IsMatch(text))
             {
@@ -249,7 +249,7 @@ namespace Commander.Core.Cards
         /// <summary>What can be said about a card after its kind and place, such as "that was put there from anywhere this turn".</summary>
         private bool AddSeldomQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
-            if (AddStoryQualifier(ref text, conditions) || AddStepQualifier(ref text, conditions) || AddLineQualifier(ref text, conditions) || AddOfferQualifier(ref text, conditions) || AddRestQualifier(ref text, conditions) || AddOwnQualifier(ref text, conditions) || AddExtractionQualifier(ref text, conditions)) return true;
+            if (AddStoryQualifier(ref text, conditions) || AddStepQualifier(ref text, conditions) || AddLineQualifier(ref text, conditions) || AddOfferQualifier(ref text, conditions) || AddRestQualifier(ref text, conditions) || AddOwnQualifier(ref text, conditions) || AddExtractionQualifier(ref text, conditions) || AddBandQualifier(ref text, conditions)) return true;
             var match = SeldomQualifier.Match(text);
             if (!match.Success || match.Groups["face"].Success) return false;
             if (match.Groups["from"].Success)

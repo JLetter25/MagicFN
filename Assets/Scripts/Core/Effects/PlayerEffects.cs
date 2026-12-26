@@ -326,9 +326,14 @@ namespace Commander.Core.Effects
         /// <summary>For a number that is different for each player: how many of the places count for one of them. Null for all.</summary>
         internal Func<PlayerState, int> Most { get; set; }
 
+        private static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
+
         /// <summary>Who searches simply for "a card", without saying which kind, has to find one (rule 701.23d).</summary>
         private bool HasToFind => !IsUpTo && (_filter.Text == "card" || _filter.Text == "cards");
         internal override bool IsForGroup => Who.IsDeciding;
+
+        private string Describe(ZoneType to) =>
+            Instead != null ? "into your hand or onto the battlefield" : to == ZoneType.Battlefield ? "onto the battlefield" : to == ZoneType.Hand ? "into your hand" : to == ZoneType.Graveyard ? "into your graveyard" : to == ZoneType.Exile ? "into exile" : "on top of your library";
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
@@ -340,18 +345,8 @@ namespace Commander.Core.Effects
             foreach (var (player, searcher, found) in searches)
             {
                 var most = Math.Min(_destinations.Length, Most?.Invoke(player) ?? _destinations.Length);
-                for (var i = 0; i < most; i++)
-                {
-                    // Copies of the same card are interchangeable here, so each name is offered once.
-                    var options = Searching.FindCards(context, searcher, player).Except(found).Where(c => _filter.Matches(c, context) &&
-                        (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
-                    if (options.Count == 0) break;
-                    var place = Instead != null ? "into your hand or onto the battlefield" : _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
-                    var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, searcher, player), $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(most > 1 ? $" ({i + 1} of up to {most})" : "")}.", options, "Find {0}", HasToFind ? null : "Find nothing");
-                    yield return ask;
-                    if (ask.CardId == null) break;
-                    found.Add(context.State.GetCard(ask.CardId.Value));
-                }
+                bool Fits(CardInstance card) => _filter.Matches(card, context) && (!MustShareLandType || found.All(f => BasicLandTypes.Any(t => f.Face.HasType(t) && card.Face.HasType(t))));
+                foreach (var request in Searching.Choose(context, player, searcher, i => $"{Wording.One(_filter.Text)} to put {Describe(_destinations[i])}", Fits, most, found, mustFind: HasToFind)) yield return request;
             }
 
             foreach (var (player, searcher, found) in searches) Searching.GiveAway(context, searcher, player, found);

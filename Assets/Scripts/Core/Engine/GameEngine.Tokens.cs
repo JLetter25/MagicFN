@@ -39,14 +39,14 @@ namespace Commander.Core.Engine
 
         private static NewTokens ToTokens(CardDefinition token, int count, bool isTapped) => new NewTokens(token, CardCharacteristics.Of(token, 0), count, isTapped);
 
-        private IReadOnlyList<CardInstance> CreateTokens(IEnumerable<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens)
+        private IReadOnlyList<CardInstance> CreateTokens(IEnumerable<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens, int counters = 0)
         {
             var entered = new List<CardInstance>();
             foreach (var each in tokens.Where(t => t.Count > 0).GroupBy(t => t.PlayerId))
             {
                 var player = State.GetPlayer(each.Key);
                 if (player.HasLost) continue;
-                foreach (var kind in ReplaceTokens(player, each.Select(t => ToTokens(t.Token, t.Count, t.IsTapped)))) PutTokens(player, kind, entered);
+                foreach (var kind in ReplaceTokens(player, each.Select(t => ToTokens(t.Token, t.Count, t.IsTapped)))) PutTokens(player, kind, entered, counters);
             }
             AnnounceTokens(entered);
             return entered;
@@ -113,7 +113,8 @@ namespace Commander.Core.Engine
         /// <param name="player">Who creates them.</param>
         /// <param name="kind">What they are.</param>
         /// <param name="entered">What entered at the same moment. The new tokens are added to it.</param>
-        private void PutTokens(PlayerState player, NewTokens kind, List<CardInstance> entered)
+        /// <param name="counters">How many +1/+1 counters they enter with. That counts for tokens that something else adds, too.</param>
+        private void PutTokens(PlayerState player, NewTokens kind, List<CardInstance> entered, int counters = 0)
         {
             AddPicture(kind.Definition);
             for (var i = 0; i < kind.Count; i++)
@@ -121,7 +122,8 @@ namespace Commander.Core.Engine
                 var token = CreateCard(player.PlayerId, kind.Definition, ZoneType.Battlefield, isToken: true);
                 token.IsTapped = (kind.IsTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
                 Raise(new TokenCreated(token.InstanceId, player.PlayerId));
-                GiveOnEntering(token, FindPrintedCounters(token).Concat(FindCountersForEntering(token, entered)), entered);
+                var gets = FindPrintedCounters(token).Concat(FindCountersForEntering(token, entered));
+                GiveOnEntering(token, counters > 0 ? gets.Append((CounterType.PlusOnePlusOne, counters)) : gets, entered);
                 entered.Add(token);
             }
             if (kind.Count > 0) WriteLog($"{player.Name} creates {kind.Count} {kind.Definition.Name} token{(kind.Count == 1 ? "" : "s")}.");

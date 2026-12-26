@@ -697,6 +697,7 @@ namespace Commander.Core.Cards
             Effect Attacking(Effect made) => isAttacking ? new Sequence(made, new JoinAttack(CardSet.Selected) { Whom = whom }) : made;
             _scope.ThoseTokens = n => Attacking(new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success || isAttacking });
             _scope.Mention(CardSet.Selected);
+            if (cards.Text != CardSet.Selected.Text) _scope.Original = cards;
             return _scope.ThoseTokens(count);
         }
 

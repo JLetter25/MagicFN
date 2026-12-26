@@ -502,7 +502,8 @@ namespace Commander.Tests
             var old = game.Put(0, Bolt, ZoneType.Graveyard);
             var rock = game.PutOnTop(0, Rock);
             game.Cast(0, Real("Doomsday"), "BBB");
-            game.ResolveStack("Bolt", "Rock", "Forest", "Forest", "Forest");
+            // Only Forests are left after the first two, so there is nothing more to choose.
+            game.ResolveStack("Bolt", "Rock");
             Assert.That(game.Player(0).Library.Select(c => c.Name), Is.EqualTo(new[] { "Bolt", "Rock", "Forest", "Forest", "Forest" }));
             Assert.That((game.Player(0).Life, old.Zone, rock.Zone), Is.EqualTo((20, ZoneType.Library, ZoneType.Library)));
         }

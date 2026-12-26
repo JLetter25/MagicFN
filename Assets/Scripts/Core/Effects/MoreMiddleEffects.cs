@@ -104,22 +104,40 @@ namespace Commander.Core.Effects
         /// <summary>For Noble Heritage: who takes the counters leaves the owner of the ability alone until their next turn.</summary>
         public static IEnumerable<ChoiceRequest> NobleHeritage(EffectContext c, int count)
         {
-            foreach (var player in PlayerSet.Everyone.Find(c).ToList())
+            var takers = new List<PlayerState>();
+            foreach (var request in OfferCounters(c, PlayerSet.Everyone, count, $"{c.Controller.Name} then has protection from you until their next turn.", takers)) yield return request;
+            foreach (var player in takers.Where(p => p != c.Controller))
             {
-                var creatures = player.Battlefield.Where(o => o.IsCreature).ToList();
-                if (creatures.Count == 0) continue;
-                var warning = player.PlayerId == c.ControllerId ? "" : $" {c.Controller.Name} then has protection from you until their next turn.";
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: put {count} +1/+1 counters on a creature?{warning}", creatures, "Put them on {0}", "No counters");
-                yield return ask;
-                if (!(ask.CardId is int id)) continue;
-                c.Game.AddCounters(id, CounterType.PlusOnePlusOne, count);
-                if (player.PlayerId == c.ControllerId) continue;
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"{c.Controller.Name} has protection from {player.Name}.")
                 {
                     Rule = new RuleChange(RuleType.PlayerHasKeyword) { Player = Side.You, Keyword = Keyword.ProtectionFrom + Quality.OfPlayer(player.PlayerId) }
                 }, Duration.UntilYourNextTurn);
             }
         }
+
+        /// <summary>Each player may put +1/+1 counters on a creature they control. All of them choose before anybody gets counters (101.4).</summary>
+        /// <param name="c">The context.</param>
+        /// <param name="who">Who is asked.</param>
+        /// <param name="count">How many counters.</param>
+        /// <param name="price">What the counters mean for anybody but the controller of the effect.</param>
+        /// <param name="takers">Gets the players who took them.</param>
+        public static IEnumerable<ChoiceRequest> OfferCounters(EffectContext c, PlayerSet who, int count, string price, List<PlayerState> takers)
+        {
+            var chosen = new List<int>();
+            foreach (var player in who.Find(c).ToList())
+            {
+                var creatures = player.Battlefield.Where(o => o.IsCreature).ToList();
+                if (creatures.Count == 0) continue;
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: put {count} +1/+1 counters on a creature?{(player == c.Controller ? "" : " " + price)}", creatures, "Put them on {0}", "No counters");
+                yield return ask;
+                c.Game.Write(ask.CardId is int id ? $"{player.Name} chooses {c.State.GetCard(id).Name} for the counters." : $"{player.Name} wants no counters.");
+                if (ask.CardId == null) continue;
+                chosen.Add(ask.CardId.Value);
+                takers.Add(player);
+            }
+            for (var i = 0; i < chosen.Count; i++) c.Game.AddCounters(chosen[i], CounterType.PlusOnePlusOne, count, byPlayerId: takers[i].PlayerId);
+        }
+
         /// <summary>One counter from each of as many permanents as the player wants. How many there were is "that many".</summary>
         public static IEnumerable<ChoiceRequest> RemoveFromEach(EffectContext c, CardFilter filter, string type)
         {
@@ -246,9 +264,10 @@ namespace Commander.Core.Effects
         /// <summary>"... to that player or a planeswalker that player controls": the controller of the ability chooses.</summary>
         public static IEnumerable<ChoiceRequest> HurtPlayerOrWalker(EffectContext c, PlayerSet who, Amount much)
         {
+            var hits = new List<(GameTarget Target, int Amount)>();
+            var damage = much.Evaluate(c);
             foreach (var player in who.Find(c).ToList())
             {
-                var damage = much.Evaluate(c);
                 var walkers = player.Battlefield.Where(o => o.Effective.HasType("Planeswalker")).ToList();
                 var target = GameTarget.Player(player.PlayerId);
                 if (walkers.Count > 0 && damage > 0)
@@ -257,8 +276,9 @@ namespace Commander.Core.Effects
                     yield return ask;
                     if (ask.CardId is int id) target = GameTarget.Card(id);
                 }
-                c.Game.DealDamage(c.Source.InstanceId, target, damage);
+                hits.Add((target, damage));
             }
+            c.Game.DealDamage(c.Source.InstanceId, hits);
         }
 
         public static IEnumerable<ChoiceRequest> AttachOne(EffectContext c, CardFilter filter, CardSet to)
@@ -550,7 +570,7 @@ namespace Commander.Core.Effects
             var player = who.Find(c).FirstOrDefault();
             if (player == null) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, player, c.Controller, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, player, c.Controller, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
             c.Game.MoveCards(found.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             c.Game.Shuffle(player.PlayerId);
             foreach (var card in found.Where(o => o.Zone == ZoneType.Exile)) c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount });
@@ -579,7 +599,7 @@ namespace Commander.Core.Effects
             yield return wants;
             if (!wants.IsYes) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, c.Controller, c.Controller, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
             foreach (var card in found) c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
             c.Game.Shuffle(c.ControllerId);
             if (found.Count == 0) yield break;
@@ -656,7 +676,7 @@ namespace Commander.Core.Effects
             yield return wants;
             if (!wants.IsYes) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, player, player, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, player, player, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
             foreach (var one in found) foreach (var request in c.Game.PutOntoBattlefield(one.InstanceId, player.PlayerId, false)) yield return request;
             c.Game.Shuffle(player.PlayerId);
         }

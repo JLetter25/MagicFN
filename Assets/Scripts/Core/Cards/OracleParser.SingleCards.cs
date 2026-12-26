@@ -124,9 +124,14 @@ namespace Commander.Core.Cards
             ["Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first."] = p => p.Run(SingleCards.TaintedPact),
             // Demonic Consultation
             ["Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."] = p => p.Run(SingleCards.DemonicConsultation),
-            // Tempt with Discovery, Tempt with Bunnies and Tempt with Vengeance
+            // Tempt with Discovery, Tempt with Reflections, Tempt with Bunnies and Tempt with Vengeance
             ["Search your library for a land card and put it onto the battlefield. Each opponent may search their library for a land card and put it onto the battlefield. For each opponent who searches a library this way, search your library for a land card and put it onto the battlefield. Then each player who searched a library this way shuffles."]
                 = p => p.Run(SingleCards.TemptWithDiscovery),
+            ["Choose target creature you control. Create a token that's a copy of that creature. Each opponent may create a token that's a copy of that creature. For each opponent who does, create a token that's a copy of that creature."] = p =>
+            {
+                var original = p.Aim("target creature you control");
+                return p.Run(c => SingleCards.Tempt(c, $"create a token that's a copy of {original.Find(c).FirstOrDefault()?.Name}?", new CreateTokenCopy(original, 1, PlayerSet.Deciding)));
+            },
             ["Draw a card and create a 1/1 white Rabbit creature token. Then each opponent may draw a card and create a 1/1 white Rabbit creature token. For each opponent who does, you draw a card and you create a 1/1 white Rabbit creature token."]
                 = p => p.Run(c => SingleCards.Tempt(c, "draw a card and create a 1/1 Rabbit?", new Sequence(new DrawCards(PlayerSet.Deciding, 1), new CreateToken(Tokens.Creature("Rabbit", 1, 1, new[] { "W" }), 1, PlayerSet.Deciding)))),
             ["Create X 1/1 red Elemental creature tokens with haste. Each opponent may create X 1/1 red Elemental creature tokens with haste. For each opponent who does, create X 1/1 red Elemental creature tokens with haste."] = p =>

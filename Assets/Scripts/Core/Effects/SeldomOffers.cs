@@ -536,21 +536,8 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- Libraries
 
         /// <summary>Finds up to a number of cards in your library. The library is not shuffled yet.</summary>
-        private static IEnumerable<ChoiceRequest> Search(EffectContext c, Func<CardInstance, bool> fits, int most, List<CardInstance> found, string what)
-        {
-            if (!Searching.IsPossible(c, c.Controller)) yield break;
-            c.Game.ReportSearch(c.ControllerId);
-            while (found.Count < most)
-            {
-                var options = Searching.FindCards(c, c.Controller, c.Controller).Where(o => fits(o) && !found.Contains(o)).ToList();
-                if (options.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(Searching.FindChooser(c, c.Controller, c.Controller), $"{c.Source.Name}: which {what} do you find?", options, "Find {0}", "Find nothing");
-                yield return ask;
-                if (!(ask.CardId is int id)) break;
-                found.Add(c.State.GetCard(id));
-            }
-            Searching.GiveAway(c, c.Controller, c.Controller, found);
-        }
+        private static IEnumerable<ChoiceRequest> Search(EffectContext c, Func<CardInstance, bool> fits, int most, List<CardInstance> found, string what) =>
+            Searching.Run(c, c.Controller, c.Controller, Wording.One(what), fits, most, found);
 
         public static IEnumerable<ChoiceRequest> SearchFor(EffectContext c, PlayerSet who, CardFilter filter)
         {

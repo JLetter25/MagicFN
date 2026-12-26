@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -35,20 +36,25 @@ namespace Commander.Core.Effects
         {
             var count = _count.Evaluate(context);
             var made = new List<int>();
-            foreach (var player in _who.Find(context).ToList())
+            if (IsFromHand)
             {
-                if (IsFromHand)
+                // Everybody chooses before any card moves (101.4). Only cards from a library are manifested one at a time (701.40e).
+                var chosen = new List<(int CardId, int PlayerId)>();
+                foreach (var player in _who.Find(context).ToList())
                 {
-                    for (var i = 0; i < count && player.Hand.Count > 0; i++)
+                    for (var i = 0; i < count && i < player.Hand.Count; i++)
                     {
-                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which card from your hand do you put onto the battlefield face down?", player.Hand.ToList(), "Put {0} face down");
+                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which card from your hand do you put onto the battlefield face down?", player.Hand.Where(o => chosen.All(p => p.CardId != o.InstanceId)).ToList(), "Put {0} face down");
                         yield return ask;
-                        context.Game.Write($"{player.Name} puts a card from their hand onto the battlefield face down.");
-                        foreach (var request in context.Game.PutFaceDown(ask.CardId.Value, player.PlayerId, IsCloak)) yield return request;
-                        made.Add(ask.CardId.Value);
+                        chosen.Add((ask.CardId.Value, player.PlayerId));
                     }
-                    continue;
+                    if (chosen.Count(p => p.PlayerId == player.PlayerId) is var number && number > 0) context.Game.Write($"{player.Name} puts {Wording.Count(number, "card")} from their hand onto the battlefield face down.");
                 }
+                foreach (var request in context.Game.PutFaceDownTogether(chosen, IsCloak)) yield return request;
+                made.AddRange(chosen.Select(p => p.CardId).Where(id => context.State.GetCard(id).Zone == ZoneType.Battlefield));
+            }
+            foreach (var player in IsFromHand ? new List<PlayerState>() : _who.Find(context).ToList())
+            {
                 foreach (var owner in From == null ? new List<PlayerState> { player } : From.Find(context).ToList())
                 {
                     // One at a time, because each of them may set something off.

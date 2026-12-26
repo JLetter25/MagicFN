@@ -17,6 +17,18 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) card.IsManifested = true;
         }
 
+        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked)
+        {
+            var entered = new List<CardInstance>();
+            foreach (var (cardId, controllerId) in cards)
+            {
+                foreach (var request in EnterBattlefield(State.GetCard(cardId), controllerId, false, isCloaked ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown, entered: entered)) yield return request;
+            }
+            foreach (var card in entered.Where(c => c.IsFaceDown)) card.IsManifested = true;
+            RememberPutOntoBattlefield(entered);
+            foreach (var card in entered) AnnounceEntering(card, entered);
+        }
+
         IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownAsForest(int cardId, int controllerId) => EnterBattlefield(State.GetCard(cardId), controllerId, false, SpecialFace.FaceDownForest);
 
         IEnumerable<ChoiceRequest> IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)

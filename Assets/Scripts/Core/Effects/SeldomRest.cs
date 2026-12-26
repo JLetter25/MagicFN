@@ -50,25 +50,17 @@ namespace Commander.Core.Effects
         /// <summary>For Jace, Architect of Thought: you search the library of each player for a nonland card and exile it.</summary>
         public static IEnumerable<ChoiceRequest> SearchEveryLibrary(EffectContext c)
         {
-            var found = new List<int>();
+            var all = new List<int>();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                if (Searching.IsPossible(c, c.Controller))
-                {
-                    var options = Searching.FindCards(c, c.Controller, player).Where(o => !o.Face.IsLand).ToList();
-                    if (options.Count > 0)
-                    {
-                        var ask = Ask(c, $"which card of {player.Name}'s library do you exile?", options, "Exile {0}", "None");
-                        yield return ask;
-                        if (ask.CardId is int id) found.Add(id);
-                    }
-                    c.Game.ReportSearch(c.ControllerId);
-                }
-                c.Game.MoveCards(found.Where(id => c.State.GetCard(id) is var card && card.Zone == ZoneType.Library && card.OwnerId == player.PlayerId).ToList(), ZoneType.Exile);
+                var found = new List<CardInstance>();
+                foreach (var request in Searching.Run(c, player, c.Controller, $"a nonland card of {player.Name} to exile", o => !o.Face.IsLand, 1, found)) yield return request;
+                c.Game.MoveCards(found.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
+                all.AddRange(found.Select(o => o.InstanceId));
                 c.Game.Shuffle(player.PlayerId);
             }
             c.Selected.Clear();
-            c.Selected.AddRange(found.Where(id => c.State.GetCard(id).Zone == ZoneType.Exile));
+            c.Selected.AddRange(all.Where(id => c.State.GetCard(id).Zone == ZoneType.Exile));
         }
 
         /// <summary>For Ashiok, Nightmare Muse: face-up cards that opponents own in exile.</summary>

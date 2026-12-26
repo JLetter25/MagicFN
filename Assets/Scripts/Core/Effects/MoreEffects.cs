@@ -154,24 +154,16 @@ namespace Commander.Core.Effects
         {
             var you = context.Controller;
             context.Selected.Clear();
-            if (!Searching.IsPossible(context, you))
-            {
-                context.Game.Shuffle(you.PlayerId);
-                yield break;
-            }
-            context.Game.ReportSearch(you.PlayerId);
-            var found = new List<int>();
+            var cards = new List<CardInstance>();
             foreach (var filter in _filters)
             {
-                var options = Searching.FindCards(context, you, you).Where(c => !found.Contains(c.InstanceId) && filter.Matches(c, context)).ToList();
-                if (options.Count == 0) continue;
-                var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, you, you), $"{context.Source.Name}: find {filter.Text}.", options, "Take {0}", "Find nothing");
-                yield return ask;
-                if (ask.CardId is int id) found.Add(id);
+                var before = cards.ToList();
+                var one = new List<CardInstance>();
+                foreach (var request in Searching.Choose(context, you, you, _ => filter.Text, c => filter.Matches(c, context) && !before.Contains(c), 1, one)) yield return request;
+                cards.AddRange(one);
             }
-            var cards = found.Select(context.State.GetCard).ToList();
-            Searching.GiveAway(context, you, you, cards);
-            if (cards.Count == 0) found.Clear();
+            Searching.Finish(context, you, you, cards);
+            var found = cards.Select(c => c.InstanceId).ToList();
             if (_to == ZoneType.Battlefield)
             {
                 foreach (var request in context.Game.PutOntoBattlefieldTogether(found, _ => you.PlayerId, _isTapped)) yield return request;

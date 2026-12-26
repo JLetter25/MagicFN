@@ -35,24 +35,6 @@ namespace Commander.Core.Effects
             return new CardSet("those cards", _ => list);
         }
 
-        /// <summary>Copies of the same card are interchangeable in a library, so each name is offered once.</summary>
-        internal static IEnumerable<ChoiceRequest> Search(EffectContext c, PlayerState library, PlayerState who, string what, Func<CardInstance, bool> fits, int count, List<CardInstance> found, bool hasDifferentNames = false)
-        {
-            if (!Searching.IsPossible(c, who)) yield break;
-            var chooser = c.State.GetPlayer(Searching.FindChooser(c, who, library));
-            while (found.Count < count)
-            {
-                var options = Searching.FindCards(c, who, library).Except(found).Where(o => fits(o) && (!hasDifferentNames || CardNames.IsNew(o, found))).GroupBy(o => o.Name).Select(g => g.First()).ToList();
-                if (options.Count == 0) break;
-                var ask = Pick(c, chooser, $"search for {what}{(count > 1 && count < 100 ? $" ({found.Count} of {count} found)" : "")}.", options, "Find {0}", found.Count == 0 ? "Find nothing" : "Find nothing more");
-                yield return ask;
-                if (ask.CardId == null) break;
-                found.Add(c.State.GetCard(ask.CardId.Value));
-            }
-            Searching.GiveAway(c, who, library, found);
-            c.Game.ReportSearch(who.PlayerId, library.PlayerId);
-        }
-
         internal static List<CardInstance> ExileUntil(EffectContext c, PlayerState player, Func<CardInstance, bool> isIt)
         {
             var exiled = new List<CardInstance>();
@@ -209,7 +191,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> FindLandOrCreature(EffectContext c)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "a creature or land card", o => o.Face.IsLand || o.Face.IsCreature, 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "a creature or land card", o => o.Face.IsLand || o.Face.IsCreature, 1, found)) yield return request;
             foreach (var card in found)
             {
                 c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
@@ -324,7 +306,7 @@ namespace Commander.Core.Effects
                 {
                     var found = new List<CardInstance>();
                     if (!searched.Contains(player)) searched.Add(player);
-                    foreach (var request in Search(c, player, player, "a land card", o => o.Face.IsLand, 1, found)) yield return request;
+                    foreach (var request in Searching.Run(c, player, player, "a land card", o => o.Face.IsLand, 1, found)) yield return request;
                     lands.AddRange(found);
                 }
                 foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(lands), o => o.OwnerId, false)) yield return request;
@@ -360,7 +342,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) takers.Add(opponent);
             }
-            foreach (var opponent in takers) foreach (var request in Give(opponent)) yield return request;
+            foreach (var request in Effect.RunFor(takers, reward, c)) yield return request;
             foreach (var _ in takers) foreach (var request in Give(c.Controller)) yield return request;
         }
 
@@ -370,7 +352,7 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(Ids(both), ZoneType.Exile);
             both.RemoveAll(o => o.Zone != ZoneType.Exile || o.IsToken);
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "a basic land card", o => o.Face.IsLand && o.Face.HasType("Basic"), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "a basic land card", o => o.Face.IsLand && o.Face.HasType("Basic"), 1, found)) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(both.Concat(found)), _ => c.ControllerId, false)) yield return request;
             c.Game.Shuffle(c.ControllerId);
         }
@@ -440,7 +422,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SearchAndOpponentChooses(EffectContext c, string what, Func<CardInstance, bool> fits, int count, int chosen, PlayerSet who, bool toHand, bool isTapped)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, what, fits, count, found, hasDifferentNames: true)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, what, fits, count, found, hasDifferentNames: true)) yield return request;
             c.Game.Write($"{c.Controller.Name} reveals {NamesOf(found)}.");
             var opponent = who?.Find(c).FirstOrDefault();
             if (who == null && found.Count > 0)
@@ -464,7 +446,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Intuition(EffectContext c)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "three cards", _ => true, 3, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "three cards", _ => true, 3, found, mustFind: true)) yield return request;
             c.Game.Write($"{c.Controller.Name} reveals {NamesOf(found)}.");
             var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
             if (opponent != null && found.Count > 0)
@@ -481,7 +463,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> UginSearch(EffectContext c)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "colorless nonland cards", o => !o.Face.IsLand && !o.Effective.Colors.Any(color => color != ManaType.C), int.MaxValue, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "colorless nonland cards", o => !o.Face.IsLand && !o.Effective.Colors.Any(color => color != ManaType.C), int.MaxValue, found)) yield return request;
             c.Game.MoveCards(Ids(found), ZoneType.Exile);
             c.Game.Shuffle(c.ControllerId);
             new AllowPlaying(These(found), Duration.EndOfTurn) { OnlySpells = true, IsFree = true }.Run(c).ToList();
@@ -492,7 +474,7 @@ namespace Commander.Core.Effects
             var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
             if (opponent == null) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, opponent, c.Controller, $"a card in {opponent.Name}'s library", _ => true, 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, opponent, c.Controller, $"a card in {opponent.Name}'s library", _ => true, 1, found, mustFind: true)) yield return request;
             c.Game.ExileFaceDown(Ids(found));
             c.Game.Shuffle(opponent.PlayerId);
             new AllowPlaying(These(found), Duration.Permanent).Run(c).ToList();
@@ -500,10 +482,13 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> SchemingSymmetry(EffectContext c)
         {
-            foreach (var player in PlayerSet.Target(0).Find(c).Concat(PlayerSet.Target(1).Find(c)))
+            var targets = PlayerSet.Target(0).Find(c).Concat(PlayerSet.Target(1).Find(c)).ToList();
+            var searches = c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(targets.Contains).Select(p => (Player: p, Found: new List<CardInstance>())).ToList();
+            // Both choose before either of them does anything else (701.23i).
+            foreach (var (player, found) in searches) foreach (var request in Searching.Choose(c, player, player, _ => "a card to put on top of your library", _ => true, 1, found, mustFind: true)) yield return request;
+            foreach (var (player, found) in searches) Searching.Finish(c, player, player, found);
+            foreach (var (player, found) in searches)
             {
-                var found = new List<CardInstance>();
-                foreach (var request in Search(c, player, player, "a card to put on top of your library", _ => true, 1, found)) yield return request;
                 c.Game.Shuffle(player.PlayerId);
                 c.Game.ArrangeLibraryTop(player.PlayerId, Ids(found));
             }
@@ -527,7 +512,7 @@ namespace Commander.Core.Effects
                 if (!ask.IsYes) break;
                 hasSearched = true;
                 var found = new List<CardInstance>();
-                foreach (var request in Search(c, c.Controller, c.Controller, "a Plains card", o => o.Face.HasType("Plains"), 1, found)) yield return request;
+                foreach (var request in Searching.Run(c, c.Controller, c.Controller, "a Plains card", o => o.Face.HasType("Plains"), 1, found)) yield return request;
                 foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found), _ => c.ControllerId, true)) yield return request;
             }
             if (hasSearched) c.Game.Shuffle(c.ControllerId);
@@ -634,7 +619,7 @@ namespace Commander.Core.Effects
         {
             var targets = Enumerable.Range(0, 3).SelectMany(i => CardSet.Target(i).Find(c)).Distinct().Select(o => (Card: o, o.ControllerId)).ToList();
             c.Game.Destroy(Ids(targets.Select(t => t.Card)));
-            foreach (var (card, controller) in targets.Where(t => t.Card.Zone == ZoneType.Graveyard || (t.Card.IsToken && t.Card.Zone != ZoneType.Battlefield))) c.Game.CreateTokens(controller, token, 1, false);
+            c.Game.CreateTokens(targets.Where(t => t.Card.Zone == ZoneType.Graveyard || (t.Card.IsToken && t.Card.Zone != ZoneType.Battlefield)).GroupBy(t => t.ControllerId).Select(g => (g.Key, token, g.Count(), false)).ToList());
         }
 
         // ---------------------------------------------------------------- Permanents that come and go
@@ -992,7 +977,7 @@ namespace Commander.Core.Effects
             yield return ask;
             if (!ask.IsYes) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, player, player, "basic land cards", o => o.Face.IsLand && o.Face.HasType("Basic"), count, found)) yield return request;
+            foreach (var request in Searching.Run(c, player, player, "basic land cards", o => o.Face.IsLand && o.Face.HasType("Basic"), count, found)) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found), _ => player.PlayerId, true)) yield return request;
             c.Game.Shuffle(player.PlayerId);
         }
@@ -1009,7 +994,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ProteanHulk(EffectContext c)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "creature cards with total mana value 6 or less", o => o.Face.IsCreature && o.ManaValue + found.Sum(f => f.ManaValue) <= 6, int.MaxValue, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "creature cards with total mana value 6 or less", o => o.Face.IsCreature && o.ManaValue + found.Sum(f => f.ManaValue) <= 6, int.MaxValue, found)) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found), _ => c.ControllerId, false)) yield return request;
             c.Game.Shuffle(c.ControllerId);
         }

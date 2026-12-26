@@ -1561,7 +1561,7 @@ namespace Commander.Tests
                     "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, " +
                     "this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Channel", "{G}{G}", "Sorcery",
-                    "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}."))
+                    "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}.")),
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

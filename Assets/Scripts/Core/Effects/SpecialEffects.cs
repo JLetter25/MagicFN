@@ -470,31 +470,17 @@ namespace Commander.Core.Effects
                 (canSearch ? new[] { "Library and graveyard", "Only graveyard" } : new[] { "Only graveyard" }).Select((t, i) => new ChoiceOption(t, value: canSearch ? i : 1)), context.Source.InstanceId);
             yield return where;
             var isInLibrary = where.Value == 0;
-            var options = (isInLibrary ? Searching.FindCards(context, player, player).Concat(player.Graveyard) : player.Graveyard).Where(c => _filter.Matches(c, context))
-                .GroupBy(c => (c.Name, c.Zone)).Select(g => g.First()).ToList();
-            CardInstance found = null;
-            if (options.Count > 0)
+            var found = new List<CardInstance>();
+            var (what, graveyard) = (Wording.One(_filter.Text), player.Graveyard.ToList());
+            if (isInLibrary) foreach (var request in Searching.Run(context, player, player, what, c => _filter.Matches(c, context), 1, found, others: graveyard)) yield return request;
+            else foreach (var request in Searching.ChooseFrom(context, player.PlayerId, _ => what, graveyard, c => _filter.Matches(c, context), 1, found)) yield return request;
+            foreach (var card in found)
             {
-                var ask = new ChoiceRequest(ChoiceType.Card, isInLibrary ? Searching.FindChooser(context, player, player) : player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)}.",
-                    options.Select(c => new ChoiceOption($"Find {c.Name} ({c.Zone.ToString().ToLowerInvariant()})", c.InstanceId)).Concat(new[] { new ChoiceOption("Find nothing") }), context.Source.InstanceId);
-                yield return ask;
-                if (ask.CardId != null) found = context.State.GetCard(ask.CardId.Value);
+                context.Selected.Add(card.InstanceId);
+                if (_to != ZoneType.Battlefield) context.Game.MoveCard(card.InstanceId, _to);
+                else foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false)) yield return request;
             }
-            if (found?.Zone == ZoneType.Library)
-            {
-                var taken = new List<CardInstance> { found };
-                Searching.GiveAway(context, player, player, taken);
-                found = taken.FirstOrDefault();
-            }
-            if (found != null)
-            {
-                context.Selected.Add(found.InstanceId);
-                if (_to != ZoneType.Battlefield) context.Game.MoveCard(found.InstanceId, _to);
-                else foreach (var request in context.Game.PutOntoBattlefield(found.InstanceId, player.PlayerId, false)) yield return request;
-            }
-            if (!isInLibrary) yield break;
-            context.Game.ReportSearch(player.PlayerId);
-            context.Game.Shuffle(player.PlayerId);
+            if (isInLibrary) context.Game.Shuffle(player.PlayerId);
         }
     }
 

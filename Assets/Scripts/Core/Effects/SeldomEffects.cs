@@ -231,6 +231,7 @@ namespace Commander.Core.Effects
         /// <summary>"They may discard up to X cards. Then they draw a card for each card discarded this way."</summary>
         public static IEnumerable<ChoiceRequest> DiscardToDraw(EffectContext c, PlayerSet who, Amount most)
         {
+            var choices = new List<(int PlayerId, List<int> Cards)>();
             foreach (var player in who.Find(c))
             {
                 var (chosen, limit) = (new List<int>(), most.Evaluate(c));
@@ -241,10 +242,10 @@ namespace Commander.Core.Effects
                     if (ask.CardId == null) break;
                     chosen.Add(ask.CardId.Value);
                 }
-                if (chosen.Count == 0) continue;
-                foreach (var request in c.Game.DiscardByEffect(player.PlayerId, chosen)) yield return request;
-                foreach (var request in Draws.Take(c, player.PlayerId, chosen.Count)) yield return request;
+                if (chosen.Count > 0) choices.Add((player.PlayerId, chosen));
             }
+            foreach (var (playerId, cards) in choices) foreach (var request in c.Game.DiscardByEffect(playerId, cards)) yield return request;
+            foreach (var (playerId, cards) in choices) foreach (var request in Draws.Take(c, playerId, cards.Count)) yield return request;
         }
 
         // ---------------------------------------------------------------- Clash

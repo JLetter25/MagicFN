@@ -359,7 +359,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SearchToExile(EffectContext c, CardFilter filter, int count)
         {
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, c.Controller, c.Controller, filter.Text, o => filter.Matches(o, c), count, found, true)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, filter.Text, o => filter.Matches(o, c), count, found, true)) yield return request;
             var ids = found.Select(o => o.InstanceId).ToList();
             c.Selected.Clear();
             if (ids.Count > 0)

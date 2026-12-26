@@ -173,16 +173,8 @@ namespace Commander.Core.Effects
         {
             var you = c.Controller;
             c.Selected.Clear();
-            if (!Searching.IsPossible(c, you))
-            {
-                c.Game.Shuffle(you.PlayerId);
-                yield break;
-            }
             var found = new List<CardInstance>();
-            foreach (var request in PickAny(c, Searching.FindChooser(c, you, you), "which cards do you find", "Find {0}", before => Searching.FindCards(c, you, you).Where(o => filter.Matches(o, c) && before.All(b => differ(o, b))).GroupBy(o => o.Name).Select(g => g.First()),
-                found, count.Evaluate(c))) yield return request;
-            Searching.GiveAway(c, you, you, found);
-            c.Game.ReportSearch(you.PlayerId);
+            foreach (var request in Searching.Run(c, you, you, Wording.One(filter.Text), o => filter.Matches(o, c) && found.All(b => differ(o, b)), count.Evaluate(c), found)) yield return request;
             if (then == FoundCards.Enter)
             {
                 foreach (var request in c.Game.PutOntoBattlefieldTogether(found.Select(o => o.InstanceId).ToList(), _ => c.ControllerId, false)) yield return request;
@@ -269,10 +261,11 @@ namespace Commander.Core.Effects
         public static void CreateGrown(EffectContext c, CardDefinition token)
         {
             var exiled = c.MovedCards.Where(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile && m.Card.Looks.HasType("Creature")).Select(m => m.Card).ToList();
-            foreach (var player in PlayerSet.Everyone.Find(c))
+            // The counters are only for these tokens, and not for others that something adds to them.
+            foreach (var made in c.Game.CreateTokens(PlayerSet.Everyone.Find(c).Select(p => (p.PlayerId, token, 1, false)).ToList()).Select(c.State.GetCard).Where(o => o.IsNamed(token.Name)).ToList())
             {
-                var power = Math.Max(0, exiled.Where(o => o.ControllerId == player.PlayerId).Sum(o => o.Power));
-                foreach (var id in c.Game.CreateTokens(player.PlayerId, token, 1, false).ToList()) if (power > 0) c.Game.AddCounters(id, CounterType.PlusOnePlusOne, power);
+                var power = exiled.Where(o => o.ControllerId == made.ControllerId).Sum(o => o.Power);
+                if (power > 0) c.Game.AddCounters(made.InstanceId, CounterType.PlusOnePlusOne, power);
             }
         }
 

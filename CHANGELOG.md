@@ -28,6 +28,14 @@ Changes are first listed under Unreleased. To make a version:
   - A split card has both names, all colors and types, and the whole mana cost, except while it is a spell. So Roaring Furnace // Steaming Sauna is also a blue card for Force of Will. Only the
     half that you cast counts for what casting it costs and whether it is allowed.
   - Cards without a name, such as face-down creatures and Rooms with two locked doors, have the same name as nothing else, and each half or side of a card can be named.
+  - The owner chooses the order of cards that go on top or on the bottom of a library together (Impulse, Terminus, scry), and in a graveyard when a card looks at it (Shallow
+    Grave). The game puts them on the bottom of a large library in any order unless you stop at every step (E).
+  - The legend rule happens at the same moment as other deaths, so a creature that dies then still sees the other legend leave.
+  - When several players search, scry, get tokens or counters, or pay life for something, all of them choose first (Scheming Symmetry, Orzhov Advokist, Killing Wave, Kozilek).
+  - Opposition Agent, Aven Mindcensor and Leonin Arbiter count for every card that searches a library, such as Doomsday, Intuition and Long-Term Plans.
+  - Tokens of several kinds enter together (Wurmcoil Engine, Farmer Cotton). What an effect says about its tokens, such as tapped or with counters, also counts for tokens that
+    Chatterfang or Peregrin Took add. Two Academy Manufactors make three of each. An Incubator enters with its counters, so Doubling Season counts for them.
+  - Tempt with Reflections copies the target for everybody, and no longer the token that you got first.
 - **Finished cards ranked 8,201 to 9,300 were compared with their official rulings,** and what did not match is fixed:
   - **Everybody decides before anything happens.** When several players choose, such as for Torment of Hailfire, Painful Quandary, Pox Plague, Rottenmouth Viper or Tempt with
     Discovery, they choose in turn order, and then all of it happens at the same time. Creatures that several players sacrifice see each other die, and lands that several

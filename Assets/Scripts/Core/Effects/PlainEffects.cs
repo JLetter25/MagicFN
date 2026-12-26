@@ -76,16 +76,11 @@ namespace Commander.Core.Effects
         /// <summary>"Search your library for a card, then shuffle and put that card third from the top."</summary>
         public static IEnumerable<ChoiceRequest> SearchToThird(EffectContext c)
         {
-            if (!Searching.IsPossible(c, c.Controller))
-            {
-                c.Game.Shuffle(c.ControllerId);
-                yield break;
-            }
-            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card do you search for?", c.Controller.Library.OrderBy(o => o.Name).ToList(), "Take {0}", "None");
-            yield return ask;
-            c.Game.ReportSearch(c.ControllerId);
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "a card to put third from the top", _ => true, 1, found, mustFind: true)) yield return request;
             c.Game.Shuffle(c.ControllerId);
-            if (!(ask.CardId is int id)) yield break;
+            if (found.Count == 0) yield break;
+            var id = found[0].InstanceId;
             // The order of the others stays random.
             var top = c.Controller.Library.Select(o => o.InstanceId).Where(o => o != id).Take(2).Append(id).ToList();
             c.Game.ArrangeLibraryTop(c.ControllerId, top);

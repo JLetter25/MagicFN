@@ -97,17 +97,10 @@ namespace Commander.Core.Effects
         /// <summary>Doomsday: five cards from library and graveyard stay as the library, in the order in which they are chosen.</summary>
         public static IEnumerable<ChoiceRequest> KeepFive(EffectContext c)
         {
-            var player = c.Controller;
-            c.Game.ReportSearch(player.PlayerId);
-            var kept = new List<CardInstance>();
-            var all = player.Library.Concat(player.Graveyard).ToList();
-            while (kept.Count < 5 && kept.Count < all.Count)
-            {
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: choose five cards to keep. The first one is drawn first ({kept.Count} so far).", all.Except(kept), "Keep {0}");
-                yield return ask;
-                kept.Add(c.State.GetCard(ask.CardId.Value));
-            }
-            c.Game.MoveCards(all.Except(kept).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
+            var (player, kept) = (c.Controller, new List<CardInstance>());
+            var graveyard = player.Graveyard.ToList();
+            foreach (var request in Searching.Run(c, player, player, "five cards to keep. The first one is drawn first", _ => true, 5, kept, mustFind: true, others: graveyard)) yield return request;
+            c.Game.MoveCards(player.Library.Concat(player.Graveyard).Except(kept).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             var fromGraveyard = kept.Where(o => o.Zone == ZoneType.Graveyard).Select(o => o.InstanceId).ToList();
             if (fromGraveyard.Count > 0) c.Game.MoveCards(fromGraveyard, ZoneType.Library, isInOrder: true);
             c.Game.ArrangeLibraryTop(player.PlayerId, kept.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList());

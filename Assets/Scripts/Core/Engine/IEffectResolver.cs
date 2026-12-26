@@ -65,7 +65,8 @@ namespace Commander.Core.Engine
         void AddMana(int playerId, ManaType[] mana, bool isKept = false, ManaRestriction restriction = null);
 
         /// <summary>A negative amount removes counters.</summary>
-        void AddCounters(int cardId, string counterType, int amount);
+        /// <param name="byPlayerId">Who puts them there, when that is not the player whose spell or ability resolves.</param>
+        void AddCounters(int cardId, string counterType, int amount, int? byPlayerId = null);
 
         /// <summary>False while something says that it cannot get counters of this kind.</summary>
         bool CanGetCounters(int cardId, string counterType);
@@ -125,6 +126,9 @@ namespace Commander.Core.Engine
         /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
         IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked, bool isTapped = false);
 
+        /// <summary>The same for several cards that enter at the same moment.</summary>
+        IEnumerable<ChoiceRequest> PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked);
+
         /// <summary>Puts a card onto the battlefield face down as a Forest land without other types or abilities.</summary>
         IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
 
@@ -139,7 +143,9 @@ namespace Commander.Core.Engine
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
 
         /// <summary>Creates tokens of several kinds or for several players. All of them enter at the same moment.</summary>
-        IReadOnlyList<int> CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens);
+        /// <param name="tokens">Who creates how many of which.</param>
+        /// <param name="counters">How many +1/+1 counters each of them enters with.</param>
+        IReadOnlyList<int> CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens, int counters = 0);
 
         /// <summary>Creates tokens that are copies of permanents. They enter together, but may have to ask something.</summary>
         /// <param name="playerId">Who gets them.</param>

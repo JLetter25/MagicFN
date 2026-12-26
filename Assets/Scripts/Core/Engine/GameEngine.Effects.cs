@@ -745,12 +745,15 @@ namespace Commander.Core.Engine
             if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
         }
 
-        void IGameEffects.AddCounters(int cardId, string counterType, int amount)
+        void IGameEffects.AddCounters(int cardId, string counterType, int amount, int? byPlayerId)
         {
             var card = State.GetCard(cardId);
             if ((card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) || card.HasLeftGame) return;
-            if (amount > 0 && card.Zone == ZoneType.Battlefield) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
-            ChangeCounters(card, counterType, amount);
+            DoAs(byPlayerId ?? ActingPlayerId, () =>
+            {
+                if (amount > 0 && card.Zone == ZoneType.Battlefield) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
+                ChangeCounters(card, counterType, amount);
+            });
         }
 
         void IGameEffects.TakeFromStack(int cardId, ZoneType destination)
@@ -838,8 +841,8 @@ namespace Commander.Core.Engine
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>
             ((IGameEffects)this).CreateTokens(new[] { (playerId, token, count, isTapped) });
 
-        IReadOnlyList<int> IGameEffects.CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens) =>
-            CreateTokens(tokens).Select(c => c.InstanceId).ToList();
+        IReadOnlyList<int> IGameEffects.CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens, int counters) =>
+            CreateTokens(tokens, counters).Select(c => c.InstanceId).ToList();
 
         IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
             CreateTokenCopies(new[] { State.GetPlayer(playerId) }, originals, count, isTapped, changes, created);

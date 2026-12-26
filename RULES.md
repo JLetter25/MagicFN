@@ -29,16 +29,14 @@ These situations can come up with cards that count as Full, and the engine then 
   other decks would tell you what is in them.
 - **Mana for X counters or X tapped tokens** (Molten Slagheap, Hazel of the Rootbloom) is made without the stack, but only while you have priority and not
   in the middle of paying a cost. Automatic payment does not use it.
-- Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
+- **The order of cards in a graveyard** (404.3) is only asked when you know of a card that looks at it, such as Shallow Grave. The table answers the question about the
+  bottom of a library by itself while you still have many cards, unless you stop at every step.
 - **Order of replacement effects** (616.1): the affected player is only asked about draws. For damage the engine tries every order and takes the one that is best
   for whoever is dealt it. For counters and tokens it adds before it multiplies, which is almost always the better order.
 - **Mana of exhaust abilities** (605.1a, 702.177): such an ability that makes mana uses the stack, so it cannot be used while you pay a cost.
-- **The legend rule** (704.5j) is asked after all other state-based actions of the same check, not together with them.
 - **Creatures with trample that share a blocker** (510.1e): the damage of one is divided after that of the other, in the order in which they were declared as
   attackers, and not all at once.
-- **Scry and surveil** (701.22, 701.25): you choose the order of the cards that stay on top, but not of those that go to the bottom.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
-- **Mutate** (731.3a): when a merged creature goes to a graveyard or library, you are not asked for the order of its cards.
 - **Very large boards** end the game as a draw, at 2,000 permanents or 2,000 triggers in one turn. This is the loop guard,
   and not a rule. Token decks with cards such as Krenko, Mob Boss can get there.
 
@@ -47,7 +45,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
 | 101.2 | "Can't" beats "can" | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible`, `RulesSpellTests.ASpellThatCannotBeCounteredStillResolves` |
-| 101.4, 608.2e | Several players choose in turn order, then act together | Tested | `RulesInteractionTests.EverybodyChoosesBeforeAnybodyDiscards`, `RulesSpellTests.SacrificesOfAllPlayersHappenTogether`, `RulingTests8201To9300.EverybodyDecidesAboutTheTormentBeforeAnythingHappens`, `RulingTests8201To9300.SacrificedCreaturesOfSeveralPlayersSeeEachOther` |
+| 101.4, 608.2e, 608.2f | Several players choose in turn order, then act together | Tested | `TogetherTests.KillingWaveIsPaidWhenEverybodyHasDecided`, `TogetherTests.TemptWithReflectionsGivesAllOpponentsTheirTokensAtOnce`, `TogetherTests.ImposingGrandeurDiscardsAllHandsBeforeAnybodyDraws`, `TogetherTests.OrzhovAdvokistGivesAllCountersAtOnce`, `RulesInteractionTests.EverybodyChoosesBeforeAnybodyDiscards`, `RulesSpellTests.SacrificesOfAllPlayersHappenTogether`, `RulingTests8201To9300.EverybodyDecidesAboutTheTormentBeforeAnythingHappens`, `RulingTests8201To9300.SacrificedCreaturesOfSeveralPlayersSeeEachOther` |
 | 103.4c, 103.5 | 40 life, seven cards | Tested | `RulesPlayerTests.EverybodyStartsWithFortyLifeAndSevenCards` |
 | 103.5, 103.5c | London mulligan. The first one is free with three or more players | Tested | `RulesPlayerTests.TheFirstMulliganIsOnlyFreeWithMoreThanTwoPlayers`, `FullGameTests.TheFirstMulliganIsFreeAndLaterOnesCostACardEach`, `FullGameTests.MulligansEndWhenNoCardsWouldBeLeft` |
 | 103.6 | Actions from the opening hand (Leylines, and cards that you reveal) | Tested | `RealEffectTests.ALeylineStartsOnTheBattlefield`, `SeldomWordsTests.DevourerOfDestinyKeepsOneOfFourCards`, `SeldomWordsTests.ChancellorOfTheAnnexTaxesTheFirstSpellOfAnOpponent` |
@@ -63,7 +61,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 107.4 | Hybrid, Phyrexian and snow mana | Tested | `CostTests.PhyrexianManaCostsAColorOrTwoLife`, `CostTests.PhyrexianManaNeedsEnoughLife`, `CostTests.SnowManaComesFromSnowPermanents` |
 | 107.6 | The untap symbol | Tested | `TailFamilyTests.TheUntapSymbolNeedsATappedPermanent` |
 | 107.14 | Energy | Tested | `RulesMechanicTests.EnergyIsKeptAndPaid` |
-| 111 | Tokens | Tested | `PermanentTests.TokensHaveAllCharacteristics`, `PermanentTests.AnExiledTokenDoesNotComeBack`, `RulesInteractionTests.ATokenThatLeavesIsNoticedAndThenCeasesToExist` |
+| 111, 701.7 | Tokens, also of several kinds and for several players at once | Tested | `TogetherTests.TokensOfSeveralKindsEnterTogether`, `TogetherTests.SquirrelsOfChatterfangComeInTheSameWay`, `TogetherTests.ManufactorsMultiplyEachOther`, `TogetherTests.PeregrinTookAddsAFoodBeforeTheManufactorCounts`, `PermanentTests.TokensHaveAllCharacteristics`, `PermanentTests.AnExiledTokenDoesNotComeBack`, `RulesInteractionTests.ATokenThatLeavesIsNoticedAndThenCeasesToExist` |
 | 114 | Emblems, also with abilities that you activate | Tested | `RealEffectTests.AnEmblemKeepsWorking`, `SeldomSentencesTests.AnEmblemHasItsOwnAbility`, `SeldomSentencesTests.ObNixilisHasAnEmblemThatCostsCreatures` |
 | 115 | Targets | Tested | `TriggerTests.OnlyWhatTheTextAllowsCanBeTargeted`, `RulesSpellTests.TwoTargetsHaveToBeDifferent`, `RulingTests3001To3500.UlvenwaldTrackerNeedsTwoCreatures`, `RulingTests3001To3500.AnotherIsOtherThanTheCardItselfWhenTheFirstTargetIsSomethingElse` |
 | 115.5 | A spell or ability is no target for itself | Tested | `RulingTests8201To9300.RedirectTurnsACounterspellToItself` |
@@ -121,6 +119,8 @@ These situations can come up with cards that count as Full, and the engine then 
 | 309, 701.49 | Dungeons and venturing into them | Tested. Baldur's Gate Wilderness, which no card enters, is left out | `DungeonTests.YouChooseADungeonAndThenThePath`, `DungeonTests.TheLastRoomCompletesTheDungeon`, `DungeonTests.EveryRoomOfEveryDungeonIsUnderstood` |
 | 310 | Battles | Tested | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
 | 310.12b | A defeated Siege is cast with its other side up | Tested | `RulesGapTests.ADefeatedSiegeIsCastWithItsOtherSideUp`, `RulesGapTests.TheOtherSideOfASiegeCanBeCountered`, `RulesGapTests.ADefeatedSiegeThatIsNotCastStaysInExile`, `RulesGapTests.TheOtherSideOfASiegeCanBeASorcery` |
+| 401.4 | The owner of cards that go to the same place in a library together arranges them | Tested | `CardOrderTests.BrainstormPutsCardsBackInAnyOrder`, `CardOrderTests.EachOwnerArrangesTheirOwnCreatures`, `CardOrderTests.ACommanderJoinsTheOthersWhenItsOwnerLetsItGo`, `CardOrderTests.ARandomOrderIsNobodysChoice` |
+| 404.3 | The same for a graveyard | Tested, see "Known differences" | `CardOrderTests.TheOrderInAGraveyardIsAskedWhenSomethingLooksAtIt`, `CardOrderTests.MilledCardsCanBeArrangedToo` |
 | 400.7 | A card that changes zones is a new object | Tested | `RulesInteractionTests.ATargetThatLeftAndCameBackIsNotTheSameObject`, `TriggerTests.ACreatureThatLeftAndCameBackIsANewTarget`, `RulesCombatTests.APlaneswalkerThatLeftAndCameBackIsNotAttackedAnyMore`, `RulingTests8201To9300.ShadowOfTheGraveFindsEveryDiscardedCard` |
 | 406.3 | Cards that are exiled face down | Tested | `RulesReplacementTests.OnlyWhoeverMayPlayAFaceDownCardMayLookAtIt`, `RealZoneTests.NecropotenceHidesTheCardAndGivesItBackLater`, `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
 | 407 | Ante | Left out | |
@@ -249,15 +249,15 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.15 | Goad | Tested | `RealKeywordTests.DisruptDecorumGoads`, `DelayedTriggerTests.KardurAlsoForcesCreaturesThatComeLater`, `MoreMiddleWordsTests.FirkraagGoadsAndRewards` |
 | 701.19 | Regenerating | Tested | `RealKeywordTests.RegenerationSavesACreatureOnce` |
 | 701.21 | Sacrificing | Tested | `RulesObjectTests.SacrificingIgnoresIndestructible` |
-| 701.22, 701.25 | Scry and surveil | Partly: see "Known differences" | `StapleCardTests.TemplesEnterTappedAndScry`, `RulesReplacementTests.ScryShowsAllCardsAndTheKeptOnesCanBeOrdered` |
-| 701.23, 701.24 | Searching and shuffling, also by several players together | Tested | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing`, `RulesGapTests.SearchingForAnyCardHasToFindOne`, `RulingTests8201To9300.VeteranExplorerLetsLandsEnterTogether`, `RulingTests8201To9300.TemptWithDiscoveryLetsLandsOfOpponentsEnterTogether` |
+| 701.22, 701.25 | Scry and surveil | Tested | `CardOrderTests.ScryArrangesWhatStaysAndWhatGoes`, `CardOrderTests.EverybodyScriesAtOnce`, `CardOrderTests.ScryingWithoutCardsStillCounts`, `CardOrderTests.SurveilArrangesWhatStays`, `StapleCardTests.TemplesEnterTappedAndScry`, `RulesReplacementTests.ScryShowsAllCardsAndTheKeptOnesCanBeOrdered` |
+| 701.23, 701.24 | Searching and shuffling, also by several players together | Tested | `TogetherTests.SchemingSymmetryLetsBothChooseBeforeAnythingMoves`, `TogetherTests.OppositionAgentTakesWhatIsFound`, `TogetherTests.AvenMindcensorShowsOnlyFourCardsToAnySearch`, `TogetherTests.LeoninArbiterStopsEverySearch`, `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing`, `RulesGapTests.SearchingForAnyCardHasToFindOne`, `RulingTests8201To9300.VeteranExplorerLetsLandsEnterTogether`, `RulingTests8201To9300.TemptWithDiscoveryLetsLandsOfOpponentsEnterTogether` |
 | 701.27 | Transforming, only once for each ability of the permanent itself (701.27g) | Tested | `PermanentTests.DoubleFacedCardsTransform`, `RulesInteractionTests.AnAbilityDoesNotTurnItsPermanentBackOver`, `SeldomSentencesTests.RatchetConvertsOnceWhenArtifactsAreDestroyed`, `SeldomSentencesTests.ACopyOfEnduringAngelOnlySavesYouWhenItHasAnotherSide` |
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |
 | 701.38 | Voting, also for a player or a creature, and secret votes | Tested | `RareRulesTests.MobVerdictHurtsWhoGetsVotes`, `RareRulesTests.CirdanGivesCardsToWhoGetsVotesAndPermanentsToOthers`, `RareRulesTests.TrespassersGetAStunCounterForEachVote`, `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost`, `SeldomSentencesTests.ElrondTakesACreatureForEachFellowshipVoteAndThenGivesCounters`, `SeldomSentencesTests.ModelOfUnityLetsThoseScryWhoVotedAlike` |
 | 701.39, 701.56 | Bolster and time travel | Tested | `SmallFamilyTests.OnlyTheWeakestCreatureCanBeBolstered`, `SmallFamilyTests.TimeTravelAddsATimeCounter`, `SeldomSentencesTests.OptimusPrimeBolstersAndComesBackConverted` |
 | 701.42, 713 | Meld | Tested | `CraftAndMeldTests.TwoCardsBecomeOnePermanentAtTheEndStep`, `CraftAndMeldTests.NothingHappensWithoutTheOtherCardOrWithOneOfAnotherPlayer`, `CraftAndMeldTests.BothCardsGoWhereTheMeldedPermanentGoes`, `CraftAndMeldTests.AMeldedCommanderIsStillTheCommander` |
 | 701.44 | Explore | Tested | `RealWordingTests.AMapExploresAndFindsALand` |
-| 701.53 | Incubate | Tested | `TailFamilyTests.AnIncubatorTransformsIntoAnArtifactCreature` |
+| 701.53 | Incubate | Tested | `TogetherTests.IncubatorsEnterWithTheirCounters`, `TailFamilyTests.AnIncubatorTransformsIntoAnArtifactCreature` |
 | 701.54 | The Ring tempts you | Tested | `RulesMechanicTests.TheRingBearerIsLegendaryAndHardToBlock`, `RulesMechanicTests.TheRingGetsBetterEachTime`, `RulesMechanicTests.WhoeverBlocksTheRingBearerIsSacrificedAtEndOfCombat`, `RulesMechanicTests.ACreatureThatChangesControllerNoLongerCarriesTheRing`, `RulesMechanicTests.TheRingTemptsYouEvenWithoutCreatures` |
 | 701.55 | Villainous choices, also of something impossible | Tested | `WiderWordsTests.WhoFacesAVillainousChoiceDecides`, `ImpossibleChoiceTests.AVillainousChoiceCanBeSomethingImpossible` |
 | 701.60 | Suspect | Tested | `WiderWordsTests.ASuspectedCreatureHasMenaceAndCannotBlock`, `WiderWordsTests.TheCaseIsSolvedWithoutASuspectedSkeleton` |
@@ -355,11 +355,11 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.87, 711 | Level up and leveler cards | Tested | `LevelCipherCompanionTests.JoragaTreespeakerGrowsWithItsLevels`, `LevelCipherCompanionTests.LevelsSetTheBasePowerAndToughness`, `LevelCipherCompanionTests.LevelUpIsOnlyPossibleAsASorcery` |
 | 702.99 | Cipher | Tested | `LevelCipherCompanionTests.HiddenStringsIsEncodedAndCastAgainAfterDamage`, `LevelCipherCompanionTests.CipherIsAChoiceAndNeedsACreature`, `LevelCipherCompanionTests.ACreatureThatLeavesLosesTheEncodedSpell`, `LevelCipherCompanionTests.WhoControlsTheEncodedCreatureCastsTheCopy` |
 | 702 | All other keywords | Partly: some others work without a test of their own, such as buyback, dash, blitz, unearth, embalm, undying, persist, bargain and sneak | |
-| 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
+| 704.3 | Everything is checked at the same time, again and again, and not while something resolves | Tested | `CardOrderTests.TheLegendRuleHappensWithTheOtherDeaths`, `RulesObjectTests.EverythingThatAppliesHappensTogether`, `RulesObjectTests.NothingIsCheckedWhileSomethingResolves` |
 | 704.5a to 704.5c | Losing by life, by an empty library, by poison | Tested | `DamagePreventionTests.PhyrexianUnlifeTurnsDamageIntoPoisonOnceLifeIsGone`, `StateBasedActionTests.ZeroLifeLoses`, `StateBasedActionTests.DrawingFromAnEmptyLibraryLosesButAnEmptyLibraryDoesNot`, `StateBasedActionTests.TenPoisonLosesAndNineDoesNot` |
 | 704.5d | Tokens outside the battlefield | Tested | `PermanentTests.TokensCeaseToExistOutsideTheBattlefield` |
 | 704.5f to 704.5h | Toughness and lethal damage | Tested | `StateBasedActionTests.ZeroToughnessKillsEvenIndestructibleCreatures`, `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesObjectTests.DamageStaysMarkedWhenToughnessShrinksLater`, `SeldomWordsTests.ZilorthaMeasuresDamageByPower` |
-| 704.5j | The legend rule | Tested, see "Known differences" | `StateBasedActionTests.LegendRuleLetsTheControllerKeepOne`, `RulesObjectTests.TheLegendRuleLooksAtEachPlayerAlone`, `RulesObjectTests.TheLegendRuleDoesNotDestroy`, `RulesInteractionTests.TheLegendRuleAlsoCountsBorrowedPermanents` |
+| 704.5j | The legend rule | Tested | `CardOrderTests.AKeptLegendCanDieAnyway`, `CardOrderTests.TwoPlayersChooseTheirLegendsBeforeAnyLeaves`, `StateBasedActionTests.LegendRuleLetsTheControllerKeepOne`, `RulesObjectTests.TheLegendRuleLooksAtEachPlayerAlone`, `RulesObjectTests.TheLegendRuleDoesNotDestroy`, `RulesInteractionTests.TheLegendRuleAlsoCountsBorrowedPermanents` |
 | 704.5k | The world rule | Tested | `RulesObjectTests.OnlyTheNewestWorldPermanentStays`, `RareRulesTests.WorldPermanentsThatEnterTogetherAllGo` |
 | 704.5m to 704.5p | Auras and Equipment on something illegal | Tested | `RulesObjectTests.AnAuraWhoseCreatureStopsMatchingFallsOff`, `RulesObjectTests.AnEquipmentThatBecomesACreatureComesOff` |
 | 704.5q | +1/+1 and -1/-1 counters cancel | Tested | `PermanentTests.OppositeCountersCancelInPairs` |
@@ -392,7 +392,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 727 | The initiative | Tested | `DungeonTests.TakingTheInitiativeEntersUndercityAtOnce`, `DungeonTests.TakingItAgainGoesOnToTheNextRoom`, `DungeonTests.SeveralCreaturesTakeTheInitiativeOnlyOnce`, `DungeonTests.TheInitiativeMovesOnWhenItsPlayerLeaves` |
 | 728 | Restarting the game | Tested | `RestartTests.KarnRestartsTheGameWithWhatHeHasExiled`, `RestartTests.ARestartedGameKnowsNothingOfTheOneBefore`, `RestartTests.WhoHasLostStaysOutAndTheRestGoesOn`, `RestartTests.SpellsOnTheStackAndCardsElsewhereGoIntoTheirLibraries` |
 | 730 | Subgames | Missing | |
-| 702.140, 731 | Mutate and merged permanents | Tested | `MutateTests.TheCardOnTopGivesTheLooksAndBothGiveTheirAbilities`, `MutateTests.WithoutItsTargetItIsAnOrdinaryCreature`, `MutateTests.AllPartsDieTogetherButOnlyOneCreatureDies`, `MutateTests.AllPartsComeBackAsCreaturesOfTheirOwn`, `MutateTests.OnlyTheCommanderAmongThePartsGoesToTheCommandZone`, `MutateTests.ATokenUnderACardIsNoTokenAnyMore` |
+| 702.140, 731 | Mutate and merged permanents | Tested | `MutateTests.TheOwnerArrangesTheCardsOfAMergedCreature`, `MutateTests.TheCardOnTopGivesTheLooksAndBothGiveTheirAbilities`, `MutateTests.WithoutItsTargetItIsAnOrdinaryCreature`, `MutateTests.AllPartsDieTogetherButOnlyOneCreatureDies`, `MutateTests.AllPartsComeBackAsCreaturesOfTheirOwn`, `MutateTests.OnlyTheCommanderAmongThePartsGoesToTheCommandZone`, `MutateTests.ATokenUnderACardIsNoTokenAnyMore` |
 | 731.2h to 731.2j | Merged permanents that transform, flip or are turned face down | Tested | `CopiedFacesTests.AMergedCreatureTurnsOverTheDoubleFacedCardInIt`, `CopiedFacesTests.AMergedCreatureWithADoubleFacedCardIsNotTurnedFaceDownAndOneWithAFlipCardIsFlipped` |
 | 123, 714 | Stickers, substitute cards | Left out | |
 

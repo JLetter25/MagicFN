@@ -32,7 +32,7 @@ namespace Commander.Core.Effects
             Zone = zone;
         }
 
-        public string Text { get; }
+        public string Text { get; internal set; }
 
         /// <summary>Null when only players can be targeted.</summary>
         public CardFilter Cards { get; private set; }

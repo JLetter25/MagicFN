@@ -322,18 +322,24 @@ namespace Commander.Core.Cards
             }
             KeepRest();
             AddGraveyardOption();
-            WriteNames(_behavior, _name);
+            WriteNames(_behavior, _name, _nameInTokens);
             return _behavior;
         }
 
         /// <summary>Players read these texts, so they get the name back that was replaced by "~".</summary>
-        private static void WriteNames(CardBehavior behavior, string name)
+        private static void WriteNames(CardBehavior behavior, string name, string shortName = null)
         {
+            // "Volo's Journal" of Volo, Itinerant Scholar is not called after the whole name.
+            string Fill(string text) => WithNames(Regex.Replace(text, "~(?='s [A-Z])", shortName ?? name, RegexOptions.CultureInvariant), name);
             var abilities = new Ability[] { behavior.Spell }.Concat(behavior.CastingOptions.Select(o => o.Ability)).Concat(behavior.Activated).Concat(behavior.Triggers);
             foreach (var ability in abilities.Where(a => a != null))
             {
-                ability.Text = WithNames(ability.Text, name);
-                foreach (var mode in ability.Modes) mode.Text = WithNames(mode.Text, name);
+                ability.Text = Fill(ability.Text);
+                foreach (var mode in ability.Modes)
+                {
+                    mode.Text = Fill(mode.Text);
+                    foreach (var target in mode.Targets.Where(t => t.Text.Contains("~"))) target.Text = Fill(target.Text);
+                }
             }
         }
 

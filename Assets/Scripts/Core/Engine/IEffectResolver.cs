@@ -289,6 +289,9 @@ namespace Commander.Core.Engine
         /// <summary>For paradigm: puts a copy of a card into exile, from where it can be cast. It is gone soon if nobody does.</summary>
         CardInstance CopyCard(int cardId, int playerId, ZoneType zone = ZoneType.Exile);
 
+        /// <summary>A copy of a card that nobody has. It is outside the game until it is cast (707.13).</summary>
+        CardInstance CopyCardByName(CardDefinition card, int playerId);
+
         /// <summary>Unlocks one half of a Room. Nothing happens when it is unlocked already.</summary>
         void UnlockDoor(int cardId, int half);
 

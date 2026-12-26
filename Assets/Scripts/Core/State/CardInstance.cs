@@ -289,6 +289,19 @@ namespace Commander.Core.State
         /// <summary>The life that was paid or noted as this permanent entered, or noted later.</summary>
         internal int NotedNumber { get; set; }
 
+        /// <summary>The creature types that were noted for this permanent, or the card names that were chosen for it and cannot be chosen again. In that order.</summary>
+        public IReadOnlyList<string> NotedWords => _notedWords;
+        private readonly List<string> _notedWords = new List<string>();
+
+        /// <summary>True for creature types, and false for card names.</summary>
+        public bool HasNotedTypes => _notedWords.Count > 0 && _notedWords.All(Cards.Subtypes.IsCreatureType);
+
+        internal void NoteWord(string word)
+        {
+            _notedWords.Add(word);
+            _state.Touch();
+        }
+
         /// <summary>Who chose it, for a permanent that only tells the player who did.</summary>
         internal int? NotedBy { get; set; }
 
@@ -644,6 +657,7 @@ namespace Commander.Core.State
             CastFrom = null;
             ManaSpent = null;
             NotedMana = null;
+            _notedWords.Clear();
             TreasureMana = 0;
             ArtifactMana = 0;
             Convokers = Array.Empty<(CardInstance, int)>();

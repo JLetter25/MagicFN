@@ -4,6 +4,7 @@ using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
+using Commander.Table3D;
 using NUnit.Framework;
 
 namespace Commander.Tests
@@ -467,6 +468,240 @@ namespace Commander.Tests
             game.Say("5 becomes 6");
             Finish(game);
             Assert.That((box.GetCounters("charge"), game.Player(0).ManaPool.Total, game.Named(0, "Zombie Employee").Count), Is.EqualTo((6, 1, 1)));
+        }
+
+        // ---------------------------------------------------------------- Abstract Performance
+
+        [Test]
+        public void AbstractPerformanceHidesOnePile()
+        {
+            foreach (var takesOpen in new[] { true, false })
+            {
+                var game = Start();
+                EmptyHands(game);
+                // The first four from the top are the face-down pile.
+                var hidden = new[] { Real("Lightning Bolt"), Island, Giant, Murder }.Select(d => game.PutOnTop(0, d)).ToList();
+                var open = new[] { Hymn, Island, Monk, Bolt }.Select(d => game.PutOnTop(0, d)).ToList();
+                foreach (var card in hidden) game.Engine.MoveCard(card, ZoneType.Library);
+                game.Cast(0, Real("Abstract Performance"), "CCCCCU");
+                game.PassAround();
+                game.Say("P2");
+                Assert.That((game.State.PendingChoice.PlayerId, hidden.All(o => o.IsHidden), hidden.Any(o => o.IsKnownTo(0) || o.IsKnownTo(2)), open.Any(o => o.IsHidden)), Is.EqualTo((2, true, false, false)));
+                Assert.That(string.Join("|", game.Options), Is.EqualTo($"Face up: {string.Join(", ", open.Select(o => o.Name).Reverse())}|Face down: 4 cards"));
+                game.Choose(takesOpen ? 0 : 1);
+                var (lost, kept) = takesOpen ? (open, hidden) : (hidden, open);
+                Assert.That((lost.All(o => o.Zone == ZoneType.Graveyard && !o.IsHidden), kept.All(o => o.Zone == ZoneType.Exile && o.IsKnownTo(0)), kept.Any(o => o.IsHidden && o.IsKnownTo(2))), Is.EqualTo((true, true, false)));
+                // The creature can be cast in the middle of a sorcery, and what is left goes to the hand.
+                Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(0));
+                var creature = kept.First(o => o.IsCreature);
+                game.Say("Cast " + creature.Name);
+                Assert.That((creature.Zone, kept.Count(o => o.Zone == ZoneType.Hand)), Is.EqualTo((ZoneType.Stack, 3)));
+                Finish(game);
+                Assert.That((creature.Zone, game.Player(0).Hand.Count, kept.Any(o => o.Zone == ZoneType.Exile)), Is.EqualTo((ZoneType.Battlefield, 3, false)));
+                // Nobody else reads what was in the face-down pile.
+                Assert.That(!takesOpen || game.Engine.Log.All(line => !line.Contains("Murder")), Is.True);
+            }
+        }
+
+        [Test]
+        public void AbstractPerformanceWithASmallLibrary()
+        {
+            foreach (var size in new[] { 0, 3, 6 })
+            {
+                var game = Start();
+                EmptyHands(game);
+                foreach (var card in game.Player(0).Library.Skip(size).ToList()) game.Engine.MoveCard(card, ZoneType.Exile);
+                var library = game.Player(0).Library.ToList();
+                game.Cast(0, Real("Abstract Performance"), "CCCCCU");
+                game.PassAround();
+                game.Say("P1");
+                if (size > 0)
+                {
+                    Assert.That(game.Options[0], Is.EqualTo("Face down: " + (size == 3 ? "3 cards" : "4 cards")));
+                    Assert.That(game.Options[1], Does.StartWith("Face up: " + (size == 3 ? "no cards" : library[4].Name)));
+                    game.Choose(0);
+                }
+                Finish(game, "Cast nothing");
+                Assert.That((library.Take(4).All(o => o.Zone == ZoneType.Graveyard), library.Skip(4).All(o => o.Zone == ZoneType.Hand), game.Player(0).Library.Count), Is.EqualTo((true, true, 0)));
+                Assert.That(game.Player(0).HasLost, Is.False, "Nothing was drawn.");
+            }
+        }
+
+        // ---------------------------------------------------------------- Volo, Itinerant Scholar
+
+        [Test]
+        public void VoloFillsAJournal()
+        {
+            var game = Start();
+            EmptyHands(game);
+            game.Resolve(0, Real("Volo, Itinerant Scholar"), "CCU");
+            Finish(game);
+            var volo = game.Named(0, "Volo, Itinerant Scholar").Single();
+            var journal = game.Named(0, "Volo's Journal").Single();
+            Assert.That((journal.IsToken, journal.Effective.HasType("Legendary"), journal.Effective.HasType("Book"), journal.Effective.HasType("Artifact"), journal.IsCreature, journal.Effective.Colors.Any(), journal.HasKeyword(Keyword.Hexproof)),
+                Is.EqualTo((true, true, true, true, false, false, true)));
+            volo.SummoningSickness = false;
+
+            // Two types, and one of them is noted each time.
+            var wizard = Creature("Reader", "{U}", 1, 1, "Human Wizard");
+            game.Cast(0, wizard, "U");
+            game.PassAround();
+            Assert.That(string.Join("|", game.Options.OrderBy(o => o)), Is.EqualTo("Human|Wizard"));
+            game.Say("Wizard");
+            Finish(game);
+            Assert.That(string.Join(",", journal.NotedWords), Is.EqualTo("Wizard"));
+            game.Cast(0, wizard, "U");
+            Finish(game);
+            Assert.That(string.Join(",", journal.NotedWords), Is.EqualTo("Wizard,Human"), "Only one was left.");
+            game.Cast(0, wizard, "U");
+            Finish(game);
+            Assert.That(journal.NotedWords.Count, Is.EqualTo(2));
+
+            // The spell may be countered in the meantime, and the types still are what they were.
+            var bear = game.Cast(0, Creature("Bear", "{G}", 2, 2, "Bear"), "G");
+            game.Pass();
+            game.Cast(1, No, "U", GameTarget.Card(bear.InstanceId));
+            game.PassAround();
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Graveyard));
+            Finish(game);
+            Assert.That(string.Join(",", journal.NotedWords), Is.EqualTo("Wizard,Human,Bear"));
+
+            // Spells of others and other spells note nothing.
+            game.Resolve(0, Hymn, "W");
+            Assert.That(CardNotes.Get(game.State, journal, 0), Does.Contain("noted Wizard, Human, Bear"));
+
+            var hand = game.Player(0).Hand.Count;
+            game.GiveMana(0, "CC");
+            game.Use(0, volo, "Draw a card for each");
+            Finish(game);
+            Assert.That((game.Player(0).Hand.Count - hand, volo.IsTapped), Is.EqualTo((3, true)));
+        }
+
+        [Test]
+        public void VoloAsksWhichTypeAChangelingNotes()
+        {
+            var game = Start();
+            var early = game.Put(0, Real("Volo, Itinerant Scholar"));
+            game.GiveMana(0, "CC");
+            Assert.That(CanUse(game, 0, early, "Draw a card for each"), Is.False, "There is no Journal to target.");
+            game.Engine.MoveCard(early, ZoneType.Exile);
+            game.Resolve(0, Real("Volo, Itinerant Scholar"), "CCU");
+            Finish(game);
+            game.Cast(0, MockDecks.Card("Shape", "{G}", "Creature — Shapeshifter", "Changeling", 1, 1), "G");
+            Finish(game);
+            Assert.That(game.Named(0, "Volo's Journal").Single().NotedWords.Count, Is.EqualTo(1));
+            var journal = game.Named(0, "Volo's Journal").Single();
+            game.Cast(0, MockDecks.Card("Shape", "{G}", "Creature — Shapeshifter", "Changeling", 1, 1), "G");
+            game.PassAround();
+            Assert.That(game.Options.Count, Is.EqualTo(Subtypes.CreatureTypes.Count - 1));
+            game.Say("Elf");
+            Finish(game);
+            Assert.That(journal.NotedWords.Last(), Is.EqualTo("Elf"));
+
+            // Another Journal is a new one, and the old one goes, because it is legendary.
+            game.Resolve(0, MockDecks.Card("Twin", "{G}", "Sorcery", "Create a token that's a copy of target artifact you control."), "G", At(journal));
+            Finish(game);
+            Assert.That(game.Named(0, "Volo's Journal").Count, Is.EqualTo(1));
+        }
+
+        // ---------------------------------------------------------------- Garth One-Eye
+
+        [Test]
+        public void GarthCastsFamousCards()
+        {
+            var game = Start();
+            EmptyHands(game);
+            var garth = game.Put(0, Real("Garth One-Eye"));
+            void Choose(string name)
+            {
+                garth.IsTapped = false;
+                game.Use(0, garth, "Choose a card name");
+                game.PassAround();
+                game.Say(game.Options.Single(o => o.StartsWith(name)));
+            }
+
+            // The Lotus costs nothing and becomes a token that was not created. Its mana can pay for the next one.
+            Choose("Black Lotus");
+            game.Say("Cast Black Lotus");
+            Finish(game);
+            var lotus = game.Named(0, "Black Lotus").Single();
+            Assert.That((lotus.IsToken, game.State.History.Any(e => e.Type == TriggerType.TokenCreated), garth.NotedWords.Single()), Is.EqualTo((true, false, "Black Lotus")));
+
+            // A sorcery in the middle of an ability, with X.
+            game.GiveMana(0, "UUCC");
+            Choose("Braingeyser");
+            game.Say("Cast Braingeyser");
+            while (game.State.PendingChoice?.Type == ChoiceType.X || game.State.PendingChoice?.Type == ChoiceType.Target) game.Say(game.State.PendingChoice.Type == ChoiceType.X ? "2" : "P0");
+            Assert.That(game.State.Stack.Single().CastFrom, Is.EqualTo(ZoneType.Outside), "It is not cast from exile.");
+            Finish(game);
+            Assert.That((game.Player(0).Hand.Count, game.State.Cards.Any(o => o.Name == "Braingeyser" && !o.HasLeftGame)), Is.EqualTo((2, false)));
+
+            // Not casting it uses the name up all the same.
+            game.Put(1, Giant);
+            game.GiveMana(0, "BC");
+            Choose("Terror");
+            game.Say("Cast nothing");
+            Finish(game);
+            Assert.That((game.Named(1, "Giant").Count, game.State.Cards.Any(o => o.Name == "Terror" && !o.HasLeftGame)), Is.EqualTo((1, false)));
+            Assert.That(CardNotes.Get(game.State, garth, 0), Does.Contain("already chose Black Lotus, Braingeyser, Terror"));
+
+            // What cannot be paid is not offered, and a name has to be chosen anyway.
+            garth.IsTapped = false;
+            game.Use(0, garth, "Choose a card name");
+            game.PassAround();
+            Assert.That(string.Join("|", game.Options), Is.EqualTo("Disenchant {1}{W}|Shivan Dragon {4}{R}{R}|Regrowth {1}{G}"));
+            game.Say("Shivan Dragon {4}{R}{R}");
+            Finish(game);
+            Assert.That(game.Named(0, "Shivan Dragon").Count, Is.EqualTo(0));
+
+            // Another player who controls it goes on with the same names, and with none left it does nothing.
+            game.Put(0, Hymn, ZoneType.Graveyard);
+            game.GiveMana(0, "GC");
+            Choose("Regrowth");
+            game.Say("Cast Regrowth");
+            Finish(game);
+            Assert.That(game.Player(0).Hand.Count(o => o.Name == Hymn.Name), Is.EqualTo(1));
+            Choose("Disenchant");
+            Finish(game);
+            garth.IsTapped = false;
+            game.Use(0, garth, "Choose a card name");
+            game.PassAround();
+            Assert.That((game.State.PendingChoice == null, garth.NotedWords.Count), Is.EqualTo((true, 6)));
+
+            // It forgets them when it leaves the battlefield.
+            game.Engine.MoveCard(garth, ZoneType.Hand);
+            Assert.That(garth.NotedWords, Is.Empty);
+        }
+
+        [Test]
+        public void GarthMakesADragonOnlyForWhoControlsHim()
+        {
+            var game = Start();
+            var garth = game.Put(0, Real("Garth One-Eye"));
+            var twin = game.Put(1, Real("Garth One-Eye"));
+            game.GiveMana(0, "RRCCCC");
+            game.Use(0, garth, "Choose a card name");
+            game.PassAround();
+            game.Say("Shivan Dragon {4}{R}{R}");
+            game.Say("Cast Shivan Dragon");
+            Assert.That((game.State.Stack.Single().ControllerId, twin.NotedWords.Count), Is.EqualTo((0, 0)));
+            Finish(game);
+            var dragon = game.Named(0, "Shivan Dragon").Single();
+            Assert.That((dragon.IsToken, dragon.Power, dragon.HasKeyword(Keyword.Flying)), Is.EqualTo((true, 5, true)));
+            game.GiveMana(0, "R");
+            game.Use(0, dragon, "+1/+0");
+            game.PassAround();
+            Assert.That(dragon.Power, Is.EqualTo(6));
+
+            // Nobody may cast anything from outside the game now.
+            PassTo(game, 1);
+            game.Put(0, MockDecks.Card("Judge", "{W}", "Creature — Human", "Your opponents can't cast spells from anywhere other than their hands.", 1, 1));
+            twin.SummoningSickness = false;
+            game.Use(1, twin, "Choose a card name");
+            game.PassAround();
+            game.Say("Black Lotus {0}");
+            Finish(game);
+            Assert.That((game.Named(1, "Black Lotus").Count, twin.NotedWords.Single()), Is.EqualTo((0, "Black Lotus")));
         }
     }
 }

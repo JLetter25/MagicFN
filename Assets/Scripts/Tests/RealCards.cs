@@ -56,6 +56,10 @@ namespace Commander.Tests
                 "to the number of Elves you control plus the number of Elf cards in your graveyard.", "*", "*"),
             Card("About Face", "{R}", "Instant",
                 "Switch target creature's power and toughness until end of turn."),
+            Card("Abstract Performance", "{5}{U}", "Sorcery",
+                "Exile the top four cards of your library in a face-down pile, then exile the top four cards of your library in a face-up pile. An " +
+                "opponent chooses one of those piles. Put that pile into your graveyard. Look at the cards in the other pile. You may cast a spell from " +
+                "among them without paying its mana cost. Put the rest into your hand."),
             Card("Abstruse Archaic", "{4}", "Creature — Avatar",
                 "Vigilance\n{1}, {T}: Copy target activated or triggered ability you control from a colorless source. You may choose new targets for the copy. " +
                 "(Mana abilities can't be targeted.)", "3", "4"),
@@ -4855,6 +4859,9 @@ namespace Commander.Tests
             Card("Gargos, Vicious Watcher", "{3}{G}{G}{G}", "Legendary Creature — Hydra",
                 "Vigilance\nHydra spells you cast cost {4} less to cast.\nWhenever a creature you control becomes the target of a spell, Gargos fights up to " +
                 "one target creature you don't control.", "8", "7"),
+            Card("Garth One-Eye", "{W}{U}{B}{R}{G}", "Legendary Creature — Human Wizard",
+                "{T}: Choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. " +
+                "Create a copy of the card with the chosen name. You may cast the copy. (You still pay its costs.)", "5", "5"),
             Card("Gavel of the Righteous", "{2}", "Artifact — Equipment",
                 "At the beginning of combat on your turn, put a charge counter on this Equipment.\nEquipped creature gets +1/+1 for each counter on this " +
                 "Equipment.\nAs long as this Equipment has four or more counters on it, equipped creature has double strike.\nEquip—Pay {3} or remove a counter " +
@@ -9248,6 +9255,10 @@ namespace Commander.Tests
             Card("Vizier of Many Faces", "{2}{U}{U}", "Creature — Shapeshifter Cleric",
                 "You may have this creature enter as a copy of any creature on the battlefield, except if this creature was embalmed, the token has no mana cost, " +
                 "it's white, and it's a Zombie in addition to its other types.\nEmbalm {3}{U}{U}", "0", "0"),
+            Card("Volo, Itinerant Scholar", "{2}{U}", "Legendary Creature — Human Wizard",
+                "When Volo enters, create Volo's Journal, a legendary colorless Book artifact token with hexproof and \"Whenever you cast a creature " +
+                "spell, note one of its creature types that hasn't been noted for Volo's Journal.\"\n{2}, {T}: Draw a card for each creature type noted " +
+                "for target permanent you control named Volo's Journal.\nChoose a Background", "2", "3"),
             Card("Vronos, Masked Inquisitor", "{3}{U}{U}", "Legendary Planeswalker — Vronos",
                 "+1: Up to two other target planeswalkers you control phase out at the beginning of the next end step. (Treat them and anything attached to them " +
                 "as though they don't exist until your next turn.)\n−2: For each opponent, return up to one target nonland permanent that player controls to its " +

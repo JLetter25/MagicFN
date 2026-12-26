@@ -54,6 +54,78 @@ namespace Commander.Core.Effects
                 ? new[] { card } : Array.Empty<CardInstance>();
 
         /// <summary>
+        /// "Exile the top four cards of your library in a face-down pile, then ... in a face-up pile. An opponent chooses one of those piles. Put that pile into your
+        /// graveyard. Look at the cards in the other pile." Until then nobody may look at the face-down pile. The sentences after it are about the other pile.
+        /// </summary>
+        public static IEnumerable<ChoiceRequest> LoseOnePile(EffectContext c, int count)
+        {
+            List<CardInstance> Exile(bool isHidden)
+            {
+                var cards = c.Controller.Library.Take(count).ToList();
+                var ids = cards.Select(o => o.InstanceId).ToList();
+                if (isHidden) c.Game.ExileFaceDown(ids);
+                else c.Game.MoveCards(ids, ZoneType.Exile);
+                // A commander may have gone somewhere else.
+                return cards.Where(o => o.Zone == ZoneType.Exile).ToList();
+            }
+
+            var (hidden, open) = (Exile(true), Exile(false));
+            var names = open.Count == 0 ? "no cards" : string.Join(", ", open.Select(o => o.Name));
+            c.Game.Write($"{c.Source.Name}: the face-up pile has {names}, and the face-down pile {Wording.Count(hidden.Count, "card")}.");
+            c.Pile = new LibraryPile(Array.Empty<CardInstance>());
+            c.Selected.Clear();
+            foreach (var request in new ChooseOpponent(PlayerSet.Opponents, false).Run(c)) yield return request;
+            if (hidden.Count == 0 || !(c.ChosenPlayerId is int chooser)) yield break;
+            var options = new List<ChoiceOption> { new ChoiceOption("Face up: " + names, value: 0), new ChoiceOption($"Face down: {Wording.Count(hidden.Count, "card")}", value: 1) };
+            // A small library leaves fewer cards for the second pile, or none. A bot takes the first option.
+            if (open.Count < hidden.Count) options.Reverse();
+            var ask = new ChoiceRequest(ChoiceType.Mode, chooser, $"{c.Source.Name}: which pile goes into the graveyard of {c.Controller.Name}, who may cast a spell from the other one for free and keeps the rest?", options, c.Source.InstanceId);
+            yield return ask;
+            var (lost, kept) = ask.Value == 0 ? (open, hidden) : (hidden, open);
+            c.Game.MoveCards(lost.Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
+            if (c.State.IsMoveOpen) yield return null;
+            if (kept == hidden) foreach (var card in kept) card.HiddenFor = c.ControllerId;
+            c.State.Touch();
+            c.Pile = new LibraryPile(kept);
+            c.Selected.AddRange(kept.Select(o => o.InstanceId));
+        }
+
+        /// <summary>"Note one of its creature types that hasn't been noted" for the permanent with this ability. A changeling offers all that are left.</summary>
+        public static IEnumerable<ChoiceRequest> NoteType(EffectContext c, CardSet it)
+        {
+            if (!c.IsSourceStillThere || !(it.Recall(c).FirstOrDefault() is CardInstance card)) yield break;
+            var looks = c.Remember(card).Looks;
+            var types = Subtypes.CreatureTypes.Where(t => looks.HasType(t) && !c.Source.NotedWords.Contains(t)).ToList();
+            if (types.Count == 0) yield break;
+            var ask = ChooseCreatureType.CreateRequest(c.State, c.ControllerId, c.Source, c.Source.Name, types);
+            yield return ask;
+            c.Source.NoteWord(ask.Answer.Label);
+            c.Game.Write($"{c.Controller.Name} notes {ask.Answer.Label} for {c.Source.Name}.");
+        }
+
+        /// <summary>
+        /// "Choose a card name that hasn't been chosen from among ... Create a copy of the card with the chosen name. You may cast the copy." The name is used up even
+        /// if the copy is not cast. The copy is made outside the game (707.13), so it is not cast from exile, and it is gone when nobody casts it.
+        /// </summary>
+        public static IEnumerable<ChoiceRequest> CastByName(EffectContext c, IReadOnlyList<CardDefinition> cards)
+        {
+            // It remembers only its own names, also when it has left the battlefield in the meantime.
+            var used = c.IsSourceStillThere ? c.Source.NotedWords : c.Remember(c.Source).NotedWords;
+            var left = cards.Where(o => !used.Contains(o.Name)).ToList();
+            if (left.Count == 0) yield break;
+            var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which card do you make a copy of? Each name can be chosen only once.",
+                left.Select((o, i) => new ChoiceOption($"{o.Name} {o.ManaCost}", value: i)), c.Source.InstanceId) { IsAlwaysAsked = true };
+            yield return ask;
+            var card = left[ask.Value];
+            if (c.IsSourceStillThere) c.Source.NoteWord(card.Name);
+            else c.Remember(c.Source).NotedWords.Add(card.Name);
+            c.Game.Write($"{c.Controller.Name} chooses {card.Name} for {c.Source.Name}.");
+            var copy = c.Game.CopyCardByName(card, c.ControllerId);
+            foreach (var request in new CastNow(new CardSet("the copy", _ => new[] { copy })) { IsFree = false }.Run(c)) yield return request;
+            if (copy.Zone == ZoneType.Outside) c.State.StrayTokens.Add(copy);
+        }
+
+        /// <summary>
         /// "For each fellowship vote, the voter chooses a creature they control. You gain control of each creature chosen this way, and they gain ..." They choose in
         /// turn order, and may choose the same one again for another vote.
         /// </summary>

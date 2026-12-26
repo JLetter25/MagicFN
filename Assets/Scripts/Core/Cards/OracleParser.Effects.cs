@@ -765,6 +765,9 @@ namespace Commander.Core.Cards
 
             // "With "{T}: Add {G}" and "{2}: Draw a card."": both are abilities of the token.
             what = Regex.Replace(what, "( with \"[^\"]+)\" and \"([^\"]+\")$", "$1\n$2", RegexOptions.CultureInvariant);
+            // "Volo's Journal", which the ability of the token also calls by its name.
+            var own = Regex.Match(what, "(?<= named )~'s [A-Z][A-Za-z' ]*?(?= with )", RegexOptions.CultureInvariant);
+            if (own.Success) what = what.Replace(own.Value, _nameInTokens + own.Value.Substring(1));
             if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
             var quoted = Regex.Match(what, "^(?<rest>[^\"]+?),? (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;

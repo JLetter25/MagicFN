@@ -63,6 +63,10 @@ namespace Commander.Core.Cards
             }),
             new Rule("you may exile (?:that spell|it) instead of putting it into its owner's graveyard as it resolves", (p, m) => !p._scope.IsAboutCastSpell ? null
                 : new Act(c => SeldomRare.EndDifferently(c, new SpellEnd { AskedPlayerId = c.ControllerId, With = c.Item.SourceSnapshot }))),
+            // Volo, Itinerant Scholar
+            new Rule("note one of its creature types that hasn't been noted for ~", (p, m) => p._scope.It is CardSet it ? new Script(c => SeldomLast.NoteType(c, it)) : null),
+            new Rule("draw a card for each creature type noted for (?<cards>target .+)", (p, m) =>
+                p.On(m, cards => new DrawCards(PlayerSet.You, new Amount("the noted creature types", c => cards.Find(c).Sum(o => o.NotedWords.Count))))),
             new Rule("lock or unlock a door of (?<cards>target .+)", (p, m) => p.On(m, rooms => new Script(c => SeldomRare.TurnKey(c, rooms)))),
             new Rule("exile (?<n>#) cards? from the bottom of your library", (p, m) =>
             {
@@ -85,6 +89,19 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddPassages =
         {
+            // Garth One-Eye
+            new Rule("Choose a card name that hasn't been chosen from among (?<names>[^.]+)\\. Create a copy of the card with the chosen name\\. You may cast the copy\\.(?: (?<rest>.+))?", (p, m) =>
+            {
+                var cards = Regex.Split(m.Groups["names"].Value, ", and |, ", Options).Select(Tokens.FindCopiedCard).ToList();
+                return cards.Contains(null) ? null : p.Then(m, new Script(c => SeldomLast.CastByName(c, cards)));
+            }),
+            // Abstract Performance
+            new Rule("Exile the top (?<n>#) cards of your library in a face-down pile, then exile the top \\k<n> cards of your library in a face-up pile\\. An opponent chooses one of those piles\\. Put that pile into your graveyard\\. Look at the cards in the other pile\\.(?: (?<rest>.+))?", (p, m) => p.With(m, n =>
+            {
+                p._scope.Mention(CardSet.Selected);
+                p._scope.HasPile = true;
+                return p.Then(m, new Script(c => SeldomLast.LoseOnePile(c, n.Evaluate(c))));
+            })),
             // Elrond of the White Council
             new Rule("For each (?<vote>[a-z]+) vote, the voter chooses an? (?<what>[a-z]+) they control\\. You gain control of each \\k<what> chosen this way, and they gain \"(?<quote>[^\"]+)\"(?: (?<then>.+))?", (p, m) =>
             {

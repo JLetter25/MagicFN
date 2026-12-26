@@ -35,6 +35,7 @@ namespace Commander.Core.Effects
             ChosenType = card.ChosenType;
             NotedNumber = card.NotedNumber;
             NotedCard = card.NotedCard;
+            NotedWords = card.NotedWords.ToList();
             Attacks = card.AttackTarget;
             IsSaddled = card.IsSaddled;
             IsMonstrous = card.IsMonstrous;
@@ -59,6 +60,9 @@ namespace Commander.Core.Effects
         internal int TimesTurnedOver { get; }
         internal int NotedNumber { get; }
         internal (int CardId, int ZoneChanges)? NotedCard { get; }
+
+        /// <summary>Still grows for a permanent that is gone, when another of its abilities resolves after that.</summary>
+        internal List<string> NotedWords { get; }
         internal bool WasCast { get; }
         internal bool IsSaddled { get; }
         internal bool IsMonstrous { get; }

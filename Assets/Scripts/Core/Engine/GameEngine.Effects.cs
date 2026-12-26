@@ -65,7 +65,7 @@ namespace Commander.Core.Engine
                 card.DrawnOnTurn = State.TurnNumber;
                 if (State.Step == TurnStep.Setup) continue;
                 var isFirstThisTurn = !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId);
-                Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player) });
+                Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player), Drawn = card });
                 if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;
                 State.Miracles.AddRange(card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).Select(t => (card, card.ZoneChangeCount, t)));
             }
@@ -135,11 +135,9 @@ namespace Commander.Core.Engine
             }
             if (canRegenerate) destroyed.RemoveAll(TryRegenerate);
             destroyed.RemoveAll(TryUmbraArmor);
-            foreach (var card in destroyed)
-            {
-                WriteLog($"{card.Name} is destroyed.");
-                if (_resolving != null) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, DoneBy = _resolving.ControllerId, Moment = destroyed });
-            }
+            foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
+            var moment = new object();
+            foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, DoneBy = _resolving?.ControllerId, Moment = moment });
             MoveTogether(destroyed, ZoneType.Graveyard);
         }
 
@@ -449,6 +447,11 @@ namespace Commander.Core.Engine
                     return isDealt;
                 }).ToList();
                 if (dealt.Count == 0) continue;
+                if (!card.HasDealtDamage)
+                {
+                    card.HasDealtDamage = true;
+                    State.Touch();
+                }
                 foreach (var hit in dealt.Where(h => h.Target.PlayerId != null))
                 {
                     dealtToPlayers.TryGetValue(hit.Target.PlayerId.Value, out var already);
@@ -473,7 +476,7 @@ namespace Commander.Core.Engine
                     var harmed = State.GetCard(hit.Target.CardId.Value);
                     dealtToCards.TryGetValue(harmed, out var sum);
                     dealtToCards[harmed] = (sum.Amount + hit.Amount, sum.Excess + excess[hit.Target], sum.Source ?? card, sum.DoneBy ?? card.ControllerId);
-                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId });
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId, SourceItem = isCombatDamage ? null : _resolving });
                 }
             }
             foreach (var (harmed, sum) in dealtToCards.Select(p => (p.Key, p.Value)))
@@ -675,7 +678,7 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> IGameEffects.DiscardByEffect(int playerId, IReadOnlyList<int> cardIds)
         {
             var (player, onTop) = (State.GetPlayer(playerId), new List<CardInstance>());
-            var why = State.FindRules(RuleType.DiscardsOntoLibrary, player).FirstOrDefault();
+            var why = State.FindRules(RuleType.DiscardsOntoLibrary, player).FirstOrDefault(r => !r.Ability.Rule.OnlyByOpponents || (_resolving != null && _resolving.ControllerId != playerId));
             while (why.Source != null)
             {
                 var options = FindCards(cardIds).Where(c => c.Zone == ZoneType.Hand && !onTop.Contains(c)).ToList();
@@ -708,6 +711,17 @@ namespace Commander.Core.Engine
             if (item != null) RemoveFromStack(item, isCountered: false, $"{item.Name} leaves the stack.", destination);
         }
 
+        void IGameEffects.AttachToPlayer(int cardId, int playerId)
+        {
+            var (card, player) = (State.GetCard(cardId), State.GetPlayer(playerId));
+            if (card.Zone != ZoneType.Battlefield || !card.IsAura || player.HasLost || player.IsProtectedFrom(card)) return;
+            TakeOff(card);
+            card.AttachedToPlayerId = playerId;
+            card.Timestamp = State.NextId++;
+            State.Touch();
+            WriteLog($"{card.Name} is attached to {player.Name}.");
+        }
+
         void IGameEffects.Unattach(int cardId)
         {
             TakeOff(State.GetCard(cardId));
@@ -723,6 +737,8 @@ namespace Commander.Core.Engine
         {
             if (destination == ZoneType.Stack) throw new ArgumentException("Cards get onto the stack by being cast.", nameof(destination));
             MoveOrAsk(FindCards(cardIds), destination, toLibraryBottom);
+            // Whatever an ability of a permanent exiles is "exiled with" it (607.2a).
+            if (destination == ZoneType.Exile && _resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(_resolving)) ((IGameEffects)this).LinkExiledCards(_resolving, cardIds, false);
         }
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex) =>
@@ -766,18 +782,12 @@ namespace Commander.Core.Engine
         void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
         {
             if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.
-            State.LinkedExiles.AddRange(FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver }));
-        }
-
-        void IGameEffects.AttachToPlayer(int cardId, int playerId)
-        {
-            var card = State.GetCard(cardId);
-            var player = State.GetPlayer(playerId);
-            if (card.Zone != ZoneType.Battlefield || player.HasLost || player.IsProtectedFrom(card)) return;
-            card.AttachedToPlayerId = playerId;
-            card.Timestamp = State.NextId++;
-            State.Touch();
-            WriteLog($"{card.Name} is attached to {player.Name}.");
+            foreach (var link in FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver }).ToList())
+            {
+                var already = State.LinkedExiles.FindIndex(link.IsSameAs);
+                if (already < 0) State.LinkedExiles.Add(link);
+                else if (isUntilSourceLeaves || isOver != null) State.LinkedExiles[already] = link;
+            }
         }
 
         void IGameEffects.ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds)

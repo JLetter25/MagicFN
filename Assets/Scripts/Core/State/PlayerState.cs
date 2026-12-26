@@ -71,6 +71,9 @@ namespace Commander.Core.State
 
         public int LandsPlayedThisTurn { get; internal set; }
 
+        /// <summary>For "the first spell you've cast this game".</summary>
+        internal int SpellsCastThisGame { get; set; }
+
         /// <summary>Counts the current one, if it is this player's.</summary>
         public int TurnsTaken { get; internal set; }
 

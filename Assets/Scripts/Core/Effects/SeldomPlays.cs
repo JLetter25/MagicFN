@@ -32,7 +32,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>Lets the player pick any number of cards, one at a time. The answer is in <see cref="EffectContext.Selected"/>.</summary>
-        private static IEnumerable<ChoiceRequest> PickAny(EffectContext c, int playerId, string prompt, string label, Func<IReadOnlyList<CardInstance>, IEnumerable<CardInstance>> findOptions, List<CardInstance> chosen, int most = int.MaxValue)
+        internal static IEnumerable<ChoiceRequest> PickAny(EffectContext c, int playerId, string prompt, string label, Func<IReadOnlyList<CardInstance>, IEnumerable<CardInstance>> findOptions, List<CardInstance> chosen, int most = int.MaxValue)
         {
             while (chosen.Count < most)
             {

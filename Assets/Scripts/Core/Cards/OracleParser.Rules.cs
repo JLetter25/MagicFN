@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(LateMiddleStaticRules).Concat(SeldomStaticRules) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
+            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(LateMiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -473,7 +473,8 @@ namespace Commander.Core.Cards
             new Rule(@"(?<may>you may )?copy ~(?<new> and (?:you )?may choose (?:a new target|new targets) for (?:the|that) copy)?", (p, m) =>
             {
                 if (!p._isSpell) return null;
-                p._scope.Copied = new CopyOnStack(StackTargets.ThisSpell) { MayChooseTargets = m.Groups["new"].Success };
+                // "When you cast this spell, copy it" is about the spell, and not about that ability.
+                p._scope.Copied = new CopyOnStack(c => c.Item?.Kind == StackItemKind.Ability && c.Trigger?.Type == TriggerType.CastSpell ? c.Trigger.Item : c.Item) { MayChooseTargets = m.Groups["new"].Success };
                 return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
             }),
             new Rule(@"you may choose (?:a )?new targets? for (?:the|that|those|each) cop(?:y|ies)", (p, m) =>
@@ -498,7 +499,7 @@ namespace Commander.Core.Cards
                 return new Nothing();
             }),
 
-            new Rule(@"exile the top (?:card|(?<n>#) cards) of (?<whose>your library|each player's library|each opponent's library|that player's library|their library|target player's library|target opponent's library)(?<hidden> face down)?", (p, m) =>
+            new Rule(@"exile the top (?:card|(?<n>#) cards) of (?<whose>your library|each player's library|each opponent's library|that player's library|their library|target player's library|target opponent's library)(?<hidden> face down(?<seen> after looking at them)?)?", (p, m) =>
             {
                 var whose = m.Groups["whose"].Value.ToLowerInvariant().Replace("'s library", "");
                 var who = whose == "your library" ? PlayerSet.You : p.ParsePlayers(whose == "their library" ? "that player" : whose);
@@ -506,7 +507,7 @@ namespace Commander.Core.Cards
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
                 p._scope.HasPile = true;
-                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success };
+                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success, IsKnownToYou = m.Groups["seen"].Success };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>
                 m.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat)),

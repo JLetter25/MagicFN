@@ -218,8 +218,11 @@ namespace Commander.Core.Engine
             foreach (var player in State.Players.Where(p => p.ManaPool.Total > 0))
             {
                 var kept = State.FindRules(RuleType.KeepsMana, player).Select(r => r.Ability.Rule).ToList();
+                var before = player.ManaPool.Total;
                 player.ManaPool.EndStep(isEndOfTurn, isEndOfCombat, type =>
                     kept.Any(k => k.BecomesMana == null && (k.OnlyFor == null || k.OnlyFor == type)) ? type : kept.FirstOrDefault(k => k.BecomesMana != null)?.BecomesMana);
+                var lost = before - player.ManaPool.Total;
+                if (lost > 0) foreach (var _ in State.FindRules(RuleType.UnspentManaHurts, player).ToList()) ChangeLife(player, -lost);
             }
         }
 

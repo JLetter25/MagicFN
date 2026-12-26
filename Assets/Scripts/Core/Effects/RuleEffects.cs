@@ -128,6 +128,9 @@ namespace Commander.Core.Effects
         /// <summary>"A spell cast by an opponent this way costs {2} more to cast."</summary>
         internal ManaCost MoreForOpponents { get; set; }
 
+        /// <summary>"Spells you cast this way cost {2} less to cast."</summary>
+        internal Amount CostsLess { get; set; }
+
         protected override void Apply(EffectContext context)
         {
             var limit = Most == null ? null : new PlayLimit { Left = Most.Evaluate(context) };
@@ -141,7 +144,7 @@ namespace Commander.Core.Effects
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
                         SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
-                        PaysLifeInstead = PaysLifeInstead, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
+                        PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
                 }
@@ -247,6 +250,9 @@ namespace Commander.Core.Effects
         /// <summary>For "face down": nobody is told which cards they are.</summary>
         internal bool IsHidden { get; set; }
 
+        /// <summary>For "look at" before that: whoever has seen a card may go on looking at it (406.3).</summary>
+        internal bool IsKnownToYou { get; set; }
+
         public ExileTop(PlayerSet who, Amount count)
         {
             _who = who;
@@ -262,7 +268,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) return;
             var names = IsHidden ? $"{cards.Count} face-down {(cards.Count == 1 ? "card" : "cards")}" : string.Join(", ", cards.Select(id => context.State.GetCard(id).Name));
             context.Game.Write($"{names} {(cards.Count == 1 ? "is" : "are")} exiled.");
-            if (IsHidden) context.Game.ExileFaceDown(cards);
+            if (IsHidden) context.Game.ExileFaceDown(cards, IsKnownToYou ? context.ControllerId : (int?)null);
             else context.Game.MoveCards(cards, ZoneType.Exile);
             // For "cards exiled with this enchantment".
             if (context.Item?.SourceSnapshot != null) context.Game.LinkExiledCards(context.Item, cards, false);

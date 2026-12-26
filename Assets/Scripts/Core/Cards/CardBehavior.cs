@@ -27,6 +27,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For "you may behold a Jace": one on the battlefield counts as well.</summary>
         internal bool IsBeheld { get; set; }
+        /// <summary>For "As ~ enters, turn all other nontoken creatures face down." It is done before anybody can see it on the battlefield.</summary>
+        internal Action<Engine.IGameEffects, CardInstance> Does { get; set; }
+
+        /// <summary>For "enters with your choice of a flying or vigilance counter on it", or null.</summary>
+        internal IReadOnlyList<string> CounterChoice { get; set; }
+
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
 
@@ -239,6 +245,9 @@ namespace Commander.Core.Cards
         /// <summary>For "If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
         public bool MayBeginInPlay { get; internal set; }
 
+        /// <summary>What a spell notes as it is cast, for "if you controlled a Faerie as you cast this spell". A condition counts as 1 or 0.</summary>
+        internal List<Amount> AsCast { get; private set; } = new List<Amount>();
+
         /// <summary>What happens later when a player shows the card from their opening hand, or null.</summary>
         internal Effect OpeningReveal { get; set; }
 
@@ -329,6 +338,9 @@ namespace Commander.Core.Cards
         /// <summary>For a land with mayhem: when its owner may play it from their graveyard.</summary>
         internal Condition PlaysFromGraveyardIf { get; set; }
 
+        /// <summary>For "Counters remain on ~ as it moves to any zone other than a player's hand or library."</summary>
+        internal bool KeepsCounters { get; set; }
+
         /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
         internal string NewNameOfHost { get; set; }
 
@@ -389,6 +401,7 @@ namespace Commander.Core.Cards
                 CostsLess = CostsLess,
                 CostsLessForTarget = CostsLessForTarget,
                 CostsLessForStackTarget = CostsLessForStackTarget,
+                KeepsCounters = KeepsCounters,
                 NewNameOfHost = NewNameOfHost,
                 NotedAsCast = NotedAsCast,
                 PlaysFromGraveyardIf = PlaysFromGraveyardIf,
@@ -401,6 +414,7 @@ namespace Commander.Core.Cards
                 ExiledInsteadOfGraveyard = ExiledInsteadOfGraveyard,
                 ExiledInsteadOfDying = ExiledInsteadOfDying,
                 MayBeginInPlay = MayBeginInPlay,
+                AsCast = AsCast,
                 OpeningReveal = OpeningReveal,
                 BeginsLaterWith = BeginsLaterWith,
                 IsSacrificedAfterFlash = IsSacrificedAfterFlash,

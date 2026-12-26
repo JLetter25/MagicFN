@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Commander.Core.Effects;
 using Commander.Core.State;
@@ -21,6 +22,16 @@ namespace Commander.Core.Cards
 
         /// <summary>For "pay life equal to ...", or null.</summary>
         public Amount LifeAmount { get; internal set; }
+
+        /// <summary>The same cost with a number for "life equal to its power", which the effect that asks for it knows and the payment does not.</summary>
+        internal Cost For(EffectContext context)
+        {
+            if (LifeAmount == null) return this;
+            var cost = (Cost)MemberwiseClone();
+            cost.Life += Math.Max(0, LifeAmount.Evaluate(context));
+            cost.LifeAmount = null;
+            return cost;
+        }
 
         /// <summary>For "pay X life".</summary>
         public bool IsLifeX { get; internal set; }
@@ -145,6 +156,9 @@ namespace Commander.Core.Cards
         internal CardFilter Reveal { get; set; }
         internal int RevealCount { get; set; }
 
+        /// <summary>For "behold a Dragon": what the player controls counts as well.</summary>
+        internal bool IsBeheld { get; set; }
+
         /// <summary>For "discard a card with mana value X" and "sacrifice an artifact with mana value X".</summary>
         internal bool IsOfValueX { get; set; }
 
@@ -224,7 +238,7 @@ namespace Commander.Core.Cards
                 if (Craft != null) parts.Add("exile " + Craft.Text);
                 if (ExertsSource) parts.Add("exert this");
                 if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
-                if (RevealCount > 0) parts.Add($"reveal {RevealCount} {Reveal.Text}");
+                if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {RevealCount} {Reveal.Text}");
                 if (UnattachesSource) parts.Add("unattach this");
                 if (Also != null) parts.Add(Also.Text);
                 if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");

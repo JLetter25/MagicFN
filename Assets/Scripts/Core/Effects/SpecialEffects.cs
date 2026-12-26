@@ -75,7 +75,7 @@ namespace Commander.Core.Effects
                 var payment = new Outcome();
                 foreach (var (text, cost) in _ways)
                 {
-                    foreach (var request in context.Game.Pay(player.PlayerId, cost, text + "?", context.Source, payment)) yield return request;
+                    foreach (var request in context.Game.Pay(player.PlayerId, cost.For(context), text + "?", context.Source, payment)) yield return request;
                     if (payment.IsSuccess) break;
                 }
                 if (payment.IsSuccess) continue;
@@ -345,11 +345,17 @@ namespace Commander.Core.Effects
             _isUntilEndOfTurn = isUntilEndOfTurn;
         }
 
+        /// <summary>For "until your next turn", or "until the next end step" of any player.</summary>
+        internal Duration? Lasts { get; set; }
+
+        /// <summary>What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it."</summary>
+        internal bool IsLastKnown { get; set; }
+
         protected override void Apply(EffectContext context)
         {
-            foreach (var original in _original.Find(context).Take(1).ToList())
+            foreach (var original in (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Take(1).ToList())
             {
-                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face.Name), _isUntilEndOfTurn);
+                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face.Name), _isUntilEndOfTurn, Lasts, context.ControllerId);
             }
         }
     }
@@ -461,6 +467,9 @@ namespace Commander.Core.Effects
         private readonly int _count;
         public SplitIntoPiles(int count) => _count = count;
 
+        /// <summary>For "and the other on the bottom of your library in any order".</summary>
+        internal bool IsRestOnBottom { get; set; }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var player = context.Controller;
@@ -482,7 +491,7 @@ namespace Commander.Core.Effects
             var choose = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: which pile goes into your hand?", context.Source.InstanceId, Describe(first), Describe(second));
             yield return choose;
             context.Game.MoveCards((choose.IsYes ? first : second).Select(c => c.InstanceId).ToList(), ZoneType.Hand);
-            context.Game.MoveCards((choose.IsYes ? second : first).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+            context.Game.MoveCards((choose.IsYes ? second : first).Select(c => c.InstanceId).ToList(), IsRestOnBottom ? ZoneType.Library : ZoneType.Graveyard, toLibraryBottom: IsRestOnBottom);
         }
     }
 

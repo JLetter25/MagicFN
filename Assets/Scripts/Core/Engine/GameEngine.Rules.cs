@@ -17,6 +17,7 @@ namespace Commander.Core.Engine
         private void EndTemporaryRules(Func<Duration, int, int, bool> isOver)
         {
             State.PlayPermissions.RemoveAll(p => isOver(p.Duration, p.PlayerId, p.Turn));
+            EndLastingCopies(isOver);
             if (State.RuleEffects.RemoveAll(e => isOver(e.Duration, e.ControllerId, e.Turn)) > 0) State.Touch();
             EndEffects(e => isOver(e.Duration, e.ControllerId, e.Turn));
         }

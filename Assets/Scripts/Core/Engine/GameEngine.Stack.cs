@@ -222,6 +222,7 @@ namespace Commander.Core.Engine
             foreach (var id in item.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct())
             {
                 var card = State.GetCard(id);
+                if (card.Zone == ZoneType.Stack) Trigger(new TriggerEvent(TriggerType.SpellBecomesTarget) { Card = card, PlayerId = item.ControllerId, Item = item });
                 if (card.Zone != ZoneType.Battlefield) continue;
                 var happened = new TriggerEvent(TriggerType.BecomesTarget) { Card = card, PlayerId = item.ControllerId, Item = item };
                 Trigger(happened);
@@ -293,7 +294,7 @@ namespace Commander.Core.Engine
             {
                 MoveCard(card, ZoneType.Hand, text: $"{card.Name} returns to its owner's hand.");
             }
-            else if (card.HasKeyword(Keyword.Rebound) && item.CastFrom == ZoneType.Hand)
+            else if (item.CastFrom == ZoneType.Hand && (card.HasKeyword(Keyword.Rebound) || IsGivenRebound(item, card)))
             {
                 MoveCard(card, ZoneType.Exile, text: $"{card.Name} rebounds.");
                 ReboundLater(card, item.ControllerId);
@@ -320,6 +321,10 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>"At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost."</summary>
+        /// <summary>"That spell gains rebound."</summary>
+        private bool IsGivenRebound(StackItem item, CardInstance card) => State.FindRules(RuleType.SpellsHaveKeyword, State.GetPlayer(item.ControllerId))
+            .Any(r => Keyword.Is(r.Ability.Rule.Keyword, Keyword.Rebound) && r.Fits(r.Ability.Rule.Cards, card));
+
         private void ReboundLater(CardInstance card, int playerId)
         {
             if (card.Zone != ZoneType.Exile) return;

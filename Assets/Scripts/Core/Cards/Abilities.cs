@@ -60,6 +60,9 @@ namespace Commander.Core.Cards
         /// <summary>For "You may choose the same mode more than once."</summary>
         internal bool MayRepeatModes { get; set; }
 
+        /// <summary>For "choose up to X, where X is the number of Lesson cards in your graveyard", or null.</summary>
+        internal Amount ModeCount { get; set; }
+
         /// <summary>For "choose up to five {P} worth of modes", or null.</summary>
         internal int? MaximumWorth { get; set; }
 
@@ -82,7 +85,11 @@ namespace Commander.Core.Cards
         /// <summary>For "you may choose both instead": unless this is true, only one mode can be chosen.</summary>
         public Condition MoreModesIf { get; internal set; }
 
-        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : !HasOwnPlayerForEachMode ? MaximumModes
+        /// <summary>Together with <see cref="MoreModesIf"/>, for "choose both instead" without "you may".</summary>
+        internal bool NeedsMoreModes { get; set; }
+
+        internal int GetMinimumModes(EffectContext context) => NeedsMoreModes && MoreModesIf?.IsMet(context) == true ? MaximumModes : MinimumModes;
+        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : ModeCount != null ? System.Math.Min(MaximumModes, ModeCount.Evaluate(context)) : !HasOwnPlayerForEachMode ? MaximumModes
             : System.Math.Min(MaximumModes, Modes.SelectMany(m => m.Targets.Where(t => t.Players != null)).SelectMany(t => Targeting.GetLegalTargets(t, context)).Where(t => t.PlayerId != null).Distinct().Count());
 
         public bool IsModal => Modes.Count > 1;
@@ -227,8 +234,9 @@ namespace Commander.Core.Cards
         BecomesTapped,
         Sacrificed,
 
-        /// <summary>By a spell or ability, whose controller did it, and not by damage.</summary>
+        /// <summary>A permanent is destroyed, whatever happens to it instead of going to the graveyard. DoneBy is whose spell or ability did it, or null for damage.</summary>
         IsDestroyed,
+
         /// <summary>The last defense counter was removed from a battle.</summary>
         Defeated,
         TokenCreated,
@@ -252,6 +260,13 @@ namespace Commander.Core.Cards
 
         /// <summary>An Aura or Equipment comes off and stays on the battlefield. Amount is the number of the permanent it was on.</summary>
         BecomesUnattached,
+
+        /// <summary>An Aura or Equipment is put onto a permanent, whose number is the Amount. Also an Aura that enters attached to it.</summary>
+        BecomesAttached,
+
+        /// <summary>A commander is put into the command zone.</summary>
+        PutIntoCommandZone,
+
         /// <summary>A card was discarded for its own cycling ability. The amount is the X that was paid.</summary>
         Cycles,
         /// <summary>An ability was activated that is not a mana ability. The item is that ability.</summary>
@@ -299,6 +314,9 @@ namespace Commander.Core.Cards
         /// <summary>All damage that a player was dealt at one moment.</summary>
         PlayerIsDealtDamage,
         PlayerBecomesTarget,
+
+        /// <summary>Like BecomesTarget, for a spell on the stack.</summary>
+        SpellBecomesTarget,
         CounterRemoved,
         LosesGame,
 
@@ -532,6 +550,9 @@ namespace Commander.Core.Cards
         /// <summary>For ExileInsteadOfGraveyard: what else happens to the card that is exiled.</summary>
         internal System.Action<Engine.IGameEffects, CardInstance> AfterExile { get; set; }
 
+        /// <summary>For ExileInsteadOfGraveyard: what else happens then to the permanent that does it, for the one that is exiled as it last was.</summary>
+        internal System.Action<Engine.IGameEffects, CardInstance, CardSnapshot> ExilesFor { get; set; }
+
         // For tokens.
         public string OnlyTokenName { get; internal set; }
         public bool OnlyCreatureTokens { get; internal set; }
@@ -699,6 +720,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "for each target".</summary>
         internal bool IsForEachTarget { get; set; }
+
+        /// <summary>For "the next spell you cast this turn costs {2} less to cast".</summary>
+        internal bool IsOnlyNext { get; set; }
 
         /// <summary>For "for each card with the same name as that spell": how many times it counts for the card that is cast.</summary>
         internal Func<EffectContext, CardInstance, int> TimesFor { get; set; }

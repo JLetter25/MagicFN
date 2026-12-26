@@ -27,6 +27,31 @@ namespace Commander.Core.Cards
             _behavior.UnimplementedLines.Add(SplitLines(oracleText).First());
         }
 
+        private static readonly Regex AwakenLine = new Regex(@"^Awaken (?<n>\d+)—(?<cost>(?:\{[^}]+\})+)(?: \(.*\))?$", Options);
+
+        /// <summary>"If you cast this spell for its awaken cost, also put six +1/+1 counters on target land you control, and it becomes a 0/0 Elemental creature with haste. It's still a land."</summary>
+        private void AddAwaken(string oracleText)
+        {
+            if (_behavior.Alternate?.Name != AlternateFace.Awaken) return;
+            var lines = SplitLines(oracleText).ToList();
+            var line = lines.First(o => AwakenLine.IsMatch(o));
+            var number = AwakenLine.Match(line).Groups["n"].Value;
+            var text = string.Join("\n", lines.Where(o => o != line).Append($"Put {number} +1/+1 counters on target land you control. It becomes a 0/0 Elemental creature with haste that's still a land."));
+            var meaning = Parse(_name, "", _typeLine, text);
+            (_behavior.Alternate.Text, _behavior.Alternate.Meaning) = (text, meaning);
+            if (meaning.UnimplementedLines.Count == 0) return;
+            _behavior.Alternate = null;
+            _behavior.ImplementedLines.Remove(line);
+            _behavior.UnimplementedLines.Add(line);
+        }
+
+        private bool TryAwaken(string line)
+        {
+            var match = AwakenLine.Match(line);
+            if (match.Success && _isSpell) _behavior.Alternate = new AlternateFace(AlternateFace.Awaken) { Cost = ManaCost.Parse(match.Groups["cost"].Value) };
+            return match.Success && _isSpell;
+        }
+
         private bool TryAlternateLine(string line)
         {
             var other = Regex.Match(line, @"^You may cast ~ from your graveyard using its (?<name>bestow|mutate) ability\.$", Options);

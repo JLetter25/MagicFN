@@ -164,7 +164,7 @@ namespace Commander.Core.Cards
             if (cost?.Sacrifice != null) _scope.Mention(cost.SacrificeCount == 1 ? _scope.Sacrificed = CardSet.Sacrificed : null);
             else if (cost?.Discard != null) _scope.Mention(null);
             var then = cost == null ? null : ParseSentence(m.Groups["then"].Value);
-            return then == null ? null : new OptionalMay(Capitalize(m.Groups["cost"].Value) + "?", then) { Who = who, Cost = cost };
+            return then == null ? null : new OptionalMay(Wording.Capitalize(m.Groups["cost"].Value) + "?", then) { Who = who, Cost = cost };
         }
 
         private Effect TakeFromTop(Match m, string what, bool takesAll = false)
@@ -224,7 +224,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(LateMiddlePassages).Concat(SeldomPassages).Concat(SeldomStories) : Array.Empty<Rule>()))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages) : Array.Empty<Rule>()))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -312,7 +312,8 @@ namespace Commander.Core.Cards
         /// <summary>
         /// Targets are chosen before anything happens, so their number and limit cannot depend on what the effect itself does.
         /// </summary>
-        private bool IsKnownBeforeTargets(string what) => IsAboutEvent(what) || (!_isSpell && what.Equals("the number of nonland cards milled this way", StringComparison.OrdinalIgnoreCase)) ||
+        private bool IsKnownBeforeTargets(string what) => IsAboutEvent(what) || (_isSeldom && KnownFromEvent.IsMatch(what)) ||
+            (!_isSpell && what.Equals("the number of nonland cards milled this way", StringComparison.OrdinalIgnoreCase)) ||
             Regex.IsMatch(what, "^(?:twice |half |one plus |\\w+ plus )?(?:the number of |your |~'s |the greatest |the amount of (?:life|mana) |the highest |the total )", Options) &&
             !Regex.IsMatch(what, @"this way|sacrificed|discarded|\b(?:that|those|its|it|them|target)\b", Options);
 
@@ -326,7 +327,7 @@ namespace Commander.Core.Cards
         private static readonly Regex ForEach = new Regex(@"^(?:for each (?<noun>[^,]+), (?<rest>.+)|(?<rest>.+) for each (?<noun>[^,]+?)(?<tail> until end of turn)?)$", Options);
         private static readonly Regex May = new Regex(@"^(?<who>.+?) may (?<rest>.+)$", Options);
         private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
-            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
+            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|the exiled card's owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
 
         /// <summary>
         /// How many parts of the current line have been tried. A long list of conditions can be taken apart in millions of ways, which
@@ -1011,7 +1012,8 @@ namespace Commander.Core.Cards
             }
             else
             {
-                for (var i = first; i < targets.Count; i++) targets[i].NeedsX = i - first + 1;
+                // X can be 0, and then there is no target.
+                for (var i = first; i < targets.Count; i++) (targets[i].NeedsX, targets[i].IsOptional) = (i - first + 1, true);
             }
             ShareAmongTargets(first, new Division(amount, "damage"));
             return new DivideDamage(amount, first, targets.Count - first);

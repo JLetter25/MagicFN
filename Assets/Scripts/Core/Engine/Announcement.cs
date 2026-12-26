@@ -356,7 +356,7 @@ namespace Commander.Core.Engine
             {
                 if (!Targeting.CanChooseAll(TargetSpecs, Context)) return $"There is no legal target for {name}.";
             }
-            else if (GetPossibleModes().Count() < (Ability.MayRepeatModes ? 1 : Ability.MinimumModes))
+            else if (GetPossibleModes().Count() < (Ability.MayRepeatModes ? 1 : Ability.GetMinimumModes(Context)))
             {
                 return $"There is no legal target for {name}.";
             }
@@ -427,7 +427,7 @@ namespace Commander.Core.Engine
                 case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && cost.PermanentExile.Matches(c, Context));
                 case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
                 case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
-                case CostKind.Reveal: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Reveal.Matches(c, Context));
+                case CostKind.Reveal: return Player.Hand.Concat(cost.IsBeheld ? Player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != Card && IsFree(c) && cost.Reveal.Matches(c, Context));
                 default: return Player.Battlefield.Where(c => IsFree(c) && cost.Return.Matches(c, Context));
             }
         }
@@ -650,7 +650,14 @@ namespace Commander.Core.Engine
                 else _extraGeneric -= change.Less.Generic * times;
             }
             if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = mana.Minus(less, false);
-            _extraGeneric -= (Face.Behavior.CostsLess?.Evaluate(Context) ?? 0) + (Option?.CostsLess?.Evaluate(Context) ?? 0);
+            if (Option != null)
+            {
+                foreach (var rule in State.FindRules(RuleType.OptionCostsLess, Player).Where(r => r.Ability.Rule.Keyword == Option.Name))
+                {
+                    _extraGeneric -= rule.Ability.Rule.Amount.Evaluate(new EffectContext(State, rule.Source, rule.ControllerId));
+                }
+            }
+            _extraGeneric -= (Face.Behavior.CostsLess?.Evaluate(Context) ?? 0) + (Option?.CostsLess?.Evaluate(Context) ?? 0) + (Permission?.CostsLess?.Evaluate(Context) ?? 0);
             if (State.FindRules(RuleType.PaysLifeForBlack, Player).Any()) mana = mana.WithPhyrexianBlack();
             foreach (var rule in State.FindRules(RuleType.PaysLifeForOneSymbol, Player).Where(r => r.Ability.Rule.Cards.MatchesSpell(Card, FaceIndex, new EffectContext(State, r.Source, r.ControllerId))))
             {

@@ -61,6 +61,7 @@ namespace Commander.Core.State
             Toughness = ParseNumber(toughness);
             HasVariableToughness = toughness != null && !int.TryParse(toughness, out _);
             Loyalty = ParseNumber(loyalty);
+            HasLoyaltyX = loyalty == "X";
             Defense = ParseNumber(defense);
         }
 
@@ -74,6 +75,7 @@ namespace Commander.Core.State
             Power = changes.Power ?? original.Power;
             Toughness = changes.Toughness ?? original.Toughness;
             Loyalty = changes.Loyalty ?? original.Loyalty;
+            HasLoyaltyX = original.HasLoyaltyX;
             Defense = original.Defense;
             HasVariableToughness = original.HasVariableToughness && changes.Toughness == null;
             _types = original._types.Where(t => (!changes.ReplacesCardTypes || t == "Legendary" || t == "Snow" || t == "Basic") && (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();
@@ -91,6 +93,7 @@ namespace Commander.Core.State
         {
             (Name, ManaCost, TypeLine, Colors, _types) = (original.Name, original.ManaCost, original.TypeLine, original.Colors, original._types);
             (Power, Toughness, Loyalty, Defense) = (original.Power, original.Toughness, original.Loyalty, original.Defense);
+            HasLoyaltyX = original.HasLoyaltyX;
             (OracleText, Behavior, HasVariableToughness) = (text.OracleText, text.Behavior, text.Behavior.Toughness != null);
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
@@ -107,6 +110,9 @@ namespace Commander.Core.State
         public int Power { get; }
         public int Toughness { get; }
         public int Loyalty { get; }
+
+        /// <summary>Whether its loyalty is the X that was chosen for its cost.</summary>
+        internal bool HasLoyaltyX { get; }
 
         /// <summary>For battles.</summary>
         public int Defense { get; }

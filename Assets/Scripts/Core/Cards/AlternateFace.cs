@@ -7,7 +7,7 @@ namespace Commander.Core.Cards
 {
     /// <summary>
     /// What a card can be cast as besides what is printed at its top: an Aura with bestow, a part of another creature
-    /// with mutate, a smaller creature with prototype, or a spell without the words in brackets with cleave. It is used like one more face of the card.
+    /// with mutate, a smaller creature with prototype, or a spell without the words in brackets with cleave or that does something more with awaken. It is used like one more face of the card.
     /// </summary>
     internal sealed class AlternateFace
     {
@@ -15,6 +15,7 @@ namespace Commander.Core.Cards
         public const string Mutate = "Mutate";
         public const string Prototype = "Prototype";
         public const string Cleave = "Cleave";
+        public const string Awaken = "Awaken";
 
         public AlternateFace(string name) => Name = name;
 
@@ -30,7 +31,7 @@ namespace Commander.Core.Cards
         /// <summary>"You may cast this card from your graveyard using its bestow ability." Also for mutate.</summary>
         public bool IsFromGraveyardToo { get; set; }
 
-        /// <summary>For cleave: the text without the words in brackets. Null means the same text.</summary>
+        /// <summary>For cleave: the text without the words in brackets. For awaken: with one more sentence. Null means the same text.</summary>
         public string Text { get; set; }
 
         /// <summary>What that text does.</summary>

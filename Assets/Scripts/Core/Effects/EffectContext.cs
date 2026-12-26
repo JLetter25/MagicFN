@@ -316,9 +316,13 @@ namespace Commander.Core.Effects
         /// The card as it is if it has not moved, or else as it was when this effect last knew it. For a permanent that is the
         /// moment in which it left the battlefield, and not the one in which an ability triggered for it (608.2h).
         /// </summary>
-        public CardSnapshot Remember(CardInstance card) =>
-            !_snapshots.TryGetValue(card.InstanceId, out var snapshot) || snapshot.ZoneChangeCount == card.ZoneChangeCount ? new CardSnapshot(card)
+        public CardSnapshot Remember(CardInstance card)
+        {
+            // "Return ~ to its owner's hand. If you do, create a number of tokens equal to its toughness."
+            if (!_snapshots.TryGetValue(card.InstanceId, out var snapshot) && card == Source && card.Zone != ZoneType.Battlefield) snapshot = Item?.SourceSnapshot;
+            return snapshot == null || snapshot.ZoneChangeCount == card.ZoneChangeCount ? new CardSnapshot(card)
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
+        }
 
         /// <summary>How much mana was spent on spells that are gone, for an effect that happens later. By the number of the card.</summary>
         internal Dictionary<int, int> SpentBefore { get; } = new Dictionary<int, int>();

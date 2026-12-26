@@ -37,7 +37,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseSeldomSentence(string text)
         {
-            if (_behavior.Notes == EnteringNote.OtherCreature && Regex.IsMatch(text, @"\bthe chosen creature\b", Options))
+            if (_behavior.Notes == EnteringNote.OtherCreature && (_scope.That == null || Regex.IsMatch(text, @"\bthe chosen creature\b", Options)) && Regex.IsMatch(text, @"\b(?:the chosen|that) creature\b", Options))
             {
                 _scope.That = new CardSet("the chosen creature", c => c.Remember(c.Source).NotedCard is (int CardId, int ZoneChanges) noted && c.State.TryGetCard(noted.CardId, out var card) && card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == noted.ZoneChanges
                     ? new[] { card } : Array.Empty<CardInstance>());
@@ -203,7 +203,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?<what>.*?\bclash with an opponent\.) If you win, (?<then>.+)", (p, m) => p.ParseEffect($"{m.Groups["what"].Value} If you win the clash, {m.Groups["then"].Value}")),
 
             // "You may pay any amount of {E}. If you do, put that many +1/+1 counters on ~."
-            new Rule(@"You may pay (?<n>any amount of|one or more|an amount of|X|[a-z]+) \{E\}(?: equal to (?<what>[^.]+?))?\.(?: (?<how>If|When) you do, (?<then>.+)| (?<rest>.+))", (p, m) =>
+            new Rule(@"You may pay (?<n>any amount of|one or more|an amount of|X|[a-z]+) \{E\}(?: equal to (?<what>[^.]+?))?\.(?: (?<how>If|When) you do, (?<then>.+)| (?<rest>.+)|$)", (p, m) =>
             {
                 var n = m.Groups["n"].Value.ToLowerInvariant();
                 Amount amount = null;
@@ -232,7 +232,8 @@ namespace Commander.Core.Cards
                         c.Selected.AddRange(kept.Find(c).Select(o => o.InstanceId));
                     }), when);
                 }
-                else then = p.ParseEffect(m.Groups[m.Groups["then"].Success ? "then" : "rest"].Value);
+                else if (m.Groups["then"].Success || m.Groups["rest"].Success) then = p.ParseEffect(m.Groups[m.Groups["then"].Success ? "then" : "rest"].Value);
+                else if (p._isSpell && n == "any amount of") then = new Sequence(); // The next lines of the spell say what for.
                 if (then == null) return null;
                 var isAlways = !m.Groups["then"].Success;
                 return new Script(c => SeldomScripts.PayEnergy(c, amount, n == "one or more" ? 1 : 0, then, isAlways));

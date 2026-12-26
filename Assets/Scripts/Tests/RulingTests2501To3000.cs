@@ -682,7 +682,7 @@ namespace Commander.Tests
             game.Put(0, Real("Ashiok, Dream Render"));
             var cards = game.Player(1).Hand.Count;
             game.Resolve(1, Sorcery("Search your library for a card, put that card into your hand, then shuffle."), "G");
-            Assert.That((game.State.PendingChoice, game.Player(1).Hand.Count), Is.EqualTo(((ChoiceRequest)null, cards)));
+            Assert.That((game.State.PendingChoice == null, game.Player(1).Hand.Count), Is.EqualTo((true, cards)));
             game.Resolve(1, Sorcery("Search your library for a basic land card, put it onto the battlefield, then shuffle."), "G");
             Assert.That(game.State.PendingChoice, Is.Null);
         }
@@ -836,7 +836,7 @@ namespace Commander.Tests
             }
             game.Resolve(0, Instant("You gain 3 life."), "G");
             game.ResolveStack();
-            Assert.That((game.State.PendingChoice, Counters(paragon)), Is.EqualTo(((ChoiceRequest)null, 5)));
+            Assert.That((game.State.PendingChoice == null, Counters(paragon)), Is.EqualTo((true, 5)));
         }
 
         [Test]

@@ -773,7 +773,7 @@ namespace Commander.Tests
             game.ResolveStack();
             Assert.That(game.Player(1).Life, Is.InRange(34, 39));
             if (players == 2) Assert.That(hex.AttachedToPlayerId, Is.EqualTo(1), "the only opponent keeps it");
-            else Assert.That(hex.AttachedToPlayerId, Is.AnyOf(2, 3));
+            else Assert.That(hex.AttachedToPlayerId, Is.EqualTo(2).Or.EqualTo(3));
         }
 
         [Test]

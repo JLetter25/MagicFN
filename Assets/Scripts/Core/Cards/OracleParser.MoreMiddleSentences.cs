@@ -142,9 +142,9 @@ namespace Commander.Core.Cards
                 p._scope.Those = CardSet.Selected;
                 return new ExileTop(PlayerSet.You, count);
             }),
-            new Rule("(?<back>return .+? from your graveyard to the battlefield) tapped and attacking(?<with> with an? .+? counter on it)?", (p, m) =>
+            new Rule("(?<back>return .+? from your graveyard to the battlefield)(?<tapped> tapped and)? attacking(?<with> with an? .+? counter on it)?", (p, m) =>
             {
-                var back = p.ParseSentence(m.Groups["back"].Value + " tapped" + m.Groups["with"].Value);
+                var back = p.ParseSentence(m.Groups["back"].Value + (m.Groups["tapped"].Success ? " tapped" : "") + m.Groups["with"].Value);
                 if (back == null) return null;
                 var cards = p._scope.It ?? CardSet.Source;
                 return new Sequence(back, new JoinAttack(cards));

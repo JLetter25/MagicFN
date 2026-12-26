@@ -512,7 +512,7 @@ namespace Commander.Core.Cards
             new Rule("(?<cards>[a-z ]+ your opponents control) attack this turn if able", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }, Duration.EndOfTurn) : null),
             new Rule("(?<cards>target .+?|that creature|it|that token|those tokens|those creatures|they) attacks? (?:this turn|this combat) if able", (p, m) =>
-                p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }), allowGroups: true)),
+                p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }) { IsOnlyThisCombat = m.Value.Contains("this combat") }, allowGroups: true)),
             new Rule("(?<cards>.+? your opponents control) attack each combat if able and attack a player other than you if able until your next turn", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, c => new Modification { Keywords = new[] { Keyword.GoadedBy + c.ControllerId } }, Duration.UntilYourNextTurn) : null),
             new Rule("(?<cards>.+?) gains? (?<keywords>[a-z, ]+?),? and \"(?<quoted>[^\"]+)\" until end of turn", (p, m) =>

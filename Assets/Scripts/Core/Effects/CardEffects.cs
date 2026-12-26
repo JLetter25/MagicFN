@@ -102,7 +102,7 @@ namespace Commander.Core.Effects
         /// <summary>For "until this enchantment leaves the battlefield".</summary>
         public bool UntilSourceLeaves { get; internal set; }
 
-        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context);
+        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context) && _cards.Find(context).Any(c => c.CanBeExiled);
 
         protected override void Apply(EffectContext context)
         {
@@ -290,7 +290,7 @@ namespace Commander.Core.Effects
                 devoured.Add(ask.CardId.Value);
             }
             if (devoured.Count == 0) yield break;
-            context.Game.Sacrifice(devoured);
+            context.Game.Sacrifice(devoured, isByEffect: false);
             context.Game.AddCounters(token.InstanceId, CounterType.PlusOnePlusOne, devoured.Count * rule.Devours);
         }
     }
@@ -328,6 +328,13 @@ namespace Commander.Core.Effects
                 foreach (var request in context.Game.CreateTokenCopies(player.PlayerId, originals, count, IsTapped, _changes, context.Selected)) yield return request;
             }
             foreach (var card in context.Selected.Select(context.State.GetCard)) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
+            if (_changes?.Abilities.IsAboutExiledCard != true) yield break;
+            // All tokens of this one time mean the card that was exiled for them, and no other one. A copy of such a token means none (607.1d).
+            var exiled = context.MovedCards.Where(m => m.To == ZoneType.Exile).Select(m => m.Card).Where(o => context.State.TryGetCard(o.CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == o.ZoneChangeCount + 1).ToList();
+            foreach (var token in context.Selected.Select(context.State.GetCard))
+            {
+                context.State.LinkedExiles.AddRange(exiled.Select(o => new LinkedExile(token.InstanceId, token.ZoneChangeCount, context.State.GetCard(o.CardId)) { IsForToken = true }));
+            }
         }
     }
 
@@ -496,10 +503,16 @@ namespace Commander.Core.Effects
         /// <summary>For "until your next turn", and for changes that never end, such as "it gains haste".</summary>
         public Duration Duration { get; internal set; }
 
+        /// <summary>For "this combat". The change is over when there is another combat phase in the same turn.</summary>
+        internal bool IsOnlyThisCombat { get; set; }
+
         internal bool RemovesAbilities(EffectContext context) => _create(context)?.RemovesAbilities == true;
 
-        protected override void Apply(EffectContext context) =>
-            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration, context.ControllerId));
+        protected override void Apply(EffectContext context)
+        {
+            var (state, number) = (context.State, context.State.CombatsThisTurn);
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration, context.ControllerId) { IsOver = IsOnlyThisCombat ? () => state.CombatsThisTurn != number : (Func<bool>)null });
+        }
     }
 
     public sealed class GainControl : SimpleEffect
@@ -551,14 +564,14 @@ namespace Commander.Core.Effects
 
         /// <summary>Only the controller of a permanent can sacrifice it.</summary>
         private IEnumerable<CardInstance> FindCertain(EffectContext context) =>
-            _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && !c.HasKeyword(Keyword.CannotBeSacrificed));
+            _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && c.CanBeSacrificed);
 
         internal override bool IsPossible(EffectContext context)
         {
             if (_cards != null) return FindCertain(context).Any();
             var count = _count.Evaluate(context);
             return count <= 0 || count == int.MaxValue ||
-                _who.Find(context).Any(p => p.Battlefield.Count(c => !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)) >= count);
+                _who.Find(context).Any(p => p.Battlefield.Count(c => c.CanBeSacrificed && _filter.Matches(c, context)) >= count);
         }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
@@ -577,7 +590,7 @@ namespace Commander.Core.Effects
                     context.AmountByPlayer[player.PlayerId] = 0;
                     for (var i = 0; i < count; i++)
                     {
-                        var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)).ToList();
+                        var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && c.CanBeSacrificed && _filter.Matches(c, context)).ToList();
                         if (options.Count <= count - i)
                         {
                             // Everything there is, so there is nothing to choose.

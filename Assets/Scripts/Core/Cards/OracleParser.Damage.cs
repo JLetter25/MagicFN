@@ -195,6 +195,16 @@ namespace Commander.Core.Cards
                     foreach (var player in c.State.LivingPlayers.ToList()) game.AddPlayerCounters(player.PlayerId, CounterType.Rad, count);
                 };
             }
+            var draw = Regex.Match(text, "^(?:you|~'s controller) and that player each draw (?:that many cards|(?<half>half) that many cards, rounded (?<round>up|down))$", Options);
+            if (draw.Success)
+            {
+                return (game, c, _, target, amount) =>
+                {
+                    var count = !draw.Groups["half"].Success ? amount : draw.Groups["round"].Value.Equals("up", StringComparison.OrdinalIgnoreCase) ? (amount + 1) / 2 : amount / 2;
+                    var both = new PlayerSet("both players", o => o.State.TurnOrderFrom(o.State.ActivePlayerId).Where(p => p.PlayerId == o.ControllerId || p.PlayerId == target.PlayerId));
+                    if (count > 0) game.DoAsItHappens(c.Source, new DrawCards(both, count));
+                };
+            }
             return null;
         }
 

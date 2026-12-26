@@ -57,7 +57,7 @@ namespace Commander.Core.Effects
             var given = new List<int>();
             while (true)
             {
-                var left = c.Controller.Battlefield.Where(o => what.Matches(o, c) && !given.Contains(o.InstanceId) && !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+                var left = c.Controller.Battlefield.Where(o => what.Matches(o, c) && !given.Contains(o.InstanceId) && o.CanBeSacrificed).ToList();
                 if (left.Count == 0) break;
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice any number, and return as many cards ({given.Count} so far).", left, "Sacrifice {0}", "Nothing more");
                 yield return ask;

@@ -647,7 +647,7 @@ namespace Commander.Core.Cards
             @"with (?<high>toughness greater than its power|power greater than its toughness)|" +
             @"(?<xcost>with \{X\} in (?:its|their) mana costs?|with a mana cost that contains \{X\})|" +
             @"(?<notowned>(?:you control )?but don't own|you control but don't own|(?:you|they) don't own)|" +
-            @"with (?<either>[a-z ]+ or (?!less|greater|lesser)[a-z ]+)|" +
+            @"with (?<either>[a-z ]+ or (?!less|greater|lesser|more )[a-z ]+)|" +
             @"with (?<any>flying|defender|decayed|toxic|a counter|counters))$", Options);
 
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)

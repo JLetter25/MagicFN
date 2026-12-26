@@ -64,16 +64,18 @@ namespace Commander.Core.Cards
 
             // ------------------------------------------------------------ Dice
 
-            new Rule(@"(?<first>.+?[.,] (?:then )?)?roll (?<n>an?|#) d(?<sides>\d+)(?:(?: and add|, plus) (?<plus>[^.\n]+?)| for each player being attacked(?<highest> and ignore all but the highest roll)| and ignore the (?<lowest>lower|lowest) roll)?\.(?<table>\n[\s\S]+)", (p, m) =>
+            new Rule(@"(?<first>.+?[.,] (?:then )?)?roll (?<n>an?|#) d(?<sides>\d+)(?:(?: and add|, plus) (?<plus>[^.\n]+?)| and subtract (?<minus>[^.\n]+?)| for each player being attacked(?<highest> and ignore all but the highest roll)| and ignore the (?<lowest>lower|lowest) roll)?\.(?: If the result is 0 or less, (?<none>[^.\n]+)\.)?(?<table>\n[\s\S]+)", (p, m) =>
             {
                 Effect first = null;
                 if (m.Groups["first"].Success && (first = p.ParseEffect(Regex.Replace(m.Groups["first"].Value, @",? ?(?:then )?$", "", Options).Trim().TrimEnd('.') + ".")) == null) return null;
-                var plus = m.Groups["plus"].Success ? p.ParseExpression(m.Groups["plus"].Value) : 0;
+                var plus = m.Groups["plus"].Success ? p.ParseExpression(m.Groups["plus"].Value) : m.Groups["minus"].Success ? p.ParseExpression(m.Groups["minus"].Value)?.Negate() : 0;
+                var none = m.Groups["none"].Success ? p.ParseSentence(m.Groups["none"].Value) : null;
                 var count = m.Groups["highest"].Success ? new Amount("players being attacked", c => c.State.Combat?.Attackers.Select(a => a.Target.PlayerId).Where(o => o != null).Distinct().Count() ?? 0) : p.ParseNumber(m.Groups["n"].Value) ?? 1;
                 if (plus == null) return null;
                 var those = Regex.Match(m.Groups["plus"].Value, "^the number of (?<cards>.+? cards in your graveyard.*)$", Options);
                 var table = p.ParseDieTable(m.Groups["table"].Value, those.Success ? row => Regex.Replace(row, "^Return those cards from your graveyard to ", $"Return all {those.Groups["cards"].Value} to ", Options) : (Func<string, string>)null);
-                if (table == null) return null;
+                if (table == null || (none == null && m.Groups["none"].Success)) return null;
+                if (none != null) table = table.With(int.MinValue, 0, none);
                 var roll = new RollDice(count, int.Parse(m.Groups["sides"].Value)) { Plus = plus, OnlyHighest = m.Groups["highest"].Success || m.Groups["lowest"].Success };
                 return first == null ? new Sequence(roll, table) : new Sequence(first, roll, table);
             }),

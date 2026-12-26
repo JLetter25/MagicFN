@@ -286,6 +286,16 @@ namespace Commander.Core.State
             Touch();
         }
 
+        /// <summary>The spell or ability that resolves right now, or null.</summary>
+        internal StackItem Resolving { get; set; }
+
+        /// <summary>"Spells and abilities your opponents control can't cause you to sacrifice permanents": whether what resolves now cannot make a player do that.</summary>
+        /// <param name="player">Who would do it.</param>
+        /// <param name="what">"discard", "sacrifice" or "exile".</param>
+        /// <param name="card">Which card it would be, or null for any.</param>
+        internal bool IsKeptFrom(PlayerState player, string what, CardInstance card = null) => Resolving is StackItem item && FindRules(RuleType.CannotMakeYou, player).Any(r => r.Ability.Rule.Keyword == what &&
+            (r.Ability.Rule.OnlyOwnTriggers ? item.ControllerId == player.PlayerId && item.Ability is TriggeredAbility : item.ControllerId != player.PlayerId) && (card == null || r.Fits(r.Ability.Rule.Cards, card)));
+
         internal void AddCard(CardInstance card) => _cards.Add(card.InstanceId, card);
 
         internal void Touch() => Version++;
@@ -465,6 +475,9 @@ namespace Commander.Core.State
 
         /// <summary>The card whose ability exiled it, when the permanent only had that ability because of the card. See <see cref="Characteristics.FindOrigin"/>.</summary>
         internal (int CardId, int ZoneChanges)? Origin { get; set; }
+
+        /// <summary>The source is a token, and the card was exiled to create it. Only the ability that the token was given with that means it (607.5).</summary>
+        internal bool IsForToken { get; set; }
 
         /// <summary>For "until an opponent becomes the monarch", or null.</summary>
         internal System.Func<GameState, bool> IsOver { get; set; }

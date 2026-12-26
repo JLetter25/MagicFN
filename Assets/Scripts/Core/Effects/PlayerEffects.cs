@@ -201,6 +201,9 @@ namespace Commander.Core.Effects
         /// <summary>What can be chosen.</summary>
         public ManaType[] Colors { get; internal set; } = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
 
+        /// <summary>For "in any combination of its colors": only these can be chosen. Without a color there is no mana.</summary>
+        internal CardSet ColorsOf { get; set; }
+
         /// <summary>For "that much mana of any one color".</summary>
         public bool IsOneColor { get; internal set; }
 
@@ -221,7 +224,8 @@ namespace Commander.Core.Effects
         {
             // Mana that is kept is not lost at the end of each step, only at the end of the turn.
             for (var i = Times?.Evaluate(context) ?? 1; i > 0; i--) context.Game.AddMana(context.ControllerId, _mana, IsKept, Restriction);
-            var count = _anyColor?.Evaluate(context) ?? 0;
+            var colors = ColorsOf == null ? Colors : ColorsOf.Recall(context).SelectMany(o => o.Effective.Colors).Distinct().ToArray();
+            var count = colors.Length == 0 ? 0 : _anyColor?.Evaluate(context) ?? 0;
             ManaType? same = null;
             for (var i = 0; i < count; i++)
             {
@@ -230,7 +234,6 @@ namespace Commander.Core.Effects
                     context.Game.AddMana(context.ControllerId, new[] { same.Value }, IsKept, Restriction);
                     continue;
                 }
-                var colors = Colors;
                 var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color of mana.",
                     colors.Select(c => new ChoiceOption("{" + c + "}", value: (int)c)), context.Source.InstanceId);
                 yield return ask;

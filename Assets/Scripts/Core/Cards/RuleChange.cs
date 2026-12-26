@@ -272,8 +272,11 @@ namespace Commander.Core.Cards
         /// <summary>"Sagas you control have read ahead."</summary>
         SagasReadAhead,
 
-        /// <summary>What opponents control can't make the player discard cards or sacrifice permanents, as the Keyword says.</summary>
-        OpponentsCannotMakeYou,
+        /// <summary>What opponents control can't make the player discard cards or sacrifice permanents, as the Keyword says. See also <see cref="RuleChange.OnlyOwnTriggers"/>.</summary>
+        CannotMakeYou,
+
+        /// <summary>"The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature."</summary>
+        NextEnterAsCopies,
 
         /// <summary>"Stun counters can't be removed from permanents your opponents control."</summary>
         KeepsCounters,
@@ -359,6 +362,9 @@ namespace Commander.Core.Cards
         /// <summary>For CannotActivate: only loyalty abilities.</summary>
         internal bool OnlyLoyalty { get; set; }
 
+        /// <summary>For LoyaltyOnceMore: only the ability with this text, and none that the planeswalker has from somewhere else. Null for all of them.</summary>
+        internal string OnlyAbility { get; set; }
+
         /// <summary>For SpellsCannotBeCountered: abilities can't be countered either.</summary>
         internal bool AlsoAbilities { get; set; }
 
@@ -394,6 +400,15 @@ namespace Commander.Core.Cards
 
         /// <summary>For DiscardsOntoLibrary: only what opponents control.</summary>
         internal bool OnlyByOpponents { get; set; }
+
+        /// <summary>For NextEnterAsCopies: what they become copies of, as it is now or as it last was.</summary>
+        internal System.Func<CardCharacteristics> Original { get; set; }
+
+        /// <summary>For NextEnterAsCopies: the permanents that entered together when it was used, or null as long as it waits. It is about all of them and nothing later.</summary>
+        internal object UsedFor { get; set; }
+
+        /// <summary>For "triggered abilities you control can't cause you to ...", and not what opponents control.</summary>
+        internal bool OnlyOwnTriggers { get; set; }
 
         /// <summary>For "Target player can't cast spells this turn": the players it is about, or null.</summary>
         internal System.Collections.Generic.IReadOnlyList<int> OnlyPlayerIds { get; set; }

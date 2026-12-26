@@ -423,7 +423,7 @@ namespace Commander.Core.Engine
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
                 if (cost.Evidence > 0 && FindEvidence().Sum(c => c.ManaValue) < cost.Evidence) return "The cards in your graveyard do not have enough mana value.";
-                if (cost.SacrificesSource && (Card.HasKeyword(Keyword.CannotBeSacrificed) || (!IsOnlyPayment && ActionRules.IsBarredAsCost(State, Card)))) return $"{Card.Name} can't be sacrificed.";
+                if (cost.SacrificesSource && !CanSacrifice(Card)) return $"{Card.Name} can't be sacrificed.";
                 if (cost.SacrificesSource && IsOnlyPayment && (Card.Zone != ZoneType.Battlefield || Card.ControllerId != Player.PlayerId)) return $"{Card.Name} is not yours to sacrifice.";
                 if (!CanPayLife(GetLife(cost, 0))) return GetLife(cost, 0) > Player.Life ? "You do not have enough life." : "You cannot pay life now.";
                 if (cost.Energy > Player.GetCounters(CounterType.Energy)) return "You do not have enough energy.";
@@ -442,6 +442,7 @@ namespace Commander.Core.Engine
                 if (Player.Library.Count < cost.MillCount) return "There are not enough cards in your library.";
                 if (cost.Gathering != null && !cost.Gathering.CanComplete(Array.Empty<CardInstance>(), FindToGather(cost).ToList(), Context)) return $"You do not have {cost.Gathering.Text}.";
                 if (cost.ExilesSource && Card.HasLeftGame) return $"{Card.Name} is gone.";
+                if (cost.ExilesSource && IsOnlyPayment && !Card.CanBeExiled) return $"{Card.Name} can't be exiled.";
             }
             return null;
         }
@@ -457,13 +458,13 @@ namespace Commander.Core.Engine
             bool HasValue(CardInstance card) => Context.IsXOpen || ((!cost.IsOfValueX || card.ManaValue == X) && (!cost.IsOfPowerX || card.Power >= X));
             switch (kind)
             {
-                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && !(cost.HasDifferentNames && CostCards.Any(o => State.GetCard(o.CardId).Name == c.Name)) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) &&
-                    (IsOnlyPayment || !ActionRules.IsBarredAsCost(State, c)) && cost.Sacrifice.Matches(c, Context));
+                case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && !(cost.HasDifferentNames && CostCards.Any(o => State.GetCard(o.CardId).Name == c.Name)) && !(cost.SacrificesSource && c == Card) && CanSacrifice(c) &&
+                    cost.Sacrifice.Matches(c, Context));
                 case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && LeavesOther(cost, c) && cost.Discard?.Matches(c, Context) != false);
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
                 case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
-                case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && cost.PermanentExile.Matches(c, Context));
+                case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && (!IsOnlyPayment || c.CanBeExiled) && cost.PermanentExile.Matches(c, Context));
                 case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
                 case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
                 case CostKind.Reveal: return Player.Hand.Concat(cost.IsBeheld ? Player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != Card && IsFree(c) && cost.Reveal.Matches(c, Context) && (!cost.SharesCreatureType || SharesType(cost, c)));
@@ -505,7 +506,10 @@ namespace Commander.Core.Engine
         private bool LeavesOther(Cost cost, CardInstance card) => cost.Also?.DiscardCount > 0
             ? Player.Hand.Count(o => o != card && o != Card && CostCards.All(c => c.CardId != o.InstanceId) && cost.Also.Discard?.Matches(o, Context) != false) >= cost.Also.DiscardCount
             : cost.Also?.Sacrifice == null ||
-            Player.Battlefield.Any(o => o != card && CostCards.All(c => c.CardId != o.InstanceId) && !o.HasKeyword(Keyword.CannotBeSacrificed) && cost.Also.Sacrifice.Matches(o, Context));
+            Player.Battlefield.Any(o => o != card && CostCards.All(c => c.CardId != o.InstanceId) && CanSacrifice(o) && cost.Also.Sacrifice.Matches(o, Context));
+
+        /// <summary>Some rules only forbid it as a cost of spells and abilities, and others only because of what resolves.</summary>
+        private bool CanSacrifice(CardInstance card) => IsOnlyPayment ? card.CanBeSacrificed : !card.HasKeyword(Keyword.CannotBeSacrificed) && !ActionRules.IsBarredAsCost(State, card);
 
         /// <summary>The counters that were picked to pay with, one by one.</summary>
         public List<(int CardId, string Type)> CostCounters { get; } = new List<(int, string)>();
@@ -538,7 +542,7 @@ namespace Commander.Core.Engine
             var (gathering, isSacrifice) = (cost.Gathering, cost.Gathering.Kind == CostKind.Sacrifice);
             return (gathering.Kind == CostKind.ExileFromGraveyard ? Player.Graveyard : Player.Battlefield).Where(c => CostCards.All(p => p.CardId != c.InstanceId) &&
                 !(c == Card && (Face != null || !isSacrifice || cost.SacrificesSource)) && gathering.Cards.Matches(c, Context) &&
-                !(isSacrifice && (c.HasKeyword(Keyword.CannotBeSacrificed) || (!IsOnlyPayment && ActionRules.IsBarredAsCost(State, c)))));
+                !(isSacrifice && !CanSacrifice(c)));
         }
 
         /// <summary>Everything for such a cost has been picked.</summary>

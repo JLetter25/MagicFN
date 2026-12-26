@@ -207,6 +207,7 @@ namespace Commander.Core.Engine
             {
                 State.CombatsThisTurn++;
                 State.ChosenAttackers = null;
+                State.GetPlayer(State.ActivePlayerId).BeginCombat();
                 StartControl(State.GetPlayer(State.ActivePlayerId), isCombat: true);
             }
             if (step == TurnStep.EndStep) EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextEndStep && controllerId == State.ActivePlayerId);

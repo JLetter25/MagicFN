@@ -215,7 +215,7 @@ namespace Commander.Core.Cards
             }),
         };
 
-        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(LastMiddleLines, line) ?? ReadFrom(LastMiddleCastingLines, line) ?? ReadFrom(LastMiddleStackLines, line)) is bool isDone && isDone;
+        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(LastMiddleLines, line) ?? ReadFrom(LastMiddleCastingLines, line) ?? ReadFrom(LastMiddleStackLines, line) ?? ReadFrom(LastMiddleSingleLines, line)) is bool isDone && isDone;
 
         // ---------------------------------------------------------------- Rules
 
@@ -294,7 +294,7 @@ namespace Commander.Core.Cards
                 }
             }),
             new StaticRule(@"players can't untap more than (?<n>two|three) permanents during their untap steps", (p, m) => Only(m, new RuleChange(RuleType.UntapLimit) { Cards = new CardFilter("permanents"), Number = WordIn(m, "n") })),
-            new StaticRule(@"spells and abilities your opponents control can't cause you to sacrifice permanents", (p, m) => Only(m, new RuleChange(RuleType.OpponentsCannotMakeYou) { Player = Side.You, Keyword = "sacrifice" })),
+            new StaticRule(@"spells and abilities your opponents control can't cause you to sacrifice permanents", (p, m) => Only(m, new RuleChange(RuleType.CannotMakeYou) { Player = Side.You, Keyword = "sacrifice" })),
             new StaticRule(@"you may look at an additional (?<n>two|three) cards each time you surveil", (p, m) => Only(m, new RuleChange(RuleType.SurveilsMore) { Player = Side.You, Number = WordIn(m, "n") })),
             new StaticRule(@"planeswalkers' loyalty abilities you activate cost an additional \[\+(?<n>\d)\] to activate", (p, m) =>
                 Only(m, new RuleChange(RuleType.LoyaltyCostsMore) { Player = Side.You, Number = int.Parse(m.Groups["n"].Value) })),

@@ -137,7 +137,10 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> DoWhatHappened();
 
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
-        void Sacrifice(IReadOnlyList<int> cardIds);
+
+        /// <param name="cardIds">What is sacrificed, if that is possible.</param>
+        /// <param name="isByEffect">False when it is not the spell or ability that resolves that asks for it, but an ability of a permanent that enters.</param>
+        void Sacrifice(IReadOnlyList<int> cardIds, bool isByEffect = true);
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);
 

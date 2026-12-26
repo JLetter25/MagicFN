@@ -798,7 +798,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ReplaceAll(EffectContext c, string type)
         {
             var before = c.State.History.Count;
-            var filter = new CardFilter(type) { Side = Side.You, Where = (card, _) => card.Effective.HasType(type) };
+            var filter = new CardFilter(type) { Side = Side.You, Where = (card, _) => card.Effective.HasType(type) && card.CanBeSacrificed };
             var count = Math.Min(c.X, filter.FindIn(ZoneType.Battlefield, c).Count());
             if (count == 0) yield break;
             var chosen = new List<int>();

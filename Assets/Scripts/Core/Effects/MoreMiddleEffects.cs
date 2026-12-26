@@ -743,7 +743,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeOneOfThem(EffectContext c, Effect then)
         {
             var options = c.State.History.Where(e => e.Type == TriggerType.DealsCombatDamage && Equals(e.Moment, c.Trigger?.Moment) && e.PlayerId == c.Trigger?.PlayerId && e.Card?.Zone == ZoneType.Battlefield &&
-                e.Card.ControllerId == c.ControllerId && e.Card.ZoneChangeCount == e.Snapshot?.ZoneChangeCount).Select(e => e.Card).Distinct().ToList();
+                e.Card.ControllerId == c.ControllerId && e.Card.ZoneChangeCount == e.Snapshot?.ZoneChangeCount && e.Card.CanBeSacrificed).Select(e => e.Card).Distinct().ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice one of them?", options, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;

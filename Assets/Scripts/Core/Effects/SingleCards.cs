@@ -36,15 +36,27 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>Copies of the same card are interchangeable in a library, so each name is offered once.</summary>
-        internal static IEnumerable<ChoiceRequest> Search(EffectContext c, PlayerState library, PlayerState who, string what, Func<CardInstance, bool> fits, int count, List<CardInstance> found, bool hasDifferentNames = false)
+        /// <param name="c">What makes the player search.</param>
+        /// <param name="library">Whose library it is.</param>
+        /// <param name="who">Who searches.</param>
+        /// <param name="what">What for, in words.</param>
+        /// <param name="fits">What can be found.</param>
+        /// <param name="count">How many cards at most.</param>
+        /// <param name="found">Gets the cards. They are still in the library.</param>
+        /// <param name="hasDifferentNames">For "cards with different names".</param>
+        /// <param name="isAllOrNothing">For "exactly two cards with different names": all of them, or none.</param>
+        /// <param name="hasToFind">For "three cards", without saying which kind: as many as there are (701.23d).</param>
+        internal static IEnumerable<ChoiceRequest> Search(EffectContext c, PlayerState library, PlayerState who, string what, Func<CardInstance, bool> fits, int count, List<CardInstance> found, bool hasDifferentNames = false,
+            bool isAllOrNothing = false, bool hasToFind = false)
         {
             if (!Searching.IsPossible(c, who)) yield break;
             var chooser = c.State.GetPlayer(Searching.FindChooser(c, who, library));
             while (found.Count < count)
             {
                 var options = Searching.FindCards(c, who, library).Except(found).Where(o => fits(o) && (!hasDifferentNames || found.All(f => f.Name != o.Name))).GroupBy(o => o.Name).Select(g => g.First()).ToList();
-                if (options.Count == 0) break;
-                var ask = Pick(c, chooser, $"search for {what}{(count > 1 && count < 100 ? $" ({found.Count} of {count} found)" : "")}.", options, "Find {0}", found.Count == 0 ? "Find nothing" : "Find nothing more");
+                if (options.Count == 0 || (isAllOrNothing && options.Count < count - found.Count)) break;
+                var none = hasToFind || (isAllOrNothing && found.Count > 0) ? null : found.Count == 0 ? "Find nothing" : "Find nothing more";
+                var ask = Pick(c, chooser, $"search for {what}{(count > 1 && count < 100 ? $" ({found.Count} of {count} found)" : "")}.", options, "Find {0}", none);
                 yield return ask;
                 if (ask.CardId == null) break;
                 found.Add(c.State.GetCard(ask.CardId.Value));
@@ -91,7 +103,7 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> Braids(EffectContext c)
         {
-            var own = c.Controller.Battlefield.Where(o => PermanentTypes.Any(o.Effective.HasType) && !o.IsBattle).ToList();
+            var own = c.Controller.Battlefield.Where(o => PermanentTypes.Any(o.Effective.HasType) && !o.IsBattle && o.CanBeSacrificed).ToList();
             if (own.Count == 0) yield break;
             var ask = Pick(c, c.Controller, "sacrifice a permanent?", own, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;
@@ -101,7 +113,7 @@ namespace Commander.Core.Effects
             var (gone, losers) = (new List<int>(), new List<PlayerState>());
             foreach (var opponent in OpponentsOf(c))
             {
-                var options = opponent.Battlefield.Where(o => types.Any(o.Effective.HasType)).ToList();
+                var options = opponent.Battlefield.Where(o => types.Any(o.Effective.HasType) && o.CanBeSacrificed).ToList();
                 var answer = options.Count == 0 ? null : Pick(c, opponent, $"sacrifice a permanent that shares a type ({string.Join(", ", types)}), or lose 2 life and {c.Controller.Name} draws a card?", options, "Sacrifice {0}", "Lose 2 life");
                 if (answer != null) yield return answer;
                 if (answer?.CardId != null) gone.Add(answer.CardId.Value);
@@ -162,7 +174,7 @@ namespace Commander.Core.Effects
             var gone = new List<CardInstance>();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                var options = player.Battlefield.Where(o => o.IsCreature).ToList();
+                var options = player.Battlefield.Where(o => o.IsCreature && o.CanBeSacrificed).ToList();
                 if (options.Count == 0) continue;
                 var ask = Pick(c, player, "sacrifice a creature.", options, "Sacrifice {0}");
                 yield return ask;
@@ -466,7 +478,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Intuition(EffectContext c)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "three cards", _ => true, 3, found)) yield return request;
+            foreach (var request in Search(c, c.Controller, c.Controller, "three cards", _ => true, 3, found, hasToFind: true)) yield return request;
             c.Game.Write($"{c.Controller.Name} reveals {NamesOf(found)}.");
             var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
             if (opponent != null && found.Count > 0)
@@ -652,7 +664,7 @@ namespace Commander.Core.Effects
             if (target == null) yield break;
             var player = c.State.GetPlayer(target.ControllerId);
             c.Game.MoveCard(target.InstanceId, ZoneType.Hand);
-            var lands = player.Battlefield.Where(o => o.Effective.HasType("Land")).ToList();
+            var lands = player.Battlefield.Where(o => o.Effective.HasType("Land") && o.CanBeSacrificed).ToList();
             if (lands.Count == 0) yield break;
             var ask = Pick(c, player, "sacrifice a land to copy this spell?", lands, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;
@@ -986,7 +998,7 @@ namespace Commander.Core.Effects
             var gone = new List<CardInstance>();
             while (gone.Count < c.Trigger.Amount)
             {
-                var options = player.Battlefield.Except(gone).ToList();
+                var options = player.Battlefield.Where(o => o.CanBeSacrificed).Except(gone).ToList();
                 if (options.Count == 0) break;
                 var ask = Pick(c, player, $"sacrifice a permanent ({gone.Count + 1} of {c.Trigger.Amount}).", options, "Sacrifice {0}");
                 yield return ask;

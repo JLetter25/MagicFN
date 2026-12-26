@@ -47,6 +47,14 @@ Changes are first listed under Unreleased. To make a version:
   - Miracle and foretell costs that other cards give may have an {X}, and what makes them cheaper also counts for it (Aminatou, Dream Devourer).
   - A token that leaves the battlefield is never found among cards, and a commander that is shuffled into a library is not on top of it.
   - Only the Role of a card is attached, and not a Food that is created with it (Peregrin Took).
+  - Cards with a rule of their own: The Master, Multiplied, Mystic Reflection, Senu, The Deck of Many Things, Burning-Rune Demon, Sokrates, Intuition, Mechtitan Core, Faerie
+    Artisans, Omnath, Locus of All, Comet, Territorial Hellkite, Hofri Ghostforge and Tranquil Frillback work completely.
+  - A goaded creature attacks a player if it can, and not a planeswalker or a battle. When several effects say whom a creature has to attack, it does as much of it as possible. One
+    that can attack nothing but a planeswalker has to do that, and when only one creature may attack, it is one that has to.
+  - "Attacks this combat if able" is over with that combat, also when there is another one in the same turn.
+  - When you cannot be made to sacrifice anything (Sigarda, Tamiyo), nobody offers it to you any more, such as for Desecration Demon. What can't be sacrificed gives no mana
+    that way (Assault Suit), and a Saga that can't be sacrificed stays.
+  - Bots do not exile valuable permanents to pay for an ability.
 
 ## 0.15.0 - 2026-12-26
 

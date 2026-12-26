@@ -156,7 +156,7 @@ namespace Commander.Core.Engine
             // The "when defeated" ability still needs the battle, and the last chapter still needs the Saga.
             if (card.IsBattle && card.Defense <= 0 && !HasOpenTrigger(card, TriggerType.Defeated)) return StateBasedAction.ZeroDefense;
             if (HasChapters(card) && card.GetCounters(CounterType.Lore) >= card.Face.Behavior.LastChapter &&
-                !HasOpenTrigger(card, TriggerType.ChapterReached))
+                !HasOpenTrigger(card, TriggerType.ChapterReached) && !card.HasKeyword(Keyword.CannotBeSacrificed))
             {
                 return StateBasedAction.SagaFinished;
             }

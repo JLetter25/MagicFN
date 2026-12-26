@@ -489,9 +489,9 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Return a creature card exiled with ~ to the battlefield under your control."</summary>
-        public static IEnumerable<ChoiceRequest> ReturnExiled(EffectContext c, CardFilter filter, bool isAll, bool isYours)
+        public static IEnumerable<ChoiceRequest> ReturnExiled(EffectContext c, CardFilter filter, bool isAll, bool isYours, bool isTapped = false, bool notThis = false)
         {
-            var cards = CardSet.ExiledWithSource.Find(c).Where(o => filter.Matches(o, c)).ToList();
+            var cards = CardSet.ExiledWithSource.Find(c).Where(o => filter.Matches(o, c) && !(notThis && o == c.Source)).ToList();
             c.Selected.Clear();
             if (cards.Count == 0) yield break;
             if (!isAll)
@@ -500,7 +500,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 cards = cards.Where(o => o.InstanceId == ask.CardId).ToList();
             }
-            foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), o => isYours ? c.ControllerId : o.OwnerId, false)) yield return request;
+            foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), o => isYours ? c.ControllerId : o.OwnerId, isTapped)) yield return request;
             c.Selected.AddRange(cards.Select(o => o.InstanceId));
         }
 
@@ -518,7 +518,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeForPower(EffectContext c, int power)
         {
             if (!c.IsSourceStillThere || c.Source.Zone != ZoneType.Battlefield) yield break;
-            List<CardInstance> FindPrey() => c.Controller.Battlefield.Where(o => o.IsCreature && !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+            List<CardInstance> FindPrey() => c.Controller.Battlefield.Where(o => o.IsCreature && o.CanBeSacrificed).ToList();
             var chosen = new List<CardInstance>();
             if (FindPrey().Sum(o => Math.Max(0, o.Power)) >= power)
             {

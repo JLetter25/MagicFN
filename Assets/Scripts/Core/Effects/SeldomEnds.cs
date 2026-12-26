@@ -70,7 +70,7 @@ namespace Commander.Core.Effects
         {
             var amount = much.Evaluate(c);
             if (!(who.Find(c).FirstOrDefault() is PlayerState player) || amount < 1) yield break;
-            var own = player.Battlefield.Where(o => !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+            var own = player.Battlefield.Where(o => o.CanBeSacrificed).ToList();
             if (own.Count >= amount)
             {
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: sacrifice {Wording.Count(amount, "permanent")}?", c.Source.InstanceId, "Sacrifice", $"Lose {amount} life");

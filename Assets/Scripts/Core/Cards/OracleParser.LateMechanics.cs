@@ -141,7 +141,7 @@ namespace Commander.Core.Cards
         private static readonly Regex OneOrTheOther = new Regex(@"^add (?<one>\{[WUBRGC]\}) or (?<two>\{[WUBRGC]\})$", Options);
         private static readonly Regex OwnerMayCast = new Regex(@"^for as long as (?:that card|those cards) remains? exiled, (?:its|their) owners? may (?<verb>cast|play) (?:it|them)$", Options);
         private static readonly Regex OthersEmblem = new Regex(@"^(?<who>each opponent|each player|target opponent|target player|that player) gets an emblem with ""(?<text>[^""]+)""$", Options);
-        private static readonly Regex FromAnyGraveyard = new Regex(@"^put (?<what>an? [^,.]*?cards?) from a graveyard onto the battlefield under your control(?<tapped> tapped)?$", Options);
+        private static readonly Regex FromAnyGraveyard = new Regex(@"^put (?<what>an? [^,.]*?cards?) from (?:a|any) graveyard onto the battlefield under your control(?<tapped> tapped)?$", Options);
         private static readonly Regex UntilWhenever = new Regex(@"^until end of turn, whenever (?<rest>.+)$", Options);
         private static readonly Regex CastsCommander = new Regex(@"^you may cast your commander from the command zone without paying its mana cost$", Options);
         private static readonly Regex TimesOne = new Regex(@"^(?<who>each opponent|each player|target opponent|that player) blights? (?<n>\d+)$", Options);

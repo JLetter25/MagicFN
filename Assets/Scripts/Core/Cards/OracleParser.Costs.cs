@@ -416,7 +416,7 @@ namespace Commander.Core.Cards
 
         /// <param name="origin">For an ability that the permanent only has because of another card. It means what abilities from that card have exiled, and no others.</param>
         private static IEnumerable<CardInstance> FindExiledWith(GameState state, int sourceId, int zoneChanges, (int, int)? origin = null) => state.LinkedExiles
-            .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges && l.Origin.Equals(origin)).Select(l => l.Find(state)).Where(card => card != null);
+            .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges && l.Origin.Equals(origin) && !l.IsForToken).Select(l => l.Find(state)).Where(card => card != null);
 
         /// <summary>Every way to pick that many colors, regardless of order.</summary>
         private static IEnumerable<ManaType[]> FindCombinations(IReadOnlyList<ManaType> colors, int count, int start = 0)

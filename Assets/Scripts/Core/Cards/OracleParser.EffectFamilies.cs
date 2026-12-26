@@ -18,9 +18,8 @@ namespace Commander.Core.Cards
         private const string Whole = @"(?:[^.""]|""[^""]*"")+";
         private const string End = @"(?:\.|(?<=\.""))";
 
-        /// <summary>The results of a die are lines of their own, but belong to the roll before them.</summary>
-        /// <summary>"1—9 | ...", "15+ | ..." and "2 — ...".</summary>
-        private static readonly Regex DieRow = new Regex(@"^(?<from>\d+)(?:[—–-](?<to>\d+)|(?<more>\+))? (?:\||—) (?<text>.+)$", Options);
+        /// <summary>The results of a die are lines of their own, but belong to the roll before them: "1—9 | ...", "15+ | ...", "2 — ..." and "1 or 2 — ...".</summary>
+        private static readonly Regex DieRow = new Regex(@"^(?<from>\d+)(?:(?:[—–-]| or )(?<to>\d+)|(?<more>\+))? (?:\||—) (?<text>.+)$", Options);
 
         private static readonly Regex OneMoreCopy = new Regex(@"(?<copy>\bcopy (?:that spell|that ability|that spell or ability|it)\b[^."",]*)\. You may choose (?:a )?new targets? for (?<which>the cop(?:y|ies)|that copy)\.", Options);
 

@@ -284,7 +284,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> Resolve(StackItem item)
         {
             var card = State.GetCard(item.SourceCardId);
-            _resolving = item;
+            State.Resolving = item;
             item.LegalTargets = FindLegalTargets(item, card);
             // Without a legal target, a bestowed spell becomes a creature again (702.103e).
             if (item.Kind == StackItemKind.Spell && card.IsBestowed && item.LegalTargets.All(t => t.IsNone)) card.CurrentFaceIndex = 0;
@@ -453,7 +453,7 @@ namespace Commander.Core.Engine
         {
             if (item == null) return;
             if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || IsSure(item) || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered) ||
-                State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => !r.Ability.Rule.IsOnlyNext && (!r.Ability.Rule.OnlyBySpells || (_resolving?.Kind == StackItemKind.Spell && r.Fits(r.Ability.Rule.OtherCards, State.GetCard(_resolving.SourceCardId)))) && r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
+                State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => !r.Ability.Rule.IsOnlyNext && (!r.Ability.Rule.OnlyBySpells || (State.Resolving?.Kind == StackItemKind.Spell && r.Fits(r.Ability.Rule.OtherCards, State.GetCard(State.Resolving.SourceCardId)))) && r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
             {
                 WriteLog($"{item.Name} can't be countered.");
                 return;

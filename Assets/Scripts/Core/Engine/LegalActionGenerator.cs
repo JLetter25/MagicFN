@@ -128,10 +128,7 @@ namespace Commander.Core.Engine
         /// <summary>Every legal pair of an attacker and something it can attack.</summary>
         public static IReadOnlyList<AttackDeclaration> GetPossibleAttacks(GameState state, int playerId)
         {
-            var targets = state.LivingPlayers.Where(p => p.PlayerId != playerId).Select(p => GameTarget.Player(p.PlayerId))
-                .Concat(state.Battlefield.Where(c => c.IsPlaneswalker || c.IsBattle).Select(c => GameTarget.Card(c.InstanceId)))
-                .Where(t => ActionRules.GetDefendingPlayer(state, t) is int defender && defender != playerId).ToList();
-
+            var targets = ActionRules.FindAttackTargets(state, playerId);
             return state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature)
                 .SelectMany(card => targets.Select(target => new AttackDeclaration(card.InstanceId, target)))
                 .Where(attack => ActionRules.GetAttackerError(state, playerId, attack) == null).ToList();
@@ -238,7 +235,7 @@ namespace Commander.Core.Engine
             List<AttackDeclaration> FindForced(bool isAttacking)
             {
                 var ids = ActionRules.GetForcedAttackers(state, playerId, isAttacking).Select(c => c.InstanceId).ToList();
-                return attacks.Where(a => ids.Contains(a.AttackerId) && a.Target.PlayerId != null).GroupBy(a => a.AttackerId).Select(g => g.First()).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
+                return FindForcedAttacks(state, attacks.Where(a => ids.Contains(a.AttackerId))).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
             }
 
             var (always, whenAttacking) = (FindForced(false), FindForced(true));
@@ -253,6 +250,10 @@ namespace Commander.Core.Engine
             candidates.AddRange(attacks.GroupBy(a => a.Target).Where(g => g.Count() > 1).Select(WithForced));
             candidates.AddRange(attacks.Select(a => WithForced(new[] { a })));
         }
+
+        /// <summary>One attack for each creature: at best one that costs nothing, and at a player rather than at a planeswalker or a battle.</summary>
+        internal static IEnumerable<AttackDeclaration> FindForcedAttacks(GameState state, IEnumerable<AttackDeclaration> possible) => possible.GroupBy(a => a.AttackerId)
+            .Select(g => g.OrderBy(a => ActionRules.GetAttackTax(state, new[] { a }) == null ? 0 : 1).ThenBy(a => a.Target.PlayerId == null ? 1 : 0).First());
 
         /// <summary>Whether the creature that deals damage now may deal it as though it was not blocked.</summary>
         public static bool CanDamageAsUnblocked(GameState state) => state.AssigningCardId is int id &&

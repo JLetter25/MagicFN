@@ -604,6 +604,12 @@ namespace Commander.Core.State
         /// <summary>True when the card has the ability itself or was given it.</summary>
         public bool HasKeyword(string keyword) => Effective.HasKeyword(keyword);
 
+        /// <summary>Whether an effect can make its controller sacrifice it right now. What a spell or ability costs only looks at the keyword.</summary>
+        public bool CanBeSacrificed => !HasKeyword(Keyword.CannotBeSacrificed) && !_state.IsKeptFrom(_state.GetPlayer(ControllerId), "sacrifice", this);
+
+        /// <summary>Whether an effect can exile it from the battlefield right now.</summary>
+        public bool CanBeExiled => Zone != ZoneType.Battlefield || !_state.IsKeptFrom(_state.GetPlayer(ControllerId), "exile", this);
+
         /// <summary>Checks abilities such as "protection from red" against the colors and types of another card.</summary>
         /// <param name="prefix">For example <see cref="Keyword.ProtectionFrom"/>.</param>
         /// <param name="source">What may have the quality.</param>

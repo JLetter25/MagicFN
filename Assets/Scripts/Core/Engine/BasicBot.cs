@@ -305,6 +305,9 @@ namespace Commander.Core.Engine
                 var list = chosen.OrderByDescending(a => forced.Contains(a.Attacker)).ThenByDescending(a => a.Attacker.Power)
                     .Select(a => new AttackDeclaration(a.Attacker.InstanceId, GameTarget.Player(a.Defender.PlayerId))).ToList();
                 if (!isFinal) AttackPlaneswalkers(state, list);
+                // What has to attack but can attack no player goes at a planeswalker or a battle.
+                var left = forced.Where(c => list.All(a => a.AttackerId != c.InstanceId)).Select(c => c.InstanceId).ToList();
+                if (left.Count > 0) list.InsertRange(0, LegalActionGenerator.FindForcedAttacks(state, LegalActionGenerator.GetPossibleAttacks(state, _playerId).Where(a => left.Contains(a.AttackerId))));
                 for (; list.Count > 0; list.RemoveAt(list.Count - 1))
                 {
                     // Too many of them may cost more than there is mana.

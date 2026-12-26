@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -174,6 +175,20 @@ namespace Commander.Tests
         public void Notice()
         {
             if (State.Decision == DecisionType.Priority) Engine.Run(() => State.Decision = DecisionType.None);
+        }
+
+        /// <summary>Turns the generator on until the next dice will show these numbers.</summary>
+        public void LoadDice(int sides, params int[] wanted)
+        {
+            var field = typeof(DeterministicRandom).GetField("_state", BindingFlags.NonPublic | BindingFlags.Instance);
+            for (var i = 0; i < 200000; i++)
+            {
+                var before = field.GetValue(State.Random);
+                if (!wanted.All(n => State.Random.Next(sides) + 1 == n)) continue;
+                field.SetValue(State.Random, before);
+                return;
+            }
+            Assert.Fail("These numbers never came.");
         }
 
         /// <summary>Everyone passes once: the top of the stack resolves, or the step ends.</summary>

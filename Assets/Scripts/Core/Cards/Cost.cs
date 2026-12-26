@@ -245,6 +245,9 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>"2 creatures", but "another creature" and not "1 another creature".</summary>
+        private static string Count(int count, CardFilter cards) => count == 1 && cards.Text.StartsWith("another ", StringComparison.OrdinalIgnoreCase) ? cards.Text : $"{count} {cards.Text}";
+
         public string Text
         {
             get
@@ -260,15 +263,15 @@ namespace Commander.Core.Cards
                 if (IsLifeX) parts.Add("X life");
                 if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
                 if (SacrificesSource) parts.Add("sacrifice this");
-                if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X" : SacrificeCount.ToString())} {Sacrifice.Text}");
+                if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Sacrifice.Text : Count(SacrificeCount, Sacrifice))}");
                 if (DiscardsSource) parts.Add("discard this");
                 if (IsDiscardX) parts.Add($"discard X {Discard?.Text ?? "cards"}");
                 if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? Wording.Count(DiscardCount, "card") : $"{DiscardCount} {Discard.Text}")}");
-                if (ExileCount > 0) parts.Add($"exile {ExileCount} {Exile.Text}");
-                if (GraveyardExileCount > 0) parts.Add($"exile {GraveyardExileCount} {GraveyardExile.Text}");
-                if (PermanentExileCount > 0) parts.Add($"exile {PermanentExileCount} {PermanentExile.Text}");
-                if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X" : TapCount.ToString())} {Tap.Text}");
-                if (UntapCount > 0) parts.Add($"untap {UntapCount} {Untap.Text}");
+                if (ExileCount > 0) parts.Add($"exile {Count(ExileCount, Exile)}");
+                if (GraveyardExileCount > 0) parts.Add($"exile {Count(GraveyardExileCount, GraveyardExile)}");
+                if (PermanentExileCount > 0) parts.Add($"exile {Count(PermanentExileCount, PermanentExile)}");
+                if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Tap.Text : Count(TapCount, Tap))}");
+                if (UntapCount > 0) parts.Add($"untap {Count(UntapCount, Untap)}");
                 if (IsGraveyardExileX) parts.Add($"exile X {GraveyardExile.Text}");
                 if (Blight > 0) parts.Add($"blight {Blight}");
                 if (IsBlightX) parts.Add("blight X");

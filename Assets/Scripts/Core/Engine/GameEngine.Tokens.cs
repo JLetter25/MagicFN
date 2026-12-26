@@ -16,7 +16,12 @@ namespace Commander.Core.Engine
             var player = State.GetPlayer(playerId);
             if (player.HasLost || count <= 0) return Array.Empty<int>();
             var entered = new List<CardInstance>();
-            foreach (var kind in Merge(ExchangeTokens(player, AddTokens(player, new List<TokenKind> { new TokenKind(token, count, isTapped) })))) MakeTokens(player, kind, entered);
+            foreach (var kind in Merge(ExchangeTokens(player, AddTokens(player, new List<TokenKind> { new TokenKind(token, count, isTapped) }))))
+            {
+                if (FindOpenMirrors(entered).Count == 0) MakeTokens(player, kind, entered);
+                // Nobody can be asked here, so whatever such a copy could choose is the first that is possible.
+                else foreach (var request in MakeOneByOne(player, kind, entered)) request.Answer = request.Options[0];
+            }
             AnnounceTokens(player, entered);
             return entered.Select(c => c.InstanceId).ToList();
         }
@@ -35,8 +40,8 @@ namespace Commander.Core.Engine
             var entered = new List<CardInstance>();
             foreach (var kind in Merge(wanted))
             {
-                if (kind.Original == null) MakeTokens(player, kind, entered);
-                else foreach (var request in MakeCopies(player, kind, entered)) yield return request;
+                if (kind.Original == null && FindOpenMirrors(entered).Count == 0) MakeTokens(player, kind, entered);
+                else foreach (var request in MakeOneByOne(player, kind, entered)) yield return request;
             }
             // All of them enter at the same moment, for "whenever one or more tokens enter".
             created.AddRange(entered.Select(c => c.InstanceId));
@@ -149,16 +154,18 @@ namespace Commander.Core.Engine
             if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
         }
 
-        private IEnumerable<ChoiceRequest> MakeCopies(PlayerState player, TokenKind kind, List<CardInstance> entered)
+        /// <summary>For copies, and for whatever else may have to ask something as it enters.</summary>
+        private IEnumerable<ChoiceRequest> MakeOneByOne(PlayerState player, TokenKind kind, List<CardInstance> entered)
         {
             // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
-            var (original, definition) = (kind.Original, State.GetCard(kind.Original.CardId).Definition);
+            var (original, definition) = (kind.Original, kind.Original == null ? kind.Token : State.GetCard(kind.Original.CardId).Definition);
             var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, kind.Count, token: definition);
             LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-            var face = original.Face.With(kind.Changes);
+            var face = original?.Face.With(kind.Changes) ?? CardCharacteristics.Of(definition, 0);
             var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face).Select(i => (int?)i).FirstOrDefault();
 
-            if (count > 0) WriteLog($"{player.Name} creates {count} token{(count == 1 ? "" : "s")} copying {original.Name}.");
+            if (original == null) AddPicture(definition);
+            if (count > 0) WriteLog(original == null ? $"{player.Name} creates {Wording.Count(count, definition.Name + " token")}." : $"{player.Name} creates {Wording.Count(count, "token")} copying {original.Name}.");
             for (var i = 0; i < count; i++)
             {
                 var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);

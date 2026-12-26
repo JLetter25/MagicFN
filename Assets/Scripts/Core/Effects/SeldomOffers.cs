@@ -241,7 +241,7 @@ namespace Commander.Core.Effects
             var chosen = new List<(PlayerState Player, CardInstance Card)>();
             foreach (var player in players)
             {
-                var options = player.Hand.Concat(player.Battlefield).ToList();
+                var options = player.Hand.Where(_ => !c.State.IsKeptFrom(player, "discard")).Concat(player.Battlefield.Where(o => o.CanBeSacrificed)).ToList();
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: discard a card or sacrifice a permanent.", options, "{0}");
                 yield return ask;
@@ -370,7 +370,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeSome(EffectContext c, CardFilter filter, int most, Effect then)
         {
             var chosen = new List<CardInstance>();
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which {filter.Text} do you sacrifice?", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
+            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which {filter.Text} do you sacrifice?", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => o.CanBeSacrificed && filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
             if (chosen.Count == 0) yield break;
             c.Game.Sacrifice(Ids(chosen));
             var many = chosen.Count(o => o.Zone != ZoneType.Battlefield);
@@ -671,7 +671,8 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>The controller looks at the top card and may reveal it if it fits.</summary>
-        public static IEnumerable<ChoiceRequest> ShowTop(EffectContext c, CardFilter filter, Effect then)
+        /// <param name="otherwise">What happens when it is not revealed, if anything.</param>
+        public static IEnumerable<ChoiceRequest> ShowTop(EffectContext c, CardFilter filter, Effect then, Effect otherwise = null)
         {
             if (c.Controller.Library.Count == 0) yield break;
             var card = c.Controller.Library[0];
@@ -679,9 +680,9 @@ namespace Commander.Core.Effects
             var ask = new ChoiceRequest(ChoiceType.YesOrNo, c.ControllerId, $"{c.Source.Name}: the top card of your library is {card.Name}.{(canShow ? " Reveal it?" : "")}",
                 canShow ? new[] { new ChoiceOption("Reveal it", value: 1), new ChoiceOption("Keep it hidden", value: 0) } : new[] { new ChoiceOption("OK", value: 0) }, card.InstanceId);
             yield return ask;
-            if (ask.Value != 1) yield break;
-            c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
-            foreach (var request in then.Run(c)) yield return request;
+            if (ask.Value == 1) c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
+            else if (otherwise == null) yield break;
+            foreach (var request in (ask.Value == 1 ? then : otherwise).Run(c)) yield return request;
         }
 
         /// <summary>For Demonlord Belzenlok.</summary>

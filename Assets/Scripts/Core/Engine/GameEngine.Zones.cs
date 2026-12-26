@@ -208,7 +208,7 @@ namespace Commander.Core.Engine
             if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
             else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
             if (snapshot != null) Trigger(new TriggerEvent(TriggerType.LeavesGraveyard) { Card = card, Snapshot = snapshot, PlayerId = card.OwnerId, Moment = moment });
-            if (destination == ZoneType.Exile && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoExile) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? _resolving, CameFrom = from });
+            if (destination == ZoneType.Exile && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoExile) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? State.Resolving, CameFrom = from });
             if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield || from == ZoneType.Merged });
             // All cards of a merged permanent go where it goes (731.3).
             foreach (var part in parts) Relocate(part, destination, toBottom, 0, part.OwnerId, moment: moment);
@@ -438,6 +438,23 @@ namespace Commander.Core.Engine
             // An ability that the permanent would lose at once does not change how it enters (614.12), as with Blood Moon and Humility.
             var hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
 
+            // Others may make a copy of it. Its own words about what it copies do not matter then, whichever of them comes first, but who gets it is decided before (616.1).
+            var mirrors = FindMirrors(card, controllerId, faceIndex, copiedFace, entered);
+            if (mirrors.Count > 0)
+            {
+                if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true) foreach (var request in ChooseReceiver(card, face.Name, controllerId, id => controllerId = id)) yield return request;
+                player = State.GetPlayer(controllerId);
+                var looks = mirrors.Select(m => m.Original()).Distinct().ToList();
+                var ask = new ChoiceRequest(ChoiceType.Mode, controllerId, $"{face.Name}: what does it enter as a copy of?", looks.Select((l, i) => new ChoiceOption($"Copy {l.Name}", value: i)), card.InstanceId);
+                if (looks.Count > 1) yield return ask;
+                var original = looks.Count > 1 ? looks[ask.Value] : looks[0];
+                WriteLog($"{face.Name} enters as a copy of {original.Name}.");
+                (copiedFace, changes) = (original, null);
+                // A face-down permanent stays as it is and only becomes the copy when it is turned face up (708.10).
+                face = SpecialFace.IsDown(faceIndex) ? CardCharacteristics.OfFaceDown(copiedFace, faceIndex) : copiedFace;
+                hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
+            }
+
             // What it copies comes first, because everything after that is about what it has become.
             var copiesOnlyThisTurn = false;
             (WhenYouDo Then, int CardId)? whenCopied = null;
@@ -489,14 +506,10 @@ namespace Commander.Core.Engine
             }
 
             // Whoever gets it makes the other choices.
-            if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true && State.LivingPlayers.Any(p => p.PlayerId != controllerId))
+            if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true)
             {
-                var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which opponent gets it.",
-                    State.TurnOrderFrom(controllerId).Where(p => p.PlayerId != controllerId).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
-                yield return ask;
-                controllerId = ask.Value;
+                foreach (var request in ChooseReceiver(card, face.Name, controllerId, id => controllerId = id)) yield return request;
                 player = State.GetPlayer(controllerId);
-                WriteLog($"{face.Name} enters under the control of {player.Name}.");
             }
 
             if (hasOwnRules && face.Behavior.Enters?.Price is EntersPrice price)
@@ -818,21 +831,51 @@ namespace Commander.Core.Engine
             State.Touch();
         }
 
-        /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>
+        /// <summary>"It enters under the control of an opponent of your choice."</summary>
+        private IEnumerable<ChoiceRequest> ChooseReceiver(CardInstance card, string name, int controllerId, Action<int> choose)
+        {
+            var opponents = State.TurnOrderFrom(controllerId).Where(p => p.PlayerId != controllerId).ToList();
+            if (opponents.Count == 0) yield break;
+            var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{name}: choose which opponent gets it.", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+            yield return ask;
+            choose(ask.Value);
+            WriteLog($"{name} enters under the control of {State.GetPlayer(ask.Value).Name}.");
+        }
+
+        /// <summary>What makes a copy of this permanent as it enters, although it does not say so itself (Mystic Reflection). Each is used once, for all that enters together.</summary>
+        private List<RuleChange> FindMirrors(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace, List<CardInstance> entered)
+        {
+            var open = FindOpenMirrors(entered);
+            if (open.Count == 0) return new List<RuleChange>();
+            var found = TryOut(card, controllerId, faceIndex, copiedFace, () => open.Where(r => r.Fits(r.Ability.Rule.Cards, card)).Select(r => r.Ability.Rule).ToList());
+            foreach (var rule in found) rule.UsedFor = entered ?? new object();
+            return found;
+        }
+
+        private List<ActiveStatic> FindOpenMirrors(List<CardInstance> entered) =>
+            State.FindRules(RuleType.NextEnterAsCopies).Where(r => r.Ability.Rule.UsedFor == null || r.Ability.Rule.UsedFor == entered).ToList();
+
+        /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent.</summary>
         private bool LosesAbilitiesOnEntering(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace)
         {
             if (((IGameEffects)this).IsEnteringWithoutAbilities && !card.IsToken) return true;
             if (State.FindStatics(s => s.Change?.TakesAllAbilities == true).Count == 0) return false;
+            return TryOut(card, controllerId, faceIndex, copiedFace, () => card.Effective.HasLostAbilities);
+        }
+
+        /// <summary>Looks at a card as it would be on the battlefield (614.12), and puts it back.</summary>
+        private T TryOut<T>(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace, Func<T> look)
+        {
             var before = (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp);
             var battlefield = State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield);
             battlefield.Add(card);
             (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp) = (ZoneType.Battlefield, controllerId, faceIndex, copiedFace, State.NextId);
             State.Touch();
-            var loses = card.Effective.HasLostAbilities;
+            var seen = look();
             battlefield.Remove(card);
             (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp) = before;
             State.Touch();
-            return loses;
+            return seen;
         }
 
         /// <summary>The loyalty of a planeswalker and the defense of a battle.</summary>

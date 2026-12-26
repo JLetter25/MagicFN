@@ -431,7 +431,11 @@ namespace Commander.Core.Cards
             AsHappens.AddRange(other.AsHappens);
             ImplementedLines.AddRange(other.ImplementedLines);
             UnimplementedLines.AddRange(other.UnimplementedLines);
+            IsAboutExiledCard |= other.IsAboutExiledCard;
         }
+
+        /// <summary>For an ability that a token is given and that says "the exiled card": it means what was exiled to create the token (607.1d).</summary>
+        internal bool IsAboutExiledCard { get; set; }
 
         /// <summary>The same behavior with more abilities, for copies with exceptions.</summary>
         internal CardBehavior With(CardBehavior more)

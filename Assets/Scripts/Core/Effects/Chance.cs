@@ -89,7 +89,7 @@ namespace Commander.Core.Effects
         /// <summary>For "ignore the lower roll".</summary>
         internal bool OnlyHighest { get; set; }
 
-        /// <summary>For "and add the number of cards in your hand", which belongs to the result.</summary>
+        /// <summary>For "and add the number of cards in your hand", which belongs to the result. Below zero for "and subtract".</summary>
         internal Amount Plus { get; set; } = 0;
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Roll(context, _count.Evaluate(context), _sides, null, OnlyHighest, Plus.Evaluate(context));
@@ -123,7 +123,7 @@ namespace Commander.Core.Effects
             context.Game.Write($"{player.Name} rolls {string.Join(", ", naturals)} on a die with {sides} sides.");
             var results = naturals.ToList();
             results[0] += plus;
-            if (plus != 0) context.Game.Write($"With {plus} added, the result is {results[0]}.");
+            if (plus != 0) context.Game.Write($"With {System.Math.Abs(plus)} {(plus > 0 ? "added" : "subtracted")}, the result is {results[0]}.");
             foreach (var request in Shift(context, player, results)) yield return request;
             context.DieResults = results;
             context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = player.PlayerId, Amount = results.Sum() });
@@ -173,6 +173,9 @@ namespace Commander.Core.Effects
         private readonly IReadOnlyList<(int From, int To, Effect Effect)> _rows;
 
         public DieTable(IReadOnlyList<(int From, int To, Effect Effect)> rows) => _rows = rows;
+
+        /// <summary>The same table with one more row, such as for "if the result is 0 or less".</summary>
+        public DieTable With(int from, int to, Effect effect) => new DieTable(_rows.Append((from, to, effect)).ToList());
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {

@@ -23,6 +23,11 @@ namespace Commander.Core.Cards
             (@"\bPut up to one ([a-z, ]+ card) milled this way into your hand\b", "You may put a $1 from among them into your hand"),
             (@"\bthe other chosen player also loses\b", "the other chosen player loses"),
             (@"\bprevent that damage, (remove that many [^ ]+ counters from it, then give each player a rad counter)", "prevent that damage and $1"),
+            // Loyalty symbols in an effect, and not in front of an ability, mean the counters themselves.
+            (@"\[\+(\d+)\], and you may activate\b", "put $1 loyalty counters on ~. You may activate"),
+            (@"\[\+(\d+)\](?!:)", "put $1 loyalty counters on ~"),
+            (@"\[[-\u2212](\d+)\](?!:)", "remove $1 loyalty counters from ~"),
+            (@"(?<=~ deals damage equal to the number of loyalty counters on )it\b", "~"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines
@@ -218,6 +223,11 @@ namespace Commander.Core.Cards
         private static readonly Reading<Func<CardInstance, EffectContext, bool>>[] LastMiddleQualifiers =
         {
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+? other than ~) and the chosen creature", (p, m) => !p._notesCreature ? null : (card, c) => !NotedCreature.Find(c).Contains(card)),
+            new Reading<Func<CardInstance, EffectContext, bool>>($"(?<noun>.+?) with (?<n>{Number}) or more colored mana symbols in (?:its|their) mana costs?", (p, m) =>
+            {
+                var least = ParseWord(m.Groups["n"].Value.ToLowerInvariant());
+                return least < 1 ? null : (card, _) => card.Face.ManaCost?.ColoredCount >= least;
+            }),
         };
 
         // ---------------------------------------------------------------- Costs
@@ -234,9 +244,17 @@ namespace Commander.Core.Cards
                 cost.FromExile = new CardFilter($"{match.Groups["what"].Value} exiled with it") { Where = (card, c) => FindExiledWith(c.State, c.Source).Contains(card) && !card.IsHidden && kind.Matches(card, c) };
                 return (cost.FromExileCount = 1) == 1;
             }
+            match = ExilesWithOthers.Match(part);
+            if (match.Success && cost.PermanentExile == null)
+            {
+                cost.PermanentExile = ParsePermanents("other " + match.Groups["what"].Value);
+                cost.PermanentExileCount = ParseWord(match.Groups["n"].Value.ToLowerInvariant());
+                return cost.ExilesSource = cost.PermanentExile != null && cost.PermanentExileCount > 0;
+            }
             return null;
         }
 
         private static readonly Regex BuriesExiled = new Regex("^put an? (?<what>[a-z ]*?card) exiled with ~ into its owner's graveyard$", Options);
+        private static readonly Regex ExilesWithOthers = new Regex($"^exile ~ and (?<n>{Number}) other (?<what>.+ you control)$", Options);
     }
 }

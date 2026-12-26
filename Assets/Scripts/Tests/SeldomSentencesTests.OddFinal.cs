@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Reflection;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
@@ -347,19 +346,7 @@ namespace Commander.Tests
 
         // ---------------------------------------------------------------- Night Shift of the Living Dead
 
-        /// <summary>Turns the generator on until the next dice will show these numbers.</summary>
-        private static void Load(TestGame game, int sides, params int[] wanted)
-        {
-            var field = typeof(DeterministicRandom).GetField("_state", BindingFlags.NonPublic | BindingFlags.Instance);
-            for (var i = 0; i < 200000; i++)
-            {
-                var before = field.GetValue(game.State.Random);
-                if (!wanted.All(n => game.State.Random.Next(sides) + 1 == n)) continue;
-                field.SetValue(game.State.Random, before);
-                return;
-            }
-            Assert.Fail("These numbers never came.");
-        }
+        private static void Load(TestGame game, int sides, params int[] wanted) => game.LoadDice(sides, wanted);
 
         private static CardDefinition Cup(int sides, int dice = 1) => MockDecks.Card("Cup", "{1}", "Artifact", dice == 1 ? $"{{0}}: Roll a d{sides}." : $"{{0}}: Roll two d{sides}. You gain life equal to the result.");
 

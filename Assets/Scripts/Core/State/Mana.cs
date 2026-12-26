@@ -337,6 +337,9 @@ namespace Commander.Core.State
         /// <summary>How many symbols can be paid with this mana, as devotion counts them.</summary>
         internal int CountSymbols(ManaType type) => _symbols.Count(s => s.Types.Contains(type));
 
+        /// <summary>A symbol with two colors is one colored symbol, and so are {2/W} and {W/P} (107.4e, 107.4f).</summary>
+        internal int ColoredCount => _symbols.Count(s => s.Types.Any(t => t != ManaType.C));
+
         public int PhyrexianCount => _symbols.Count(s => s.IsPhyrexian);
         public bool IsSupported { get; private set; } = true;
 

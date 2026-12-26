@@ -284,11 +284,11 @@ namespace Commander.Core.Engine
             if (cost.RemovesCounterType == CounterType.PlusOnePlusOne && card.IsCreature && card.Toughness <= cost.RemovesCounterCount) return false;
             if (cost.MillCount > 0 && player.Library.Count < 20) return false;
             if (cost.DiscardCount > 0 && player.Hand.Where(c => c != card).Select(c => GetHandValue(c, player)).OrderBy(v => v).Take(cost.DiscardCount).DefaultIfEmpty(0).Max() > 3) return false;
-            if (cost.Sacrifice != null)
+            foreach (var (lost, count) in new[] { (cost.Sacrifice, cost.SacrificeCount), (cost.PermanentExile, cost.PermanentExileCount) }.Where(c => c.Item1 != null && c.Item2 > 0))
             {
                 // Only what is hardly worth anything, such as small tokens.
-                var spare = player.Battlefield.Where(c => cost.Sacrifice.Matches(c, context) && !(cost.SacrificesSource && c == card)).Select(GetValue).OrderBy(v => v).Take(cost.SacrificeCount).ToList();
-                if (spare.Count < cost.SacrificeCount || spare.Last() > 2) return false;
+                var spare = player.Battlefield.Where(c => lost.Matches(c, context) && !((cost.SacrificesSource || cost.ExilesSource) && c == card)).Select(GetValue).OrderBy(v => v).Take(count).ToList();
+                if (spare.Count < count || spare.Last() > 2) return false;
             }
             if (!cost.SacrificesSource && !(cost.ExilesSource && card.Zone == ZoneType.Battlefield)) return true;
             if (card.IsCreature) return card.IsToken ? GetValue(card) <= 2 : false;

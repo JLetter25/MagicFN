@@ -33,7 +33,7 @@ namespace Commander.Core.Cards
         // Below such a line, abilities only count once the permanent has reached that level.
         private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
         private static readonly Regex ChapterLine = new Regex(@"^(?<numbers>[IV]+(?:, [IV]+)*) — (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
-        private static readonly Regex LoyaltyLine = new Regex(@"^(?<cost>\+\d+|-\d+|-X|0): (?<text>.+)$", RegexOptions.CultureInvariant);
+        private static readonly Regex LoyaltyLine = new Regex(@"^(?<cost>\+\d+|-\d+|-X|0): (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
         private static readonly Regex ActivatedLine = new Regex(@"^(?<cost>[^:""\n]+): (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         private readonly string _name;

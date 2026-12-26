@@ -375,7 +375,7 @@ namespace Commander.Core.Cards
                 var filter = does == null ? null : p.ParseThings(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));
                 var then = filter == null ? null : p.ParseSentence(m.Groups["then"].Value);
                 if (then == null) return null;
-                return p.Then(m, new Conditional(new Condition("there is something to sacrifice", c => c.Controller.Battlefield.Any(o => filter.Matches(o, c) && !o.HasKeyword(Keyword.CannotBeSacrificed))), does, then));
+                return p.Then(m, new Conditional(new Condition("there is something to sacrifice", c => c.Controller.Battlefield.Any(o => filter.Matches(o, c) && o.CanBeSacrificed)), does, then));
             }),
             new Rule(@"Double target creature's power until end of turn X times\.", (p, m) =>
             {

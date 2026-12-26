@@ -280,6 +280,7 @@ namespace Commander.Core.Cards
             if (isCleave) parser.AddCleave(oracleText);
             parser.AddBackup(oracleText);
             parser.AddAwaken(oracleText);
+            parser._behavior.ManaWishes = FindManaWishes(oracleText);
             return parser.Finish();
         }
 

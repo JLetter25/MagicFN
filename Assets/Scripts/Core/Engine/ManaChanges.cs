@@ -91,6 +91,9 @@ namespace Commander.Core.Engine
             : state.FindStatics(s => s.Replacement?.Type == ReplacementType.TriggersAgain && s.Replacement.Cause == null).Count(s => RuleChange.IsAbout(s.Ability.Replacement.Player, s.ControllerId, source.ControllerId) &&
                 s.Ability.Replacement.Cards?.Matches(source, new EffectContext(state, s.Source, s.ControllerId)) != false);
 
+        /// <summary>Whether anything changes at all.</summary>
+        public bool IsAny => _onlyOne.Count + _extra.Count > 0;
+
         /// <summary>The damage that comes with the added mana, and what deals it.</summary>
         public IEnumerable<(CardInstance Source, int Amount)> Damage => _extra.Where(e => e.Rule.DamageWithMana > 0).Select(e => (e.Rule.IsDamageOfTapped ? _card : e.Source, e.Rule.DamageWithMana));
 

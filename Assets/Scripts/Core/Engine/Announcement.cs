@@ -76,35 +76,45 @@ namespace Commander.Core.Engine
                 Mana = ability.Cost.Mana ?? ManaCost.Parse("{0}"),
                 TapsForMana = tapsForMana
             };
-            if (state.FindRules(RuleType.PaysLifeForBlack, player).Any()) used.Mana = used.Mana.WithPhyrexianBlack();
-            used.Mana = PayAsAllowed(used.Mana, state, player, r => !r.Ability.Rule.ForSpells && !(r.Ability.Rule.ForAbilities && ability.IsNoAbility) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false && r.Fits(r.Ability.Rule.Cards, card));
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
             if (ability.CostsLessForTwo is (CardFilter two, int lessForTwo)) used.AddReductionForTwo(target => two.Matches(target, used.Context), lessForTwo);
-            foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip) &&
-                (r.Ability.Rule.OnlyAbilities?.Invoke(ability) ?? !ability.IsNoAbility)))
+            used.ChangeAbilityCost(ability, r => true);
+            used.Context.IsXOpen = used.HasX;
+            return used;
+        }
+
+        /// <summary>Applies what other cards change about the mana for an ability.</summary>
+        /// <param name="ability">The ability, or null for a <see cref="ManaOption"/>. That is an activated ability like any other (605.3).</param>
+        /// <param name="countsFirst">Whether a rule that is only for the first ability of a turn can be for this one.</param>
+        private void ChangeAbilityCost(ActivatedAbility ability, Func<ActiveStatic, bool> countsFirst)
+        {
+            // What names a kind of abilities, such as equip, never means a mana ability.
+            bool Fits(RuleChange rule, bool isForAny) => rule.OnlyAbilities == null ? isForAny || ability?.IsNoAbility != true : ability != null && rule.OnlyAbilities(ability);
+            if (State.FindRules(RuleType.PaysLifeForBlack, Player).Any()) Mana = Mana.WithPhyrexianBlack();
+            Mana = PayAsAllowed(Mana, State, Player, r => !r.Ability.Rule.ForSpells && Fits(r.Ability.Rule, !r.Ability.Rule.ForAbilities) && r.Fits(r.Ability.Rule.Cards, Card));
+            foreach (var rule in State.FindRules(RuleType.AbilitiesCostLess, Player).Where(r => r.Fits(r.Ability.Rule.Cards, Card) && Fits(r.Ability.Rule, false) &&
+                (!r.Ability.Rule.OnlyEquip || ability?.IsEquip == true) && (!r.Ability.Rule.IsForFirst || countsFirst(r))))
             {
+                var ruleContext = new EffectContext(State, rule.Source, rule.ControllerId);
                 if (rule.Ability.Rule.IfTarget is CardFilter target)
                 {
-                    var (ruleContext, amount) = (new EffectContext(state, rule.Source, rule.ControllerId), rule.Ability.Rule.Amount);
-                    used.AddTargetReduction(c => c.Zone == ZoneType.Battlefield && target.Matches(c, ruleContext) ? amount.Evaluate(ruleContext) : 0);
+                    var amount = rule.Ability.Rule.Amount;
+                    AddTargetReduction(c => c.Zone == ZoneType.Battlefield && target.Matches(c, ruleContext) ? amount.Evaluate(ruleContext) : 0);
                     continue;
                 }
                 if (rule.Ability.Rule.IsFree)
                 {
                     // Only the first equip ability of the turn.
-                    if (state.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == player.PlayerId && (e.Item?.Ability as ActivatedAbility)?.IsEquip == true)) continue;
-                    used.Mana = ManaCost.Parse("{0}");
-                    used._extraGeneric = 0;
+                    if (State.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == Player.PlayerId && (e.Item?.Ability as ActivatedAbility)?.IsEquip == true)) continue;
+                    Mana = ManaCost.Parse("{0}");
+                    _extraGeneric = 0;
                     break;
                 }
-                var less = rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId));
                 // One mana has to be left, but not necessarily a generic one. With X, that is only known once X is.
-                if (rule.Ability.Rule.LeavesOneMana) used._leavesOneMana = true;
-                used._extraGeneric -= less;
+                if (rule.Ability.Rule.LeavesOneMana) _leavesOneMana = true;
+                _extraGeneric -= rule.Ability.Rule.Amount.Evaluate(ruleContext);
             }
-            used.Context.IsXOpen = used.HasX;
-            return used;
         }
 
         /// <summary>The same cost, with all the mana that the player may spend on it. What allows the most counts.</summary>
@@ -138,9 +148,50 @@ namespace Commander.Core.Engine
                 Taken = taken ?? Array.Empty<int>()
             };
 
-        /// <summary>What a mana ability costs besides mana, life and tapping its source. What is tapped for {T} cannot be the other permanent that is tapped as well.</summary>
-        internal static Announcement ForMana(GameState state, PlayerState player, CardInstance source, ManaOption option) =>
-            ForPayment(state, player, source, option.Extra, taken: option.TapsSource && option.Extra.TapCount > 0 ? new[] { source.InstanceId } : null);
+        /// <summary>What a mana ability costs besides tapping or sacrificing its source, with what other cards change about it.</summary>
+        /// <param name="state">The game.</param>
+        /// <param name="player">Who uses it.</param>
+        /// <param name="source">The permanent.</param>
+        /// <param name="option">The mana ability.</param>
+        /// <param name="begun">The permanent whose ability is paid for with the mana, or null. That was begun first, so what is only for the first ability of a turn is for that one.</param>
+        /// <param name="countsFirst">False to leave out what is only for the first ability of a turn.</param>
+        internal static Announcement ForMana(GameState state, PlayerState player, CardInstance source, ManaOption option, CardInstance begun = null, bool countsFirst = true)
+        {
+            var used = new Announcement(state, player, source, null)
+            {
+                Costs = WithAlso(option.Extra).Concat(option.LifeCost > 0 ? new[] { new Cost { Life = option.LifeCost } } : Array.Empty<Cost>()).ToList(),
+                Mana = option.Cost ?? ManaCost.Parse("{0}"),
+                IsOnlyPayment = true,
+                // What an emblem offers, as after Channel, is no ability that somebody activates.
+                IsForMana = !source.IsEmblem,
+                // What is tapped for {T} cannot be the other permanent that is tapped as well.
+                Taken = option.TapsSource && option.Extra?.TapCount > 0 ? new[] { source.InstanceId } : Array.Empty<int>()
+            };
+            if (option.Cost != null) used.ChangeAbilityCost(null, r => countsFirst && !IsTakenBy(begun, r));
+            return used;
+        }
+
+        /// <summary>Whether "the first ability of an artifact you activate each turn" is the one that is being paid for.</summary>
+        private static bool IsTakenBy(CardInstance begun, ActiveStatic rule) => begun != null && rule.Fits(rule.Ability.Rule.Cards, begun);
+
+        /// <summary>Whether the first mana ability of a turn that is used now would cost less.</summary>
+        internal static bool IsFirstCheaper(GameState state, PlayerState player, CardInstance begun) =>
+            state.FindRules(RuleType.AbilitiesCostLess, player).Any(r => r.Ability.Rule.IsForFirst && r.Ability.Rule.IfTarget == null && !IsTakenBy(begun, r));
+
+        /// <summary>The ways to pay for a mana ability: with mana alone, or with life for some of it.</summary>
+        internal IEnumerable<ManaPrice> FindPrices() => Enumerable.Range(0, Mana.PhyrexianCount + 1).Where(n => CanPayLife(Costs.Sum(c => GetLife(c, 0)) + n * ManaCost.LifePerPhyrexianSymbol)).Select(n => new ManaPrice(Mana, GetTerms(0, n)));
+
+        /// <summary>The mana that it costs now, without X, as it is written on a card.</summary>
+        internal ManaCost FindPriceNow() => FindExtra(0) is var extra && extra < 0 ? Mana.Minus(ManaCost.Parse($"{{{-extra}}}")) : extra == 0 ? Mana : Mana.Plus(ManaCost.Parse($"{{{extra}}}"));
+
+        /// <summary>Keeps to the mana that the automatic payment has chosen for a mana ability, if that is what it costs.</summary>
+        internal void PlanPayment(ManaChoices choices)
+        {
+            PhyrexianPaidWithLife = choices.PaidWithLife;
+            var pool = new ManaPool();
+            foreach (var unit in choices.Price) pool.Add(unit);
+            if (Mana.TryPay(pool, GetTerms(0, PhyrexianPaidWithLife), out var payment) && payment.Count == choices.Price.Count) _planned = choices.Price;
+        }
 
         /// <param name="state">The game.</param>
         /// <param name="player">Who controls it.</param>
@@ -259,6 +310,9 @@ namespace Commander.Core.Engine
         public int Tax { get; private set; }
 
         private bool IsOnlyPayment { get; set; }
+
+        /// <summary>It is for a <see cref="ManaOption"/>.</summary>
+        private bool IsForMana { get; set; }
 
         /// <summary>True when mana that is not in the pool yet counts too, because permanents are tapped for it in the end.</summary>
         private bool TapsForMana { get; set; }
@@ -539,7 +593,7 @@ namespace Commander.Core.Engine
             Player.Battlefield.Any(o => o != card && IsFree(o) && CanSacrifice(o) && cost.Also.Sacrifice.Matches(o, Context));
 
         /// <summary>Some rules only forbid it as a cost of spells and abilities, and others only because of what resolves.</summary>
-        private bool CanSacrifice(CardInstance card) => IsOnlyPayment ? card.CanBeSacrificed : !card.HasKeyword(Keyword.CannotBeSacrificed) && !ActionRules.IsBarredAsCost(State, card);
+        private bool CanSacrifice(CardInstance card) => IsOnlyPayment && !IsForMana ? card.CanBeSacrificed : !card.HasKeyword(Keyword.CannotBeSacrificed) && !ActionRules.IsBarredAsCost(State, card);
 
         /// <summary>The counters that were picked to pay with, one by one.</summary>
         public List<(int CardId, string Type)> CostCounters { get; } = new List<(int, string)>();
@@ -677,15 +731,53 @@ namespace Commander.Core.Engine
                 CanPayLife(Costs.Sum(c => GetLife(c, x)) + count * ManaCost.LifePerPhyrexianSymbol) && CanPayMana(GetTerms(x, count)));
 
         /// <summary>Some cards forbid it for spells and abilities, but not for what is paid while something resolves.</summary>
-        private bool CanPayLife(int amount) => amount <= 0 || (Player.CanPayLife(amount) && (IsOnlyPayment || !State.FindRules(RuleType.CannotPayWith).Any()));
+        private bool CanPayLife(int amount) => amount <= 0 || (Player.CanPayLife(amount) && ((IsOnlyPayment && !IsForMana) || !State.FindRules(RuleType.CannotPayWith).Any()));
 
-        private bool CanPayMana(PaymentTerms terms) => Mana.TryPay(Player.ManaPool, terms, out _) || ((TapsForMana || FindHelpers().Count > 0) && FindTaps(terms) != null);
+        private bool CanPayMana(PaymentTerms terms) => Mana.TryPay(Player.ManaPool, terms, out _) || ((TapsForMana || FindHelpers().Count > 0) && CreatePlanner(terms.X).CanPay(Mana, terms));
 
-        /// <summary>What to tap for the mana that is still missing with the current choices, or null when that is not possible.</summary>
-        public IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps() => Mana != null && (TapsForMana || FindHelpers().Count > 0) ? FindTaps(GetTerms(X, PhyrexianPaidWithLife)) : null;
+        /// <summary>
+        /// Works out what to tap for the mana that is still missing, once everything has been chosen. After that, <see cref="FindPayment"/> keeps to
+        /// the plan. If something that was sacrificed for mana was needed for more of it, this can be called again to go on with what is left.
+        /// </summary>
+        /// <returns>The mana abilities to use, in order. None when the pool is enough, or nothing is.</returns>
+        public IReadOnlyList<(CardInstance Card, ManaOption Option)> PlanPayment()
+        {
+            if (Mana == null) return Array.Empty<(CardInstance, ManaOption)>();
+            _finalTerms ??= GetTerms(X, PhyrexianPaidWithLife);
+            var plan = CreatePlanner(X).FindPlan(Mana, _finalTerms, FindOtherCosts());
+            _planned = plan?.Payment;
+            return plan == null ? Array.Empty<(CardInstance, ManaOption)>() : (IReadOnlyList<(CardInstance, ManaOption)>)plan.Uses.Select(u => (u.Use.Card, u.Option)).ToList();
+        }
 
-        private IReadOnlyList<(CardInstance Card, ManaOption Option)> FindTaps(PaymentTerms terms) => ManaPlanner.FindTaps(State, Player, Mana, terms,
-            FindReserved(), canSacrifice: Costs.All(c => c.Sacrifice == null && (c.Gathering == null || c.Gathering.Kind == CostKind.ExileFromGraveyard)), helpers: FindHelpers(), onlyHelpers: !TapsForMana, mostTapped: FindMostTapHelpers(terms.X));
+        /// <summary>The cost is locked in before anything is tapped for it, even if that would change it (601.2f, 601.2g).</summary>
+        private PaymentTerms _finalTerms;
+        private IReadOnlyList<ManaUnit> _planned;
+
+        /// <summary>What else the player could want to cast before their lands untap, so that the right mana is left for it.</summary>
+        private IEnumerable<(ManaCost Cost, PaymentTerms Terms)> FindOtherCosts()
+        {
+            var isOwnTurn = State.ActivePlayerId == Player.PlayerId && State.Step < TurnStep.EndStep;
+            foreach (var card in Player.Hand.Concat(Player.CommandZone.Where(c => c.IsCommander)).Where(c => c != Card))
+            {
+                foreach (var face in card.PlayableFaces.Where(i => !card.GetFace(i).IsLand && card.GetFace(i).ManaCost != null && (isOwnTurn || ActionRules.IsForAnyTime(State, Player, card, i))).Take(1))
+                {
+                    var spell = ForSpell(State, Player, card, face, null, true);
+                    yield return (spell.Mana, spell.GetTerms(0, 0));
+                }
+            }
+        }
+
+        private ManaPlanner CreatePlanner(int x)
+        {
+            // Permanents such as Treasures may have to stay for the rest of the cost.
+            var canSacrifice = Costs.All(c => c.Sacrifice == null && (c.Gathering == null || c.Gathering.Kind == CostKind.ExileFromGraveyard));
+            var reserved = FindReserved();
+            return new ManaPlanner(State, Player, use => !reserved.Contains(use.Card) && (use.Option.Help != null || (TapsForMana && (canSacrifice || !use.Leaves))),
+                FindHelpers(), ChosenHelpers != null, FindMostTapHelpers(x), Costs.Sum(c => GetLife(c, x)), Begun);
+        }
+
+        /// <summary>The card whose ability is activated, or null for anything else that is paid for.</summary>
+        internal CardInstance Begun => Ability is ActivatedAbility used && !used.IsNoAbility ? Card : null;
 
         /// <summary>What must not be tapped for mana, because the rest of the cost needs it.</summary>
         private IReadOnlyCollection<CardInstance> FindReserved()
@@ -701,8 +793,12 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>The mana to spend with the current choices, or null.</summary>
-        public IReadOnlyList<ManaUnit> FindPayment() =>
-            Mana != null && Mana.TryPay(Player.ManaPool, GetTerms(X, PhyrexianPaidWithLife), out var payment) ? payment : null;
+        public IReadOnlyList<ManaUnit> FindPayment()
+        {
+            if (Mana == null) return null;
+            if (_planned != null && Player.ManaPool.Contains(_planned)) return _planned;
+            return Mana.TryPay(Player.ManaPool, _finalTerms ?? GetTerms(X, PhyrexianPaidWithLife), out var payment) ? payment : null;
+        }
 
         /// <summary>
         /// For "casts it if able": whether the player has to cast it this way. Nobody has to tap anything for mana, or to show that a hidden
@@ -728,8 +824,9 @@ namespace Commander.Core.Engine
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
             ExtraGeneric = FindExtraGeneric(x, phyrexianPaidWithLife),
             PrefersSnow = Face?.Behavior.CountsSnowMana == true,
+            Wishes = Face?.Behavior.ManaWishes ?? Array.Empty<IReadOnlyList<ManaType>>(),
             OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (Ability as ActivatedAbility)?.OnlyColor,
-            Purpose = IsOnlyPayment ? null : CreatePurpose()
+            Purpose = IsOnlyPayment && !IsForMana ? null : CreatePurpose()
         };
 
         private ManaPurpose CreatePurpose()

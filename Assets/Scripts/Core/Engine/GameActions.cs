@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Commander.Core.Effects;
 using Commander.Core.State;
 
 namespace Commander.Core.Engine
@@ -70,18 +71,35 @@ namespace Commander.Core.Engine
             return Describe(card, card.Effective.ManaOptions[OptionIndex]);
         }
 
-        internal static string Describe(CardInstance card, ManaOption option) =>
-            $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {(option.AnyCombinationOf != null ? "mana in any colors" : option.IsOfSacrificed && option.Produces.Count == 0 ? "no mana" : ManaCost.Format(option.Produces))}" +
-            (option.CountOf == null ? "" : $" x {option.CountOf.Text}") +
-            (option.IsForAnother ? " for another player" : "") +
-            (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
-            (option.Cost == null ? "" : $" (pay {option.Cost.Text})") +
-            (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
-            (option.Extra == null ? "" : $" ({option.Extra.Text})") +
-            (option.LifeGain == 0 ? "" : $" (gain {option.LifeGain} life)") +
-            (option.SacrificesSource ? " (sacrifice it)" : "") +
-            (option.Sacrifice == null ? "" : $" (sacrifice {option.Sacrifice.Text})") +
-            (option.DamageToController == 0 ? "" : $" (take {option.DamageToController} damage)");
+        internal static string Describe(CardInstance card, ManaOption option)
+        {
+            // Other cards can change what it costs.
+            var price = option.Cost == null ? null : Announcement.ForMana(card.Game, card.Game.GetPlayer(card.ControllerId), card, option).FindPriceNow();
+            return $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {DescribeMana(card, option)}" +
+                (option.IsForAnother ? " for another player" : "") +
+                (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
+                (price == null || price.ManaValue == 0 ? "" : $" (pay {price.Text})") +
+                (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
+                (option.Extra == null ? "" : $" ({option.Extra.Text})") +
+                (option.LifeGain == 0 ? "" : $" (gain {option.LifeGain} life)") +
+                (option.SacrificesSource ? " (sacrifice it)" : "") +
+                (option.Sacrifice == null ? "" : $" (sacrifice {option.Sacrifice.Text})") +
+                (option.DamageToController == 0 ? "" : $" (take {option.DamageToController} damage)");
+        }
+
+        /// <summary>The mana that the ability itself makes now. How much it is for a sacrifice is only known after that.</summary>
+        private static string DescribeMana(CardInstance card, ManaOption option)
+        {
+            var context = new EffectContext(card.Game, card, card.ControllerId);
+            var mana = option.ProducesNow?.Invoke(context) ?? option.Produces;
+            if (option.IsOfSacrificed && mana.Count == 0) return "no mana";
+            var count = option.CountOf == null || option.Sacrifice != null ? 1 : Math.Max(0, option.CountOf.Evaluate(context));
+            if (option.AnyCombinationOf is IReadOnlyList<ManaType> types)
+            {
+                return $"{count * mana.Count} mana{(types.Count >= 5 ? " in any colors" : ", each of it " + string.Join(" or ", types.Select(t => ManaCost.Format(new[] { t }))))}";
+            }
+            return ManaCost.Format(mana) + (option.CountOf == null ? "" : " x " + (option.Sacrifice == null ? count.ToString() : option.CountOf.Text));
+        }
     }
 
     /// <summary>

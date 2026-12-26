@@ -628,22 +628,26 @@ namespace Commander.Tests
         [Test]
         public void GuestsHaveTheTimeOfTheMatchToRespond([Values(0, 10)] int seconds)
         {
-            using (var meeting = new Meeting("Anna"))
+            var (timed, untimed) = (0, 0);
+            // In some games a guest never has anything to respond with.
+            for (var seed = 7; seed < 17 && timed + untimed == 0; seed++)
             {
-                var (timed, untimed) = (0, 0);
-                meeting.Start();
-                meeting.Setup.Match.ResponseSeconds = seconds; // It also counts when the host changes it during the game.
-                meeting.Pass(0.5f);
-                meeting.Play(6000, _ =>
+                using (var meeting = new Meeting("Anna"))
                 {
-                    var table = meeting.Guests[0].Table;
-                    if (!table.IsResponding) return;
-                    if (table.ResponseLeft == null) untimed++;
-                    else timed++;
-                });
-                Assert.That((timed > 0, untimed > 0), Is.EqualTo((seconds > 0, seconds == 0)));
-                Assert.That(meeting.Guests[0].EndReason, Is.Null);
+                    meeting.Start(seed);
+                    meeting.Setup.Match.ResponseSeconds = seconds; // It also counts when the host changes it during the game.
+                    meeting.Pass(0.5f);
+                    meeting.Play(6000, _ =>
+                    {
+                        var table = meeting.Guests[0].Table;
+                        if (!table.IsResponding) return;
+                        if (table.ResponseLeft == null) untimed++;
+                        else timed++;
+                    });
+                    Assert.That(meeting.Guests[0].EndReason, Is.Null);
+                }
             }
+            Assert.That((timed > 0, untimed > 0), Is.EqualTo((seconds > 0, seconds == 0)));
         }
 
         [Test]

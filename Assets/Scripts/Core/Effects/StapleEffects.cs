@@ -404,7 +404,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 kept.Add(c.State.GetCard(ask.CardId.Value));
             }
-            foreach (var card in kept) c.Game.AddCounters(card.InstanceId, type, 1, card.ControllerId);
+            c.Game.PutTogether(() => { foreach (var card in kept) c.Game.AddCounters(card.InstanceId, type, 1, card.ControllerId); });
             c.Game.Sacrifice(c.State.Battlefield.Where(o => o.IsCreature && !kept.Contains(o)).Select(o => o.InstanceId).ToList());
             foreach (var card in kept.Where(o => o.Zone == ZoneType.Battlefield))
             {

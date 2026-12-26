@@ -91,6 +91,8 @@ namespace Commander.Core.Cards
                 p._scope.Targets[start].Text = "up to one target creature other than enchanted creature";
                 return exile;
             }),
+            new Rule("the owner of (?<cards>up to one (?:other )?target [^.,]+?) puts it on their choice of the top or bottom of their library", (p, m) =>
+                p.On(m, cards => new Script(c => RemainingScripts.OwnersPutAway(c, cards.Find(c).ToList())))),
             new Rule("target spell or creature's owner puts it on their choice of the top or bottom of their library", (p, m) =>
             {
                 p._scope.Targets.Add(new TargetSpec("target spell or creature", CardFilter.Creature) { AlsoSpells = new CardFilter("spell") });

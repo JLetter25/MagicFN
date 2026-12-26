@@ -182,7 +182,7 @@ namespace Commander.Core.Cards
                 var type = m.Groups["type"].Value;
                 return p.ParsePermanents(m.Groups["cards"].Value) is not CardFilter cards ? null : One(new TriggerCondition(TriggerType.CounterPlaced, TriggerSubject.Matching, cards)
                 {
-                    CounterType = type, IsOncePerMoment = true, Fits = (e, c) => e.DoneBy == c.ControllerId
+                    CounterType = type, IsOncePerMoment = true, IsOnceForAllPlayers = true, Fits = (e, c) => e.DoneBy == c.ControllerId
                 });
             }),
             new Reading<List<TriggerCondition>>("the end of combat on your turn", (p, m) => p.ParseEvent("end of combat on your turn")),

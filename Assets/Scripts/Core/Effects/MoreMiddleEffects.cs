@@ -406,7 +406,7 @@ namespace Commander.Core.Effects
             }
             // One that gets none, because something else happens instead, does not count.
             var had = given.Keys.ToDictionary(id => id, id => c.State.GetCard(id).GetCounters(CounterType.PlusOnePlusOne));
-            foreach (var pair in given) c.Game.AddCounters(pair.Key, CounterType.PlusOnePlusOne, pair.Value);
+            c.Game.PutTogether(() => { foreach (var pair in given) c.Game.AddCounters(pair.Key, CounterType.PlusOnePlusOne, pair.Value); });
             if (had.Count(o => c.State.GetCard(o.Key).GetCounters(CounterType.PlusOnePlusOne) > o.Value) >= 5) c.Game.WinGame(c.ControllerId, c.Source.Name);
         }
 
@@ -697,7 +697,7 @@ namespace Commander.Core.Effects
                 given[id] = (given.TryGetValue(id, out var before) ? before : 0) + more;
                 left -= more;
             }
-            foreach (var pair in given) c.Game.AddCounters(pair.Key, CounterType.PlusOnePlusOne, pair.Value);
+            c.Game.PutTogether(() => { foreach (var pair in given) c.Game.AddCounters(pair.Key, CounterType.PlusOnePlusOne, pair.Value); });
         }
 
         /// <summary>For Descendants' Fury: one of the creatures that dealt damage together.</summary>

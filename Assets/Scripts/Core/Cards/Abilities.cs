@@ -559,7 +559,7 @@ namespace Commander.Core.Cards
         /// <summary>Together with <see cref="IsOncePerMoment"/>: once for each player. Damage always does that, unless it is for all of them.</summary>
         internal bool IsOncePerPlayer { get; set; }
 
-        /// <summary>For "to one or more players".</summary>
+        /// <summary>For "to one or more players" and "on one or more creatures".</summary>
         internal bool IsOnceForAllPlayers { get; set; }
 
         /// <summary>For "for the first time each turn", about everything that this ability is about.</summary>

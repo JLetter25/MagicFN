@@ -79,7 +79,7 @@ namespace Commander.Core.Effects
                 if (ask.CardId != null) chosen.Add((ask.CardId.Value, player.PlayerId));
             }
             c.Selected.AddRange(chosen.Select(o => o.CardId));
-            foreach (var (id, player) in chosen) c.Game.AddCounters(id, type, count, player);
+            c.Game.PutTogether(() => { foreach (var (id, player) in chosen) c.Game.AddCounters(id, type, count, player); });
         }
 
         /// <summary>Each of the players returns something of their own. All of them choose first.</summary>

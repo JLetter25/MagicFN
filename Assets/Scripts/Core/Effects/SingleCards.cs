@@ -1029,7 +1029,7 @@ namespace Commander.Core.Effects
             }
             // One that gets none, because something else happens instead, is not goaded.
             var before = chosen.ToDictionary(o => o, o => o.GetCounters(CounterType.PlusOnePlusOne));
-            foreach (var card in chosen) c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 2, card.ControllerId);
+            c.Game.PutTogether(() => { foreach (var card in chosen) c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 2, card.ControllerId); });
             new Goad(These(chosen.Where(o => o.GetCounters(CounterType.PlusOnePlusOne) > before[o]))).Run(c).ToList();
         }
 

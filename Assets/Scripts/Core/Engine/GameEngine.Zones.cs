@@ -407,6 +407,10 @@ namespace Commander.Core.Engine
             }
 
             string chosenType = null;
+            if (hasOwnRules && face.Behavior.Enters?.BeforeChoosing is Effect before)
+            {
+                foreach (var request in before.Run(ContextOf(card, controllerId))) yield return request;
+            }
             if (hasOwnRules && face.Behavior.ChoosesTypeFrom != null)
             {
                 var ask = ChooseCreatureType.CreateRequest(State, controllerId, card, face.Name, face.Behavior.ChoosesTypeFrom);

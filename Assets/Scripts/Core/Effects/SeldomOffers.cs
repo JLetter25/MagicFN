@@ -392,7 +392,7 @@ namespace Commander.Core.Effects
             {
                 var chosen = new List<CardInstance>();
                 foreach (var request in SeldomPlays.PickAny(x, x.ControllerId, "which creatures get a stun counter", "Stun {0}", picked => tapped.Except(picked), chosen, x.ChosenNumber)) yield return request;
-                foreach (var card in chosen) x.Game.AddCounters(card.InstanceId, "stun", 1);
+                x.Game.PutTogether(() => { foreach (var card in chosen) x.Game.AddCounters(card.InstanceId, "stun", 1); });
             }
         }
 

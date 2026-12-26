@@ -374,13 +374,16 @@ namespace Commander.Core.Effects
             // control, where X is this creature's power".
             var amount = Math.Max(0, _amount.Evaluate(context));
             var times = 0;
-            foreach (var card in _cards.Find(context))
+            context.Game.PutTogether(() =>
             {
-                var before = card.GetCounters(_type);
-                context.Game.AddCounters(card.InstanceId, _type, amount);
-                var more = card.GetCounters(_type) - before;
-                if (more > 0) times = Math.Max(times, Math.Max(1, more / amount));
-            }
+                foreach (var card in _cards.Find(context))
+                {
+                    var before = card.GetCounters(_type);
+                    context.Game.AddCounters(card.InstanceId, _type, amount);
+                    var more = card.GetCounters(_type) - before;
+                    if (more > 0) times = Math.Max(times, Math.Max(1, more / amount));
+                }
+            });
             return times;
         }
     }

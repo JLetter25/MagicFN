@@ -90,7 +90,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 given[ask.CardId.Value] = (given.TryGetValue(ask.CardId.Value, out var before) ? before : 0) + 1;
             }
-            foreach (var pair in given) c.Game.AddCounters(pair.Key, type, pair.Value);
+            c.Game.PutTogether(() => { foreach (var pair in given) c.Game.AddCounters(pair.Key, type, pair.Value); });
         }
 
         public static void MakeNextCheaper(EffectContext c, string text, CardFilter spells, int less)

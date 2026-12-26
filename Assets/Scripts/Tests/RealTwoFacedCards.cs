@@ -676,6 +676,12 @@ namespace Commander.Tests
                     "Whenever you cast a noncreature spell, Gandalf gets +1/+1 until end of turn and deals 1 damage to each opponent.", "2", "3"),
                 Card("Flameshape", "{1}{R}", "Sorcery — Adventure",
                     "Look at the top two cards of your library and exile them face down. For as long as they remain exiled, you may play them if you control a Wizard.")),
+            TestCards.TwoFaced("transform",
+                Card("Garland, Knight of Cornelia", "{B}{R}", "Legendary Creature — Human Knight",
+                    "Whenever you cast a noncreature spell, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\n{3}{B}{B}{R}{R}: " +
+                    "Return this card from your graveyard to the battlefield transformed. Activate only as a sorcery.", "3", "2"),
+                Card("Chaos, the Endless", "", "Legendary Creature — Demon",
+                    "Flying\nWhen Chaos dies, put it on the bottom of its owner's library.", "5", "5")),
             TestCards.TwoFaced("adventure",
                 Card("Ghost Lantern", "{B}", "Artifact — Equipment",
                     "Whenever a creature you control dies, put a +1/+1 counter on equipped creature.\nEquip {1}"),
@@ -1326,6 +1332,14 @@ namespace Commander.Tests
                     "(Transforms from Ojer Taq, Deepest Foundation.)\n{T}: Add {W}.\n{2}{W}, {T}: Transform this land. Activate only if you attacked with " +
                     "three or more creatures this turn and only as a sorcery.")),
             TestCards.TwoFaced("transform",
+                Card("Oko, Lorwyn Liege", "{2}{U}", "Legendary Planeswalker — Oko",
+                    "At the beginning of your first main phase, you may pay {G}. If you do, transform Oko.\n+2: Up to one target creature gains all creature types. " +
+                    "(This effect doesn't end.)\n+1: Target creature gets -2/-0 until your next turn.", loyalty: 3),
+                Card("Oko, Shadowmoor Scion", "", "Legendary Planeswalker — Oko",
+                    "At the beginning of your first main phase, you may pay {U}. If you do, transform Oko.\n−1: Mill three cards. You may put a permanent card from " +
+                    "among them into your hand.\n−3: Create two 3/3 green Elk creature tokens.\n−6: Choose a creature type. You get an emblem with \"Creatures you " +
+                    "control of the chosen type get +3/+3 and have vigilance and hexproof.\"", loyalty: 3)),
+            TestCards.TwoFaced("transform",
                 Card("Optimus Prime, Hero", "{3}{U}{R}{W}", "Legendary Artifact Creature — Robot",
                     "More Than Meets the Eye {2}{U}{R}{W} (You may cast this card converted for {2}{U}{R}{W}.)\nAt the beginning of each end step, bolster " +
                     "1. (Choose a creature with the least toughness among creatures you control and put a +1/+1 counter on it.)\nWhen Optimus Prime dies, " +
@@ -1340,6 +1354,12 @@ namespace Commander.Tests
                 Card("Frenzied Trapbreaker", "", "Creature — Werewolf",
                     "{1}, Sacrifice this creature: Destroy target artifact or enchantment.\nWhenever this creature attacks, destroy target artifact or " +
                     "enchantment defending player controls.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)", "3", "3")),
+            TestCards.TwoFaced("prepare",
+                Card("Paradox Shaper", "{1}{U/B}", "Creature — Octopus Wizard",
+                    "At the beginning of your upkeep, if this creature isn't prepared, it becomes prepared.\n{2}: Put target card from your graveyard on the bottom of " +
+                    "your library.", "1", "3"),
+                Card("Omit Variables", "{U/B}", "Sorcery",
+                    "Mill three cards. (Put the top three cards of your library into your graveyard.)")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Pelakka Predation", "{2}{B}", "Sorcery",
                     "Target opponent reveals their hand. You choose a card from it with mana value 3 or greater. That player discards that card."),
@@ -1382,6 +1402,11 @@ namespace Commander.Tests
                     "token you control.)"),
                 Card("Foul Rebirth", "{2}{B}", "Sorcery — Adventure",
                     "Sacrifice a non-Demon creature. If you do, create a 4/3 white and black Vampire Demon creature token with flying.")),
+            TestCards.TwoFaced("prepare",
+                Card("Pyre Rhymer", "{1}{R}{R}", "Creature — Elemental Sorcerer",
+                    "Prowess\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "3", "3"),
+                Card("Molten Tide", "{R}", "Instant",
+                    "Until end of turn, whenever you tap a Mountain for mana, add an additional {R}.")),
             TestCards.TwoFaced("adventure",
                 Card("Questing Druid", "{1}{G}", "Creature — Human Druid",
                     "Whenever you cast a spell that's white, blue, black, or red, put a +1/+1 counter on this creature.", "1", "1"),
@@ -1553,11 +1578,30 @@ namespace Commander.Tests
                     "planeswalker that player controls.\nII — Each opponent discards three cards, then mills three cards.\nIII — Put all creature cards from all " +
                     "graveyards onto the battlefield under your control. Exile this Saga, then return it to the battlefield (front face up).")),
             TestCards.TwoFaced("transform",
+                Card("Sidequest: Card Collection", "{3}{U}", "Enchantment",
+                    "When this enchantment enters, draw three cards, then discard two cards.\nAt the beginning of your end step, if eight or more cards are in your " +
+                    "graveyard, transform this enchantment."),
+                Card("Magicked Card", "", "Artifact — Vehicle",
+                    "Flying\nCrew 1 (Tap any number of creatures you control with total power 1 or more: This Vehicle becomes an artifact creature until end of turn.)", "4", "4")),
+            TestCards.TwoFaced("transform",
                 Card("Sidequest: Catch a Fish", "{2}{W}", "Enchantment",
                     "At the beginning of your upkeep, look at the top card of your library. If it's an artifact or creature card, you may reveal it and " +
                     "put it into your hand. If you put a card into your hand this way, create a Food token and transform this enchantment."),
                 Card("Cooking Campsite", "", "Land",
                     "{T}: Add {W}.\n{3}, {T}, Sacrifice an artifact: Put a +1/+1 counter on each creature you control. Activate only as a sorcery.")),
+            TestCards.TwoFaced("transform",
+                Card("Sidequest: Hunt the Mark", "{3}{B}{B}", "Enchantment",
+                    "When this enchantment enters, destroy up to one target creature.\nAt the beginning of your end step, if a creature died under an opponent's " +
+                    "control this turn, create a Treasure token. Then if you control three or more Treasures, transform this enchantment."),
+                Card("Yiazmat, Ultimate Mark", "", "Legendary Creature — Dragon",
+                    "{1}{B}, Sacrifice another creature or artifact: Yiazmat gains indestructible until end of turn. Tap it.", "5", "6")),
+            TestCards.TwoFaced("transform",
+                Card("Sidequest: Play Blitzball", "{2}{R}", "Enchantment",
+                    "At the beginning of combat on your turn, target creature you control gets +2/+0 until end of turn.\nAt the end of combat on your turn, if a " +
+                    "player was dealt 6 or more combat damage this turn, transform this enchantment, then attach it to a creature you control."),
+                Card("World Champion, Celestial Weapon", "", "Legendary Artifact — Equipment",
+                    "Double Overdrive — Equipped creature gets +2/+0 and has double strike.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a " +
+                    "sorcery.)")),
             TestCards.TwoFaced("transform",
                 Card("Sidequest: Raise a Chocobo", "{1}{G}", "Enchantment",
                     "When this enchantment enters, create a 2/2 green Bird creature token with \"Whenever a land you control enters, this token gets +1/+0 until " +
@@ -1622,6 +1666,12 @@ namespace Commander.Tests
                     "creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Exsanguinate", "{X}{B}{B}", "Sorcery",
                     "Each opponent loses X life. You gain life equal to the life lost this way.")),
+            TestCards.TwoFaced("prepare",
+                Card("Stingerquill Voxmancer", "{B/R}", "Creature — Goblin Sorcerer",
+                    "At the beginning of your upkeep, if this creature isn't prepared, it becomes prepared. (While it's prepared, you may cast a copy of its spell. " +
+                    "Doing so unprepares it.)", "1", "2"),
+                Card("Vicious Verse", "{B/R}", "Sorcery",
+                    "Vicious Verse deals 1 damage to target opponent.")),
             TestCards.TwoFaced("adventure",
                 Card("Stormkeld Vanguard", "{4}{G}{G}", "Creature — Giant Warrior",
                     "This creature can't be blocked by creatures with power 2 or less.", "6", "7"),
@@ -1861,6 +1911,13 @@ namespace Commander.Tests
                     "transform this artifact, and create three Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"),
                 Card("Treasure Cove", "", "Land",
                     "(Transforms from Treasure Map.)\n{T}: Add {C}.\n{T}, Sacrifice a Treasure: Draw a card.")),
+            TestCards.TwoFaced("transform",
+                Card("Trystan, Callous Cultivator", "{2}{G}", "Legendary Creature — Elf Druid",
+                    "Deathtouch\nWhenever this creature enters or transforms into Trystan, Callous Cultivator, mill three cards. Then if there is an Elf card in your " +
+                    "graveyard, you gain 2 life.\nAt the beginning of your first main phase, you may pay {B}. If you do, transform Trystan.", "3", "4"),
+                Card("Trystan, Penitent Culler", "", "Legendary Creature — Elf Warlock",
+                    "Deathtouch\nWhenever this creature transforms into Trystan, Penitent Culler, mill three cards, then you may exile an Elf card from your " +
+                    "graveyard. If you do, each opponent loses 2 life.\nAt the beginning of your first main phase, you may pay {G}. If you do, transform Trystan.", "3", "4")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Turntimber Symbiosis", "{4}{G}{G}{G}", "Sorcery",
                     "Look at the top seven cards of your library. You may put a creature card from among them onto the battlefield. If that card has mana value 3 " +

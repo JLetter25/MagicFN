@@ -308,7 +308,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 hurt.Add((ask.CardId.Value, player.PlayerId));
             }
-            foreach (var (id, playerId) in hurt) c.Game.AddCounters(id, CounterType.MinusOneMinusOne, count, playerId);
+            c.Game.PutTogether(() => { foreach (var (id, playerId) in hurt) c.Game.AddCounters(id, CounterType.MinusOneMinusOne, count, playerId); });
         }
 
         /// <param name="isOnlyX">Whether nothing at all follows when X is 0. Everybody can pay 0 life (119.4b).</param>

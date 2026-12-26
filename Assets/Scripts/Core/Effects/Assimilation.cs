@@ -30,7 +30,7 @@ namespace Commander.Core.Effects
         private static void Change(EffectContext c, IReadOnlyCollection<CardInstance> cards)
         {
             if (cards.Count == 0) return;
-            foreach (var card in cards) c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
+            c.Game.PutTogether(() => { foreach (var card in cards) c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1); });
             c.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { RemovesCreatureTypes = true, AddTypes = new[] { "Artifact", "Creature", "Borg" } }, Duration.Permanent, c.ControllerId));
             c.RememberAs(Mark, c.Recalled(Mark).Concat(cards.Select(o => o.InstanceId)));
             if (c.IsSourceStillThere) c.Source.HasAssimilated.AddRange(cards.Select(o => (o.InstanceId, o.ZoneChangeCount)));

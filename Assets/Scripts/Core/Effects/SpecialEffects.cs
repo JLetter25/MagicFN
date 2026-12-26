@@ -350,7 +350,7 @@ namespace Commander.Core.Effects
             var announced = context.Targets.Zip(context.Shares, (t, share) => (Card: cards.FirstOrDefault(c => c.InstanceId == t.CardId), Share: share)).Where(t => t.Card != null && t.Share > 0).ToList();
             if (announced.Count > 0)
             {
-                foreach (var (card, share) in announced) context.Game.AddCounters(card.InstanceId, _type, share);
+                context.Game.PutTogether(() => { foreach (var (card, share) in announced) context.Game.AddCounters(card.InstanceId, _type, share); });
                 yield break;
             }
             // Only a number that was not known when the targets were chosen is divided now.
@@ -361,7 +361,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 given[context.State.GetCard(ask.CardId.Value)]++;
             }
-            foreach (var pair in given) context.Game.AddCounters(pair.Key.InstanceId, _type, pair.Value);
+            context.Game.PutTogether(() => { foreach (var pair in given) context.Game.AddCounters(pair.Key.InstanceId, _type, pair.Value); });
         }
     }
 

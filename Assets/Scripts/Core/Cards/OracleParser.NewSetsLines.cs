@@ -27,7 +27,11 @@ namespace Commander.Core.Cards
             new Reading<object>(@"(?<who>Enchanted [a-z]+)(?<one> doesn't untap during its controller's untap step) and its (?<two>activated abilities can't be activated)\.", (p, m) =>
                 p.TryLine(m.Groups["who"].Value + m.Groups["one"].Value + ".") && p.TryLine($"{m.Groups["who"].Value}'s {m.Groups["two"].Value}.")),
             new Reading<object>(@"As ~ enters, look at an opponent's hand, then (?<then>choose an? [^.]+)\.", (p, m) =>
-                p.DoFirst(new Script(NewSetScripts.LookAtHand)) && p.TryLine($"As ~ enters, {m.Groups["then"].Value}.")),
+            {
+                if (!p.TryLine($"As ~ enters, {m.Groups["then"].Value}.")) return null;
+                (p._behavior.Enters ??= new EntersRule()).BeforeChoosing = new Script(NewSetScripts.LookAtHand);
+                return true;
+            }),
             new Reading<object>(@"(?<equip>Equip(?:—| ).+?\.?) Activate only once each turn\.", (p, m) =>
             {
                 var count = p._behavior.Activated.Count;

@@ -39,6 +39,9 @@ namespace Commander.Core.Cards
         /// <summary>For "As ~ enters, roll X d6. It enters with ...": what is done before the counters are counted.</summary>
         internal Effect First { get; set; }
 
+        /// <summary>What happens even before that: "look at an opponent's hand, then choose a card name".</summary>
+        internal Effect BeforeChoosing { get; set; }
+
         /// <summary>For "You may have ~ enter tapped. If you do, you get two rad counters.": what follows then.</summary>
         internal Effect MayTapFor { get; set; }
         internal string MayTapForText { get; set; }

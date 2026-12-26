@@ -591,7 +591,6 @@ namespace Commander.Tests
             game.PutOnTop(0, Creature("Large", "{3}{G}", 2, 2));
             Loyalty(game, elspeth, 1);
             game.ResolveStack();
-            game.Say("Yes");
             Assert.That(game.Options.Any(o => o.Contains("Large")), Is.False);
             game.Say("Grizzly");
             Finish(game);

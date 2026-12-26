@@ -384,6 +384,16 @@ namespace Commander.Core.Effects
             for (var i = 0; i < count; i++) foreach (var request in new CastCopyFromExile(card).Run(c)) yield return request;
         }
 
+        /// <summary>For Chandra, Pyromaster: one of the cards that were just exiled is copied, and each copy can be cast. The card itself stays in exile.</summary>
+        public static IEnumerable<ChoiceRequest> CopyOneOf(EffectContext c, IReadOnlyList<CardInstance> cards, int count)
+        {
+            if (cards.Count == 0) yield break;
+            var ask = ChoiceRequest.ForCards(c.ControllerId, count == 1 ? $"{c.Source.Name}: which card do you copy?" : $"{c.Source.Name}: which card do you copy {count} times?", cards, "Copy {0}");
+            yield return ask;
+            var card = cards.First(o => o.InstanceId == ask.CardId);
+            foreach (var request in CastCopies(c, new CardSet("that card", _ => new[] { card }), count)) yield return request;
+        }
+
         /// <summary>For Benthic Anomaly.</summary>
         public static IEnumerable<ChoiceRequest> CombineCreatures(EffectContext c)
         {

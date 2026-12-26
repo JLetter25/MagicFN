@@ -538,7 +538,7 @@ namespace Commander.Tests
             var game = Start();
             var blade = game.Put(0, Sword);
             game.Resolve(0, Real("Gilgamesh, Master-at-Arms"), "RRCCCC");
-            game.ResolveStack();
+            game.ResolveStack("OK");
             Assert.That((game.State.PendingChoice == null, blade.AttachedToId), Is.EqualTo((true, (int?)null)));
         }
     }

@@ -28,7 +28,7 @@ namespace Commander.Core.Cards
 
         // Words in front of an ability that mean nothing by themselves: ability words such as "Landfall", and the names that newer
         // cards give their abilities. Those that do mean something are left in, so that a line is not understood without them.
-        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|" +
+        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Power-up|Visit|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|" +
             @"[IVX]+(?:, [IVX]+)* |[^—]*(?:faces a villainous choice|choose ))[A-Z][^—""•|{}:\n]{1,60}? — ", RegexOptions.CultureInvariant);
 
         // Below such a line, abilities only count once the permanent has reached that level.
@@ -90,6 +90,9 @@ namespace Commander.Core.Cards
             public List<Effect> Before = new List<Effect>();
             public CardSet This = CardSet.Source;
 
+            /// <summary>The extra turn that has just been created, for what the next sentences say about "that turn".</summary>
+            public AddExtraTurn ExtraTurn;
+
             /// <summary>What "it" means: the card that was mentioned last.</summary>
             public CardSet It;
 
@@ -147,6 +150,9 @@ namespace Commander.Core.Cards
 
             /// <summary>An effect asks for a creature type, which "that type" and "the chosen type" then mean.</summary>
             public bool ChoosesType;
+
+            /// <summary>An effect asks for the name of a card, which "that name" then means.</summary>
+            public bool ChoosesName;
 
             /// <summary>True inside ParseSimple, the only place that takes notice of <see cref="Before"/>.</summary>
             public bool CanAsk;
@@ -464,7 +470,7 @@ namespace Commander.Core.Cards
                     : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
-                var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
+                var shortName = _typeLine.Contains("Legendary") && FindTitledName(line) is string titled ? titled : comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 _nameInTokens = shortName ?? _name;
                 if (shortName != null && shortName.Length > 1 && shortName != "The")
                 {
@@ -494,6 +500,14 @@ namespace Commander.Core.Cards
                 if (words[count - 1].Length > 2 && char.IsUpper(words[count - 1][0]) && line.Contains(part)) return part;
             }
             return isType ? null : words[0];
+        }
+
+        /// <summary>"Captain Archer" of Captain Jonathan Archer: the title and a later part of the name. Null if the text has nothing like that.</summary>
+        private string FindTitledName(string line)
+        {
+            var words = _name.Split(',')[0].Split(' ');
+            return words[0] == "The" || words[0] == "A" ? null
+                : words.Skip(2).Where(w => w.Length > 2 && char.IsUpper(w[0])).Select(w => $"{words[0]} {w}").FirstOrDefault(n => Regex.IsMatch(line, $@"\b{Regex.Escape(n)}\b", RegexOptions.CultureInvariant));
         }
 
         private bool TryLine(string line)

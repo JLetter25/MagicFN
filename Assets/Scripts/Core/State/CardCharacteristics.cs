@@ -102,6 +102,7 @@ namespace Commander.Core.State
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
             if (changes.LosesSoulbond) Behavior.Triggers.RemoveAll(t => t.Text.StartsWith("Soulbond", StringComparison.Ordinal));
+            if (changes.LosesEpic) Behavior.Keywords.RemoveAll(k => Keyword.Is(k, Keyword.Epic));
             if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);
             if (!_types.Contains("Land")) Behavior.ManaOptions.RemoveAll(o => o.IsOfLandType);
             if (changes.Power != null || size != null) Behavior.Power = null;

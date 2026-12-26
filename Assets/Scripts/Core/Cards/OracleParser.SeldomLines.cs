@@ -20,6 +20,7 @@ namespace Commander.Core.Cards
         {
             (@"\bon enchanted planeswalker\b", "on enchanted permanent"),
             (@"\b(The (?:flashback|embalm|unearth|encore|escape) cost is equal to) that card's mana cost\b", "$1 its mana cost"),
+            (@"\benters with an? (\S+) counter on it for each mana spent to cast it\b", "enters with X $1 counters on it, where X is the amount of mana spent to cast it"),
             (@"\bthat player mills a card for each 1 damage dealt to them\. If the player mills at least one ([a-z]+) card this way, you\b", "that player mills that many cards. If a $1 card was milled this way, you"),
             (@"\bthe next spell you cast this turn has cascade and you may planeswalk\b", "the next spell you cast this turn has cascade"),
             (@"\bfor each of your opponents who\b", "for each opponent who"),
@@ -170,8 +171,6 @@ namespace Commander.Core.Cards
                     var many = count.Evaluate(c);
                     if (many > 0) c.Game.AddMana(c.State.ActivePlayerId, Enumerable.Range(0, many).SelectMany(_ => one).ToArray());
                 }) : null),
-            new Rule(@"the next spell you cast this turn has cascade", (p, m) =>
-                new SetUpTrigger("Cascade.", new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, new CardFilter("spells")) { Player = Side.You }, new DigForSpell(Amount.ManaValueOf(CardSet.TriggerCard).Plus(-1), isDiscover: false)) { IsOnlyThisTurn = true }),
             new Rule(@"that spell gains rebound", (p, m) => !p._scope.IsAboutCastSpell ? null : new Act(GiveRebound)),
             new Rule(@"the exiled card's owner may cast that card without paying its mana cost", (p, m) => p._isSpell ? null : new CastNow(CardSet.ExiledWithSource) { Who = PlayerSet.OwnerOf(CardSet.ExiledWithSource) }),
             new Rule(@"that player taps an untapped (?<what>[^.]+?) they control for each (?<n>.+)", (p, m) =>
@@ -377,7 +376,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"search that player's library for a card, then that player chooses a card name\. If you searched for a creature card that doesn't have that name, you may put it onto the battlefield under your control\. Then that player shuffles\.", (p, m) =>
                 p._scope.ThatPlayer is PlayerSet who ? new Script(c => SeldomLine.Riddle(c, who)) : null),
-            new Rule(@"search your graveyard, hand, and(?:/or)? library for a card named (?<name>[^.,]+), put it onto the battlefield, then shuffle\.", (p, m) => new Script(c => SeldomLine.FetchNamed(c, m.Groups["name"].Value))),
+            new Rule(@"search your graveyard, hand, and(?:/or)? library for a card named (?<name>[^.,]+?)(?:,| and) put it onto the battlefield, then shuffle\.", (p, m) => new Script(c => SeldomLine.FetchNamed(c, m.Groups["name"].Value))),
             new Rule(@"Search your library for a basic land card\. If (?<if>[^,.]+), instead search your library for (?<what>[^.]+? card)\. Reveal that card, put it into your hand, then shuffle\.", (p, m) =>
             {
                 var condition = p.ParseCondition(m.Groups["if"].Value);

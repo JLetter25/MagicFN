@@ -266,7 +266,7 @@ namespace Commander.Core.Cards
                     if (!(c.Trigger?.Card is CardInstance card) || card.Zone != ZoneType.Stack) return;
                     c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value)
                     {
-                        Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = Arriving(card), CounterType = m.Groups["type"].Value, AmountFor = _ => each.Evaluate(c) }
+                        Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = Arriving(card), CounterType = m.Groups["type"].Value, AmountFor = itself => c.State.Before(new[] { itself }, () => each.Evaluate(c)) }
                     }, Duration.EndOfTurn);
                 });
             }),

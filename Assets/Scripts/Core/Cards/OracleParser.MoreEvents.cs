@@ -110,7 +110,8 @@ namespace Commander.Core.Cards
                 case "that permanent entered this turn": return OfThatCard(text, o => o.Game.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == o && e.Snapshot.ZoneChangeCount == o.ZoneChangeCount));
                 case "it dealt combat damage to a player this turn": return OfThatCard(text, o => o.Game.History.Any(e => e.Type == TriggerType.DealsCombatDamage && e.PlayerId != null && e.Card == o));
                 case "it had a counter on it": return new Condition(text, c => c.Trigger?.Snapshot != null && c.Trigger.Snapshot.Counters.Values.Sum() > 0);
-                case "it was kicked" when _scope.It?.Text == CardSet.TriggerCard.Text: return new Condition(text, c => c.Trigger?.Item?.CastingOption == "Kicker");
+                case "that spell was kicked" when _scope.It?.Text == CardSet.TriggerCard.Text:
+                case "it was kicked" when _scope.It?.Text == CardSet.TriggerCard.Text: return new Condition(text, c => Condition.IsKicked(c.Trigger?.Item?.CastingOption));
                 case "the amount of mana spent to cast it was less than its mana value": return new Condition(text, c => c.Trigger?.Card is CardInstance card && (c.Trigger.Item?.ManaSpent ?? card.ManaSpent ?? Array.Empty<ManaType>()).Count < card.ManaValue);
                 case "a player's life total is less than or equal to half their starting life total": return new Condition(text, c => c.State.LivingPlayers.Any(p => p.Life * 2 <= c.State.Rules.StartingLife));
                 case "you haven't been dealt combat damage since your last turn": return null;

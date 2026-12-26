@@ -115,7 +115,7 @@ namespace Commander.Core.Engine
             var isSpell = item.Kind == StackItemKind.Spell && state.TryGetCard(item.SourceCardId, out _);
             if (isSpell && state.GetCard(item.SourceCardId).Face.IsPermanent) return false;
             var text = isSpell ? state.GetCard(item.SourceCardId).Face.OracleText : item.Ability?.Text;
-            return item.CastingOption == "Overload" || AboutEverybody.IsMatch(text ?? "");
+            return CastingOption.Includes(item.CastingOption, "Overload") || AboutEverybody.IsMatch(text ?? "");
         }
 
         private static readonly Regex AboutEverybody = new Regex(@"\b(each|all|opponents?|players?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

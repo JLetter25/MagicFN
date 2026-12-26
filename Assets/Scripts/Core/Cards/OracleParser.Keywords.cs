@@ -14,13 +14,13 @@ namespace Commander.Core.Cards
         private static readonly Regex LongKeyword = new Regex($@"^(?<name>[a-z][a-z' !-]*?)(?: (?<n>\d+)| (?<cost>{Mana})|—(?<cost>.+?)\.?)?$", Options);
 
         /// <summary>Keywords that other cards can grant, because everything they need is on the permanent itself.</summary>
-        private static readonly Regex Grantable = new Regex(@"^(?:prowess|extort|afterlife \d+|annihilator \d+|exalted|evolve|mobilize \d+|myriad|battle cry|training|mentor|dethrone|melee|afflict \d+|firebending \d+|cascade|storm|undying|persist|flanking|renown \d+|bushido \d+|rampage \d+|afterlife \d+)$", Options);
+        private static readonly Regex Grantable = new Regex(@"^(?:prowess|extort|afterlife \d+|annihilator \d+|exalted|evolve|mobilize \d+|myriad|battle cry|training|mentor|dethrone|melee|afflict \d+|firebending \d+|cascade|storm|undying|persist|flanking|renown \d+|bushido \d+|rampage \d+|provoke|soulshift \d+|ingest|absorb \d+|frenzy \d+)$", Options);
 
         private bool TryLongKeyword(string text)
         {
             var match = LongKeyword.Match(text);
             if (!match.Success) return false;
-            if (TryNewKeyword(match, text)) return true;
+            if (TryNewKeyword(match, text) || TryRareKeyword(match, text)) return true;
             var name = match.Groups["name"].Value.ToLowerInvariant();
             var number = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 0;
             var costText = match.Groups["cost"].Success ? match.Groups["cost"].Value : null;
@@ -194,7 +194,7 @@ namespace Commander.Core.Cards
                     AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source),
                         new SetUpTrigger("Sacrifice it.", new TriggerCondition(TriggerType.EndStep), new Sacrifice(CardSet.Source)), Condition.CastWith("Blitz"));
                     AddTrigger(text, new TriggerCondition(TriggerType.Dies, TriggerSubject.Source), new DrawCards(PlayerSet.You, 1),
-                        new Condition("its blitz cost was paid", c => c.Remember(c.Source).CastingOption == "Blitz"));
+                        new Condition("its blitz cost was paid", c => CastingOption.Includes(c.Remember(c.Source).CastingOption, "Blitz")));
                     return true;
 
                 case "warp":
@@ -234,7 +234,7 @@ namespace Commander.Core.Cards
 
         private void AddHasteWhenCastWith(string option, string text) => _behavior.Statics.Add(new StaticAbility(text)
         {
-            AppliesTo = TriggerSubject.Source, Change = new Modification { Keywords = new[] { Keyword.Haste } }, Condition = new Condition("cast with " + option, c => c.Source.CastingOption == option)
+            AppliesTo = TriggerSubject.Source, Change = new Modification { Keywords = new[] { Keyword.Haste } }, Condition = new Condition("cast with " + option, c => CastingOption.Includes(c.Source.CastingOption, option))
         });
 
         /// <summary>Lasts one turn longer than vanishing: it is only sacrificed when there is nothing left to remove.</summary>

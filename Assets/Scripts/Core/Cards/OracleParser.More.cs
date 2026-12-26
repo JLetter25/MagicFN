@@ -138,7 +138,7 @@ namespace Commander.Core.Cards
             new Rule(@"Target (?<what>[a-z ]+?) card in your graveyard gains flashback until end of turn\. The flashback cost is equal to its mana cost\.", (p, m) =>
             {
                 var match = Regex.Match(m.Value, "^(?<cards>Target .+? card in your graveyard) gains", Options);
-                return p.On(match, c => new AllowPlaying(c, Duration.EndOfTurn) { OnlySpells = true, ExilesAfterwards = true });
+                return p.On(match, c => new AllowPlaying(c, Duration.EndOfTurn) { OnlySpells = true, ExilesAfterwards = true, Name = Keyword.Flashback, IsInsteadOfMana = true });
             }),
             new Rule(@"(?<first>(?:.+?\b)?add\b[^.]*)\. Until end of turn, you don't lose this mana as steps and phases end\.", (p, m) =>
             {
@@ -377,7 +377,7 @@ namespace Commander.Core.Cards
             {
                 if (!p.IsYou || !(p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who)) return null;
                 p._scope.It = CardSet.Selected;
-                return new ShowHand(who) { SelectsCards = true };
+                return LookAtCards.Hand(who);
             }),
             new Rule("reveal (?:your|their) hand", (p, m) => new ShowHand(p._who)),
             new Rule("search (?:your|their) library for (?<what>an? (?:basic )?(?:[A-Z][a-z]+, )+or [A-Z][a-z]+ card), put it (?<to>onto the battlefield)(?<tapped> tapped)?, then shuffle", (p, m) => p.ParseSearch(m)),
@@ -696,10 +696,10 @@ namespace Commander.Core.Cards
 
             // Playing cards from other places.
             new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (?<n>three) other cards from your graveyard", (p, m) =>
-                Only(m, p.CreateGraveyardRule(m, new Cost { GraveyardExileCount = 3, GraveyardExile = new CardFilter("cards") }, exiles: false, wayToCast: "Escape"))),
+                Only(m, p.CreateGraveyardRule(m, new Cost { GraveyardExileCount = 3, GraveyardExile = new CardFilter("other cards from your graveyard") }, "Escape"))),
             new StaticRule(@"(?:Each )?(?<what>[a-z ]+?) cards? in your graveyard (?:has|have) retrace", (p, m) =>
-                Only(m, p.CreateGraveyardRule(m, new Cost { DiscardCount = 1, Discard = new CardFilter("land card", "Land") }, exiles: false))),
-            new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard (?:has|gains) flashback\. The flashback cost is equal to its mana cost", (p, m) => Only(m, p.CreateGraveyardRule(m, null, exiles: true))),
+                Only(m, p.CreateGraveyardRule(m, new Cost { DiscardCount = 1, Discard = new CardFilter("land card", "Land") }, null))),
+            new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard (?:has|gains) flashback\. The flashback cost is equal to its mana cost", (p, m) => Only(m, p.CreateGraveyardRule(m, null, Keyword.Flashback))),
             new StaticRule(@"You may cast (?<what>spells|[a-z ,]+? spells) from your hand without paying their mana costs", (p, m) =>
             {
                 var spells = p.ParseSpells(m.Groups["what"].Value);
@@ -792,11 +792,12 @@ namespace Commander.Core.Cards
             AddsAnyColor = m.Groups["any"].Success, AddsChosenColor = m.Groups["chosen"].Success, AddsSameMana = m.Groups["same"].Success
         };
 
-        private RuleChange CreateGraveyardRule(Match m, Cost extra, bool exiles, string wayToCast = null)
+        /// <param name="instead">Flashback or escape, which take the place of the mana cost, or null for retrace, which is only an additional cost.</param>
+        private RuleChange CreateGraveyardRule(Match m, Cost extra, string instead)
         {
             var noun = ParseNoun(m.Groups["what"].Value + " card");
             if (noun == null || !noun.IsCard || noun.HasZone) return null;
-            return new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Graveyard, ForSpells = true, Cards = noun.Filter, Extra = extra, ExilesAfterwards = exiles, WayToCast = wayToCast };
+            return new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Graveyard, ForSpells = true, Cards = noun.Filter, Extra = extra, ExilesAfterwards = instead == Keyword.Flashback, WayToCast = instead, IsInsteadOfMana = instead != null };
         }
     }
 }

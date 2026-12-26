@@ -34,6 +34,9 @@ namespace Commander.Core.State
 
         /// <summary>Whether what is paid contains {X}.</summary>
         internal bool HasX { get; set; }
+
+        /// <summary>How the spell is cast, such as "Kicker", or null.</summary>
+        internal string Option { get; set; }
         internal CardInstance SpellCard { get; }
 
         /// <summary>The colors of the spell, with what effects do to them.</summary>
@@ -49,7 +52,8 @@ namespace Commander.Core.State
         /// <summary>For spells and sources of abilities that a filter describes. It only looks at the card itself, so it does not matter whose point of view it is.</summary>
         /// <param name="fits">What the spell has to be.</param>
         /// <param name="context">Who asks, or null when that makes no difference.</param>
-        internal bool IsSpellThat(Effects.CardFilter fits, Effects.EffectContext context = null) => SpellCard != null && fits.MatchesSpell(SpellCard, _faceIndex, context ?? new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId));
+        internal bool IsSpellThat(Effects.CardFilter fits, Effects.EffectContext context = null) => SpellCard != null &&
+            SpellCard.WhenCastWith(Option, () => fits.MatchesSpell(SpellCard, _faceIndex, context ?? new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId)));
         internal bool IsAbilityOf(Effects.CardFilter fits) => AbilitySource != null && fits.Matches(AbilitySource, new Effects.EffectContext(AbilitySource.Game, AbilitySource, AbilitySource.ControllerId));
     }
 
@@ -436,6 +440,17 @@ namespace Commander.Core.State
 
         public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
 
+        /// <summary>For players who read what several costs are together: with one number for all generic mana, such as "{X}{2}{R}{R}" for "{X}{R}{R}{1}{1}".</summary>
+        internal string Total
+        {
+            get
+            {
+                var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
+                var generic = Generic > 0 || symbols.Count == 0 ? new[] { Generic.ToString() } : Array.Empty<string>();
+                return string.Concat(symbols.Where(IsX).Concat(generic).Concat(symbols.Where(s => !IsX(s))).Select(s => "{" + s + "}"));
+            }
+        }
+
         /// <summary>
         /// Takes a reduction off this cost. Colored mana that the cost does not contain reduces the generic part
         /// instead (118.7b, 118.7c), and nothing goes below zero.
@@ -459,25 +474,30 @@ namespace Commander.Core.State
 
         /// <summary>
         /// The symbols that are left of this cost. One such as {W/U} or {2/W} is taken off by any of its colors, because the player chooses
-        /// that half before the cost is reduced (601.2b). They are shared out so that as many as possible are taken off.
+        /// that half before the cost is reduced (601.2b). One half of a hybrid symbol of the reduction is chosen as well (118.7e). They are
+        /// shared out so that as many as possible are taken off.
         /// </summary>
         private List<string> FindSymbolsWithout(ManaCost reduction, out int left)
         {
             var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
-            var colors = reduction._symbols.Select(s => s.Types[0].ToString()).Where(s => !symbols.Remove(s)).ToList();
+            // Snow in a reduction is just generic mana (118.7g).
+            var colors = reduction._symbols.Where(s => s.IsSnow || s.Types.Count != 1 || !symbols.Remove(s.Types[0].ToString())).ToList();
+            // A symbol with two halves is easier to pay, so it is only taken off when no other one fits.
+            var order = Enumerable.Range(0, symbols.Count).OrderBy(i => symbols[i].IndexOf('/') >= 0).ToList();
             // Which color takes which symbol off. A color that finds none makes another one look for a different symbol.
             var taken = new Dictionary<int, int>();
             bool Take(int color, HashSet<int> tried)
             {
-                for (var i = 0; i < symbols.Count; i++)
+                if (colors[color].IsSnow) return false;
+                foreach (var i in order)
                 {
-                    if (!symbols[i].Split('/').Contains(colors[color]) || !tried.Add(i) || (taken.TryGetValue(i, out var other) && !Take(other, tried))) continue;
+                    if (!symbols[i].Split('/').Any(half => colors[color].Types.Any(t => t.ToString() == half)) || !tried.Add(i) || (taken.TryGetValue(i, out var other) && !Take(other, tried))) continue;
                     taken[i] = color;
                     return true;
                 }
                 return false;
             }
-            left = Enumerable.Range(0, colors.Count).Count(i => !Take(i, new HashSet<int>()));
+            left = Enumerable.Range(0, colors.Count).Where(i => !Take(i, new HashSet<int>())).Sum(i => Math.Max(1, colors[i].GenericAlternative));
             return symbols.Where((_, i) => !taken.ContainsKey(i)).ToList();
         }
 

@@ -36,6 +36,8 @@ namespace Commander.Core.Cards
         AttackLimit,
         /// <summary>Matching creatures can boast twice each turn.</summary>
         BoastsTwice,
+        /// <summary>Each power-up ability of matching permanents can be activated an additional time.</summary>
+        PowersUpOnceMore,
         /// <summary>The controller of the ability searches in place of the player, exiles what they find, and may play it.</summary>
         TakesSearches,
         /// <summary>Matching permanents also untap during the untap steps of other players.</summary>
@@ -59,6 +61,8 @@ namespace Commander.Core.Cards
         IgnoresSummoningSickness,
         /// <summary>Matching attackers can only be blocked by creatures that fit <see cref="RuleChange.OtherCards"/>.</summary>
         BlockRestriction,
+        /// <summary>Matching creatures, or all of them, can block as if attackers did not have the landwalk in <see cref="RuleChange.Keyword"/>, or any.</summary>
+        BlocksDespiteLandwalk,
         /// <summary>Abilities of matching permanents cost <see cref="RuleChange.Amount"/> less.</summary>
         AbilitiesCostLess,
         /// <summary>Mana of any type can be spent as if it were any color.</summary>
@@ -348,11 +352,17 @@ namespace Commander.Core.Cards
         /// <summary>For PlayFromZone: what has to be paid as well.</summary>
         public Cost Extra { get; internal set; }
 
+        /// <summary>The same when it depends on the permanent that has this ability, such as "return a creature other than this one". Null for all others.</summary>
+        internal System.Func<CardInstance, Cost> ExtraFrom { get; set; }
+
         /// <summary>For PlayFromZone: "If a spell cast this way would be put into your graveyard, exile it instead."</summary>
         public bool ExilesAfterwards { get; internal set; }
 
         /// <summary>For PlayFromZone: the name of this way to cast a spell, such as "Escape", or null. A creature that was cast so has escaped (702.138c).</summary>
         internal string WayToCast { get; set; }
+
+        /// <summary>For flashback and escape with a cost like the mana cost: it takes the place of the mana cost, so no other cost can do that as well. (118.9a)</summary>
+        internal bool IsInsteadOfMana { get; set; }
 
         /// <summary>For PlayFromZone: only one card each turn.</summary>
         public bool IsOncePerTurn { get; internal set; }
@@ -393,7 +403,10 @@ namespace Commander.Core.Cards
         /// <summary>For SeesTopOfLibrary: all players see it.</summary>
         public bool IsRevealed { get; internal set; }
 
-        /// <summary>For SpellsHaveKeyword: from where the spell has to be cast, or null for anywhere.</summary>
+        /// <summary>For SpellsGetMore: where the card of the next spell goes as it resolves. Null for the usual place.</summary>
+        internal ZoneType? EndsIn { get; set; }
+
+        /// <summary>For SpellsHaveKeyword and the next spell: from where it has to be cast, or null for anywhere.</summary>
         internal System.Func<ZoneType, bool> IsFrom { get; set; }
 
         /// <summary>For CannotSearchLibraries: only their own spells and abilities do not let them search.</summary>
@@ -439,7 +452,7 @@ namespace Commander.Core.Cards
         internal bool CanBeIgnored { get; set; }
         internal static object IgnoreKey(int playerId) => ("ignores the rule", playerId);
 
-        /// <summary>For AbilitiesCostLess: only abilities of this kind, such as cycling.</summary>
+        /// <summary>For AbilitiesCostLess and CannotActivate: only abilities of this kind, such as cycling.</summary>
         internal System.Func<ActivatedAbility, bool> OnlyAbilities { get; set; }
 
         /// <summary>For PlayFromZone: "you may pay ... rather than pay the mana cost".</summary>

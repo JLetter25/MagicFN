@@ -101,7 +101,7 @@ namespace Commander.Core.Cards
             if (filter == null) return null;
             var (isBoth, type) = (match.Groups["and"].Success, match.Groups["type"].Value);
             return c => c.Controller.Exile.Concat(isBoth ? c.Controller.Graveyard : Enumerable.Empty<CardInstance>())
-                .Where(card => !card.IsFaceDown && filter.Matches(card, c) && (type.Length == 0 || card.GetCounters(type) > 0));
+                .Where(card => !card.IsHidden && filter.Matches(card, c) && (type.Length == 0 || card.GetCounters(type) > 0));
         }
 
         private Amount ParseSentenceAmount(string text)
@@ -258,7 +258,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearSentence(string text)
         {
-            if ((ParseMeldClause(text) ?? Try(() => ParseOwnerAndOthers(text)) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Apply(LateMiddleSentences, text) ?? Apply(LastMiddleSentences, text) ?? Apply(RareRuleSentences, text) ?? Apply(LastMiddleCastingSentences, text) ?? Apply(LastMiddleStackSentences, text) ?? Apply(LastMiddleSingleSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
+            if ((ParseMeldClause(text) ?? Try(() => ParseOwnerAndOthers(text)) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Apply(LateMiddleSentences, text) ?? Apply(LastMiddleSentences, text) ?? Apply(RareRuleSentences, text) ?? Apply(RareKeywordSentences, text) ?? Apply(OldFamilySentences, text) ?? Apply(ExtractionSentences, text) ?? Apply(AbilityWordSentences, text) ?? Apply(GivenKeywordSentences, text) ?? Apply(LastMiddleCastingSentences, text) ?? Apply(LastMiddleStackSentences, text) ?? Apply(LastMiddleSingleSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
             var other = TradesLife.Match(text);
             if (other.Success)
             {

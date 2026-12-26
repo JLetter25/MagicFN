@@ -137,7 +137,9 @@ namespace Commander.Core.Effects
             if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
             if (card.Power < MinPower || card.Power > MaxPower || card.Toughness > MaxToughness) return false;
             if ((WithKeyword != null && !looks.HasKeyword(WithKeyword)) || (WithoutKeyword != null && looks.HasKeyword(WithoutKeyword))) return false;
-            return Where == null || Where(context.State.GetCard(card.CardId), context);
+            if (Where == null) return true;
+            var now = context.State.GetCard(card.CardId);
+            return card.CastingOption == null ? Where(now, context) : now.WhenCastWith(card.CastingOption, () => Where(now, context));
         }
 
         /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up (601.3e).</summary>

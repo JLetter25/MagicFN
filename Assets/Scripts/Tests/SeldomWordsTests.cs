@@ -409,7 +409,7 @@ namespace Commander.Tests
             var bear = game.Put(1, TestGame.Bear);
             var mage = game.Put(0, Real("Wastescape Battlemage"), ZoneType.Hand);
             game.GiveMana(0, "CC" + kicker);
-            game.Submit(new CastSpell(0, mage.InstanceId, option: "Kicker " + (exiles ? returns ? "{G} and {1}{U}" : "{G}" : "{1}{U}")));
+            game.Submit(new CastSpell(0, mage.InstanceId, option: exiles && returns ? "Kicker {G} + Kicker {1}{U}" : exiles ? "Kicker {G}" : "Kicker {1}{U}"));
             Finish(game);
             Assert.That(rock.Zone, Is.EqualTo(exiles ? ZoneType.Exile : ZoneType.Battlefield));
             Assert.That(bear.Zone, Is.EqualTo(returns ? ZoneType.Hand : ZoneType.Battlefield));

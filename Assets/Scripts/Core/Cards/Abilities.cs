@@ -101,6 +101,12 @@ namespace Commander.Core.Cards
 
         public bool IsModal => Modes.Count > 1;
 
+        /// <summary>For entwine, with which the player chooses all modes of a list.</summary>
+        internal bool HasAllModesChosen { get; set; }
+
+        /// <summary>Whether a player chooses from a list what it does (700.2). Several parts that all happen, such as both halves of a fused card, are no such list.</summary>
+        internal bool HasModesToChoose => IsModal && (MinimumModes < Modes.Count || MayRepeatModes || HasAllModesChosen);
+
         /// <summary>The targets of these modes, one after the other.</summary>
         internal List<TargetSpec> FindTargets(IEnumerable<int> modes)
         {
@@ -157,6 +163,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For exhaust: only once as long as it stays the same object.</summary>
         public bool IsExhaust { get; internal set; }
+
+        /// <summary>For power-up (702.193): only once, and cheaper by the mana cost of the permanent in the turn in which it entered.</summary>
+        internal bool IsPowerUp { get; set; }
 
         /// <summary>Also for landcycling and the like.</summary>
         internal bool IsCycling { get; set; }
@@ -323,6 +332,9 @@ namespace Commander.Core.Cards
         ActivatesExhaustAbility,
         /// <summary>A spell or ability was aimed at an opponent, something of theirs, or a card in their graveyard.</summary>
         CommitsCrime,
+
+        /// <summary>A player chose one or more modes for a spell or ability (700.17), however many it was.</summary>
+        FacesDilemma,
         BecomesMonarch,
 
         /// <summary>A player went into a room of a dungeon. The card is the dungeon, and the amount the number of the room.</summary>
@@ -560,6 +572,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "attacks alone".</summary>
         public bool IsAlone { get; internal set; }
+
+        /// <summary>Where the card has to be for this event, when that is not the battlefield, such as in exile for "the creature it haunts dies". Null for all others.</summary>
+        internal ZoneType? WorksIn { get; set; }
 
         /// <summary>For "except the first one they draw in each of their draw steps".</summary>
         public bool ExceptFirstInDrawStep { get; internal set; }

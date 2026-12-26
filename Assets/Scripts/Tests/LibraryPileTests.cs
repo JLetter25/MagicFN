@@ -75,6 +75,9 @@ namespace Commander.Tests
             game.Put(0, TestGame.Forest);
             Stack(game, 0, Bolt);
             game.Resolve(0, Real("Seismic Sense"), "G");
+            // There is nothing to decide, but the player looks at the card all the same.
+            Assert.That((string.Join(" ", game.Options), game.State.PendingChoice.Shown.Count), Is.EqualTo(("OK", 1)));
+            game.Say("OK");
             Assert.That(game.State.PendingChoice, Is.Null);
             Assert.That(game.Player(0).Hand, Is.Empty);
         }
@@ -268,7 +271,7 @@ namespace Commander.Tests
             var bear = game.Put(0, TestGame.Bear);
             var ox = game.PutOnTop(0, Creature("Ox", "{2}", 2, 4));
             game.Attack((arthur, At(1)), (bear, At(1)));
-            game.ResolveStack("Yes");
+            game.ResolveStack("Ox");
             if (game.State.PendingChoice != null) game.Choose(0);
             Assert.That((ox.Zone, ox.IsTapped, game.State.Combat.Attackers.Any(a => a.CardId == ox.InstanceId)), Is.EqualTo((ZoneType.Battlefield, true, true)));
             game.AdvanceTo(TurnStep.PostcombatMain);

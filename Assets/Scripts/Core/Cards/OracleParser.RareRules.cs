@@ -34,8 +34,35 @@ namespace Commander.Core.Cards
         {
             new Rule($@"Change the text of (?<cards>[^.""]+?) by replacing all instances of one (?<what>creature type) with (?<to>another)\. The new creature type can't be (?<not>[A-Z][a-z]+)\.", (p, m) =>
                 ParseType(m.Groups["not"].Value) is string not ? p.ParseTextChange(m, not) : null),
+            new Rule(@"(?<change>Change the text of target (?<what>[a-z ]+?) you control) that doesn't have cumulative upkeep(?<how> by replacing all instances of one color word with another\.) That enchantment gains ""(?<gained>Cumulative upkeep [^""]+)""", (p, m) =>
+            {
+                var (first, gained) = (p.ParseEffect(m.Groups["change"].Value + m.Groups["how"].Value), ParseQuoted(m.Groups["gained"].Value));
+                if (first == null || gained == null) return null;
+                var cards = p._scope.Targets.Last().Cards;
+                var before = cards.Where;
+                cards.Where = (card, c) => before?.Invoke(card, c) != false && !card.Effective.Triggers.Any(t => t.Text.StartsWith("Cumulative upkeep", StringComparison.OrdinalIgnoreCase));
+                return new Sequence(first, new ChangeUntilEot(CardSet.Target(p._scope.Targets.Count - 1), _ => new Modification { Abilities = gained }) { Duration = Duration.Permanent });
+            }),
             new Rule(@"Choose (?<cards>two target creatures)\. For as long as ~ remains on the battlefield, exchange the text boxes of those creatures\.", (p, m) =>
                 p.On(m, cards => new Act(c => TextScripts.ExchangeBoxes(c, cards)))),
+        };
+
+        private static readonly Reading<object>[] UnusualLines =
+        {
+            // A keyword in quotation marks has the full stop of its sentence: gains "Cumulative upkeep {1}."
+            new Reading<object>("(?<keyword>[A-Z][a-z]+(?: [a-z]+)? MANA)\\.", (p, m) => p.TryAddKeyword(m.Groups["keyword"].Value) ? (object)true : null),
+            // 612.6
+            new Reading<object>("As long as the top card of your graveyard is a creature card, ~ has the full text of that card and has the text \"(?<more>[^\"]+)\"\\.?", (p, m) =>
+            {
+                var more = ParseQuoted(m.Groups["more"].Value);
+                if (more == null) return null;
+                p._behavior.FullTextOfTopCard = new CopyChanges { MoreText = m.Groups["more"].Value };
+                p._behavior.FullTextOfTopCard.Abilities.Include(more);
+                return true;
+            }),
+            // 612.7
+            new Reading<object>("(?<first>Equipped creature gets [^.]+?) and has all names of nonlegendary creature cards in addition to its name\\.", (p, m) =>
+                p.TryLine(m.Groups["first"].Value + ".") ? (object)(p._behavior.GivesCreatureNames = true) : null),
         };
 
         private static readonly StaticRule[] UnusualStatics =

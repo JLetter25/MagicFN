@@ -453,12 +453,26 @@ namespace Commander.Core.State
             get
             {
                 var face = FaceByStatus;
-                if (_textChanges == null || IsFaceDown) return face;
+                if (IsFaceDown) return face;
+                if (face.Behavior.FullTextOfTopCard is CopyChanges more && Zone == ZoneType.Battlefield) face = FindFullText(more) ?? face;
+                if (_textChanges == null) return face;
                 EndTextChanges(c => c.IsOver?.Invoke() == true);
                 // In the order in which they came, because each of them changes what the ones before have left.
                 if (_faceWithText.Before != face) _faceWithText = (face, _textChanges.Aggregate(face, (text, change) => change.Apply(text)));
                 return _faceWithText.After;
             }
+        }
+
+        private (CardCharacteristics Top, CardCharacteristics Text) _fullText;
+
+        /// <summary>The top card of its controller's graveyard with a few words more, or null if that is no creature card (612.6).</summary>
+        private CardCharacteristics FindFullText(CopyChanges more)
+        {
+            var graveyard = Game.GetPlayer(ControllerId).Graveyard;
+            var top = graveyard.Count == 0 || graveyard[graveyard.Count - 1].IsToken ? null : graveyard[graveyard.Count - 1].Face;
+            if (top?.IsCreature != true) return null;
+            if (_fullText.Top != top) _fullText = (top, top.With(more));
+            return _fullText.Text;
         }
 
         /// <summary>The same without changes of its text. Which half of a flip card or of a Room counts depends on this permanent, not on what it copies (707.3).</summary>
@@ -577,10 +591,18 @@ namespace Commander.Core.State
         }
 
         public string Name => FindNewName() ?? Face.Name;
-        private string FindNewName() => Zone == ZoneType.Battlefield ? Game.FindNewName(this) : null;
+        private string FindNewName() => Zone == ZoneType.Battlefield ? Game.FindNewName(this, out _) : null;
 
         /// <summary>The names that count for the rules: usually one, but a split card has two and a face-down permanent none. See <see cref="CardCharacteristics.Names"/>.</summary>
-        internal IReadOnlyList<string> Names => FindNewName() is string given ? new[] { given } : Face.Names;
+        internal IReadOnlyList<string> Names
+        {
+            get
+            {
+                if (Zone != ZoneType.Battlefield) return Face.Names;
+                var names = Game.FindNewName(this, out var hasCreatureNames) is string given ? new[] { given } : Face.Names;
+                return hasCreatureNames ? names.Union(Game.CreatureNames).ToList() : names;
+            }
+        }
         internal bool IsNamed(string name) => Names.Contains(name, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Whether they have a name in common. What has no name has the same as nothing else (201.2a).</summary>

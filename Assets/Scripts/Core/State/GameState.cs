@@ -113,15 +113,20 @@ namespace Commander.Core.State
         public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
 
         /// <summary>The name that an Aura, an Equipment or an earlier effect gives to a permanent, or null. Asked very often, so it makes no lists.</summary>
-        internal string FindNewName(CardInstance card)
+        /// <param name="card">The permanent.</param>
+        /// <param name="hasCreatureNames">Whether something gives it the names of all nonlegendary creature cards (612.7).</param>
+        internal string FindNewName(CardInstance card, out bool hasCreatureNames)
         {
+            hasCreatureNames = false;
             var (found, when) = ((string)null, -1);
             foreach (var player in Players)
             {
                 foreach (var aura in player.Battlefield)
                 {
-                    if (aura.AttachedToId != card.InstanceId || aura.Timestamp <= when) continue;
+                    if (aura.AttachedToId != card.InstanceId) continue;
                     var behavior = aura.Face.Behavior;
+                    hasCreatureNames |= behavior.GivesCreatureNames;
+                    if (aura.Timestamp <= when) continue;
                     if ((behavior.NewNameOfHost ?? (behavior.NamesHostAsChosen ? aura.ChosenName : null)) is string name) (found, when) = (name, aura.Timestamp);
                 }
             }
@@ -130,6 +135,24 @@ namespace Commander.Core.State
                 if (effect.Change.Name != null && effect.Timestamp > when && effect.Affects(card)) (found, when) = (effect.Change.Name, effect.Timestamp);
             }
             return found;
+        }
+
+        private (int Cards, IReadOnlyList<string> Names) _creatureNames;
+
+        /// <summary>
+        /// The names of all nonlegendary creature cards that are in this game, also of their other faces, and one name for all the others. So everything with all of these names has the same name.
+        /// </summary>
+        internal IReadOnlyList<string> CreatureNames
+        {
+            get
+            {
+                if (_creatureNames.Cards != _cards.Count)
+                {
+                    var faces = _cards.Values.Select(c => c.Definition).Distinct().SelectMany(d => Enumerable.Range(0, Math.Max(1, d.CardFaces.Length)).Select(i => CardCharacteristics.Of(d, i)));
+                    _creatureNames = (_cards.Count, faces.Where(f => f.IsCreature && !f.IsLegendary).SelectMany(f => f.Names).Append("All nonlegendary creature cards").Distinct().ToArray());
+                }
+                return _creatureNames.Names;
+            }
         }
 
         // The rest is the engine's place in the rules between two decisions.

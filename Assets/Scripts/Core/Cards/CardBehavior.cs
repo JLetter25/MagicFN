@@ -391,6 +391,12 @@ namespace Commander.Core.Cards
         /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
         internal string NewNameOfHost { get; set; }
 
+        /// <summary>For "has all names of nonlegendary creature cards in addition to its name", about what this is attached to (612.7).</summary>
+        internal bool GivesCreatureNames { get; set; }
+
+        /// <summary>For "as long as the top card of your graveyard is a creature card, ~ has the full text of that card": what is added to that text (612.6). Null for all others.</summary>
+        internal CopyChanges FullTextOfTopCard { get; set; }
+
         /// <summary>For "its name is the last chosen name".</summary>
         internal bool NamesHostAsChosen { get; set; }
 
@@ -466,6 +472,8 @@ namespace Commander.Core.Cards
                 CostsLessForStackTarget = CostsLessForStackTarget,
                 KeepsCounters = KeepsCounters,
                 NewNameOfHost = NewNameOfHost,
+                GivesCreatureNames = GivesCreatureNames,
+                FullTextOfTopCard = FullTextOfTopCard,
                 NamesHostAsChosen = NamesHostAsChosen,
                 NotedAsCast = NotedAsCast,
                 PlaysFromGraveyardIf = PlaysFromGraveyardIf,

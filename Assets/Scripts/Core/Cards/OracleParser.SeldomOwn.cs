@@ -28,13 +28,15 @@ namespace Commander.Core.Cards
             (@"\b(sacrifice half the lands you control), rounded up\b", "$1 rounded up"),
             // What was in quotation marks itself.
             (@"^((?:[+-]?\d+: )?You get an emblem with )'(.+)'$", "$1\"$2\""),
+            (@"\b(create an? [^.""]+? creature token(?: named [^.""]+?)?)\. It has (?=[a-z ]+ and "")", "$1 with "),
+            (@"\bIf the creature would leave the battlefield,", "If that creature would leave the battlefield,"),
             // Like the rows of a table for a die.
             (@"\n• (\d+) — ", "\n$1 | ")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines
 
-        private bool TryOwnLine(string line) => (ReadFrom(OwnLines, line) ?? ReadFrom(OddLines, line)) is bool isDone && isDone;
+        private bool TryOwnLine(string line) => (ReadFrom(OwnLines, line) ?? ReadFrom(OddLines, line) ?? ReadFrom(UnusualLines, line)) is bool isDone && isDone;
 
         private static readonly Reading<object>[] OwnLines =
         {

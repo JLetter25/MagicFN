@@ -250,7 +250,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 107 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 109 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -342,7 +342,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
   cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-manafn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
 - Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-manafn`. It shares `Protocol.Version` 12 with pull request 98.
-- Version 0.17.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
+- Version 0.18.0 has pull requests 102 to 107 and 109. `Protocol.Version` is 14, so it cannot play with 0.17.0.
 - Pull request 103 lets players make mana in the middle of a payment (601.2g, 605.3a, 508.1i, 509.1e) with what the game never uses by itself, such as Ashnod's Altar and storage lands, also for costs
   while something resolves and for attacks and blocks (`ManaByHandTests`). Automatic payment uses Vivi Ornitier, Pentad Prism and other cards that make mana without being tapped, and Treasures next to a
   sacrifice. The plays that need this are offered by `TableGame.PlaysByHand`. They were looked at with the skill `run-manafn`, and random games play them, too. Guests answer with the same offers and questions as

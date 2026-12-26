@@ -311,7 +311,7 @@ namespace Commander.Core.Engine
             else if (card.Face.HasType("Adventure"))
             {
                 MoveCard(card, ZoneType.Exile, text: $"{card.GetFace(0).Name} goes on an adventure.");
-                card.IsOnAdventure = card.Zone == ZoneType.Exile;
+                card.AdventurerId = card.Zone == ZoneType.Exile ? item.ControllerId : (int?)null;
             }
             else if (card.Face.HasType("Omen"))
             {

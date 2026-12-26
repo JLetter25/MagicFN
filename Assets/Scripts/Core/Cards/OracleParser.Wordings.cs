@@ -726,7 +726,8 @@ namespace Commander.Core.Cards
             }
             else if (match.Groups["any"].Value.Equals("toxic", StringComparison.OrdinalIgnoreCase))
             {
-                conditions.Add((card, _) => card.HasKeyword(Keyword.Toxic));
+                // The keyword is kept together with its number.
+                conditions.Add((card, _) => card.Effective.Keywords.Any(k => k.StartsWith(Keyword.Toxic + " ", StringComparison.OrdinalIgnoreCase)));
             }
             else
             {

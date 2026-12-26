@@ -315,7 +315,8 @@ namespace Commander.Core.Engine
         /// <summary>Whether a card can be played as a land or cast is left to the rules check.</summary>
         private static IEnumerable<GameAction> GetCardPlays(GameState state, PlayerState player, bool tapsForMana)
         {
-            var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsOnAdventure || c.IsCastableFromExile))
+            var playable = player.Hand.Concat(player.CommandZone).Concat(player.Exile.Where(c => c.IsCastableFromExile))
+                .Concat(state.Players.SelectMany(p => p.Exile).Where(c => ActionRules.IsBackFromAdventure(player, c)))
                 .Concat(player.Graveyard.Where(c => c.HasFlashback || ActionRules.HasGivenFlashback(state, player, c))).Concat(FindPermittedCards(state, player)).Distinct()
                 .SelectMany(card => card.PlayableFaces.Select(face => (card.InstanceId, Face: face))).ToList();
             return playable.Select(p => (GameAction)new PlayLand(player.PlayerId, p.InstanceId, p.Face))

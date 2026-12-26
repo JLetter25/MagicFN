@@ -608,7 +608,7 @@ namespace Commander.Core.Engine
 
         private static string GetPlayLandError(GameState state, PlayerState player, PlayLand action)
         {
-            if (!state.TryGetCard(action.CardId, out var card) || !((card.Zone == ZoneType.Hand && card.OwnerId == player.PlayerId) ||
+            if (!state.TryGetCard(action.CardId, out var card) || !((card.Zone == ZoneType.Hand && card.OwnerId == player.PlayerId) || IsBackFromAdventure(player, card) ||
                 FindPermissions(state, player, card, card.GetFace(card.PlayableFaces.Contains(action.FaceIndex) ? action.FaceIndex : 0)).Any(p => p.ForLands)))
             {
                 return "That card is not in your hand.";
@@ -724,9 +724,12 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>The usual places to cast a card from.</summary>
-        private static bool IsCastableByItself(PlayerState player, CardInstance card) => card.OwnerId == player.PlayerId &&
-            (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && (card.IsOnAdventure || card.IsCastableFromExile)) ||
-             (card.Zone == ZoneType.Graveyard && card.HasFlashback));
+        private static bool IsCastableByItself(PlayerState player, CardInstance card) => IsBackFromAdventure(player, card) || (card.OwnerId == player.PlayerId &&
+            (card.Zone == ZoneType.Hand || (card.Zone == ZoneType.Command && card.IsCommander) || (card.Zone == ZoneType.Exile && card.IsCastableFromExile) ||
+             (card.Zone == ZoneType.Graveyard && card.HasFlashback)));
+
+        /// <summary>Whether this player has cast the card as an Adventure and may play it from exile now.</summary>
+        internal static bool IsBackFromAdventure(PlayerState player, CardInstance card) => card.Zone == ZoneType.Exile && card.AdventurerId == player.PlayerId;
 
         /// <summary>For cards in a graveyard that something else gives a way to be cast from there.</summary>
         internal static bool HasGivenFlashback(GameState state, PlayerState player, CardInstance card) => card.Zone == ZoneType.Graveyard && card.OwnerId == player.PlayerId &&

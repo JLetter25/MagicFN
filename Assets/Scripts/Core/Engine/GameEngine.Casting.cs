@@ -16,7 +16,8 @@ namespace Commander.Core.Engine
             var card = State.GetCard(action.CardId);
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
-            var permission = card.Zone == ZoneType.Hand && card.OwnerId == player.PlayerId ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
+            var needsNone = (card.Zone == ZoneType.Hand && card.OwnerId == player.PlayerId) || ActionRules.IsBackFromAdventure(player, card);
+            var permission = needsNone ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
             if (permission != null) UsePermission(permission);
             foreach (var request in EnterBattlefield(card, player.PlayerId, permission?.LandsEnterTapped == true, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
             if (permission?.Gift != null && card.Zone == ZoneType.Battlefield) GiveAfterPlaying(card, permission.Gift, player.PlayerId);

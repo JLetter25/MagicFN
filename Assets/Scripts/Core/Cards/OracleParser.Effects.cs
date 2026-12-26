@@ -491,13 +491,14 @@ namespace Commander.Core.Cards
             _scope.CanAsk = true;
             var effect = ParseSimpleParts(text);
             _scope.CanAsk = false;
-            return AfterChoices(effect);
+            return AfterChoices(effect, text);
         }
 
         /// <summary>What was asked for by "a creature you control" is chosen first.</summary>
-        private Effect AfterChoices(Effect effect)
+        private Effect AfterChoices(Effect effect, string text)
         {
             if (effect == null || _scope.Before.Count == 0) return effect;
+            foreach (var choice in _scope.Before.OfType<ChooseCards>()) choice.Sentence ??= text;
             var steps = _scope.Before.Concat(new[] { effect }).ToArray();
             _scope.Before.Clear();
             return new Sequence(steps);

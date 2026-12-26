@@ -292,6 +292,10 @@ namespace Commander.Core.Engine
         public static bool IsPlainTrample(GameState state) => state.AssigningCardId is int id && state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack &&
             attack.BlockerIds.Count == 1 && !ActionRules.DamagesAsUnblocked(state, attack) && !ActionRules.TramplesOverPlaneswalker(state, attack);
 
+        /// <summary>Whether what the blockers do not need, of the damage that is divided now, goes on to whom the creature attacks.</summary>
+        public static bool CanTrample(GameState state) => state.AssigningCardId is int id && state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack &&
+            state.GetCard(id).HasKeyword(Keyword.Trample) && ActionRules.CanDamageTarget(state, attack);
+
         /// <summary>
         /// Whether the question that is open now is how cards lie on the bottom of a library that is still large. Hardly anybody ever gets there,
         /// so nobody has to be asked who does not want to. The last answer leaves the order to the game.

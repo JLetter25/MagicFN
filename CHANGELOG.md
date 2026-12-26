@@ -36,6 +36,7 @@ Changes are first listed under Unreleased. To make a version:
   - Tokens of several kinds enter together (Wurmcoil Engine, Farmer Cotton). What an effect says about its tokens, such as tapped or with counters, also counts for tokens that
     Chatterfang or Peregrin Took add. Two Academy Manufactors make three of each. An Incubator enters with its counters, so Doubling Season counts for them.
   - Tempt with Reflections copies the target for everybody, and no longer the token that you got first.
+- **When you choose a card, the question tells what for,** such as "Return a land you control to its owner's hand. Choose a land you control." for Simic Growth Chamber.
 - **Finished cards ranked 8,201 to 9,300 were compared with their official rulings,** and what did not match is fixed:
   - **Everybody decides before anything happens.** When several players choose, such as for Torment of Hailfire, Painful Quandary, Pox Plague, Rottenmouth Viper or Tempt with
     Discovery, they choose in turn order, and then all of it happens at the same time. Creatures that several players sacrifice see each other die, and lands that several

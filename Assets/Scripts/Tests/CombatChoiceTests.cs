@@ -412,5 +412,19 @@ namespace Commander.Tests
                 Assert.That(game.GetActions().Select(a => a.Text), Is.EqualTo(new[] { "Rhino deals 6 to Wall", "Divide It Yourself" }));
             }
         }
+
+        [TestCase("", "Deal Damage gives each creature enough to die, one after the other.", 40)]
+        [TestCase("Trample", "Deal Damage gives each blocker enough to die, and the rest goes on to whom it attacks.", 38)]
+        public void TheTableTellsWhatDealDamageDoesWithSeveralBlockers(string text, string expected, int life)
+        {
+            var test = new TestGame(2, options: new GameOptions { AutoAssignDamage = false }).Main();
+            var (rhino, wall, fence) = (test.Put(0, Named("Rhino", 6, 6, text)), test.Put(1, Named("Wall", 0, 3)), test.Put(1, Named("Fence", 0, 1)));
+            test.Fight(rhino, At(1), wall, fence);
+            var game = new TableGame(test.Engine);
+            for (var i = 0; i < 2000 && game.YourDecision != DecisionType.AssignDamage; i++) game.Tick(0.1f);
+            Assert.That((game.MainButton.Text, game.Explanation), Is.EqualTo(("Deal Damage", expected)));
+            game.MainButton.Press();
+            Assert.That((test.Player(1).Life, wall.Zone, fence.Zone), Is.EqualTo((life, ZoneType.Graveyard, ZoneType.Graveyard)));
+        }
     }
 }

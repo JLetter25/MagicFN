@@ -29,6 +29,9 @@ namespace Commander.Core.Effects
         /// <summary>For "from their graveyard": everybody chooses among cards of their own.</summary>
         internal bool IsFromOwn { get; set; }
 
+        /// <summary>What the card says about the chosen cards, so that whoever chooses knows what for.</summary>
+        internal string Sentence { get; set; }
+
         public ChooseCards(PlayerSet who, CardFilter filter, ZoneType zone, Amount count)
         {
             _who = who;
@@ -52,12 +55,15 @@ namespace Commander.Core.Effects
             context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
-                for (var i = _count.Evaluate(context); i > 0; i--)
+                var count = _count.Evaluate(context);
+                for (var i = 1; i <= count; i++)
                 {
                     var options = FindFor(player, context, among).Where(c => !context.Selected.Contains(c.InstanceId))
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {Wording.One(_filter.Text)}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
+                    var number = count == 1 ? "" : count == int.MaxValue ? $" ({i - 1} so far)" : $" ({i} of {(IsUpTo ? "up to " : "")}{count})";
+                    var what = Sentence == null ? "choose" : Wording.Capitalize(Sentence.Replace("~", context.Source.Name).TrimEnd('.')) + ". Choose";
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: {what} {Wording.One(_filter.Text)}{number}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
                     if (ask.CardId == null) break;
                     context.Selected.Add(ask.CardId.Value);

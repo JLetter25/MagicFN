@@ -299,7 +299,7 @@ namespace Commander.Tests
             // The damage and the second hero are noticed at the same moment.
             game.Cast(0, Sorcery("Create a token that's a copy of target creature. ~ deals 1 damage to each creature."), "G", On(hero));
             game.PassAround();
-            Assert.That((game.State.PendingChoice?.Type, mourner.Zone), Is.EqualTo((ChoiceType.LegendRule, ZoneType.Battlefield)));
+            Assert.That((game.State.PendingChoice.Type, mourner.Zone), Is.EqualTo((ChoiceType.LegendRule, ZoneType.Battlefield)));
             game.Choose(0);
             Assert.That((mourner.Zone, game.Named(0, "Hero").Count), Is.EqualTo((ZoneType.Graveyard, 1)));
             game.ResolveStack();

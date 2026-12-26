@@ -267,7 +267,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearClause(string text)
         {
-            if (ParseNearSentence(text) is Effect sentence) return AfterChoices(sentence);
+            if (ParseNearSentence(text) is Effect sentence) return AfterChoices(sentence, text);
             var match = NewMonarch.Match(text);
             if (match.Success)
             {

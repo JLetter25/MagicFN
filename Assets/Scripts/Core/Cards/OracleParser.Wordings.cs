@@ -1136,7 +1136,7 @@ namespace Commander.Core.Cards
                     Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Cause = cause, CausedBy = by }
                 }).ToArray();
             }),
-            new StaticRule("if a player would gain life, that player gains no life instead", (p, m) => Only(m, new RuleChange(RuleType.CannotGainLife)))
+            new StaticRule("if a player would gain life, that player gains no life instead", (p, m) => Only(m, new RuleChange(RuleType.CannotGainLife) { IsInstead = true }))
         };
 
         private static StaticAbility[] ChangeCounters(Match m, Side who, int times, int plus) => new[]

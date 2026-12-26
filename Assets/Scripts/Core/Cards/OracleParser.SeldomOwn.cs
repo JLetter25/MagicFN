@@ -28,13 +28,22 @@ namespace Commander.Core.Cards
             (@"\b(sacrifice half the lands you control), rounded up\b", "$1 rounded up"),
             // What was in quotation marks itself.
             (@"^((?:[+-]?\d+: )?You get an emblem with )'(.+)'$", "$1\"$2\""),
+            (@"\b(create an? [^.""]+? creature token(?: named [^.""]+?)?)\. It has (?=[a-z ]+ and "")", "$1 with "),
+            (@"\bIf the creature would leave the battlefield,", "If that creature would leave the battlefield,"),
+            (@"\b(that player|its controller|target player) investigates(?=\.| for each )", "$1 creates a Clue token"),
+            (@"^([^""]*?)\bRemove any number of ([^ ]+ )counters from ~: ([^""]*?)\bthat (?:many|much)\b", "$1Remove X $2counters from ~: $3X"),
+            (@"\b((?:(?:one or |up to )?(?:one|two|three|four) )?target [a-z ]+ you control) each (?=gets? |gains? )", "$1 "),
+            // Without teams, "your team" is you (102.4).
+            (@"\byour team controls\b", "you control"),
+            (@"\byour team gained\b", "you gained"),
+            (@"\beach player on your team may discard a card, then each player who discarded a card this way draws a card\b", "you may discard a card. If you do, draw a card"),
             // Like the rows of a table for a die.
             (@"\n• (\d+) — ", "\n$1 | ")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines
 
-        private bool TryOwnLine(string line) => (ReadFrom(OwnLines, line) ?? ReadFrom(OddLines, line)) is bool isDone && isDone;
+        private bool TryOwnLine(string line) => (ReadFrom(OwnLines, line) ?? ReadFrom(OddLines, line) ?? ReadFrom(UnusualLines, line)) is bool isDone && isDone;
 
         private static readonly Reading<object>[] OwnLines =
         {

@@ -21,8 +21,6 @@ namespace Commander.Core.Cards
                 p.On(m, cards => ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is var most && most > 0 ? new Script(c => LastMiddleScripts.PutUpTo(c, cards, m.Groups["type"].Value.ToLowerInvariant(), most)) : null)),
             new Rule(@"add (?<first>(?:\{[WUBRGC]\})+)(?<more>(?:, (?:\{[WUBRGC]\})+)+),? and (?<last>(?:\{[WUBRGC]\})+)", (p, m) =>
                 p.ParseSentence("add " + m.Groups["first"].Value + m.Groups["more"].Value.Replace(", ", "") + m.Groups["last"].Value)),
-            new Rule("change the text of (?<cards>that creature|target creature) by replacing all instances of one creature type with (?<to>[A-Z][a-z]+)", (p, m) =>
-                p.On(m, cards => ParseType(m.Groups["to"].Value) is string to ? new Script(c => LastMiddleScripts.ReplaceType(c, cards, to)) : null)),
             new Rule("remove all counters from any number of (?<what>[a-z, ]+)", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter ? new Script(c => LastMiddleScripts.RemoveAllCounters(c, filter)) : null),
             new Rule("until the end of your next turn, whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value, Duration.UntilEndOfYourNextTurn)),
             new Rule(@"(?:you may )?(?:reveal an? [^.""]*?cards? you own(?: [^.""]*?)? from outside the game and put it into your hand|put a card you own from outside the game (?:into your hand|on top of your library)|" +

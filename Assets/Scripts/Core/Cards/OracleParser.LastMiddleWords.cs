@@ -235,6 +235,44 @@ namespace Commander.Core.Cards
             return text.Replace("Time-Lord", Subtypes.TimeLord).Replace(placeholder, name);
         }
 
+        private static readonly string[] ColorWords = { "white", "blue", "black", "red", "green" };
+        private static readonly string[] BasicLandWords = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
+
+        /// <summary>Everything that an effect can choose from when it replaces a word of this kind.</summary>
+        internal static IReadOnlyList<string> GetWords(WordKind kind) => kind == WordKind.Color ? ColorWords : kind == WordKind.BasicLandType ? BasicLandWords : (IReadOnlyList<string>)Subtypes.CreatureTypes;
+
+        /// <summary>A text with one word instead of another of the same kind, such as "nonblue" for "nonred" or "swampwalk" for "plainswalk" (612.2). The names of cards stay.</summary>
+        internal static string ReplaceWord(WordKind kind, string text, string name, string from, string to)
+        {
+            if (kind == WordKind.CreatureType || string.IsNullOrEmpty(text)) return ReplaceType(text, name, from, to);
+            var names = new List<string>();
+            string Hide(string found)
+            {
+                names.Add(found);
+                return $"\u0001{names.Count - 1}\u0002";
+            }
+
+            if (name.Length > 0) text = text.Replace(name, Hide(name));
+            text = NamedCard.Replace(text, m => m.Groups["before"].Value + Hide(m.Groups["name"].Value));
+            var word = kind == WordKind.Color ? from : from.TrimEnd('s') + "s?";
+            text = Regex.Replace(text, $@"(?<![A-Za-z'])(?<an>an? )?(?<non>non-?)?(?<word>{word})(?<tail>walk|cycling)?(?![A-Za-z'])", m =>
+            {
+                var found = m.Groups["word"].Value;
+                var isPlural = kind == WordKind.BasicLandType && !m.Groups["tail"].Success && (from == "Plains" ? !m.Groups["an"].Success && !OnePlains.IsMatch(text.Substring(0, m.Index)) &&
+                    !text.Substring(m.Index + m.Length).StartsWith(" card", StringComparison.Ordinal) : found.EndsWith("s", StringComparison.Ordinal));
+                var other = isPlural ? to.TrimEnd('s') + "s" : to;
+                other = char.IsUpper(found[0]) ? Wording.Capitalize(other) : other.ToLowerInvariant();
+                var article = !m.Groups["an"].Success ? "" : m.Groups["an"].Value.Substring(0, 1) + (!m.Groups["non"].Success && "AEIOUaeiou".IndexOf(other[0]) >= 0 ? "n " : " ");
+                return article + m.Groups["non"].Value + other + m.Groups["tail"].Value;
+            }, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return HiddenName.Replace(text, m => names[int.Parse(m.Groups["n"].Value)]);
+        }
+
+        // A word that stands before one Plains, which looks like several.
+        private static readonly Regex OnePlains = new Regex(@"\b(?:an?|another|target|each|every|enchanted|this|that|one|basic)(?: \w+)? $", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex NamedCard = new Regex(@"(?<before>\bnamed )(?<name>[A-Z][\w'’-]*(?:,? (?:(?:of|the|and|to|in|for|from|a|an) )*[A-Z][\w'’-]*)*)", RegexOptions.CultureInvariant);
+        private static readonly Regex HiddenName = new Regex("\u0001(?<n>[0-9]+)\u0002", RegexOptions.CultureInvariant);
+
         // ---------------------------------------------------------------- Kinds of cards
 
         /// <summary>What is left after a kind of cards stands in the group "noun".</summary>

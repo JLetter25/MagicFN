@@ -380,21 +380,10 @@ namespace Commander.Core.Engine
         {
             get
             {
-                var specs = Ability != null ? FindTargetsOfModes()
+                var specs = Ability != null ? Ability.FindTargets(Modes)
                     : Face?.Behavior.Enchant != null ? new[] { Face.Behavior.Enchant } : (IReadOnlyList<TargetSpec>)Array.Empty<TargetSpec>();
                 return Option?.OnlyTargets == null ? specs : specs.Select(s => s.Narrow(Option.OnlyTargets)).ToList();
             }
-        }
-
-        private List<TargetSpec> FindTargetsOfModes()
-        {
-            var specs = new List<TargetSpec>();
-            foreach (var mode in Modes)
-            {
-                var start = specs.Count;
-                specs.AddRange(start == 0 || Ability.HasOwnPlayerForEachMode ? Ability.Modes[mode].Targets : Ability.Modes[mode].Targets.Select(t => t.StartingAt(start)));
-            }
-            return specs;
         }
 
         /// <summary>Modes that could be chosen now, because there are targets for them.</summary>

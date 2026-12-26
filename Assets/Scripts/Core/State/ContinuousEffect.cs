@@ -59,6 +59,14 @@ namespace Commander.Core.State
         /// <summary>For effects such as "creatures your opponents control attack this turn if able", which also count for those that come later.</summary>
         internal Func<CardInstance, bool> AlsoLater { get; set; }
 
+        /// <summary>
+        /// Whether it does again what another one still does, to the same permanents and for as long. Then only the later one counts, because somebody may do this as often as they like
+        /// ("{0}: This permanent becomes an enchantment").
+        /// </summary>
+        internal bool Repeats(ContinuousEffect other) => Duration == other.Duration && (Duration == Duration.Permanent || (Turn == other.Turn && ControllerId == other.ControllerId))
+            && NewControllerId == null && other.NewControllerId == null && IsOver == null && other.IsOver == null && AlsoLater == null && other.AlsoLater == null
+            && _affected.Count == other._affected.Count && _affected.All(other._affected.Contains) && Change.Repeats(other.Change);
+
         /// <summary>A permanent that has left and come back is a new object, so the effect no longer applies.</summary>
         internal bool Affects(CardInstance card) => AlsoLater?.Invoke(card) == true || _affected.TryGetValue(card.InstanceId, out var count) && count == card.ZoneChangeCount;
     }

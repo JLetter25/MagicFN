@@ -107,7 +107,8 @@ namespace Commander.Core.Engine
             {
                 foreach (var ability in card.Effective.Triggers.Where(t => t.When.Type == TriggerType.StateHolds).ToList())
                 {
-                    if (IsWaiting(card, ability) || !ability.When.Fits(null, new EffectContext(State, card, card.ControllerId))) continue;
+                    var context = new EffectContext(State, card, card.ControllerId);
+                    if (IsWaiting(card, ability) || !ability.When.Fits(null, context) || !context.Allows(ability)) continue;
                     AddTrigger(ability, card, new TriggerEvent(TriggerType.StateHolds) { Card = card, PlayerId = card.ControllerId });
                 }
             }

@@ -37,6 +37,7 @@ namespace Commander.Table3D
                 notes.Add($"merged with {string.Join(" and ", new[] { card }.Concat(card.MergedCards).Where(c => c != card.TopPart).Select(c => c.GetFace(0).Name))}");
             }
             AddExiled(notes, card, viewerId);
+            if (card.Sector != null) notes.Add($"{card.Sector} sector");
             if (card.IsSuspected) notes.Add("suspected");
             if (card.IsSolved) notes.Add("solved");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");

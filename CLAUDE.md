@@ -183,6 +183,7 @@ cards that need something of their own.
 | Loyalty abilities, two-faced cards, Classes and Sagas of less played cards, revealed hands, attacks and blocks that need everybody, spells from piles of several players | Done, in `MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`, read by `OracleParser.LateMiddle*.cs`, `OracleParser.LateWordings.cs` and `OracleParser.LateMechanics.cs`. The rules in `LateMiddle` are only used for lines that nothing else explains. |
 | What was left of the seldom played cards: restarting the game, copies of cards that are not in the game, trample over planeswalkers, targets that somebody else chooses, colors and types of cards in every zone, piles that lie face down, what goes on top of a library instead of into a graveyard | Done, in `SeldomSentencesTests.Own*.cs`, `.Odd*.cs` and `RestartTests`, read by `OracleParser.SeldomOwn*.cs` and `OracleParser.SeldomRare*.cs`. `CopiesForAWhile` are copies that end, and `Origin` which card an ability came from. |
 | Cards with a mechanic of their own: other tokens instead of those you create, what is chosen as something is attached, transforms or is turned face up, copies as others enter, spells that change hands, cards that look for others outside the game | Done, in `MoreMiddleWordsTests.Tenth.cs` to `.Eighteenth.cs`, read by `OracleParser.LastMiddle*.cs`, only for lines that nothing else explains. `CardBehavior.AsHappens` is for "As ... is attached", and `TokenKind` is what is created. `OutsideTheGame` finds cards that look there and find nothing (903.11). |
+| Words on cards that change (Mind Bend, Artificial Evolution, Exchange of Words), and the full text or all names of other cards (Volrath's Shapeshifter, Spy Kit) | Done, in `TextChangeTests`. `CardInstance.ChangeText` reads the changed text again. |
 | Mana that other cards add or change (Mirari's Wake, Fertile Ground, Mana Reflection, Contamination) | Done, in `ExtraManaTests`. `ManaPlanner.FindYield` is all that comes from tapping a permanent, for the player, for automatic payment and for Fellwar Stone. |
 | "This way" when a milled, discarded or destroyed card went somewhere else | Done, in `MovedElsewhereTests`. `CardSnapshot.Cause` says why a card has moved. |
 | Hands and top cards of opponents that you may see | Done. They lie on the table as a pile or an open card (`TableCard.IsPile`, `SeatView.FindPile`). `CardNotes` writes on a card what it has noted. |
@@ -214,7 +215,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 94 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 95 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -293,6 +294,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 94 tests popular cards that meet (`StapleInteractionTests`), and every ability, amount and condition of the 10,500 most played cards that no test and no watched game had used
   before (`QuietPartTests`). A throwaway build that noted what was ever used found those. With them came 22 corrections, which `CHANGELOG.md` lists. It changes only `Core`, tests and
   `Commander.Tools`, and guests are asked nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+- Pull request 95 builds text that changes (612: `TextChange`, `CardInstance.ChangeText`, `TextChangeTests`), "when" with any condition, attacks that depend on whom you attack, sectors
+  (`GameEngine.Sectors.cs`), limits for counters, and what cannot happen (614.17: `Effect.IsPossible` and `GameState.CanGainLife`). `OracleParser.RareRules.cs` has the wordings, only for lines that nothing
+  else explains, and `UnusualRuleTests` and `ReplacementRuleTests` the tests. A new question (`ChoiceType.Sector`) is sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

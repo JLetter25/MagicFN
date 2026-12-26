@@ -420,6 +420,7 @@ namespace Commander.Core.Engine
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
                     foreach (var over in State.Emblems.Where(e => e.IsOnlyThisTurn).ToList()) RemoveCopy(over);
+                    foreach (var card in State.Cards) card.EndTextChanges(c => c.Lasts == Duration.EndOfTurn);
                     State.DelayedTriggers.RemoveAll(d => d.Lasts == Duration.EndOfTurn || (d.Lasts == Duration.UntilEndOfYourNextTurn && d.ControllerId == active.PlayerId && d.Turn < State.TurnNumber));
                     break;
             }
@@ -530,6 +531,10 @@ namespace Commander.Core.Engine
 
                 case ChoiceType.LegendRule:
                     State.KeptLegends.Add(State.GetCard(option.CardId.Value));
+                    break;
+
+                case ChoiceType.Sector:
+                    State.GetCard(choice.CardId.Value).Sector = Sectors[option.Value];
                     break;
 
                 case ChoiceType.Player:

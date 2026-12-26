@@ -71,10 +71,14 @@ namespace Commander.Core.State
 
             /// <summary>What <see cref="FindAffected"/> looked at.</summary>
             public Aspects Reads;
+
+            /// <summary>Whether something of that has changed since.</summary>
+            public bool IsOutdated;
             public Layer? DoneIn;
 
             public void Look()
             {
+                IsOutdated = false;
                 Characteristics.Reads = Aspects.None;
                 Affected = FindAffected().ToList();
                 Reads = Characteristics.Reads;
@@ -348,13 +352,16 @@ namespace Commander.Core.State
                     FindAbilities(state, permanents, effects);
                     FindWaiting();
                 }
-                foreach (var effect in waiting.Where(e => !e.HasStarted && (e.Reads & aspect) != 0)) effect.Look();
+                foreach (var effect in waiting.Where(e => !e.HasStarted && (e.Reads & aspect) != 0)) effect.IsOutdated = true;
             }
         }
 
         /// <summary>The oldest effect that does not have to wait for another one. Those that would wait for each other go by their age (613.8b).</summary>
         private static Applied FindNext(Layer layer, Aspects aspect, List<Applied> waiting)
         {
+            // What a spell or ability has left behind often depends on nothing. The others only have to look again when it is their turn, because there may be hundreds of these.
+            if (waiting[0].HasStarted || (waiting[0].Ability == null && (waiting[0].Reads & aspect) == 0)) return waiting[0];
+            foreach (var effect in waiting.Where(e => e.IsOutdated)) effect.Look();
             if (waiting.Count == 1 || !waiting.Any(e => !e.HasStarted && ((e.Reads & aspect) != 0 || waiting.Any(o => TakesAwayAbilities(layer, o.Change) && o.Affected.Contains(e.Source))))) return waiting[0];
 
             var known = new Dictionary<Applied, List<Applied>>();

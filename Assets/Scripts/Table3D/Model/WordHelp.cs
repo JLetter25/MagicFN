@@ -182,6 +182,7 @@ namespace Commander.Table3D
             ("Job select", "Comes with a 1/1 Hero that wears it."),
             ("Reconfigure", "For this cost it is attached to one of your creatures or taken off. While attached it is no creature."),
             ("Station", "Tap another of your creatures to put as many charge counters on this as that creature has power."),
+            ("Space sculptor", "Every creature is in one of three sectors, alpha, beta or gamma, as its controller chooses."),
             ("Spree", "Choose one or more of these, and pay for each."),
             ("Tiered", "Choose one of these, and pay what it costs as well."),
             ("Buyback", "Pay this as well, and the card goes back to your hand."),

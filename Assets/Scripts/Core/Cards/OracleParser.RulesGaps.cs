@@ -122,7 +122,7 @@ namespace Commander.Core.Cards
                     foreach (var token in CardSet.Selected.Find(c)) c.Game.PutIntoBlock(token.InstanceId, attacks.InstanceId);
                 }));
             }
-            if (text.Equals("flip ~", StringComparison.OrdinalIgnoreCase)) return new Act(c => c.Game.Flip(c.Source.InstanceId));
+            if (text.Equals("flip ~", StringComparison.OrdinalIgnoreCase) || (text.Equals("flip it", StringComparison.OrdinalIgnoreCase) && _scope.It?.Text == CardSet.Source.Text)) return new Act(c => c.Game.Flip(c.Source.InstanceId));
             match = ControlsPlayer.Match(text);
             if (match.Success)
             {

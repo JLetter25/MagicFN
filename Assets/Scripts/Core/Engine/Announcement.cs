@@ -513,6 +513,7 @@ namespace Commander.Core.Engine
                 if (cost.UnattachesSource && Card.AttachedToId == null) return $"{Card.Name} is not attached to anything.";
                 if (cost.UsesGiver != null && FindGiver(cost) == null) return $"{cost.UsesGiver} is not attached to {Card.Name}.";
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
+                if (cost.UntapsSource && Card.HasKeyword(Keyword.CannotBecomeUntapped)) return $"{Card.Name} can't become untapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
                 if (cost.Evidence > 0 && FindEvidence().Sum(c => c.ManaValue) < cost.Evidence) return "The cards in your graveyard do not have enough mana value.";
@@ -558,7 +559,7 @@ namespace Commander.Core.Engine
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
                 case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c, true) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
                 case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && (!IsOnlyPayment || c.CanBeExiled) && cost.PermanentExile.Matches(c, Context));
-                case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
+                case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && !c.HasKeyword(Keyword.CannotBecomeUntapped) && cost.Untap.Matches(c, Context));
                 case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
                 case CostKind.Reveal: return Player.Hand.Concat(cost.IsBeheld ? Player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != Card && IsFree(c) && cost.Reveal.Matches(c, Context) && (!cost.SharesCreatureType || SharesType(cost, c)));
                 case CostKind.FromExile: return State.LivingPlayers.SelectMany(p => p.Exile).Where(c => IsFree(c) && cost.FromExile.Matches(c, Context));

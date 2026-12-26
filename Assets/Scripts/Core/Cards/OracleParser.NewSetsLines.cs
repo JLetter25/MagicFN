@@ -17,6 +17,9 @@ namespace Commander.Core.Cards
     {
         // ---------------------------------------------------------------- Whole lines
 
+        /// <summary>These begin like a keyword, but have more to say, so they are read before all keywords.</summary>
+        private static readonly Regex NewSetKeyword = new Regex(@"^Equip\b.+ Activate only once each turn\.$", Options);
+
         /// <summary>The result is false when the line cannot do what it says.</summary>
         private static readonly Reading<object>[] NewSetLines =
         {
@@ -29,7 +32,7 @@ namespace Commander.Core.Cards
             {
                 var count = p._behavior.Activated.Count;
                 var equip = m.Groups["equip"].Value;
-                if (!p.TryLine(equip.EndsWith(".", StringComparison.Ordinal) || !equip.Contains('—') ? equip : equip + ".")) return false;
+                if (!p.TryAddKeyword(equip.TrimEnd('.'))) return false;
                 foreach (var ability in p._behavior.Activated.Skip(count)) ability.IsOncePerTurn = true;
                 return p._behavior.Activated.Count > count;
             }),

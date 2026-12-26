@@ -139,7 +139,10 @@ namespace Commander.Core.Effects
             if (options.Count == 0) yield break;
             var ask = Ask(c, $"which Equipment do you attach to {host.Name}?", options, "Attach {0}", "None");
             yield return ask;
-            if (ask.CardId is int id) c.Game.Attach(id, host.InstanceId);
+            if (!(ask.CardId is int id)) yield break;
+            c.Game.Attach(id, host.InstanceId);
+            c.Selected.Clear();
+            c.Selected.Add(id);
         }
 
         /// <summary>"You may put a creature card from your hand onto the battlefield. If that card is an enchantment card, it enters tapped and attacking."</summary>

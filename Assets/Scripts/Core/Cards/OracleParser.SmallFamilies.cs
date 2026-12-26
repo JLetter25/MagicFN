@@ -123,9 +123,13 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>What a mana ability does besides making mana. Only things for which nobody has to be asked.</summary>
+        private static readonly Regex AfterMakingMana = new Regex("^When you do, (?<then>.+)$", Options);
+
         private Effect ParseAfterMana(string sentence)
         {
             if (_isSeldom && Regex.IsMatch(sentence, "^When you next cast ", Options)) return ParseSentence(sentence);
+            // The ability that this sets off uses the stack, even though the mana does not (603.12).
+            if (_isSeldom && AfterMakingMana.Match(sentence) is { Success: true } done) return ParseWhenYouDo(Wording.Capitalize(done.Groups["then"].Value));
             if (!CounterAfterMana.IsMatch(sentence) && !OtherAfterMana.IsMatch(sentence) && !(_isSeldom && LateAfterMana.IsMatch(sentence))) return null;
             _scope.It = CardSet.Source;
             return ParseSentence(sentence);

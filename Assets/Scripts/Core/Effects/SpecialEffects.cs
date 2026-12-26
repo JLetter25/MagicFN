@@ -464,19 +464,22 @@ namespace Commander.Core.Effects
             _to = to;
         }
 
+        /// <summary>For "search your hand and/or library".</summary>
+        internal bool InHand { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             context.Selected.Clear();
             var canSearch = Searching.IsPossible(context, player);
             var where = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: where do you search?",
-                (canSearch ? new[] { "Library and graveyard", "Only graveyard" } : new[] { "Only graveyard" }).Select((t, i) => new ChoiceOption(t, value: canSearch ? i : 1)), context.Source.InstanceId);
+                (canSearch ? new[] { InHand ? "Library and hand" : "Library and graveyard", InHand ? "Only hand" : "Only graveyard" } : new[] { InHand ? "Only hand" : "Only graveyard" }).Select((t, i) => new ChoiceOption(t, value: canSearch ? i : 1)), context.Source.InstanceId);
             yield return where;
             var isInLibrary = where.Value == 0;
             var found = new List<CardInstance>();
-            var (what, graveyard) = (Wording.One(_filter.Text), player.Graveyard.ToList());
-            if (isInLibrary) foreach (var request in Searching.Run(context, player, player, what, c => _filter.Matches(c, context), 1, found, others: graveyard)) yield return request;
-            else foreach (var request in Searching.ChooseFrom(context, player.PlayerId, _ => what, graveyard, c => _filter.Matches(c, context), 1, found)) yield return request;
+            var (what, others) = (Wording.One(_filter.Text), (InHand ? player.Hand : player.Graveyard).ToList());
+            if (isInLibrary) foreach (var request in Searching.Run(context, player, player, what, c => _filter.Matches(c, context), 1, found, others: others)) yield return request;
+            else foreach (var request in Searching.ChooseFrom(context, player.PlayerId, _ => what, others, c => _filter.Matches(c, context), 1, found)) yield return request;
             foreach (var card in found)
             {
                 context.Selected.Add(card.InstanceId);

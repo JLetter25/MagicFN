@@ -23,6 +23,16 @@ namespace Commander.Core.Cards
                 var then = cards == null ? null : p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new Act(c => NewSetScripts.RemoveAll(c, cards)), then);
             }),
+            // Everybody chooses first, and then all of the cards are exiled. The target is chosen after that, in an ability of its own (603.12).
+            new Rule(@"(?<first>[^.]+)\. When one or more (?<what>(?:non)?[a-z]+ cards) are exiled this way, (?<then>[^.]+\.)", (p, m) =>
+            {
+                var first = p.ParseSentence(m.Groups["first"].Value);
+                var count = first == null ? null : p.ParseThisWayAmount(m.Groups["what"].Value + " exiled this way");
+                if (count == null) return null;
+                p._scope.ThatMuch = count;
+                var then = p.ParseWhenYouDo(m.Groups["then"].Value);
+                return then == null ? null : new Sequence(first, new Conditional(new Condition(m.Groups["what"].Value + " were exiled", c => count.Evaluate(c) > 0), then));
+            }),
             new Rule(@"Copy those exiled cards\. You may cast up to (?<n>#) of the copies without paying their mana costs\.", (p, m) =>
                 p.ParseCards("the exiled cards") is CardSet cards ? new Script(c => NewSetScripts.CastSomeCopies(c, cards, WordIn(m, "n"))) : null),
             new Rule(@"Choose (?<what>target [^.]*?\bspell[^.]*)\. That player may exile it\. If they don't, (?<then>[^.]+\.)", (p, m) =>

@@ -167,12 +167,21 @@ namespace Commander.Core.Effects
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
+        /// <summary>For "any number of spells with total mana value 6 or less": what all of them may have together.</summary>
+        internal Amount TotalManaValue { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // The side that is cast counts, which has a mana value of its own.
             var spells = MaximumManaValue?.Evaluate(context) is int maximum ? new CardFilter(_spells?.Text ?? "spells") { Where = (card, c) => card.ManaValue <= maximum && _spells?.Matches(card, c) != false } : _spells;
             var cards = _cards.Find(context).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             var most = Most?.Evaluate(context) ?? int.MaxValue;
+            var left = TotalManaValue?.Evaluate(context) ?? int.MaxValue;
+            if (TotalManaValue != null)
+            {
+                var kind = spells;
+                spells = new CardFilter(kind?.Text ?? "spells") { Where = (card, c) => card.ManaValue <= left && kind?.Matches(card, c) != false };
+            }
             foreach (var player in Who.Find(context))
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
@@ -199,7 +208,7 @@ namespace Commander.Core.Effects
                     var card = context.State.GetCard(ask.CardId.Value);
                     var outcome = new Outcome();
                     foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, Permit(card), spells, outcome)) yield return request;
-                    if (outcome.IsSuccess) (context.LastAmount, most) = (1, most - 1);
+                    if (outcome.IsSuccess) (context.LastAmount, most, left) = (1, most - 1, left - (TotalManaValue == null ? 0 : card.ManaValue));
                     if (outcome.IsSuccess && !IsAnyNumber) break;
                     // Somebody who takes a spell back can still choose another one, but is not asked about the same one for ever.
                     if (!outcome.IsSuccess) cards.RemoveAll(c => c.Card == card);

@@ -22,7 +22,8 @@ namespace Commander.Core.Cards
         {
             // Heroes and villains are "he", "she" and "they".
             (@"\b(if) (?:he|she) (was|wasn't|is|isn't|has|had) ", "$1 it $2 "),
-            (@"\b(?:He|She)'s an? ([^.""]+?) in addition to (?:his|her) other types\b", "It's a $1 in addition to its other types"),
+            (@"\b(?:He|She)'s an? ([^.""]+?) in addition to (?:his|her|its) other types\b", "It's a $1 in addition to its other types"),
+            (@"\b(until (?:end of turn|your next turn), )(?:he|she) (becomes|gains|gets|has) ", "$1it $2 "),
             (@"^(Whenever ~) become (tapped|untapped), (.+?) on them\.$", "$1 becomes $2, $3 on it."),
             (@"^(Whenever ~) become (tapped|untapped), ", "$1 becomes $2, "),
 
@@ -41,8 +42,22 @@ namespace Commander.Core.Cards
             (@"\b(Spend this mana only to cast [A-Z][a-z]+ spells) and activate abilities of ([A-Z][a-z]+ sources)\b", "$1 or activate abilities of $2"),
             (@"\b(if|as long as) there(?:'s| is) an? ([^,.""]+?) card in your graveyard\b", "$1 there are one or more $2 cards in your graveyard"),
             (@"^(Create) ([a-z]+) ([^.""]+? tokens?)\. If (?:this spell|~)'s sneak cost was paid, they enter tapped and attacking\.$",
-                "If this spell's sneak cost was paid, create $2 tapped and attacking $3. Otherwise, create $2 $3."),
-            (@"(?<=\bfor mana, )add an additional (?=\{)", "add "),
+                "If ~'s sneak cost was paid, create $2 tapped and attacking $3. Otherwise, create $2 $3."),
+            (@"(?<=\bfor mana(?: this turn)?, )add an additional (?=\{)", "add "),
+            (@"^(Target creature you control) and (target creature an opponent controls) each gain ([a-z ]+ until end of turn)\.", "$1 gains $3. $2 gains $3."),
+            (@"\bAn opponent chooses one of the piles\.", "An opponent chooses one of those piles."),
+            (@"\bmill cards equal to (its power)\b", "mill X cards, where X is $1"),
+            (@"\b(on|from) (?:him|her)\b(?=[.,])", "$1 ~"),
+            (@"\bChoose (target creature you control)\. Until end of turn, (all damage that would be dealt to you and creatures you control is dealt to )the chosen creature instead ?\.", "Until end of turn, $2$1 instead."),
+            (@"^Until end of turn, (creatures you control) get (\+\d+/\+\d+) and gain ([a-z]+) and ("".+"")$", "$1 get $2 until end of turn. $1 gain $3 and $4 until end of turn."),
+            (@"\bcast a card (exiled with ~ without paying its mana cost)", "cast a spell from among cards $1"),
+            (@"\bChoose a color\. Add one mana of that color for each different power among creatures you control\.", "Choose a color. Add an amount of mana of that color equal to the number of different powers among creatures you control."),
+            (@"\bChoose a color\. Add one mana of that color for each ([a-z]+) counter on ~\.", "Choose a color. Add an amount of mana of that color equal to the number of $1 counters on ~."),
+            (@"\b(If you don't, you may cast the exiled )nonland (card until end of turn and )mana of any type can be spent to cast that spell\b", "$1$2you may spend mana as though it were mana of any type to cast that spell"),
+            (@"^(III — )?(Target creature you control) gets \+1/\+1 until end of turn for each card in your hand and can't be blocked this turn\.", "$1$2 gets +X/+X until end of turn, where X is the number of cards in your hand. It can't be blocked this turn."),
+            (@"\bWhen the creature an opponent controls dies this turn\b", "When that creature dies this turn"),
+            (@"^(~ doesn't untap during your untap step) unless you have an enduring story\.$", "As long as you don't have an enduring story, $1."),
+            (@"\bDraw cards equal to (the greatest [a-z ]+)\. You lose life equal to the number of cards drawn this way\.", "Draw X cards, where X is $1. You lose 1 life for each card drawn this way."),
             (@"\b(Put a \+1/\+1 counter on ~\.) It becomes (an? [^.""]+?) in addition to its other types until end of turn\.", "$1 Until end of turn, ~ becomes $2 in addition to its other types."),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
@@ -73,6 +88,16 @@ namespace Commander.Core.Cards
                 return who == null ? null : new Condition(m.Value, c => who.Find(c).Any(o => o.PlayerId == c.ControllerId));
             }),
             new Reading<Condition>("a creature is attacking and a creature is blocking", (p, m) => new Condition(m.Value, c => c.State.Combat is CombatState combat && combat.Attackers.Any() && combat.Attackers.Any(a => a.BlockerIds.Count > 0))),
+            // The controller as it died counts, and tokens die as well.
+            new Reading<Condition>("a creature died under an opponent's control this turn", (p, m) =>
+                new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.Dies && e.Snapshot?.Looks.HasType("Creature") == true && e.Snapshot.ControllerId != c.ControllerId))),
+            new Reading<Condition>("one or more cards were put into exile this turn", (p, m) => new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.PutIntoExile))),
+            // Everything that began the game in the deck, with the commander (702.139b), wherever it is now.
+            new Reading<Condition>(@"you had (?<n>\d+) or more cards in your starting deck", (p, m) =>
+            {
+                var least = int.Parse(m.Groups["n"].Value);
+                return new Condition(m.Value, c => c.State.Cards.Count(o => o.OwnerId == c.ControllerId && !o.IsToken && !o.IsCompanion && !o.IsEmblem) >= least);
+            }),
             new Reading<Condition>("a player was dealt (?<n>#) or more combat damage this turn", (p, m) =>
             {
                 var least = WordIn(m, "n");
@@ -82,6 +107,15 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Amount>[] NewSetAmounts =
         {
+            new Reading<Amount>("the number of opponents who control more (?<what>[^,.]+?) than you", (p, m) =>
+                p.ParsePermanents(m.Groups["what"].Value) is not CardFilter what ? null : new Amount(m.Value, c =>
+                {
+                    int Count(PlayerState o) => o.Battlefield.Count(card => what.Matches(card, c));
+                    return PlayerSet.Opponents.Find(c).Count(o => Count(o) > Count(c.Controller));
+                })),
+            new Reading<Amount>("the number of different powers among (?<what>[^,.]+)", (p, m) =>
+                p.ParsePermanents(m.Groups["what"].Value) is not CardFilter what ? null : new Amount(m.Value, c => what.FindIn(ZoneType.Battlefield, c).Select(o => o.Power).Distinct().Count())),
+            new Reading<Amount>("the number of counters? removed this way", (p, m) => Amount.ThatMany),
         };
 
         // ---------------------------------------------------------------- What triggers an ability
@@ -105,6 +139,12 @@ namespace Commander.Core.Cards
         private static readonly Reading<Func<Cost, bool>>[] NewSetCosts =
         {
             new Reading<Func<Cost, bool>>("get (?<n>#) poison counters", (p, m) => cost => (cost.Poison = WordIn(m, "n")) > 0),
+            new Reading<Func<Cost, bool>>("behold (?<n>two|three|four) (?<type>[A-Z][a-z]+)", (p, m) => cost =>
+            {
+                if (cost.Reveal != null || ParseType(m.Groups["type"].Value) is not string type) return false;
+                (cost.Reveal, cost.RevealCount, cost.IsBeheld) = (new CardFilter(type, type), WordIn(m, "n"), true);
+                return true;
+            }),
             // "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs."
             new Reading<Func<Cost, bool>>("exile any number of (?<what>[a-z ]+ cards) from your graveyard with (?<n>#) or more (?<color>white|blue|black|red|green) mana symbols among their mana costs", (p, m) => cost =>
             {

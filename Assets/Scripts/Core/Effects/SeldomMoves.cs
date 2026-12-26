@@ -15,7 +15,7 @@ namespace Commander.Core.Effects
         /// <param name="onlyYours">Whether only your graveyard counts.</param>
         /// <param name="onlyDead">True for cards from the battlefield, false for cards from anywhere this turn, and null for all cards that are there.</param>
         /// <param name="isYours">Whether you control what comes back, and not its owner.</param>
-        public static IEnumerable<ChoiceRequest> ReturnTheDead(EffectContext c, CardFilter filter, bool onlyYours, bool? onlyDead, bool toHand, bool isTapped, bool isYours)
+        public static IEnumerable<ChoiceRequest> ReturnTheDead(EffectContext c, CardFilter filter, Side whose, bool? onlyDead, bool toHand, bool isTapped, bool isYours)
         {
             bool Fits(CardInstance card)
             {
@@ -25,7 +25,7 @@ namespace Commander.Core.Effects
                 return put != null && (!onlyDead.Value || put.CameFrom == ZoneType.Battlefield);
             }
 
-            var cards = (onlyYours ? new[] { c.Controller } : c.State.LivingPlayers).SelectMany(p => p.Graveyard).Where(Fits).Select(o => o.InstanceId).ToList();
+            var cards = c.State.LivingPlayers.Where(p => whose == Side.Any || (p.PlayerId == c.ControllerId) == (whose == Side.You)).SelectMany(p => p.Graveyard).Where(Fits).Select(o => o.InstanceId).ToList();
             c.Selected.Clear();
             if (toHand) c.Game.MoveCards(cards, ZoneType.Hand);
             else foreach (var request in c.Game.PutOntoBattlefieldTogether(cards, o => isYours ? c.ControllerId : o.OwnerId, isTapped)) yield return request;

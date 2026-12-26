@@ -84,12 +84,36 @@ namespace Commander.Core.Cards
             new Rule("put (?<what>(?:up to one )?target [a-z ]*?card from defending player's graveyard) onto the battlefield under your control tapped and attacking", (p, m) =>
                 p.ParseClause($"put {m.Groups["what"].Value} onto the battlefield tapped under your control") is Effect put ? new Sequence(put, new JoinAttack(CardSet.Selected)) : null),
 
+            new Rule("return ~ to its owner's hand and up to one (?<what>[a-z ]*?card) milled this way to the battlefield under your control", (p, m) =>
+            {
+                var (back, what) = (p.ParseClause("return ~ to its owner's hand"), p.ParsePileCards(m.Groups["what"].Value));
+                return back == null || what == null ? null : new Sequence(back, new Script(c => SeldomDeed.TakeBuried(c, what, 1, isUpTo: true, toHand: false, isTapped: false)));
+            }),
+            new Rule("return ~ from your graveyard to the battlefield (?<tapped>tapped and )?transformed", (p, m) =>
+                new Script(c => PlainScripts.ReturnTransformed(c, CardSet.Source, isYours: true, isTapped: m.Groups["tapped"].Success))),
+
+            // ---------------------------------------------------------------- What cards become
+
+            // It is no creature during that time, because it loses its other card types (205.1a).
+            new Rule(@"(?<cards>it|~) becomes an? (?<type>land|artifact|enchantment) and gains ""(?<gained>[^""]+)"" until your next turn", (p, m) =>
+                ParseQuoted(m.Groups["gained"].Value) is CardBehavior gained ? p.On(m, cards => new ChangeUntilEot(cards, _ => new Modification { ReplacesTypes = true, AddTypes = new[] { Wording.Capitalize(m.Groups["type"].Value.ToLowerInvariant()) }, Abilities = gained })
+                {
+                    Duration = Duration.UntilYourNextTurn
+                }) : null),
+
             // ---------------------------------------------------------------- Counters
 
             new Rule("put an? (?<type>[^ ]+) counter on one of them", (p, m) =>
                 p._scope.It is CardSet them ? new Script(c => NewSetScripts.PutOnOne(c, them, m.Groups["type"].Value.ToLowerInvariant())) : null),
 
             // ---------------------------------------------------------------- Damage
+
+            new Rule("each (?<who>[^,.]+? you control) deals damage equal to its power to (?<to>that creature)", (p, m) =>
+            {
+                var (from, to) = (p.ParsePermanents(m.Groups["who"].Value), p.ParseCards(m.Groups["to"].Value));
+                return from == null || to == null ? null : new Act(c =>
+                    c.Game.DealDamage(to.Find(c).SelectMany(hurt => from.FindIn(ZoneType.Battlefield, c).Select(card => (card.InstanceId, GameTarget.Card(hurt.InstanceId), card.Power))).ToList()));
+            }),
 
             new Rule("whenever damage from an? (?<from>[a-z]+) is prevented this way, (?<then>.+)", (p, m) =>
             {

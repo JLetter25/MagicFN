@@ -432,7 +432,7 @@ namespace Commander.Core.Cards
                 return;
             }
             _scope = new Scope();
-            if ((Reinforces.IsMatch(line) && TrySharedLine(line)) || (LandMayhem.IsMatch(line) && TryLastTextLine(line)) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)) || (_isSeldom && LateKeyword.IsMatch(line) && TryMoreMiddleLine(line)))
+            if ((Reinforces.IsMatch(line) && TrySharedLine(line)) || (LandMayhem.IsMatch(line) && TryLastTextLine(line)) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)) || (_isSeldom && (LateKeyword.IsMatch(line) || NewSetKeyword.IsMatch(line)) && TryMoreMiddleLine(line)))
             {
                 _behavior.ImplementedLines.Add(original);
                 return;
@@ -709,6 +709,7 @@ namespace Commander.Core.Cards
         private static readonly Regex AtRandom = new Regex(@"^(Choose one) at random(?:(?= —)|\. If (?<if>[^.""]+), you choose one instead\.(?=\n))", Options);
 
         private static readonly Regex ByOpponent = new Regex("^An opponent chooses one(?= —)", Options);
+        private static readonly Regex AlsoWhateverIsChosen = new Regex(@"^(?<choose>Choose [a-z' ]+?) and (?<also>you lose \d+ life)(?= —)", Options);
         private static readonly Regex YouDo = new Regex("^You (?!may |can)(?<rest>[a-z]+ .+)$", Options);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
@@ -722,6 +723,9 @@ namespace Commander.Core.Cards
             if (_choosesAtRandom) text = AtRandom.Replace(text, random.Groups["if"].Success ? "$1 —" : "$1");
             _opponentChooses = _isSeldom && ByOpponent.IsMatch(text);
             if (_opponentChooses) (text, _scope.ThatPlayer) = (ByOpponent.Replace(text, "Choose one"), PlayerSet.ModeChooser);
+            // "Choose one that hasn't been chosen and you lose 2 life": that comes with each of the modes.
+            var also = _isSeldom ? AlsoWhateverIsChosen.Match(text) : Match.Empty;
+            if (also.Success) text = also.Groups["choose"].Value + text.Substring(also.Length);
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
@@ -744,7 +748,7 @@ namespace Commander.Core.Cards
                 var optionText = Regex.Replace(option, @"^(?:~|[A-Z][^.]{1,40}?) — ", "");
                 // Somebody else reads them, so they say who does it.
                 if (_opponentChooses) optionText = YouDo.Replace(optionText, m => Wording.Capitalize(m.Groups["rest"].Value));
-                var effect = ParseEffect(optionText);
+                var effect = ParseEffect(also.Success ? Wording.Capitalize(also.Groups["also"].Value) + ". " + optionText : optionText);
                 if (effect == null) return null;
                 usesX |= _scope.UsesX && _scope.X == null;
                 if (choose.Groups["own"].Success && _scope.Targets.Count(t => t.Players != null) != 1) return null;

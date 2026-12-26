@@ -104,14 +104,14 @@ namespace Commander.Core.Cards
             // ------------------------------------------------------------ Returning
 
             // "Each player returns all creature cards in their graveyard that were put there from the battlefield this turn to the battlefield."
-            new Rule(@"(?:(?<each>each player) returns|return|put) all (?<what>[a-z, ]+? cards) (?:(?:in|from) )(?<where>their graveyard|your graveyard|all graveyards)(?: that were put there from (?<from>the battlefield|anywhere) this turn)? (?:to|onto) (?:the battlefield(?<tapped> tapped)?(?<yours> under your control)?|(?<hand>your hand))", (p, m) =>
+            new Rule(@"(?:(?<each>each player) returns|return|put) all (?<what>[a-z, ]+? cards) (?:(?:in|from) )(?<where>their graveyard|your graveyard|all graveyards|your opponents' graveyards)(?: that were put there from (?<from>the battlefield|anywhere) this turn)? (?:to|onto) (?:the battlefield(?<tapped> tapped)?(?<yours> under your control)?|(?<hand>your hand))", (p, m) =>
             {
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card", Options)) ?? p.ParseSeveralKinds(m.Groups["what"].Value);
                 var where = m.Groups["where"].Value.ToLowerInvariant();
-                if (filter == null || m.Groups["each"].Success != where.StartsWith("their", StringComparison.Ordinal) || (where.StartsWith("all", StringComparison.Ordinal) && !m.Groups["yours"].Success)) return null;
+                if (filter == null || m.Groups["each"].Success != where.StartsWith("their", StringComparison.Ordinal) || ((where[0] == 'a' || where.EndsWith("s", StringComparison.Ordinal)) && !m.Groups["yours"].Success)) return null;
                 p._scope.Mention(CardSet.Selected);
                 bool? onlyDead = m.Groups["from"].Success ? !m.Groups["from"].Value.Equals("anywhere", StringComparison.OrdinalIgnoreCase) : (bool?)null;
-                return new Script(c => SeldomMoves.ReturnTheDead(c, filter, where.StartsWith("your", StringComparison.Ordinal), onlyDead, m.Groups["hand"].Success, m.Groups["tapped"].Success, m.Groups["yours"].Success));
+                return new Script(c => SeldomMoves.ReturnTheDead(c, filter, where[0] == 'y' && where.EndsWith("y", StringComparison.Ordinal) ? Side.You : where[0] == 'y' ? Side.Opponent : Side.Any, onlyDead, m.Groups["hand"].Success, m.Groups["tapped"].Success, m.Groups["yours"].Success));
             }),
             new Rule(@"at the beginning of the next combat, (?<then>.+)", (p, m) =>
             {

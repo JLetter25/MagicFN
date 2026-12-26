@@ -119,6 +119,9 @@ namespace Commander.Core.State
         public const string MayStayTapped = "You may choose not to untap it during your untap step";
         public const string DoesNotUntap = "Doesn't untap during your untap step";
 
+        /// <summary>Nothing untaps it, whatever it is (Frozen in Ice).</summary>
+        internal const string CannotBecomeUntapped = "Can't become untapped";
+
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
         internal static readonly string[] Simple =
         {
@@ -137,7 +140,7 @@ namespace Commander.Core.State
 
         private static readonly string[] Restrictions =
         {
-            CannotBeBlocked, CannotBlock, CannotAttack, CannotAttackAlone, CannotBlockAlone, OnlyAttacksAlone, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, BlocksAnyNumber, DoesNotUntap, MayStayTapped,
+            CannotBeBlocked, CannotBlock, CannotAttack, CannotAttackAlone, CannotBlockAlone, OnlyAttacksAlone, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, BlocksAnyNumber, DoesNotUntap, CannotBecomeUntapped, MayStayTapped,
             DamageByToughness, CannotBeSacrificed, CannotBeBeamedUp, NoCombatDamage
         };
 

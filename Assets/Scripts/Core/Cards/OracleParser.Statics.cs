@@ -260,9 +260,9 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>A cost on its own, for ward.</summary>
-        internal static Cost ParseCostText(string text)
+        internal static Cost ParseCostText(string text, bool isSeldom = false)
         {
-            var parser = new OracleParser("", "", "Creature") { _scope = new Scope() };
+            var parser = new OracleParser("", "", "Creature") { _scope = new Scope(), _isSeldom = isSeldom };
             return parser.ParseCost(parser.Normalize(text));
         }
 
@@ -752,7 +752,7 @@ namespace Commander.Core.Cards
                 return SetSubject(match.Groups["who"].Value) ? ability : null;
             }
 
-            match = Regex.Match(text, @"^(?<who>.+?) (?<what>can't attack or block alone|can't attack alone|can't block alone|can only attack alone|can't attack or block|can't attack|can't block and can't be blocked|can't block|can't be blocked|attacks? each combat if able|loses? all abilities|(?:doesn't|don't) untap during (?:your|its controller's|their controllers') untap steps?)$", Options);
+            match = Regex.Match(text, @"^(?<who>.+?) (?<what>can't attack or block alone|can't attack alone|can't block alone|can only attack alone|can't attack or block|can't attack|can't block and can't be blocked|can't block|can't be blocked|attacks? each combat if able|loses? all abilities|can't become untapped|(?:doesn't|don't) untap during (?:your|its controller's|their controllers') untap steps?)$", Options);
             if (!match.Success) return null;
             switch (Regex.Replace(match.Groups["what"].Value.ToLowerInvariant(), "^(?:attacks|loses|doesn't|don't) ", ""))
             {
@@ -765,6 +765,7 @@ namespace Commander.Core.Cards
                 case "can't block and can't be blocked": change.Keywords = new[] { Keyword.CannotBlock, Keyword.CannotBeBlocked }; break;
                 case "can't block": change.Keywords = new[] { Keyword.CannotBlock }; break;
                 case "can't be blocked": change.Keywords = new[] { Keyword.CannotBeBlocked }; break;
+                case "can't become untapped": change.Keywords = new[] { Keyword.CannotBecomeUntapped }; break;
                 case "each combat if able":
                 case "attack each combat if able": change.Keywords = new[] { Keyword.MustAttack }; break;
                 case "all abilities":

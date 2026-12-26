@@ -35,7 +35,7 @@ namespace Commander.Core.Cards
         /// <summary>A cost that ward can have, or null when it is not understood.</summary>
         public static Cost ParseCost(string text)
         {
-            var cost = OracleParser.ParseCostText(text);
+            var cost = OracleParser.ParseCostText(text) ?? OracleParser.ParseCostText(text, isSeldom: true);
             return cost == null || cost.HasX || cost.TapsSource || cost.SacrificesSource || cost.RemovesCounterType != null ? null : cost;
         }
 

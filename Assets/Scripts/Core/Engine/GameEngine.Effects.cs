@@ -117,7 +117,7 @@ namespace Commander.Core.Engine
 
         private void SetTapped(CardInstance card, bool isTapped)
         {
-            if (card.IsTapped == isTapped) return;
+            if (card.IsTapped == isTapped || (!isTapped && card.HasKeyword(Keyword.CannotBecomeUntapped))) return;
             if (!isTapped && card.GetCounters(CounterType.Stun) > 0)
             {
                 WriteLog($"{card.Name} loses a stun counter instead of untapping.");

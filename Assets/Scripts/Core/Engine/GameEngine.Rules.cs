@@ -34,9 +34,15 @@ namespace Commander.Core.Engine
             State.PlayPermissions.Add(permission);
         }
 
-        private void UsePermission(PlayPermission permission)
+        /// <param name="permission">What allows the player to play the card.</param>
+        /// <param name="card">The land or the spell.</param>
+        private void UsePermission(PlayPermission permission, CardInstance card)
         {
-            if (permission.AlsoUses != null) UsePermission(permission.AlsoUses);
+            if (permission.AlsoUses != null) UsePermission(permission.AlsoUses, card);
+            if (permission.WhenPlayed is (TriggeredAbility ability, CardInstance source, int controllerId))
+            {
+                State.PendingTriggers.Add(new PendingTrigger(ability, source, controllerId, new TriggerEvent(ability.When.Type) { Card = card, PlayerId = permission.PlayerId }));
+            }
             permission.OnceFrom?.UseOncePerTurn(permission.OnceKey);
             // "You may play one of those cards": the permission for the others is gone.
             if (permission.OnceKey is PlayLimit limit && --limit.Left <= 0) State.PlayPermissions.RemoveAll(p => p.OnceKey == permission.OnceKey);

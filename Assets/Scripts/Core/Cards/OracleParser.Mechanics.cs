@@ -167,7 +167,8 @@ namespace Commander.Core.Cards
 
                 case "suspend":
                     if (number < 1) return false;
-                    AddSpecialAction(text, cost, new ExileWithTimeCounters(CardSet.Source, number), !isFast);
+                    AddSpecialAction(text, cost, new ExileWithTimeCounters(CardSet.Source, number), false);
+                    _behavior.Activated.Last().IsSuspend = true;
                     _behavior.HasSuspend = true;
                     _behavior.Triggers.AddRange(Suspend.CreateTriggers(text));
                     return true;

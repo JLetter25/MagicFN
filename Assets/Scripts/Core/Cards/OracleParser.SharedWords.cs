@@ -158,7 +158,7 @@ namespace Commander.Core.Cards
                 new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Attached, Change = new Modification { KeywordsOf = c => c.Source.ChosenType == null ? Enumerable.Empty<string>() : new[] { Keyword.ProtectionFrom + c.Source.ChosenType.ToLowerInvariant() } } }
             }),
             new StaticRule(@"unlock costs you pay cost \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsUnlock })),
-            new StaticRule(@"plotting cards from your hand costs \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsPlot })),
+            new StaticRule(@"plotting cards from your hand costs \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsPlot, Cards = new CardFilter("cards from your hand") { Where = (card, _) => card.Zone == ZoneType.Hand } })),
             new StaticRule(@"if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll", (p, m) => Only(m, new RuleChange(RuleType.RollsOneMore) { Player = Side.You })),
             new StaticRule(@"spells you cast but don't own cost \{(?<n>\d+)\} less to cast", (p, m) => new[]
             {

@@ -16,8 +16,9 @@ namespace Commander.Core.Engine
             var card = State.GetCard(action.CardId);
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
-            var permission = card.Zone == ZoneType.Hand ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
-            if (permission != null) UsePermission(permission);
+            var permission = card.Zone == ZoneType.Hand ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).Where(p => p.ForLands)
+                .OrderBy(p => p.IsLimited).ThenBy(p => p.LandsEnterTapped).First();
+            if (permission != null) UsePermission(permission, card);
             foreach (var request in EnterBattlefield(card, player.PlayerId, permission?.LandsEnterTapped == true, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
             if (permission?.Gift != null && card.Zone == ZoneType.Battlefield) GiveAfterPlaying(card, permission.Gift, player.PlayerId);
             Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = from });
@@ -146,11 +147,17 @@ namespace Commander.Core.Engine
             var spell = ways[0];
             if (ways.Count > 1)
             {
-                var options = ways.Select((w, i) => new ChoiceOption((ways.Any(o => o.Face != w.Face) ? w.Face.Name + ": " : "") + DescribeWay(w), value: i)).Concat(new[] { CreateCancel() });
-                var ask = new ChoiceRequest(ChoiceType.CastingOption, player.PlayerId, $"How do you want to cast {spell.Face.Name}?", options, card.InstanceId);
-                yield return ask;
-                if (ask.Answer.IsCancel) yield break;
-                spell = ways[ask.Value];
+                var names = ways.Select(w => (ways.Any(o => o.Face != w.Face) ? w.Face.Name + ": " : "") + DescribeWay(w)).ToList();
+                // Two permissions for the same price can still do different things, but not when the same card gives them.
+                var labels = ways.Select((w, i) => names[i] + (w.Permission?.From is string from && names.Count(n => n == names[i]) > 1 ? $" ({from})" : "")).ToList();
+                var options = labels.Select((l, i) => new ChoiceOption(l, value: i)).Where((_, i) => labels.IndexOf(labels[i]) == i).ToList();
+                if (options.Count > 1)
+                {
+                    var ask = new ChoiceRequest(ChoiceType.CastingOption, player.PlayerId, $"How do you want to cast {spell.Face.Name}?", options.Append(CreateCancel()), card.InstanceId);
+                    yield return ask;
+                    if (ask.Answer.IsCancel) yield break;
+                    spell = ways[ask.Value];
+                }
             }
 
             var choices = new Outcome();
@@ -176,13 +183,14 @@ namespace Commander.Core.Engine
             // Something that resolves is still in the middle of its effect, and the active player gets priority after it.
             if (action != null) KeepPriority(player);
             SpendMana(player, payment);
-            if (spell.Permission != null) UsePermission(spell.Permission);
+            if (spell.Permission != null) UsePermission(spell.Permission, card);
             var castFrom = card.Zone;
             var isSorceryTime = action != null && ActionRules.IsSorceryTime(State, player);
             var isFromCommandZone = castFrom == ZoneType.Command;
             MoveCard(card, ZoneType.Stack, faceIndex: spell.FaceIndex, controllerId: player.PlayerId);
             card.SpellX = spell.X;
-            card.IsExiledFromStack = (spell.Option?.IsFromGraveyard == true && !spell.Option.StaysAfterwards) || spell.Permission?.ExilesAfterwards == true;
+            card.IsExiledFromStack = spell.Option?.IsFromGraveyard == true && !spell.Option.StaysAfterwards;
+            card.IsExiledInsteadOfGraveyard = spell.Permission?.ExilesAfterwards == true;
             if (isFromCommandZone) player.AddCommanderTax(card.InstanceId, CommanderTaxStep);
 
             var item = PutOnStack(spell, StackItemKind.Spell);
@@ -195,6 +203,7 @@ namespace Commander.Core.Engine
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
             card.ArtifactMana = item.ArtifactMana = payment.Count(u => u.IsFromArtifact);
             item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Append(spell.Permission?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
+            card.ChangeAsSpell = item.ManaGifts.FirstOrDefault(g => g.AlsoChangesSpell)?.Change;
             item.CastFrom = castFrom;
             item.WasSorceryTime = isSorceryTime;
             item.CommanderTaxPaid = spell.Tax;
@@ -262,6 +271,7 @@ namespace Commander.Core.Engine
             SpendMana(player, payment);
             if (ability.IsSpecialAction)
             {
+                var place = card.Zone == ZoneType.Library ? "the top of their library" : "their hand";
                 if (ability.IsOncePerTurn) ActionRules.UseUp(card, ability);
                 // The item never gets onto the stack, but it knows what was paid, such as the creature that Food Chain exiled.
                 var direct = CreateItem(announcement, StackItemKind.Ability);
@@ -277,7 +287,7 @@ namespace Commander.Core.Engine
                 if (ability.IsCompanionMove) WriteLog($"{player.Name} puts their companion {card.Name} into their hand.");
                 // Nobody else may learn which card was foretold.
                 if (card.Zone == ZoneType.Battlefield && !ability.IsByRules) WriteLog($"{player.Name} uses {card.Name}.");
-                else if (!ability.IsByRules) WriteLog(card.IsHidden ? $"{player.Name} exiles a card from their hand face down." : $"{player.Name} exiles {card.Name} from their hand to cast it later.");
+                else if (!ability.IsByRules) WriteLog(card.IsHidden ? $"{player.Name} exiles a card from {place} face down." : $"{player.Name} exiles {card.Name} from {place} to cast it later.");
                 yield break;
             }
             var item = PutOnStack(announcement, StackItemKind.Ability);

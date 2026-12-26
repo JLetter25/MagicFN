@@ -217,7 +217,7 @@ namespace Commander.Core.Cards
             }),
         };
 
-        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(OwnLines, line)) is bool isDone && isDone;
+        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(OwnLines, line) ?? ReadFrom(OwnCastingLines, line)) is bool isDone && isDone;
 
         // ---------------------------------------------------------------- Rules
 

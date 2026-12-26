@@ -225,7 +225,7 @@ namespace Commander.Core.Engine
         /// <summary>For "exile it instead of putting it into a graveyard".</summary>
         private ZoneType ReplaceDestination(CardInstance card, ZoneType destination)
         {
-            if (card.IsExiledFromStack && card.Zone == ZoneType.Stack) return ZoneType.Exile;
+            if (card.Zone == ZoneType.Stack && (card.IsExiledFromStack || (card.IsExiledInsteadOfGraveyard && destination == ZoneType.Graveyard))) return ZoneType.Exile;
             if (card.Zone == ZoneType.Battlefield && card.IsExiledWhenLeaving && destination != ZoneType.Battlefield) return ZoneType.Exile;
             if (destination != ZoneType.Graveyard) return destination;
             if (card.Zone == ZoneType.Battlefield && (card.IsExiledIfDying || card.GetCounters(CounterType.Finality) > 0)) return ZoneType.Exile;

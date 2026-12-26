@@ -656,7 +656,9 @@ namespace Commander.Core.Engine
             if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) return false;
             if (rule.OnlyOwnCards && card.OwnerId != player.PlayerId) return false;
             if (face.IsLand ? !rule.ForLands : !rule.ForSpells) return false;
+            if (rule.OnlyInOwnTurn && state.ActivePlayerId != player.PlayerId) return false;
             if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) return false;
+            if (rule.SharedLimit is PlayLimit limit && limit.Left < 1) return false;
             var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
             return rule.Cards == null || FitsSpell(state, player, active, card, index);
         }
@@ -681,6 +683,8 @@ namespace Commander.Core.Engine
                 Extra = rule.Extra,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,
                 As = rule.IsOneOfEachType ? rule.Cards.Text : null,
+                From = active.Source.Name,
+                WhenPlayed = rule.WhenPlayed == null ? ((TriggeredAbility, CardInstance, int)?)null : (rule.WhenPlayed, active.Source, active.ControllerId),
                 OnceKey = rule.SharedLimit ?? rule
             };
         }
@@ -831,9 +835,11 @@ namespace Commander.Core.Engine
             var ability = abilities[action.AbilityIndex];
             if (card.ControllerId != player.PlayerId && !ability.IsForOthers) return "You do not control that card.";
             if (card.ControllerId == player.PlayerId && ability.IsOnlyForOthers) return $"Only opponents can use that ability of {card.Name}.";
-            // Special actions are still possible with split second (702.61b).
-            if (!ability.IsByRules && IsFrozen(state)) return SplitSecondError;
-            if (card.Zone != ability.Zone && !(card.IsEmblem && ability.Zone == ZoneType.Battlefield)) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
+            // Special actions and mana abilities are still possible with split second (702.61b).
+            if (!ability.IsSpecialAction && IsFrozen(state)) return SplitSecondError;
+            // Whoever could begin to cast it from the hand can suspend it (702.62a).
+            if (ability.IsSuspend && (FindCastingBan(state, player, card, 0) ?? (IsTimeToCast(state, player, card, 0) ? null : $"{card.Name} can only be suspended while you could cast it.")) is string ban) return ban;
+            if (card.Zone != ability.Zone && !(card.IsEmblem && ability.Zone == ZoneType.Battlefield) && !(ability.IsPlot && CanPlotFromLibrary(state, player, card))) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
             if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player) && !state.FindRules(RuleType.ActivatesAnyTime, player).Any(r =>
                 (ability.IsEquip ? r.Ability.Rule.OnlyEquip : ability.IsLoyalty && r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card)))
             {
@@ -875,6 +881,10 @@ namespace Commander.Core.Engine
 
         /// <summary>For Carth the Lion: what a loyalty ability of this player costs more. A number above 0 is more loyalty.</summary>
         internal static int FindMoreLoyalty(GameState state, PlayerState player) => state.FindRules(RuleType.LoyaltyCostsMore, player).Sum(r => r.Ability.Rule.Number);
+
+        /// <summary>For "You may plot nonland cards from the top of your library."</summary>
+        internal static bool CanPlotFromLibrary(GameState state, PlayerState player, CardInstance card) => card.Zone == ZoneType.Library && player.Library.Count > 0 && player.Library[0] == card &&
+            state.FindRules(RuleType.PlotsFromLibrary, player).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         /// <summary>What is used up by a "once each turn" ability. All loyalty abilities of a planeswalker share it.</summary>
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;

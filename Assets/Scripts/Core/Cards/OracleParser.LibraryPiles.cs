@@ -141,7 +141,7 @@ namespace Commander.Core.Cards
         /// <summary>The sentence that begins it, as something that <see cref="_who"/> does.</summary>
         private static readonly Rule[] PileRules =
         {
-            new Rule(@"(?<all>(?:look at|reveal|exile)s? (?:the top|cards from the top) .+)", (p, m) => p.OpensPile(m.Groups["all"].Value)),
+            new Rule(@"(?<all>(?:look at|reveal|exile)s? (?:the top|(?:(?:that many|X) )?cards from the top) .+)", (p, m) => p.OpensPile(m.Groups["all"].Value)),
             // "That player puts that card onto the battlefield": it is under that player's control.
             new Rule(@"(?<all>(?:put|shuffle)s? .+)", (p, m) => p.IsYou || !p._scope.HasPile ? null : p.ParsePileMove(m.Groups["all"].Value, isByOwner: true))
         };

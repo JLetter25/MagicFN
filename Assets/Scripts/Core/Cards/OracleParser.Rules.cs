@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(LateMiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(OwnStaticRules).Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
+            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(LateMiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(OwnStaticRules).Concat(OwnCastingRules).Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -299,6 +299,8 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- For a while
 
         private static readonly Regex ForNow = new Regex(@"(?:^(?<when>until end of turn|until your next turn|this turn|during your next turn|until the end of your next turn), | (?<when>this turn|until end of turn|until your next turn|until the end of your next turn)(?= |$))", Options);
+
+        private static readonly Regex OneCard = new Regex(@"^you may (?:cast|play) an? ", Options);
 
         /// <summary>"Your opponents can't cast spells this turn."</summary>
         private Effect ParseTemporaryRule(string text)
@@ -324,6 +326,7 @@ namespace Commander.Core.Cards
             if (rules == null) return null;
             var looks = rules.Where(r => r.Change != null).ToList();
             if (looks.Any(l => l.AppliesTo != TriggerSubject.Matching)) return null;
+            if (OneCard.IsMatch(rest)) foreach (var rule in rules.Where(r => r.Rule?.Type == RuleType.PlayFromZone)) rule.Rule.IsForOneCard = true;
             var duration = times[0] == "until your next turn" ? Duration.UntilYourNextTurn : times[0] == "until the end of your next turn" ? Duration.UntilEndOfYourNextTurn : Duration.EndOfTurn;
             var steps = new List<Effect> { new ChangeRules(rules.Except(looks).ToList(), duration) };
             steps.AddRange(looks.Select(l => new ChangeUntilEot(CardSet.All(l.Cards), _ => l.Change) { Duration = duration }));

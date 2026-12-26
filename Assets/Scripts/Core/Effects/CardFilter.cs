@@ -125,19 +125,8 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up.</summary>
-        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context)
-        {
-            if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
-            var face = card.GetFace(faceIndex);
-            if (IsFaceDown != null && Cards.FaceDown.Is(face) != IsFaceDown) return false;
-            if ((MinPower != null || MaxPower != null || MaxToughness != null) && !(face.Power >= (MinPower ?? int.MinValue) && face.Power <= (MaxPower ?? int.MaxValue) && face.Toughness <= (MaxToughness ?? int.MaxValue))) return false;
-            if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
-            var manaValue = face.ManaCost?.ManaValue ?? 0;
-            return (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
-                   (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) &&
-                   !(manaValue < MinManaValue) && !(manaValue > MaxManaValue) && (!IsPermanentCard || face.IsPermanent) &&
-                   FitsChosenType(face.HasType, context.ChosenType) && (Where == null || Where(card, context));
-        }
+        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context) => faceIndex == card.CurrentFaceIndex && card.Definition.Layout != "split"
+            ? Matches(card, context) : card.AskAsSpell(faceIndex, () => Matches(card, context));
 
         /// <summary>The same for mana that may only be spent on certain things. Null for the card when only its face is known.</summary>
         internal bool MatchesFace(CardCharacteristics face, CardInstance card)

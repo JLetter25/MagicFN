@@ -149,6 +149,8 @@ namespace Commander.Core.Cards
         /// <summary>For "Plotting cards from your hand costs {2} less."</summary>
         internal bool IsPlot { get; set; }
 
+        internal bool IsSuspend { get; set; }
+
         /// <summary>For turning a face-down permanent face up.</summary>
         internal bool IsTurnUp { get; set; }
 

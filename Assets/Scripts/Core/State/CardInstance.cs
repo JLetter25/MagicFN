@@ -348,6 +348,13 @@ namespace Commander.Core.State
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
         internal bool IsExiledFromStack { get; set; }
 
+        /// <summary>For "If that spell would be put into a graveyard, exile it instead." Anywhere else it goes as usual.</summary>
+        internal bool IsExiledInsteadOfGraveyard { get; set; }
+
+        /// <summary>For "If you do, it is a Vampire in addition to its other types": the spell is one already. Null for no change.</summary>
+        internal Modification ChangeAsSpell { get => _changeAsSpell; set => Change(ref _changeAsSpell, value); }
+        private Modification _changeAsSpell;
+
         /// <summary>What it is a copy of, with any exceptions already applied. Null for a card that is only itself.</summary>
         internal CardCharacteristics CopiedFace { get => _copiedFace; set => Change(ref _copiedFace, value); }
 
@@ -410,6 +417,27 @@ namespace Commander.Core.State
             }
         }
 
+        private bool _isAskedAsSpell;
+
+        /// <summary>
+        /// Answers a question about the spell that this card would be if it was cast with a certain side. A spell only has what is on that side
+        /// (709.3a, 712.11), while a split card has both halves everywhere else.
+        /// </summary>
+        internal bool AskAsSpell(int faceIndex, Func<bool> question)
+        {
+            _state.RefreshBattlefield(); // So that nothing there is worked out while this card looks different.
+            var before = (_currentFaceIndex, _isAskedAsSpell, _effective, _effectiveVersion);
+            (_currentFaceIndex, _isAskedAsSpell, _effective) = (faceIndex, true, null);
+            try
+            {
+                return question();
+            }
+            finally
+            {
+                (_currentFaceIndex, _isAskedAsSpell, _effective, _effectiveVersion) = before;
+            }
+        }
+
         public string Name => (Zone == ZoneType.Battlefield ? Game.FindNewName(this) : null) ?? Face.Name;
         public int Power => Effective.Power;
         public int Toughness => Effective.Toughness;
@@ -437,7 +465,7 @@ namespace Commander.Core.State
                 if (MeldedAs != null && CopiedFace == CardCharacteristics.Of(MeldedAs, 0)) return ValueOf(GetFace(0)) + MergedCards.Sum(c => ValueOf(c.GetFace(0)));
                 if (CopiedFace != null) return ValueOf(CopiedFace);
                 // Both halves of a split card count, except on the stack. The back of a transforming card has the front's.
-                if (Definition.Layout == "split" && Zone != ZoneType.Stack && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
+                if (Definition.Layout == "split" && Zone != ZoneType.Stack && !_isAskedAsSpell && !(Zone == ZoneType.Battlefield && Face.IsPermanent)) return Definition.CardFaces.Select((_, i) => ValueOf(GetFace(i))).Sum();
                 var face = CurrentFaceIndex > 0 && (Definition.Layout == "transform" || Definition.Layout == "flip") ? GetFace(0) : Face;
                 return ValueOf(face) + (Zone == ZoneType.Stack ? SpellX * (face.ManaCost?.XCount ?? 0) : 0);
             }
@@ -652,6 +680,8 @@ namespace Commander.Core.State
             IsExiledIfDying = false;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
+            IsExiledInsteadOfGraveyard = false;
+            _changeAsSpell = null;
             CopiedFace = null;
             _textBox = null;
             _otherWords = null;

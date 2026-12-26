@@ -65,6 +65,15 @@ namespace Commander.Core.State
         /// <summary>For "If you cast a spell this way, it gains ...": what the permanent gets, or null.</summary>
         internal ManaGift Gift { get; set; }
 
+        /// <summary>For "When you do, ...": the ability, and the permanent and the player it belongs to.</summary>
+        internal (TriggeredAbility Ability, CardInstance Source, int ControllerId)? WhenPlayed { get; set; }
+
+        /// <summary>The name of what allows it, which tells several permissions for one card apart.</summary>
+        internal string From { get; set; }
+
+        /// <summary>Whether it can only be used for some cards or once each turn, so that another one is the better choice.</summary>
+        internal bool IsLimited => OnceFrom != null || OnceKey is PlayLimit || AlsoUses?.IsLimited == true;
+
         /// <summary>For "a permanent spell of each permanent type": "creature", or null when the type does not matter.</summary>
         internal string As { get; set; }
 

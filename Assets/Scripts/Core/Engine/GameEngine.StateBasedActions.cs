@@ -272,6 +272,8 @@ namespace Commander.Core.Engine
             }
             State.Touch();
             foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
+            // Abilities of what belongs to them leave the game too, even when somebody else controls it (ruling of Share the Spoils).
+            State.PendingTriggers.RemoveAll(t => t.Event?.Type == TriggerType.LosesGame && losers.Any(l => l.Player.PlayerId == t.Source.OwnerId));
             foreach (var (player, _) in losers) RemoveFromGame(player);
             PassOnMonarchy();
             PassOnInitiative();

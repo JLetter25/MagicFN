@@ -105,8 +105,9 @@ namespace Commander.Core.State
                     if (ability.CardsElsewhere?.Invoke(looks) ?? looks.HasType("Creature")) looks.ChangeTypes(ability.Change, source.ChosenType);
                 }
             }
+            if (card.ChangeAsSpell != null) looks.ChangeTypes(card.ChangeAsSpell, null);
             if (card.HasGainedSuspend && !card.Face.Behavior.HasSuspend) looks.AddAbilities(Suspend.WhileExiled, state.Version);
-            if ((card.Zone == ZoneType.Hand || card.Zone == ZoneType.Graveyard) && !card.HasLeftGame)
+            if ((card.Zone == ZoneType.Hand || card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Library) && !card.HasLeftGame)
             {
                 foreach (var (source, given) in state.GivenElsewhere.Where(g => g.Given.Zone == card.Zone && (g.Given.IsForEverybody || g.Source.ControllerId == card.OwnerId)))
                 {

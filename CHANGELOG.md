@@ -27,6 +27,11 @@ Changes are first listed under Unreleased. To make a version:
   - What is chosen as a card enters, transforms, is attached or is turned face up, and what permanents become: Sower of Discord, Greymond, Mariposa Military Base,
     Neverwinter Hydra, Sin, Unending Cataclysm, Zenos, Psychic Paper, Thran Portal, Gift of Doom, Crucible of the Spirit Dragon, New Blood, Bloatfly Swarm, Khârn, The
     Irencrag, Gemcutter Buccaneer, Secret Arcade, Squandered Resources, Tyvar the Bellicose and Ninja Teen work completely.
+  - Cards that are cast from unusual places: Share the Spoils, Fblthp, Lost on the Range, Maralen, Havengul Lich, Tarrian's Journal, Gale, Surge to Victory, Triple Triad,
+    The Omenkeel and Emrakul, the Exigent Doom work completely.
+  - Chainer, Nightmare Adept and Court of Locthwain let you cast one spell each time, and not any number. Cait Sith and Tavern Brawler count the exiled card.
+  - "A spell with mana value 3 or less" looks at the half or side that is cast. "If that spell would be put into a graveyard, exile it instead" no longer exiles a spell that
+    goes back to a hand. Suspending follows the times and the rules for casting, and split second does not stop foretelling, plotting and suspending.
   - Turning a card face up, foretell, plot, suspend, unlocking a door and a companion are no abilities: neither discounts nor mana for abilities count for them any more.
   - Mana for "abilities of Dragons" only counts for permanents, and mana for "abilities of Dragon sources" also for cards elsewhere (Crucible of the Spirit Dragon).
   - A card with sneak that you may play from exile can also be cast with sneak.

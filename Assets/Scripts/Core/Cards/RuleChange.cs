@@ -92,6 +92,9 @@ namespace Commander.Core.Cards
         /// <summary>"You may cast creature spells from your graveyard using their sneak abilities": <see cref="RuleChange.Keyword"/> is the name of the option.</summary>
         GraveyardSpellsUse,
 
+        /// <summary>"You may plot nonland cards from the top of your library": <see cref="RuleChange.Cards"/>.</summary>
+        PlotsFromLibrary,
+
         /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
         ExtraMana,
 
@@ -426,6 +429,23 @@ namespace Commander.Core.Cards
 
         /// <summary>For PlayFromZone: only spells that something else lets the player cast from there for their mana cost.</summary>
         internal bool OnlyIfCastable { get; set; }
+
+        /// <summary>For PlayFromZone in an effect: "you may cast a creature spell from your graveyard this turn" is about one card each time it happens.</summary>
+        internal bool IsForOneCard { get; set; }
+
+        /// <summary>The same rule with a limit of its own, for this one time.</summary>
+        internal RuleChange WithLimit(State.PlayLimit limit)
+        {
+            var rule = (RuleChange)MemberwiseClone();
+            rule.SharedLimit = limit;
+            return rule;
+        }
+
+        /// <summary>For PlayFromZone: "During each player's turn, that player may ...".</summary>
+        internal bool OnlyInOwnTurn { get; set; }
+
+        /// <summary>For PlayFromZone: "When they do, ...". It is an ability of whoever controls the permanent.</summary>
+        internal TriggeredAbility WhenPlayed { get; set; }
 
         /// <summary>For PlayFromZone: "from any graveyard".</summary>
         internal bool OfAnyOwner { get; set; }

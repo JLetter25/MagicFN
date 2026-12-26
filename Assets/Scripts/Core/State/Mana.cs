@@ -128,6 +128,9 @@ namespace Commander.Core.State
         /// <summary>For "If you do, it gains ...": what else the permanent gets, or null.</summary>
         public Cards.Modification Change { get; set; }
 
+        /// <summary>For "it is a Vampire in addition to its other types": the spell gets the types of <see cref="Change"/> as well.</summary>
+        public bool AlsoChangesSpell { get; set; }
+
         /// <summary>For Opal Palace: as many counters as the commander was cast from the command zone.</summary>
         public bool IsForEachCast { get; set; }
 

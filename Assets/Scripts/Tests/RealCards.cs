@@ -3862,6 +3862,9 @@ namespace Commander.Tests
             Card("Empty the Laboratory", "{X}{U}{U}", "Sorcery",
                 "Sacrifice X Zombies, then reveal cards from the top of your library until you reveal a number of Zombie creature cards equal to the number of " +
                 "Zombies sacrificed this way. Put those cards onto the battlefield and the rest on the bottom of your library in a random order."),
+            Card("Emrakul, the Exigent Doom", "{10}", "Legendary Creature — Eldrazi",
+                "When you cast this spell, untap all lands you control.\nFlying, trample\nWard—Sacrifice three permanents.\n{3}, Exile this card from your hand: " +
+                "Target land gains \"{T}: Add {C}{C}\" until this card is cast from exile. You may cast this card for as long as it remains exiled.", "12", "12"),
             Card("Emrakul, the Promised End", "{13}", "Legendary Creature — Eldrazi",
                 "This spell costs {1} less to cast for each card type among cards in your graveyard.\nWhen you cast this spell, you gain control of target " +
                 "opponent during that player's next turn. After that turn, that player takes an extra turn.\nFlying, trample, protection from instants", "13", "13"),
@@ -4306,6 +4309,9 @@ namespace Commander.Tests
             Card("Fblthp, Impossibly Lost", "{1}{U}", "Legendary Creature — Homunculus",
                 "When one or more of your opponents are dealt combat damage during your turn, draw two cards. If your library has no cards in it, you win " +
                 "the game. Fblthp's owner shuffles him into their library. (If you draw from an empty library this way, you still win the game.)", "1", "1"),
+            Card("Fblthp, Lost on the Range", "{1}{U}{U}", "Legendary Creature — Homunculus",
+                "Ward {2}\nYou may look at the top card of your library any time.\nThe top card of your library has plot. The plot cost is equal to its mana " +
+                "cost.\nYou may plot nonland cards from the top of your library.", "1", "1"),
             Card("Fblthp, the Lost", "{1}{U}", "Legendary Creature — Homunculus",
                 "When Fblthp enters, draw a card. If it entered from your library or was cast from your library, draw two cards instead.\nWhen Fblthp " +
                 "becomes the target of a spell, shuffle Fblthp into its owner's library.", "1", "1"),
@@ -4753,6 +4759,10 @@ namespace Commander.Tests
             Card("Galadriel, Light of Valinor", "{2}{G}{W}{U}", "Legendary Creature — Elf Noble",
                 "Alliance — Whenever another creature you control enters, choose one that hasn't been chosen this turn —\n• Add {G}{G}{G}.\n• Put a +1/+1 " +
                 "counter on each creature you control.\n• Scry 2, then draw a card.", "3", "3"),
+            Card("Gale, Waterdeep Prodigy", "{2}{U}", "Legendary Creature — Human Wizard",
+                "Whenever you cast an instant or sorcery spell from your hand, you may cast up to one target card of the other type from your graveyard. If a " +
+                "spell cast from your graveyard this way would be put into your graveyard, exile it instead.\nChoose a Background (You can have a Background as a " +
+                "second commander.)", "1", "3"),
             Card("Gargos, Vicious Watcher", "{3}{G}{G}{G}", "Legendary Creature — Hydra",
                 "Vigilance\nHydra spells you cast cost {4} less to cast.\nWhenever a creature you control becomes the target of a spell, Gargos fights up to " +
                 "one target creature you don't control.", "8", "7"),
@@ -5509,6 +5519,9 @@ namespace Commander.Tests
                 "Commander creatures you own have \"Whenever this creature becomes tapped, it and other creatures you control that share a creature type with it " +
                 "each get +2/+0 and gain undying until end of turn.\" (When a creature with undying dies, if it had no +1/+1 counters on it, return it to the " +
                 "battlefield under its owner's control with a +1/+1 counter on it.)"),
+            Card("Havengul Lich", "{3}{U}{B}", "Creature — Zombie Wizard",
+                "{1}: You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature gains all activated abilities of that " +
+                "card until end of turn.", "4", "4"),
             Card("Havoc Eater", "{5}{R}{R}", "Creature — Elemental",
                 "Flying\nWhen this creature enters, for each opponent, goad up to one target creature that opponent controls. Put X +1/+1 counters on this " +
                 "creature, where X is the total power of creatures goaded this way.", "3", "3"),
@@ -7585,6 +7598,10 @@ namespace Commander.Tests
             Card("Maralen of the Mornsong", "{1}{B}{B}", "Legendary Creature — Elf Wizard",
                 "Players can't draw cards.\nAt the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into " +
                 "their hand, then shuffles.", "2", "3"),
+            Card("Maralen, Fae Ascendant", "{2}{B}{G}{U}", "Legendary Creature — Elf Faerie Noble",
+                "Flying\nWhenever Maralen or another Elf or Faerie you control enters, exile the top two cards of target opponent's library.\nOnce each turn, you " +
+                "may cast a spell with mana value less than or equal to the number of Elves and Faeries you control from among cards exiled with Maralen this turn " +
+                "without paying its mana cost.", "4", "5"),
             Card("Marauding Raptor", "{1}{R}", "Creature — Dinosaur",
                 "Creature spells you cast cost {1} less to cast.\nWhenever another creature you control enters, this creature deals 2 damage to it. If a Dinosaur " +
                 "is dealt damage this way, this creature gets +2/+0 until end of turn.", "2", "3"),
@@ -8854,6 +8871,10 @@ namespace Commander.Tests
                 "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} — Create a tapped Treasure token.\n{P}{P} — Exile the top " +
                 "two cards of your library. Until the end of your next turn, you may play them.\n{P}{P}{P} — Until the end of your next turn, whenever you cast a " +
                 "spell, Season of the Bold deals 2 damage to up to one target creature."),
+            Card("Share the Spoils", "{1}{R}", "Enchantment",
+                "When this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.\nDuring each player's turn, " +
+                "that player may play a land or cast a spell from among cards exiled with this enchantment, and they may spend mana as though it were mana of any " +
+                "color to cast that spell. When they do, exile the top card of their library."),
             Card("Shelob, Dread Weaver", "{3}{B}", "Legendary Creature — Spider Demon",
                 "Whenever a nontoken creature an opponent controls dies, exile it.\n{2}{B}, Put a creature card exiled with Shelob into its owner's graveyard: Put " +
                 "two +1/+1 counters on Shelob. Draw a card.\n{X}{1}{B}: Put target creature card with mana value X exiled with Shelob onto the battlefield tapped " +
@@ -8900,10 +8921,17 @@ namespace Commander.Tests
             Card("Superior Spider-Man", "{2}{U}{B}", "Legendary Creature — Spider Human Hero",
                 "Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior Spider-Man and he's " +
                 "a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.", "4", "4"),
+            Card("Surge to Victory", "{4}{R}{R}", "Sorcery",
+                "Exile target instant or sorcery card from your graveyard. Creatures you control get +X/+0 until end of turn, where X is that card's mana value. " +
+                "Whenever a creature you control deals combat damage to a player this turn, copy the exiled card. You may cast the copy without paying its mana " +
+                "cost."),
             Card("Tamiyo, the Moon Sage", "{3}{U}{U}", "Legendary Planeswalker — Tamiyo",
                 "+1: Tap target permanent. It doesn't untap during its controller's next untap step.\n−2: Draw a card for each tapped creature target player " +
                 "controls.\n−8: You get an emblem with \"You have no maximum hand size\" and \"Whenever a card is put into your graveyard from anywhere, you may " +
                 "return it to your hand.\"", loyalty: 4),
+            Card("Tavern Brawler", "{2}{R}", "Legendary Enchantment — Background",
+                "Commander creatures you own have \"At the beginning of your upkeep, exile the top card of your library. This creature gets +X/+0 until end of " +
+                "turn, where X is that card's mana value. You may play that card this turn.\""),
             Card("Teferi, Who Slows the Sunset", "{2}{W}{U}", "Legendary Planeswalker — Teferi",
                 "+1: Choose up to one target artifact, up to one target creature, and up to one target land. Untap the chosen permanents you control. Tap the " +
                 "chosen permanents you don't control. You gain 2 life.\n−2: Look at the top three cards of your library. Put one of them into your hand and the " +
@@ -8941,6 +8969,9 @@ namespace Commander.Tests
                 "Affinity for planeswalkers (This spell costs {1} less to cast for each planeswalker you control.)\nFlying, vigilance\nWhenever an opponent " +
                 "attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, that opponent loses 3 life and you " +
                 "draw a card.", "2", "4"),
+            Card("Triple Triad", "{3}{R}{R}{R}", "Enchantment",
+                "At the beginning of your upkeep, each player exiles the top card of their library. Until end of turn, you may play the card you own exiled this " +
+                "way and each other card exiled this way with lesser mana value than it without paying their mana costs."),
             Card("Tromokratis", "{5}{U}{U}", "Legendary Creature — Kraken",
                 "Tromokratis has hexproof unless it's attacking or blocking.\nTromokratis can't be blocked unless all creatures defending player controls block " +
                 "it. (If any creature that player controls doesn't block this creature, it can't be blocked.)", "8", "8"),

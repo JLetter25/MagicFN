@@ -257,7 +257,7 @@ namespace Commander.Core.Engine
             if (card.IsEquipment && ability.IsSorcerySpeed) return isBeforeCombat && card.AttachedToId == null;
             if (card.Effective.HasType("Land") && ability.Cost.SacrificesSource) return true;
             // Whoever taps for something cannot attack.
-            return ability.IsSorcerySpeed && !(isBeforeCombat && ability.Cost.TapsSource && card.IsCreature);
+            return (ability.IsSorcerySpeed || ability.IsSuspend) && !(isBeforeCombat && ability.Cost.TapsSource && card.IsCreature);
         }
 
         /// <summary>Only when the vehicle is stronger than those who tap for it, or when they could not attack anyway.</summary>

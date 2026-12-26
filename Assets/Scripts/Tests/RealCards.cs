@@ -2079,6 +2079,9 @@ namespace Commander.Tests
             Card("Breena, the Demagogue", "{1}{W}{B}", "Legendary Creature — Bird Warlock",
                 "Flying\nWhenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player " +
                 "draws a card and you put two +1/+1 counters on a creature you control.", "1", "3"),
+            Card("Breezekeeper", "{3}{U}", "Creature — Djinn",
+                "Flying\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it " +
+                "doesn't exist.)", "4", "4"),
             Card("Brenard, Ginger Sculptor", "{1}{G}{W}{U}", "Legendary Creature — Human Artificer",
                 "Each creature you control that's a Food or a Golem gets +2/+2 and has trample.\nWhenever another nontoken creature you control dies, you may " +
                 "exile it. If you do, create a token that's a copy of that creature, except it's a 1/1 Food Golem artifact creature in addition to its other types " +
@@ -2875,6 +2878,9 @@ namespace Commander.Tests
                 "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a " +
                 "random order.)\n{T}: Add {C}.\n{2}, {T}: You may play the exiled card without paying its mana cost if you control four or more legendary " +
                 "creatures."),
+            Card("Cloak of Invisibility", "{U}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature has phasing and can't be blocked except by Walls. (It phases in or out before its controller untaps " +
+                "during each of their untap steps. While it's phased out, it's treated as though it doesn't exist.)"),
             Card("Cloakwood Hermit", "{2}{G}", "Legendary Enchantment — Background",
                 "Commander creatures you own have \"At the beginning of your end step, if a creature card was put into your graveyard from anywhere this turn, " +
                 "create two tapped 1/1 green Squirrel creature tokens.\""),
@@ -4933,6 +4939,9 @@ namespace Commander.Tests
                 "At the beginning of combat on your turn, exile up to one target card from a graveyard.\n{1}{B}: Adapt 2.\nWhenever one or more +1/+1 counters are " +
                 "put on this creature, put a creature card exiled with this creature onto the battlefield under your control with a finality counter on it. It " +
                 "gains haste. Sacrifice it at the beginning of the next end step.", "2", "2"),
+            Card("Empowered Autogenerator", "{4}", "Artifact",
+                "This artifact enters tapped.\n{T}: Put a charge counter on this artifact. Add X mana of any one color, where X is the number of charge " +
+                "counters on this artifact."),
             Card("Empty the Laboratory", "{X}{U}{U}", "Sorcery",
                 "Sacrifice X Zombies, then reveal cards from the top of your library until you reveal a number of Zombie creature cards equal to the number of " +
                 "Zombies sacrificed this way. Put those cards onto the battlefield and the rest on the bottom of your library in a random order."),
@@ -8606,6 +8615,10 @@ namespace Commander.Tests
                 "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Each player mills four cards. Then you may " +
                 "exile a creature or planeswalker card from each graveyard.\nII, III — Until end of turn, you may cast spells from among cards exiled with " +
                 "this Saga, and you may spend mana as though it were mana of any color to cast those spells."),
+            Card("King of the Oathbreakers", "{2}{W}{B}", "Legendary Creature — Spirit Noble",
+                "Flying\nWhenever King of the Oathbreakers or another Spirit you control becomes the target of a spell, it phases out. (Treat it and " +
+                "anything attached to it as though they don't exist until your next turn.)\nWhenever King of the Oathbreakers or another Spirit you " +
+                "control phases in, create a tapped 1/1 white Spirit creature token with flying.", "3", "3"),
             Card("Kinjalli's Sunwing", "{2}{W}", "Creature — Dinosaur",
                 "Flying\nCreatures your opponents control enter tapped.", "2", "3"),
             Card("Kinnan, Bonder Prodigy", "{G}{U}", "Legendary Creature — Human Druid",
@@ -9991,6 +10004,9 @@ namespace Commander.Tests
                 "Otherwise, put it into your hand.", "3", "4"),
             Card("Merfolk Cave-Diver", "{2}{U}", "Creature — Merfolk Scout",
                 "Whenever a creature you control explores, this creature gets +1/+0 until end of turn and can't be blocked this turn.", "2", "4"),
+            Card("Merfolk Raiders", "{1}{U}", "Creature — Merfolk Soldier",
+                "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nPhasing (This phases in or out before you " +
+                "untap during each of your untap steps. While it's phased out, it's treated as though it doesn't exist.)", "2", "3"),
             Card("Merfolk Trickster", "{U}{U}", "Creature — Merfolk Wizard",
                 "Flash\nWhen this creature enters, tap target creature an opponent controls. It loses all abilities until end of turn.", "2", "2"),
             Card("Merfolk Windrobber", "{U}", "Creature — Merfolk Rogue",
@@ -10402,6 +10418,9 @@ namespace Commander.Tests
             Card("Moonlit Meditation", "{2}{U}", "Enchantment — Aura",
                 "Enchant artifact or creature you control\nThe first time you would create one or more tokens each turn, you may instead create that many tokens " +
                 "that are copies of enchanted permanent."),
+            Card("Moonsilver Key", "{2}", "Artifact",
+                "{1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it " +
+                "into your hand, then shuffle."),
             Card("Moonsnare Specialist", "{3}{U}", "Creature — Human Ninja",
                 "Ninjutsu {2}{U} ({2}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and " +
                 "attacking.)\nWhen this creature enters, return up to one target creature to its owner's hand.", "2", "2"),
@@ -11762,6 +11781,9 @@ namespace Commander.Tests
                 "Flash\nDouble strike, vigilance, haste\nOther creatures you control have haste.\n{W}, {T}: Untap another target creature.", "3", "4"),
             Card("Samut's Sprint", "{R}", "Instant",
                 "Target creature gets +2/+1 and gains haste until end of turn. Scry 1."),
+            Card("Sandbar Crocodile", "{4}{U}", "Creature — Crocodile",
+                "Phasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it doesn't " +
+                "exist.)", "6", "5"),
             Card("Sandbenders' Storm", "{3}{W}", "Instant",
                 "Choose one —\n• Destroy target creature with power 4 or greater.\n• Earthbend 3. (Target land you control becomes a 0/0 creature with haste " +
                 "that's still a land. Put three +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)"),
@@ -11790,6 +11812,8 @@ namespace Commander.Tests
                 "Sazh Katzroy attacks, put a +1/+1 counter on target creature, then double the number of +1/+1 counters on that creature.", "3", "3"),
             Card("Scampering Surveyor", "{4}", "Artifact Creature — Gnome",
                 "When this creature enters, search your library for a basic land card or Cave card, put it onto the battlefield tapped, then shuffle.", "3", "2"),
+            Card("Scavenging Ooze", "{1}{G}", "Creature — Ooze",
+                "{G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on this creature and you gain 1 life.", "2", "2"),
             Card("Scheming Symmetry", "{B}", "Sorcery",
                 "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top."),
             Card("Scholar of the Ages", "{5}{U}{U}", "Creature — Human Wizard",
@@ -11879,6 +11903,10 @@ namespace Commander.Tests
                 "{B}, {T}: All damage that would be dealt to you this turn by target attacking creature is dealt to this creature instead.", "4", "4"),
             Card("Shimmer Myr", "{3}", "Artifact Creature — Myr",
                 "Flash\nYou may cast artifact spells as though they had flash.", "2", "2"),
+            Card("Shimmering Efreet", "{2}{U}", "Creature — Efreet",
+                "Flying\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it " +
+                "doesn't exist.)\nWhenever this creature phases in, target creature phases out. (It phases in before its controller untaps during their " +
+                "next untap step.)", "2", "2"),
             Card("Shining Shoal", "{X}{W}{W}", "Instant — Arcane",
                 "You may exile a white card with mana value X from your hand rather than pay this spell's mana cost.\nThe next X damage that a source of " +
                 "your choice would deal to you and/or creatures you control this turn is dealt to any target instead."),
@@ -12218,6 +12246,10 @@ namespace Commander.Tests
                 "Sacrifice three Clues: Search your library for a card, put that card into your hand, then shuffle."),
             Card("Tamiyo's Logbook", "{2}{U}", "Artifact — Book",
                 "{5}{U}, {T}: Draw a card. This ability costs {1} less to activate for each other artifact you control."),
+            Card("Taniwha", "{3}{U}{U}", "Legendary Creature — Serpent",
+                "Trample\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though " +
+                "it doesn't exist.)\nAt the beginning of your upkeep, all lands you control phase out. (They phase in before you untap during your next " +
+                "untap step.)", "7", "7"),
             Card("Tannuk, Memorial Ensign", "{1}{R}{G}", "Legendary Creature — Kavu Pilot",
                 "Landfall — Whenever a land you control enters, Tannuk deals 1 damage to each opponent. If this is the second time this ability has resolved " +
                 "this turn, draw a card.", "2", "4"),
@@ -12244,6 +12276,18 @@ namespace Commander.Tests
             Card("Teapot Slinger", "{3}{R}", "Creature — Raccoon Warrior",
                 "Menace\nWhenever you expend 4, this creature deals 2 damage to each opponent. (You expend 4 as you spend your fourth total mana to cast spells " +
                 "during a turn.)", "3", "4"),
+            Card("Teferi's Curse", "{1}{U}", "Enchantment — Aura",
+                "Enchant artifact or creature\nEnchanted permanent has phasing. (It phases in or out before its controller untaps during each of their " +
+                "untap steps. While it's phased out, it's treated as though it doesn't exist.)"),
+            Card("Teferi's Drake", "{2}{U}", "Creature — Drake",
+                "Flying\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it " +
+                "doesn't exist.)", "3", "2"),
+            Card("Teferi's Imp", "{2}{U}", "Creature — Imp",
+                "Flying\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it " +
+                "doesn't exist.)\nWhenever this creature phases out, discard a card.\nWhenever this creature phases in, draw a card.", "1", "1"),
+            Card("Teferi's Isle", "", "Legendary Land",
+                "Phasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it doesn't " +
+                "exist.)\nTeferi's Isle enters tapped.\n{T}: Add {U}{U}."),
             Card("Teferi, Who Slows the Sunset", "{2}{W}{U}", "Legendary Planeswalker — Teferi",
                 "+1: Choose up to one target artifact, up to one target creature, and up to one target land. Untap the chosen permanents you control. Tap the " +
                 "chosen permanents you don't control. You gain 2 life.\n−2: Look at the top three cards of your library. Put one of them into your hand and the " +
@@ -12448,6 +12492,9 @@ namespace Commander.Tests
             Card("Titans' Vanguard", "{3}{R}{G}", "Creature — Eldrazi",
                 "Devoid (This card has no color.)\nWhen you cast this spell and whenever this creature attacks, put a +1/+1 counter on each colorless creature " +
                 "you control.\nTrample", "5", "5"),
+            Card("Tolarian Drake", "{2}{U}", "Creature — Drake",
+                "Flying\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it " +
+                "doesn't exist.)", "2", "4"),
             Card("Tolarian Kraken", "{4}{U}{U}", "Creature — Kraken",
                 "Whenever you draw a card, you may pay {1}. When you do, you may tap or untap target creature.", "4", "6"),
             Card("Tomik, Wielder of Law", "{1}{W}{B}", "Legendary Creature — Human Advisor",
@@ -12735,6 +12782,10 @@ namespace Commander.Tests
             Card("War's Toll", "{3}{R}", "Enchantment",
                 "Whenever an opponent taps a land for mana, tap all lands that player controls.\nIf a creature an opponent controls attacks, all creatures that " +
                 "opponent controls attack if able."),
+            Card("Warping Wurm", "{2}{G}{U}", "Creature — Wurm",
+                "Phasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it doesn't " +
+                "exist.)\nAt the beginning of your upkeep, this creature phases out unless you pay {2}{G}{U}.\nWhenever this creature phases in, put a " +
+                "+1/+1 counter on it.", "1", "1"),
             Card("Wasteland Viper", "{G}", "Creature — Snake",
                 "Deathtouch\nBloodrush — {G}, Discard this card: Target attacking creature gets +1/+2 and gains deathtouch until end of turn.", "1", "2"),
             Card("Watcher for Tomorrow", "{1}{U}", "Creature — Human Wizard",

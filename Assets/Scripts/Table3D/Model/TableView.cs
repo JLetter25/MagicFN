@@ -88,14 +88,14 @@ namespace Commander.Table3D
             var card = cards[0];
             // The copy of a face-down creature is a 2/2 without a name as well, and must not show what it was made from either.
             if (Commander.Core.Cards.FaceDown.Is(card.Face) && !(card.IsFaceDown && card.IsKnownTo(viewerId))) return FaceDownCreature(state, seatId, card, viewerId);
-            // Whoever controls it may look at it, but it is still a 2/2 without abilities.
+            // Whoever controls it may look at it, and everybody at the end of the game, but it is still a 2/2 without abilities.
             var isTurned = card.IsFaceDown;
             var (picture, side) = card.Picture;
             return new TableCard(seatId, card.Zone, Math.Max(count, cards.Count), cards.Select(c => c.InstanceId).ToList())
             {
                 Name = isTurned ? $"{card.GetFace(0).Name} (face down)" : card.Name,
                 TypeLine = card.Face.TypeLine,
-                Text = isTurned ? $"{(card.Face.HasType("Land") ? "A Forest" : "A 2/2 creature")} for the others. Under it: {card.GetFace(0).OracleText}" : card.Face.OracleText,
+                Text = isTurned ? $"{(card.Face.HasType("Land") ? "A Forest" : "A 2/2 creature")}{(state.IsGameOver ? "" : " for the others")}. Under it: {card.GetFace(0).OracleText}" : card.Face.OracleText,
                 ManaCost = card.Face.CostText,
                 Stats = CardNotes.GetStats(card),
                 Notes = CardNotes.Get(state, card, viewerId),
@@ -249,8 +249,8 @@ namespace Commander.Table3D
             else if (damage.Count > 1) details.Add($"{string.Join(" / ", damage.Select(d => d.Value))} damage from {string.Join(" / ", damage.Select(d => Wording.Shorten(GetShortName(state, d.Key), MostName)))}");
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
                 .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {GetShortName(state, t.Key)}"));
-            var phasedOut = state.Cards.Count(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId);
-            if (phasedOut > 0) details.Add($"Phased out {phasedOut}");
+            var away = state.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId && !c.HasLeftGame).ToList();
+            if (away.Count > 0) details.Add(away.Count < 3 ? $"Phased out: {string.Join(" / ", away.Select(c => c.Name))}" : $"Phased out {away.Count}");
             var hidden = player.Exile.Count(c => c.IsHidden);
             if (hidden > 0) details.Add($"Exiled face down {hidden}");
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");

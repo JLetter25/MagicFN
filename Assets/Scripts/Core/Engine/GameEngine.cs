@@ -40,6 +40,10 @@ namespace Commander.Core.Engine
         private int _processOwnerId;
         private ChoiceRequest _request;
 
+        // Who makes the choices of players who have left while this goes on, and the question that waits until that is decided.
+        private readonly Dictionary<int, int> _otherChoosers = new Dictionary<int, int>();
+        private ChoiceRequest _passedOn;
+
         /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
         /// <param name="seats">2 to 4 players in turn order.</param>
         /// <param name="options">Leave out for the default rules.</param>
@@ -265,6 +269,7 @@ namespace Commander.Core.Engine
             State.PendingChoice = null;
             State.AssigningCardId = null;
             State.Touch();
+            RevealFaceDownCards(State.LivingPlayers);
             State.IsGameOver = true;
             State.WinnerId = null;
         }
@@ -302,9 +307,10 @@ namespace Commander.Core.Engine
             _process = steps.GetEnumerator();
             _crafterId = null;
             _processOwnerId = owner.PlayerId;
+            _otherChoosers.Clear();
         }
 
-        private void StopProcess() => (_process, _request, State.Resolving, _acting) = (null, null, null, null);
+        private void StopProcess() => (_process, _request, _passedOn, State.Resolving, _acting) = (null, null, null, null, null);
 
         private void ContinueProcess()
         {
@@ -321,25 +327,61 @@ namespace Commander.Core.Engine
             if (options.Count == 0) throw new InvalidOperationException($"\"{_request.Prompt}\" has no possible answer.");
 
             var player = State.GetPlayer(_request.PlayerId);
+            if (player.HasLost && _request.CanBePassedOn && options.Count > 1)
+            {
+                player = FindOtherChooser(player);
+                if (player == null) return; // Who it is has to be decided first.
+            }
             if (player.HasLost || (options.Count == 1 && !options[0].IsCancel && !_request.IsAlwaysAsked))
             {
                 // Options for doing nothing always come last.
+                _request.WasLeftOpen = player.HasLost;
                 Answer(options[options.Count - 1]);
                 return;
             }
             Ask(_request.Type, player, _request.Prompt, options, _request.SubjectCardId, _request);
         }
 
+        /// <summary>
+        /// Who chooses instead of a player who has left the game (800.4g). The controller of the spell or ability picks another opponent for
+        /// it, who then makes all the choices of that player.
+        /// </summary>
+        /// <returns>Null when the controller is asked first.</returns>
+        private PlayerState FindOtherChooser(PlayerState gone)
+        {
+            if (_otherChoosers.TryGetValue(gone.PlayerId, out var known) && !State.GetPlayer(known).HasLost) return State.GetPlayer(known);
+            var others = State.TurnOrderFrom(_processOwnerId).Where(p => p.PlayerId != _processOwnerId).ToList();
+            if (others.Count == 1)
+            {
+                LetChoose(others[0], gone);
+                return others[0];
+            }
+            _passedOn = _request;
+            _request = new ChoiceRequest(ChoiceType.Player, _processOwnerId, $"{(State.Resolving == null ? "" : State.Resolving.Name + ": ")}{gone.Name} has left the game. Which opponent chooses instead?",
+                others.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), State.Resolving?.SourceCardId);
+            return null;
+        }
+
+        private void LetChoose(PlayerState other, PlayerState gone)
+        {
+            _otherChoosers[gone.PlayerId] = other.PlayerId;
+            WriteLog($"{other.Name} chooses instead of {gone.Name}, who has left the game.");
+        }
+
         /// <summary>For an ability on the stack, the card is only its source, and that may be gone.</summary>
         private bool IsStillThere(ChoiceOption option) =>
             !(option.CardId is int cardId && option.Target.AbilityId == null && State.GetCard(cardId).HasLeftGame) &&
             !(option.Target.CardId is int targetId && State.GetCard(targetId).HasLeftGame) &&
-            !(option.Target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost);
+            !(option.Target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost) &&
+            !(_request.Type == ChoiceType.Player && !option.IsCancel && State.GetPlayer(option.Value).HasLost);
 
         private void Answer(ChoiceOption option)
         {
             _request.Answer = option;
             _request = null;
+            if (_passedOn == null) return;
+            LetChoose(State.GetPlayer(option.Value), State.GetPlayer(_passedOn.PlayerId));
+            (_request, _passedOn) = (_passedOn, null);
         }
 
         // ---------------------------------------------------------------- Priority

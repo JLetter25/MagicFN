@@ -161,10 +161,10 @@ namespace Commander.Core.Cards
             match = ExhaustsForMana.Match(line);
             if (match.Success)
             {
-                // Mana abilities have no such limit here, so this one uses the stack.
+                // No option of the automatic payment, which knows no such limit. It still does not use the stack. (605.3b)
                 var (cost, mana) = (ParseCost(match.Groups["cost"].Value), ParseEffect(match.Groups["mana"].Value));
                 if (cost == null || mana == null || _scope.Targets.Count > 0) return false;
-                _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(match.Groups["mana"].Value, mana)) { IsExhaust = true });
+                _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(match.Groups["mana"].Value, mana)) { IsExhaust = true, IsSpecialAction = IsUnusualManaAbility(cost, match.Groups["mana"].Value) });
                 return true;
             }
             match = ChoosesUpTo.Match(line);

@@ -114,6 +114,31 @@ namespace Commander.Tests
             Assert.That(ManaCost.Parse(cost).TryPay(mana, 0, out _), Is.EqualTo(expected));
         }
 
+        /// <summary>Colorless mana first, and then whichever color there is most of.</summary>
+        [TestCase("{2}", "GCCR", "{R}{G}")]
+        [TestCase("{3}", "RRRRG", "{R}{G}")]
+        [TestCase("{8}", "RRRRGGCCCCC", "{R}{G}{G}")]
+        [TestCase("{2}{G}", "GGRRR", "{R}{G}")]
+        public void GenericManaLeavesAsManyColorsAsItCan(string cost, string pool, string left)
+        {
+            var mana = new ManaPool();
+            foreach (var symbol in pool) mana.Add((ManaType)"WUBRGC".IndexOf(symbol));
+            Assert.That(ManaCost.Parse(cost).TryPay(mana, 0, out var payment), Is.True);
+            mana.Spend(payment);
+            Assert.That(mana.ToString(), Is.EqualTo(left));
+        }
+
+        [Test]
+        public void ThousandsOfManaCanBePaid()
+        {
+            var mana = new ManaPool();
+            for (var i = 0; i < 9000; i++) mana.Add(ManaType.C);
+            for (var i = 0; i < 9000; i++) mana.Add(i % 3 == 0 ? ManaType.G : ManaType.R);
+            Assert.That(ManaCost.Parse("{X}{G}").TryPay(mana, new PaymentTerms { X = 15000 }, out var payment), Is.True);
+            mana.Spend(payment);
+            Assert.That((mana.Total, mana[ManaType.C], mana[ManaType.R], mana[ManaType.G]), Is.EqualTo((2999, 0, 1500, 1499)));
+        }
+
         [TestCase("Basic Land — Forest", "({T}: Add {G}.)", "{G}")]
         [TestCase("Land — Forest Plains", "({T}: Add {G} or {W}.)\nThis land enters tapped.", "{W} {G}")]
         [TestCase("Land", "{T}: Add {C}.\n{T}: Add {W} or {U}. This land deals 1 damage to you.", "{C} {W} {U}")]

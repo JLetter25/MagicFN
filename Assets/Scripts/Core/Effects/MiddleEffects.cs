@@ -123,6 +123,7 @@ namespace Commander.Core.Effects
             foreach (var player in PlayerSet.Everyone.Find(c).ToList())
             {
                 var count = GreatestCommander(c, player.PlayerId);
+                if (!c.State.CanDraw(player, count)) continue;
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: discard your hand and draw {Wording.Count(count, "card")}?", c.Source.InstanceId, "Discard and draw", "Keep your hand");
                 yield return ask;
                 if (ask.IsYes) chosen.Add((player, count));
@@ -143,7 +144,7 @@ namespace Commander.Core.Effects
             {
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: silence or snitch? Nobody sees it before everybody has chosen.", c.Source.InstanceId, "Silence", "Snitch");
                 yield return ask;
-                silent[player] = ask.IsYes;
+                if (!ask.WasLeftOpen) silent[player] = ask.IsYes;
             }
             if (silent.Count == 0) yield break;
             c.Game.Write(string.Join(", ", silent.Select(p => $"{p.Key.Name} chose {(p.Value ? "silence" : "snitch")}")) + ".");
@@ -237,7 +238,7 @@ namespace Commander.Core.Effects
             var open = new List<CardInstance>();
             while (open.Count < cards.Count)
             {
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which cards go into the face-up pile ({open.Count} so far)?", cards.Except(open), "{0} face up", "The others face down");
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which cards go into the face-up pile ({open.Count} so far)?", cards.Except(open), "{0} face up", "The others face down").OrSomebodyElse();
                 yield return ask;
                 if (ask.CardId == null) break;
                 open.Add(c.State.GetCard(ask.CardId.Value));
@@ -277,7 +278,7 @@ namespace Commander.Core.Effects
             var ask = new ChoiceRequest(ChoiceType.Mode, chooser, $"{c.Source.Name}: which pile goes to the hand of {c.Controller.Name}? The other goes to the graveyard.", new[]
             {
                 new ChoiceOption("Face up: " + shown, value: 0), new ChoiceOption($"Face down: {Wording.Count(hidden.Count, "card")}", value: 1)
-            }, c.Source.InstanceId);
+            }, c.Source.InstanceId).OrSomebodyElse();
             yield return ask;
             c.Game.MoveCards((ask.Value == 0 ? open : hidden).Select(o => o.InstanceId).ToList(), ZoneType.Hand);
             c.Game.MoveCards((ask.Value == 0 ? hidden : open).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
@@ -537,7 +538,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CivilOffer(EffectContext c)
         {
             var takers = new List<PlayerState>();
-            foreach (var player in PlayerSet.Everyone.Find(c).ToList())
+            foreach (var player in PlayerSet.Everyone.Find(c).Where(p => c.State.CanDraw(p)).ToList())
             {
                 var isYou = player.PlayerId == c.ControllerId;
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: draw a card?{(isYou ? "" : $" Then you can't attack {c.Controller.Name} during your next turn.")}", c.Source.InstanceId, "Draw", "Don't");

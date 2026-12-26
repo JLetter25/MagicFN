@@ -263,7 +263,7 @@ namespace Commander.Core.Effects
             var pick = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card does {guesser.Name} have to guess?", c.Controller.Hand, "{0}");
             yield return pick;
             var card = c.State.GetCard(pick.CardId.Value);
-            var guess = ChoiceRequest.YesOrNo(guesser.PlayerId, $"{c.Source.Name}: is the mana value of the chosen card in {c.Controller.Name}'s hand greater than {limit}?", c.Source.InstanceId, $"Greater than {limit}", $"{limit} or less");
+            var guess = ChoiceRequest.YesOrNo(guesser.PlayerId, $"{c.Source.Name}: is the mana value of the chosen card in {c.Controller.Name}'s hand greater than {limit}?", c.Source.InstanceId, $"Greater than {limit}", $"{limit} or less").OrSomebodyElse();
             yield return guess;
             var isRight = guess.IsYes == card.ManaValue > limit;
             c.Game.Write($"{guesser.Name} guesses {(isRight ? "right" : "wrong")}.");
@@ -285,7 +285,7 @@ namespace Commander.Core.Effects
             if (c.Controller.Library.Count > 0)
             {
                 var name = kind.IsYes ? "a land" : "a nonland card";
-                var guess = ChoiceRequest.YesOrNo(guesser, $"{c.Source.Name}: is the top card of {c.Controller.Name}'s library {name}?", c.Source.InstanceId);
+                var guess = ChoiceRequest.YesOrNo(guesser, $"{c.Source.Name}: is the top card of {c.Controller.Name}'s library {name}?", c.Source.InstanceId).OrSomebodyElse();
                 yield return guess;
                 var top = c.Controller.Library[0];
                 c.Game.Write($"{c.Controller.Name} reveals {top.Name}.");

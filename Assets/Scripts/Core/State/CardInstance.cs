@@ -55,6 +55,7 @@ namespace Commander.Core.State
     public sealed class CardInstance
     {
         private readonly GameState _state;
+        private int? _protectorId;
         private readonly Dictionary<string, int> _counters = new Dictionary<string, int>();
         private readonly Dictionary<string, int> _keywordCounterTimestamps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -171,24 +172,39 @@ namespace Commander.Core.State
         /// <summary>True once the owner has lost, or a token has ceased to exist. The card is then in no zone at all.</summary>
         public bool HasLeftGame { get; internal set; }
 
+        /// <summary>For a permanent that is phased out: how that happened. Otherwise null.</summary>
+        internal PhasedStatus Phased { get; set; }
+
         /// <summary>True until the controller starts a turn with this permanent. It only restricts creatures.</summary>
         public bool SummoningSickness { get; internal set; }
         public int DamageMarked { get; internal set; }
 
         /// <summary>Whether it is exiled face down. Only somebody it is known to may be shown which card it is.</summary>
-        public bool IsHidden { get; internal set; }
+        public bool IsHidden
+        {
+            get => _isHidden;
+            internal set
+            {
+                _isHidden = value;
+                _viewers.Clear();
+            }
+        }
+        private bool _isHidden;
+        private readonly HashSet<int> _viewers = new HashSet<int>();
 
-        /// <summary>For a card that is exiled face down: the player who may look at it, as with foretell and hideaway, or null.</summary>
-        internal int? HiddenFor { get; set; }
+        /// <summary>For a card that is exiled face down: this player may look at it from now on, also when what allowed it has ended (406.3).</summary>
+        internal void ShowTo(int playerId)
+        {
+            if (IsHidden) _viewers.Add(playerId);
+        }
 
-        /// <summary>False when it is exiled face down and this player may not look at it. Whoever may play it may also look at it.</summary>
+        /// <summary>False when it is exiled face down and this player was never allowed to look at it. Whoever may play it may also look at it.</summary>
         public bool IsKnownTo(int playerId) => IsOpenTo(playerId) || _state.Players.Any(p => p.PlayerId != playerId && _state.GetDecider(p.PlayerId) == playerId && IsOpenTo(p.PlayerId));
 
         /// <summary>The same without what a player sees because they control another player (724.4).</summary>
-        private bool IsOpenTo(int playerId) => IsFaceDown ? ControllerId == playerId : !IsHidden || HiddenFor == playerId ||
-            _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
+        private bool IsOpenTo(int playerId) => IsFaceDown ? ControllerId == playerId || _state.IsGameOver : !IsHidden || _viewers.Contains(playerId);
 
-        /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
+        /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at, and everybody after the game.</summary>
         public bool IsFaceDown => SpecialFace.IsFaceDown(CurrentFaceIndex);
 
         /// <summary>Whether it has been flipped. That lasts until it leaves, also while it is a copy of something else (110.5c).</summary>
@@ -243,8 +259,12 @@ namespace Commander.Core.State
         /// <summary>What it is attacking, or None.</summary>
         internal GameTarget AttackTarget => _state.Combat?.Attackers.FirstOrDefault(a => a.CardId == InstanceId)?.Target ?? GameTarget.None;
 
-        /// <summary>For battles: the player who defends it.</summary>
-        public int? ProtectorId { get; internal set; }
+        /// <summary>For battles: the player who defends it. Null when that player has left the game, until there is another one.</summary>
+        public int? ProtectorId
+        {
+            get => _protectorId is int id && !_state.GetPlayer(id).HasLost ? id : (int?)null;
+            internal set => _protectorId = value;
+        }
 
         /// <summary>
         /// The player who may play this card from exile, because they cast it as an Adventure (716.3d). It may belong to somebody else.
@@ -786,6 +806,12 @@ namespace Commander.Core.State
         public CardInstance FindPartner() => _pairedWithId is int id && Zone == ZoneType.Battlefield && _state.GetCard(id) is CardInstance other && other.Zone == ZoneType.Battlefield &&
             other._pairedWithId == InstanceId && other.ControllerId == ControllerId ? other : null;
 
+        /// <summary>The cards that abilities of this permanent have exiled, and that are still there.</summary>
+        /// <param name="onlyWhatReturns">Only cards that come back when this permanent leaves, or that whoever controls it may look at.</param>
+        public IReadOnlyList<CardInstance> FindExiled(bool onlyWhatReturns = false) => _state.LinkedExiles
+            .Where(l => l.SourceId == InstanceId && l.SourceZoneChanges == ZoneChangeCount && (!onlyWhatReturns || l.IsUntilSourceLeaves || l.IsForController))
+            .Select(l => l.Find(_state)).Where(c => c != null).Distinct().ToList();
+
         /// <summary>For a Case, whose last ability works from then on.</summary>
         public bool IsSolved => IsExhausted(Solved);
         internal const string Solved = "Solved";
@@ -803,6 +829,7 @@ namespace Commander.Core.State
         {
             ControllerId = OwnerId;
             IsTapped = false;
+            Phased = null;
             SummoningSickness = false;
             DamageMarked = 0;
             HasDeathtouchDamage = false;
@@ -817,7 +844,6 @@ namespace Commander.Core.State
             TimesTurnedOver = 0;
             HasPutOntoBattlefield.Clear();
             IsHidden = false;
-            HiddenFor = null;
             DrawnOnTurn = 0;
             CastingOption = null;
             GiftedPlayerId = null;

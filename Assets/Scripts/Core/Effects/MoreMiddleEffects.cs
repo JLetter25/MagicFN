@@ -440,7 +440,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> NewHands(EffectContext c, int count, int damage)
         {
             var willing = new List<PlayerState>();
-            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).ToList())
+            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => c.State.CanDraw(p, count)).ToList())
             {
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: discard your hand and draw {count} cards?", c.Source.InstanceId, "Discard and draw", "Keep my hand");
                 yield return ask;
@@ -517,7 +517,7 @@ namespace Commander.Core.Effects
             var toHand = cards[0];
             if (who != null && cards.Count > 1)
             {
-                var ask = ChoiceRequest.ForCards(who.PlayerId, $"{c.Source.Name}: which card goes into {c.Controller.Name}'s hand?", cards, "{0}");
+                var ask = ChoiceRequest.ForCards(who.PlayerId, $"{c.Source.Name}: which card goes into {c.Controller.Name}'s hand?", cards, "{0}").OrSomebodyElse();
                 yield return ask;
                 toHand = c.State.GetCard(ask.CardId.Value);
             }
@@ -591,7 +591,7 @@ namespace Commander.Core.Effects
                 if (options.Count == 0) yield break;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which creature is destroyed?", options, "{0}");
                 yield return ask;
-                chosen.Add(ask.CardId.Value);
+                if (!ask.WasLeftOpen) chosen.Add(ask.CardId.Value);
             }
             c.Game.Destroy(chosen.Distinct().ToList());
         }

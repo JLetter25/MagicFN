@@ -447,5 +447,82 @@ namespace Commander.Tests
             Answer(game, "Yes");
             Assert.That(game.Player(0).Hand.Count, Is.EqualTo(3), "all of no cards");
         }
+
+        // ---------------------------------------------------------------- Drawing cards
+
+        // 121.2b: "If an effect offers the player a choice to draw multiple cards, the affected player can't choose to do so."
+        [Test]
+        public void TwoMoreCardsAreNotOfferedToWhoeverCanDrawOne()
+        {
+            var game = Start();
+            game.Put(0, Real("Spirit of the Labyrinth"));
+            game.Put(0, Real("Sylvan Library"));
+            game.AdvanceTo(TurnStep.Draw, 0);
+            var hand = game.Player(0).Hand.Count;
+            Assert.That(game.State.Stack.Count, Is.EqualTo(1));
+            Assert.That(Answer(game, "Draw two cards"), Is.Empty);
+            Assert.That(game.Player(0).Hand.Count, Is.EqualTo(hand));
+        }
+
+        [Test]
+        public void OfUpToTwoCardsOnlyOneCanBeDrawn()
+        {
+            var game = Start();
+            game.Put(2, Real("Spirit of the Labyrinth"));
+            game.Pass();
+            var spell = game.Cast(1, Instant("Pain", "Target player loses 3 life."), "W", At(0));
+            game.Cast(1, Real("Arcane Denial"), "UC", On(spell));
+            Answer(game);
+            game.AdvanceTo(TurnStep.Upkeep, 1);
+            var hand = game.Player(1).Hand.Count;
+            // Both abilities are of the same player: one card at most, and then one that is too many.
+            var asked = Answer(game, "2", "1");
+            Assert.That(asked.Count(t => t == ChoiceType.X), Is.LessThanOrEqualTo(1));
+            Assert.That(game.Player(1).Hand.Count, Is.EqualTo(hand + 1));
+        }
+
+        [Test]
+        public void NobodyDiscardsAHandForCardsThatCannotBeDrawn()
+        {
+            var game = Start();
+            game.Put(0, Real("Narset, Parter of Veils"));
+            foreach (var player in new[] { 1, 2 }) game.Put(player, Rock, ZoneType.Hand);
+            game.Cast(0, Real("Snort"), "RCCC");
+            var asked = Answer(game, "Discard and draw");
+            Assert.That(asked, Is.EqualTo(new[] { ChoiceType.YesOrNo }), "Only the player who can draw five cards.");
+            Assert.That(game.State.Players.Select(p => (p.Hand.Count, p.Life)), Is.EqualTo(new[] { (5, 40), (1, 40), (1, 40), (0, 40) }));
+        }
+
+        // 121.3a: "The same principles apply if the player who's making the choice is not the player who would draw the card."
+        [TestCase(true)]
+        [TestCase(false)]
+        public void NobodyCanChooseADrawForWhoeverCannotDraw(bool isLimited)
+        {
+            var game = Start();
+            game.Put(0, Real("Palantír of Orthanc"));
+            game.PutOnTop(0, Creature("Whale", "{6}{U}", 6, 6));
+            game.PutOnTop(0, Creature("Trout", "{U}", 1, 1));
+            if (isLimited) game.Put(0, Real("Spirit of the Labyrinth"));
+            Assert.That(Draws.CountThisTurn(game.State, 0), Is.EqualTo(1), "the card of the draw step");
+            var hand = game.Player(0).Hand.Count;
+            game.AdvanceTo(TurnStep.EndStep);
+            var asked = Answer(game, "P1", "Keep", "Let them draw");
+            Assert.That(asked.Count(t => t == ChoiceType.YesOrNo), Is.EqualTo(isLimited ? 2 : 3), "Two of them are for the scry.");
+            Assert.That(game.Player(0).Hand.Count - hand, Is.EqualTo(isLimited ? 0 : 1));
+            Assert.That(game.Player(0).Graveyard.Count, Is.EqualTo(isLimited ? 1 : 0));
+        }
+
+        [Test]
+        public void OnlyThoseWhoCanDrawAreAskedByTheSecondDoctor()
+        {
+            var game = Start();
+            game.Put(0, Real("The Second Doctor"));
+            game.Put(0, Real("Spirit of the Labyrinth"));
+            Assert.That(Draws.CountThisTurn(game.State, 0), Is.EqualTo(1), "the card of the draw step");
+            game.AdvanceTo(TurnStep.EndStep);
+            var hands = game.State.Players.Select(p => p.Hand.Count).ToList();
+            Assert.That(Answer(game, "Draw").Count, Is.EqualTo(3));
+            Assert.That(game.State.Players.Select((p, i) => p.Hand.Count - hands[i]), Is.EqualTo(new[] { 0, 1, 1, 1 }));
+        }
     }
 }

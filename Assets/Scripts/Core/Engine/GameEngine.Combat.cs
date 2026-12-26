@@ -218,7 +218,7 @@ namespace Commander.Core.Engine
         /// Lets the attacking player divide the damage of every creature that is blocked by several others. After that the defending
         /// players do it for creatures that block several attackers. Trample over planeswalkers comes last of the attackers, because it
         /// counts what the others deal to the same planeswalker. In the same way a creature with trample counts what the others deal to a
-        /// blocker that they share, so those are worked out one after the other.
+        /// blocker that they share. See <see cref="CombatDivision"/>.
         /// </summary>
         /// <returns>False when the player has to decide first.</returns>
         private bool AssignCombatDamage()
@@ -261,16 +261,20 @@ namespace Commander.Core.Engine
             var left = ActionRules.GetCombatDamage(State, creature);
             var parts = new List<DamageAssignment>();
             var isBeyond = false;
+            var isShared = attack != null && CombatDivision.IsShared(State, attack);
             for (var i = 0; i < shares.Count; i++)
             {
                 var (target, needs, level) = shares[i];
                 var least = isBeyond ? needs : 0;
                 var most = Math.Max(0, left - shares.Skip(i + 1).Where(s => isBeyond || s.Level < level).Sum(s => s.Needs));
-                var share = i == shares.Count - 1 ? left : most;
-                if (i < shares.Count - 1 && most > least)
+                var amounts = i == shares.Count - 1 ? new List<int> { left }
+                    : isShared ? CombatDivision.FindAmounts(State, attack, parts, target, shares.Skip(i + 1).Select(s => s.Target).ToList(), left)
+                    : Enumerable.Range(least, Math.Max(1, most - least + 1)).ToList();
+                var share = amounts.DefaultIfEmpty(most).Last();
+                if (amounts.Count > 1)
                 {
                     var name = State.NameOf(target);
-                    var numbers = Enumerable.Range(least, most - least + 1).Select(n => new ChoiceOption($"{n} for {name}{(level == 0 && n > 0 && n == needs ? " (lethal)" : "")}", value: n));
+                    var numbers = amounts.Select(n => new ChoiceOption($"{n} for {name}{(level == 0 && n > 0 && n == needs ? " (lethal)" : "")}", value: n));
                     var ask = new ChoiceRequest(ChoiceType.CombatDamage, player.PlayerId, $"{creature.Name}: how much of the {left} damage {(level > 0 ? "goes on to" : "for")} {name}?", numbers.Concat(new[] { CreateCancel() }), creatureId);
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break; // Then the usual divisions are offered again.

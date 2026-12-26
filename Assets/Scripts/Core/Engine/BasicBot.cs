@@ -71,7 +71,8 @@ namespace Commander.Core.Engine
                     var creature = state.AssigningCardId.Value;
                     if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature) is AttackingCreature attack && ActionRules.DamagesAsUnblocked(state, attack))
                     {
-                        return new AssignDamage(_playerId, creature, new DamageAssignment(attack.Target, ActionRules.GetCombatDamage(state, state.GetCard(creature))));
+                        var goesOn = new AssignDamage(_playerId, creature, new DamageAssignment(attack.Target, ActionRules.GetCombatDamage(state, state.GetCard(creature))));
+                        if (ActionRules.GetError(state, goesOn) == null) return goesOn;
                     }
                     return new AssignDamage(_playerId, creature, LegalActionGenerator.GetDefaultAssignment(state, creature).ToArray());
                 default: return Play(state) ?? Respond(state) ?? new PassPriority(_playerId);
@@ -426,8 +427,7 @@ namespace Commander.Core.Engine
             var choice = state.PendingChoice;
             var player = state.GetPlayer(_playerId);
             var options = choice.Options.Where(o => !o.IsCancel).ToList();
-            // The usual division of combat damage is good enough, and "Cancel" leads back to it.
-            var answer = options.Count == 0 ? choice.Options[0] : choice.Type == ChoiceType.CombatDamage ? choice.Options.First(o => o.IsCancel) : ChooseOption(state, player, choice, options) ?? options[0];
+            var answer = options.Count == 0 ? choice.Options[0] : ChooseOption(state, player, choice, options) ?? options[0];
             return new ResolveChoice(_playerId, choice.Id, choice.Options.ToList().IndexOf(answer));
         }
 
@@ -459,6 +459,9 @@ namespace Commander.Core.Engine
 
                 // Another card is worth as much as the same one again.
                 case ChoiceType.LibraryInstead: return options[options.Count - 1];
+
+                // The usual division is good enough, and "Cancel" leads back to it.
+                case ChoiceType.CombatDamage: return choice.Options.First(o => o.IsCancel);
 
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.

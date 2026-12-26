@@ -306,6 +306,20 @@ namespace Commander.Tests
             Assert.That(game.Events.OfType<DamageDealt>().Any(d => d.Amount == 5), Is.True);
         }
 
+        /// <summary>This happens when the time of a player runs out in the middle of it.</summary>
+        [Test]
+        public void ABotThatTakesOverDividesInTheUsualWay()
+        {
+            var game = StartToDivide();
+            var (rhino, wall) = (game.Put(0, Named("Rhino", 6, 6, "Trample")), game.Put(1, Named("Wall", 0, 4)));
+            game.Fight(rhino, At(1), wall);
+            game.PassAround();
+            DivideByHand(game);
+            Assert.That(game.State.PendingChoice.Type, Is.EqualTo(ChoiceType.CombatDamage));
+            for (var i = 0; i < 3 && wall.Zone == ZoneType.Battlefield; i++) game.Submit(new BasicBot(0).Choose(game.State));
+            Assert.That((game.Player(1).Life, wall.Zone), Is.EqualTo((38, ZoneType.Graveyard)));
+        }
+
         [Test]
         public void ABlockerThatNeedsEverythingLeavesNothingToChoose()
         {
@@ -346,18 +360,6 @@ namespace Commander.Tests
             game.Say("1 for Ant");
             game.Say("1 for Bee");
             Assert.That(blockers.Select(b => b.DamageMarked), Is.EqualTo(new[] { 1, 1, 1 }));
-        }
-
-        [Test]
-        public void ABotThatTakesOverInTheMiddleTakesTheUsualDivision()
-        {
-            var game = StartToDivide();
-            var (rhino, wall) = (game.Put(0, Named("Rhino", 6, 6, "Trample")), game.Put(1, Named("Wall", 0, 4)));
-            game.Fight(rhino, At(1), wall);
-            game.PassAround();
-            DivideByHand(game);
-            for (var i = 0; i < 3 && game.State.Step == TurnStep.CombatDamage && wall.Zone == ZoneType.Battlefield; i++) game.Submit(new BasicBot(0).Choose(game.State));
-            Assert.That((game.Player(1).Life, wall.Zone), Is.EqualTo((38, ZoneType.Graveyard)));
         }
 
         [Test]

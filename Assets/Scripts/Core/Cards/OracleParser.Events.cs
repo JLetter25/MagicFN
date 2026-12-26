@@ -13,7 +13,7 @@ namespace Commander.Core.Cards
     internal sealed partial class OracleParser
     {
 #pragma warning disable UAL0010, UAL0013 // Tables that never change.
-        private const string EventVerbs = "enters?|attacks?|dies?|casts?|plays?|draws?|discards?|sacrifices?|mills?|scry|surveil|gains?|loses?|leaves?|becomes?|transforms?|deals?|fights?|blocks?|explores?|taps?|creates?|copy|copies|cycles?|is|are";
+        private const string EventVerbs = "enters?|attacks?|dies?|casts?|plays?|draws?|discards?|sacrifices?|mills?|scry|surveil|gains?|loses?|leaves?|becomes?|transforms?|deals?|fights?|blocks?|explores?|taps?|phases? (?:in|out)|creates?|copy|copies|cycles?|is|are";
         private static readonly Regex StartsWithVerb = new Regex($@"^(?:{EventVerbs})\b", Options);
         private static readonly Regex FindVerb = new Regex($@" (?:{EventVerbs})\b", Options);
 
@@ -40,6 +40,7 @@ namespace Commander.Core.Cards
         private static readonly Regex Explores = new Regex("^(?<who>.+?) explores?(?: an? (?<what>.*card))?$", Options);
         private static readonly Regex CreatesTokens = new Regex("^you create (?<n>one or more|an?) (?<what>.*tokens?)$", Options);
         private static readonly Regex Transforms = new Regex("^(?<who>.+?) transforms(?<into> into ~)?$", Options);
+        private static readonly Regex Phases = new Regex("^(?<group>one or more )?(?<who>.+?) phases? (?<how>in|out)$", Options);
         private static readonly Regex BlocksCreature = new Regex("^(?<who>.+?) (?<how>becomes blocked by|blocks) (?<whom>an? .+)$", Options);
         private static readonly Regex HoldsState = new Regex(@"^(?:~ has|there are) .+ counters on (?:it|~)$|^you control (?:no|[a-z]+ or more) .+$|^you have (?:no cards in hand|[a-z0-9]+ or (?:more|less) life)$", Options);
 #pragma warning restore UAL0010, UAL0013
@@ -630,6 +631,14 @@ namespace Commander.Core.Cards
                 if (subject == TriggerSubject.Anything) return null;
                 _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
                 return One(new TriggerCondition(TriggerType.Transforms, subject, cards));
+            }
+            match = Phases.Match(text);
+            if (match.Success)
+            {
+                var (subject, cards) = ParseSubject(match.Groups["who"].Value);
+                if (subject == TriggerSubject.Anything) return null;
+                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
+                return One(new TriggerCondition(match.Groups["how"].Value.ToLowerInvariant() == "in" ? TriggerType.PhasesIn : TriggerType.PhasesOut, subject, cards) { IsOncePerMoment = match.Groups["group"].Success });
             }
             match = Regex.Match(text, "^you exert (?<who>.+)$", Options);
             if (match.Success)

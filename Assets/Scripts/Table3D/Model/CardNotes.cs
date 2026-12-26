@@ -19,7 +19,7 @@ namespace Commander.Table3D
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
             var notes = new List<string>();
-            if (card.IsHidden || (card.IsFaceDown && card.IsKnownTo(viewerId))) notes.Add("face down for others");
+            if (card.IsHidden || (card.IsFaceDown && card.IsKnownTo(viewerId))) notes.Add(state.IsGameOver ? "face down" : "face down for others");
             if (card.Zone == ZoneType.Exile) AddCounters(notes, card); // Such as the time counters of a suspended card.
             if (card.Zone != ZoneType.Battlefield) return notes;
 
@@ -36,6 +36,7 @@ namespace Commander.Table3D
             {
                 notes.Add($"merged with {string.Join(" and ", new[] { card }.Concat(card.MergedCards).Where(c => c != card.TopPart).Select(c => c.GetFace(0).Name))}");
             }
+            AddExiled(notes, card, viewerId);
             if (card.IsSuspected) notes.Add("suspected");
             if (card.IsSolved) notes.Add("solved");
             if (card.DamageMarked > 0) notes.Add($"{card.DamageMarked} damage");
@@ -52,6 +53,18 @@ namespace Commander.Table3D
             if (card.ProtectorId is int protector) notes.Add($"protected by {state.GetPlayer(protector).Name}");
             if (card.ControllerId != card.OwnerId) notes.Add($"owned by {state.GetPlayer(card.OwnerId).Name}");
             return notes;
+        }
+
+        /// <summary>What a permanent has exiled, if that still matters: it gives those cards back, or its text is about them. The newest come first.</summary>
+        private static void AddExiled(List<string> notes, CardInstance card, int viewerId)
+        {
+            var text = card.Face.OracleText ?? "";
+            var exiled = card.FindExiled(onlyWhatReturns: !text.Contains("exiled with") && !text.Contains("exiled card")).Reverse().ToList();
+            var known = exiled.Where(c => c.IsHidden && c.IsKnownTo(viewerId)).ToList();
+            var secrets = exiled.Count(c => !c.IsKnownTo(viewerId));
+            if (exiled.Any(c => !c.IsHidden)) notes.Add($"exiled {TableStory.Join(exiled.Where(c => !c.IsHidden).Select(c => c.Name))}");
+            if (known.Count > 0) notes.Add($"hides {TableStory.Join(known.Select(c => c.Name))}");
+            if (secrets > 0) notes.Add(secrets == 1 ? $"hides {(known.Count > 0 ? "one more card" : "a card")}" : $"hides {secrets} {(known.Count > 0 ? "more " : "")}cards");
         }
 
         private static void AddCounters(List<string> notes, CardInstance card) =>

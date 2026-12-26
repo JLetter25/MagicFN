@@ -30,7 +30,7 @@ namespace Commander.Core.Effects
                 var ask = new ChoiceRequest(ChoiceType.X, player.PlayerId, $"{c.Source.Name}: secretly choose a number. Whoever has the highest number is dealt that much damage, and whoever has the lowest gets no new cards.",
                     Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
                 yield return ask;
-                chosen.Add((player, ask.Value));
+                if (!ask.WasLeftOpen) chosen.Add((player, ask.Value));
             }
             foreach (var (player, number) in chosen) c.Game.Write($"{player.Name} chose {number}.");
             var (highest, lowest) = (chosen.Max(p => p.Number), chosen.Min(p => p.Number));

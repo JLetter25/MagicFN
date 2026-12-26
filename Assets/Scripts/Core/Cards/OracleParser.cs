@@ -676,6 +676,8 @@ namespace Commander.Core.Cards
                 CannotBeCopied = cannotBeCopied,
                 Zone = only != null && OnlyInExile.IsMatch(only.Groups["condition"].Value) ? ZoneType.Exile : FindZoneOfEffect(text) ?? FindZone(cost, costText)
             }, minimum, maximum);
+            // It does more than the automatic payment knows, but it is a mana ability all the same: it does not use the stack.
+            ability.IsSpecialAction = ability.Zone != ZoneType.Hand && modes.All(m => m.Targets.Count == 0) && IsUnusualManaAbility(cost, text);
             _behavior.Activated.Add(ability);
             _scope.KeepsThisAbility?.Abilities.Activated.Add(ability);
             return true;

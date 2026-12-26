@@ -507,10 +507,13 @@ namespace Commander.Core.State
         /// <summary>Those that are about a player.</summary>
         internal IEnumerable<ActiveStatic> FindRules(RuleType type, PlayerState player) => FindRules(type).Where(r => r.IsAbout(player));
 
-        /// <summary>False when "Each player can't draw more than one card each turn" or the like stops this player.</summary>
+        /// <summary>
+        /// False when "Each player can't draw more than one card each turn" or the like stops this player. Whoever may choose to draw that many cards
+        /// cannot choose it then (121.2b, 121.3).
+        /// </summary>
         internal bool CanDraw(PlayerState player, int count = 1)
         {
-            if (Step == TurnStep.Setup) return true;
+            if (Step == TurnStep.Setup || count <= 0) return true;
             var limits = FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
             return limits.Count == 0 || History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) + count <= limits.Min();
         }
@@ -557,9 +560,32 @@ namespace Commander.Core.State
         /// <summary>For "until an opponent becomes the monarch", or null.</summary>
         internal System.Func<GameState, bool> IsOver { get; set; }
 
+        /// <summary>For hideaway: whoever controls the permanent may look at the card (702.75a).</summary>
+        internal bool IsForController { get; set; }
+
         /// <summary>The card if it is still in exile, otherwise null.</summary>
         public CardInstance Find(GameState state) =>
             state.TryGetCard(CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == CardZoneChanges ? card : null;
+    }
+
+    /// <summary>How a permanent phased out, which decides when it comes back (702.26).</summary>
+    internal sealed class PhasedStatus
+    {
+        public PhasedStatus(int underPlayerId, CardInstance host, bool isIndirect)
+        {
+            UnderPlayerId = underPlayerId;
+            HostZoneChanges = host?.ZoneChangeCount ?? 0;
+            IsIndirect = isIndirect;
+        }
+
+        /// <summary>It comes back in the next untap step of whoever controlled it then. Null for the next untap step of anybody, once a turn of a player who left would have begun (702.26n).</summary>
+        public int? UnderPlayerId { get; set; }
+
+        /// <summary>Whether it went along with what it is attached to. Then it comes back together with that (702.26g).</summary>
+        public bool IsIndirect { get; }
+
+        /// <summary>For what is attached to a permanent, which may be a new object by the time it comes back (702.26i).</summary>
+        public int HostZoneChanges { get; }
     }
 
     /// <summary>

@@ -31,48 +31,73 @@ namespace Commander.Core.Engine
 
         void IGameEffects.PhaseOut(IReadOnlyList<int> cardIds, CardInstance until, bool returnsTapped)
         {
-            var leaving = FindCards(cardIds).Where(c => c.Zone == ZoneType.Battlefield).ToList();
+            var leaving = FindCards(cardIds).Where(c => c.Zone == ZoneType.Battlefield).Distinct().ToList();
             var moment = new object();
-            if (until != null) State.LinkedPhases.AddRange(leaving.Select(c => (c, until, until.ZoneChangeCount, returnsTapped)));
             // What is attached to them goes along, and so does what is attached to that.
             for (var i = 0; i < leaving.Count; i++) leaving.AddRange(State.Battlefield.Where(c => c.AttachedToId == leaving[i].InstanceId && !leaving.Contains(c)).ToList());
             foreach (var card in leaving)
             {
+                var host = card.AttachedToId is int hostId && State.TryGetCard(hostId, out var found) ? found : null;
+                card.Phased = new PhasedStatus(card.ControllerId, host, isIndirect: leaving.Contains(host));
+                if (until != null && !card.Phased.IsIndirect) State.LinkedPhases.Add((card, until, until.ZoneChangeCount, returnsTapped));
                 State.Combat?.Remove(card.InstanceId);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Remove(card);
                 State.GetPlayer(card.OwnerId).MutableZone(ZoneType.PhasedOut).Add(card);
                 card.Zone = ZoneType.PhasedOut;
             }
             State.Touch();
-            if (leaving.Count > 0) WriteLog($"{string.Join(", ", leaving.Select(c => c.Name))} {(leaving.Count == 1 ? "phases" : "phase")} out.");
+            if (leaving.Count > 0) RaisePhasing(leaving, isOut: true);
             foreach (var card in leaving) Trigger(new TriggerEvent(TriggerType.PhasesOut) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }
 
-        /// <summary>Without the cards of players who have left the game, who took them along (702.26k).</summary>
-        private List<CardInstance> FindPhasedOut() => State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && !c.HasLeftGame).ToList();
+        private void RaisePhasing(IReadOnlyCollection<CardInstance> cards, bool isOut) =>
+            Raise(new PermanentsPhased(cards.Select(c => c.InstanceId).ToList(), isOut), $"{string.Join(", ", cards.Select(c => c.Name))} {(cards.Count == 1 ? "phases" : "phase")} {(isOut ? "out" : "in")}.");
 
-        /// <summary>Nothing enters the battlefield by this, so no ability triggers and no counters are lost.</summary>
-        private void PhaseIn(PlayerState player)
+        /// <summary>Without the cards of players who have left the game, who took them along (702.26k).</summary>
+        private List<CardInstance> FindPhasedOut() => State.Players.SelectMany(p => p.MutableZone(ZoneType.PhasedOut)).Where(c => !c.HasLeftGame).ToList();
+
+        /// <summary>
+        /// The first thing in an untap step: this player's permanents with phasing phase out, and at the same moment those come back that phased
+        /// out under the player's control, whoever controls them now (502.1 and 702.26a).
+        /// </summary>
+        private void TakeTurnsPhasing(PlayerState player)
         {
-            var away = FindPhasedOut();
-            // What is attached to something comes back together with it, whoever controls it.
-            PhaseIn(away, away.Where(c => c.ControllerId == player.PlayerId && !away.Any(host => host.InstanceId == c.AttachedToId) && State.LinkedPhases.All(l => l.Card != c)).ToList());
+            var returning = FindPhasedOut().Where(c => !IsWaitingForHost(c) && (c.Phased == null ? c.ControllerId : c.Phased.UnderPlayerId ?? player.PlayerId) == player.PlayerId && State.LinkedPhases.All(l => l.Card != c)).ToList();
+            var leaving = player.Battlefield.Where(c => c.HasKeyword(Keyword.Phasing)).Select(c => c.InstanceId).ToList();
+            if (leaving.Count > 0) ((IGameEffects)this).PhaseOut(leaving);
+            PhaseIn(returning);
         }
 
-        private void PhaseIn(IReadOnlyList<CardInstance> away, List<CardInstance> returning)
+        /// <summary>Whether it went along with a permanent that is still away. If that is gone for good, it comes back alone.</summary>
+        private bool IsWaitingForHost(CardInstance card) => card.Phased?.IsIndirect == true && card.AttachedToId is int id && State.TryGetCard(id, out var host) && host.Zone == ZoneType.PhasedOut &&
+            !host.HasLeftGame && host.ZoneChangeCount == card.Phased.HostZoneChanges;
+
+        /// <summary>Nothing enters the battlefield by this, so no such ability triggers and no counters are lost.</summary>
+        private void PhaseIn(List<CardInstance> returning)
         {
-            for (var i = 0; i < returning.Count; i++) returning.AddRange(away.Where(c => c.AttachedToId == returning[i].InstanceId && !returning.Contains(c)).ToList());
+            var away = FindPhasedOut();
+            // What went along with something comes back together with it, whoever controls it.
+            for (var i = 0; i < returning.Count; i++) returning.AddRange(away.Where(c => c.Phased?.IsIndirect == true && c.AttachedToId == returning[i].InstanceId && !returning.Contains(c)).ToList());
+            if (returning.Count == 0) return;
             foreach (var card in returning)
             {
                 State.GetPlayer(card.OwnerId).MutableZone(ZoneType.PhasedOut).Remove(card);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Add(card);
                 card.Zone = ZoneType.Battlefield;
+            }
+            foreach (var card in returning)
+            {
+                // It is still attached if that is the same object as before (702.26i). State-based actions do the rest.
+                if (card.AttachedToId is int id && !(State.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield && (card.Phased == null || host.ZoneChangeCount == card.Phased.HostZoneChanges))) card.AttachedToId = null;
+                if (card.AttachedToPlayerId is int cursed && State.GetPlayer(cursed).HasLost) card.AttachedToPlayerId = null;
+                card.Phased = null;
                 // The copy of its spell was gone in the meantime (723.3c).
                 if (card.IsPrepared) AddPreparedCopy(card);
             }
-            if (returning.Count == 0) return;
             State.Touch();
-            WriteLog($"{string.Join(", ", returning.Select(c => c.Name))} {(returning.Count == 1 ? "phases" : "phase")} in.");
+            RaisePhasing(returning, isOut: false);
+            var moment = new object();
+            foreach (var card in returning) Trigger(new TriggerEvent(TriggerType.PhasesIn) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }
 
         // ---------------------------------------------------------------- Becoming a copy
@@ -116,8 +141,7 @@ namespace Commander.Core.Engine
             if (links.Count == 0) return;
             State.LinkedPhases.RemoveAll(links.Contains);
             foreach (var link in links.Where(l => l.ReturnsTapped)) link.Card.IsTapped = true;
-            var away = FindPhasedOut();
-            PhaseIn(away, links.Select(l => l.Card).Where(away.Contains).ToList());
+            PhaseIn(links.Select(l => l.Card).Intersect(FindPhasedOut()).ToList());
         }
 
         private bool HasCardsToReturn()
@@ -461,7 +485,7 @@ namespace Commander.Core.Engine
             if (face.HasType("Battle"))
             {
                 var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose an opponent to protect it.",
-                    State.TurnOrderFrom(controllerId).Where(p => p != player).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+                    FindProtectors(face.HasType("Siege"), controllerId).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
                 yield return ask;
                 protectorId = ask.Value;
             }

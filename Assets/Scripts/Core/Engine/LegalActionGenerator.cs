@@ -184,6 +184,7 @@ namespace Commander.Core.Engine
         public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, AttackingCreature attack)
         {
             var attacker = state.GetCard(attack.CardId);
+            if (CombatDivision.IsShared(state, attack)) return CombatDivision.DivideAsUsual(state, attack);
             if (ActionRules.TramplesOverPlaneswalker(state, attack)) return DivideOverPlaneswalker(state, attack, attacker);
 
             // An attacker with trample whose blockers are all gone deals its damage to what it attacks.

@@ -55,6 +55,7 @@ namespace Commander.Core.State
         public const string Daybound = "Daybound";
         public const string Nightbound = "Nightbound";
         public const string Riot = "Riot";
+        public const string Phasing = "Phasing";
         public const string Buyback = "Buyback";
 
         /// <summary>Followed by the number of the player who did it, because goaded creatures avoid that player.</summary>
@@ -112,7 +113,7 @@ namespace Commander.Core.State
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
+            NonbasicLandwalk, SplitSecond, Rebound, Riot, Phasing, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
         };
 
         /// <summary>

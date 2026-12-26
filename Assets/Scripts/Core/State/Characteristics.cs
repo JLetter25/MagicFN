@@ -103,6 +103,7 @@ namespace Commander.Core.State
         public IReadOnlyList<ActivatedAbility> Activated => Read(_activated, Aspects.Abilities);
         public IReadOnlyList<StaticAbility> Statics => Read(_statics, Aspects.Abilities);
         public IReadOnlyList<ManaOption> ManaOptions => Read(_manaOptions, Aspects.Abilities);
+        internal bool HasManaAbility => CardBehavior.IsAnyForMana(ManaOptions, Activated, Statics);
         public int Power { get => Read(_power, Aspects.Stats); internal set => _power = value; }
         public int Toughness { get => Read(_toughness, Aspects.Stats); internal set => _toughness = value; }
 

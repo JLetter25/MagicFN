@@ -381,7 +381,7 @@ namespace Commander.Core.Effects
             var cards = c.Controller.Graveyard.Where(o => filter.Matches(o, c)).ToList();
             var chooser = who.Find(c).FirstOrDefault();
             if (chooser == null || cards.Count == 0) yield break;
-            var ask = ChoiceRequest.ForCards(chooser.PlayerId, $"{c.Source.Name}: choose a card in the graveyard of {c.Controller.Name}.", cards, "Choose {0}");
+            var ask = ChoiceRequest.ForCards(chooser.PlayerId, $"{c.Source.Name}: choose a card in the graveyard of {c.Controller.Name}.", cards, "Choose {0}").OrSomebodyElse();
             yield return ask;
             if (ask.CardId is int id) c.Selected.Add(id);
         }

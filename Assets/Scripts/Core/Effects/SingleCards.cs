@@ -228,9 +228,10 @@ namespace Commander.Core.Effects
         {
             var spells = new List<CardInstance>();
             foreach (var player in PlayerSet.Everyone.Find(c)) spells.AddRange(ExileUntil(c, player, o => !o.Face.IsLand).Where(o => !o.Face.IsLand));
-            var opponent = OpponentsOf(c).FirstOrDefault();
-            if (opponent == null || spells.Count == 0) yield break;
-            var ask = Pick(c, opponent, $"choose a card that {c.Controller.Name} can't cast.", spells, "Choose {0}");
+            if (spells.Count == 0) yield break;
+            foreach (var request in new ChooseOpponent(PlayerSet.Opponents, false).Run(c)) yield return request;
+            if (!(ChooseOpponent.Chosen.Find(c).FirstOrDefault() is PlayerState opponent)) yield break;
+            var ask = Pick(c, opponent, $"choose a card that {c.Controller.Name} can't cast.", spells, "Choose {0}").OrSomebodyElse();
             yield return ask;
             spells.RemoveAll(o => o.InstanceId == ask.CardId);
             for (var i = 0; i < 2 && spells.Count > 0; i++)
@@ -402,9 +403,10 @@ namespace Commander.Core.Effects
             var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
             if (opponent == null) yield break;
             var count = c.Remember(c.Source).Counters.TryGetValue("influence", out var n) ? n : 0;
-            var ask = YesOrNo(c, opponent, $"let {c.Controller.Name} draw a card? Otherwise they mill {count} and you lose life equal to the total mana value.", "Let them draw", "Let them mill");
-            yield return ask;
-            if (ask.IsYes)
+            // Nobody can choose a draw that is not possible, also not for another player (121.3a).
+            var ask = !c.State.CanDraw(c.Controller) ? null : YesOrNo(c, opponent, $"let {c.Controller.Name} draw a card? Otherwise they mill {count} and you lose life equal to the total mana value.", "Let them draw", "Let them mill");
+            if (ask != null) yield return ask;
+            if (ask?.IsYes == true)
             {
                 foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
                 yield break;
@@ -433,7 +435,7 @@ namespace Commander.Core.Effects
             var away = new List<CardInstance>();
             while (opponent != null && away.Count < Math.Min(chosen, found.Count))
             {
-                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s graveyard.", found.Except(away), "Choose {0}");
+                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s graveyard.", found.Except(away), "Choose {0}").OrSomebodyElse();
                 yield return ask;
                 away.Add(c.State.GetCard(ask.CardId.Value));
             }
@@ -451,7 +453,7 @@ namespace Commander.Core.Effects
             var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
             if (opponent != null && found.Count > 0)
             {
-                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s hand. The rest go into their graveyard.", found, "Choose {0}");
+                var ask = Pick(c, opponent, $"choose a card that goes into {c.Controller.Name}'s hand. The rest go into their graveyard.", found, "Choose {0}").OrSomebodyElse();
                 yield return ask;
                 c.Game.MoveCard(ask.CardId.Value, ZoneType.Hand);
                 found.RemoveAll(o => o.InstanceId == ask.CardId);
@@ -718,6 +720,7 @@ namespace Commander.Core.Effects
             {
                 var ask = ChooseCreatureType.CreateRequest(c.State, player.PlayerId, c.Source, c.Source.Name, Subtypes.CreatureTypes);
                 yield return ask;
+                if (ask.WasLeftOpen) continue;
                 c.Game.Write($"{player.Name} chooses {ask.Answer.Label}.");
                 types.Add(ask.Answer.Label);
             }
@@ -849,7 +852,7 @@ namespace Commander.Core.Effects
             {
                 var ask = YesOrNo(c, opponent, $"choose fame ({c.Controller.Name} takes a creature of yours for the turn) or fortune (they draw a card and get a Treasure).", "Fame", "Fortune");
                 yield return ask;
-                (ask.IsYes ? fame : fortune).Add(opponent);
+                if (!ask.WasLeftOpen) (ask.IsYes ? fame : fortune).Add(opponent);
             }
             var taken = new List<CardInstance>();
             foreach (var opponent in fame)
@@ -942,7 +945,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> UginTheIneffable(EffectContext c, CardDefinition token)
         {
             var card = c.Controller.Library.FirstOrDefault();
-            if (card != null) c.Game.ExileFaceDown(new[] { card.InstanceId });
+            if (card != null) c.Game.ExileFaceDown(new[] { card.InstanceId }, c.ControllerId);
             var count = card?.ZoneChangeCount;
             var made = new List<int>();
             foreach (var request in c.CreateTokens(c.ControllerId, token, 1, created: made)) yield return request;

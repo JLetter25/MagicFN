@@ -192,8 +192,9 @@ namespace Commander.Core.Engine
             return card.IsPlaneswalker ? card.ControllerId : (int?)null;
         }
 
-        /// <summary>False when the player, planeswalker or battle that this creature attacks is no longer there to be damaged.</summary>
-        public static bool CanDamageTarget(GameState state, AttackingCreature attack) => !attack.HasLostTarget && GetDefendingPlayer(state, attack.Target) != null;
+        /// <summary>False when the player, planeswalker or battle that this creature attacks is no longer there to be damaged. A battle may be without a protector.</summary>
+        public static bool CanDamageTarget(GameState state, AttackingCreature attack) => !attack.HasLostTarget &&
+            (GetDefendingPlayer(state, attack.Target) != null || (attack.Target.CardId is int id && state.TryGetCard(id, out var card) && card.Zone == ZoneType.Battlefield && card.IsBattle));
 
         /// <summary>Checks one blocker by itself. Menace also depends on the other blocks.</summary>
         public static string GetBlockerError(GameState state, int playerId, BlockDeclaration block)
@@ -386,6 +387,11 @@ namespace Commander.Core.Engine
         internal static bool CanDivideDamage(GameState state, AttackingCreature attack)
         {
             if (attack.BlockerIds.Count > 1 || DamagesAsUnblocked(state, attack)) return true;
+            if (CombatDivision.IsShared(state, attack))
+            {
+                var (targets, damage) = (CombatDivision.FindLevels(state, attack).Select(l => l.Target).ToList(), GetCombatDamage(state, state.GetCard(attack.CardId)));
+                return targets.Count(t => CombatDivision.CanBeLegal(state, attack, new[] { new DamageAssignment(t, 1) }, targets, damage - 1)) > 1;
+            }
             var usual = LegalActionGenerator.GetDefaultAssignment(state, attack);
             if (TramplesOverPlaneswalker(state, attack)) return usual.Count(p => p.Amount > 0) > 1 && usual.Any(p => p.Target.PlayerId != null && p.Amount > 0);
             // With trample, the only blocker can get more than it needs. When it needs everything, there is nothing to choose.
@@ -403,16 +409,10 @@ namespace Commander.Core.Engine
             {
                 return state.Combat.FindBlockedBy(creatureId).Select(a => (GameTarget.Card(a.CardId), GetLethalDamage(state.GetCard(creatureId), state.GetCard(a.CardId)), 0)).ToList();
             }
-            var isOverPlaneswalker = TramplesOverPlaneswalker(state, attack);
-            var before = isOverPlaneswalker ? GetDamageBeforePlayer(state, attack) : 0;
+            var before = TramplesOverPlaneswalker(state, attack) ? GetDamageBeforePlayer(state, attack) : 0;
             // A planeswalker that is a creature as well can block what attacks it. It needs the greater of both.
-            var shares = attack.BlockerIds.Select(id => (Target: GameTarget.Card(id), Needs: Math.Max(GetDamageBeforeTrample(state, attack, state.GetCard(id)), attack.Target.CardId == id ? before : 0), Level: 0)).ToList();
-            if (isOverPlaneswalker || state.GetCard(creatureId).HasKeyword(Keyword.Trample))
-            {
-                if (CanDamageTarget(state, attack) && shares.All(s => s.Target != attack.Target)) shares.Add((attack.Target, before, 1));
-                if (isOverPlaneswalker) shares.Add((GameTarget.Player(attack.DefendingPlayerId), 0, 2));
-            }
-            return shares;
+            return CombatDivision.FindLevels(state, attack)
+                .Select(l => (l.Target, Math.Max(l.Level == 0 ? GetDamageBeforeTrample(state, attack, state.GetCard(l.Target.CardId.Value)) : 0, l.Target == attack.Target ? before : 0), l.Level)).ToList();
         }
 
         internal static string GetBlockError(GameState state, DeclareBlockers action)
@@ -494,7 +494,8 @@ namespace Commander.Core.Engine
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
             int For(GameTarget target) => action.Parts.Where(p => p.Target == target).Sum(p => p.Amount);
             var beyond = action.Parts.Where(p => !blockers.Contains(p.Target) && p.Amount > 0).ToList();
-            if (beyond.Count == 0) return null;
+            var isLegal = CombatDivision.CanBeLegal(state, attack, action.Parts, Array.Empty<GameTarget>(), 0);
+            if (beyond.Count == 0) return isLegal ? null : "Damage of another attacker goes on past one of these creatures, so it needs lethal damage.";
             // As though it weren't blocked: then everything goes to what it attacks.
             var isUnblocked = DamagesAsUnblocked(state, attack) && blockers.All(b => For(b) == 0);
             var isOverPlaneswalker = TramplesOverPlaneswalker(state, attack);
@@ -504,10 +505,11 @@ namespace Commander.Core.Engine
             {
                 return "Damage can only go to creatures that block this attacker.";
             }
-            if (!isUnblocked && blockers.Any(b => For(b) < GetDamageBeforeTrample(state, attack, state.GetCard(b.CardId.Value)))) return "Every blocker needs lethal damage before the rest can trample over.";
-            return isOverPlaneswalker && For(player) > 0 && For(attack.Target) < GetDamageBeforePlayer(state, attack)
+            if (isLegal) return null;
+            var hasEnough = isUnblocked || blockers.All(b => For(b) >= GetDamageBeforeTrample(state, attack, state.GetCard(b.CardId.Value)));
+            return hasEnough && isOverPlaneswalker && For(player) > 0 && For(attack.Target) < GetDamageBeforePlayer(state, attack)
                 ? $"{state.GetCard(attack.Target.CardId.Value).Name} needs {GetDamageBeforePlayer(state, attack)} damage before the rest can go to its controller."
-                : null;
+                : "Every blocker needs lethal damage before the rest can trample over.";
         }
 
         /// <summary>For "no more than one creature can attack each combat".</summary>
@@ -992,7 +994,8 @@ namespace Commander.Core.Engine
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
-            if (!ability.IsNoAbility && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (!ability.IsNoAbility && state.FindRules(RuleType.CannotActivate, player).Any(r => !(ability.IsManaAbility && r.Ability.Rule.AllowsMana) &&
+                (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";

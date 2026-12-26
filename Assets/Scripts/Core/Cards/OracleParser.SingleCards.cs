@@ -467,7 +467,7 @@ namespace Commander.Core.Cards
             },
             // Moonsilver Key
             ["Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."] = p =>
-                new SearchLibrary(Such("artifact card with a mana ability or basic land card", (o, _) => (o.Face.HasType("Artifact") && o.Face.Behavior.ManaOptions.Count > 0) || (o.Face.IsLand && o.Face.HasType("Basic"))), ZoneType.Hand),
+                new SearchLibrary(Such("artifact card with a mana ability or basic land card", (o, _) => (o.Face.HasType("Artifact") && o.Face.Behavior.HasManaAbility) || (o.Face.IsLand && o.Face.HasType("Basic"))), ZoneType.Hand),
             // Anticausal Vestige
             ["draw a card, then you may put a permanent card with mana value less than or equal to the number of lands you control from your hand onto the battlefield tapped."] = p => new Sequence(new DrawCards(PlayerSet.You, 1),
                 new ChooseCards(PlayerSet.You, new CardFilter("permanent card") { IsPermanentCard = true, Where = (o, c) => o.ManaValue <= c.Controller.Battlefield.Count(l => l.Effective.HasType("Land")) }, ZoneType.Hand, 1) { IsUpTo = true },

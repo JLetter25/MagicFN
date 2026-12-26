@@ -41,6 +41,12 @@ namespace Commander.Core.Effects
         public IReadOnlyList<string> AllOf { get; internal set; } = Array.Empty<string>();
         public IReadOnlyList<string> NoneOf { get; internal set; } = Array.Empty<string>();
 
+        /// <summary>At least one of these, when each has words of its own: "creature or basic land card". Empty allows all.</summary>
+        internal IReadOnlyList<CardFilter> Kinds { get; set; } = Array.Empty<CardFilter>();
+
+        /// <summary>Every type that the words name.</summary>
+        internal IEnumerable<string> Types => AllOf.Concat(AnyOf).Concat(Kinds.SelectMany(k => k.Types));
+
         /// <summary>Who controls the card or, outside the battlefield and stack, who owns it.</summary>
         public Side Side { get; internal set; }
 
@@ -62,6 +68,16 @@ namespace Commander.Core.Effects
         public bool IsPermanentCard { get; internal set; }
         public int? MinManaValue { get; internal set; }
         public int? MaxManaValue { get; internal set; }
+        internal bool LimitsManaValue => MinManaValue != null || MaxManaValue != null;
+        private CardFilter _withoutManaValue;
+
+        private CardFilter CreateWithoutManaValue()
+        {
+            var filter = (CardFilter)MemberwiseClone();
+            (filter.MinManaValue, filter.MaxManaValue, filter.Kinds) = (null, null, Array.Empty<CardFilter>());
+            return filter;
+        }
+
         public int? MinPower { get; internal set; }
         public int? MaxPower { get; internal set; }
         public int? MaxToughness { get; internal set; }
@@ -86,13 +102,14 @@ namespace Commander.Core.Effects
             var looks = card.Effective;
             if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
             if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType)) return false;
+            if (Kinds.Count > 0 && !Kinds.Any(k => k.Matches(card, context))) return false;
             if (!FitsChosenType(looks.HasType, context.ChosenType)) return false;
             if (Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) return false;
             if (NotColors.Any(looks.Colors.Contains)) return false;
             if (IsPermanentCard && !looks.IsPermanent) return false;
             if (IsTapped != null && card.IsTapped != IsTapped) return false;
             if (IsToken != null && card.IsToken != IsToken) return false;
-            if (IsFaceDown != null && card.IsFaceDown != IsFaceDown) return false;
+            if (IsFaceDown != null && (card.IsFaceDown || card.IsHidden) != IsFaceDown) return false;
             if (IsAttacking != null || IsBlocking != null)
             {
                 var attackers = context.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>();
@@ -115,6 +132,7 @@ namespace Commander.Core.Effects
             var looks = card.Looks;
             if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
             if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType) || !FitsChosenType(looks.HasType, context.ChosenType)) return false;
+            if (Kinds.Count > 0 && !Kinds.Any(k => k.MatchesSnapshot(card, context))) return false;
             if ((Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) || NotColors.Any(looks.Colors.Contains)) return false;
             if ((IsPermanentCard && !looks.IsPermanent) || (IsToken != null && context.State.GetCard(card.CardId).IsToken != IsToken)) return false;
             if (IsFaceDown != null && Cards.FaceDown.Is(card.Face) != IsFaceDown) return false;
@@ -125,8 +143,18 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up.</summary>
-        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context)
+        /// <param name="card">The card.</param>
+        /// <param name="faceIndex">Its face.</param>
+        /// <param name="context">Who asks.</param>
+        /// <param name="manaValueWithX">The mana value once X has been chosen. Null counts X as 0.</param>
+        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context, int? manaValueWithX = null)
         {
+            if (Kinds.Count > 0 && !Kinds.Any(k => k.MatchesSpell(card, faceIndex, context, manaValueWithX))) return false;
+            if (manaValueWithX is int withX && LimitsManaValue)
+            {
+                _withoutManaValue ??= CreateWithoutManaValue();
+                return !(withX < MinManaValue) && !(withX > MaxManaValue) && _withoutManaValue.MatchesSpell(card, faceIndex, context);
+            }
             if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
             var face = card.GetFace(faceIndex);
             if (IsFaceDown != null && Cards.FaceDown.Is(face) != IsFaceDown) return false;
@@ -144,7 +172,7 @@ namespace Commander.Core.Effects
         {
             if (card != null) return Matches(card, new EffectContext(card.Game, card, card.ControllerId));
             var manaValue = face.ManaCost?.ManaValue ?? 0;
-            return Where == null && (IsFaceDown == null || Cards.FaceDown.Is(face) == IsFaceDown) && (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
+            return Where == null && (Kinds.Count == 0 || Kinds.Any(k => k.MatchesFace(face, null))) && (IsFaceDown == null || Cards.FaceDown.Is(face) == IsFaceDown) && (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
                    (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) && !(manaValue < MinManaValue) && !(manaValue > MaxManaValue);
         }
 
@@ -158,8 +186,11 @@ namespace Commander.Core.Effects
             var cards = zone == ZoneType.Stack
                 ? context.State.Stack.Where(i => i.Kind == StackItemKind.Spell).Select(i => context.State.GetCard(i.SourceCardId))
                 : context.State.LivingPlayers.SelectMany(p => p.GetZone(zone));
-            return cards.Where(card => Matches(card, context));
+            // A card that was exiled face down has no characteristics (406.3).
+            return cards.Where(card => Matches(card, context) && !(zone == ZoneType.Exile && card.IsHidden && AsksForLooks));
         }
+
+        private bool AsksForLooks => AnyOf.Count + AllOf.Count + Kinds.Count + Colors.Count > 0 || IsPermanentCard || MinManaValue > 0 || MinPower != null || MaxPower != null || MaxToughness != null || WithKeyword != null;
 
         public override string ToString() => Text;
     }

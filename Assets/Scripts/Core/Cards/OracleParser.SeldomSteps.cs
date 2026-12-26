@@ -98,7 +98,7 @@ namespace Commander.Core.Cards
 
         /// <summary>For gravestorm.</summary>
         private static readonly Amount PermanentsBuried = new Amount("the permanents put into graveyards from the battlefield this turn",
-            c => c.State.History.Count(e => e.Type == TriggerType.PutIntoGraveyard && e.CameFrom == ZoneType.Battlefield));
+            c => c.State.History.Count(e => e.Type == TriggerType.Dies));
 
         private static readonly Regex KnownFromEvent = new Regex("^(?:that amount|the amount of life you (?:gained|lost)|the number of cards looked at while scrying this way|the number of counters on that creature)$", Options);
 

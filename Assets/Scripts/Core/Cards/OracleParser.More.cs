@@ -64,8 +64,8 @@ namespace Commander.Core.Cards
                 else if (cost != null) p._scope.Mention(null);
                 var whenYouDo = p.ParseWhenYouDo(m.Groups["then"].Value);
                 if (whenYouDo == null) return null;
-                if (!may) return new IfYouDo(first, whenYouDo);
-                return new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", new IfYouDo(first, whenYouDo)) { Cost = cost };
+                var both = WhenDone(first, whenYouDo);
+                return !may ? both : new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", both) { Cost = cost };
             }),
             new Rule(@"Repeat the following process (?<n>#) times\. (?<then>.+)", (p, m) =>
             {
@@ -431,7 +431,9 @@ namespace Commander.Core.Cards
             new Rule("return ~ from your graveyard to (?<to>the battlefield|your hand)(?<tapped> tapped)?", (p, m) =>
             {
                 p._scope.Mention(CardSet.Selected);
-                return new MoveToZone(CardSet.Source, m.Groups["to"].Value.EndsWith("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success, SelectsCards = true };
+                // An Aura that somebody else controlled goes to its owner's graveyard, and "your" is about who controlled it.
+                var inYours = new CardSet(CardSet.Source.Text, c => CardSet.Source.Find(c).Where(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId));
+                return new MoveToZone(inYours, m.Groups["to"].Value.EndsWith("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success, SelectsCards = true };
             }),
             new Rule("put ~ from your hand onto the battlefield(?<tapped> tapped)?", (p, m) => new MoveToZone(CardSet.Source, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success }),
             new Rule("remove (?<cards>target attacking .+?) from combat(?<untap> and untap it)?", (p, m) => p.On(m, c =>
@@ -470,6 +472,14 @@ namespace Commander.Core.Cards
                 if (made == null) p._scope.That = before;
                 p._scope.Those = CardSet.Selected;
                 return made;
+            }),
+            // One copy of each, and not that many copies of all of them.
+            new Rule("for each (?:creature|permanent|artifact|enchantment|land|planeswalker) destroyed this way, create a token that's a copy of (?:that [a-z]+|it)", (p, m) =>
+            {
+                if (p._scope.Destroyed == null) return null;
+                p._scope.Destroyed.SelectsCards = true;
+                p._scope.It = p._scope.That = p._scope.Those = CardSet.Selected;
+                return new CreateTokenCopy(CardSet.Selected, 1);
             }),
             new Rule("(?<cards>~|it|target .+?) becomes? a copy of (?<of>.+?)(?:, except (?<except>.+?))?(?<eot> until end of turn)?", (p, m) =>
             {
@@ -542,15 +552,24 @@ namespace Commander.Core.Cards
                 else if (ParseType(word) is string type) types.Add(type);
                 else return null;
             }
-            var keywords = m.Groups["keywords"].Success ? ParseKeywords(m.Groups["keywords"].Value) : new string[0];
+            var isEveryType = TakeAllCreatureTypes(m.Groups["keywords"].Value, out var with);
+            var keywords = with.Length > 0 ? ParseKeywords(with) : new string[0];
             var (power, toughness) = (ParseNumber(m.Groups["p"].Value), ParseNumber(m.Groups["t"].Value));
             if (keywords == null || power == null || toughness == null) return null;
             // Without "it's still a land", or being an artifact creature, it stops being what it was (205.1a), as planeswalkers do for Sarkhan the Masterless.
             var isReplaced = !_saysStill && !types.Contains("Artifact");
             return On(m, c => new ChangeUntilEot(c, x => new Modification
             {
-                ReplacesTypes = isReplaced, AddTypes = types, SetColors = colors.Count > 0 ? colors : null, Keywords = keywords, SetPower = power.Evaluate(x), SetToughness = toughness.Evaluate(x)
+                ReplacesTypes = isReplaced, AddTypes = types, SetColors = colors.Count > 0 ? colors : null, Keywords = keywords, SetPower = power.Evaluate(x), SetToughness = toughness.Evaluate(x),
+                AddsEveryCreatureType = isEveryType
             }), allowGroups: true);
+        }
+
+        /// <summary>"With vigilance and all creature types": the types are no ability, and it does not have changeling.</summary>
+        private static bool TakeAllCreatureTypes(string words, out string rest)
+        {
+            rest = Regex.Replace(words, "(?:^|,? and )all creature types$", "", Options);
+            return rest.Length < words.Length;
         }
 
         // ---------------------------------------------------------------- Events
@@ -679,7 +698,6 @@ namespace Commander.Core.Cards
                 return spells == null ? null : Only(m, new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Hand, ForSpells = true, IsFree = true, Cards = spells.Value.Filter });
             }),
 
-            new StaticRule(@"If you would draw a card while your library has no cards in it, you win the game instead", (p, m) => Only(m, new RuleChange(RuleType.WinsInsteadOfDrawing) { Player = Side.You })),
             new StaticRule(@"You gain (?<keyword>protection from everything)", (p, m) => Only(m, new RuleChange(RuleType.PlayerHasKeyword) { Player = Side.You, Keyword = Keyword.ProtectionFrom + "everything" })),
 
             new StaticRule(@"Each creature gets \+1/\+1 for each other creature on the battlefield that shares at least one creature type with it", (p, m) =>
@@ -705,11 +723,11 @@ namespace Commander.Core.Cards
             new StaticRule(@"The ""legend rule"" doesn't apply to permanents you control", (p, m) => Only(m, new RuleChange(RuleType.IgnoresLegendRule) { Player = Side.You })),
             new StaticRule(@"If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead", (p, m) => new[]
             {
-                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.Draw) { Player = Side.You, Times = 2, ExceptFirstInDrawStep = true } }
+                new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.DrawsOtherwise) { Player = Side.You, Instead = new DrawCards(PlayerSet.You, 2), ExceptFirstInDrawStep = true } }
             }),
             new StaticRule(@"If (?:an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead|you would put one or more counters on a permanent(?: or player)?, put twice that many of each of those kinds of counters on that permanent(?: or player)? instead)", (p, m) => new[]
             {
-                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Times = 2 } }
+                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Times = 2, OnlyByEffects = m.Value.StartsWith("If an effect", StringComparison.OrdinalIgnoreCase) } }
             }.Where(_ => !m.Value.Contains("player"))),
             new StaticRule(@"If you would create (?:a|one or more) (?<names>Clue, Food, or Treasure) tokens?, instead create one of each", (p, m) => new[]
             {

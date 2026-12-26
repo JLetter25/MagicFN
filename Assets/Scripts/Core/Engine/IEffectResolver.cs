@@ -47,7 +47,12 @@ namespace Commander.Core.Engine
         /// <summary>Deals a different amount to each of them at the same time.</summary>
         void DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
+        /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
+
+        /// <summary>How many cards a player draws who should draw this many, for "if you would draw one or more cards, you draw that many cards plus one instead".</summary>
+        int CountDraws(int playerId, int count);
+        bool IsFirstDrawInDrawStep(int playerId);
 
         /// <summary>Discards cards without a question, as a cost does. What an effect says uses <see cref="DiscardByEffect"/>.</summary>
         void Discard(int playerId, IReadOnlyList<int> cardIds);
@@ -87,8 +92,8 @@ namespace Commander.Core.Engine
         /// <summary>How many cards a player really looks at for scry, after what changes the number.</summary>
         int FindScryCount(int playerId, int count);
 
-        /// <summary>Puts cards from the top of a library into the graveyard, as milling.</summary>
-        void Mill(int playerId, IReadOnlyList<int> cardIds);
+        /// <summary>Puts cards from the top of one or more libraries into the graveyards, as milling. All of them go at the same time.</summary>
+        void Mill(IReadOnlyList<int> cardIds);
 
         /// <summary>
         /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is
@@ -139,7 +144,8 @@ namespace Commander.Core.Engine
 
         /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
-        void SetTapped(int cardId, bool isTapped);
+        /// <param name="byPlayerId">Who taps it, when that is not the player whose spell or ability resolves.</param>
+        void SetTapped(int cardId, bool isTapped, int? byPlayerId = null);
         void Attach(int cardId, int toCardId);
         /// <summary>For an Aura that moves to a player, also from another one.</summary>
         void AttachToPlayer(int cardId, int playerId);
@@ -182,6 +188,9 @@ namespace Commander.Core.Engine
 
         /// <summary>The permanent stays tapped in its controller's next untap step.</summary>
         void SkipNextUntap(int cardId);
+
+        /// <summary>For "creatures target player controls don't untap during that player's next untap step", whichever they are by then.</summary>
+        void SkipNextUntap(int playerId, Func<CardInstance, bool> which);
 
         /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
         void RemoveMaximumHandSize(int playerId);

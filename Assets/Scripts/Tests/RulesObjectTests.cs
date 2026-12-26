@@ -177,7 +177,7 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             var doubler = new StaticAbility("Doubles all counters")
             {
-                Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Player = Side(true), Times = 2 }
+                Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Player = Side(true), Times = 2, OnlyByEffects = true }
             };
             var source = MockDecks.Card("Counter Doubler", "{G}", "Enchantment");
             CardCharacteristics.Of(source, 0).Behavior.Statics.Add(doubler);

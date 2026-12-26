@@ -17,7 +17,14 @@ namespace Commander.Core.Engine
             var card = new CardInstance(State, State.NextId++, definition, ownerId, isCommander, isToken);
             State.AddCard(card);
             PutIntoZone(card, zone, toBottom: true, faceIndex: 0, controllerId: ownerId);
+            if (zone == ZoneType.Battlefield && !isToken) GivePrintedCounters(card);
             return card;
+        }
+
+        /// <summary>For permanents that tests put onto the battlefield without the event of entering it.</summary>
+        private void GivePrintedCounters(CardInstance card)
+        {
+            foreach (var (type, amount) in FindPrintedCounters(card)) card.AddCounters(type, CountOnEntering(card, type, amount));
         }
 
         /// <summary>Moves a card right away. Commander replacement is the business of the caller.</summary>
@@ -26,6 +33,7 @@ namespace Commander.Core.Engine
         {
             if (text != null) WriteLog(text);
             MoveTogether(new[] { card }, destination, toBottom, faceIndex, controllerId);
+            if (card.Zone == ZoneType.Battlefield) GivePrintedCounters(card);
         }
 
         /// <summary>
@@ -273,12 +281,12 @@ namespace Commander.Core.Engine
         /// because more is what they want almost always, and adding before multiplying gives the most.
         /// </summary>
         private int ReplaceAmount(ReplacementType type, int playerId, CardInstance card, int amount, string counterType = null,
-            IReadOnlyCollection<CardInstance> except = null, CardDefinition token = null, int? doneBy = null)
+            IReadOnlyCollection<CardInstance> except = null, CardDefinition token = null, int? doneBy = null, bool isByEffect = true)
         {
             // Who puts counters on something can be another player than the one who controls it.
             var all = type != ReplacementType.PlaceCounters ? FindReplacements(type, playerId, card, except)
                 : FindReplacements(type, playerId, card, except).Where(r => !r.IsAboutWhoPuts).Concat(FindReplacements(type, doneBy ?? ActingPlayerId, card, except).Where(r => r.IsAboutWhoPuts));
-            foreach (var replacement in all.OrderBy(r => r.IsHalved ? int.MaxValue : r.Times))
+            foreach (var replacement in all.Where(r => isByEffect || !r.OnlyByEffects).OrderBy(r => r.IsHalved ? int.MaxValue : r.Times))
             {
                 if (replacement.IsHalved)
                 {
@@ -291,11 +299,11 @@ namespace Commander.Core.Engine
             return amount;
         }
 
-        void IGameEffects.Mill(int playerId, IReadOnlyList<int> cardIds)
+        void IGameEffects.Mill(IReadOnlyList<int> cardIds)
         {
             ((IGameEffects)this).MoveCards(cardIds, ZoneType.Graveyard);
             var moment = new object();
-            foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = playerId, Moment = moment });
+            foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = State.GetCard(id).OwnerId, Moment = moment });
         }
 
         int IGameEffects.FindScryCount(int playerId, int count) => ReplaceAmount(ReplacementType.Scry, playerId, null, count);
@@ -315,16 +323,8 @@ namespace Commander.Core.Engine
             else cards.Add(card);
             // Static abilities also work from the graveyard, and those of emblems from the command zone.
             if (zone == ZoneType.Battlefield || zone == ZoneType.Graveyard || zone == ZoneType.Command) card.Timestamp = State.NextId++;
-            if (zone == ZoneType.Battlefield)
-            {
-                card.SummoningSickness = true;
-                if (card.Face.IsPlaneswalker) card.AddCounters(CounterType.Loyalty, CountOnEntering(card, CounterType.Loyalty, card.Face.Loyalty));
-                if (card.Face.HasType("Battle")) card.AddCounters(CounterType.Defense, CountOnEntering(card, CounterType.Defense, card.Face.Defense));
-            }
-            else if (card.IsToken)
-            {
-                State.StrayTokens.Add(card);
-            }
+            if (zone == ZoneType.Battlefield) card.SummoningSickness = true;
+            else if (card.IsToken) State.StrayTokens.Add(card);
             State.Touch();
             if (zone == ZoneType.Command && card.IsCommander) Trigger(new TriggerEvent(TriggerType.PutIntoCommandZone) { Card = card, PlayerId = card.OwnerId });
         }
@@ -374,8 +374,9 @@ namespace Commander.Core.Engine
         /// <param name="entered">
         /// For permanents that enter together: gets the card, and the caller announces all of them afterwards.
         /// </param>
+        /// <param name="changes">The exceptions of a token that is a copy, for the counters among them.</param>
         private IEnumerable<ChoiceRequest> EnterBattlefield(CardInstance card, int controllerId, bool isTapped, int faceIndex,
-            StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null)
+            StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null, CopyChanges changes = null)
         {
             var player = State.GetPlayer(controllerId);
             if (copiedFace == null) faceIndex = FindFaceForEntering(card, faceIndex, wasCast: spell != null);
@@ -399,7 +400,6 @@ namespace Commander.Core.Engine
             var hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
 
             // What it copies comes first, because everything after that is about what it has become.
-            CopyChanges changes = null;
             var copiesOnlyThisTurn = false;
             (WhenYouDo Then, int CardId)? whenCopied = null;
             if (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
@@ -629,9 +629,6 @@ namespace Commander.Core.Engine
             card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
             card.ArtifactMana = spell != null && !card.IsToken ? spell.ArtifactMana : 0;
             card.SpellX = spell?.X ?? 0;
-            if (card.Face.HasLoyaltyX && card.SpellX > 0) card.AddCounters(CounterType.Loyalty, CountOnEntering(card, CounterType.Loyalty, card.SpellX));
-            // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
-            if (spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated")) card.AddCounters(CounterType.Loyalty, -2 * spell.PhyrexianPaidWithLife);
             if (enchantedPlayerId is int enchantedId)
             {
                 card.AttachedToPlayerId = enchantedId;
@@ -640,16 +637,18 @@ namespace Commander.Core.Engine
             // Animate Dead is attached to a card in a graveyard at first.
             if (attachTo != null && face.Behavior.Enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
             else if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
-            if (counters > 0) ChangeCounters(card, rule.CounterType, CountOnEntering(card, rule.CounterType, counters, entered), controllerId);
+            // It enters with all of its counters at once, so "that many plus one" happens only once for each kind.
+            var gets = FindPrintedCounters(card);
+            if (counters > 0) gets.Add((rule.CounterType, counters));
             foreach (var (counter, onlyIfType) in changes?.Counters ?? new List<(string Counter, string OnlyIfType)>())
             {
-                if (onlyIfType == null || face.HasType(onlyIfType)) ChangeCounters(card, counter, CountOnEntering(card, counter, 1, entered), controllerId);
+                if (onlyIfType == null || face.HasType(onlyIfType)) gets.Add((counter, 1));
             }
-            if (changes?.CountersOfX != null && spell?.X > 0) ChangeCounters(card, changes.CountersOfX, CountOnEntering(card, changes.CountersOfX, spell.X, entered), controllerId);
+            if (changes?.CountersOfX != null && spell?.X > 0) gets.Add((changes.CountersOfX, spell.X));
             foreach (var gift in (spell?.ManaGifts ?? Array.Empty<ManaGift>()).Where(g => g.Counter != null))
             {
                 var number = !gift.IsForEachCast ? 1 : player.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? tax / CommanderTaxStep : 0;
-                if (number > 0) ChangeCounters(card, gift.Counter, CountOnEntering(card, gift.Counter, number, entered), controllerId);
+                if (number > 0) gets.Add((gift.Counter, number));
             }
             if (spell?.ManaGifts.Any(g => g.GivesHaste) == true)
             {
@@ -657,16 +656,18 @@ namespace Commander.Core.Engine
                 ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, ends, controllerId));
             }
             foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
-            foreach (var (counter, count) in moreCounters) ChangeCounters(card, counter, CountOnEntering(card, counter, count, entered), controllerId);
-            AddCountersForEntering(card, entered);
+            gets.AddRange(moreCounters);
+            gets.AddRange(FindCountersForEntering(card, entered));
             for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
             {
                 var ask = ChoiceRequest.YesOrNo(controllerId, $"{card.Name} has riot. How does it enter?", card.InstanceId, "With a +1/+1 counter", "With haste");
                 var canGetCounter = !CannotGetCounters(card, CounterType.PlusOnePlusOne);
                 if (canGetCounter) yield return ask;
-                if (canGetCounter && ask.IsYes) ChangeCounters(card, CounterType.PlusOnePlusOne, CountOnEntering(card, CounterType.PlusOnePlusOne, 1, entered), controllerId);
+                if (canGetCounter && ask.IsYes) gets.Add((CounterType.PlusOnePlusOne, 1));
                 else ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, controllerId));
             }
+            // Compleated: two loyalty counters fewer for each symbol that was paid for with life.
+            GiveOnEntering(card, gets, entered, spell?.PhyrexianPaidWithLife > 0 && card.HasKeyword("Compleated") ? 2 * spell.PhyrexianPaidWithLife : 0);
             if (face.Behavior.IsSacrificedAfterFlash && spell?.WasSorceryTime == false)
             {
                 var changesNow = card.ZoneChangeCount;
@@ -703,11 +704,13 @@ namespace Commander.Core.Engine
                 {
                     var ask = new ChoiceRequest(ChoiceType.X, controllerId, $"{card.Name}: with which chapter does it start?", Enumerable.Range(1, card.Face.Behavior.LastChapter).Select(n => new ChoiceOption($"Chapter {n}", value: n)), card.InstanceId);
                     yield return ask;
-                    chapter = ask.Value;
+                    chapter = CountOnEntering(card, CounterType.Lore, ask.Value, entered);
                     // The chapters before it are skipped, so only this one triggers.
-                    card.AddCounters(CounterType.Lore, chapter - 1);
+                    card.AddCounters(CounterType.Lore, Math.Max(0, chapter - 1));
+                    chapter = Math.Min(chapter, 1);
                 }
-                ChangeCounters(card, CounterType.Lore, 1);
+                else chapter = CountOnEntering(card, CounterType.Lore, 1, entered);
+                ChangeCounters(card, CounterType.Lore, chapter, controllerId);
             }
             if (spell != null && faceIndex < 2 && copiedFace == null && card.IsRoom) AnnounceDoor(card, faceIndex, isFull: false);
             if (rule?.IsPrepared == true) ((IGameEffects)this).SetPrepared(card.InstanceId, true);
@@ -719,7 +722,7 @@ namespace Commander.Core.Engine
         private bool LosesAbilitiesOnEntering(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace)
         {
             if (((IGameEffects)this).IsEnteringWithoutAbilities && !card.IsToken) return true;
-            if (State.FindStatics(s => s.Change != null && (s.Change.RemovesAbilities || s.Change.SetsLandTypes)).Count == 0) return false;
+            if (State.FindStatics(s => s.Change?.TakesAllAbilities == true).Count == 0) return false;
             var before = (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp);
             var battlefield = State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield);
             battlefield.Add(card);
@@ -732,18 +735,40 @@ namespace Commander.Core.Engine
             return loses;
         }
 
+        /// <summary>The loyalty of a planeswalker and the defense of a battle.</summary>
+        private static List<(string Type, int Amount)> FindPrintedCounters(CardInstance card)
+        {
+            var found = new List<(string Type, int Amount)>();
+            if (card.Face.IsPlaneswalker) found.Add((CounterType.Loyalty, card.Face.Loyalty + (card.Face.HasLoyaltyX ? card.SpellX : 0)));
+            if (card.Face.HasType("Battle")) found.Add((CounterType.Defense, card.Face.Defense));
+            return found;
+        }
+
+        /// <param name="lessLoyalty">For compleated.</param>
+        private void GiveOnEntering(CardInstance card, IEnumerable<(string Type, int Amount)> gets, IReadOnlyCollection<CardInstance> together, int lessLoyalty = 0)
+        {
+            foreach (var (type, amount) in gets.GroupBy(g => g.Type).Select(g => (g.Key, g.Sum(o => o.Amount))).ToList())
+            {
+                var number = CountOnEntering(card, type, amount, together);
+                // Its controller decides whether these are taken away before or after the number is changed, and wants the higher one.
+                if (type == CounterType.Loyalty && lessLoyalty > 0) number = Math.Max(0, Math.Max(number - lessLoyalty, CountOnEntering(card, type, Math.Max(0, amount - lessLoyalty), together)));
+                ChangeCounters(card, type, number, card.ControllerId);
+            }
+        }
+
         /// <summary>For "Each other creature you control enters with an additional +1/+1 counter on it."</summary>
         /// <param name="card">Has just entered.</param>
         /// <param name="together">What entered at the same time. Those permanents were not there yet to have a say.</param>
-        private void AddCountersForEntering(CardInstance card, IReadOnlyCollection<CardInstance> together)
+        private List<(string Type, int Amount)> FindCountersForEntering(CardInstance card, IReadOnlyCollection<CardInstance> together)
         {
+            var gets = new List<(string Type, int Amount)>();
             // An amount such as "equal to its toughness" is about the permanent with the ability.
             foreach (var active in State.FindStatics(s => s.Replacement?.Type == ReplacementType.EntersWithCounters && (s.Replacement.Amount != null || s.Replacement.AmountFor != null)).Where(s => together?.Contains(s.Source) != true).ToList())
             {
                 var context = new EffectContext(State, active.Source, active.ControllerId);
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
                 var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
-                if (count > 0) ChangeCounters(card, active.Ability.Replacement.CounterType, CountOnEntering(card, active.Ability.Replacement.CounterType, count, together), card.ControllerId);
+                if (count > 0) gets.Add((active.Ability.Replacement.CounterType, count));
                 if (active.Ability.Replacement.Becomes is Modification change) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, change, Duration.Permanent, active.ControllerId));
                 // "... and as a Mutant in addition to its other types."
                 if (active.Ability.Replacement.AddsTypes is IReadOnlyList<string> types)
@@ -751,10 +776,8 @@ namespace Commander.Core.Engine
                     ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = types }, Duration.Permanent, active.ControllerId));
                 }
             }
-            foreach (var replacement in FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null && r.AmountFor == null).ToList())
-            {
-                ChangeCounters(card, replacement.CounterType, CountOnEntering(card, replacement.CounterType, replacement.Plus, together), card.ControllerId);
-            }
+            gets.AddRange(FindReplacements(ReplacementType.EntersWithCounters, card.ControllerId, card, together).Where(r => r.Amount == null && r.AmountFor == null).Select(r => (r.CounterType, r.Plus)));
+            return gets;
         }
 
         /// <summary>A card must not look as if it worked when some of its text does nothing.</summary>
@@ -804,7 +827,7 @@ namespace Commander.Core.Engine
                 var token = CreateCard(player.PlayerId, definition, ZoneType.Battlefield, isToken: true);
                 token.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
                 Raise(new TokenCreated(token.InstanceId, player.PlayerId));
-                AddCountersForEntering(token, tokens);
+                GiveOnEntering(token, FindPrintedCounters(token).Concat(FindCountersForEntering(token, tokens)), tokens);
                 tokens.Add(token);
             }
             if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
@@ -844,7 +867,7 @@ namespace Commander.Core.Engine
                 {
                     var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
                     State.AddCard(token);
-                    foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered)) yield return request;
+                    foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered, changes: changes)) yield return request;
                     // An Aura with nothing to enchant is not created at all.
                     if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
                 }
@@ -875,7 +898,7 @@ namespace Commander.Core.Engine
         private static bool MakesCreature(CardInstance card) => card.Effective.Statics.Any(s => s.AppliesTo == TriggerSubject.Attached && s.Change?.AddTypes?.Contains("Creature") == true);
 
         /// <summary>"~ can be attached only to a creature with power 4 or greater."</summary>
-        private static bool MayAttachTo(CardInstance card, CardInstance to) => card.Effective.Statics.Where(s => s.Rule?.Type == RuleType.AttachesOnlyTo)
+        internal static bool MayAttachTo(CardInstance card, CardInstance to) => card.Effective.Statics.Where(s => s.Rule?.Type == RuleType.AttachesOnlyTo)
             .All(s => s.Rule.Cards.Matches(to, new EffectContext(card.Game, card, card.ControllerId)));
 
         // ---------------------------------------------------------------- Commanders

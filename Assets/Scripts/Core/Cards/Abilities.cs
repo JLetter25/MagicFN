@@ -484,8 +484,6 @@ namespace Commander.Core.Cards
 
     public enum ReplacementType
     {
-        /// <summary>The number of cards for each card that would be drawn.</summary>
-        Draw,
         GainLife,
         CreateTokens,
         PlaceCounters,
@@ -535,8 +533,8 @@ namespace Commander.Core.Cards
         public int Times { get; internal set; } = 1;
         public int Plus { get; internal set; }
 
-        /// <summary>For draws "except the first one you draw in each of your draw steps".</summary>
-        public bool ExceptFirstInDrawStep { get; internal set; }
+        /// <summary>For "if an effect would put one or more counters": not for costs, combat damage and the lore counter of each turn.</summary>
+        internal bool OnlyByEffects { get; set; }
 
         /// <summary>For "if a card would be put into a graveyard": tokens are no cards, so they still die.</summary>
         internal bool OnlyCards { get; set; }
@@ -671,6 +669,9 @@ namespace Commander.Core.Cards
         /// land loses the abilities that are written on it.
         /// </summary>
         public bool SetsLandTypes { get; internal set; }
+
+        /// <summary>Whether nothing is left of the rules text of what it changes.</summary>
+        internal bool TakesAllAbilities => RemovesAbilities || SetsLandTypes;
 
         /// <summary>For "loses flying".</summary>
         public IReadOnlyList<string> RemoveKeywords { get; internal set; } = Array.Empty<string>();

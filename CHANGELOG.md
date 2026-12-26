@@ -33,6 +33,38 @@ Changes are first listed under Unreleased. To make a version:
   - The Ragavan from Baral and Kari Zev has haste, and not the card that made it.
   - What is phased out leaves the game with its owner, and does not come back.
 - With Telepathy, the names of the cards in the hands of your opponents are in their details on the table.
+- **Drawing cards works the same for everything that draws.** Dredge, Notion Thief, Alms Collector, Abundance, Thought Reflection and similar cards now count for every
+  effect that lets somebody draw. What is about the whole number of cards comes first (Quantum Riddler, Alms Collector), and then what is about a single card. Whoever draws
+  chooses when several of them want to change the same draw.
+- **"Any number of targets" is any number.** It was at most 6 for divided damage and 20 for the rest. A new answer, "All of them", chooses many targets at once, such as for
+  Crackle with Power or Comet Storm.
+- **Lists in which every part has words of its own were read as one,** such as "creature or basic land card", "artifact spells and colorless spells", and "artifact, enchantment,
+  or creature with flying". This is right now on 28 cards, among them Mystic Forge, Gandalf the White, Vivien Reid, Broken Wings, Circuitous Route and Acclaimed Contender.
+- **What happens to several things at the same time also counts that way:** milling by several players (The Wise Mothman), copies made by myriad, which may also attack a
+  planeswalker, and triggers for "one or more" that last a turn (Basri Ket).
+- **The right player puts counters, taps, sacrifices and discards,** also for costs, damage, attacks and effects that tell another player to do it (Hylda, Sharae, Tangle Wire,
+  Sigarda, Host of Herons). "If you would put counters" therefore counts for loyalty costs, infect, wither and Sagas (Vorinclex, Lae'zel, Winding Constrictor), and Doubling
+  Season doubles the first lore counter of a Saga but no costs.
+- **Finished cards ranked 7,001 to 8,200, and the newest ones up to 7,000, were compared with their official rulings,** and what did not match is fixed:
+  - "When you do" does nothing when it could not be done (Riveteers Overlook, Minsc & Boo, Smoke Bomb), and happens once for every time that it was done.
+  - What has left the battlefield is remembered as it was: loyalty (Nissa, Ascended Animist), power (Dragon's Fire), what was attached (Wyleth), and what is copied (Lazav,
+    Dimir Mastermind, Niko, Vesuvan Duplimancy).
+  - Costs and bans that look at the mana value count the chosen X (Reidane, Brisela).
+  - "For each opponent who lost life this turn" also counts players who are out of the game.
+  - Cards that are exiled face down are not counted by what is printed on them (Slime Against Humanity).
+  - What gets all creature types does not have changeling (Faceless Haven). A face-down permanent that would have no abilities face up cannot be turned up for its morph cost.
+  - Spectra Ward and similar Auras stay attached only because of their own protection, and O-Naginata falls off below power 3.
+  - "For as long as you control" ends in the moment in which somebody else gets it (Thancred Waters).
+  - "Each of those creatures" after combat damage are only those that dealt it to that player (Heroes in a Half Shell).
+  - "When enchanted creature dies, return this card" works, but only from your own graveyard (Screams from Within).
+  - Only Equipment and Auras that could be attached are offered (Armed and Armored, Battlefield Improvisation), and Ardenn can move Curses to a player.
+  - A negative number for X counts as 0 (Death's Shadow with negative life).
+  - Hardened Scales and similar cards count once for a permanent that enters with counters from several sources, and also for tokens that are copies.
+  - "Don't untap during that player's next untap step" also counts for what comes later (Icebreaker Kraken).
+  - Station counts the power of the tapped creature when the ability resolves (Deep Space 9).
+  - Tokens count as permanents for Warp World, gravestorm and Anzrag's Rampage. Red Sun's Twilight copies each destroyed artifact once.
+  - Primal Surge stops at an Aura that cannot be attached, and Kwain gives life to whoever really drew a card.
+  - You choose the order of the cards that Congregation at Dawn puts on top, and in which Soulfire Eruption deals its damage to the targets of one player.
 - **Finished cards ranked 3,501 to 7,000 were compared with their official rulings,** and what did not match is fixed:
   - Ghostway and Legion's Initiative bring the creatures back, Birthing Ritual finds its creature, Soldevi Adnate and Illuminor Szeras give their mana, and Vizkopa
     Guildmage makes opponents lose life. Before, these abilities did nothing.

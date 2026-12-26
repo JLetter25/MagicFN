@@ -36,6 +36,9 @@ namespace Commander.Core.Engine
             Context.CanPayWithTarget = CanPayWithTarget;
         }
 
+        /// <summary>True when the cost depends on the targets in any way.</summary>
+        internal bool CostsByTargets => CostsByNumber || _targetReductions.Count > 0;
+
         /// <summary>True when the cost depends on how many targets there are, as with strive.</summary>
         internal bool CostsByNumber => Face?.Behavior.Strive != null || _reductionForEachTarget != 0;
 

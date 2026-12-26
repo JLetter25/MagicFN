@@ -821,7 +821,6 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(line, @"^If you would gain life, you gain twice that much life instead\.$", Options)) return new ReplacementEffect(ReplacementType.GainLife) { Player = Side.You, Times = 2 };
             var match = Regex.Match(line, @"^If you would gain life, you gain that much life plus (?<n>\d+) instead\.$", Options);
             if (match.Success) return new ReplacementEffect(ReplacementType.GainLife) { Player = Side.You, Plus = int.Parse(match.Groups["n"].Value) };
-            if (Regex.IsMatch(line, @"^If you would draw a card, draw two cards instead\.$", Options)) return new ReplacementEffect(ReplacementType.Draw) { Player = Side.You, Times = 2 };
             if (Regex.IsMatch(line, @"^If (?:an effect would create one or more tokens under your control, it creates twice that many of those tokens instead|one or more tokens would be created under your control, twice that many of those tokens are created instead)\.$", Options))
             {
                 return new ReplacementEffect(ReplacementType.CreateTokens) { Player = Side.You, Times = 2 };

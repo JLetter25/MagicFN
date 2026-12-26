@@ -16,11 +16,18 @@ namespace Commander.Core.Effects
         /// <summary>Whether an Aura or Equipment could be on this permanent. (303.4, 301.5)</summary>
         public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c)
         {
-            if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card)) return false;
-            var face = card.Zone == ZoneType.Battlefield ? card.Effective : null;
-            var isAura = face?.HasType("Aura") ?? card.Face.HasType("Aura");
-            return isAura ? card.Face.Behavior.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature;
+            if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card) || IsNoLongerAttachable(card)) return false;
+            return IsAura(card) ? card.Face.Behavior.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature && GameEngine.MayAttachTo(card, host);
         }
+
+        /// <summary>Whether this is an Aura that could be on this player.</summary>
+        public static bool CanEnchant(CardInstance card, PlayerState player) => IsAura(card) && !IsNoLongerAttachable(card) && !player.HasLost && !player.IsProtectedFrom(card) &&
+            card.Face.Behavior.Enchant is TargetSpec enchant && enchant.Cards == null && (enchant.Players == Side.Any || (enchant.Players == Side.Opponent && player.PlayerId != card.ControllerId));
+
+        private static bool IsAura(CardInstance card) => card.Zone == ZoneType.Battlefield ? card.Effective.HasType("Aura") : card.Face.HasType("Aura");
+
+        /// <summary>An Aura or Equipment that is a creature as well cannot be attached to anything, except with reconfigure. (301.5c, 303.4d)</summary>
+        private static bool IsNoLongerAttachable(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && !card.Face.Behavior.IsReconfigurable;
 
         /// <summary>Puts cards onto the battlefield attached to a permanent. An Aura that cannot be there stays where it is. (303.4i)</summary>
         public static IEnumerable<ChoiceRequest> PutAttached(EffectContext c, IReadOnlyList<CardInstance> cards, CardSet to)
@@ -319,7 +326,7 @@ namespace Commander.Core.Effects
             var second = WhichPlayer(c, left, "who draws a card?");
             yield return second;
             left.RemoveAll(p => p.PlayerId == second.Value);
-            c.Game.DrawCards(second.Value, 1);
+            foreach (var request in Draws.Take(c, second.Value, 1)) yield return request;
             if (left.Count == 0) yield break;
             var third = WhichPlayer(c, left, "who creates two Treasure tokens?");
             yield return third;
@@ -347,7 +354,7 @@ namespace Commander.Core.Effects
                 {
                     if (choice == 0) c.Game.CreateTokens(id, Tokens.FindArtifact("Treasure"), 1, false);
                     else if (choice == 1) c.Game.CreateTokens(id, Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" }), 1, false);
-                    else c.Game.DrawCards(id, 1);
+                    else foreach (var request in Draws.Take(c, id, 1)) yield return request;
                 }
             }
         }

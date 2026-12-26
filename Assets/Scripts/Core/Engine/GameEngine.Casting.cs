@@ -38,7 +38,7 @@ namespace Commander.Core.Engine
                     WriteLog($"{player.Name} exiles {card.Name}.");
                     MoveTogether(new[] { card }, ZoneType.Exile, moment: _payment);
                 }
-                else SetTapped(card, true);
+                else DoAs(player.PlayerId, () => SetTapped(card, true));
                 if (option.Help == Keyword.Convoke) _convoked.Add((card, card.ZoneChangeCount));
                 foreach (var unit in ManaPlanner.GetMana(State, player, card, option)) player.ManaPool.Add(unit);
                 yield break;
@@ -76,7 +76,7 @@ namespace Commander.Core.Engine
                 SpendMana(player, payment);
             }
             var isRich = option.TapsSource ? State.FindRules(RuleType.ExtraMana, player).Count(r => r.Ability.Rule.AddsAnyColor && r.Fits(r.Ability.Rule.Cards, card)) : 0;
-            if (option.TapsSource) SetTapped(card, true);
+            if (option.TapsSource) DoAs(player.PlayerId, () => SetTapped(card, true));
             PayLife(player, option.LifeCost);
             if (extra != null) PayCosts(extra);
             if (option.AnyCombinationOf != null)
@@ -388,15 +388,17 @@ namespace Commander.Core.Engine
             }
 
             a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets);
-            foreach (var spec in targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs)
+            var specs = targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs;
+            while (a.Targets.Count < specs.Count)
             {
                 // "Any number of" and "X" targets have a specification for each of them.
-                if (spec.IsBeyondX(a.Context) || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && a.TargetSpecs[a.Targets.Count - 1].Cards == spec.Cards))
+                var spec = specs[a.Targets.Count];
+                if (spec.IsBeyondX(a.Context) || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && specs[a.Targets.Count - 1].Cards == spec.Cards))
                 {
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
-                var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Where(t => Targeting.CanChooseRest(a.TargetSpecs, a.Targets.Append(t).ToList(), a.Context)).Select(CreateTargetOption).ToList();
+                var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Where(t => Targeting.CanChooseRest(specs, a.Targets.Append(t).ToList(), a.Context)).Select(CreateTargetOption).ToList();
                 // Strive: nobody is asked for a target that could not be paid for.
                 if (a.CostsByNumber && options.Count > 0 && (a.Face?.Behavior.Strive == null || a.Targets.Any(t => !t.IsNone)))
                 {
@@ -410,11 +412,12 @@ namespace Commander.Core.Engine
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
+                options.AddRange(OfferAll(a, specs, options).ToList());
                 if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop) && a.CanStopAddingTargets()) options.Add(new ChoiceOption("No target"));
                 var ask = Request(ChoiceType.Target, $"choose {spec.Text}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
-                a.Targets.Add(ask.Answer.Target);
+                a.Targets.AddRange(ask.Answer.AllTargets ?? new[] { ask.Answer.Target });
             }
 
             // 601.2d: how it is divided is announced now, and not decided when it happens.
@@ -462,6 +465,22 @@ namespace Commander.Core.Engine
             }
 
             foreach (var request in ChooseCostCards(a, canCancel, outcome)) yield return request;
+        }
+
+        /// <summary>
+        /// For "any number of target permanents you control": all of them at once, because nobody wants to choose thirty of them one by
+        /// one. It is left out where it matters how many there are, or which ones go together.
+        /// </summary>
+        private IEnumerable<ChoiceOption> OfferAll(Announcement a, IReadOnlyList<TargetSpec> specs, IReadOnlyList<ChoiceOption> options)
+        {
+            var spec = specs[a.Targets.Count];
+            var isFree = spec.IsOptional && spec.CanStop && spec.IsDistinct && spec.NeedsX == 0 && spec.Division == null && spec.Total == null && !spec.HasToFit && !spec.HasOwnName && !spec.SharesToughness && !a.CostsByTargets;
+            var open = specs.Skip(a.Targets.Count).TakeWhile(s => s.Cards == spec.Cards && s.CanStop).Count();
+            if (!isFree || options.Count < 3 || open < options.Count) yield break;
+            var targets = options.Select(o => o.Target).ToList();
+            var yours = targets.Where(t => t.CardId is int id && State.GetCard(id) is CardInstance card && (card.Zone == ZoneType.Battlefield ? card.ControllerId : card.OwnerId) == a.Player.PlayerId).ToList();
+            if (yours.Count > 1 && yours.Count < targets.Count) yield return new ChoiceOption($"All of yours ({yours.Count})") { AllTargets = yours };
+            yield return new ChoiceOption($"All of them ({targets.Count})") { AllTargets = targets };
         }
 
         private ChoiceOption CreateTargetOption(GameTarget target)
@@ -654,7 +673,9 @@ namespace Commander.Core.Engine
         /// <param name="a">What is paid for.</param>
         /// <param name="item">Remembers what was used, for "the sacrificed creature". Null for payments while something resolves.</param>
         /// <param name="outcome">Remembers the same for such payments.</param>
-        private void PayCosts(Announcement a, StackItem item = null, Outcome outcome = null)
+        private void PayCosts(Announcement a, StackItem item = null, Outcome outcome = null) => DoAs(a.Player.PlayerId, () => PayAll(a, item, outcome));
+
+        private void PayAll(Announcement a, StackItem item, Outcome outcome)
         {
             var life = a.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol + a.Costs.Sum(c => a.GetLife(c, a.X));
             if (a.Costs.Any(c => c.SacrificesSource)) a.CostCards.Add((CostKind.Sacrifice, a.Card.InstanceId));
@@ -672,9 +693,9 @@ namespace Commander.Core.Engine
                 if (cost.UntapsSource) SetTapped(a.Card, false);
                 if (cost.ExertsSource) a.Card.SkipsNextUntap = true;
                 if (cost.UnattachesSource) ((IGameEffects)this).Unattach(a.Card.InstanceId);
-                if (cost.IsLoyalty) ChangeCounters(a.Card, CounterType.Loyalty, (cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value) + ActionRules.FindMoreLoyalty(State, a.Player));
+                if (cost.IsLoyalty) PutCounters(a.Card, CounterType.Loyalty, (cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value) + ActionRules.FindMoreLoyalty(State, a.Player), a.Player.PlayerId);
                 if (cost.RemovesCounterType != null) ChangeCounters(a.Card, cost.RemovesCounterType, cost.RemovesCounterX ? -a.X : -cost.RemovesCounterCount);
-                if (cost.AddsCounterType != null) ((IGameEffects)this).AddCounters(a.Card.InstanceId, cost.AddsCounterType, cost.AddsCounterCount);
+                if (cost.AddsCounterType != null) PutCounters(a.Card, cost.AddsCounterType, cost.AddsCounterCount, a.Player.PlayerId);
             }
             _tapping = a;
             foreach (var card in CardsFor(CostKind.Tap)) SetTapped(card, true);
@@ -682,7 +703,7 @@ namespace Commander.Core.Engine
             foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
             foreach (var card in CardsFor(CostKind.Unattach)) ((IGameEffects)this).Unattach(card.InstanceId);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
-            foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.IsBlightX ? a.X : c.Blight));
+            foreach (var card in CardsFor(CostKind.Blight)) PutCounters(card, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.IsBlightX ? a.X : c.Blight), a.Player.PlayerId);
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);
             foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
             PayLife(a.Player, life);
@@ -716,6 +737,7 @@ namespace Commander.Core.Engine
         public IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome)
         {
             var player = State.GetPlayer(playerId);
+            if (IsKeptFromPaying(player, cost)) yield break;
             while (!player.HasLost)
             {
                 var isInPool = Announcement.ForPayment(State, player, source, cost).FindProblem() == null;
@@ -751,9 +773,15 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>A spell or ability of an opponent asks for a sacrifice or a discard that it cannot cause.</summary>
+        private bool IsKeptFromPaying(PlayerState player, Cost cost) =>
+            ((cost.Sacrifice != null || cost.SacrificesSource) && IsProtectedFromOpponents(player, "sacrifice")) ||
+            ((cost.DiscardCount > 0 || cost.IsDiscardX || cost.DiscardsHand || cost.DiscardsSource) && IsProtectedFromOpponents(player, "discard"));
+
         public bool CouldPay(int playerId, Cost cost, CardInstance source)
         {
             var player = State.GetPlayer(playerId);
+            if (IsKeptFromPaying(player, cost)) return false;
             var payment = Announcement.ForPayment(State, player, source, cost, tapsForMana: true);
             return payment.FindProblem() == null || (payment.FindCostProblem() == null && CouldPay(player, payment.Mana, FindManaAbilities(player)));
         }

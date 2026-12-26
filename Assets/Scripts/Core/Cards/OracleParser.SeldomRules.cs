@@ -458,7 +458,7 @@ namespace Commander.Core.Cards
             new StaticRule(@"~ has all activated abilities of all cards in exile with (?<type>[a-z]+) counters on them", (p, m) =>
             {
                 var type = m.Groups["type"].Value.ToLowerInvariant();
-                return new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Source, Change = new Modification { ActivatedOf = c => c.State.Cards.Where(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.GetCounters(type) > 0) } } };
+                return new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Source, Change = new Modification { ActivatedOf = c => c.State.Cards.Where(o => o.Zone == ZoneType.Exile && !o.IsHidden && o.GetCounters(type) > 0) } } };
             }),
             new StaticRule(@"other permanents enter tapped", (p, m) => Replace(m, new ReplacementEffect(ReplacementType.EntersTapped) { Cards = new CardFilter("other permanents") { ExcludesSource = true } })),
             new StaticRule(@"(?<what>[A-Za-z -]+ you control) can't transform", (p, m) =>

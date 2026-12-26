@@ -254,7 +254,7 @@ namespace Commander.Tests
             return new DeclareAttackers(0, attacks.ToArray()) { PaysByHand = byHand };
         }
 
-        private IEnumerable<string> Attackers => _game.State.Combat?.Attackers.Select(a => _game.State.GetCard(a.CardId).Name) ?? new string[0];
+        private string Attackers => string.Join(", ", _game.State.Combat?.Attackers.Select(a => _game.State.GetCard(a.CardId).Name) ?? new string[0]);
 
         // "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you."
         [Test]
@@ -268,7 +268,7 @@ namespace Commander.Tests
             Assert.That(_game.State.PendingChoice.Prompt, Is.EqualTo("Pay {2} to attack?"));
             Assert.That(_game.Options, Is.EqualTo(new[] { "Use Ashnod's Altar for {C}{C} (sacrifice a creature)", "Cancel" }));
             _game.Say("Ashnod's Altar", "Sacrifice Blood Artist");
-            Assert.That((Attackers, Mine("Gravecrawler").IsTapped, Pool), Is.EqualTo((new[] { "Gravecrawler" }, true, "")));
+            Assert.That((Attackers, Mine("Gravecrawler").IsTapped, Pool), Is.EqualTo(("Gravecrawler", true, "")));
             // It saw itself die, and its ability waits until the creatures have attacked.
             Assert.That(_game.State.PendingChoice.Prompt, Does.StartWith("Blood Artist"));
         }
@@ -282,7 +282,7 @@ namespace Commander.Tests
             Attack("Gravecrawler", "Llanowar Elves");
             Assert.That(_game.Options, Is.EqualTo(new[] { "Use Ashnod's Altar for {C}{C} (sacrifice a creature)", "Tap Swamp for {B}", "Cancel" }), "Llanowar Elves are tapped by then, because they attack.");
             _game.Say("Ashnod's Altar", "Sacrifice Llanowar Elves", "Pay {4}");
-            Assert.That((Attackers, Pool, _game.Player(0).Battlefield.Count(c => c.IsTapped)), Is.EqualTo((new[] { "Gravecrawler" }, "", 3)));
+            Assert.That((Attackers, Pool, _game.Player(0).Battlefield.Count(c => c.IsTapped)), Is.EqualTo(("Gravecrawler", "", 3)));
         }
 
         // The mana stays, and the player decides again whom to attack. Here only one of the two creatures does.
@@ -296,7 +296,7 @@ namespace Commander.Tests
             Assert.That((_game.State.Decision, Pool, _game.State.Combat, Mine("Gravecrawler").IsTapped), Is.EqualTo((DecisionType.DeclareAttackers, "B", (CombatState)null, false)));
             Attack("Gravecrawler");
             _game.Say("Pay {2}");
-            Assert.That((Attackers, Pool, _game.Named(0, "Swamp").Count(c => c.IsTapped)), Is.EqualTo((new[] { "Gravecrawler" }, "", 1)));
+            Assert.That((Attackers, Pool, _game.Named(0, "Swamp").Count(c => c.IsTapped)), Is.EqualTo(("Gravecrawler", "", 1)));
             Assert.That(_game.State.PendingChoice.Prompt, Does.StartWith("Blood Artist"));
         }
 
@@ -320,7 +320,7 @@ namespace Commander.Tests
             Put("Gravecrawler; 2 Swamp; Ashnod's Altar");
             Put("Propaganda", 1);
             Attack(false, "Gravecrawler");
-            Assert.That((IsAsked, Attackers), Is.EqualTo((false, new[] { "Gravecrawler" })));
+            Assert.That((IsAsked, Attackers), Is.EqualTo((false, "Gravecrawler")));
         }
 
         /// <summary>Player 1 attacks with Archangel of Tithes and a Bear, and player 0 is about to block.</summary>
@@ -341,7 +341,7 @@ namespace Commander.Tests
             return new DeclareBlockers(0, names.Select(n => new BlockDeclaration(Mine(n).InstanceId, bear)).ToArray()) { PaysByHand = byHand };
         }
 
-        private IEnumerable<string> Blockers => _game.State.Combat.Attackers.SelectMany(a => a.BlockerIds).Select(id => _game.State.GetCard(id).Name);
+        private string Blockers => string.Join(", ", _game.State.Combat.Attackers.SelectMany(a => a.BlockerIds).Select(id => _game.State.GetCard(id).Name));
 
         // "As long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures."
         [Test]
@@ -353,7 +353,7 @@ namespace Commander.Tests
             _game.Submit(CreateBlock(true, "Blood Artist", "Zulaport Cutthroat"));
             Assert.That((Question, string.Join(" | ", _game.Options)), Is.EqualTo(("Pay {2} to block?", "Use Ashnod's Altar for {C}{C} (sacrifice a creature) | Cancel")));
             _game.Say("Ashnod's Altar", "Sacrifice Gravecrawler");
-            Assert.That((Blockers, Pool), Is.EqualTo((new[] { "Blood Artist", "Zulaport Cutthroat" }, "")));
+            Assert.That((Blockers, Pool), Is.EqualTo(("Blood Artist, Zulaport Cutthroat", "")));
         }
 
         // 509.1g: "Each chosen creature still controlled by the defending player becomes a blocking creature." The cost stays the same.
@@ -364,7 +364,7 @@ namespace Commander.Tests
             MeetTheArchangel();
             _game.Submit(CreateBlock(true, "Blood Artist", "Llanowar Elves"));
             _game.Say("Ashnod's Altar", "Sacrifice Blood Artist");
-            Assert.That((Blockers, Pool), Is.EqualTo((new[] { "Llanowar Elves" }, "")));
+            Assert.That((Blockers, Pool), Is.EqualTo(("Llanowar Elves", "")));
         }
 
         // Creatures have to be untapped when they are chosen, but they can be tapped for the mana afterwards (509.1a, 509.1e).
@@ -375,7 +375,7 @@ namespace Commander.Tests
             Put("Llanowar Elves");
             MeetTheArchangel();
             _game.Submit(CreateBlock(byHand, "Llanowar Elves"));
-            Assert.That((IsAsked, Blockers, Mine("Llanowar Elves").IsTapped), Is.EqualTo((false, new[] { "Llanowar Elves" }, true)));
+            Assert.That((IsAsked, Blockers, Mine("Llanowar Elves").IsTapped), Is.EqualTo((false, "Llanowar Elves", true)));
         }
 
         [Test]
@@ -385,9 +385,9 @@ namespace Commander.Tests
             MeetTheArchangel();
             _game.Submit(CreateBlock(true, "Blood Artist", "Zulaport Cutthroat"));
             _game.Say("Phyrexian Altar for {B}", "Sacrifice Gravecrawler", "Cancel");
-            Assert.That((_game.State.Decision, _game.State.DecisionPlayerId, Pool, Blockers.Count()), Is.EqualTo((DecisionType.DeclareBlockers, 0, "B", 0)));
+            Assert.That((_game.State.Decision, _game.State.DecisionPlayerId, Pool, Blockers), Is.EqualTo((DecisionType.DeclareBlockers, 0, "B", "")));
             _game.Submit(CreateBlock(true, "Blood Artist"));
-            Assert.That((Blockers, Pool, _game.Named(0, "Swamp").Count(c => c.IsTapped)), Is.EqualTo((new[] { "Blood Artist" }, "", 0)), "The mana from before was enough.");
+            Assert.That((Blockers, Pool, _game.Named(0, "Swamp").Count(c => c.IsTapped)), Is.EqualTo(("Blood Artist", "", 0)), "The mana from before was enough.");
         }
 
         // 118.3c: nobody has to use mana abilities. The mana that was made stays until the end of the step.

@@ -157,6 +157,11 @@ namespace Commander.Tests
             game.ResolveStack();
             Assert.That(sorin.Name, Is.EqualTo("Sorin of House Markov"), "no life was gained");
             game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Resolve(0, MockDecks.Card("Sip", "{W}", "Instant", "You gain 2 life."), "W");
+            game.AdvanceTo(TurnStep.PostcombatMain, 0);
+            game.ResolveStack();
+            Assert.That(sorin.Name, Is.EqualTo("Sorin of House Markov"), "2 life is not enough");
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
             game.Resolve(0, Healing, "W");
             game.AdvanceTo(TurnStep.PostcombatMain, 0);
             game.ResolveStack();
@@ -246,6 +251,7 @@ namespace Commander.Tests
             game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.Label.Contains(game.Player(1).Name)));
             game.ResolveStack();
             Assert.That(game.Player(1).Life, Is.EqualTo(38), "the red creature and the new token");
+            Assert.That(game.State.History.Last(e => e.Type == TriggerType.DealsDamage).Card, Is.SameAs(ajani), "he, and not the token, deals the damage");
         }
 
         [Test]

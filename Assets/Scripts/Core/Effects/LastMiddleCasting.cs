@@ -8,8 +8,8 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
-    /// <summary>What the sentences in OracleParser.OwnCasting.cs do when it takes more than a few lines.</summary>
-    internal static class OwnCasting
+    /// <summary>What the sentences in OracleParser.LastMiddleCasting.cs do when it takes more than a few lines.</summary>
+    internal static class LastMiddleCasting
     {
         /// <summary>The card of this ability, which was exiled to pay for it and is still there.</summary>
         public static CardSet ExiledSelf => new CardSet("this card", c => IsExiledSelf(c) ? new[] { c.Source } : Array.Empty<CardInstance>());

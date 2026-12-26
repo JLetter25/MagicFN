@@ -140,7 +140,7 @@ namespace Commander.Core.Cards
         {
             foreach (var (from, to) in MoreMiddleRewords) line = from.Replace(line, to);
             foreach (var (from, to) in LateMiddleRewords) line = from.Replace(line, to);
-            foreach (var (from, to) in OwnRewords) line = from.Replace(line, to);
+            foreach (var (from, to) in LastMiddleRewords) line = from.Replace(line, to);
             return line;
         }
 
@@ -215,7 +215,7 @@ namespace Commander.Core.Cards
             }),
         };
 
-        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(OwnLines, line) ?? ReadFrom(OwnCastingLines, line)) is bool isDone && isDone;
+        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(LastMiddleLines, line) ?? ReadFrom(LastMiddleCastingLines, line)) is bool isDone && isDone;
 
         // ---------------------------------------------------------------- Rules
 
@@ -503,7 +503,7 @@ namespace Commander.Core.Cards
         private bool AddMoreMiddleQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             if (!_isSeldom) return false;
-            foreach (var reading in MoreMiddleQualifiers.Concat(LateMiddleQualifiers).Concat(OwnQualifiers))
+            foreach (var reading in MoreMiddleQualifiers.Concat(LateMiddleQualifiers).Concat(LastMiddleQualifiers))
             {
                 if (!reading.TryApply(this, text, out var fits, out var match) || fits == null) continue;
                 conditions.Add(fits);

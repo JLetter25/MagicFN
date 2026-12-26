@@ -496,7 +496,7 @@ namespace Commander.Core.Cards
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
         /// before the effect.
         /// </summary>
-        private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(OwnCards, text.Trim());
+        private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim());
 
         private CardSet ParseKnownCards(string text)
         {

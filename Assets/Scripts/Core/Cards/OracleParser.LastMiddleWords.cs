@@ -13,12 +13,12 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     // Words of cards that need a mechanic of their own. Like those in OracleParser.LateMiddleWords.cs they only count in lines that nothing else
-    // explains. The sentences are in OracleParser.OwnSentences.cs.
+    // explains. The sentences are in OracleParser.LastMiddleSentences.cs.
     internal sealed partial class OracleParser
     {
         // ---------------------------------------------------------------- The same in other words
 
-        private static readonly (Regex From, string To)[] OwnRewords = new (string, string)[]
+        private static readonly (Regex From, string To)[] LastMiddleRewords = new (string, string)[]
         {
             (@"\bPut up to one ([a-z, ]+ card) milled this way into your hand\b", "You may put a $1 from among them into your hand"),
             (@"\bthe other chosen player also loses\b", "the other chosen player loses"),
@@ -48,7 +48,7 @@ namespace Commander.Core.Cards
             return true;
         }
 
-        private static readonly Reading<object>[] OwnLines =
+        private static readonly Reading<object>[] LastMiddleLines =
         {
             // Spells have the type as well.
             new Reading<object>(@"(?<who>Nonland permanents you control) and permanent spells you control (?<are>are [A-Za-z]+ in addition to their other types)\.", (p, m) =>
@@ -59,10 +59,10 @@ namespace Commander.Core.Cards
                 p._behavior.Statics.Add(ability);
                 return true;
             }),
-            new Reading<object>(@"As ~ enters, choose two players\.", (p, m) => (p._choosesPlayer = true) && p.DoFirst(new Script(c => OwnScripts.ChoosePlayers(c, 2)))),
+            new Reading<object>(@"As ~ enters, choose two players\.", (p, m) => (p._choosesPlayer = true) && p.DoFirst(new Script(c => LastMiddleScripts.ChoosePlayers(c, 2)))),
             new Reading<object>(@"As ~ enters, choose (?<n>two|three) abilities from among (?<all>[a-z, ]+)\.", (p, m) =>
                 ParseKeywords(m.Groups["all"].Value) is string[] all && all.Length >= ParseWord(m.Groups["n"].Value.ToLowerInvariant())
-                    ? p.DoFirst(new Script(c => OwnScripts.ChooseKeywords(c, all, ParseWord(m.Groups["n"].Value.ToLowerInvariant())))) : (object)null),
+                    ? p.DoFirst(new Script(c => LastMiddleScripts.ChooseKeywords(c, all, ParseWord(m.Groups["n"].Value.ToLowerInvariant())))) : (object)null),
             new Reading<object>(@"As ~ enters, (?<first>[^.""]+)\. (?:It|~) enters with (?:X (?<type>[+-]1/[+-]1|[a-z]+) counters on it, where X is|a number of (?<type>[+-]1/[+-]1|[a-z]+) counters on it equal to) (?<count>[^.""]+)\.", (p, m) =>
             {
                 var roll = Regex.Match(m.Groups["first"].Value, $@"^roll (?<n>{Number}) d(?<sides>\d+)$", Options);
@@ -81,7 +81,7 @@ namespace Commander.Core.Cards
                 return true;
             }),
             new Reading<object>(@"As ~ becomes attached to a creature, choose a creature card name and a creature type\.", (p, m) => (p._notesNameAndType = true) &&
-                p.DoAsItHappens(TriggerType.BecomesAttached, new Script(OwnScripts.ChooseNameAndType))),
+                p.DoAsItHappens(TriggerType.BecomesAttached, new Script(LastMiddleScripts.ChooseNameAndType))),
             new Reading<object>(@"(?<rest>Equipped creature .+), and its name and creature type are the last chosen name and creature type\.", (p, m) =>
             {
                 if (!p._notesNameAndType || !p.TryStatic(m.Groups["rest"].Value.Replace(", it can't be blocked", " and can't be blocked") + ".")) return null;
@@ -93,9 +93,9 @@ namespace Commander.Core.Cards
                 return true;
             }),
             new Reading<object>(@"As ~ is turned face up, you may attach it to an? (?<to>[^.""]+)\.", (p, m) =>
-                p.ParsePermanents(m.Groups["to"].Value) is CardFilter to ? p.DoAsItHappens(TriggerType.TurnedFaceUp, new Script(c => OwnScripts.MayAttach(c, to))) : (object)null),
+                p.ParsePermanents(m.Groups["to"].Value) is CardFilter to ? p.DoAsItHappens(TriggerType.TurnedFaceUp, new Script(c => LastMiddleScripts.MayAttach(c, to))) : (object)null),
             new Reading<object>(@"As ~ transforms into (?:~|[^.,""]+), choose an opponent\.", (p, m) => (p._choosesPlayer = true) &&
-                p.DoAsItHappens(TriggerType.Transforms, new Script(c => OwnScripts.ChoosePlayers(c, 1, onlyOpponents: true)))),
+                p.DoAsItHappens(TriggerType.Transforms, new Script(c => LastMiddleScripts.ChoosePlayers(c, 1, onlyOpponents: true)))),
             new Reading<object>(@"As long as enchanted creature is face down, it can't be turned face up\.", (p, m) =>
             {
                 p.Always(m.Value, new RuleChange(RuleType.CannotTurnFaceUp) { Player = Side.Any, Cards = new CardFilter("the enchanted creature") { Where = (card, c) => card.InstanceId == c.Source.AttachedToId } });
@@ -107,7 +107,7 @@ namespace Commander.Core.Cards
 
         private bool _notesNameAndType;
 
-        private static readonly StaticRule[] OwnStaticRules =
+        private static readonly StaticRule[] LastMiddleStaticRules =
         {
             new StaticRule("(?<what>[a-z ]+?) have each of the chosen abilities", (p, m) => p._behavior.Enters?.First == null || p.ParsePermanents(m.Groups["what"].Value) is not CardFilter who ? null : new[]
             {
@@ -141,7 +141,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Cards, conditions, amounts and events
 
-        private static readonly Reading<CardSet>[] OwnCards =
+        private static readonly Reading<CardSet>[] LastMiddleCards =
         {
             new Reading<CardSet>("target (?<what>[a-z ]+? card from your graveyard) or exiled card with flashback you own", (p, m) =>
             {
@@ -155,11 +155,11 @@ namespace Commander.Core.Cards
             })
         };
 
-        private static readonly Reading<Condition>[] OwnConditions =
+        private static readonly Reading<Condition>[] LastMiddleConditions =
         {
         };
 
-        private static readonly Reading<Amount>[] OwnAmounts =
+        private static readonly Reading<Amount>[] LastMiddleAmounts =
         {
             new Reading<Amount>("the number of rad counters? you have", (p, m) => new Amount(m.Value, c => c.Controller.GetCounters(CounterType.Rad))),
             new Reading<Amount>("the amount of mana ~ produced", (p, m) => p._scope.ThatMuch),
@@ -167,7 +167,7 @@ namespace Commander.Core.Cards
             new Reading<Amount>("twice (?<what>the number of counters removed this way)", (p, m) => p.ParseExpression(m.Groups["what"].Value) is Amount one ? new Amount(m.Value, c => 2 * one.Evaluate(c)) : null),
         };
 
-        private static readonly Reading<List<TriggerCondition>>[] OwnEvents =
+        private static readonly Reading<List<TriggerCondition>>[] LastMiddleEvents =
         {
             new Reading<List<TriggerCondition>>("damage is dealt to one of the chosen players", (p, m) => p._choosesPlayer ? Demand(p.ParseEvent("a player is dealt damage"), (e, c) => e.PlayerId is int who && c.Remember(c.Source).ChosenPlayerIds.Contains(who)) : null),
             new Reading<List<TriggerCondition>>("you lose control of (?:~|it)", (p, m) => new List<TriggerCondition>
@@ -215,7 +215,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Kinds of cards
 
         /// <summary>What is left after a kind of cards stands in the group "noun".</summary>
-        private static readonly Reading<Func<CardInstance, EffectContext, bool>>[] OwnQualifiers =
+        private static readonly Reading<Func<CardInstance, EffectContext, bool>>[] LastMiddleQualifiers =
         {
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+? other than ~) and the chosen creature", (p, m) => !p._notesCreature ? null : (card, c) => !NotedCreature.Find(c).Contains(card)),
         };
@@ -223,7 +223,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Costs
 
         /// <summary>Null when it is not one of these.</summary>
-        private bool? AddOwnCost(Cost cost, string part)
+        private bool? AddLastMiddleCost(Cost cost, string part)
         {
             if (!_isSeldom) return null;
             var match = BuriesExiled.Match(part);

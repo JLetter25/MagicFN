@@ -211,7 +211,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseNearAmount(string text)
         {
-            if ((ParseSentenceAmount(text) ?? ParseSharedAmount(text) ?? ParseMiddleAmount(text) ?? ReadFrom(MoreMiddleAmounts, text) ?? ReadFrom(LateMiddleAmounts, text) ?? ParseLastAmount(text) ?? ParseLastTextAmount(text) ?? (_isSeldom ? ReadFrom(OwnAmounts, text) ?? ParseSeldomAmount(text) : null)) is Amount amount) return amount;
+            if ((ParseSentenceAmount(text) ?? ParseSharedAmount(text) ?? ParseMiddleAmount(text) ?? ReadFrom(MoreMiddleAmounts, text) ?? ReadFrom(LateMiddleAmounts, text) ?? ParseLastAmount(text) ?? ParseLastTextAmount(text) ?? (_isSeldom ? ReadFrom(LastMiddleAmounts, text) ?? ParseSeldomAmount(text) : null)) is Amount amount) return amount;
             if (Regex.IsMatch(text, "^the greatest number of creatures you control that have a creature type in common$", Options)) return MostOfOneType;
             return Regex.IsMatch(text, "^the number of times? .+ command zone this game$", Options) ? ParseNearCount(text.Substring("the number of ".Length)) : null;
         }

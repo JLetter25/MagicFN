@@ -12,12 +12,12 @@ using Commander.Core.State;
 
 namespace Commander.Core.Cards
 {
-    // Casting cards from unusual places, and what follows from that. Like OracleParser.OwnWords.cs only for lines that nothing else explains.
+    // Casting cards from unusual places, and what follows from that. Like OracleParser.LastMiddleWords.cs only for lines that nothing else explains.
     internal sealed partial class OracleParser
     {
         // ---------------------------------------------------------------- Whole lines
 
-        private static readonly Reading<object>[] OwnCastingLines =
+        private static readonly Reading<object>[] LastMiddleCastingLines =
         {
             new Reading<object>(@"The top card of your library has plot\. The plot cost is equal to its mana cost\.", (p, m) =>
             {
@@ -49,7 +49,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Rules
 
-        private static readonly StaticRule[] OwnCastingRules =
+        private static readonly StaticRule[] LastMiddleCastingRules =
         {
             new StaticRule(@"during each player's turn, that player may play a land or cast a spell from among cards exiled with ~(?<any>, and they may spend mana as though it were mana of any (?:color|type) to cast that spell)?\. When they do, (?<then>[^.""]+)", (p, m) =>
             {
@@ -72,7 +72,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Sentences
 
-        private static readonly Rule[] OwnCastingSentences =
+        private static readonly Rule[] LastMiddleCastingSentences =
         {
             // "That card" is a spell by then, or gone. What it was as it was cast counts.
             new Rule("when you cast (?:it|that card) this turn, (?<then>.+)", (p, m) =>
@@ -84,19 +84,19 @@ namespace Commander.Core.Cards
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 var isUsable = then != null && p._scope.Targets.Count == 0 && !p._scope.UsesX;
                 p._scope = outer;
-                return !isUsable ? null : new Script(c => OwnCasting.WhenCast(c, cards, Wording.Capitalize(m.Value) + ".", then));
+                return !isUsable ? null : new Script(c => LastMiddleCasting.WhenCast(c, cards, Wording.Capitalize(m.Value) + ".", then));
             }),
             new Rule("you may play lands from among (?:those cards|them) for as long as they remain exiled", (p, m) =>
                 p.OtherCards() is CardSet cards ? p._scope.Permission = new AllowPlaying(cards, Duration.Permanent) { OnlyLands = true } : null),
             // The card itself was exiled to pay for this.
-            new Rule("you may cast ~ for as long as it remains exiled", (p, m) => p._scope.Permission = new AllowPlaying(OwnCasting.ExiledSelf, Duration.Permanent) { OnlySpells = true }),
+            new Rule("you may cast ~ for as long as it remains exiled", (p, m) => p._scope.Permission = new AllowPlaying(LastMiddleCasting.ExiledSelf, Duration.Permanent) { OnlySpells = true }),
             new Rule(@"(?<cards>target [^"".]+?) gains ""(?<text>[^""]+)"" until ~ is cast from exile", (p, m) =>
-                p.On(m, cards => ParseQuoted(m.Groups["text"].Value) is CardBehavior abilities ? new Act(c => OwnCasting.GainUntilCast(c, cards, new Modification { Abilities = abilities })) : null)),
+                p.On(m, cards => ParseQuoted(m.Groups["text"].Value) is CardBehavior abilities ? new Act(c => LastMiddleCasting.GainUntilCast(c, cards, new Modification { Abilities = abilities })) : null)),
         };
 
         // ---------------------------------------------------------------- Several sentences
 
-        private static readonly Rule[] OwnCastingPassages =
+        private static readonly Rule[] LastMiddleCastingPassages =
         {
             new Rule(@"(?<may>You may cast an? [^."",]*?spell from your graveyard this turn)\. If you do, it enters with an? (?<counter>[a-z]+) counter on it(?: and is an? (?<type>[A-Z][a-z]+) in addition to its other types)?\.", (p, m) =>
             {
@@ -124,10 +124,10 @@ namespace Commander.Core.Cards
                 var first = p.ParseEffect(m.Groups["first"].Value);
                 if (first == null || p._scope.Targets.Count != 1) return null;
                 var text = m.Value.Substring(m.Groups["first"].Length + 1);
-                return p.ParseWheneverThisTurn(m.Groups["when"].Value + ", draw a card", text) is SetUpTrigger later ? new Sequence(first, new Script(c => OwnCasting.CastCopiesLater(c, CardSet.Target(0), later))) : null;
+                return p.ParseWheneverThisTurn(m.Groups["when"].Value + ", draw a card", text) is SetUpTrigger later ? new Sequence(first, new Script(c => LastMiddleCasting.CastCopiesLater(c, CardSet.Target(0), later))) : null;
             }),
             new Rule(@"Each player exiles the top card of their library\. Until end of turn, you may play the card you own exiled this way and each other card exiled this way with lesser mana value than it without paying their mana costs\.", (p, m) =>
-                new Sequence(new ExileTop(PlayerSet.Everyone, 1), new AllowPlaying(new CardSet("your card and those with lesser mana value", OwnCasting.FindWon), Duration.EndOfTurn) { IsFree = true })),
+                new Sequence(new ExileTop(PlayerSet.Everyone, 1), new AllowPlaying(new CardSet("your card and those with lesser mana value", LastMiddleCasting.FindWon), Duration.EndOfTurn) { IsFree = true })),
         };
     }
 }

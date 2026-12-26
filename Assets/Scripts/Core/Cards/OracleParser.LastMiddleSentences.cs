@@ -12,24 +12,24 @@ using Commander.Core.State;
 
 namespace Commander.Core.Cards
 {
-    // Sentences with the words of OracleParser.OwnWords.cs. What they do is in Effects/OwnEffects.cs when it takes more than a few lines.
+    // Sentences with the words of OracleParser.LastMiddleWords.cs. What they do is in Effects/LastMiddleEffects.cs when it takes more than a few lines.
     internal sealed partial class OracleParser
     {
-        private static readonly Rule[] OwnSentences =
+        private static readonly Rule[] LastMiddleSentences =
         {
             new Rule("put up to (?<n>#) (?<type>[a-z]+) counters on (?<cards>.+)", (p, m) =>
-                p.On(m, cards => ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is var most && most > 0 ? new Script(c => OwnScripts.PutUpTo(c, cards, m.Groups["type"].Value.ToLowerInvariant(), most)) : null)),
+                p.On(m, cards => ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is var most && most > 0 ? new Script(c => LastMiddleScripts.PutUpTo(c, cards, m.Groups["type"].Value.ToLowerInvariant(), most)) : null)),
             new Rule(@"add (?<first>(?:\{[WUBRGC]\})+)(?<more>(?:, (?:\{[WUBRGC]\})+)+),? and (?<last>(?:\{[WUBRGC]\})+)", (p, m) =>
                 p.ParseSentence("add " + m.Groups["first"].Value + m.Groups["more"].Value.Replace(", ", "") + m.Groups["last"].Value)),
             new Rule("change the text of (?<cards>that creature|target creature) by replacing all instances of one creature type with (?<to>[A-Z][a-z]+)", (p, m) =>
-                p.On(m, cards => ParseType(m.Groups["to"].Value) is string to ? new Script(c => OwnScripts.ReplaceType(c, cards, to)) : null)),
-            new Rule("remove all counters from any number of (?<what>[a-z, ]+)", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter ? new Script(c => OwnScripts.RemoveAllCounters(c, filter)) : null),
+                p.On(m, cards => ParseType(m.Groups["to"].Value) is string to ? new Script(c => LastMiddleScripts.ReplaceType(c, cards, to)) : null)),
+            new Rule("remove all counters from any number of (?<what>[a-z, ]+)", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter ? new Script(c => LastMiddleScripts.RemoveAllCounters(c, filter)) : null),
             new Rule("until the end of your next turn, whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value, Duration.UntilEndOfYourNextTurn)),
         };
 
         // ---------------------------------------------------------------- Several sentences
 
-        private static readonly Rule[] OwnPassages =
+        private static readonly Rule[] LastMiddlePassages =
         {
             new Rule(@"You may have ~ become an? (?<look>[A-Za-z ]+) named (?<name>[^.""]+)\. If you do, (?:it|~) gains (?<all>.+) and loses all other abilities\.", (p, m) =>
             {
@@ -46,7 +46,7 @@ namespace Commander.Core.Cards
                 if (p._isSpell || p.ParsePermanents(m.Groups["what"].Value) is not CardFilter filter) return null;
                 p._notesCreature = true;
                 var rest = p.ParseEffect(m.Groups["rest"].Value);
-                return rest == null ? null : new Sequence(new Script(c => OwnScripts.NoteCreature(c, filter)), rest);
+                return rest == null ? null : new Sequence(new Script(c => LastMiddleScripts.NoteCreature(c, filter)), rest);
             }),
             new Rule(@"Put the top (?<n>[a-z]+) cards of (?<whose>that player|target player|target opponent)'s library onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value) is var count && count > 0 && p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet who && FaceDown.FindFace(m.Groups["look"].Value) is int face
@@ -56,7 +56,7 @@ namespace Commander.Core.Cards
                 var (first, what, to) = (p.ParseEffect(m.Groups["first"].Value + "."), p.ParsePermanents(m.Groups["what"].Value), p.ParsePermanents(Regex.Replace(m.Groups["to"].Value, "^an? ", "")));
                 if (first == null || what == null || to == null) return null;
                 var text = $"You may attach one of them to {m.Groups["to"].Value}.";
-                return new Sequence(first, new Conditional(new Condition($"{m.Groups["what"].Value} entered this way", c => OwnScripts.FindEntered(c, what).Any()), new WhenYouDo(text, new Mode(text, new Script(c => OwnScripts.AttachOneOfThem(c, what, to))))));
+                return new Sequence(first, new Conditional(new Condition($"{m.Groups["what"].Value} entered this way", c => LastMiddleScripts.FindEntered(c, what).Any()), new WhenYouDo(text, new Mode(text, new Script(c => LastMiddleScripts.AttachOneOfThem(c, what, to))))));
             }),
         };
     }

@@ -8,8 +8,8 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
-    /// <summary>What the sentences in OracleParser.OwnSentences.cs do when it takes more than a few lines.</summary>
-    internal static class OwnScripts
+    /// <summary>What the sentences in OracleParser.LastMiddleSentences.cs do when it takes more than a few lines.</summary>
+    internal static class LastMiddleScripts
     {
         /// <summary>What was put onto the battlefield this way and is still there.</summary>
         internal static List<CardInstance> FindEntered(EffectContext c, CardFilter what) => c.MovedCards.Where(m => m.To == ZoneType.Battlefield)

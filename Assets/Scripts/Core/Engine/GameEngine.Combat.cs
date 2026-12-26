@@ -21,6 +21,7 @@ namespace Commander.Core.Engine
             var forced = attackers.Where(a => ActionRules.HasToAttack(State.GetCard(a.CardId))).Select(a => a.CardId).ToList();
             State.Combat = new CombatState(attackers, defenders);
             State.Combat.HadToAttack.UnionWith(forced);
+            State.Combat.DeclaredPower = attackers.Sum(a => State.GetCard(a.CardId).Power);
             State.Touch();
 
             _tapping = attackers;

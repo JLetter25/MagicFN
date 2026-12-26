@@ -19,8 +19,8 @@ namespace Commander.Core.Cards
         private static readonly Regex DamagedBy = new Regex("^a player was dealt combat damage by an? (?<who>.+) this turn$", Options);
         private static readonly Regex EnteredLastTurn = new Regex("^you had (?<another>another|an?) (?<what>.+) enter under your control last turn$", Options);
 
-        /// <summary>The trigger also works while its card is in the command zone, for eminence.</summary>
-        private static readonly Regex AlsoInCommandZone = new Regex("^~ is in the command zone or on the battlefield$", Options);
+        /// <summary>The trigger also works while its card is in the command zone, for eminence and Oloro.</summary>
+        private static readonly Regex AlsoInCommandZone = new Regex("^~ is in the command zone(?: or on the battlefield)?$", Options);
         private static readonly Regex OnlyInExile = new Regex("^~ is (?:exiled|suspended)$", Options);
 
         private Condition ParseFourthCondition(string text)

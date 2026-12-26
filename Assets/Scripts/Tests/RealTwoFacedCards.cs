@@ -53,7 +53,7 @@ namespace Commander.Tests
             TestCards.TwoFaced("transform",
                 Card("Arlinn Kord", "{2}{R}{G}", "Legendary Planeswalker — Arlinn",
                     "+1: Until end of turn, up to one target creature gets +2/+2 and gains vigilance and haste.\n0: Create a 2/2 green Wolf creature token. " +
-                    "Transform Arlinn Kord."),
+                    "Transform Arlinn Kord.", loyalty: 3),
                 Card("Arlinn, Embraced by the Moon", "", "Legendary Planeswalker — Arlinn",
                     "+1: Creatures you control get +1/+1 and gain trample until end of turn.\n−1: Arlinn deals 3 damage to any target. Transform Arlinn.\n−6: You " +
                     "get an emblem with \"Creatures you control have haste and '{T}: This creature deals damage equal to its power to any target.'\"")),
@@ -118,6 +118,11 @@ namespace Commander.Tests
                 Card("Claim Territory", "{2}{G}", "Sorcery — Omen",
                     "Search your library for up to two basic Forest cards, reveal them, put one onto the battlefield tapped and the other into your hand, then " +
                     "shuffle. (Also shuffle this card.)")),
+            TestCards.TwoFaced("adventure",
+                Card("Bonecrusher Giant", "{2}{R}", "Creature — Giant",
+                    "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller.", "4", "3"),
+                Card("Stomp", "{1}{R}", "Instant — Adventure",
+                    "Damage can't be prevented this turn. Stomp deals 2 damage to any target.")),
             TestCards.TwoFaced("split",
                 Card("Bottomless Pool", "{U}", "Enchantment — Room",
                     "When you unlock this door, return up to one target creature to its owner's hand.\n(You may cast either half. That door unlocks on the " +
@@ -239,6 +244,13 @@ namespace Commander.Tests
                     "your hand, this creature becomes prepared.", "1", "4"),
                 Card("Braingeyser", "{X}{U}{U}", "Sorcery",
                     "Target player draws X cards.")),
+            TestCards.TwoFaced("transform",
+                Card("Docent of Perfection", "{3}{U}{U}", "Creature — Insect Horror",
+                    "Flying\nWhenever you cast an instant or sorcery spell, create a 1/1 blue Human Wizard creature token. Then if you control three or more " +
+                    "Wizards, transform this creature.", "5", "4"),
+                Card("Final Iteration", "", "Creature — Eldrazi Insect",
+                    "Flying\nWizards you control get +2/+1 and have flying.\nWhenever you cast an instant or sorcery spell, create a 1/1 blue Human Wizard creature " +
+                    "token.", "6", "5")),
             TestCards.TwoFaced("split",
                 Card("Dollmaker's Shop", "{1}{W}", "Enchantment — Room",
                     "Whenever one or more non-Toy creatures you control attack a player, create a 1/1 white Toy artifact creature token.\n(You may cast either " +
@@ -271,6 +283,13 @@ namespace Commander.Tests
                 Card("Dawn", "{3}{W}{W}", "Sorcery",
                     "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nReturn all creature cards with power 2 or less from your graveyard to " +
                     "your hand.")),
+            TestCards.TwoFaced("transform",
+                Card("Duskwatch Recruiter", "{1}{G}", "Creature — Human Warrior Werewolf",
+                    "{2}{G}: Look at the top three cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on " +
+                    "the bottom of your library in any order.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.", "2", "2"),
+                Card("Krallenhorde Howler", "", "Creature — Werewolf",
+                    "Creature spells you cast cost {1} less to cast.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform " +
+                    "this creature.", "3", "3")),
             TestCards.TwoFaced("prepare",
                 Card("Eccentric Pestfinder", "{2}{B}{G}", "Creature — Troll Druid",
                     "Trample\nAt the beginning of each end step, if you gained life this turn, this creature becomes prepared. (While it's prepared, you may " +
@@ -342,6 +361,13 @@ namespace Commander.Tests
                     "end step, if two or more creatures died this turn, this creature becomes prepared.", "5", "4"),
                 Card("Demonic Tutor", "{1}{B}", "Sorcery",
                     "Search your library for a card, put that card into your hand, then shuffle.")),
+            TestCards.TwoFaced("transform",
+                Card("Emet-Selch, Unsundered", "{1}{U}{B}", "Legendary Creature — Elder Wizard",
+                    "Vigilance\nWhenever Emet-Selch enters or attacks, draw a card, then discard a card.\nAt the beginning of your upkeep, if there are fourteen or " +
+                    "more cards in your graveyard, you may transform Emet-Selch.", "2", "4"),
+                Card("Hades, Sorcerer of Eld", "", "Legendary Creature — Avatar",
+                    "Vigilance\nEcho of the Lost — During your turn, you may play cards from your graveyard.\nIf a card or token would be put into your graveyard " +
+                    "from anywhere, exile it instead.", "6", "6")),
             TestCards.TwoFaced("transform",
                 Card("Etali, Primal Conqueror", "{5}{R}{R}", "Legendary Creature — Elder Dinosaur",
                     "Trample\nWhen Etali enters, each player exiles cards from the top of their library until they exile a nonland card. You may cast any number of " +
@@ -524,7 +550,7 @@ namespace Commander.Tests
                 Card("Jace, Telepath Unbound", "", "Legendary Planeswalker — Jace",
                     "+1: Up to one target creature gets -2/-0 until your next turn.\n−3: You may cast target instant or sorcery card from your graveyard this " +
                     "turn. If that spell would be put into your graveyard, exile it instead.\n−9: You get an emblem with \"Whenever you cast a spell, target " +
-                    "opponent mills five cards.\"")),
+                    "opponent mills five cards.\"", loyalty: 5)),
             TestCards.TwoFaced("transform",
                 Card("Jade Seedstones", "{3}{G}", "Artifact",
                     "When this artifact enters, distribute three +1/+1 counters among one, two, or three target creatures you control.\nCraft with creature " +
@@ -846,6 +872,11 @@ namespace Commander.Tests
                 Card("Spikefield Cave", "", "Land",
                     "This land enters tapped.\n{T}: Add {R}.")),
             TestCards.TwoFaced("adventure",
+                Card("Stormkeld Vanguard", "{4}{G}{G}", "Creature — Giant Warrior",
+                    "This creature can't be blocked by creatures with power 2 or less.", "6", "7"),
+                Card("Bear Down", "{1}{G}", "Sorcery — Adventure",
+                    "Destroy target artifact or enchantment. (Then exile this card. You may cast the creature later from exile.)")),
+            TestCards.TwoFaced("adventure",
                 Card("Stormshriek Feral", "{4}{R}", "Creature — Dragon",
                     "Flying, haste\n{1}{R}: This creature gets +1/+0 until end of turn.", "3", "3"),
                 Card("Flush Out", "{1}{R}", "Sorcery — Omen",
@@ -925,6 +956,12 @@ namespace Commander.Tests
                     "Exile this Saga, then return it to the battlefield transformed under your control."),
                 Card("Avatar Kyoshi", "", "Legendary Creature — Avatar",
                     "Lands you control have trample and hexproof.\n{T}: Add X mana of any one color, where X is the greatest power among creatures you control.", "5", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Thing in the Ice", "{1}{U}", "Creature — Horror",
+                    "Defender\nThis creature enters with four ice counters on it.\nWhenever you cast an instant or sorcery spell, remove an ice counter from this " +
+                    "creature. Then if it has no ice counters on it, transform it.", "0", "4"),
+                Card("Awoken Horror", "", "Creature — Kraken Horror",
+                    "When this creature transforms into Awoken Horror, return all non-Horror creatures to their owners' hands.", "7", "8")),
             TestCards.TwoFaced("transform",
                 Card("Thousand Moons Smithy", "{2}{W}{W}", "Legendary Artifact",
                     "When Thousand Moons Smithy enters, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each " +

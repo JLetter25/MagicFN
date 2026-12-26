@@ -415,9 +415,13 @@ namespace Commander.Core.Effects
             _keywords = keywords;
         }
 
-        protected override void Apply(EffectContext context) =>
-            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), new Modification { Keywords = _keywords },
-                Duration.EndOfTurn, context.ControllerId));
+        protected override void Apply(EffectContext context)
+        {
+            // "Creatures can't be blocked this turn" changes no creature but the rules, so it is also about those that come later (611.2c).
+            var group = _keywords.All(Keyword.IsRestriction) ? _cards.Group : null;
+            context.Game.AddContinuousEffect(new ContinuousEffect(group == null ? _cards.Find(context) : new List<CardInstance>(), new Modification { Keywords = _keywords },
+                Duration.EndOfTurn, context.ControllerId) { AlsoLater = group == null ? null : (Func<CardInstance, bool>)(card => group.Matches(card, context)) });
+        }
     }
 
     /// <summary>

@@ -398,6 +398,9 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>What "~" stood for in a line, for tokens such as "Koma's Coil", which is not called "Koma, Cosmos Serpent's Coil".</summary>
+        private string _nameInTokens = "";
+
         private static readonly Regex GivenAbilityOwner = new Regex(@"\bthis (?:creature|permanent|artifact|enchantment|land|token)\b", Options);
 
         /// <summary>Removes reminder text and ability words, and writes "~" for the card itself.</summary>
@@ -416,6 +419,7 @@ namespace Commander.Core.Cards
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
                 var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
+                _nameInTokens = shortName ?? _name;
                 if (shortName != null && shortName.Length > 2 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
                 line = line.Replace("\u0001", _name);
             }

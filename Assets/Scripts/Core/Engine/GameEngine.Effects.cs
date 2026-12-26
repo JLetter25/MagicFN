@@ -47,8 +47,7 @@ namespace Commander.Core.Engine
             var drawn = 0;
             for (; drawn < count; drawn++)
             {
-                var limits = State.Step == TurnStep.Setup ? null : State.FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
-                if (limits?.Count > 0 && State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) >= limits.Min()) break;
+                if (!State.CanDraw(player)) break;
                 var card = player.Library.FirstOrDefault(c => !IsAwaitingMove(c));
                 if (card == null && State.FindRules(RuleType.WinsInsteadOfDrawing, player).Any())
                 {

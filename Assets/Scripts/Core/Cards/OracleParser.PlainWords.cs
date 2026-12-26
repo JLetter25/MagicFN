@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
             (@"\b(each opponent) also (discards|loses|sacrifices)\b", "$1 $2"),
             (@"\b([Ss]acrifice ~) and (thirteen [A-Z][a-z]+ tokens)(?=:)", "$1, sacrifice $2"),
             (@"^Creature cards you own that aren't on the battlefield have flash\.$", "You may cast creature spells as though they had flash."),
-            (@"\bReturn the exiled cards to the battlefield under\b", "Return those cards to the battlefield under"),
+            (@"(?<=\. )Return the exiled cards to the battlefield under\b", "Return those cards to the battlefield under"),
             (@"\b((?:Put|Return) target [^.]+? (?:onto|to) the battlefield[^.]*?) with (?:(an) additional|(two|three) additional) (\+1/\+1 counters?) on it\.", "$1. Put $2$3 $4 on it."),
             (@"\badd (six|seven|eight) (\{[WUBRGC]\})\. ", "add $1 $2. ")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();

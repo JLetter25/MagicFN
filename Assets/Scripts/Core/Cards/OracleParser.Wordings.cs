@@ -950,7 +950,8 @@ namespace Commander.Core.Cards
                 var isCombat = match.Groups["kind"].Value.StartsWith("combat", StringComparison.OrdinalIgnoreCase);
                 var isOther = match.Groups["kind"].Value.StartsWith("non", StringComparison.OrdinalIgnoreCase);
                 _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
-                _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+                // "A source an opponent controls deals damage to you, that player ...": the opponent.
+                _scope.ThatPlayer = match.Groups["whom"].Value == "you" ? PlayerSet.ControllerOf(CardSet.TriggerCard) : PlayerSet.TriggerPlayer;
                 _scope.ThatMuch = Amount.FromTrigger;
                 return One(new TriggerCondition(isCombat ? TriggerType.DealsCombatDamage : TriggerType.DealsDamage, subject, cards)
                 {

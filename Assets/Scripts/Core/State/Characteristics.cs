@@ -69,6 +69,7 @@ namespace Commander.Core.State
             _cannotHave = original._cannotHave?.ToList();
             _hasLostRulesText = original._hasLostRulesText;
             _isEveryCreatureType = original._isEveryCreatureType;
+            _hasNewTypes = original._hasNewTypes;
             HasUnknownToughness = original.HasUnknownToughness;
             HasLostAbilities = original.HasLostAbilities;
             (BasePower, BaseToughness) = (original.BasePower, original.BaseToughness);
@@ -84,6 +85,7 @@ namespace Commander.Core.State
         /// <summary>For changeling and "is every creature type". <see cref="Types"/> does not list them.</summary>
         public bool IsEveryCreatureType => Read(_isEveryCreatureType, Aspects.Types);
         private bool _isEveryCreatureType;
+        private bool _hasNewTypes;
         public IReadOnlyCollection<ManaType> Colors => Read(_colors, Aspects.Colors);
 
         /// <summary>The power before counters and effects such as "gets +1/+1". Only known on the battlefield.</summary>
@@ -137,12 +139,17 @@ namespace Commander.Core.State
                 _types.RemoveWhere(Subtypes.IsCreatureType);
                 _isEveryCreatureType = false;
             }
+            _hasNewTypes = true;
             _types.UnionWith(change.AddTypes);
             if (change.AddsChosenType) _types.Add(chosenType);
             _isEveryCreatureType |= change.MakesEveryCreatureType;
         }
 
-        internal void AddTypes(IEnumerable<string> types) => _types.UnionWith(types);
+        internal void AddTypes(IEnumerable<string> types)
+        {
+            _hasNewTypes = true;
+            _types.UnionWith(types);
+        }
 
         /// <summary>
         /// "It's an Angel in addition to its other types" does nothing for what is no creature (205.3d). A land that is one only until
@@ -150,7 +157,7 @@ namespace Commander.Core.State
         /// </summary>
         internal void DropTypesOfOthers()
         {
-            if (_types.Contains("Creature") || _types.Contains("Kindred")) return;
+            if (!_hasNewTypes || _types.Contains("Creature") || _types.Contains("Kindred")) return;
             _types.RemoveWhere(Subtypes.IsCreatureType);
             _isEveryCreatureType = false;
         }

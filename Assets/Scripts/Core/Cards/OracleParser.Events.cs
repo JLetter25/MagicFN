@@ -213,12 +213,15 @@ namespace Commander.Core.Cards
                 if (!isSource && !isYou && filter == null) return null;
                 bool IsIt(GameTarget target, EffectContext c) => isYou ? target.PlayerId == c.ControllerId
                     : target.CardId is int id && c.State.TryGetCard(id, out var card) && card.Zone == ZoneType.Battlefield && (isSource ? card == c.Source : filter.Matches(card, c));
-                return DemandOfSpell(match.Groups["rest"].Value, (e, c) =>
+                var found = DemandOfSpell(match.Groups["rest"].Value, (e, c) =>
                 {
                     var targets = e.Item?.Targets.Where(t => !t.IsNone).Distinct().ToList();
                     if (targets == null || targets.Count == 0) return false;
                     return isOnly ? targets.All(t => IsIt(t, c)) && (!isSingle || targets.Count == 1) : targets.Any(t => IsIt(t, c));
                 });
+                // "Gain control of those permanents" is about what the spell targets, and not about the spell.
+                if (what.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase)) _scope.Those = new CardSet("those permanents", c => MiddleScripts.FindTargetsOf(c).Where(o => filter.Matches(o, c)).ToList());
+                return found;
             }
             match = EntersFrom.Match(text);
             if (match.Success)

@@ -130,7 +130,11 @@ namespace Commander.Core.Cards
             var (it, that) = (_scope.It, _scope.That);
             var then = condition == null ? null : ParseSentence(m.Groups["then"].Value);
             (_scope.It, _scope.That) = (it, that);
-            var otherwise = then == null ? null : ParseSentence(m.Groups["else"].Value);
+            // "You lose life equal to its mana value if ... Otherwise, each opponent loses that much life": nothing has been lost then.
+            var amount = Regex.Match(m.Groups["then"].Value, @"\blife equal to (?<n>[^.]+)$", Options);
+            var last = m.Groups["else"].Value;
+            if (amount.Success) last = Regex.Replace(last, @"\bthat much life$", amount.Value, Options);
+            var otherwise = then == null ? null : ParseSentence(last);
             if (otherwise == null || _scope.Targets.Count != targets) return null;
             _scope.Mention(null);
             return new Sequence(first, new Conditional(condition, then, otherwise));
@@ -657,7 +661,10 @@ namespace Commander.Core.Cards
             var zone = to.Contains("hand") ? ZoneType.Hand : to.Contains("battlefield") ? ZoneType.Battlefield : to.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library;
             var destinations = second == null ? Enumerable.Repeat(zone, count).ToArray() : new[] { zone, second.Value };
             _scope.Mention(CardSet.Selected);
-            return new SearchLibrary(filter, destinations) { Who = _who, IsTapped = m.Groups["tapped"].Success };
+            return new SearchLibrary(filter, destinations)
+            {
+                Who = _who, IsTapped = m.Groups["tapped"].Success, IsUpTo = m.Groups["what"].Value.StartsWith("up to", StringComparison.OrdinalIgnoreCase)
+            };
         }
 
         private static readonly Regex TokenText = new Regex($@"^(?<tapped>tapped )?(?<power>\d+|X)/(?<toughness>\d+|X) (?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) " +
@@ -696,8 +703,7 @@ namespace Commander.Core.Cards
             var title = Regex.Match(text, "^(?<name>[A-Z~][A-Za-z', \\-]*), a (?<rest>legendary [^\"]*?tokens?)(?<more> with .+)?$", RegexOptions.CultureInvariant);
             if (title.Success)
             {
-                var owner = _name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name;
-                return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value.Replace("~", owner)}{title.Groups["more"].Value}");
+                return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value.Replace("~", _nameInTokens)}{title.Groups["more"].Value}");
             }
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
@@ -761,8 +767,7 @@ namespace Commander.Core.Cards
             if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
             var quoted = Regex.Match(what, "^(?<rest>[^\"]+?),? (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;
-            // "Koma's Coil" is not "Koma, Cosmos Serpent's Coil".
-            what = Regex.Replace(what, "(?<= named [^\"]*)~'s", (_name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name) + "'s");
+            what = Regex.Replace(what, "(?<= named [^\"]*)~'s", _nameInTokens + "'s");
             what = Regex.Replace(what, "(?<= named [^\"]*)~", _name);
             var named = Regex.Match(what, @"^(?<rest>.+?) named (?<name>[A-Z][A-Za-z', \-]*?)(?<with> with .+)?$", RegexOptions.CultureInvariant);
             if (named.Success) what = named.Groups["rest"].Value + named.Groups["with"].Value;

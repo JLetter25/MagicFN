@@ -20,6 +20,9 @@ namespace Commander.Core.Cards
         /// <summary>What happens with the damage, and what else is done because of it.</summary>
         private const string Prevented = @"prevent (?:(?<all>that damage)|all but (?<rest>\d+) of that damage|(?<part>\d+) of that damage|half that damage, rounded (?<round>up|down))(?:(?: and |\. )(?<then>.+))?";
 
+        /// <summary>Who can be dealt damage because of what a permanent always does. Spells and abilities can also have a target for that.</summary>
+        private const string OwnTakers = "~|this creature|enchanted creature|equipped creature|you|its controller|its owner|that (?:source|spell|creature)'s controller";
+
         private static readonly StaticRule[] DamageStaticRules =
         {
             new StaticRule($@"Prevent all {DamageKind} that would be dealt(?:(?<both> to and dealt by) (?<cards>.+?)|(?: to (?<to>.+?))?(?: by (?<by>.+?))?)(?<turn> during your turn)?", (p, m) =>
@@ -56,6 +59,8 @@ namespace Commander.Core.Cards
                 }
                 return Only(m, rule);
             }),
+            new StaticRule($"All {DamageKind} that would be dealt(?: to (?<to>.+?))?(?: by (?<by>.+?))? is dealt to (?<taker>{OwnTakers}) instead", (p, m) => p.Redirect(m)),
+            new StaticRule($"If (?<by>.+?) would deal {DamageKind}(?: to (?<to>.+?))?, (?:(?:it|that spell|that source) deals that damage|that damage is dealt) to (?<taker>{OwnTakers}) instead", (p, m) => p.Redirect(m)),
             new StaticRule("(?<combat>combat )?damage(?: that would be dealt by (?<by>.+?))? can't be prevented", (p, m) =>
             {
                 var rule = new RuleChange(RuleType.DamageCannotBePrevented) { OnlyCombat = m.Groups["combat"].Success };
@@ -68,30 +73,21 @@ namespace Commander.Core.Cards
             new StaticRule("You don't lose the game for having 0 or less life", (p, m) => Only(m, new RuleChange(RuleType.SurvivesWithoutLife) { Player = Side.You }))
         };
 
-        private static readonly Rule[] DamageCardRules =
-        {
-            new Rule($"prevent all {DamageKind} (?:that would be dealt (?:(?<both>to and dealt by)|(?<to>to)|by) (?<cards>target .+?)|(?<cards>target .+?) would deal) until your next turn", (p, m) => p.On(m, c => new PreventDamage(c)
-            {
-                OnlyCombat = m.Groups["kind"].Value.StartsWith("combat", StringComparison.OrdinalIgnoreCase), DealtBy = !m.Groups["to"].Success, DealtTo = m.Groups["to"].Success || m.Groups["both"].Success, Duration = Duration.UntilYourNextTurn
-            })),
-            new Rule("prevent all (?<combat>combat )?damage that would be dealt to (?<cards>those (?:creatures|permanents)) this turn", (p, m) => p.On(m, c => new PreventDamage(c) { OnlyCombat = m.Groups["combat"].Success, DealtTo = true })),
-            new Rule("prevent all (?<combat>combat )?damage (?<cards>target .+?) would deal this turn", (p, m) => p.On(m, c => new PreventDamage(c) { OnlyCombat = m.Groups["combat"].Success, DealtBy = true })),
-            new Rule(@"prevent the next (?<n>\d+|X) damage that would be dealt to (?<to>.+?) this turn", (p, m) => p.With(m, n => p.ParseHarmed(m.Groups["to"].Value) is Func<EffectContext, IEnumerable<GameTarget>> to ? new ShieldFromDamage(n, to) : null)),
-            new Rule(@"the next time an? (?:(?<what>[a-z ]+) )?source of your choice would deal damage(?: to (?<to>you|any target|target .+?))? this turn, prevent that damage", (p, m) =>
-            {
-                var kind = m.Groups["what"].Success ? new RuleChange(RuleType.Damage) : null;
-                if (kind != null && !p.SetDealer(kind, m.Groups["what"].Value + " source")) return null;
-                var to = m.Groups["to"].Success ? p.ParseHarmed(m.Groups["to"].Value) : null;
-                return to == null && m.Groups["to"].Success ? null : p.Run(c => SingleCards.PreventFromChosenSource(c, kind?.Cards, to, null));
-            })
-        };
-
         private RuleChange PreventAll(Match m) => new RuleChange(RuleType.Damage)
         {
             Prevents = true,
             OnlyCombat = m.Groups["kind"].Value.StartsWith("combat", StringComparison.OrdinalIgnoreCase),
             OnlyNoncombat = m.Groups["kind"].Value.StartsWith("non", StringComparison.OrdinalIgnoreCase)
         };
+
+        private StaticAbility[] Redirect(Match m)
+        {
+            var rule = PreventAll(m);
+            rule.Prevents = false;
+            if (m.Groups["to"].Success && !SetHarmed(rule, m.Groups["to"].Value)) return null;
+            if (m.Groups["by"].Success && !SetDealer(rule, m.Groups["by"].Value)) return null;
+            return (rule.Taker = ParseTaker(m.Groups["taker"].Value, rule.OnlyToPlayers || !m.Groups["to"].Success)) == null ? null : Only(m, rule);
+        }
 
         private static StaticAbility[] DuringYourTurn(Match m, params StaticAbility[] rules)
         {
@@ -107,11 +103,11 @@ namespace Commander.Core.Cards
             {
                 case "you": (rule.Harmed, rule.OnlyToPlayers) = (Side.You, true); return true;
                 case "a permanent or player": case "a player or permanent": return true;
-                case "a player": case "players": rule.OnlyToPlayers = true; return true;
+                case "a player": case "players": case "one or more players": rule.OnlyToPlayers = true; return true;
                 case "an opponent": (rule.Harmed, rule.OnlyToPlayers) = (Side.Opponent, true); return true;
                 case "an opponent or a permanent an opponent controls": rule.Harmed = Side.Opponent; return true;
             }
-            var both = Regex.Match(text, "^you (?:and|or)(?<other> other| another)? (?:an? )?(?<what>.+ you control)$", Options);
+            var both = Regex.Match(text, "^you (?:and/or|and|or)(?<other> other| another)? (?:an? )?(?<what>.+ you control)$", Options);
             if (both.Success)
             {
                 var kinds = ParseSubject(both.Groups["what"].Value).Cards;
@@ -130,16 +126,20 @@ namespace Commander.Core.Cards
         private bool SetDealer(RuleChange rule, string text)
         {
             text = Regex.Replace(text.Trim(), "^(?:an?|any) ", "", Options);
-            var source = Regex.Match(text, "^(?:(?<colors>[a-z/ ]+) )?(?:sources?|(?<spell>spells?))(?: (?:(?<you>you control)|(?<they>you don't control|an opponent controls|your opponents control)))?$", Options);
+            var source = Regex.Match(text, "^(?:(?<kinds>[a-z/ ]+) )?(?:sources?|(?<spell>spells?))(?<chosen> of the chosen color)?(?: (?:(?<you>you control)|(?<they>you don't control|an opponent controls|your opponents control)))?$", Options);
             if (!source.Success) return (rule.Cards = ParseRuleCards(text)) != null;
             rule.Player = source.Groups["you"].Success ? Side.You : source.Groups["they"].Success ? Side.Opponent : Side.Any;
-            var colors = Regex.Split(source.Groups["colors"].Value, " and/or | or | and ").Where(w => w.Length > 0).Select(ParseColor).ToList();
-            if (colors.Contains(null)) return false;
+            var kinds = Regex.Split(source.Groups["kinds"].Value, " and/or | or | and ").Where(w => w.Length > 0).ToList();
             var isSpell = source.Groups["spell"].Success;
-            if (isSpell || colors.Count > 0)
+            var isChosen = source.Groups["chosen"].Success;
+            if (!isSpell && !isChosen && kinds.Count == 0) return true;
+            var (colors, types) = (kinds.Select(ParseColor).Where(o => o != null).Select(o => o.Value).ToList(), kinds.Select(ParseType).Where(t => t != null).ToList());
+            if ((colors.Count < kinds.Count && types.Count < kinds.Count) || (isChosen && !_choosesColor)) return false;
+            rule.Cards = new CardFilter(text)
             {
-                rule.Cards = new CardFilter(text) { Where = (card, _) => (!isSpell || card.Zone == ZoneType.Stack) && (colors.Count == 0 || colors.Any(o => card.Effective.Colors.Contains(o.Value))) };
-            }
+                Colors = colors, AnyOf = types,
+                Where = (card, c) => (!isSpell || card.Zone == ZoneType.Stack) && (!isChosen || (ManaCost.TryParseColor(c.ChosenType, out var chosen) && card.Effective.Colors.Contains(chosen)))
+            };
             return true;
         }
 
@@ -152,6 +152,8 @@ namespace Commander.Core.Cards
             // "This way" counts what was really prevented. Everything else happens for damage that can't be prevented too (615.12).
             rule.ActsOnAllDamage = !m.Groups["then"].Value.Contains("prevented this way");
             rule.WhenPrevented = ParseWhenPrevented(m.Groups["then"].Value);
+            // All other counters that are put on something then are bad for its controller, and so is losing any. Cards in a graveyard can be both.
+            rule.Worth = Regex.IsMatch(m.Groups["then"].Value, @"^put [^.]*\+1/\+1 counter", Options) ? 1 : Regex.IsMatch(m.Groups["then"].Value, "^(?:put|remove) ", Options) ? -1 : 0;
             return rule.WhenPrevented != null;
         }
 
@@ -189,12 +191,8 @@ namespace Commander.Core.Cards
         /// <summary>Whom a shield is for. Adds a target if there is one.</summary>
         private Func<EffectContext, IEnumerable<GameTarget>> ParseHarmed(string text)
         {
-            if (text.Equals("any target", StringComparison.OrdinalIgnoreCase))
-            {
-                var index = _scope.Targets.Count;
-                _scope.Targets.Add(TargetSpec.AnyTarget);
-                return c => new[] { c.Targets[index] }.Where(t => !t.IsNone);
-            }
+            if (AddAnyTarget(text) is int index) return c => new[] { c.Targets[index] }.Where(t => !t.IsNone);
+            if (text.Equals("each creature and each player", StringComparison.OrdinalIgnoreCase)) return c => c.State.Battlefield.Where(o => o.IsCreature).Select(o => GameTarget.Card(o.InstanceId)).Concat(c.State.LivingPlayers.Select(p => GameTarget.Player(p.PlayerId)));
             if (ParsePlayers(text) is PlayerSet players) return c => players.Find(c).Select(p => GameTarget.Player(p.PlayerId));
             return ParseCards(text) is CardSet cards ? c => cards.Find(c).Select(o => GameTarget.Card(o.InstanceId)) : (Func<EffectContext, IEnumerable<GameTarget>>)null;
         }

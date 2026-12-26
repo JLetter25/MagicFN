@@ -224,7 +224,7 @@ namespace Commander.Core.Effects
         {
             var cards = OracleParser.FindExiledWith(c).ToList();
             c.Game.MoveCards(Ids(cards), ZoneType.Graveyard);
-            foreach (var opponent in PlayerSet.Opponents.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(opponent.PlayerId), cards.Count);
+            c.Game.DealDamage(c.Source.InstanceId, PlayerSet.Opponents.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList(), cards.Count);
         }
 
         /// <summary>A spell on the stack gets something for the permanent that it becomes.</summary>

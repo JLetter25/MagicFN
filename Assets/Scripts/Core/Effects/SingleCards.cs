@@ -941,28 +941,6 @@ namespace Commander.Core.Effects
             new SetUpTrigger("Put the exiled card into your hand.", new TriggerCondition(TriggerType.LeavesBattlefield), back) { Cards = These(created) }.Run(c).ToList();
         }
 
-        public static IEnumerable<ChoiceRequest> DeflectingPalm(EffectContext c) => PreventFromChosenSource(c, null, x => new[] { GameTarget.Player(x.ControllerId) },
-            (game, x, from, _, amount) => game.DealDamage(x.Source.InstanceId, GameTarget.Player(from.ControllerId), amount));
-
-        /// <summary>"The next time a source of your choice would deal damage this turn, prevent that damage."</summary>
-        /// <param name="c">The spell or ability.</param>
-        /// <param name="kind">Which sources can be chosen. Null for all.</param>
-        /// <param name="to">Whom the damage would be dealt to. Null for anybody.</param>
-        /// <param name="then">What else happens. Null for nothing.</param>
-        public static IEnumerable<ChoiceRequest> PreventFromChosenSource(EffectContext c, CardFilter kind, Func<EffectContext, IEnumerable<GameTarget>> to, Action<IGameEffects, EffectContext, CardInstance, GameTarget, int> then)
-        {
-            var sources = c.State.Battlefield.Concat(c.State.Stack.Where(i => i.Kind == StackItemKind.Spell && i != c.Item).Select(i => c.State.GetCard(i.SourceCardId)))
-                .Where(o => kind?.Matches(o, c) != false).OrderByDescending(o => o.ControllerId != c.ControllerId).ThenByDescending(o => !o.AttackTarget.IsNone).ToList();
-            var targets = to?.Invoke(c).ToList();
-            if (sources.Count == 0 || targets?.Count == 0) yield break;
-            var ask = Pick(c, c.Controller, "choose the source whose next damage is prevented.", sources, "Choose {0}");
-            yield return ask;
-            var source = c.State.GetCard(ask.CardId.Value);
-            var rule = new RuleChange(RuleType.Damage) { Prevents = true, Shield = new DamageShield(), Cards = new CardFilter(source.Name) { Where = (o, _) => o == source }, WhenPrevented = then };
-            if (targets != null) rule.ProtectOnly(c.State, targets[0]);
-            c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("Prevent the next damage") { Rule = rule }, Duration.EndOfTurn);
-        }
-
         public static IEnumerable<ChoiceRequest> RenewedSolidarity(EffectContext c)
         {
             var entered = c.State.History.Where(e => e.Type == TriggerType.EntersBattlefield && e.Card != null).Select(e => e.Card).ToHashSet();

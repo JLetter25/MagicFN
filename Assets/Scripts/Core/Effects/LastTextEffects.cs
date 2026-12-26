@@ -35,6 +35,7 @@ namespace Commander.Core.Effects
             foreach (var (player, number) in chosen) c.Game.Write($"{player.Name} chose {number}.");
             var (highest, lowest) = (chosen.Max(p => p.Number), chosen.Min(p => p.Number));
             c.Game.DealDamage(c.Source.InstanceId, chosen.Where(p => p.Number == highest).Select(p => GameTarget.Player(p.Player.PlayerId)).ToList(), highest);
+            if (c.State.IsMoveOpen) yield return null;
             var others = chosen.Where(p => p.Number != lowest).Select(p => p.Player).ToList();
             foreach (var player in others) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, Ids(player.Hand))) yield return request;
             foreach (var player in others) foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;

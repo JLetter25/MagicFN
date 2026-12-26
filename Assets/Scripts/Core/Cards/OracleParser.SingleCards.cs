@@ -178,17 +178,6 @@ namespace Commander.Core.Cards
             },
             // Well of Lost Dreams
             ["you may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards."] = p => p.Run(SingleCards.WellOfLostDreams),
-            // Deflecting Palm
-            ["The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, ~ deals that much damage to that source's controller."] = p => p.Run(SingleCards.DeflectingPalm),
-            // Inkshield
-            ["Prevent all combat damage that would be dealt to you this turn. For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying."] = p => new ChangeRules(new[] { new StaticAbility("Prevent all combat damage that would be dealt to you this turn.")
-            {
-                Rule = new RuleChange(RuleType.Damage)
-                {
-                    Prevents = true, OnlyCombat = true, OnlyToPlayers = true, Harmed = Side.You,
-                    WhenPrevented = (game, c, _, __, amount) => game.CreateTokens(c.ControllerId, Tokens.Creature("Inkling", 2, 1, new[] { "W", "B" }, "Flying"), amount, false)
-                }
-            } }, Duration.EndOfTurn),
             // Steel Hellkite
             ["Destroy each nonland permanent with mana value X whose controller was dealt combat damage by ~ this turn."] = p => { p._scope.UsesX = true; return new Act(SingleCards.SteelHellkite); },
             // Astral Cornucopia needs no text here: its line is a mana ability.
@@ -636,13 +625,13 @@ namespace Commander.Core.Cards
             // Vigor
             ["If damage would be dealt to another creature you control, prevent that damage. Put a +1/+1 counter on that creature for each 1 damage prevented this way."] = (p, line) => p.Always(line, new RuleChange(RuleType.Damage)
             {
-                Prevents = true, HarmedCards = new CardFilter("other creatures you control", "Creature") { Side = Side.You, ExcludesSource = true },
+                Prevents = true, Worth = 1, HarmedCards = new CardFilter("other creatures you control", "Creature") { Side = Side.You, ExcludesSource = true },
                 WhenPrevented = (game, _, __, target, amount) => game.AddCounters(target.CardId.Value, CounterType.PlusOnePlusOne, amount)
             }),
             // The Mindskinner
             ["If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."] = (p, line) => p.Always(line, new RuleChange(RuleType.Damage)
             {
-                Prevents = true, ActsOnAllDamage = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
+                Prevents = true, ActsOnAllDamage = true, IsForEachSource = true, Player = Side.You, OnlyToPlayers = true, Harmed = Side.Opponent,
                 WhenPrevented = (game, c, _, __, amount) =>
                     game.Mill(PlayerSet.Opponents.Find(c).SelectMany(player => player.Library.Take(game.FindMillCount(player.PlayerId, amount))).Select(o => o.InstanceId).ToList())
             }),

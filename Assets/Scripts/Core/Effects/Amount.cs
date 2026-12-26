@@ -24,6 +24,8 @@ namespace Commander.Core.Effects
         /// <summary>What the effect before this one did, as in "Draw that many cards."</summary>
         public static Amount ThatMany => new Amount("that many", c => c.LastAmount) { IsOfLastEffect = true };
 
+        internal static Amount OfPrevented => new Amount("the damage prevented this way", c => c.PreventedAmount);
+
         /// <summary>It is <see cref="ThatMany"/>, and changes with every effect.</summary>
         internal bool IsOfLastEffect { get; private set; }
 

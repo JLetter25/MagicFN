@@ -162,13 +162,7 @@ namespace Commander.Core.Cards
         {
             var start = _scope.Targets.Count;
             AddAnyTargets(count, 0, isX);
-            // All of them are dealt it at the same time.
-            return new Act(c =>
-            {
-                var (targets, much) = (c.Targets.Skip(start).Take(count).Where(t => !t.IsNone).ToList(), amount.Evaluate(c));
-                c.Game.DealDamage(c.Source.InstanceId, targets, much);
-                c.LastAmount = Math.Max(0, much) * targets.Count;
-            });
+            return new DealDamage(amount, start) { TargetCount = count };
         }
 
         private static readonly Regex TokenOfTarget = new Regex("^create an? .*token that's a copy of (?:another )?target [^,.]+\\.$", Options);

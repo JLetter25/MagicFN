@@ -58,14 +58,15 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Mana Clash. The limit is only there so that it ends in any case.</summary>
-        public static void ClashOfCoins(EffectContext c, PlayerSet who)
+        public static IEnumerable<ChoiceRequest> ClashOfCoins(EffectContext c, PlayerSet who)
         {
-            if (!(who.Find(c).FirstOrDefault() is PlayerState other)) return;
+            if (!(who.Find(c).FirstOrDefault() is PlayerState other)) yield break;
             for (var round = 0; round < 100; round++)
             {
                 var tails = new[] { c.Controller, other }.Where(p => !FlipCoin.Flip(c, p)).ToList();
-                if (tails.Count == 0) return;
+                if (tails.Count == 0) yield break;
                 c.Game.DealDamage(c.Source.InstanceId, tails.Select(p => GameTarget.Player(p.PlayerId)).ToList(), 1);
+                if (c.State.IsMoveOpen) yield return null;
             }
         }
 

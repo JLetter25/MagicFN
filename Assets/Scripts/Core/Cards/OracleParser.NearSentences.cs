@@ -271,7 +271,7 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(other.Groups["what"].Value);
                 return filter == null ? null : new Act(c =>
                 {
-                    foreach (var card in filter.FindIn(ZoneType.Battlefield, c).ToList()) c.Game.DealDamage(card.InstanceId, GameTarget.Card(card.InstanceId), card.Power);
+                    c.Game.DealDamage(filter.FindIn(ZoneType.Battlefield, c).Select(card => (card.InstanceId, GameTarget.Card(card.InstanceId), card.Power)).ToList());
                 });
             }
             other = GraveyardOf.Match(text);

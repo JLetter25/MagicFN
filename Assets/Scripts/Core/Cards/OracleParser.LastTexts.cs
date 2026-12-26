@@ -95,6 +95,7 @@ namespace Commander.Core.Cards
                 _scope.Mention(CardSet.Source);
                 var then = ParseWhenYouDo(prevented.Groups["then"].Value);
                 if (then == null) return false;
+                _behavior.Statics[count].Rule.Worth = 1;
                 _behavior.Statics[count].Rule.WhenPrevented = (game, c, _, __, amount) =>
                 {
                     c.LastAmount = amount;
@@ -390,7 +391,7 @@ namespace Commander.Core.Cards
                 if (!(p.ParseEffect(m.Groups["first"].Value) is ChangeRules rules) || rules.Abilities.Any(a => a.Rule?.Prevents != true)) return null;
                 foreach (var rule in rules.Abilities.Select(a => a.Rule))
                 {
-                    rule.IsForEachSource = true;
+                    (rule.IsForEachSource, rule.Worth) = (true, 1);
                     rule.WhenPrevented = (game, c, source, _, amount) =>
                     {
                         var isCreature = source.Effective.HasType("Creature");

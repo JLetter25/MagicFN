@@ -254,7 +254,11 @@ namespace Commander.Core.Effects
             var flips = new FlipCoins(ask.Value, new Act(_ => won++), null);
             foreach (var request in flips.Run(c)) yield return request;
             for (var i = 0; i < won; i++) foreach (var request in new DrawCards(PlayerSet.You, 1).Run(c)) yield return request;
-            for (var i = won; i < ask.Value; i++) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(c.ControllerId), 2);
+            for (var i = won; i < ask.Value; i++)
+            {
+                c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(c.ControllerId), 2);
+                if (c.State.IsMoveOpen) yield return null;
+            }
             if (won < 5) yield break;
             foreach (var request in new ChangeRules(freeSpells, Duration.EndOfTurn).Run(c)) yield return request;
         }

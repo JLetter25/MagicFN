@@ -143,7 +143,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    public sealed class DealDamage : SimpleEffect
+    public sealed class DealDamage : Effect
     {
         private readonly Amount _amount;
         private readonly int _targetIndex = -1;
@@ -164,6 +164,9 @@ namespace Commander.Core.Effects
             _players = players;
         }
 
+        /// <summary>How many targets are dealt the damage at the same time, from the first one on.</summary>
+        internal int TargetCount { get; set; } = 1;
+
         /// <summary>What deals the damage. Normally the card itself.</summary>
         public CardSet From { get; internal set; }
 
@@ -181,26 +184,25 @@ namespace Commander.Core.Effects
 
         internal override bool IsForGroup => _players?.IsDeciding == true && _cards == null && !SpillsOver;
 
-        protected override void Apply(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var source = From == null ? context.Source : From.Recall(context).FirstOrDefault();
-            if (source == null) return;
-            if (context.DecidingPlayers != null && IsForGroup)
-            {
-                var hits = _players.Find(context).Select(p => (Target: GameTarget.Player(p.PlayerId), Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();
-                context.LastAmount = context.Game.DealDamage(source.InstanceId, hits);
-                return;
-            }
+            if (source == null) yield break;
+            var dealt = context.Game.DealDamage(source.InstanceId, FindHits(context, source));
+            if (context.State.IsMoveOpen) yield return null;
+            // For "the damage dealt this way", which can be more or less than it was meant to be.
+            context.LastAmount = dealt.Total;
+        }
+
+        private IReadOnlyList<(GameTarget Target, int Amount)> FindHits(EffectContext context, CardInstance source)
+        {
+            if (context.DecidingPlayers != null && IsForGroup) return _players.Find(context).Select(p => (Target: GameTarget.Player(p.PlayerId), Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();
             var amount = _amount.Evaluate(context);
             var targets = new List<GameTarget>();
-            if (_targetIndex >= 0 && _targetIndex < context.Targets.Count) targets.Add(context.Targets[_targetIndex]);
+            if (_targetIndex >= 0) targets.AddRange(context.Targets.Skip(_targetIndex).Take(TargetCount));
             if (_cards != null) targets.AddRange(_cards.Find(context).Select(c => GameTarget.Card(c.InstanceId)));
             if (_players != null) targets.AddRange(_players.Find(context).Select(p => GameTarget.Player(p.PlayerId)));
-            targets.RemoveAll(t => t.IsNone);
-            // For "the damage dealt this way", which can be more or less than it was meant to be.
-            context.LastAmount = SpillsOver
-                ? context.Game.DealDamage(source.InstanceId, targets.SelectMany(t => t.CardId is int id ? Spill(source, context.State.GetCard(id), amount) : new[] { (t, amount) }).ToList())
-                : context.Game.DealDamage(source.InstanceId, targets, amount);
+            return targets.Where(t => !t.IsNone).SelectMany(t => SpillsOver && t.CardId is int id ? Spill(source, context.State.GetCard(id), amount) : new[] { (t, amount) }).ToList();
         }
     }
 

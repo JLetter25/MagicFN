@@ -646,8 +646,13 @@ namespace Commander.Tests
             var game = Game();
             var giants = new[] { game.Put(0, Real("Palisade Giant")), game.Put(0, Real("Palisade Giant")) };
             game.Resolve(0, Real("Lightning Bolt"), "R", GameTarget.Player(0));
+            // The one that is chosen first hands it on to the other one, so the player chooses which one keeps it.
+            var ask = game.State.PendingChoice;
+            Assert.That((ask.Type, ask.PlayerId, ask.Prompt), Is.EqualTo((ChoiceType.InsteadOfDamage, 0, "Lightning Bolt would deal 3 damage to you. What happens?")));
+            Assert.That(ask.Options.Select(o => (o.Label, o.CardId.Value)), Is.EquivalentTo(giants.Select(g => ("Palisade Giant takes it instead", g.InstanceId))));
+            game.Choose(ask.Options.ToList().FindIndex(o => o.CardId == giants[1].InstanceId));
 
-            Assert.That((game.Player(0).Life, giants.Sum(g => g.DamageMarked)), Is.EqualTo((40, 3)));
+            Assert.That((game.Player(0).Life, giants[0].DamageMarked, giants[1].DamageMarked), Is.EqualTo((40, 0, 3)));
         }
 
         [Test]

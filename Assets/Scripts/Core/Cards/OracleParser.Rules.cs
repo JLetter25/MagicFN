@@ -306,6 +306,7 @@ namespace Commander.Core.Cards
         /// <summary>"Your opponents can't cast spells this turn."</summary>
         private Effect ParseTemporaryRule(string text)
         {
+            if (ParseDamageForNow(text) is Effect damage) return damage;
             var times = ForNow.Matches(text).Cast<Match>().Select(t => t.Groups["when"].Value.ToLowerInvariant()).Distinct().ToList();
             if (times.Count != 1 || times[0].StartsWith("during", StringComparison.Ordinal)) return null;
             var rest = ForNow.Replace(text, "").Trim();
@@ -525,11 +526,7 @@ namespace Commander.Core.Cards
             {
                 return CreateEmblemOf(m.Groups["text"].Value + (m.Groups["more"].Success ? "\n" + m.Groups["more"].Value : "")) is CardDefinition emblem ? new CreateEmblem(emblem) : null;
             }),
-            new Rule(@"(?<cards>it|that creature|target creature|those creatures|those permanents|that permanent|target .+?) (?:doesn't|don't) untap during (?:its controller's|their controllers'|its owner's|your) next untap steps?", (p, m) => p.On(m, c => new SkipUntap(c))),
-            new Rule(@"prevent all (?<combat>combat )?damage that would be dealt (?:(?<both>to and dealt by)|(?<to>to)|(?<by>by)) (?<cards>that creature|target .+?|it|~) this turn", (p, m) => p.On(m, c => new PreventDamage(c)
-            {
-                OnlyCombat = m.Groups["combat"].Success, DealtBy = !m.Groups["to"].Success, DealtTo = !m.Groups["by"].Success
-            }))
+            new Rule(@"(?<cards>it|that creature|target creature|those creatures|those permanents|that permanent|target .+?) (?:doesn't|don't) untap during (?:its controller's|their controllers'|its owner's|your) next untap steps?", (p, m) => p.On(m, c => new SkipUntap(c)))
         };
     }
 }

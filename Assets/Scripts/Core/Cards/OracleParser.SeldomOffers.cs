@@ -397,7 +397,7 @@ namespace Commander.Core.Cards
             new Rule(@"You and target opponent each flip a coin\. ~ deals 1 damage to each player whose coin comes up tails\. Repeat this process until both players' coins come up heads on the same flip\.", (p, m) =>
             {
                 var who = p.AddPlayerTarget(TargetSpec.Opponent);
-                return new Act(c => SeldomOffer.ClashOfCoins(c, who));
+                return new Script(c => SeldomOffer.ClashOfCoins(c, who));
             }),
             new Rule(@"You and defending player each discard a card or sacrifice a permanent\. You draw a card for each land card put into a graveyard this way\.", (p, m) => new Script(SeldomOffer.Waste)),
             new Rule(@"You may have (?<do>target opponent gain control of target permanent you control)\. When you do, (?<then>.+)", (p, m) =>

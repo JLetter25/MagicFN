@@ -38,6 +38,14 @@ Changes are first listed under Unreleased. To make a version:
   - Numbers are worked out in the best order: Xorn adds a Treasure before Academy Manufactor makes one of each, and Vorinclex of an opponent halves your counters when that costs the least.
   - Cards that go to a hand or library together with a commander wait until its owner has decided, and then all of them leave at the same moment (Evacuation). That also works when the commander is
     countered (Remand), drawn, or shuffled into the library (Chaos Warp).
+  - When damage is about to be dealt, whoever would be dealt it decides what happens to it when that can matter: which of two Palisade Giants takes it, whether Vigor turns it into counters before
+    Furnace of Rath doubles it, or which attackers a shield against "the next 3 damage" stops. One answer counts for all attackers when the effect is about all of the damage.
+  - Damage can be redirected or prevented for a while in every way that the rules know: the next damage, the next time, a source of your choice, damage from sources of a color or type, and
+    what else happens for the damage that was prevented. 94 more cards that are seldom played work because of that, such as Captain's Maneuver, Harm's Way and General's Regalia. When you
+    choose the source of the damage, what is most likely to hurt you comes first.
+  - "The damage can't be prevented" also works as a part of a spell (Combust, Banefire, Demonfire, Urza's Rage).
+  - Gatta and Luzzu prevents only the damage to the creature that you choose. Before, it prevented all damage to everybody.
+- **Bots no longer aim something harmful at their own side** just because nobody else is left: Inferno Titan leaves its third target out, and Murder stays in the hand.
   - Dredge mills, and so does the cost of Millikin, so "whenever you mill" and Bruvac count for them.
   - What Banisher Priest and similar cards have exiled is back at once when they die of damage, before anybody can do anything.
   - What you put on top of your library with Library of Leng is not named in the log, and does not count as a discarded creature or land card.

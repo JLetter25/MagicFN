@@ -39,10 +39,7 @@ namespace Commander.Core.Cards
                 var (from, who) = (p.ParsePermanents(Regex.Replace(m.Groups["each"].Value, "^each ", "", Options)), p._scope.ThatPlayer);
                 return from == null || who == null ? null : new Act(c =>
                 {
-                    foreach (var player in who.Find(c))
-                    {
-                        foreach (var card in from.FindIn(ZoneType.Battlefield, c).ToList()) c.Game.DealDamage(card.InstanceId, GameTarget.Player(player.PlayerId), int.Parse(m.Groups["n"].Value));
-                    }
+                    c.Game.DealDamage(who.Find(c).SelectMany(player => from.FindIn(ZoneType.Battlefield, c).Select(card => (card.InstanceId, GameTarget.Player(player.PlayerId), int.Parse(m.Groups["n"].Value)))).ToList());
                 });
             }),
             new Rule(@"choose up to that many (?<what>target [^.,""]+)", (p, m) =>

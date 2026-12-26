@@ -197,15 +197,28 @@ namespace Commander.Core.Engine
         /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying. The untap step is one moment too.</summary>
         private object _tapping;
 
-        private void ChangeLife(PlayerState player, int change)
+        /// <param name="player">Whose life it is.</param>
+        /// <param name="change">What is gained, or lost when it is negative.</param>
+        /// <param name="isReplaced">For a loss that happens instead of another one, whose amount has been changed already.</param>
+        private void ChangeLife(PlayerState player, int change, bool isReplaced = false)
         {
+            if (change < 0 && _lostTogether != null && _rescued.Contains(player.PlayerId)) return;
             if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
             if (change > 0 && State.FindRules(RuleType.LosesInsteadOfGaining, player).Any()) change = -change;
             if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change < 0 && State.FindRules(RuleType.CannotLoseLife, player).Any()) return;
             if (change > 0) change = ReplaceAmount(ReplacementType.GainLife, player.PlayerId, null, change);
-            if (change < 0) change = -ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, null, -change);
+            if (change < 0 && !isReplaced) change = -ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, null, -change);
             if (change == 0 || player.HasLost) return;
+            if (change < 0 && !isReplaced && player.Life + change <= 0)
+            {
+                // Of several, one that can transform is the best choice (616.1).
+                foreach (var rescue in State.FindRules(RuleType.TransformsAtNoLife, player).OrderBy(r => ((IGameEffects)this).CanTransform(r.Source.InstanceId) ? 0 : 1).Take(1))
+                {
+                    Rescue(player, rescue);
+                    return;
+                }
+            }
             player.Life += change;
             State.Touch();
             Raise(new LifeChanged(player.PlayerId, change, player.Life), $"{player.Name} is at {player.Life} life.");
@@ -220,6 +233,26 @@ namespace Commander.Core.Engine
 
         /// <summary>What each player loses by damage that is dealt at the same time. For "whenever a player loses life" that is one loss.</summary>
         private Dictionary<int, int> _lostTogether;
+
+        /// <summary>Whose loss by damage that is dealt at the same time was replaced as a whole.</summary>
+        private readonly HashSet<int> _rescued = new HashSet<int>();
+
+        /// <summary>The creature transforms, and the life total becomes the number. Without transforming the player loses the game.</summary>
+        private void Rescue(PlayerState player, ActiveStatic rescue)
+        {
+            var turns = rescue.Source.TimesTurnedOver;
+            ((IGameEffects)this).Transform(rescue.Source.InstanceId);
+            var isTurned = rescue.Source.TimesTurnedOver != turns;
+            // Damage that is dealt at the same time is one loss, so none of it counts, also not what came first.
+            if (_lostTogether != null && _lostTogether.TryGetValue(player.PlayerId, out var already))
+            {
+                _lostTogether.Remove(player.PlayerId);
+                player.Life += already;
+            }
+            ChangeLife(player, rescue.Ability.Rule.Number - player.Life, isReplaced: true);
+            if (_lostTogether != null) _rescued.Add(player.PlayerId);
+            if (!isTurned) ((IGameEffects)this).LoseGame(player.PlayerId, $"lost to {rescue.Source.Name}");
+        }
 
         /// <summary>Losing life as a cost, for "whenever you pay life".</summary>
         private void PayLife(PlayerState player, int life)
@@ -437,6 +470,7 @@ namespace Commander.Core.Engine
             var dealtToPlayers = new Dictionary<int, int>();
             var dealtToCards = new Dictionary<CardInstance, (int Amount, int Excess, CardInstance Source, int? DoneBy)>();
             var lost = _lostTogether = new Dictionary<int, int>();
+            _rescued.Clear();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
             foreach (var (card, keywords, dealtBySource) in sources)
@@ -953,7 +987,9 @@ namespace Commander.Core.Engine
         /// <summary>Both kinds of double-faced cards can transform (rule 712.3), but not into an instant or a sorcery (rule 701.27e).</summary>
         private static bool CanTurnOver(CardInstance card)
         {
-            if (card.CopiedFace != null || card.CurrentFaceIndex > 1) return false;
+            if (card.CurrentFaceIndex > 1) return false;
+            // A double-faced card that is a copy turns over like any other, and goes on being that copy (701.27c).
+            if (card.CopiedFace != null) return !card.IsToken && card.MergedCards.Count == 0 && card.Definition.Layout == "transform";
             return card.Definition.Layout == "transform" || (card.Definition.Layout == "modal_dfc" && card.GetFace(1 - card.CurrentFaceIndex).IsPermanent);
         }
 

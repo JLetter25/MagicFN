@@ -254,7 +254,7 @@ namespace Commander.Core.Cards
             // Wash Away
             new Rule("counter target spell that wasn't cast from its owner's hand", (p, m) =>
             {
-                var elsewhere = new CardFilter("spell that wasn't cast from its owner's hand") { Where = (card, c) => c.State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) is StackItem item && (item.CastFrom != ZoneType.Hand || item.ControllerId != card.OwnerId) };
+                var elsewhere = new CardFilter("spell that wasn't cast from its owner's hand") { Where = (card, c) => c.State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) is StackItem item && item.CastFrom != (item.ControllerId == card.OwnerId ? ZoneType.Hand : StackItem.HandOfAnother) };
                 p._scope.Targets.Add(new TargetSpec("target " + elsewhere.Text, null) { AlsoSpells = elsewhere });
                 return new CounterOnStack(p._scope.Targets.Count - 1);
             }),

@@ -15,7 +15,7 @@ namespace Commander.Core.Engine
             if (action.Attacks.Count == 0) return;
 
             var attackers = action.Attacks.Select(a =>
-                new AttackingCreature(a.AttackerId, a.Target, ActionRules.GetDefendingPlayer(State, a.Target).Value)).ToList();
+                new AttackingCreature(a.AttackerId, a.Target, ActionRules.GetDefendingPlayer(State, a.Target).Value, IsPlaneswalker(a.Target))).ToList();
             var defenders = State.TurnOrderFrom(player.PlayerId).Select(p => p.PlayerId)
                 .Where(id => attackers.Any(a => a.DefendingPlayerId == id));
             var forced = attackers.Where(a => ActionRules.HasToAttack(State.GetCard(a.CardId))).Select(a => a.CardId).ToList();
@@ -191,24 +191,24 @@ namespace Commander.Core.Engine
         private bool NeedsFirstStrikeStep() =>
             State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds)).Select(State.GetCard).Any(HasFirstStrike);
 
-        private static bool HasFirstStrike(CardInstance card) => card.HasKeyword(Keyword.FirstStrike) || card.HasKeyword(Keyword.DoubleStrike);
-
-        private bool DealsDamageNow(CardInstance card) => State.Step == TurnStep.FirstStrikeDamage
-            ? HasFirstStrike(card)
-            : !State.Combat.FirstStrikers.Contains(card.InstanceId) || card.HasKeyword(Keyword.DoubleStrike);
+        private static bool HasFirstStrike(CardInstance card) => ActionRules.HasFirstStrike(card);
+        private bool DealsDamageNow(CardInstance card) => ActionRules.DealsDamageNow(State, card);
+        private bool IsPlaneswalker(GameTarget target) => target.CardId is int id && State.GetCard(id).IsPlaneswalker;
 
         /// <summary>
         /// Lets the attacking player divide the damage of every creature that is blocked by several others. After that the defending
-        /// players do it for creatures that block several attackers.
+        /// players do it for creatures that block several attackers. Trample over planeswalkers comes last of the attackers, because it
+        /// counts what the others deal to the same planeswalker.
         /// </summary>
         /// <returns>False when the player has to decide first.</returns>
         private bool AssignCombatDamage()
         {
-            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && (a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a))))
+            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && (a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a) || ActionRules.TramplesOverPlaneswalker(State, a)))
+                .OrderBy(a => ActionRules.TramplesOverPlaneswalker(State, a) ? 1 : 0).ToList())
             {
                 var attacker = State.GetCard(attack.CardId);
                 if (ActionRules.GetCombatDamage(State, attacker) <= 0 || !DealsDamageNow(attacker)) continue;
-                if (_options.AutoAssignDamage)
+                if (_options.AutoAssignDamage || !ActionRules.CanDivideDamage(State, attack))
                 {
                     attack.Assignment = LegalActionGenerator.GetDefaultAssignment(State, attack);
                     continue;
@@ -237,7 +237,7 @@ namespace Commander.Core.Engine
                 var attacker = State.GetCard(attack.CardId);
                 if (DealsDamageNow(attacker))
                 {
-                    if (attack.IsBlocked)
+                    if (attack.IsBlocked || attack.Assignment != null)
                     {
                         var parts = attack.Assignment ?? LegalActionGenerator.GetDefaultAssignment(State, attack);
                         hits.AddRange(parts.Select(p => (attacker, p.Target, p.Amount)));

@@ -159,6 +159,12 @@ namespace Commander.Core.Cards
         /// <summary>"As long as enchanted creature is face down, it can't be turned face up."</summary>
         CannotTurnFaceUp,
 
+        /// <summary>
+        /// "If your life total would be reduced to 0 or less, instead transform this creature and your life total becomes 3. Then if this
+        /// creature didn't transform this way, you lose the game." The number is the new life total.
+        /// </summary>
+        TransformsAtNoLife,
+
         /// <summary>"Damage that would reduce your life total to less than 1 reduces it to 1 instead."</summary>
         DamageLeavesOneLife,
 
@@ -436,8 +442,8 @@ namespace Commander.Core.Cards
         /// <summary>For SpendsManaAsAnyColor: only mana of this color counts as every color. Null for all mana.</summary>
         internal ManaType? SpendsOnly { get; set; }
 
-        /// <summary>For the top card of the library of one certain player, to see it or to play it. Null for one's own.</summary>
-        internal int? LibraryOf { get; set; }
+        /// <summary>For the top card of the library, or the hand, of one certain player, to see it or to play from it. Null for one's own.</summary>
+        internal int? ZoneOf { get; set; }
 
         /// <summary>For AttackLimit: the player's planeswalkers can't be attacked either.</summary>
         internal bool IncludesPlaneswalkers { get; set; }

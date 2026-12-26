@@ -19,6 +19,7 @@ namespace Commander.Table3D
             ("First strike", "Deals its combat damage before creatures without it."),
             ("Double strike", "Deals combat damage twice, first and at the usual time."),
             ("Deathtouch", "Any damage it deals to a creature destroys that creature."),
+            ("Trample over planeswalkers", "When it attacks a planeswalker, damage beyond its loyalty can go on to the player."),
             ("Trample", "Damage beyond what kills the blockers goes on to the player."),
             ("Lifelink", "You gain as much life as the damage it deals."),
             ("Vigilance", "Attacking does not tap it, so it can still block."),

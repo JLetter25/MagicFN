@@ -27,6 +27,11 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddSentences =
         {
+            // Mana abilities are activated abilities as well.
+            new Rule("(?<first>this turn, )?(?<who>that player|target player|target opponent) can't cast spells or activate abilities(?<open> and plays with their hand revealed)?(?<last> this turn)?", (p, m) =>
+                m.Groups["first"].Success == m.Groups["last"].Success || !(p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who) ? null
+                    : new Act(c => SeldomRare.Silence(c, who, m.Value, m.Groups["open"].Success))),
+            new Rule("you may play lands and cast spells from that player's hand this turn", (p, m) => !(p.ParsePlayers("that player") is PlayerSet who) ? null : new Act(c => SeldomRare.ShareHand(c, who, m.Value))),
             new Rule("you may reselect which player ~ is attacking", (p, m) => new Script(c => LastTextScripts.Reselect(c, CardSet.Source, onlyPlayers: true))),
             new Rule(@"~ gains your choice of (?<one>[a-z ]+?) or (?<two>[a-z ]+?) at random until end of turn", (p, m) =>
             {

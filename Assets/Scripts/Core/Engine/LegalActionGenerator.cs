@@ -182,10 +182,29 @@ namespace Commander.Core.Engine
         public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, AttackingCreature attack)
         {
             var attacker = state.GetCard(attack.CardId);
+            if (ActionRules.TramplesOverPlaneswalker(state, attack)) return DivideOverPlaneswalker(state, attack, attacker);
 
             // An attacker with trample whose blockers are all gone deals its damage to what it attacks.
             var tramples = attacker.HasKeyword(Keyword.Trample) && ActionRules.CanDamageTarget(state, attack);
             return DivideInOrder(state, attacker, attack.BlockerIds, tramples ? attack.Target : (GameTarget?)null);
+        }
+
+        /// <summary>Trample over planeswalkers: enough for each blocker, enough for the planeswalker, and the rest for its controller.</summary>
+        private static List<DamageAssignment> DivideOverPlaneswalker(GameState state, AttackingCreature attack, CardInstance attacker)
+        {
+            var before = ActionRules.GetDamageBeforePlayer(state, attack);
+            // A planeswalker that is a creature as well can block what attacks it. It needs the greater of both.
+            var needs = attack.BlockerIds.Select(id => (Target: GameTarget.Card(id), Amount: Math.Max(ActionRules.GetLethalDamage(attacker, state.GetCard(id)), attack.Target.CardId == id ? before : 0))).ToList();
+            if (ActionRules.CanDamageTarget(state, attack) && needs.All(n => n.Target != attack.Target)) needs.Add((attack.Target, before));
+            var left = Math.Max(0, ActionRules.GetCombatDamage(state, attacker));
+            var parts = new List<DamageAssignment>();
+            foreach (var (target, needed) in needs)
+            {
+                parts.Add(new DamageAssignment(target, Math.Min(left, needed)));
+                left -= parts[parts.Count - 1].Amount;
+            }
+            if (left > 0) parts.Add(new DamageAssignment(GameTarget.Player(attack.DefendingPlayerId), left));
+            return parts;
         }
 
         /// <summary>The same for a creature that either attacks or blocks.</summary>
@@ -239,6 +258,10 @@ namespace Commander.Core.Engine
         public static bool CanDamageAsUnblocked(GameState state) => state.AssigningCardId is int id &&
             state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack && ActionRules.DamagesAsUnblocked(state, attack);
 
+        /// <summary>Whether the creature that deals damage now can deal some of it to the player whose planeswalker it attacks.</summary>
+        public static bool CanTrampleOverPlaneswalker(GameState state) => state.AssigningCardId is int id &&
+            state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack && ActionRules.TramplesOverPlaneswalker(state, attack);
+
         private static void AddAssignments(GameState state, int playerId, List<GameAction> candidates)
         {
             var creature = state.AssigningCardId.Value;
@@ -248,7 +271,16 @@ namespace Commander.Core.Engine
             {
                 candidates.Add(new AssignDamage(playerId, creature, new DamageAssignment(attack.Target, damage)));
             }
-            var victims = state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature)?.BlockerIds ?? state.Combat.FindBlockedBy(creature).Select(a => a.CardId);
+            var attacking = state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature);
+            if (attacking != null && ActionRules.TramplesOverPlaneswalker(state, attacking) && ActionRules.CanDamageTarget(state, attacking))
+            {
+                // The usual division, but the planeswalker gets what would go on to the player.
+                var parts = GetDefaultAssignment(state, attacking).Where(p => p.Target.PlayerId == null).ToList();
+                var last = parts.FindIndex(p => p.Target == attacking.Target);
+                parts[last] = new DamageAssignment(attacking.Target, damage - parts.Where((_, i) => i != last).Sum(p => p.Amount));
+                candidates.Add(new AssignDamage(playerId, creature, parts.ToArray()));
+            }
+            var victims = attacking?.BlockerIds ?? state.Combat.FindBlockedBy(creature).Select(a => a.CardId);
             candidates.AddRange(victims.Select(id => new AssignDamage(playerId, creature, new DamageAssignment(GameTarget.Card(id), damage))));
         }
 
@@ -288,9 +320,13 @@ namespace Commander.Core.Engine
             cards.AddRange(player.Graveyard.Where(c => c.PlayableFaces.Any(i => c.GetFace(i).Behavior.PlaysFromGraveyardIf != null)));
             var rules = state.FindRules(RuleType.PlayFromZone, player).ToList();
             cards.AddRange(rules.Where(r => r.Ability.Rule.OnlyExiledWithIt).SelectMany(r => OracleParser.FindExiledWith(state, r.Source)));
-            cards.AddRange(rules.Where(r => r.Ability.Rule.LibraryOf != null).SelectMany(r => state.GetPlayer(r.Ability.Rule.LibraryOf.Value).Library.Take(1)));
-            foreach (var zone in rules.Where(r => r.Ability.Rule.OfAnyOwner && r.Ability.Rule.LibraryOf == null).Select(r => r.Ability.Rule.Zone.Value).Distinct()) cards.AddRange(state.LivingPlayers.Where(p => p != player).SelectMany(p => p.GetZone(zone)));
-            foreach (var zone in rules.Where(r => !r.Ability.Rule.OnlyExiledWithIt && r.Ability.Rule.LibraryOf == null).Select(r => r.Ability.Rule.Zone.Value).Distinct())
+            foreach (var rule in rules.Select(r => r.Ability.Rule).Where(r => r.ZoneOf != null))
+            {
+                var from = state.GetPlayer(rule.ZoneOf.Value).GetZone(rule.Zone.Value);
+                cards.AddRange(rule.Zone == ZoneType.Library ? from.Take(1) : from);
+            }
+            foreach (var zone in rules.Where(r => r.Ability.Rule.OfAnyOwner && r.Ability.Rule.ZoneOf == null).Select(r => r.Ability.Rule.Zone.Value).Distinct()) cards.AddRange(state.LivingPlayers.Where(p => p != player).SelectMany(p => p.GetZone(zone)));
+            foreach (var zone in rules.Where(r => !r.Ability.Rule.OnlyExiledWithIt && r.Ability.Rule.ZoneOf == null).Select(r => r.Ability.Rule.Zone.Value).Distinct())
             {
                 cards.AddRange(zone == ZoneType.Library ? player.Library.Take(1) : player.GetZone(zone));
             }

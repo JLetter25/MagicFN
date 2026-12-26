@@ -40,6 +40,12 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<object>[] OddLines =
         {
+            // Enduring Angel
+            new Reading<object>(@"If your life total would be reduced to 0 or less, instead transform ~ and your life total becomes (?<n>\d+)\. Then if ~ didn't transform this way, you lose the game\.", (p, m) =>
+            {
+                p._behavior.Statics.Add(new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.TransformsAtNoLife) { Player = Side.You, Number = int.Parse(m.Groups["n"].Value) } });
+                return true;
+            }),
             new Reading<object>(@"As ~ enters, choose two colors\.", (p, m) =>
             {
                 if (p._behavior.ChoosesTypeFrom != null) return null;

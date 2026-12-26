@@ -16,12 +16,15 @@ namespace Commander.Core.Engine
             var card = State.GetCard(action.CardId);
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
-            var permission = card.Zone == ZoneType.Hand ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
+            var permission = card.Zone == ZoneType.Hand && card.OwnerId == player.PlayerId ? null : ActionRules.FindPermissions(State, player, card, card.GetFace(action.FaceIndex)).First(p => p.ForLands);
             if (permission != null) UsePermission(permission);
             foreach (var request in EnterBattlefield(card, player.PlayerId, permission?.LandsEnterTapped == true, action.FaceIndex, text: $"{player.Name} plays {card.GetFace(action.FaceIndex).Name}.")) yield return request;
             if (permission?.Gift != null && card.Zone == ZoneType.Battlefield) GiveAfterPlaying(card, permission.Gift, player.PlayerId);
-            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = from });
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = player.PlayerId, CameFrom = AsSeenBy(player.PlayerId, card, from) });
         }
+
+        /// <summary>Where a card is played from, as cards ask for it: the hand of somebody else is not "your hand".</summary>
+        private static ZoneType AsSeenBy(int playerId, CardInstance card, ZoneType zone) => zone == ZoneType.Hand && card.OwnerId != playerId ? StackItem.HandOfAnother : zone;
 
         /// <summary>For "If you do, it gains ...". It is about this permanent only for as long as it stays there.</summary>
         private void GiveAfterPlaying(CardInstance card, ManaGift gift, int playerId)
@@ -197,7 +200,7 @@ namespace Commander.Core.Engine
             card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
             card.ArtifactMana = item.ArtifactMana = payment.Count(u => u.IsFromArtifact);
             item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Append(spell.Permission?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
-            item.CastFrom = castFrom;
+            item.CastFrom = AsSeenBy(player.PlayerId, card, castFrom);
             item.WasSorceryTime = isSorceryTime;
             item.CommanderTaxPaid = spell.Tax;
             item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId))) | UseUpRules(player, card);

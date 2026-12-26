@@ -37,6 +37,29 @@ namespace Commander.Core.Effects
             c.State.GetCard(spell.SourceCardId).Ends.Add(end);
         }
 
+        /// <summary>"That player can't cast spells or activate abilities this turn", and perhaps "plays with their hand revealed".</summary>
+        public static void Silence(EffectContext c, PlayerSet who, string text, bool isOpen)
+        {
+            foreach (var player in who.Find(c).ToList())
+            {
+                var types = new[] { RuleType.CannotCast, RuleType.CannotActivate, RuleType.HandIsRevealed };
+                foreach (var type in types.Take(isOpen ? 3 : 2))
+                {
+                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text) { Rule = new RuleChange(type) { Player = Side.Any, OnlyPlayerIds = new[] { player.PlayerId } } }, Duration.EndOfTurn);
+                }
+            }
+        }
+
+        /// <summary>"You may play lands and cast spells from that player's hand this turn." Also cards that come there later.</summary>
+        public static void ShareHand(EffectContext c, PlayerSet who, string text)
+        {
+            foreach (var player in who.Find(c).Where(p => p.PlayerId != c.ControllerId).ToList())
+            {
+                var rule = new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Hand, ZoneOf = player.PlayerId, OfAnyOwner = true, ForLands = true, ForSpells = true };
+                c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text) { Rule = rule }, Duration.EndOfTurn);
+            }
+        }
+
         /// <summary>"Lock or unlock a door of target Room you control."</summary>
         public static IEnumerable<ChoiceRequest> TurnKey(EffectContext c, CardSet rooms)
         {

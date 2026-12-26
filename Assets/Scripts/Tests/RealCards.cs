@@ -9038,6 +9038,9 @@ namespace Commander.Tests
                 "Flying, deathtouch\nWhenever Scriv enters or attacks, create a white Aura enchantment token named Contract attached to target creature an " +
                 "opponent controls. The token has enchant creature and \"Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's " +
                 "attacking one of your opponents. Otherwise, its controller loses 2 life.\"", "2", "3"),
+            Card("Sen Triplets", "{2}{W}{U}{B}", "Legendary Artifact Creature — Human Wizard",
+                "At the beginning of your upkeep, choose target opponent. This turn, that player can't cast spells or activate abilities and plays with " +
+                "their hand revealed. You may play lands and cast spells from that player's hand this turn.", "3", "3"),
             Card("Sivitri, Dragon Master", "{2}{U}{B}", "Legendary Planeswalker — Sivitri",
                 "+1: Until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those " +
                 "creatures.\n−3: Search your library for a Dragon card, reveal it, put it into your hand, then shuffle.\n−7: Destroy all non-Dragon " +
@@ -9165,6 +9168,9 @@ namespace Commander.Tests
                 "Whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere, put a time counter " +
                 "on The War Doctor.\nWhenever The War Doctor attacks, it deals damage equal to the number of time counters on it to any target. If a " +
                 "creature dealt damage this way would die this turn, exile it instead.", "3", "5"),
+            Card("Thrasta, Tempest's Roar", "{10}{G}{G}", "Legendary Creature — Dinosaur",
+                "This spell costs {3} less to cast for each other spell cast this turn.\nTrample, haste\nTrample over planeswalkers (This creature can " +
+                "deal excess combat damage to the controller of the planeswalker it's attacking.)\nThrasta has hexproof as long as it entered this turn.", "7", "7"),
             Card("Timestream Navigator", "{1}{U}", "Creature — Human Pirate Wizard",
                 "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{2}{U}{U}, {T}, Put this creature on the " +
                 "bottom of its owner's library: Take an extra turn after this one. Activate only if you have the city's blessing.", "1", "1"),

@@ -293,6 +293,51 @@ namespace Commander.Core.Engine
         internal static bool DamagesAsUnblocked(GameState state, AttackingCreature attack) => attack.IsBlocked && CanDamageTarget(state, attack) &&
             state.FindRules(RuleType.DamageAsUnblocked).Any(r => r.Fits(r.Ability.Rule.Cards, state.GetCard(attack.CardId)));
 
+        internal static bool HasFirstStrike(CardInstance card) => card.HasKeyword(Keyword.FirstStrike) || card.HasKeyword(Keyword.DoubleStrike);
+
+        /// <summary>Whether a creature in a fight deals its damage in the damage step that it is now.</summary>
+        internal static bool DealsDamageNow(GameState state, CardInstance card) => state.Step == TurnStep.FirstStrikeDamage
+            ? HasFirstStrike(card)
+            : !state.Combat.FirstStrikers.Contains(card.InstanceId) || card.HasKeyword(Keyword.DoubleStrike);
+
+        /// <summary>
+        /// Whether damage of this attacker can go on to the player whose planeswalker it attacks (702.19c). Also when that planeswalker was
+        /// removed from combat (702.19e).
+        /// </summary>
+        internal static bool TramplesOverPlaneswalker(GameState state, AttackingCreature attack) => attack.IsAtPlaneswalker &&
+            state.GetCard(attack.CardId).HasKeyword(Keyword.TrampleOverPlaneswalkers) && !state.GetPlayer(attack.DefendingPlayerId).HasLost;
+
+        /// <summary>
+        /// For trample over planeswalkers: how much the planeswalker has to get before the rest may go to the player. Its loyalty, less what
+        /// other attackers deal to it at the same time.
+        /// </summary>
+        internal static int GetDamageBeforePlayer(GameState state, AttackingCreature attack)
+        {
+            if (!CanDamageTarget(state, attack)) return 0;
+            int FromOther(AttackingCreature other)
+            {
+                var attacker = state.GetCard(other.CardId);
+                if (!DealsDamageNow(state, attacker)) return 0;
+                if (other.Assignment == null && !other.IsBlocked) return other.Target != attack.Target || TramplesOverPlaneswalker(state, other) ? 0 : Math.Max(0, GetCombatDamage(state, attacker));
+                if (other.Assignment == null && TramplesOverPlaneswalker(state, other)) return 0; // It counts this one.
+                return (other.Assignment ?? LegalActionGenerator.GetDefaultAssignment(state, other)).Where(p => p.Target == attack.Target).Sum(p => p.Amount);
+            }
+
+            // Also from one that is blocked by the planeswalker, which is a creature then.
+            var others = state.Combat.Attackers.Where(o => o != attack).Sum(FromOther);
+            return Math.Max(0, state.GetCard(attack.Target.CardId.Value).GetCounters(CounterType.Loyalty) - others);
+        }
+
+        /// <summary>
+        /// Whether there is anything to choose about the damage of an attacker. Not when one that tramples over planeswalkers has nothing left
+        /// for the player, or when the planeswalker is gone and nothing blocks it.
+        /// </summary>
+        internal static bool CanDivideDamage(GameState state, AttackingCreature attack)
+        {
+            if (attack.BlockerIds.Count > 1 || !TramplesOverPlaneswalker(state, attack) || DamagesAsUnblocked(state, attack)) return true;
+            return LegalActionGenerator.GetDefaultAssignment(state, attack) is var usual && usual.Count(p => p.Amount > 0) > 1 && usual.Any(p => p.Target.PlayerId != null && p.Amount > 0);
+        }
+
         internal static string GetBlockError(GameState state, DeclareBlockers action)
         {
             if (GetBlockProblem(state, action) is string problem) return problem;
@@ -422,14 +467,22 @@ namespace Commander.Core.Engine
                 return action.Parts.All(p => blocked.Contains(p.Target) || p.Amount == 0) ? null : "Damage can only go to creatures that it blocks.";
             }
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
+            int For(GameTarget target) => action.Parts.Where(p => p.Target == target).Sum(p => p.Amount);
             var beyond = action.Parts.Where(p => !blockers.Contains(p.Target) && p.Amount > 0).ToList();
             if (beyond.Count == 0) return null;
             // As though it weren't blocked: then everything goes to what it attacks.
-            if (beyond.All(p => p.Target == attack.Target) && action.Parts.Where(p => blockers.Contains(p.Target)).All(p => p.Amount == 0) && DamagesAsUnblocked(state, attack)) return null;
-            if (!attacker.HasKeyword(Keyword.Trample) || beyond.Any(p => p.Target != attack.Target) || !CanDamageTarget(state, attack)) return "Damage can only go to creatures that block this attacker.";
-            return blockers.All(b => action.Parts.Where(p => p.Target == b).Sum(p => p.Amount) >= GetLethalDamage(attacker, state.GetCard(b.CardId.Value)))
-                ? null
-                : "Every blocker needs lethal damage before the rest can trample over.";
+            var isUnblocked = DamagesAsUnblocked(state, attack) && blockers.All(b => For(b) == 0);
+            var isOverPlaneswalker = TramplesOverPlaneswalker(state, attack);
+            var player = GameTarget.Player(attack.DefendingPlayerId);
+            if (beyond.Any(p => !(p.Target == attack.Target && CanDamageTarget(state, attack)) && !(p.Target == player && isOverPlaneswalker)) ||
+                !(isUnblocked || !attack.IsBlocked || attacker.HasKeyword(Keyword.Trample) || isOverPlaneswalker))
+            {
+                return "Damage can only go to creatures that block this attacker.";
+            }
+            if (!isUnblocked && blockers.Any(b => For(b) < GetLethalDamage(attacker, state.GetCard(b.CardId.Value)))) return "Every blocker needs lethal damage before the rest can trample over.";
+            return isOverPlaneswalker && For(player) > 0 && For(attack.Target) < GetDamageBeforePlayer(state, attack)
+                ? $"{state.GetCard(attack.Target.CardId.Value).Name} needs {GetDamageBeforePlayer(state, attack)} damage before the rest can go to its controller."
+                : null;
         }
 
         /// <summary>For "no more than one creature can attack each combat".</summary>
@@ -545,7 +598,7 @@ namespace Commander.Core.Engine
         {
             if (!state.TryGetCard(action.CardId, out var card)) return "That card is gone.";
             if (!card.PlayableFaces.Contains(action.FaceIndex)) return "That side of the card cannot be cast.";
-            if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && card.Zone != ZoneType.Hand) return "Only cards in your hand can be fused.";
+            if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && (card.Zone != ZoneType.Hand || card.OwnerId != player.PlayerId)) return "Only cards in your hand can be fused.";
 
             var face = card.GetFace(action.FaceIndex);
             if (!IsCastableByItself(player, card) && !HasGivenFlashback(state, player, card) && !FindPermissions(state, player, card, face).Any(p => p.ForSpells))
@@ -649,7 +702,8 @@ namespace Commander.Core.Engine
         private static bool IsAllowedBy(GameState state, PlayerState player, ActiveStatic active, CardInstance card, CardCharacteristics face)
         {
             var rule = active.Ability.Rule;
-            if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && (rule.LibraryOf is int of ? state.GetPlayer(of) : player).Library.FirstOrDefault() != card)) return false;
+            if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && state.GetPlayer(rule.ZoneOf ?? player.PlayerId).Library.FirstOrDefault() != card)) return false;
+            if (rule.ZoneOf != null && card.OwnerId != rule.ZoneOf) return false;
             if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) return false;
             if (rule.OnlyOwnCards && card.OwnerId != player.PlayerId) return false;
             if (face.IsLand ? !rule.ForLands : !rule.ForSpells) return false;

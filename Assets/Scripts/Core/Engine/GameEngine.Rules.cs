@@ -95,7 +95,7 @@ namespace Commander.Core.Engine
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
             foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.")) yield return request;
-            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = from });
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = AsSeenBy(playerId, card, from) });
         }
 
         void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo)

@@ -274,5 +274,351 @@ namespace Commander.Tests
             PassTo(game, 0);
             Assert.That(CanUse(game, 0, anchor, "Zombie Druid"), Is.False, "It is not your turn.");
         }
+
+        // ---------------------------------------------------------------- Sen Triplets: somebody else's hand
+
+        [Test]
+        public void SenTripletsSilencesAnOpponentAndOpensTheirHand()
+        {
+            var game = Start();
+            game.Put(0, Real("Sen Triplets"));
+            game.Put(1, MockDecks.Card("Bell", "{1}", "Enchantment", "Whenever a player casts a spell, you gain 1 life."));
+            var rock = game.Put(1, Rock);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            EmptyHands(game);
+            var (bolt, wheel, theirs) = (game.Put(1, Bolt, ZoneType.Hand), game.Put(1, MockDecks.Card("Wheel", "{5}", "Sorcery", "Draw a card.\nCycling {1}"), ZoneType.Hand), game.Put(2, Bolt, ZoneType.Hand));
+            Assert.That(string.Join("|", game.Options.Take(2)), Is.EqualTo("P1|P2"));
+            game.Say("P1");
+            for (var i = 0; i < 3; i++) game.GiveMana(i, "RCCCCC");
+            PassTo(game, 1);
+            bool HasManaAbility(int player) => LegalActionGenerator.GetLegalActions(game.State, player).OfType<TapForMana>().Any();
+            Assert.That((CanCast(game, 1, bolt), HasManaAbility(1)), Is.EqualTo((true, true)), "It only counts once it has resolved.");
+            game.ResolveStack();
+            for (var i = 0; i < 3; i++) game.GiveMana(i, "RCCCCC");
+            Assert.That((game.State.IsHandRevealed(0), game.State.IsHandRevealed(1), game.State.IsHandRevealed(2)), Is.EqualTo((false, true, false)));
+
+            // Your turn changes nothing about when a spell may be cast, and nobody may use abilities of cards in that hand.
+            Assert.That((CanCast(game, 0, bolt), CanCast(game, 0, wheel), CanCast(game, 0, theirs), CanUse(game, 0, wheel, "Draw")), Is.EqualTo((true, false, false, false)));
+            CastIt(game, 0, bolt, At(2));
+            game.ResolveStack();
+            Assert.That((game.Player(2).Life, game.Player(1).Life, bolt.Zone, game.Player(1).Graveyard.Contains(bolt)), Is.EqualTo((37, 41, ZoneType.Graveyard, true)), "Triggered abilities still work.");
+
+            PassTo(game, 1);
+            Assert.That((CanCast(game, 1, wheel), CanUse(game, 1, wheel, "Draw"), HasManaAbility(1)), Is.EqualTo((false, false, false)), "Mana abilities are activated abilities.");
+            game.AssertRejected(new TapForMana(1, rock.InstanceId, 0), "can't");
+            PassTo(game, 2);
+            Assert.That(CanCast(game, 2, theirs), Is.True, "The other opponent is not chosen.");
+        }
+
+        [Test]
+        public void SenTripletsLetsYouPlayALandAndLaterCardsFromThatHand()
+        {
+            var game = Start();
+            game.Put(0, Real("Sen Triplets"));
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            EmptyHands(game);
+            var (land, second, beast) = (game.Put(1, TestGame.Forest, ZoneType.Hand), game.Put(1, TestGame.Forest, ZoneType.Hand), game.Put(1, TestGame.Bear, ZoneType.Hand));
+            game.Say("P1");
+            game.ResolveStack();
+            Assert.That(CanPlay(game, 0, land), Is.False, "Lands wait for a main phase.");
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            var mine = game.Put(0, TestGame.Forest, ZoneType.Hand);
+            Assert.That((CanPlay(game, 0, land), CanPlay(game, 0, mine), CanPlay(game, 1, land)), Is.EqualTo((true, true, false)));
+            game.Submit(new PlayLand(0, land.InstanceId));
+            Assert.That((land.Zone, land.ControllerId, land.OwnerId), Is.EqualTo((ZoneType.Battlefield, 0, 1)));
+            Assert.That((CanPlay(game, 0, second), CanPlay(game, 0, mine)), Is.EqualTo((false, false)), "It was the land of this turn.");
+
+            game.GiveMana(0, "GC");
+            CastIt(game, 0, beast);
+            game.ResolveStack();
+            Assert.That((beast.Zone, beast.ControllerId), Is.EqualTo((ZoneType.Battlefield, 0)));
+
+            // Also what comes there later, but only until the turn ends.
+            var late = game.PutOnTop(1, Bolt);
+            game.Resolve(0, MockDecks.Card("Gift", "{U}", "Sorcery", "Target player draws two cards."), "U", At(1));
+            game.GiveMana(0, "R");
+            Assert.That((late.Zone, CanCast(game, 0, late)), Is.EqualTo((ZoneType.Hand, true)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            for (var i = 0; i < 2; i++) game.GiveMana(i, "R");
+            Assert.That((game.State.IsHandRevealed(1), CanCast(game, 1, late), CanPlay(game, 1, second)), Is.EqualTo((false, true, true)));
+            PassTo(game, 0);
+            Assert.That(CanCast(game, 0, late), Is.False);
+        }
+
+        [Test]
+        public void ASpellFromTheHandOfAnotherPlayerIsNotFromYourHand()
+        {
+            var game = Start();
+            game.Put(0, Real("Sen Triplets"));
+            game.Put(0, MockDecks.Card("Watcher", "{1}", "Enchantment", "Whenever you cast a spell from anywhere other than your hand, you gain 5 life."));
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            EmptyHands(game);
+            var (echo, wear) = (game.Put(1, MockDecks.Card("Echo", "{W}", "Sorcery", "You gain 1 life.\nRebound"), ZoneType.Hand), game.Put(1, TwoFaced("Wear"), ZoneType.Hand));
+            var (fight, wash) = (game.Put(1, Rock), game.Put(2, Real("Wash Away"), ZoneType.Hand));
+            game.Say("P1");
+            game.ResolveStack();
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.GiveMana(0, "W");
+            CastIt(game, 0, echo);
+            game.GiveMana(2, "U");
+            PassTo(game, 2);
+            Assert.That(CanCast(game, 2, wash), Is.False, "It was cast from its owner's hand.");
+            game.ResolveStack();
+            Assert.That((game.Player(0).Life, echo.Zone, echo.OwnerId), Is.EqualTo((46, ZoneType.Graveyard, 1)), "Rebound asks for your hand.");
+
+            game.GiveMana(0, "WWRRCCC");
+            var ways = LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().Where(a => a.CardId == wear.InstanceId).Select(a => a.FaceIndex).Distinct().ToList();
+            Assert.That((ways.Contains(0), ways.Contains(2)), Is.EqualTo((true, false)), "Fuse needs your hand too.");
+            game.Submit(new CastSpell(0, wear.InstanceId, 0, new[] { At(fight) }));
+            game.ResolveStack();
+            Assert.That((fight.Zone, wear.Zone, game.Player(0).Life), Is.EqualTo((ZoneType.Graveyard, ZoneType.Graveyard, 51)));
+        }
+
+        // ---------------------------------------------------------------- Thrasta: trample over planeswalkers
+
+        private static TestGame StartToDivide(int players = 3)
+        {
+            var game = new TestGame(players, options: new GameOptions()).Main();
+            EmptyHands(game);
+            return game;
+        }
+
+        private static AssignDamage Give(CardInstance attacker, params (GameTarget Target, int Amount)[] parts) =>
+            new AssignDamage(attacker.ControllerId, attacker.InstanceId, parts.Select(p => new DamageAssignment(p.Target, p.Amount)).ToArray());
+
+        private static string Offers(TestGame game) => string.Join(" or ", LegalActionGenerator.GetLegalActions(game.State, game.State.DecisionPlayerId).OfType<AssignDamage>()
+            .Select(a => string.Join("+", a.Parts.Where(p => p.Amount > 0).Select(p => $"{p.Amount} {game.State.NameOf(p.Target)}"))).Distinct());
+
+        [Test]
+        public void ThrastaDealsWhatThePlaneswalkerDoesNotNeedToItsController()
+        {
+            var game = StartToDivide();
+            var thrasta = game.Put(0, Real("Thrasta, Tempest's Roar"));
+            var walker = game.Put(1, Walker());
+            game.Fight(thrasta, At(walker));
+            game.PassAround();
+            Assert.That((game.State.Decision, Offers(game)), Is.EqualTo((DecisionType.AssignDamage, "4 Walker+3 P1 or 7 Walker")));
+            game.AssertRejected(Give(thrasta, (At(walker), 3), (At(1), 4)), "needs 4 damage");
+            game.AssertRejected(Give(thrasta, (At(walker), 4), (At(2), 3)), "");
+            game.Submit(Give(thrasta, (At(walker), 5), (At(1), 2)));
+            Assert.That((walker.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, 38)));
+
+            // Plain trample does not do that.
+            var (other, beast) = (game.Put(1, Walker("Chandra")), game.Put(0, MockDecks.Card("Beast", "{G}", "Creature — Beast", "Trample", 9, 9)));
+            game.AdvanceTo(TurnStep.DeclareAttackers, 0);
+            game.Fight(beast, At(other));
+            game.AdvanceTo(TurnStep.PostcombatMain, 0);
+            Assert.That((other.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, 38)));
+        }
+
+        [Test]
+        public void ThrastaCountsWhatOthersDealToThePlaneswalker()
+        {
+            var game = StartToDivide();
+            var (thrasta, cub, quick) = (game.Put(0, Real("Thrasta, Tempest's Roar")), game.Put(0, TestGame.Bear), game.Put(0, MockDecks.Card("Scout", "{W}", "Creature — Scout", "First strike", 1, 1)));
+            var walker = game.Put(1, Walker());
+            AddCounters(game, walker, CounterType.Loyalty, 4);
+            game.Attack((cub, At(walker)), (thrasta, At(walker)), (quick, At(walker)));
+            game.AdvanceTo(TurnStep.FirstStrikeDamage, 0);
+            Assert.That(walker.GetCounters(CounterType.Loyalty), Is.EqualTo(7), "The scout has dealt 1.");
+            game.PassAround();
+            Assert.That(Offers(game), Is.EqualTo("5 Walker+2 P1 or 7 Walker"));
+            game.AssertRejected(Give(thrasta, (At(walker), 4), (At(1), 3)), "needs 5 damage");
+            game.Submit(Give(thrasta, (At(walker), 5), (At(1), 2)));
+            Assert.That((walker.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, 38)));
+        }
+
+        [Test]
+        public void ThrastaTramplesOverABlockerAndThePlaneswalker()
+        {
+            var game = StartToDivide();
+            var (thrasta, walker, wall) = (game.Put(0, Real("Thrasta, Tempest's Roar")), game.Put(1, Walker()), game.Put(1, Creature("Wall", "{G}", 3, 3)));
+            AddCounters(game, walker, CounterType.Loyalty, -2);
+            game.Fight(thrasta, At(walker), wall);
+            game.PassAround();
+            Assert.That(Offers(game), Is.EqualTo("3 Wall+2 Walker+2 P1 or 3 Wall+4 Walker or 7 Wall"));
+            game.AssertRejected(Give(thrasta, (At(wall), 2), (At(walker), 2), (At(1), 3)), "lethal damage");
+            game.AssertRejected(Give(thrasta, (At(wall), 3), (At(walker), 1), (At(1), 3)), "needs 2 damage");
+            game.Submit(Give(thrasta, (At(wall), 3), (At(walker), 2), (At(1), 2)));
+            Assert.That((wall.Zone, walker.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, ZoneType.Graveyard, 38)));
+        }
+
+        [Test]
+        public void ThrastaHitsThePlayerWhenThePlaneswalkerIsGone()
+        {
+            var game = StartToDivide();
+            var thrasta = game.Put(0, Real("Thrasta, Tempest's Roar"));
+            var beast = game.Put(0, MockDecks.Card("Beast", "{G}", "Creature — Beast", "Trample", 9, 9));
+            var walker = game.Put(1, Walker());
+            game.Attack((thrasta, At(walker)), (beast, At(walker)));
+            game.Engine.MoveCard(walker, ZoneType.Graveyard);
+            game.AdvanceTo(TurnStep.PostcombatMain, 0);
+            Assert.That(game.Player(1).Life, Is.EqualTo(33), "Only Thrasta goes on to the player.");
+
+            // Twice for double strike: what is left for the second time goes to the player as well.
+            var (other, fang) = (game.Put(1, Walker("Chandra")), MockDecks.Card("Fang", "{1}", "Artifact — Equipment", "Equipped creature has double strike.\nEquip {0}"));
+            var sword = game.Put(0, fang);
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Use(0, sword, "Equip", At(thrasta));
+            game.ResolveStack();
+            game.Fight(thrasta, At(other));
+            game.PassAround();
+            Assert.That(Offers(game), Is.EqualTo("4 Walker+3 P1 or 7 Walker"));
+            game.Submit(Give(thrasta, (At(other), 4), (At(1), 3)));
+            game.AdvanceTo(TurnStep.PostcombatMain, 0);
+            Assert.That(game.Player(1).Life, Is.EqualTo(33 - 3 - 7));
+        }
+
+        [Test]
+        public void ThrastaCountsTheLoyaltyOfAPlaneswalkerThatIsACreature()
+        {
+            var game = StartToDivide();
+            var (thrasta, walker) = (game.Put(0, Real("Thrasta, Tempest's Roar")), game.Put(1, Walker()));
+            game.Put(1, MockDecks.Card("March", "{U}", "Enchantment", "Planeswalkers you control are 2/6 creatures in addition to their other types."));
+            Assert.That((walker.IsCreature, walker.Effective.Toughness), Is.EqualTo((true, (int?)6)), "This test needs a planeswalker that fights.");
+            game.Fight(thrasta, At(walker));
+            game.PassAround();
+            Assert.That(Offers(game), Is.EqualTo("4 Walker+3 P1 or 7 Walker"));
+            game.Submit(Give(thrasta, (At(walker), 4), (At(1), 3)));
+            Assert.That((walker.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, 37)));
+
+            // It blocks what attacks it: the greater of toughness and loyalty counts.
+            var second = game.Put(1, Walker("Chandra"));
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Fight(thrasta, At(second), second);
+            game.PassAround();
+            Assert.That(Offers(game), Is.EqualTo("6 Walker+1 P1 or 7 Walker"));
+            game.AssertRejected(Give(thrasta, (At(second), 5), (At(1), 2)), "lethal damage");
+            AddCounters(game, second, CounterType.Loyalty, 3);
+            Assert.That(Offers(game), Is.EqualTo("7 Walker"));
+        }
+
+        [Test]
+        public void ThrastaCostsLessForEverySpellOfTheTurnAndHasHexproofWhileItIsNew()
+        {
+            var game = Start();
+            var thrasta = game.Put(0, Real("Thrasta, Tempest's Roar"), ZoneType.Hand);
+            game.GiveMana(0, "GGCCCCCCC");
+            Assert.That(CanCast(game, 0, thrasta), Is.False, "It costs {10}{G}{G}.");
+            game.Resolve(0, Hymn, "W");
+            Assert.That(CanCast(game, 0, thrasta), Is.True);
+            PassTo(game, 1);
+            game.Cast(1, Bolt, "R", At(2));
+            game.ResolveStack();
+            game.Resolve(0, Hymn, "W");
+            CastIt(game, 0, thrasta);
+            Assert.That(game.Player(0).ManaPool.Total, Is.EqualTo(9 - 3), "Three other spells, also those of opponents.");
+            game.ResolveStack();
+            Assert.That((thrasta.HasKeyword(Keyword.Hexproof), thrasta.HasKeyword(Keyword.Haste)), Is.EqualTo((true, true)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            Assert.That(thrasta.HasKeyword(Keyword.Hexproof), Is.False);
+        }
+
+        [Test]
+        public void TheTableSaysThatDamageCanGoOnToThePlayer()
+        {
+            var test = StartToDivide(2);
+            var (thrasta, walker) = (test.Put(0, Real("Thrasta, Tempest's Roar")), test.Put(1, Walker()));
+            test.Fight(thrasta, At(walker));
+            var game = new TableGame(test.Engine);
+            for (var i = 0; i < 2000 && game.YourDecision != DecisionType.AssignDamage && !game.IsOver; i++) game.Tick(0.1f);
+            Assert.That((game.YourDecision, game.Prompt.Contains("tramples over a planeswalker"), game.Explanation.Contains("the planeswalker as much as its loyalty")), Is.EqualTo(((DecisionType?)DecisionType.AssignDamage, true, true)));
+        }
+
+        // ---------------------------------------------------------------- Enduring Angel: not dead yet
+
+        private static CardDefinition Drain(int life) => MockDecks.Card("Drain", "{B}", "Instant", $"Target player loses {life} life.");
+
+        [Test]
+        public void EnduringAngelTurnsOverInsteadOfLettingYouDie()
+        {
+            var game = Start();
+            var angel = game.Put(0, TwoFaced("Enduring Angel"));
+            ChangeLife(game, 0, -38);
+            Assert.That((game.Player(0).Life, angel.CurrentFaceIndex), Is.EqualTo((2, 0)));
+            game.Put(1, MockDecks.Card("Bell", "{1}", "Enchantment", "Whenever an opponent loses life, you gain that much life."));
+            game.Resolve(0, Drain(9), "B", At(0));
+            game.ResolveStack();
+            Assert.That((game.Player(0).Life, game.Player(0).HasLost, angel.CurrentFaceIndex, angel.Name, game.Player(1).Life), Is.EqualTo((3, false, 1, "Angelic Enforcer", 40)), "The life total goes up by one.");
+            Assert.That((angel.Effective.Power, angel.Effective.Toughness), Is.EqualTo(((int?)3, (int?)3)));
+
+            // The other side does not do that again.
+            game.Resolve(0, Drain(3), "B", At(0));
+            Assert.That(game.Player(0).HasLost, Is.True);
+        }
+
+        [Test]
+        public void DamageAtTheSameTimeIsOneLossForEnduringAngel()
+        {
+            var game = Start();
+            var angel = game.Put(0, TwoFaced("Enduring Angel"));
+            ChangeLife(game, 0, -34);
+            game.Put(1, MockDecks.Card("Bell", "{1}", "Enchantment", "Whenever an opponent loses life, you gain that much life."));
+            var (one, two, three) = (game.Put(1, Creature("One", "{G}", 4, 4)), game.Put(1, MockDecks.Card("Two", "{W}", "Creature — Cat", "Lifelink", 4, 4)), game.Put(1, Creature("Three", "{G}", 4, 4)));
+            game.AdvanceTo(TurnStep.DeclareAttackers, 1);
+            game.Attack((one, At(0)), (two, At(0)), (three, At(0)));
+            game.AdvanceTo(TurnStep.PostcombatMain, 1);
+            Assert.That((game.Player(0).Life, game.Player(0).HasLost, angel.CurrentFaceIndex), Is.EqualTo((3, false, 1)));
+            Assert.That(game.Player(1).Life, Is.EqualTo(40 + 4 + 3), "All the damage is dealt, and the life total went from 6 to 3.");
+            game.Resolve(1, MockDecks.Card("Quake", "{R}", "Sorcery", "Quake deals 3 damage to each opponent."), "R");
+            Assert.That(game.Player(0).HasLost, Is.True);
+        }
+
+        [Test]
+        public void EnduringAngelAlsoHelpsWhenYouPayWithYourLastLife()
+        {
+            var game = Start();
+            var angel = game.Put(0, TwoFaced("Enduring Angel"));
+            var well = game.Put(0, MockDecks.Card("Well", "{1}", "Artifact", "Pay 5 life: Draw a card."));
+            ChangeLife(game, 0, -35);
+            game.Use(0, well, "Draw a card");
+            game.ResolveStack();
+            Assert.That((game.Player(0).Life, game.Player(0).HasLost, angel.CurrentFaceIndex, game.Player(0).Hand.Count), Is.EqualTo((3, false, 1, 1)));
+
+            // Life that cannot be gained stays as it is, but the creature turns over all the same.
+            game = Start();
+            angel = game.Put(0, TwoFaced("Enduring Angel"));
+            ChangeLife(game, 0, -39);
+            game.Put(1, MockDecks.Card("Curse", "{1}", "Enchantment", "Players can't gain life."));
+            game.Resolve(0, Drain(1), "B", At(0));
+            Assert.That((game.Player(0).Life, game.Player(0).HasLost, angel.CurrentFaceIndex), Is.EqualTo((1, false, 1)));
+        }
+
+        [Test]
+        public void ACopyOfEnduringAngelOnlySavesYouWhenItHasAnotherSide()
+        {
+            // A card with one side cannot turn over.
+            var game = Start();
+            var angel = game.Put(1, TwoFaced("Enduring Angel"));
+            var mirror = game.Resolve(0, Mirror, "UCCC");
+            game.Say("Enduring Angel");
+            Assert.That(mirror.Name, Is.EqualTo("Enduring Angel"));
+            ChangeLife(game, 0, -39);
+            game.Resolve(0, Drain(1), "B", At(0));
+            Assert.That((game.Player(0).HasLost, game.Player(0).Life), Is.EqualTo((true, 3)));
+
+            // A double-faced card turns over and goes on being a copy of the Angel, so it helps again.
+            game = Start();
+            angel = game.Put(1, TwoFaced("Enduring Angel"));
+            var wolf = game.Put(0, TwoFaced("Duskwatch Recruiter"));
+            game.Resolve(0, MockDecks.Card("Change", "{U}", "Sorcery", "Target creature you control becomes a copy of target creature an opponent controls."), "U", At(wolf), At(angel));
+            Assert.That(wolf.Name, Is.EqualTo("Enduring Angel"));
+            ChangeLife(game, 0, -39);
+            for (var i = 0; i < 2; i++)
+            {
+                game.Resolve(0, Drain(5), "B", At(0));
+                Assert.That((game.Player(0).HasLost, game.Player(0).Life, wolf.Name, wolf.CurrentFaceIndex), Is.EqualTo((false, 3, "Enduring Angel", 1 - i)));
+            }
+
+            // A token has both sides of what it copies.
+            game = Start();
+            angel = game.Put(0, TwoFaced("Enduring Angel"));
+            game.Resolve(0, MockDecks.Card("Twin", "{U}", "Sorcery", "Create a token that's a copy of target creature."), "U", At(angel));
+            var token = game.Named(0, "Enduring Angel").Single(c => c.IsToken);
+            game.Engine.MoveCard(angel, ZoneType.Exile);
+            ChangeLife(game, 0, -39);
+            game.Resolve(0, Drain(5), "B", At(0));
+            Assert.That((game.Player(0).HasLost, game.Player(0).Life, token.Name), Is.EqualTo((false, 3, "Angelic Enforcer")));
+        }
     }
 }

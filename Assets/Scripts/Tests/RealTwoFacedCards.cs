@@ -451,6 +451,13 @@ namespace Commander.Tests
                     "Vigilance\nEcho of the Lost — During your turn, you may play cards from your graveyard.\nIf a card or token would be put into your graveyard " +
                     "from anywhere, exile it instead.", "6", "6")),
             TestCards.TwoFaced("transform",
+                Card("Enduring Angel", "{2}{W}{W}{W}", "Creature — Angel",
+                    "Flying, double strike\nYou have hexproof.\nIf your life total would be reduced to 0 or less, instead transform this creature and your " +
+                    "life total becomes 3. Then if this creature didn't transform this way, you lose the game.", "3", "3"),
+                Card("Angelic Enforcer", "", "Creature — Angel",
+                    "Flying\nYou have hexproof.\nAngelic Enforcer's power and toughness are each equal to your life total.\nWhenever this creature " +
+                    "attacks, double your life total.", "*", "*")),
+            TestCards.TwoFaced("transform",
                 Card("Esper Origins", "{1}{G}", "Sorcery",
                     "Surveil 2. You gain 2 life. If this spell was cast from a graveyard, exile it, then put it onto the battlefield transformed under its owner's " +
                     "control with a finality counter on it. (If a creature with a finality counter on it would die, exile it instead.)\nFlashback {3}{G} (You may cast " +

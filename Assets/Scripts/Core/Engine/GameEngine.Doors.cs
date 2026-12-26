@@ -127,7 +127,7 @@ namespace Commander.Core.Engine
             State.IsNight = isNight;
             State.Touch();
             WriteLog(isNight ? "It becomes night." : "It becomes day.");
-            foreach (var card in State.Battlefield.Where(c => c.HasKeyword(isNight ? Keyword.Daybound : Keyword.Nightbound)).ToList()) TurnOver(card);
+            foreach (var card in State.Battlefield.Where(c => c.CurrentFaceIndex == (isNight ? 0 : 1) && c.HasKeyword(isNight ? Keyword.Daybound : Keyword.Nightbound)).ToList()) TurnOver(card);
             if (!isFirst) Trigger(new TriggerEvent(TriggerType.DayChanges) { PlayerId = State.ActivePlayerId });
         }
 

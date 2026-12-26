@@ -18,6 +18,7 @@ namespace Commander.Core.State
         public const string DoubleStrike = "Double strike";
         public const string Deathtouch = "Deathtouch";
         public const string Trample = "Trample";
+        public const string TrampleOverPlaneswalkers = "Trample over planeswalkers";
         public const string Lifelink = "Lifelink";
         public const string Infect = "Infect";
         public const string Wither = "Wither";
@@ -109,7 +110,7 @@ namespace Commander.Core.State
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
         internal static readonly string[] Simple =
         {
-            Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
+            Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
             NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
         };

@@ -106,7 +106,10 @@ namespace Commander.Core.State
         internal IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Convokers { get; set; } = Array.Empty<(CardInstance, int)>();
         public int CommanderTaxPaid { get; internal set; }
 
-        /// <summary>The zone a spell was cast from. Null for copies and abilities.</summary>
+        /// <summary>Stands for the hand of another player, which is none of the places that cards ask for with "your hand". Nothing is cast from the stack.</summary>
+        internal const ZoneType HandOfAnother = ZoneType.Stack;
+
+        /// <summary>The zone a spell was cast from, or <see cref="HandOfAnother"/>. Null for copies and abilities.</summary>
         public ZoneType? CastFrom { get; internal set; }
 
         /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>

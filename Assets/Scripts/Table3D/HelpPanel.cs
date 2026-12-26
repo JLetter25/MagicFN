@@ -27,7 +27,8 @@ namespace Commander.Table3D
                 "The round symbols on a card are its abilities. One with a golden edge comes from another card. Point at the card to see what they are called.",
                 "The numbers of a creature are its power, and the toughness it has left this turn. They are green when it is stronger than its card says, and red when it is weaker or damaged.",
                 "Tokens and lands that are the same share one place, with their number on it. When you attack or block, each click takes one of them.",
-                "Colored circles next to a player's name are mana that is not spent yet. It is lost when that part of the turn ends."
+                "Colored circles next to a player's name are mana that is not spent yet. It is lost when that part of the turn ends, and then it is also shown above the buttons. A golden ring means that it can only be spent on some things.",
+                "Click a card on the table to see everything that it can do, what that costs, and why something is not possible now. Point at a line to see what it could be aimed at."
             }),
             ("How it ends", new[]
             {

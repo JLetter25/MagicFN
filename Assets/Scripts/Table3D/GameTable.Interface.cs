@@ -55,6 +55,9 @@ namespace Commander.Table3D
         /// <summary>A text with more letters than this is smaller in the box that tells what is about to happen.</summary>
         private const int LongCallout = 150;
 
+        /// <summary>How much higher that box can become for a long text.</summary>
+        private const float MostCalloutGrowth = 1.7f;
+
         /// <summary>What "attacks Bot 1" needs on a card.</summary>
         private const float AttackNoteWidth = 110;
 
@@ -77,7 +80,7 @@ namespace Commander.Table3D
         private readonly Dictionary<int, (int Life, int Change, float Until)> _shownLife = new Dictionary<int, (int, int, float)>();
         private List<Choice> _choices = new List<Choice>();
 
-        /// <summary>The card whose uses, or whose pile, the side panel lists.</summary>
+        /// <summary>The card whose abilities are listed beside it, or the pile that is open.</summary>
         private TableCard _selected;
         private int? _question;
 
@@ -93,7 +96,7 @@ namespace Commander.Table3D
         private VisualElement _callout;
         private Label _calloutPicture;
         private Label _calloutTitle;
-        private Label _calloutText;
+        private SymbolText _calloutText;
         private VisualElement _turnBar;
         private Label _turn;
         private Label _status;
@@ -220,7 +223,7 @@ namespace Commander.Table3D
             }
             ShowQuestion();
             ShowCallout();
-            _callout.EnableInClassList("callout--long", _calloutText.text.Length > LongCallout);
+            _callout.EnableInClassList("callout--long", _calloutText.text.Length + _calloutOutcome.text.Length > LongCallout);
             PlaceLabels();
         }
 
@@ -238,7 +241,7 @@ namespace Commander.Table3D
                 ShowPicture(label.Picture, seat.PlayerId);
                 ShowLife(label, seat);
                 label.Sizes.text = seat.Sizes;
-                ShowTag(label.Details, seat.Details);
+                ShowTag(label.Details, seat.PlayerId == _shownView.NearSeat ? seat.Details : string.Join(", ", seat.ManaLimits.Prepend(seat.Details).Where(d => d.Length > 0)));
                 // Your label has lines of its own for these, over its whole width. In the close view it is less high.
                 var place = i == 0 && _view.Seat == null ? label.Root : label.Text;
                 if (label.Details.parent != place) place.Add(label.Details);
@@ -326,6 +329,9 @@ namespace Commander.Table3D
             // A question for you comes first.
             var isAsked = ShowQuestionInCallout();
             var isShown = isAsked || (!IsAsking && ShowWaiting(stack.Count > 0));
+            var outcome = isAsked ? FindOutcome() : "";
+            _calloutOutcome.text = outcome;
+            _calloutOutcome.style.display = outcome.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             _callout.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
             if (!isShown || isAsked || stack.Count == 0) return;
             var top = stack[stack.Count - 1];
@@ -429,12 +435,17 @@ namespace Commander.Table3D
                 SetBounds(_areaLabels[i], new Rect(topLeft, bottomRight - topLeft));
             }
             PlaceVeils();
+            PlaceCardMenu();
             PlaceArrows();
             PlaceFlashes();
             // These stay in view, whatever part of the table that shows.
             var middle = _tableArea.layout.size / 2;
             SetBounds(_callout, new Rect(middle.x + _layout.CalloutLeft * _pixelsPerUnit, middle.y - (_layout.CalloutZ + _layout.CalloutHeight / 2) * _pixelsPerUnit,
                 (_layout.CalloutRight - _layout.CalloutLeft) * _pixelsPerUnit, _layout.CalloutHeight * _pixelsPerUnit));
+            // A long text needs more, down over the piles, where nothing is chosen on the table.
+            _callout.style.minHeight = _callout.style.height;
+            _callout.style.maxHeight = _layout.CalloutHeight * _pixelsPerUnit * MostCalloutGrowth;
+            _callout.style.height = StyleKeyword.Auto;
             _callout.EnableInClassList("callout--tall", _view.Seat == null);
             _banner.style.top = middle.y - (_layout.CalloutZ + BannerHeight / 2) * _pixelsPerUnit;
             _banner.style.height = BannerHeight * _pixelsPerUnit;
@@ -555,8 +566,9 @@ namespace Commander.Table3D
         {
             // A question in the middle is not repeated, so that the story keeps its room. A name such as "Bot 2" stays on one line.
             var prompt = IsAsking ? "Answer the question in the middle of the table." : _game.Prompt;
-            _prompt.text = _shownView.Seats.Aggregate(prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0')));
+            _prompt.text = ManaCostView.ToReadable(_shownView.Seats.Aggregate(prompt, (text, seat) => text.Replace(seat.Name, seat.Name.Replace(' ', '\u00A0'))));
             ShowPromptReason();
+            ShowUnspentMana();
             ShowButton(_mainButton, MainButtonText);
             WatchMainButton();
             ShowButton(_secondButton, _game.SecondButton?.Text);
@@ -567,6 +579,7 @@ namespace Commander.Table3D
             var question = _game.QuestionId;
             if (question != _question) _selected = null;
             _question = question;
+            ShowCardMenu();
             ShowChoices(FindChoices());
 
             // The names of the steps, in square brackets, are in the bar at the top.
@@ -585,22 +598,15 @@ namespace Commander.Table3D
         private List<Choice> FindChoices()
         {
             var choices = new List<Choice>();
-            // What is in the box is not said twice.
-            if (IsAsking || (_selected != null && IsPile(_selected))) return choices;
+            // What is in the box, or beside the card, is not said twice.
+            if (IsAsking || _selected != null) return choices;
             var actions = _game.GetActions();
-            if (_selected != null)
-            {
-                actions = _game.GetActions(_selected).Concat(_game.GetManaActions(_selected)).ToList();
-                choices.Add(new Choice { Text = actions.Count == 0 ? $"{_selected.Name} has nothing to do right now." : _selected.Name });
-                if (actions.Count > 0 && _game.ExplainWhyNotPlay(_selected) is string reason) choices.Add(new Choice { Text = reason });
-            }
             // Answers that read the same share a button.
             choices.AddRange(actions.GroupBy(a => a.Text).Select(g => new Choice
             {
                 Text = g.Key, Click = () => Submit(g.First()), IsQuiet = g.First().IsQuiet, Card = _game.GetCard(g.First())
             }));
-            if (_selected == null) choices.AddRange(FindCombatChoices());
-            if (_selected != null) choices.Add(new Choice { Text = "Close", Click = () => Do(() => default), IsQuiet = true });
+            choices.AddRange(FindCombatChoices());
             return choices;
         }
 
@@ -622,7 +628,7 @@ namespace Commander.Table3D
                 var index = i;
                 var line = choices[i].Click == null
                     ? _choiceList.Add(new Label(choices[i].Text), choices[i].Card == null ? "note" : "pile-card")
-                    : (VisualElement)_choiceList.Add(new Button(() => _choices[index].Click()) { text = choices[i].Text }, "plain-button");
+                    : (VisualElement)_choiceList.Add(new Button(() => _choices[index].Click()) { text = ManaCostView.ToReadable(choices[i].Text) }, "plain-button");
                 line.EnableInClassList("danger", choices[i].IsQuiet);
                 line.EnableInClassList("choice--on", choices[i].IsOn);
                 if (choices[i].Card == null) continue;
@@ -673,7 +679,7 @@ namespace Commander.Table3D
 
         private void SetStatus(string message, bool isError = false)
         {
-            _status.text = message;
+            _status.text = ManaCostView.ToReadable(message);
             _status.style.display = string.IsNullOrEmpty(message) ? DisplayStyle.None : DisplayStyle.Flex;
             _status.EnableInClassList("status--error", isError);
         }
@@ -739,7 +745,8 @@ namespace Commander.Table3D
             _calloutPicture = _callout.Add(new Label(), "player-picture");
             var calloutText = _callout.Add(new VisualElement(), "seat-text");
             _calloutTitle = calloutText.Add(new Label(), "callout-title");
-            _calloutText = calloutText.Add(new Label(), "callout-text");
+            _calloutText = calloutText.Add(new SymbolText(), "callout-text");
+            _calloutOutcome = calloutText.Add(new SymbolText { name = "callout-outcome" }, "callout-outcome");
             _tableArea.RegisterCallback<GeometryChangedEvent>(_ => FrameTable());
             RegisterViewInput();
 
@@ -769,6 +776,7 @@ namespace Commander.Table3D
             _secondButton.AddToClassList("second-button");
             _mainButton = side.Add(new Button(PressMainButton) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
+            BuildActions(side);
 
             _match = new MatchMenu(_services, _setup, _local, KeepLobbySettings, _online, _art, StartGame, () => CanContinue, ShowTable, OpenSettings, OpenStyles, OpenMainMenu);
             root.Add(_match);

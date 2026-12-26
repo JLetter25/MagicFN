@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **You see what an ability does before you use it.** Click a card, and a list opens right beside it instead of at the edge of the screen. Each line has the cost with mana symbols, what it does in the words of the
+  card, and what comes of it now, such as how much loyalty is left. Point at a line, and everything it could be aimed at lights up. Abilities that you cannot use now are there as well, with the reason.
+- **You see what each option does before you choose it.** Every way to cast a spell, such as kicker, overload or flashback, has its whole price and what is different with it. Modes that cannot be chosen are shown with
+  the reason instead of missing. While you choose a target, the table says what will happen to it.
+- What keywords mean is a small line below, which goes away with "Explain words on cards" in the settings.
+- **Unspent mana is hard to miss.** It is shown right above the buttons, too, and turns yellow when it would be lost if you go on. Mana that can only be spent on some things has a golden ring, with an explanation. The
+  mana of your opponents is larger and says that it is mana.
+- Rules text in questions has round mana symbols instead of {2}{U}.
+- Online play has a new version number (15), so everybody needs the new version to play together.
 - **Assist** (702.132): another player can help to pay for a spell, such as The Crowd Goes Wild or Game Plan. You choose whom you ask, and they decide how much of the generic mana they pay. All 17 cards with
   it work, also Yume, Chronicler of Valor, who gives assist to your first spell each turn. The game offers it with "Click it to ask another player to help pay for it", and asks only people and no bots.
 - **Banding and "bands with other"** (702.22), the last old combat keyword that was missing. While you attack, you are asked who attacks in a band. Whoever blocks one of them blocks all, and you divide the damage of

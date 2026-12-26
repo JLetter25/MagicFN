@@ -19,7 +19,7 @@ namespace Commander.Table3D
         /// <summary>From the edge of the card, in pixels.</summary>
         private const float BadgeSide = 4;
         private const float PreviewBadge = 22;
-        private const float ManaSize = 20;
+        private const float ManaSize = 22;
         private const float LargeManaSize = 26;
 
         private static readonly Dictionary<ManaType, Color> ManaColors = new Dictionary<ManaType, Color>
@@ -27,6 +27,8 @@ namespace Commander.Table3D
             [ManaType.W] = new Color32(250, 240, 200, 255), [ManaType.U] = new Color32(120, 190, 245, 255), [ManaType.B] = new Color32(178, 160, 190, 255),
             [ManaType.R] = new Color32(245, 135, 105, 255), [ManaType.G] = new Color32(125, 205, 140, 255), [ManaType.C] = new Color32(205, 208, 216, 255)
         };
+        private const float LimitRing = 3;
+        private static readonly Color LimitColor = new Color32(255, 184, 77, 255);
         private static readonly Color ManaTextColor = new Color32(18, 20, 30, 255);
 
         private VisualElement _previewMarks;
@@ -99,22 +101,31 @@ namespace Commander.Table3D
             row.style.marginTop = isLarge ? 4 : 0;
             row.Clear();
             if (seat.Mana.Count == 0) return;
-            if (isLarge) row.Add(new Label("Mana to spend") { style = { fontSize = 14, marginLeft = 4, marginRight = 6, paddingLeft = 0, paddingRight = 0 } });
-            var size = isLarge ? LargeManaSize : ManaSize;
-            foreach (var (type, count) in seat.Mana)
+            row.Add(new Label("Mana") { style = { fontSize = isLarge ? 14 : 12, marginLeft = isLarge ? 4 : 0, marginRight = 6, paddingLeft = 0, paddingRight = 0 } });
+            foreach (var one in seat.Mana) AddMana(row, one, isLarge ? LargeManaSize : ManaSize);
+        }
+
+        /// <summary>A round symbol and how often it is there. What may only be spent on something has a golden ring.</summary>
+        private static void AddMana(VisualElement row, FloatingMana mana, float size)
+        {
+            var color = ManaColors[mana.Type];
+            var ring = mana.Limit.Length > 0 ? LimitRing : 0;
+            row.Add(new Label(mana.Type.ToString())
             {
-                var color = ManaColors[type];
-                row.Add(new Label(type.ToString())
+                pickingMode = PickingMode.Ignore,
+                style =
                 {
-                    style =
-                    {
-                        width = size, height = size, marginLeft = 0, marginRight = 2, marginTop = 0, marginBottom = 0, paddingLeft = 0, paddingRight = 0, paddingTop = 0, paddingBottom = 0,
-                        borderTopLeftRadius = size / 2, borderTopRightRadius = size / 2, borderBottomLeftRadius = size / 2, borderBottomRightRadius = size / 2,
-                        backgroundColor = color, color = ManaTextColor, fontSize = size * 0.62f, unityTextAlign = TextAnchor.MiddleCenter, unityFontStyleAndWeight = FontStyle.Bold, flexShrink = 0
-                    }
-                });
-                row.Add(new Label(count == 1 ? "" : "x" + count) { style = { fontSize = isLarge ? 17 : 13, color = color, marginLeft = 0, marginRight = 7, paddingLeft = 0, paddingRight = 0, flexShrink = 0 } });
-            }
+                    width = size, height = size, marginLeft = 0, marginRight = 2, marginTop = 0, marginBottom = 0, paddingLeft = 0, paddingRight = 0, paddingTop = 0, paddingBottom = 0,
+                    borderTopLeftRadius = size / 2, borderTopRightRadius = size / 2, borderBottomLeftRadius = size / 2, borderBottomRightRadius = size / 2,
+                    borderLeftWidth = ring, borderRightWidth = ring, borderTopWidth = ring, borderBottomWidth = ring,
+                    borderLeftColor = LimitColor, borderRightColor = LimitColor, borderTopColor = LimitColor, borderBottomColor = LimitColor,
+                    backgroundColor = color, color = ManaTextColor, fontSize = size * 0.62f, unityTextAlign = TextAnchor.MiddleCenter, unityFontStyleAndWeight = FontStyle.Bold, flexShrink = 0
+                }
+            });
+            row.Add(new Label(mana.Count == 1 ? "" : "x" + mana.Count)
+            {
+                pickingMode = PickingMode.Ignore, style = { fontSize = size * 0.65f, color = color, marginLeft = 0, marginRight = 7, paddingLeft = 0, paddingRight = 0, flexShrink = 0 }
+            });
         }
 
         private static VisualElement CreateMana() => new VisualElement { name = "mana", pickingMode = PickingMode.Ignore, style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0 } };

@@ -52,6 +52,20 @@ namespace Commander.Table3D
         /// <summary>Why you are asked and what the answers mean, in a sentence or two. Empty when there is nothing to add.</summary>
         public abstract string Explanation { get; }
 
+        /// <summary>True when the next part of the turn begins as soon as you do nothing more, and mana that you have made is lost then.</summary>
+        public bool WillLoseMana
+        {
+            get
+            {
+                if (!IsWaitingForYou || YourDecision != DecisionType.Priority) return false;
+                var view = GetView();
+                return view.StackItems.Count == 0 && view.Seats[view.NearSeat].Mana.Any(m => !m.IsKept);
+            }
+        }
+
+        /// <summary>What the spell or ability that asks you is about to do, in the words of the card. Empty when nothing is being cast or activated.</summary>
+        public abstract string Outcome { get; }
+
         /// <summary>
         /// Whom the game waits for and what they decide, such as "Dana chooses what to block with". Null when it waits for
         /// nobody or for you. Bots answer at once, so they are not named.
@@ -156,6 +170,13 @@ namespace Commander.Table3D
         /// for whatever is played.
         /// </summary>
         public abstract IReadOnlyList<TableAction> GetManaActions(TableCard card);
+
+        /// <summary>The abilities of one of your cards that you cannot use now, with the reason.</summary>
+        public abstract IReadOnlyList<ActionDetails> GetClosedActions(TableCard card);
+
+        /// <summary>What is on the card that asks you, but cannot be chosen now, with the reason.</summary>
+        protected internal abstract IReadOnlyList<ActionDetails> GetClosedAnswers();
+
         public abstract ActionResult Submit(TableAction action);
 
         /// <summary>Stops the time for a response, if there is any.</summary>

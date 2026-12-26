@@ -18,6 +18,7 @@ namespace Commander.Network
         public bool IsOver;
         public string Prompt;
         public string Explanation;
+        public string Outcome;
 
         /// <summary>Empty when the game waits for nobody else.</summary>
         public string WaitingFor;
@@ -51,6 +52,10 @@ namespace Commander.Network
 
         /// <summary>Why cards cannot be played, by card.</summary>
         public Dictionary<int, string> PlayProblems;
+
+        /// <summary>What cannot be answered now, and by card which abilities cannot be used.</summary>
+        public List<ActionDetails> ClosedAnswers;
+        public Dictionary<int, IReadOnlyList<ActionDetails>> ClosedActions;
     }
 
     /// <summary>Understands what a <see cref="TableSender"/> has written. Each connection needs a new one.</summary>
@@ -118,7 +123,7 @@ namespace Commander.Network
             FrontRow = _reader.ReadList(ReadCard),
             SideRow = _reader.ReadList(ReadCard),
             BackRow = _reader.ReadList(ReadCard),
-            Mana = _reader.ReadList(() => ((ManaType)_reader.ReadByte(), _reader.ReadInt32())),
+            Mana = _reader.ReadList(() => new FloatingMana((ManaType)_reader.ReadByte(), _reader.ReadInt32(), _reader.ReadString(), _reader.ReadBoolean())),
             Library = ReadOptionalCard(),
             Graveyard = ReadOptionalCard(),
             Exile = ReadOptionalCard()
@@ -187,6 +192,7 @@ namespace Commander.Network
             news.IsOver = _reader.ReadBoolean();
             news.Prompt = _reader.ReadString();
             news.Explanation = _reader.ReadString();
+            news.Outcome = _reader.ReadString();
             news.WaitingFor = _reader.ReadString();
             news.TopOfStack = ReadOptionalCard();
             news.Arrows = _reader.ReadList(() => new TableArrow((TableArrowKind)_reader.ReadByte(), _reader.ReadInt32(), _reader.ReadOptional(), _reader.ReadOptional()));
@@ -229,7 +235,10 @@ namespace Commander.Network
             news.SecondButton = _reader.ReadString();
             var answers = _reader.ReadInt32();
             var plays = _reader.ReadInt32();
-            var offers = _reader.ReadList(() => new TableAction(_reader.ReadString(), null, _reader.ReadOptional(), _reader.ReadOptional(), _reader.ReadBoolean()) { IsAbility = _reader.ReadBoolean(), QuestionId = news.QuestionId });
+            var offers = _reader.ReadList(() => new TableAction(_reader.ReadString(), null, _reader.ReadOptional(), _reader.ReadOptional(), _reader.ReadBoolean())
+            {
+                IsAbility = _reader.ReadBoolean(), QuestionId = news.QuestionId, FindDetails = _reader.ReadBoolean() ? Keep(ReadDetails()) : null
+            });
             if (answers < 0 || plays < 0 || (long)answers + plays > offers.Count) throw new InvalidDataException("The offers are wrong.");
             news.Offers = offers.Select((offer, i) => (offer, i)).ToDictionary(p => p.offer, p => p.i);
             news.Answers = offers.Take(answers).ToList();
@@ -239,7 +248,16 @@ namespace Commander.Network
             news.ShownCards = _reader.ReadList(() => new ShownCard(ReadCard(), _reader.ReadString(), _reader.ReadBoolean()));
             if (news.ShownCards.Any(s => !s.Card.IsFaceUp)) throw new InvalidDataException("A card to look at is face down.");
             news.PlayProblems = ReadReasons();
+            news.ClosedAnswers = _reader.ReadList(ReadDetails);
+            news.ClosedActions = new Dictionary<int, IReadOnlyList<ActionDetails>>();
+            foreach (var (id, closed) in _reader.ReadList(() => (_reader.ReadInt32(), _reader.ReadList(ReadDetails)))) news.ClosedActions[id] = closed;
         }
+
+        private static Func<ActionDetails> Keep(ActionDetails details) => () => details;
+
+        private ActionDetails ReadDetails() => new ActionDetails(_reader.ReadString(), _reader.ReadString(), _reader.ReadString(), _reader.ReadString(), _reader.ReadString(), _reader.ReadString(),
+            _reader.ReadList(() => (Card: _reader.ReadOptional(), Player: _reader.ReadOptional())).Where(t => t.Card != null || t.Player != null)
+                .Select(t => t.Player is int player ? GameTarget.Player(player) : GameTarget.Card(t.Card.Value)).ToList());
 
         private void ReadCombat(TableNews news)
         {

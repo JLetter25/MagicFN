@@ -280,7 +280,8 @@ A Console error about `Assets/TutorialInfo/Icons/URP.png` only means that Git LF
 - Coverage, missing lines, random games and bot games: `DotNet/Commander.Tools`, explained in `README.md`. After adding cards,
   put their names in a file and run `play` with it. "Full" only means that the text was understood.
 
-The tests without Unity do not compile `Client`, `Relay` or the Unity part of `Table3D`, so changes there need a look in Unity. Unity
+The tests without Unity do not compile `Client`, `Relay` or the Unity part of `Table3D`, so changes there need a look in the app. Without Unity,
+the skill in `.claude/skills/run-magicfn` compiles them into the published app and plays it on Linux, with clicks and screenshots. It cannot show changed `.uss` files, scenes or prefabs. Unity
 cannot run tests from the command line on a folder that the editor has open.
 
 ## Where the code is

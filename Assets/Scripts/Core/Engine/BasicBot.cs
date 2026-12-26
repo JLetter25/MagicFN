@@ -44,7 +44,7 @@ namespace Commander.Core.Engine
 
         private readonly int _playerId;
         private readonly HashSet<(int CardId, int ZoneChanges)> _tried = new HashSet<(int, int)>();
-        private int _turn;
+        private (int Game, int Number) _turn;
 
         public BasicBot(int playerId)
         {
@@ -55,9 +55,9 @@ namespace Commander.Core.Engine
         public GameAction Choose(GameState state)
         {
             if (state.DecisionPlayerId != _playerId) return Idle(state);
-            if (_turn != state.TurnNumber)
+            if (_turn != (state.Restarts, state.TurnNumber))
             {
-                _turn = state.TurnNumber;
+                _turn = (state.Restarts, state.TurnNumber);
                 _tried.Clear();
                 _uses.Clear();
             }
@@ -167,8 +167,9 @@ namespace Commander.Core.Engine
                 var sensible = Enumerable.Range(0, ability.Modes.Count).Select(i => (Index: i, Targets:
                     ChooseTargets(ability.Modes[i].Targets, ability.IsModal ? ability.Modes[i].Text : face.OracleText, context))).Where(m => m.Targets != null).Take(needed).ToList();
                 if (sensible.Count < needed) return null;
-                if (ability.IsModal) modes = sensible.Select(m => m.Index).ToList();
-                targets = sensible.SelectMany(m => m.Targets).ToList();
+                // How many modes there are depends on X, so the game asks for them.
+                if (ability.IsModal && !ability.ChoosesXModes) modes = sensible.Select(m => m.Index).ToList();
+                if (!ability.ChoosesXModes) targets = sensible.SelectMany(m => m.Targets).ToList();
             }
             else if (face.Behavior.Enchant != null)
             {
@@ -261,8 +262,8 @@ namespace Commander.Core.Engine
             if (possible.Count == 0) return LegalActionGenerator.GetLegalActions(state, _playerId).First();
             var attackers = possible.Select(a => a.AttackerId).Distinct().Select(state.GetCard).ToList();
             // Whoever has the most life comes first, and then the next in turn order, so that the bots do not gang up on one player.
-            // An attack that costs mana comes last.
-            int GetTax(PlayerState p) => ActionRules.GetAttackTax(state, new[] { new AttackDeclaration(attackers[0].InstanceId, GameTarget.Player(p.PlayerId)) })?.ManaValue ?? 0;
+            // An attack that costs mana or life comes last.
+            int GetTax(PlayerState p) => ActionRules.GetAttackTax(state, new[] { new AttackDeclaration(attackers[0].InstanceId, GameTarget.Player(p.PlayerId)) }) is Cost tax ? (tax.Mana?.ManaValue ?? 0) + tax.Life : 0;
             var opponents = state.TurnOrderFrom(_playerId).Where(p => possible.Any(a => a.Target.PlayerId == p.PlayerId))
                 .OrderBy(GetTax).ThenByDescending(p => p.Life).ToList();
             bool CanAttack(CardInstance attacker, PlayerState opponent) => possible.Any(a => a.AttackerId == attacker.InstanceId && a.Target.PlayerId == opponent.PlayerId);
@@ -447,6 +448,9 @@ namespace Commander.Core.Engine
                     return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);
 
                 case ChoiceType.Miracle: return options[0];
+
+                // Another card is worth as much as the same one again.
+                case ChoiceType.LibraryInstead: return options[options.Count - 1];
 
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.

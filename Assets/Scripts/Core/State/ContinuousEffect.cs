@@ -62,4 +62,38 @@ namespace Commander.Core.State
         /// <summary>A permanent that has left and come back is a new object, so the effect no longer applies.</summary>
         internal bool Affects(CardInstance card) => AlsoLater?.Invoke(card) == true || _affected.TryGetValue(card.InstanceId, out var count) && count == card.ZoneChangeCount;
     }
+
+    /// <summary>
+    /// A permanent that became a copy of something for a while. Of several the last one counts (613.7), and when that ends, the permanent is
+    /// whatever the ones before it made of it.
+    /// </summary>
+    internal sealed class CopyForAWhile
+    {
+        private readonly int _zoneChanges;
+
+        /// <param name="card">The permanent.</param>
+        /// <param name="before">What it was a copy of until then, or null.</param>
+        /// <param name="lasts">When it ends by itself.</param>
+        /// <param name="playerId">Whose turn or end step that is about.</param>
+        public CopyForAWhile(CardInstance card, CardCharacteristics before, Duration lasts, int playerId)
+        {
+            (Card, _zoneChanges) = (card, card.ZoneChangeCount);
+            (Before, Face) = (before, card.CopiedFace);
+            (Lasts, PlayerId) = (lasts, playerId);
+        }
+
+        public CardInstance Card { get; }
+        public CardCharacteristics Before { get; set; }
+
+        /// <summary>What it is a copy of meanwhile.</summary>
+        public CardCharacteristics Face { get; set; }
+        public Duration Lasts { get; }
+        public int PlayerId { get; }
+
+        /// <summary>For "for as long as this Equipment remains attached to it". Null when only time ends it.</summary>
+        public Func<bool> IsOver { get; set; }
+
+        /// <summary>A permanent that has left and come back is a new object, which this is no longer about.</summary>
+        public bool IsGone => Card.ZoneChangeCount != _zoneChanges;
+    }
 }

@@ -191,6 +191,8 @@ namespace Commander.Core.Cards
 
         private static readonly Regex BeholdsOne = new Regex("^(?:behold an? (?<type>[A-Z][a-z]+)|reveal an? (?<type>[A-Z][a-z]+) card from your hand or choose an? \\k<type> you control)$", Options);
 
+        private static readonly Regex BeholdsTwoOfAType = new Regex("^choose a creature type and behold two creatures of that type$", Options);
+
         private static readonly Regex LifeForEach = new Regex("^pay 1 life for each (?<what>[^.]+)$", Options);
         private static readonly Regex TapsHost = new Regex("^tap enchanted creature$", Options);
 
@@ -201,6 +203,11 @@ namespace Commander.Core.Cards
             if (TapsHost.IsMatch(part) && _isSeldom && cost.TapCount == 0)
             {
                 (cost.TapCount, cost.Tap) = (1, new CardFilter("enchanted creature") { Where = (card, c) => card.InstanceId == c.Source.AttachedToId });
+                return true;
+            }
+            if (BeholdsTwoOfAType.IsMatch(part) && _isSeldom && cost.Reveal == null)
+            {
+                (cost.Reveal, cost.RevealCount, cost.IsBeheld, cost.SharesCreatureType) = (new CardFilter("creature", "Creature"), 2, true, true);
                 return true;
             }
             match = BeholdsOne.Match(part);

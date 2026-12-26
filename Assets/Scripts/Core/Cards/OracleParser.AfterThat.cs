@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
     {
         private static readonly Regex WouldDie = new Regex(@"^if (?:(?<hurt>a (?<what>creature|permanent|creature or planeswalker) dealt damage this way)|that (?:creature|permanent|planeswalker|creature or planeswalker)|it) would die this turn, exile it instead$", Options);
         private static readonly Regex YouControlled = new Regex(@"^you controlled (?:it|that (?:permanent|creature|artifact|enchantment|land|token|planeswalker))$", Options);
-        private static readonly Regex Empowers = new Regex(@"^empower Jace (?<n>X|\d+|that many)$", Options);
+        private static readonly Regex Empowers = new Regex(@"^empower (?:Jace|~) (?<n>X|\d+|that many)$", Options);
 
         private Effect ParseAfterThat(string text)
         {

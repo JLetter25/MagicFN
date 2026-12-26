@@ -46,11 +46,12 @@ namespace Commander.Core.State
     {
         private readonly List<int> _blockerIds = new List<int>();
 
-        internal AttackingCreature(int cardId, GameTarget target, int defendingPlayerId)
+        internal AttackingCreature(int cardId, GameTarget target, int defendingPlayerId, bool isAtPlaneswalker)
         {
             CardId = cardId;
             Target = target;
             DefendingPlayerId = defendingPlayerId;
+            IsAtPlaneswalker = isAtPlaneswalker;
         }
 
         public int CardId { get; }
@@ -58,6 +59,9 @@ namespace Commander.Core.State
 
         /// <summary>The attacked player, the controller of the attacked planeswalker, or the protector of the attacked battle.</summary>
         public int DefendingPlayerId { get; internal set; }
+
+        /// <summary>Whether it attacks a planeswalker. Stays true when that is removed from combat.</summary>
+        internal bool IsAtPlaneswalker { get; set; }
 
         /// <summary>
         /// True once the attacked planeswalker or battle has left the battlefield, changed controllers or stopped being
@@ -127,9 +131,9 @@ namespace Commander.Core.State
         }
 
         /// <summary>Another player, planeswalker or battle is attacked instead.</summary>
-        internal void Redirect(AttackingCreature attacker, GameTarget target, int defenderId, bool canStillBlock)
+        internal void Redirect(AttackingCreature attacker, GameTarget target, int defenderId, bool isAtPlaneswalker, bool canStillBlock)
         {
-            (attacker.Target, attacker.DefendingPlayerId, attacker.HasLostTarget) = (target, defenderId, false);
+            (attacker.Target, attacker.DefendingPlayerId, attacker.IsAtPlaneswalker, attacker.HasLostTarget) = (target, defenderId, isAtPlaneswalker, false);
             if (!canStillBlock) return;
             DefendersToDeclare.RemoveAll(id => _attackers.All(a => a.DefendingPlayerId != id));
             if (!DefendersToDeclare.Contains(defenderId)) DefendersToDeclare.Add(defenderId);

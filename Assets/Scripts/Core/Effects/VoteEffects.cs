@@ -53,6 +53,7 @@ namespace Commander.Core.Effects
                     if (!IsSecret) context.Game.Write($"{voter.Name} votes for {choices.First(o => (o.CardId ?? o.Value) == (ask.CardId ?? ask.Value)).Label}.");
                 }
             }
+            if (context.Votes.Count > 0) context.Game.Report(new TriggerEvent(TriggerType.FinishesVoting) { PlayerId = context.ControllerId, Votes = context.Votes.ToList() });
             if (IsSecret) context.Game.Write("The votes: " + string.Join(", ", context.Votes.Select(v => $"{context.State.GetPlayer(v.PlayerId).Name} for {all.First(o => (o.CardId ?? o.Value) == v.Choice).Label}")) + ".");
         }
 

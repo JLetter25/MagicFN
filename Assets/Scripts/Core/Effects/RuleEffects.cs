@@ -111,6 +111,7 @@ namespace Commander.Core.Effects
         // Sentences after the permission can add these.
         public bool SpendsAnyMana { get; set; }
         public bool ExilesAfterwards { get; set; }
+        internal bool GoesUnderLibrary { get; set; }
         public bool IsFree { get; set; }
 
         /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
@@ -143,7 +144,7 @@ namespace Commander.Core.Effects
                     context.Game.AllowPlaying(new PlayPermission
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
-                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
+                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
                         PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
@@ -181,8 +182,15 @@ namespace Commander.Core.Effects
         internal ManaCost InsteadOfMana { get; set; }
         internal string Name { get; set; }
 
+        /// <summary>For "That copy costs {2} less to cast."</summary>
+        internal Amount CostsLess { get; set; }
+
         /// <summary>For "by discarding a card rather than paying its mana cost".</summary>
         internal Cost Extra { get; set; }
+
+        /// <summary>For "If you cast a creature spell this way, it gains ...", or null.</summary>
+        internal ManaGift Gift { get; set; }
+        internal bool GoesUnderLibrary { get; set; }
         public bool ExilesAfterwards { get; set; }
         internal bool SpendsAnyMana { get; set; }
 
@@ -210,7 +218,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
@@ -253,6 +261,9 @@ namespace Commander.Core.Effects
         /// <summary>For "look at" before that, or null: whoever has seen a card may go on looking at it (406.3).</summary>
         internal PlayerSet KnownTo { get; set; }
 
+        /// <summary>For "from the bottom of your library" instead.</summary>
+        internal bool FromBottom { get; set; }
+
         public ExileTop(PlayerSet who, Amount count)
         {
             _who = who;
@@ -264,7 +275,7 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var count = Math.Max(0, _count.Evaluate(context));
-            var cards = _who.Find(context).SelectMany(p => p.Library.Take(count)).Select(c => c.InstanceId).ToList();
+            var cards = _who.Find(context).SelectMany(p => FromBottom ? p.Library.Reverse().Take(count) : p.Library.Take(count)).Select(c => c.InstanceId).ToList();
             context.Selected.Clear();
             context.Pile = null;
             if (cards.Count == 0) return;
@@ -335,6 +346,9 @@ namespace Commander.Core.Effects
         public bool MayChooseTargets { get; set; }
         public CopyChanges Changes { get; set; }
 
+        /// <summary>The same for changes that depend on the spell, such as "has starting loyalty X".</summary>
+        internal Func<StackItem, CopyChanges> FindChanges { get; set; }
+
         /// <summary>For "If it's a permanent spell, the copy gains haste".</summary>
         internal bool OnlyPermanentsChange { get; set; }
 
@@ -344,7 +358,7 @@ namespace Commander.Core.Effects
         {
             var original = _find(context);
             if (original == null) yield break;
-            var changes = OnlyPermanentsChange && !context.State.GetCard(original.SourceCardId).Face.IsPermanent ? null : Changes;
+            var changes = OnlyPermanentsChange && !context.State.GetCard(original.SourceCardId).Face.IsPermanent ? null : FindChanges?.Invoke(original) ?? Changes;
             var count = _count.Evaluate(context);
             var usual = count;
             if (count > 0 && original.Kind == StackItemKind.Spell) count += context.State.FindRules(RuleType.CopiesSpellsMore, context.Controller).Count();

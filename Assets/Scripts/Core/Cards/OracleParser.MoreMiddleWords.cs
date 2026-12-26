@@ -180,14 +180,14 @@ namespace Commander.Core.Cards
             new Reading<object>(@"(?<who>Enchanted creature|Equipped creature) is legendary, (?<one>gets \+\d+/\+\d+), and (?<two>has [a-z, ]+)\.", (p, m) =>
                 p.TryLine($"{m.Groups["who"].Value} is legendary.") && p.TryLine($"{m.Groups["who"].Value} {m.Groups["one"].Value} and {m.Groups["two"].Value}.")),
             // Types that also count for spells and for cards outside the battlefield.
-            new Reading<object>(@"(?<who>(?<kind>Creatures|Lands|Nonland permanents) you control)(?<cards> and [a-z ]+ cards you own that aren't on the battlefield)? (?<are>are [A-Za-z]+ in addition to their other types)\.(?<same> The same is true for (?:creature|permanent) spells you control and (?:creature|nonland permanent) cards you own that aren't on the battlefield\.)?", (p, m) =>
+            new Reading<object>(@"(?<who>(?<kind>(?:Other c|C)reatures|Lands|Nonland permanents) you control)(?<cards> and [a-z ]+ cards you own that aren't on the battlefield)? (?<are>are [A-Za-z]+ in addition to their other types)\.(?<same> The same is true for (?:creature|permanent) spells you control and (?:creature|nonland permanent) cards you own that aren't on the battlefield\.)?", (p, m) =>
             {
                 var ability = m.Groups["cards"].Success == m.Groups["same"].Success ? null : p.ParseModification($"{m.Groups["who"].Value} {m.Groups["are"].Value}", m.Value);
                 if (ability == null) return null;
                 ability.AppliesInAllZones = true;
                 ability.CardsElsewhere = m.Groups["kind"].Value.ToLowerInvariant() switch
                 {
-                    "creatures" => looks => looks.HasType("Creature"),
+                    "creatures" or "other creatures" => looks => looks.HasType("Creature"),
                     "lands" => looks => looks.HasType("Land"),
                     _ => looks => !looks.HasType("Land") && !looks.HasType("Instant") && !looks.HasType("Sorcery")
                 };

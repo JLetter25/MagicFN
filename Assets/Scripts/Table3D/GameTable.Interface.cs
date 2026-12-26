@@ -377,7 +377,7 @@ namespace Commander.Table3D
         }
 
         private static string GetPileName(TableCard card) =>
-            card.Zone == ZoneType.Library ? "Deck " : card.Zone == ZoneType.Graveyard ? "Grave " : card.Zone == ZoneType.Exile ? "Exile " : "";
+            card.Zone == ZoneType.Library ? "Deck " : card.Zone == ZoneType.Graveyard ? "Grave " : card.Zone == ZoneType.Exile ? "Exile " : card.Zone == ZoneType.Hand ? "Hand " : "";
 
         private void PlaceLabels()
         {

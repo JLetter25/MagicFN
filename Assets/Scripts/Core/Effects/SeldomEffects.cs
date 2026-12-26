@@ -343,7 +343,7 @@ namespace Commander.Core.Effects
         /// <param name="pay">What a copy costs instead, or null.</param>
         public static IEnumerable<ChoiceRequest> CastCopies(EffectContext c, CardSet cards, bool isFree, ManaCost pay)
         {
-            var copies = cards.Find(c).Where(o => o.Zone == ZoneType.Exile).Select(o => c.Game.CopyInExile(o.InstanceId, c.ControllerId)).ToList();
+            var copies = cards.Find(c).Where(o => o.Zone == ZoneType.Exile).Select(o => c.Game.CopyCard(o.InstanceId, c.ControllerId)).ToList();
             foreach (var request in new CastNow(new CardSet("the copies", _ => copies)) { IsAnyNumber = true, IsFree = isFree, InsteadOfMana = pay }.Run(c)) yield return request;
             foreach (var copy in copies.Where(o => o.Zone == ZoneType.Exile && !c.State.StrayTokens.Contains(o))) c.State.StrayTokens.Add(copy);
         }

@@ -25,6 +25,7 @@ namespace Commander.Core.Effects
             CastingOption = card.CastingOption;
             GiftedPlayerId = card.GiftedPlayerId;
             TimesPaid = card.TimesPaid;
+            TimesTurnedOver = card.TimesTurnedOver;
             WasCast = card.WasCast;
             EnchantedPlayerId = card.AttachedToPlayerId;
             CastFrom = card.CastFrom;
@@ -34,6 +35,7 @@ namespace Commander.Core.Effects
             ChosenType = card.ChosenType;
             NotedNumber = card.NotedNumber;
             NotedCard = card.NotedCard;
+            NotedWords = card.NotedWords.ToList();
             Attacks = card.AttackTarget;
             IsSaddled = card.IsSaddled;
             IsMonstrous = card.IsMonstrous;
@@ -55,8 +57,12 @@ namespace Commander.Core.Effects
         internal string CastingOption { get; }
         internal int? GiftedPlayerId { get; }
         internal int TimesPaid { get; }
+        internal int TimesTurnedOver { get; }
         internal int NotedNumber { get; }
         internal (int CardId, int ZoneChanges)? NotedCard { get; }
+
+        /// <summary>Still grows for a permanent that is gone, when another of its abilities resolves after that.</summary>
+        internal List<string> NotedWords { get; }
         internal bool WasCast { get; }
         internal bool IsSaddled { get; }
         internal bool IsMonstrous { get; }
@@ -141,6 +147,7 @@ namespace Commander.Core.Effects
             ExcessBefore = State.ExcessDamage;
             (_movesBefore, EventsBefore) = (State.Moves.Count, State.History.Count);
             Item = item;
+            Origin = item.Origin;
             Targets = targets;
             foreach (var target in targets)
             {
@@ -203,6 +210,9 @@ namespace Commander.Core.Effects
             OtherThan = null;
             return isMet;
         }
+
+        /// <summary>For an ability that the source only has because of another card: that card. See <see cref="Characteristics.FindOrigin"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Origin { get; set; }
 
         /// <summary>Null outside a resolution.</summary>
         public StackItem Item { get; }

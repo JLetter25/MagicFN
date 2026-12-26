@@ -14,6 +14,9 @@ namespace Commander.Core.Models
         PhasedOut,
 
         /// <summary>Not a zone in the rules either: cards that are part of a creature after mutating. The permanent itself is the card that was there first.</summary>
-        Merged
+        Merged,
+
+        /// <summary>Outside the game: a copy of a card that nobody has, until it is cast (707.13).</summary>
+        Outside
     }
 }

@@ -218,13 +218,8 @@ namespace Commander.Table3D
 
         // ---------------------------------------------------------------- Looking through a pile
 
-        /// <summary>The graveyard or exile that is being looked at, as it is now.</summary>
-        private TableCard FindOpenPile()
-        {
-            if (_selected == null || !IsPile(_selected)) return null;
-            var seat = _shownView.Seats[_selected.SeatId];
-            return _selected.Zone == ZoneType.Graveyard ? seat.Graveyard : seat.Exile;
-        }
+        /// <summary>The graveyard, exile or open hand that is being looked at, as it is now.</summary>
+        private TableCard FindOpenPile() => _selected == null || !IsPile(_selected) ? null : _shownView.Seats[_selected.SeatId].FindPile(_selected.Zone);
 
         private void ClosePile()
         {
@@ -236,10 +231,8 @@ namespace Commander.Table3D
         {
             var cards = _game.GetCards(pile);
             _questionPicture.style.display = DisplayStyle.None;
-            var isGraveyard = pile.Zone == ZoneType.Graveyard;
-            var owner = pile.SeatId == TableGame.You ? "Your" : NameOf(pile.SeatId) + "'s";
-            ShowQuestionText(isGraveyard ? "Graveyard" : "Exile", $"{owner} {(isGraveyard ? "graveyard" : "exiled cards")}, the newest first",
-                isGraveyard ? "Cards that were used, destroyed or discarded." : "Cards that are out of the game, unless a card says something else.");
+            var (title, text, help) = _shownView.Seats[pile.SeatId].DescribePile(pile.Zone, pile.SeatId == TableGame.You);
+            ShowQuestionText(title, text, help);
             var plays = cards.Select(c => _game.GetActions(c)).ToList();
             if (!IsNewContent($"{pile.SeatId}|{pile.Zone}|{string.Join("|", cards.Select((c, i) => $"{c.CardIds[0]}{string.Join("/", plays[i].Select(a => a.Text))}"))}", hasPictures: true)) return;
             for (var i = 0; i < cards.Count; i++)

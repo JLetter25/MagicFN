@@ -280,7 +280,7 @@ namespace Commander.Core.Engine
             var context = new EffectContext(state, card, player.PlayerId);
             var life = cost.Life + Math.Max(0, cost.LifeAmount?.Evaluate(context) ?? 0);
             if (life > 0 && player.Life - life < LowLife) return false;
-            if (cost.IsLifeX || cost.IsSacrificeX || cost.DiscardsHand || cost.ReturnCount > 0 || cost.ExileCount > 0 || cost.AddsCounterType == CounterType.MinusOneMinusOne) return false;
+            if (cost.IsLifeX || cost.IsSacrificeX || (cost.Gathering != null && cost.Gathering.Kind != CostKind.ExileFromGraveyard) || cost.DiscardsHand || cost.ReturnCount > 0 || cost.ExileCount > 0 || cost.AddsCounterType == CounterType.MinusOneMinusOne) return false;
             if (cost.RemovesCounterType == CounterType.PlusOnePlusOne && card.IsCreature && card.Toughness <= cost.RemovesCounterCount) return false;
             if (cost.MillCount > 0 && player.Library.Count < 20) return false;
             if (cost.DiscardCount > 0 && player.Hand.Where(c => c != card).Select(c => GetHandValue(c, player)).OrderBy(v => v).Take(cost.DiscardCount).DefaultIfEmpty(0).Max() > 3) return false;

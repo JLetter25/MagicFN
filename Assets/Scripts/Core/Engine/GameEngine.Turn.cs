@@ -82,6 +82,12 @@ namespace Commander.Core.Engine
                     StartProcess(order[0], BeginInPlay(order));
                     return;
                 }
+                if (State.KeptByRestart is (int PlayerId, IReadOnlyList<int> CardIds) kept)
+                {
+                    State.KeptByRestart = null;
+                    StartProcess(State.GetPlayer(kept.PlayerId), ReturnKeptCards(kept.PlayerId, kept.CardIds));
+                    return;
+                }
                 BeginTurn(order[0]);
                 return;
             }
@@ -401,7 +407,7 @@ namespace Commander.Core.Engine
                     }
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
-                    EndTemporaryCopies();
+                    foreach (var over in State.Emblems.Where(e => e.IsOnlyThisTurn).ToList()) RemoveCopy(over);
                     State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
                     break;
             }
@@ -528,11 +534,16 @@ namespace Commander.Core.Engine
                     break;
 
                 case ChoiceType.Miracle:
-                    var (drawn, _, miracle) = State.Miracles[0];
+                    var (drawn, _, ability, source) = State.Miracles[0];
                     State.Miracles.RemoveAt(0);
                     if (option.Value == 0) break;
                     WriteLog($"{player.Name} reveals {drawn.Name}.");
-                    AddTrigger(miracle, drawn, new TriggerEvent(TriggerType.DrawsCard) { Card = drawn, PlayerId = player.PlayerId, Amount = 1 });
+                    AddTrigger(ability, source, new TriggerEvent(source == drawn ? TriggerType.DrawsCard : TriggerType.RevealsFirstDraw) { Card = drawn, PlayerId = player.PlayerId, Amount = 1 });
+                    break;
+
+                case ChoiceType.LibraryInstead:
+                    if (option.CardId is int saved) State.HeldMoves[0].ToLibrary.Add(State.GetCard(saved));
+                    else State.HeldMoves[0].Done.Add(player.PlayerId);
                     break;
 
                 case ChoiceType.CommanderRedirect:

@@ -53,6 +53,14 @@ namespace Commander.Core.Cards
             "Ajani Aminatou Ashiok Bolas Chandra Daretti Davriel Domri Elspeth Garruk Gideon Jace Jaya Kaito Karn Kaya Koth Liliana Nahiri Narset Nissa Oko Ral Rowan Saheeli Sarkhan " +
             "Sorin Tamiyo Teferi Tezzeret Tibalt Tyvar Ugin Vivien Vraska Wrenn").Split(' ');
 
+        /// <summary>All of them, as in rule 205.3j, for cards that let a player choose one.</summary>
+        internal static readonly string[] AllPlaneswalkerTypes = (
+            "Ajani Aminatou Angrath Arlinn Arzakon Ashiok Bahamut Basri Bolas Calix Chandra Comet Dack Dakkon Daretti Davriel Dellian Dihada Domri Dovin Dyfed " +
+            "Ellywick Elminster Elspeth Estrid Feroz Freyalise Garruk Gideon Greensleeves Grist Guff Huatli Jace Jared Jaya Jeska Kaito Karn Kasmina Kaya Kiora " +
+            "Koth Liliana Lolth Lukka Minsc Mordenkainen Nahiri Narset Niko Nissa Nixilis Oko Quintorius Ral Rowan Saheeli Samut Sarkhan Serra Sifa Sivitri Sorin " +
+            "Szat Tamiyo Tasha Teferi Teyo Tezzeret Thomil Tibalt Tyvar Ugin Urza Venser Vivien Vraska Vronos Will Windgrace Worzel Wrenn Xenagos Yanggu Yanling " +
+            "Zariel").Split(' ');
+
         private static readonly HashSet<string> Creatures = new HashSet<string>(CreatureTypes);
         private static readonly HashSet<string> All = new HashSet<string>(CreatureTypes.Concat(LandTypes).Concat(ArtifactTypes).Concat(EnchantmentTypes).Concat(SpellTypes).Concat(PlaneswalkerTypes));
 

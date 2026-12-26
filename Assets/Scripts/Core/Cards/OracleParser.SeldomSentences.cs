@@ -17,7 +17,7 @@ namespace Commander.Core.Cards
     {
         private Effect ParseSeldomTable(string text)
         {
-            foreach (var rule in SeldomSentences.Concat(SeldomDeeds).Concat(SeldomTwists).Concat(SeldomSteps).Concat(SeldomLineRules).Concat(SeldomOffers).Concat(SeldomRests).Concat(SeldomEndRules))
+            foreach (var rule in SeldomSentences.Concat(SeldomDeeds).Concat(SeldomTwists).Concat(SeldomSteps).Concat(SeldomLineRules).Concat(SeldomOffers).Concat(SeldomRests).Concat(SeldomEndRules).Concat(OwnSentences).Concat(OddSentences))
             {
                 if (Try(() => rule.Apply(this, text)) is Effect effect) return effect;
             }

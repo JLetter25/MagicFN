@@ -179,11 +179,7 @@ namespace Commander.Core.Cards
                 }) : null),
             new Rule(@"the next spell you cast this turn has cascade", (p, m) =>
                 new SetUpTrigger("Cascade.", new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, new CardFilter("spells")) { Player = Side.You }, new DigForSpell(Amount.ManaValueOf(CardSet.TriggerCard).Plus(-1), isDiscover: false)) { IsOnlyThisTurn = true }),
-            new Rule(@"that spell gains rebound", (p, m) => !p._scope.IsAboutCastSpell ? null : new Act(c =>
-            {
-                if (!(c.Trigger?.Card is CardInstance spell) || spell.Zone != ZoneType.Stack) return;
-                c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"{spell.Name} has rebound.") { Rule = new RuleChange(RuleType.SpellsHaveKeyword) { Player = Side.You, Cards = Fixed(new[] { spell }, "that spell"), Keyword = Keyword.Rebound } }, Duration.EndOfTurn);
-            })),
+            new Rule(@"that spell gains rebound", (p, m) => !p._scope.IsAboutCastSpell ? null : new Act(GiveRebound)),
             new Rule(@"the exiled card's owner may cast that card without paying its mana cost", (p, m) => p._isSpell ? null : new CastNow(CardSet.ExiledWithSource) { Who = PlayerSet.OwnerOf(CardSet.ExiledWithSource) }),
             new Rule(@"that player taps an untapped (?<what>[^.]+?) they control for each (?<n>.+)", (p, m) =>
             {
@@ -387,12 +383,8 @@ namespace Commander.Core.Cards
             {
                 var chosen = new Amount("the chosen result", c => c.DieResults.Count > 0 ? c.DieResults[0] : 0);
                 var other = new Amount("the other result", c => c.DieResults.Count > 1 ? c.DieResults[1] : 0);
-                var before = p._scope.X;
-                p._scope.X = chosen;
-                var first = p.ParseEffect($"{m.Groups["first"].Value}X {m.Groups["type"].Value} counters on it.");
-                p._scope.X = other;
-                var then = first == null ? null : p.ParseEffect(m.Groups["then"].Value + ".");
-                p._scope.X = before;
+                var first = p.WithX(chosen, () => p.ParseEffect($"{m.Groups["first"].Value}X {m.Groups["type"].Value} counters on it."));
+                var then = first == null ? null : p.WithX(other, () => p.ParseEffect(m.Groups["then"].Value + "."));
                 return then == null ? null : new Sequence(new RollDice(2, int.Parse(m.Groups["sides"].Value)), new Script(SeldomLine.ChooseResult), first, then);
             }),
             new Rule(@"search that player's library for a card, then that player chooses a card name\. If you searched for a creature card that doesn't have that name, you may put it onto the battlefield under your control\. Then that player shuffles\.", (p, m) =>
@@ -573,7 +565,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^on costs other than spells from your hand$", Options)) return new ManaRestriction("not to cast spells from your hand", p => p.Spell == null || (p.SpellCard != null && p.SpellCard.Zone != ZoneType.Hand)) { AllowsOtherCosts = true };
             if (Regex.IsMatch(text, "^to turn permanents face up$", Options)) return new ManaRestriction("only " + text, p => p.AbilitySource?.IsFaceDown == true);
             return !Regex.IsMatch(text, @"^to cast a spell that's one or more colors without \{X\} in its mana cost$", Options) ? null
-                : new ManaRestriction("only " + text, p => p.Spell != null && p.Spell.Colors.Any(o => o != ManaType.C) && !(p.Spell.ManaCost?.XCount > 0));
+                : new ManaRestriction("only " + text, p => p.Spell != null && p.SpellColors.Any(o => o != ManaType.C) && !(p.Spell.ManaCost?.XCount > 0));
         }
 
         private static readonly Regex OrFromGraveyard = new Regex(@"^(?<main>.+\.) This ability triggers only if ~ is on the battlefield or if ~ is in your graveyard and (?<if>[^.]+)\.$", Options);

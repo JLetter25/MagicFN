@@ -17,7 +17,7 @@ namespace Commander.Core.Effects
         public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c)
         {
             if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card) || IsNoLongerAttachable(card)) return false;
-            return IsAura(card) ? card.Face.Behavior.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature && GameEngine.MayAttachTo(card, host);
+            return IsAura(card) ? card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature && GameEngine.MayAttachTo(card, host);
         }
 
         /// <summary>Whether this is an Aura that could be on this player.</summary>
@@ -40,7 +40,7 @@ namespace Commander.Core.Effects
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
                 {
                     // What it enchants is not a choice here.
-                    var there = fits && card.Zone != ZoneType.Battlefield && request.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
+                    var there = fits && card.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
                     if (there != null) request.Answer = there;
                     else yield return request;
                 }

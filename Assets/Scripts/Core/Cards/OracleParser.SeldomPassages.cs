@@ -74,8 +74,7 @@ namespace Commander.Core.Cards
                 var those = Regex.Match(m.Groups["plus"].Value, "^the number of (?<cards>.+? cards in your graveyard.*)$", Options);
                 var table = p.ParseDieTable(m.Groups["table"].Value, those.Success ? row => Regex.Replace(row, "^Return those cards from your graveyard to ", $"Return all {those.Groups["cards"].Value} to ", Options) : (Func<string, string>)null);
                 if (table == null) return null;
-                table.Plus = plus;
-                var roll = new RollDice(count, int.Parse(m.Groups["sides"].Value)) { OnlyHighest = m.Groups["highest"].Success || m.Groups["lowest"].Success };
+                var roll = new RollDice(count, int.Parse(m.Groups["sides"].Value)) { Plus = plus, OnlyHighest = m.Groups["highest"].Success || m.Groups["lowest"].Success };
                 return first == null ? new Sequence(roll, table) : new Sequence(first, roll, table);
             }),
             new Rule(@"Choose (?<card>target [^.]+)\. Roll a six-sided die\.(?<table>\n[\s\S]+)", (p, m) =>

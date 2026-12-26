@@ -100,6 +100,9 @@ namespace Commander.Core.Cards
         /// <summary>One die more is rolled, and the lowest result does not count.</summary>
         RollsOneMore,
 
+        /// <summary>"After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1. Do this only once each turn." The number is the life.</summary>
+        ShiftsDie,
+
         /// <summary>"Combat damage can't be prevented."</summary>
         DamageCannotBePrevented,
 
@@ -157,6 +160,18 @@ namespace Commander.Core.Cards
         /// <summary>"As long as enchanted creature is face down, it can't be turned face up."</summary>
         CannotTurnFaceUp,
 
+        /// <summary>
+        /// "If your life total would be reduced to 0 or less, instead transform this creature and your life total becomes 3. Then if this
+        /// creature didn't transform this way, you lose the game." The number is the new life total.
+        /// </summary>
+        TransformsAtNoLife,
+
+        /// <summary>
+        /// "If damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being removed, instead all but one of those
+        /// counters are removed."
+        /// </summary>
+        KeepsLastLoyalty,
+
         /// <summary>"Damage that would reduce your life total to less than 1 reduces it to 1 instead."</summary>
         DamageLeavesOneLife,
 
@@ -208,6 +223,9 @@ namespace Commander.Core.Cards
 
         /// <summary>"All cards that aren't on the battlefield, spells, and permanents are colorless."</summary>
         EverythingIsColorless,
+
+        /// <summary>All cards in all zones are also the color that was chosen for the source.</summary>
+        EverythingIsChosenColor,
 
         /// <summary>These permanents can't be the targets of what a player does with the sources in <see cref="RuleChange.OtherCards"/>.</summary>
         CannotBeTargeted,
@@ -413,6 +431,9 @@ namespace Commander.Core.Cards
         /// <summary>For "while your library has no cards in it".</summary>
         internal bool OnlyWithoutLibrary { get; set; }
 
+        /// <summary>For DrawsOtherwise: "The first time you would draw a card each turn".</summary>
+        internal bool OnlyFirstDraw { get; set; }
+
         /// <summary>For PlayFromZone: only cards exiled with the permanent, whoever owns them.</summary>
         internal bool OnlyExiledWithIt { get; set; }
 
@@ -430,6 +451,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For SpendsManaAsAnyColor: only to activate abilities. <see cref="ForSpells"/> is only to cast spells.</summary>
         internal bool ForAbilities { get; set; }
+
+        /// <summary>For SpendsManaAsAnyColor: only mana of this color counts as every color. Null for all mana.</summary>
+        internal ManaType? SpendsOnly { get; set; }
+
+        /// <summary>For the top card of the library, or the hand, of one certain player, to see it or to play from it. Null for one's own.</summary>
+        internal int? ZoneOf { get; set; }
 
         /// <summary>For AttackLimit: the player's planeswalkers can't be attacked either.</summary>
         internal bool IncludesPlaneswalkers { get; set; }

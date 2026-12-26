@@ -131,10 +131,18 @@ namespace Commander.Core.State
         internal bool HasTakenTurnBasedActions { get; set; }
         internal int NextPriorityPlayerId { get; set; }
         internal bool CleanupNeedsPriority { get; set; }
-        internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
 
-        /// <summary>Cards with miracle that have just been drawn. Their owner decides at once whether to reveal them.</summary>
-        internal List<(CardInstance Card, int ZoneChangeCount, Cards.TriggeredAbility Miracle)> Miracles { get; } = new List<(CardInstance, int, Cards.TriggeredAbility)>();
+        internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
+        internal List<HeldMove> HeldMoves { get; } = new List<HeldMove>();
+
+        /// <summary>Whether somebody still has to decide where a card goes.</summary>
+        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0;
+
+        /// <summary>
+        /// Cards that have just been drawn and have an ability for being revealed: their own, which is miracle, or one of a permanent.
+        /// Their owner decides at once whether to reveal them.
+        /// </summary>
+        internal List<(CardInstance Card, int ZoneChangeCount, Cards.TriggeredAbility Ability, CardInstance Source)> Miracles { get; } = new List<(CardInstance, int, Cards.TriggeredAbility, CardInstance)>();
         internal List<StackItem> MutableStack => _stack;
         internal List<ContinuousEffect> MutableContinuousEffects { get; } = new List<ContinuousEffect>();
         /// <summary>Whether the turn that is being played was added by an effect.</summary>
@@ -152,14 +160,17 @@ namespace Commander.Core.State
         internal List<PendingTrigger> PendingTriggers { get; } = new List<PendingTrigger>();
         internal bool HasOfferedOpeningCards { get; set; }
 
+        /// <summary>How often the game has begun anew because of an effect. Turns are counted from 1 each time.</summary>
+        public int Restarts { get; private set; }
+
+        /// <summary>For "leaving in exile all cards exiled with ~. Then put those cards onto the battlefield under your control." Null when nothing waits for that.</summary>
+        internal (int PlayerId, IReadOnlyList<int> CardIds)? KeptByRestart { get; set; }
+
         /// <summary>Every spell that was cast this game, by the player who cast it.</summary>
         internal List<(int PlayerId, string Name)> SpellsCast { get; } = new List<(int, string)>();
 
-        /// <summary>Permanents that are a copy of something else until the end of the turn, with what they were before.</summary>
-        internal List<(CardInstance Card, int ZoneChanges, CardCharacteristics Before)> TemporaryCopies { get; } = new List<(CardInstance, int, CardCharacteristics)>();
-
-        /// <summary>The same for copies that last until somebody's next turn or end step.</summary>
-        internal List<(CardInstance Card, int ZoneChanges, CardCharacteristics Before, CardCharacteristics Face, Duration Lasts, int PlayerId)> LastingCopies { get; } = new List<(CardInstance, int, CardCharacteristics, CardCharacteristics, Duration, int)>();
+        /// <summary>Permanents that are a copy of something else for a while, in the order in which that began.</summary>
+        internal List<CopyForAWhile> CopiesForAWhile { get; } = new List<CopyForAWhile>();
 
         internal List<DelayedTrigger> DelayedTriggers { get; } = new List<DelayedTrigger>();
 
@@ -245,6 +256,26 @@ namespace Commander.Core.State
         public IEnumerable<PlayerState> TurnOrderFrom(int playerId) =>
             Enumerable.Range(0, Players.Count).Select(i => Players[(playerId + i) % Players.Count]).Where(p => !p.HasLost);
 
+        /// <summary>Forgets everything about the game so far, except for who has already lost. The cards of the new one have to be added again.</summary>
+        internal void Restart()
+        {
+            Restarts++;
+            foreach (var player in Players) player.Restart(Rules.StartingLife);
+            (Combat, PendingChoice, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, DecisionType.None, 0);
+            (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
+            (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, IsExtraTurn, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false, false);
+            (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null);
+            (CombatsThisTurn, ExcessDamage, MoreUpkeeps, MoreEndSteps) = (0, 0, 0, 0);
+            SpellsLastTurn = new Dictionary<int, int>();
+            foreach (var list in new System.Collections.IList[]
+            {
+                _stack, CommanderMoves, HeldMoves, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
+                DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
+            }) list.Clear();
+            CombatDamageThisGame.Clear();
+            Touch();
+        }
+
         internal void AddCard(CardInstance card) => _cards.Add(card.InstanceId, card);
 
         internal void Touch() => Version++;
@@ -306,19 +337,40 @@ namespace Commander.Core.State
             }
         }
 
-        /// <summary>Whether a permanent says that all cards in all zones are colorless.</summary>
-        internal bool IsEverythingColorless
+        /// <summary>
+        /// What permanents say about the colors of all cards in all zones, in the order in which it applies: a color that they also are, or
+        /// null when they are colorless.
+        /// </summary>
+        private IReadOnlyList<(int Timestamp, ManaType? Added)> ColorChanges
         {
             get
             {
-                if (_colorlessVersion == Version) return _isColorless;
-                (_colorlessVersion, _isColorless) = (Version, false);
-                return _isColorless = FindRules(RuleType.EverythingIsColorless).Any();
+                if (_colorsVersion == Version) return _colorChanges;
+                (_colorsVersion, _colorChanges) = (Version, Array.Empty<(int, ManaType?)>());
+                return _colorChanges = FindRules(RuleType.EverythingIsColorless).Select(r => (r.Source.Timestamp, (ManaType?)null))
+                    .Concat(FindRules(RuleType.EverythingIsChosenColor).Where(r => ManaCost.TryParseColor(r.Source.ChosenType, out _))
+                        .Select(r => (r.Source.Timestamp, ManaCost.TryParseColor(r.Source.ChosenType, out var color) ? color : (ManaType?)null))).ToList();
             }
         }
 
-        private int _colorlessVersion = -1;
-        private bool _isColorless;
+        /// <summary>The colors of a card that is not on the battlefield.</summary>
+        /// <param name="printed">What it is without the effects of permanents.</param>
+        /// <param name="others">What else changes them. Null means that it loses all colors first.</param>
+        internal IReadOnlyCollection<ManaType> ChangeColors(IReadOnlyCollection<ManaType> printed, IEnumerable<(int Timestamp, ManaType? Added)> others = null)
+        {
+            var changes = others == null ? ColorChanges : ColorChanges.Concat(others).OrderBy(c => c.Timestamp).ToList();
+            if (changes.Count == 0) return printed;
+            var colors = new HashSet<ManaType>(printed);
+            foreach (var (_, added) in changes)
+            {
+                if (added is ManaType color) colors.Add(color);
+                else colors.Clear();
+            }
+            return colors;
+        }
+
+        private int _colorsVersion = -1;
+        private IReadOnlyList<(int Timestamp, ManaType? Added)> _colorChanges;
 
         /// <summary>The static abilities on the battlefield that currently apply, with their sources.</summary>
         internal IReadOnlyList<ActiveStatic> FindStatics(Func<StaticAbility, bool> isWanted)
@@ -338,8 +390,10 @@ namespace Commander.Core.State
             return found;
         }
 
-        /// <summary>Players whose top card is not hidden, and whether everybody sees it or only they do.</summary>
-        public IEnumerable<(int PlayerId, bool IsForEverybody)> TopCardViews => FindRules(RuleType.SeesTopOfLibrary).Select(r => (r.ControllerId, r.Ability.Rule.IsRevealed));
+        /// <summary>Players whose top card is not hidden, and who sees it. Null means everybody.</summary>
+        public IEnumerable<(int PlayerId, int? ViewerId)> TopCardViews => FindRules(RuleType.SeesTopOfLibrary)
+            .SelectMany(r => (r.Ability.Rule.ZoneOf is int owner ? new[] { owner } : LivingPlayers.Where(r.IsAbout).Select(p => p.PlayerId))
+                .Select(id => (id, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId)));
 
         /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
         public bool IsHandRevealed(int playerId) => FindRules(RuleType.HandIsRevealed, GetPlayer(playerId)).Any();
@@ -399,6 +453,9 @@ namespace Commander.Core.State
         /// <summary>The same card, exiled with the same permanent.</summary>
         public bool IsSameAs(LinkedExile other) => (SourceId, SourceZoneChanges, CardId, CardZoneChanges) == (other.SourceId, other.SourceZoneChanges, other.CardId, other.CardZoneChanges);
 
+        /// <summary>The card whose ability exiled it, when the permanent only had that ability because of the card. See <see cref="Characteristics.FindOrigin"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Origin { get; set; }
+
         /// <summary>For "until an opponent becomes the monarch", or null.</summary>
         internal System.Func<GameState, bool> IsOver { get; set; }
 
@@ -420,5 +477,52 @@ namespace Commander.Core.State
         public int CardId { get; }
         public ZoneType Destination { get; }
         public bool ToBottom { get; }
+    }
+
+    /// <summary>
+    /// Cards that would be put into a graveyard at the same moment, while somebody decides whether some of them go on top of a library instead.
+    /// They stay where they are until then, so that whatever triggers sees all of them leave together.
+    /// </summary>
+    internal sealed class HeldMove
+    {
+        public HeldMove(IEnumerable<CardInstance> cards, object moment)
+        {
+            Cards = cards.Select(c => (c, c.ZoneChangeCount)).ToList();
+            Moment = moment;
+        }
+
+        public IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Cards { get; }
+        public object Moment { get; }
+
+        /// <summary>The players who want to put no more cards on a library.</summary>
+        public List<int> Done { get; } = new List<int>();
+
+        /// <summary>What goes on top of a library, the topmost card last.</summary>
+        public List<CardInstance> ToLibrary { get; } = new List<CardInstance>();
+    }
+
+    /// <summary>For a spell: "exile it instead of putting it into its owner's graveyard" and what else is said so.</summary>
+    internal sealed class SpellEnd
+    {
+        /// <summary>Exile, or the library for "on the bottom of its owner's library".</summary>
+        public ZoneType Zone { get; set; } = ZoneType.Exile;
+
+        /// <summary>For "as it resolves": not when the spell is countered.</summary>
+        public bool OnlyAsItResolves { get; set; }
+
+        /// <summary>Who decides whether it happens, or null when it always does.</summary>
+        public int? AskedPlayerId { get; set; }
+
+        /// <summary>A counter that it is exiled with, or null.</summary>
+        public string CounterType { get; set; }
+
+        /// <summary>What it is exiled with, for "cards exiled with ~", or null.</summary>
+        public Effects.CardSnapshot With { get; set; }
+
+        /// <summary>For "instead of putting it into your graveyard": only when the player who cast it is its owner.</summary>
+        public bool OnlyOwn { get; set; }
+
+        /// <summary>What follows once it is exiled, or null.</summary>
+        public System.Action<CardInstance> Then { get; set; }
     }
 }

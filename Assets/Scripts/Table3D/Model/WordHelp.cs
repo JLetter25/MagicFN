@@ -19,6 +19,7 @@ namespace Commander.Table3D
             ("First strike", "Deals its combat damage before creatures without it."),
             ("Double strike", "Deals combat damage twice, first and at the usual time."),
             ("Deathtouch", "Any damage it deals to a creature destroys that creature."),
+            ("Trample over planeswalkers", "When it attacks a planeswalker, damage beyond its loyalty can go on to the player."),
             ("Trample", "Damage beyond what kills the blockers goes on to the player."),
             ("Lifelink", "You gain as much life as the damage it deals."),
             ("Vigilance", "Attacking does not tap it, so it can still block."),
@@ -168,6 +169,54 @@ namespace Commander.Table3D
             ("Compleated", "Enters with two loyalty counters fewer for each of its mana symbols that was paid with life."),
             ("Devoid", "Has no color."),
             ("Regenerate", "The next time it would be destroyed this turn, it stays and is tapped instead."),
+            ("Transform", "Turns over to its other side."),
+            ("Convert", "Turns over to its other side."),
+            ("More Than Meets the Eye", "Can be cast for this cost with its other side up."),
+            ("Living metal", "During your turn it is a creature as well."),
+            ("Wither", "Its damage puts -1/-1 counters on creatures."),
+            ("Umbra armor", "If the creature would be destroyed, this Aura is destroyed instead."),
+            ("Living weapon", "Comes with a 0/0 Germ that wears it."),
+            ("Job select", "Comes with a 1/1 Hero that wears it."),
+            ("Reconfigure", "For this cost it is attached to one of your creatures or taken off. While attached it is no creature."),
+            ("Station", "Tap another of your creatures to put as many charge counters on this as that creature has power."),
+            ("Spree", "Choose one or more of these, and pay for each."),
+            ("Tiered", "Choose one of these, and pay what it costs as well."),
+            ("Buyback", "Pay this as well, and the card goes back to your hand."),
+            ("Offspring", "Pay this as well to get a 1/1 copy of it too."),
+            ("Improvise", "Your artifacts can be tapped to help pay for it."),
+            ("Escape", "Can be cast from your graveyard for this cost."),
+            ("Retrace", "Can be cast from your graveyard if you discard a land as well."),
+            ("Jump-start", "Can be cast from your graveyard once if you discard a card as well."),
+            ("Unearth", "Comes back from the graveyard for one turn, and is exiled after that."),
+            ("Encore", "Exile it from your graveyard, and a copy attacks each opponent this turn."),
+            ("Embalm", "Exile it from your graveyard to get a copy that is a white Zombie."),
+            ("Eternalize", "Exile it from your graveyard to get a copy that is a black 4/4 Zombie."),
+            ("Freerunning", "Can be cast for this cost after an Assassin or a commander of yours dealt combat damage to a player this turn."),
+            ("Sneak", "Can be cast while creatures block, for this cost and an attacker that was not blocked, which goes back to your hand."),
+            ("Web-slinging", "Can be cast for this cost if one of your tapped creatures goes back to your hand."),
+            ("Miracle", "Can be cast for this cost as you draw it, if it is your first card this turn."),
+            ("Suspend", "Can be exiled for this cost. It loses a time counter in each of your turns, and is cast for free after the last one."),
+            ("Plot", "Can be exiled for this cost, and is cast for free in a later turn."),
+            ("Warp", "Can be cast for this cost. It is exiled at the end of the turn, and can be cast from there later."),
+            ("Impending", "Can be cast for this cost. Then it is no creature until its time counters are gone."),
+            ("Rebound", "If it was cast from your hand, you can cast it for free once more in your next upkeep."),
+            ("Vanishing", "It loses a time counter in each of your turns, and is sacrificed after the last one."),
+            ("Persist", "When it dies without a -1/-1 counter, it comes back with one."),
+            ("Modular", "Enters with +1/+1 counters, which can go to another artifact creature when it dies."),
+            ("Extort", "When you cast a spell, you can pay one mana, white or black. Then each opponent loses 1 life and you gain as much."),
+            ("Exalted", "When one of your creatures attacks alone, it gets +1/+1."),
+            ("Battle cry", "When it attacks, all other attackers get +1/+0."),
+            ("Melee", "When it attacks, it gets +1/+1 for each opponent that you attack."),
+            ("Mentor", "When it attacks, another attacker with less power gets a +1/+1 counter."),
+            ("Intimidate", "Only artifact creatures and creatures of its own colors can block it."),
+            ("Fabricate", "Gets this many +1/+1 counters, or makes as many 1/1 Servos instead."),
+            ("Outlast", "Tap it for this cost to put a +1/+1 counter on it."),
+            ("Adapt", "It gets this many +1/+1 counters, but only if it has none."),
+            ("Transmute", "Discard it for this cost to search for a card with the same mana value."),
+            ("Connive", "Draw a card, then discard one. If that was no land, it gets a +1/+1 counter."),
+            ("Discover", "Exile cards from the top of your library until one costs no more than this and is no land. Cast it for free, or take it."),
+            ("Populate", "Get a copy of one of your creature tokens."),
+            ("Airbend", "Exile it. Its owner can cast it from there for two mana."),
             ("Counter target", "The spell is stopped and does nothing."),
             ("Exile", "Put it aside, out of the game unless something brings it back.")
         };
@@ -177,6 +226,9 @@ namespace Commander.Table3D
 
         // Many cards already explain their words in brackets.
         private static readonly Regex Reminder = new Regex(@"\([^)]*\)", RegexOptions.CultureInvariant);
+
+        /// <summary>What an ability is called, as in "Sneak Attack — Whenever ...", is no word of the rules.</summary>
+        private static readonly Regex AbilityName = new Regex(@"^(?<name>[^\n\u2014]+) \u2014 ", RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
         /// <summary>One line for each word on the card that may need one, in the order of the text.</summary>
         /// <param name="card">Nothing is said about a face-down card.</param>
@@ -188,6 +240,7 @@ namespace Commander.Table3D
             if (card.Zone == ZoneType.Battlefield && card.Notes.Contains("summoning sick")) lines.Add("Summoning sick: came this turn, so it cannot attack yet, or use abilities for which it taps. It can block.");
             // A name is not a word to explain, as in Storm-Kiln Artist. Legendary cards also call themselves by the first part.
             var text = Reminder.Replace(card.Text, "").Replace(card.Name, "").Replace(card.Name.Split(',')[0], "");
+            text = AbilityName.Replace(text, match => Words.Any(w => w.Word == match.Groups["name"].Value) ? match.Value : "");
             lines.AddRange(ExplainWords(text, most));
             return lines.Take(most).ToList();
         }

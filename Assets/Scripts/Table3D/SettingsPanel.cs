@@ -15,9 +15,9 @@ namespace Commander.Table3D
     {
         private const string StyleSheetResource = "SettingsPanel";
 
-        private enum Tab { Match, Play, Sound, Display }
+        private enum Tab { Match, Play, Styles, Sound, Display }
 
-        private static readonly (Tab Value, string Name)[] Tabs = { (Tab.Match, "Match Rules"), (Tab.Play, "Your Game"), (Tab.Sound, "Sound"), (Tab.Display, "Display") };
+        private static readonly (Tab Value, string Name)[] Tabs = { (Tab.Match, "Match Rules"), (Tab.Play, "Your Game"), (Tab.Styles, "Mats & Backs"), (Tab.Sound, "Sound"), (Tab.Display, "Display") };
 
         private static readonly (int Value, string Name)[] InterfaceSizes = { (85, "Small"), (100, "Normal"), (120, "Large") };
 
@@ -29,6 +29,9 @@ namespace Commander.Table3D
 
         private readonly GameSetup _setup;
         private readonly LocalSettings _local;
+        private readonly OwnPictures _ownPictures;
+        private readonly StylePictures _stylePictures;
+        private readonly Func<StyleKind, Texture2D> _findFitting;
         private readonly Action _onLocalChange;
         private readonly Action _onDisplayChange;
         private readonly Action<SoundType> _onListen;
@@ -43,15 +46,21 @@ namespace Commander.Table3D
 
         /// <param name="setup">Has the settings of the next match.</param>
         /// <param name="local">What only concerns you.</param>
+        /// <param name="ownPictures">The mats and card backs that you have added.</param>
+        /// <param name="stylePictures">Loads all mats and card backs.</param>
+        /// <param name="findFitting">The mat and the card back that fit your deck.</param>
         /// <param name="onLocalChange">After a change of volume, speed or time to respond.</param>
         /// <param name="onDisplayChange">After a change of the resolution or of full screen.</param>
         /// <param name="onListen">Plays a sound that was turned on.</param>
         /// <param name="onClose">After the window is closed.</param>
         /// <param name="isBeta">Tells whether this app is a beta itself.</param>
-        public SettingsPanel(GameSetup setup, LocalSettings local, Action onLocalChange, Action onDisplayChange, Action<SoundType> onListen, Action onClose, Func<bool> isBeta)
+        public SettingsPanel(GameSetup setup, LocalSettings local, OwnPictures ownPictures, StylePictures stylePictures, Func<StyleKind, Texture2D> findFitting, Action onLocalChange, Action onDisplayChange, Action<SoundType> onListen, Action onClose, Func<bool> isBeta)
         {
             _setup = setup;
             _local = local;
+            _ownPictures = ownPictures;
+            _stylePictures = stylePictures;
+            _findFitting = findFitting;
             _onLocalChange = onLocalChange;
             _onDisplayChange = onDisplayChange;
             _onListen = onListen;
@@ -86,6 +95,13 @@ namespace Commander.Table3D
             ShowTab(isGameRunning || isGuest ? Tab.Play : Tab.Match);
         }
 
+        /// <summary>The same window, for choosing a mat and a card back.</summary>
+        public void OpenStyles(bool isGameRunning, bool isGuest)
+        {
+            Open(isGameRunning, isGuest);
+            ShowTab(Tab.Styles);
+        }
+
         public void Close()
         {
             style.display = DisplayStyle.None;
@@ -97,7 +113,7 @@ namespace Commander.Table3D
             _tab = tab;
             foreach (var button in _tabs) button.Value.EnableInClassList("choice--on", button.Key == tab);
             _rows.scrollOffset = Vector2.zero;
-            _note.text = tab == Tab.Match ? _isGuest ? "Your own rules count when you host or play alone. In this game the host's rules count." : _isGameRunning ? "These count from the next game. Only the time to respond counts at once." : "The rules of the next game." : "Only for you, and right away.";
+            _note.text = tab == Tab.Match ? _isGuest ? "Your own rules count when you host or play alone. In this game the host's rules count." : _isGameRunning ? "These count from the next game. Only the time to respond counts at once." : "The rules of the next game." : tab == Tab.Styles ? "Everybody at the table sees them. You can change them at any time." : "Only for you, and right away.";
             Rebuild();
         }
 
@@ -107,6 +123,7 @@ namespace Commander.Table3D
             _rows.Clear();
             if (_tab == Tab.Match) BuildMatch(_setup.Match);
             else if (_tab == Tab.Play) BuildPlay();
+            else if (_tab == Tab.Styles) BuildStyles();
             else if (_tab == Tab.Sound) BuildSound();
             else BuildDisplay();
         }
@@ -163,6 +180,14 @@ namespace Commander.Table3D
                 AddChoices("Versions", new[] { (false, "Stable"), (true, "Beta") }, () => _local.GetsBetas ?? _isBeta(), value => ChangeLocal(() => _local.GetsBetas = value),
                     "Beta gets new things first, and has more mistakes. Friends should choose the same.");
             }
+        }
+
+        private void BuildStyles()
+        {
+            AddRow("Play mat", null).Add(new StylePicker(StyleKind.Mat, _ownPictures, _stylePictures, _findFitting(StyleKind.Mat), () => _local.Mat, value => ChangeLocal(() => _local.Mat = value)));
+            AddRow("Card back", null).Add(new StylePicker(StyleKind.Back, _ownPictures, _stylePictures, _findFitting(StyleKind.Back), () => _local.Back, value => ChangeLocal(() => _local.Back = value)));
+            AddSwitch("Others' pictures", _local.ShowsOtherPictures, value => ChangeLocal(() => _local.ShowsOtherPictures = value),
+                "Shows the pictures that other players have added themselves. When off, you see one that fits their deck.");
         }
 
         private void BuildSound()

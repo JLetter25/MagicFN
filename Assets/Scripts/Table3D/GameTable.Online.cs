@@ -35,6 +35,8 @@ namespace Commander.Table3D
         {
             _online = new OnlinePlay(_setup, Application.version, FindCards);
             _online.SetStopsEverywhere(_local.StopsEverywhere);
+            _online.SetStyle(_yourStyle);
+            _online.ShowsPictures = _local.ShowsOtherPictures;
             Application.wantsToQuit += AskBeforeQuitting;
         }
 

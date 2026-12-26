@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Commander.Tests
 {
     /// <summary>Games between several computers, over a network inside the test.</summary>
-    public sealed class OnlineTests
+    public sealed partial class OnlineTests
     {
         private const float Frame = 0.1f;
 

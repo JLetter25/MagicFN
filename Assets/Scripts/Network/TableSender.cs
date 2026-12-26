@@ -126,6 +126,8 @@ namespace Commander.Network
             _writer.Write(card.Count);
             _writer.WriteList(card.CardIds, _writer.Write);
             if (!card.IsFaceUp) return;
+            _writer.Write((byte)Renumber(card.OwnerId));
+            _writer.Write(card.IsTurned);
             WriteFace(card);
             _writer.Write(card.Stats);
             _writer.WriteList(card.Notes, _writer.Write);

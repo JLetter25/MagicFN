@@ -272,6 +272,7 @@ namespace Commander.Tests
             var ox = game.PutOnTop(0, Creature("Ox", "{2}", 2, 4));
             game.Attack((arthur, At(1)), (bear, At(1)));
             game.ResolveStack("Ox");
+            if (game.State.PendingChoice != null) game.Choose(0);
             Assert.That((ox.Zone, ox.IsTapped, game.State.Combat.Attackers.Any(a => a.CardId == ox.InstanceId)), Is.EqualTo((ZoneType.Battlefield, true, true)));
             game.AdvanceTo(TurnStep.PostcombatMain);
             Assert.That(ox.Zone, Is.EqualTo(ZoneType.Hand));

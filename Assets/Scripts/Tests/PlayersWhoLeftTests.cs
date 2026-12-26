@@ -33,7 +33,7 @@ namespace Commander.Tests
             game.Choose(ChoiceType.YesOrNo, "first pile", 1);
             Leave(game, 1);
 
-            Assert.That((Asked(game), game.Options), Is.EqualTo(((ChoiceType.Player, 0), new[] { "P2", "P3" })), "The controller of the spell says who does it instead.");
+            Assert.That((Asked(game), string.Join(", ", game.Options)), Is.EqualTo(((ChoiceType.Player, 0), "P2, P3")), "The controller of the spell says who does it instead.");
             game.Choose(ChoiceType.Player, "P3", 0);
             Assert.That(game.Engine.Log, Has.Some.EqualTo("P3 chooses instead of P1, who has left the game."));
             game.Choose(ChoiceType.YesOrNo, "first pile", 3);
@@ -80,7 +80,7 @@ namespace Commander.Tests
             game.Resolve(0, Real("Fact or Fiction"), "UCCC");
             Assert.That(game.Options, Is.EqualTo(new[] { "P1", "P2", "P3" }));
             Leave(game, 2);
-            Assert.That((Asked(game), game.Options), Is.EqualTo(((ChoiceType.Player, 0), new[] { "P1", "P3" })));
+            Assert.That((Asked(game), string.Join(", ", game.Options)), Is.EqualTo(((ChoiceType.Player, 0), "P1, P3")));
             Leave(game, 1);
             Assert.That(Asked(game), Is.EqualTo((ChoiceType.YesOrNo, 3)), "Only one is left.");
         }
@@ -251,7 +251,7 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             var siege = PutSiege(game, "P2");
             Leave(game, 2);
-            Assert.That((Asked(game), siege.ProtectorId, game.Options), Is.EqualTo(((ChoiceType.Player, 0), (int?)null, new[] { "P1", "P3" })));
+            Assert.That((Asked(game), siege.ProtectorId, string.Join(", ", game.Options)), Is.EqualTo(((ChoiceType.Player, 0), (int?)null, "P1, P3")));
             game.Choose(ChoiceType.Player, "P3", 0);
             Assert.That((siege.ProtectorId, siege.Zone, siege.Defense), Is.EqualTo(((int?)3, ZoneType.Battlefield, 5)));
             Leave(game, 3);
@@ -283,7 +283,7 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             var siege = PutSiege(game, "P2");
             game.Resolve(0, Sorcery("Target opponent gains control of target permanent."), "G", At(2), On(siege));
-            Assert.That((siege.ControllerId, Asked(game), game.Options), Is.EqualTo((2, (ChoiceType.Player, 2), new[] { "P3", "P0", "P1" })));
+            Assert.That((siege.ControllerId, Asked(game), string.Join(", ", game.Options)), Is.EqualTo((2, (ChoiceType.Player, 2), "P3, P0, P1")));
             game.Choose(ChoiceType.Player, "P0", 2);
             Assert.That(siege.ProtectorId, Is.EqualTo(0));
         }

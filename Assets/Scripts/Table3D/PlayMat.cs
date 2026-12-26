@@ -107,6 +107,7 @@ namespace Commander.Table3D
                         AddOrnament(shapes, places[i].center);
                         break;
                     case MatArea.Lands:
+                    case MatArea.Support:
                         shapes.AddBox(places[i], Vector2.one * Corner, RowColor);
                         break;
                     case MatArea.Hand:

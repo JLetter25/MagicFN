@@ -14,7 +14,7 @@ namespace Commander.Tests
     public sealed class TableTests
     {
         private static IEnumerable<TableCard> AllCards(TableView view) => view.Stack.Concat(view.Seats.SelectMany(s =>
-            s.CommandZone.Concat(s.Hand).Concat(s.FrontRow).Concat(s.BackRow).Concat(new[] { s.Library, s.Graveyard, s.Exile }.Where(p => p != null))));
+            s.CommandZone.Concat(s.Hand).Concat(s.Battlefield).Concat(new[] { s.Library, s.Graveyard, s.Exile }.Where(p => p != null))));
 
         /// <summary>Lets time pass until it is up to the person at the screen.</summary>
         private static TableGame WaitForYou(TableGame game)
@@ -167,9 +167,10 @@ namespace Commander.Tests
 
             var view = new TableView(test.State, 0);
             var seat = view.Seats[1];
-            Assert.That(seat.FrontRow.Select(c => c.Name), Is.EqualTo(new[] { "Bear", "Skullclamp", "Bear" }), "Equipment lies next to its creature.");
-            Assert.That(seat.FrontRow[0].Stats, Is.EqualTo("3/1"));
-            Assert.That(seat.BackRow.Select(c => (c.Name, c.Count, c.IsTapped)), Is.EqualTo(new[] { ("Forest", 3, false), ("Forest", 1, true), ("Mind Stone", 1, false) }));
+            Assert.That(seat.FrontRow.Select(c => c.Name), Is.EqualTo(new[] { "Skullclamp", "Bear", "Bear" }), "Equipment lies next to its creature.");
+            Assert.That(seat.FrontRow[1].Stats, Is.EqualTo("3/1"));
+            Assert.That(seat.BackRow.Select(c => (c.Name, c.Count, c.IsTapped)), Is.EqualTo(new[] { ("Forest", 3, false), ("Forest", 1, true) }));
+            Assert.That(seat.SideRow.Select(c => c.Name), Is.EqualTo(new[] { "Mind Stone" }));
             Assert.That((seat.Graveyard.Name, seat.Graveyard.Count), Is.EqualTo(("Wrath of God", 2)), "The newest card is on top.");
             Assert.That(seat.Exile.Name, Is.EqualTo("Counterspell"));
             Assert.That(seat.Library.IsFaceUp, Is.False);
@@ -939,7 +940,7 @@ namespace Commander.Tests
         private static void CheckRows(TableLayout layout)
         {
             // Rows must not cover each other. The depth of a tapped card is smaller, so this looks at the untapped size.
-            // Opponents are next to each other, so their rows are not compared. Spells on the stack can lie next to a row.
+            // Spells on the stack, and the artifacts of an opponent, lie next to a row.
             foreach (var spell in layout.Cards.Where(c => c.Card.Zone == ZoneType.Stack))
             foreach (var card in layout.Cards.Where(c => c.Card.Zone != ZoneType.Stack))
             {
@@ -947,11 +948,15 @@ namespace Commander.Tests
                 var isAbove = Math.Abs(spell.Z - card.Z) >= (spell.Scale + card.Scale) * TableLayout.CardDepth / 2 - 0.001f;
                 Assert.That(isBeside || isAbove, $"{spell.Card.Name} covers {card.Card.Name}.");
             }
-            foreach (var other in layout.Seats.Where(s => s.PlayerId != TableGame.You))
+            var cards = layout.Cards.Where(c => c.Card.Zone != ZoneType.Stack).ToList();
+            for (var i = 0; i < cards.Count; i++)
+            for (var j = 0; j < i; j++)
             {
-                var rows = layout.Cards.Where(c => c.Card.Zone != ZoneType.Stack && (c.Card.SeatId == TableGame.You || c.Card.SeatId == other.PlayerId))
-                    .GroupBy(c => c.Z).OrderByDescending(r => r.Key).Select(r => (Z: r.Key, Half: r.Max(c => c.Scale) * TableLayout.CardDepth / 2)).ToList();
-                for (var i = 1; i < rows.Count; i++) Assert.That(rows[i - 1].Z - rows[i - 1].Half, Is.GreaterThanOrEqualTo(rows[i].Z + rows[i].Half - 0.001f));
+                var (a, b) = (cards[i], cards[j]);
+                if (a.Z == b.Z) continue; // In one row they may overlap.
+                var isBeside = Math.Abs(a.X - b.X) >= (a.Width + b.Width) / 2 - 0.001f;
+                var isAbove = Math.Abs(a.Z - b.Z) >= (a.Scale + b.Scale) * TableLayout.CardDepth / 2 - 0.001f;
+                if (!isBeside && !isAbove) Assert.Fail($"{a.Card.Name} covers {b.Card.Name}.");
             }
         }
     }

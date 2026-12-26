@@ -22,6 +22,13 @@ namespace Commander.Table3D
                 "If you can answer what somebody does, your cards glow for a moment and a bar shows the time. Click one, or do nothing. Wait stops the time.",
                 "When creatures attack you, click one of yours and then the attacker it should block. Damage you do not block costs you life."
             }),
+            ("Reading the table", new[]
+            {
+                "The round symbols on a card are its abilities. One with a golden edge comes from another card. Point at the card to see what they are called.",
+                "The numbers of a creature are its power, and the toughness it has left this turn. They are green when it is stronger than its card says, and red when it is weaker or damaged.",
+                "Tokens and lands that are the same share one place, with their number on it. When you attack or block, each click takes one of them.",
+                "Colored circles next to a player's name are mana that is not spent yet. It is lost when that part of the turn ends."
+            }),
             ("How it ends", new[]
             {
                 "You usually start at 40 life and are out at 0. In the normal rules you are also out after 21 combat damage from the same commander, or when you have to draw from an empty deck. The last player wins.",

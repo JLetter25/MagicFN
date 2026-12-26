@@ -77,7 +77,7 @@ namespace Commander.Network
 
         // ---------------------------------------------------------------- What there is to see
 
-        public override TableView GetView() => _news.View;
+        protected override TableView FindView() => _news.View;
         public override int NearSeat => _news.View.NearSeat;
         public override IReadOnlyList<string> Log => _news.Log;
         public override TurnPart? Part => _news.Part;

@@ -411,7 +411,7 @@ namespace Commander.Table3D
             if (_isAnyOrder && IsOrderQuestion) return new ResolveChoice(Actor, State.PendingChoice.Id, 0);
             if (!_pace.StopsEverywhere && LegalActionGenerator.IsPlainOrder(State)) return new ResolveChoice(Actor, State.PendingChoice.Id, State.PendingChoice.Options.Count - 1);
             var isEnding = _endedTurn == State.TurnNumber;
-            if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? GetSmallestAttack() : null;
+            if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? LegalActionGenerator.GetSmallestAttack(State, Actor) : null;
             if (State.Decision == DecisionType.AssignDamage && !_pace.StopsEverywhere && LegalActionGenerator.IsPlainTrample(State)) return LegalActionGenerator.GetLegalActions(State, Actor)[0];
             if (State.Decision != DecisionType.Priority) return null;
 
@@ -473,7 +473,7 @@ namespace Commander.Table3D
             switch (State.Decision)
             {
                 case DecisionType.Priority: return new PassPriority(Actor);
-                case DecisionType.DeclareAttackers: return GetSmallestAttack();
+                case DecisionType.DeclareAttackers: return LegalActionGenerator.GetSmallestAttack(State, Actor);
                 case DecisionType.DeclareBlockers: return LegalActionGenerator.GetSmallestBlock(State, Actor);
                 case DecisionType.Choice when State.PendingChoice.Type == ChoiceType.Mulligan: return new ResolveChoice(Actor, State.PendingChoice.Id, 0);
                 default: return _standIn.Choose(State);
@@ -681,14 +681,11 @@ namespace Commander.Table3D
 
         public override IReadOnlyList<TableAction> GetActions()
         {
-            if (!IsYourDecision) return Array.Empty<TableAction>();
+            // Attacks and blocks are chosen on the table, and there can be very many of them.
+            if (!IsYourDecision || (State.Decision != DecisionType.Choice && State.Decision != DecisionType.AssignDamage)) return Array.Empty<TableAction>();
             var legal = LegalActionGenerator.GetLegalActions(State, Actor);
-            switch (State.Decision)
-            {
-                case DecisionType.Choice: return legal.OfType<ResolveChoice>().Select(ToTableAction).ToList();
-                case DecisionType.AssignDamage: return legal.OfType<AssignDamage>().Skip(1).Select(ToTableAction).ToList(); // The first is the button.
-                default: return Array.Empty<TableAction>();
-            }
+            return State.Decision == DecisionType.Choice ? legal.OfType<ResolveChoice>().Select(ToTableAction).ToList()
+                : legal.OfType<AssignDamage>().Skip(1).Select(ToTableAction).ToList(); // The first is the button.
         }
 
         public override IReadOnlyList<TableAction> GetActions(TableCard card)
@@ -772,7 +769,7 @@ namespace Commander.Table3D
                 case DecisionType.DeclareAttackers:
                     // Creatures that have to attack are picked from the start.
                     return new CombatPicks(true, LegalActionGenerator.GetPossibleAttacks(State, Actor).Select(a => (a.AttackerId, a.Target)),
-                        GetSmallestAttack().Attacks.Select(a => (a.AttackerId, a.Target)));
+                        LegalActionGenerator.GetSmallestAttack(State, Actor).Attacks.Select(a => (a.AttackerId, a.Target)));
                 case DecisionType.DeclareBlockers:
                     var possible = LegalActionGenerator.GetPossibleBlocks(State, Actor);
                     return new CombatPicks(false, possible.Select(b => (b.BlockerId, GameTarget.Card(b.AttackerId))),
@@ -791,8 +788,6 @@ namespace Commander.Table3D
             if (isAttack && !creature.IsTapped && creature.SummoningSickness && !creature.HasKeyword(Keyword.Haste)) return $"{creature.Name} is new this turn. It can attack from your next turn on.";
             return isAttack ? LegalActionGenerator.ExplainNoAttack(State, Actor, cardId) : LegalActionGenerator.ExplainNoBlock(State, Actor, cardId);
         }
-
-        private DeclareAttackers GetSmallestAttack() => LegalActionGenerator.GetLegalActions(State, Actor).OfType<DeclareAttackers>().First();
 
         // ---------------------------------------------------------------- Acting
 

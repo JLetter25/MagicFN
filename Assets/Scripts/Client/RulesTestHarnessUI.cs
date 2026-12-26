@@ -253,7 +253,7 @@ namespace Commander.Client
                 switch (State.Decision)
                 {
                     case DecisionType.Priority: action = new PassPriority(player); break;
-                    case DecisionType.DeclareAttackers: action = LegalActionGenerator.GetLegalActions(State, player).OfType<DeclareAttackers>().First(); break;
+                    case DecisionType.DeclareAttackers: action = LegalActionGenerator.GetSmallestAttack(State, player); break;
                     case DecisionType.DeclareBlockers: action = LegalActionGenerator.GetSmallestBlock(State, player); break;
                     default: return;
                 }

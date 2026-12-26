@@ -665,6 +665,9 @@ namespace Commander.Core.Cards
         /// </summary>
         public bool SetsLandTypes { get; internal set; }
 
+        /// <summary>Whether nothing is left of the rules text of what it changes.</summary>
+        internal bool TakesAllAbilities => RemovesAbilities || SetsLandTypes;
+
         /// <summary>For "loses flying".</summary>
         public IReadOnlyList<string> RemoveKeywords { get; internal set; } = Array.Empty<string>();
 

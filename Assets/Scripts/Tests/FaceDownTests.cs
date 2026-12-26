@@ -171,17 +171,34 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void ItCanBeTurnedUpEvenWhenItHasLostAllAbilities()
+        public void ItHasNoMorphCostWhenItWouldLoseItsAbilitiesFaceUp()
         {
             var game = new TestGame().Main();
             var card = CastFaceDown(game, "Akroma, Angel of Fury");
             game.ResolveStack();
-            game.Put(1, MockDecks.Card("Humility", "{2}{W}{W}", "Enchantment", "All creatures lose all abilities and have base power and toughness 1/1."));
+            var humility = game.Put(1, MockDecks.Card("Humility", "{2}{W}{W}", "Enchantment", "All creatures lose all abilities and have base power and toughness 1/1."));
             Assert.That((card.Power, card.Toughness), Is.EqualTo((1, 1)));
             game.GiveMana(0, "RRRCCC");
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Any(a => a.CardId == card.InstanceId), Is.False);
+            game.AssertRejected(new ActivateAbility(0, card.InstanceId, 0), "");
+            Assert.That((card.IsFaceDown, card.Power), Is.EqualTo((true, 1)));
+
+            RulesText.Effects(game).Destroy(new[] { humility.InstanceId });
             game.Use(0, card, "morph cost");
-            Assert.That(card.Name, Is.EqualTo("Akroma, Angel of Fury"));
-            Assert.That(card.HasKeyword(Keyword.Flying), Is.False);
+            Assert.That((card.Name, card.HasKeyword(Keyword.Flying)), Is.EqualTo(("Akroma, Angel of Fury", true)));
+        }
+
+        [Test]
+        public void AManifestedCreatureCanBeTurnedUpWithoutItsAbilities()
+        {
+            var game = new TestGame().Main();
+            var top = game.PutOnTop(1, MockDecks.Creature("Ox", "{G}", "Ox", 4, 4));
+            game.Resolve(0, Real("Reality Shift"), "UC", On(game.Put(1, TestGame.Bear)));
+            game.Put(0, MockDecks.Card("Humility", "{2}{W}{W}", "Enchantment", "All creatures lose all abilities and have base power and toughness 1/1."));
+            game.Pass();
+            game.GiveMana(1, "G");
+            game.Use(1, top, "mana cost");
+            Assert.That((top.Name, top.Power), Is.EqualTo(("Ox", 1)));
         }
 
         [Test]

@@ -603,17 +603,30 @@ namespace Commander.Core.Engine
         /// </summary>
         private void UpdateControl()
         {
-            if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
             var abandoned = new List<CardInstance>();
-            foreach (var card in State.Battlefield.ToList())
+            // What has moved may end an effect that lasts "for as long as you control ~", and that may move something else.
+            var hasMoved = true;
+            for (var round = 0; hasMoved && round < 10; round++)
             {
-                var controllerId = FindController(card);
-                if (State.GetPlayer(controllerId).HasLost)
+                if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
+                hasMoved = false;
+                abandoned.Clear();
+                foreach (var card in State.Battlefield.ToList())
                 {
-                    abandoned.Add(card);
-                    continue;
+                    var controllerId = FindController(card);
+                    if (State.GetPlayer(controllerId).HasLost) abandoned.Add(card);
+                    else if (controllerId != card.ControllerId)
+                    {
+                        MoveTo(card, controllerId);
+                        hasMoved = true;
+                    }
                 }
-                if (controllerId == card.ControllerId) continue;
+            }
+            // Nobody is left to take these back.
+            if (abandoned.Count > 0) MoveTogether(abandoned, ZoneType.Exile);
+
+            void MoveTo(CardInstance card, int controllerId)
+            {
                 State.Combat?.Remove(card.InstanceId);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Remove(card);
                 State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield).Add(card);
@@ -623,8 +636,6 @@ namespace Commander.Core.Engine
                 State.Touch();
                 Raise(new ControlChanged(card.InstanceId, controllerId), $"{State.GetPlayer(controllerId).Name} controls {card.Name}.");
             }
-            // Nobody is left to take these back.
-            if (abandoned.Count > 0) MoveTogether(abandoned, ZoneType.Exile);
         }
 
         private int FindController(CardInstance card)

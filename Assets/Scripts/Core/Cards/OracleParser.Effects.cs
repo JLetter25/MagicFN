@@ -28,11 +28,15 @@ namespace Commander.Core.Cards
                 _build = build;
             }
 
+            /// <returns>Null when the text means something else, or a part of it is not understood. Then nothing of the attempt is left.</returns>
             public Effect Apply(OracleParser parser, string text)
             {
+                // Nearly all rules fail here, before anything has to be written down for them.
                 var match = _pattern.Match(text);
-                return match.Success ? _build(parser, match) : null;
+                return match.Success ? Build(parser, match) : null;
             }
+
+            private Effect Build(OracleParser parser, Match match) => parser.Try(() => _build(parser, match));
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -234,7 +238,7 @@ namespace Commander.Core.Cards
         {
             foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(LastMiddlePassages).Concat(LastMiddleCastingPassages).Concat(LastMiddleStackPassages).Concat(LastMiddleSinglePassages).Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages) : Array.Empty<Rule>()))
             {
-                if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
+                if (passage.Apply(this, text) is Effect effect) return effect;
             }
             return null;
         }
@@ -545,7 +549,7 @@ namespace Commander.Core.Cards
         {
             foreach (var rule in rules)
             {
-                if (Try(() => rule.Apply(this, text)) is Effect effect) return effect;
+                if (rule.Apply(this, text) is Effect effect) return effect;
             }
             return null;
         }

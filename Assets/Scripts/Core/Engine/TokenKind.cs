@@ -42,6 +42,13 @@ namespace Commander.Core.Engine
         internal bool IsSameAs(TokenKind other) => Original == null && other.Original == null && IsTapped == other.IsTapped && Token.Name == other.Token.Name && Token.TypeLine == other.Token.TypeLine &&
             Token.OracleText == other.Token.OracleText && Token.Power == other.Token.Power && Token.Toughness == other.Token.Toughness && Token.Colors.SequenceEqual(other.Token.Colors);
 
+        /// <summary>Whether a copy of that permanent would be exactly this, so that nobody has to choose between them.</summary>
+        internal bool IsCopyOf(CardInstance permanent)
+        {
+            var face = new CardSnapshot(permanent).Face;
+            return Face == face || (Original == null && face == CardCharacteristics.Of(permanent.Definition, 0) && IsSameAs(new TokenKind(permanent.Definition, Count, IsTapped)));
+        }
+
         internal TokenKind WithCount(int count) => Original == null ? new TokenKind(Token, count, IsTapped) : new TokenKind(Original, count, IsTapped, Changes) { _face = _face };
 
         /// <summary>Other tokens in their place. Whatever else the effect said, such as that they are tapped, still counts.</summary>

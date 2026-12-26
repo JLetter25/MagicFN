@@ -26,6 +26,8 @@ namespace Commander.Core.Cards
                 _build = build;
             }
 
+            public bool Fits(string text) => _pattern.IsMatch(text);
+
             /// <returns>Null when the text means something else, or a part of it is not understood.</returns>
             public List<StaticAbility> Apply(OracleParser parser, string text)
             {
@@ -287,6 +289,7 @@ namespace Commander.Core.Cards
             text = text.Trim().TrimEnd('.');
             foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(LateMiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(LastMiddleStaticRules).Concat(LastMiddleCastingRules).Concat(LastMiddleSingleRules).Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics).Concat(OwnStatics).Concat(OddStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
             {
+                if (!rule.Fits(text)) continue;
                 var before = _scope;
                 _scope = before.Copy();
                 _scope.UsesX = false;

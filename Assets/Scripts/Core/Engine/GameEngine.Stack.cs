@@ -326,6 +326,8 @@ namespace Commander.Core.Engine
                     if (!ask.IsYes) card.Ends.Remove(end);
                 }
                 FinishSpell(card, item);
+                // It stays on the stack until its controller has decided what happens to it instead.
+                if (State.IsMoveOpen) yield return null;
             }
             TakeOffStack(item);
             if (item.Ability is TriggeredAbility done && done.When.Type == TriggerType.ChapterReached && done.When.Chapter == (item.SourceSnapshot?.Face ?? card.Face).Behavior.LastChapter)

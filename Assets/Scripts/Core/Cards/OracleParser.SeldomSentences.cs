@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
         {
             foreach (var rule in SeldomSentences.Concat(SeldomDeeds).Concat(SeldomTwists).Concat(SeldomSteps).Concat(SeldomLineRules).Concat(SeldomOffers).Concat(SeldomRests).Concat(SeldomEndRules).Concat(OwnSentences).Concat(OddSentences))
             {
-                if (Try(() => rule.Apply(this, text)) is Effect effect) return effect;
+                if (rule.Apply(this, text) is Effect effect) return effect;
             }
             return null;
         }

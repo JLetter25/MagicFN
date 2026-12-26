@@ -177,6 +177,31 @@ namespace Commander.Tests
             Assert.That((game.Named(0, "Rock").Count, game.Named(0, "Food").Count), Is.EqualTo((4, 0)));
         }
 
+        [TestCase("Copy Rock", 3, 0)]
+        [TestCase("Create 2 Treasure tokens", 1, 2)]
+        public void NobodyIsAskedAboutACopyOfWhatIsCreatedAnyway(string answer, int rocks, int treasures)
+        {
+            var game = Start();
+            var rock = game.Put(0, Rock);
+            foreach (var _ in new[] { 1, 2 }) game.Resolve(0, Real("Moonlit Meditation"), "UUU", On(rock));
+            game.Resolve(0, Hoard, "R");
+            game.Say(answer);
+            // Two tokens copying Rock instead of two tokens copying Rock is no choice, but the other Aura still is one after a no.
+            if (treasures > 0) game.Say(answer);
+            Assert.That((game.Named(0, "Rock").Count, game.Named(0, "Treasure").Count, game.State.PendingChoice == null), Is.EqualTo((rocks, treasures, true)));
+        }
+
+        [Test]
+        public void ACopyOfATreasureIsATreasure()
+        {
+            var game = Start();
+            game.Resolve(0, Hoard, "R");
+            game.Resolve(0, Real("Moonlit Meditation"), "UUU", On(game.Named(0, "Treasure")[0]));
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Resolve(0, Hoard, "R");
+            Assert.That((game.State.PendingChoice == null, game.Named(0, "Treasure").Count), Is.EqualTo((true, 4)));
+        }
+
         /// <summary>The Zombies come along with something that is replaced. Whoever creates them is asked right after that, also when Kalitas is gone by then.</summary>
         [TestCase(true, 1, 1)]
         [TestCase(false, 0, 2)]

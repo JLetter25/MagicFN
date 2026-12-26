@@ -219,8 +219,9 @@ namespace Commander.Tests
             game.PassAround();
             if (game.State.PendingChoice == null) game.PassAround();
             Assert.That(bear.Zone, Is.EqualTo(ZoneType.Hand));
+            Assert.That((game.State.Stack.Count(i => i.SourceCardId == spell.InstanceId), GameChecks.FindProblem(game.State)), Is.EqualTo((1, (string)null)), "It is still on the stack.");
             game.Choose(ChoiceType.InsteadOfGraveyard, answer, 0);
-            Assert.That(spell.Zone, Is.EqualTo(zone));
+            Assert.That((spell.Zone, game.State.Stack.Count), Is.EqualTo((zone, 0)));
         }
 
         [Test]
@@ -382,7 +383,7 @@ namespace Commander.Tests
             game.Cast(1, Real(counter), "UC", On(leader));
             var hand = game.Player(1).Hand.Count;
             game.PassAround();
-            Assert.That(leader.Zone, Is.EqualTo(ZoneType.Stack), "It waits for the answer.");
+            Assert.That((leader.Zone, GameChecks.FindProblem(game.State)), Is.EqualTo((ZoneType.Stack, (string)null)), "It waits for the answer.");
             game.Choose(ChoiceType.CommanderRedirect, answer, 0);
             Assert.That((leader.Zone, game.Player(1).Hand.Count - hand), Is.EqualTo((zone, counter == "Remand" ? 1 : 0)));
             if (zone == ZoneType.Library) Assert.That(game.Player(0).Library[0], Is.EqualTo(leader));

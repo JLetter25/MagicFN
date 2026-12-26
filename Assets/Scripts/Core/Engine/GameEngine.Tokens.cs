@@ -72,7 +72,7 @@ namespace Commander.Core.Engine
                 }
                 else
                 {
-                    var models = ability.Replacement.MayCopy.Find(new EffectContext(State, source, player.PlayerId)).Where(c => c.Zone == ZoneType.Battlefield).ToList();
+                    var models = ability.Replacement.MayCopy.Find(new EffectContext(State, source, player.PlayerId)).Where(c => c.Zone == ZoneType.Battlefield && !kinds.All(k => k.IsCopyOf(c))).ToList();
                     if (models.Count == 0) continue;
                     var count = Wording.Count(MultiplyTokens(player, kinds).Sum(k => k.Count), "token");
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{source.Name}: create {count} copying {(models.Count == 1 ? models[0].Name : "a creature")}, instead of {usual}?", models, "Copy {0}", $"Create {usual}");

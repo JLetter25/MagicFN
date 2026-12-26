@@ -20,8 +20,10 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **All but one of the 10,500 most played cards are Full now** (10,426 before). What is left is _____ Goblin, which needs a sheet of stickers.
 - **Mechanics that single cards need,** for cards among the 3,501st to 7,000th most played, each with tests from its official text and rulings:
-  - Tokens that you may turn into other tokens: Jinnie Fay, Esix, Moonlit Meditation, Mirrormind Crown, Draconic Visitor. All tokens of one instruction are created together.
+  - Tokens that you may turn into other tokens: Jinnie Fay, Esix, Moonlit Meditation, Mirrormind Crown, Draconic Visitor. That counts for tokens that come with something else, too,
+    such as the Zombies of Kalitas, and Divine Visitation makes Angels of what Treasures have become.
   - Daybreak Coronet, Unable to Scream, Abstruse Appropriation, Monastery Siege, Pyre of Heroes, Shelob, Sorceress's Schemes, Season of Loss, Season of the Bold, Magus
     Sisters, Terra, Magical Adept, Cybership and Gilgamesh work completely.
   - What is chosen as a card enters, transforms, is attached or is turned face up, and what permanents become: Sower of Discord, Greymond, Mariposa Military Base,
@@ -62,8 +64,6 @@ Changes are first listed under Unreleased. To make a version:
     the graveyard.
   - "Exile that card from your graveyard" (Necropotence, Containment Construct, Tinybones, Bag of Holding) leaves a card alone that never went there.
   - A card with madness that you do not cast is still the discarded card for Necropotence, Conspiracy Theorist and others.
-  - A card that Library of Leng puts on top of the library without showing it sets off nothing that asks what it was, and the log no longer names it.
-  - Dredge and costs that mill are milling, for The Wise Mothman, Bruvac and others.
   - Tablet of Discovery lets you play the milled card. Before, it let you play the Tablet.
 - **Extra mana counts everywhere:**
   - "One mana of any type that land produced" (Mirari's Wake, Kinnan, Vorinclex, Mana Flare) asks you when a land makes several types, and "one mana of any color" (Fertile
@@ -76,7 +76,10 @@ Changes are first listed under Unreleased. To make a version:
   - Roaming Throne doubles these abilities, too.
 - **Cards that look for others outside the game** do everything else that they say, such as Karn, the Great Creator and Mastermind's Acquisition. The official rules give a
   Commander game no cards outside the game, so they find none there. The deck check says so for every such card.
+- **Opening a deck takes about a sixth of the time.** Reading the texts of its cards stopped the app for one to two seconds, and now for a few tenths of one. Every card is read exactly as before.
 - With Gaddock Teeg in the game, a card without a mana cost, such as Ancestral Vision, no longer causes an error.
+- A spell stays on the stack while its controller decides where it goes instead of the graveyard, such as with buyback and rebound. Before, it was nowhere to be seen for that moment.
+- Nobody is asked any more whether to create a copy of something that is the same as what is created anyway (two Moonlit Meditations on one permanent).
 - **An ability that moves a card to or from a library is no mana ability any more,** as in the rules of 2026: Millikin, Deranged Assistant, Chromatic Sphere and Selvala, Explorer
   Returned use the stack, and cannot be used while something is paid.
 - **Rules that were missing or shortened are now as they are in the official rules:**

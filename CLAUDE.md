@@ -181,7 +181,10 @@ cards that need something of their own.
 | Awaken, gravestorm, enlist, X as a loyalty cost, abilities of emblems, and about 400 more wordings of seldom played cards | Done, in `SeldomSentencesTests`, read by the newer `OracleParser.Seldom*.cs` (Deeds, Twists, Steps, Lines, Offers, Rest, Ends). Like the older ones, they are only used for lines that nothing else explains. |
 | "You may X. If you do, Y" when X is impossible | Done, in `ImpossibleChoiceTests`. `Effect.IsPossible` says it, and `IfYouDo` is the cost with what follows. A new effect that can be impossible needs its own `IsPossible`, and an `Act` or `Script` its `Needs`. |
 | Loyalty abilities, two-faced cards, Classes and Sagas of less played cards, revealed hands, attacks and blocks that need everybody, spells from piles of several players | Done, in `MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`, read by `OracleParser.LateMiddle*.cs`, `OracleParser.LateWordings.cs` and `OracleParser.LateMechanics.cs`. The rules in `LateMiddle` are only used for lines that nothing else explains. |
-| What was left of the seldom played cards: restarting the game, copies of cards that are not in the game, trample over planeswalkers, targets that somebody else chooses, colors and types of cards in every zone, piles that lie face down, what goes on top of a library instead of into a graveyard | Done, in `SeldomSentencesTests.Own*.cs`, `.Odd*.cs` and `RestartTests`, read by `OracleParser.SeldomOwn*.cs` and `OracleParser.SeldomRare*.cs`. `GameState.HeldMoves` are moves in the middle of an effect that a player may replace, `CopiesForAWhile` copies that end, and `Origin` which card an ability came from. |
+| What was left of the seldom played cards: restarting the game, copies of cards that are not in the game, trample over planeswalkers, targets that somebody else chooses, colors and types of cards in every zone, piles that lie face down, what goes on top of a library instead of into a graveyard | Done, in `SeldomSentencesTests.Own*.cs`, `.Odd*.cs` and `RestartTests`, read by `OracleParser.SeldomOwn*.cs` and `OracleParser.SeldomRare*.cs`. `CopiesForAWhile` are copies that end, and `Origin` which card an ability came from. |
+| Cards with a mechanic of their own: other tokens instead of those you create, what is chosen as something is attached, transforms or is turned face up, copies as others enter, spells that change hands, cards that look for others outside the game | Done, in `MoreMiddleWordsTests.Tenth.cs` to `.Eighteenth.cs`, read by `OracleParser.LastMiddle*.cs`, only for lines that nothing else explains. `CardBehavior.AsHappens` is for "As ... is attached", and `TokenKind` is what is created. `OutsideTheGame` finds cards that look there and find nothing (903.11). |
+| Mana that other cards add or change (Mirari's Wake, Fertile Ground, Mana Reflection, Contamination) | Done, in `ExtraManaTests`. `ManaPlanner.FindYield` is all that comes from tapping a permanent, for the player, for automatic payment and for Fellwar Stone. |
+| "This way" when a milled, discarded or destroyed card went somewhere else | Done, in `MovedElsewhereTests`. `CardSnapshot.Cause` says why a card has moved. |
 | Hands and top cards of opponents that you may see | Done. They lie on the table as a pile or an open card (`TableCard.IsPile`, `SeatView.FindPile`). `CardNotes` writes on a card what it has noted. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
@@ -193,14 +196,14 @@ cards that need something of their own.
 | --- | --- | --- | --- | --- |
 | First 1,050 | 984 | 1,050 | 0 | 0 |
 | First 2,000 | 1,678 | 2,000 | 0 | 0 |
-| First 3,500 | 2,531 | 3,499 | 1 | 0 |
-| First 7,000 | not measured | 6,927 | 56 | 17 |
-| First 10,500 | not measured | 10,426 | 56 | 18 |
+| First 3,500 | 2,531 | 3,500 | 0 | 0 |
+| First 7,000 | not measured | 6,999 | 0 | 1 |
+| First 10,500 | not measured | 10,499 | 0 | 1 |
 
-What each of the last 3,513 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+What each of the last 3,586 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
 in random games. That and the tests found about two hundred errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
-cards. Of the first 3,500 only Karn, the Great Creator is left, and of places 7,001 to 10,500 only Mastermind's Acquisition. Both need cards from outside the game, which a Commander game does not
-have (rule 903.11), so they were left out on purpose. The other 72 lie between places 3,501 and 7,000.
+cards. Only _____ Goblin is left, which needs a sheet of stickers. Karn, the Great Creator, Mastermind's Acquisition and other cards that look for cards outside the game are Full, because a Commander
+game has none there (rule 903.11): they find nothing and do everything else. `CommanderValidator` warns about them.
 
 ### How the card table (PR 3) fits step 4
 

@@ -20,6 +20,7 @@ namespace Commander.Core.Cards
     internal sealed partial class OracleParser
     {
         private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
+        private const int KeptPatterns = 3000;
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
@@ -238,6 +239,8 @@ namespace Commander.Core.Cards
 
         public static CardBehavior Parse(string name, string manaCost, string typeLine, string oracleText)
         {
+            // Hundreds of patterns are written right where they are used, as in Regex.IsMatch(text, "..."). .NET keeps 15 of those and builds all others anew each time.
+            if (Regex.CacheSize < KeptPatterns) Regex.CacheSize = KeptPatterns;
             if (oracleText?.Contains("Gift a") == true && ParseWithGift(name, manaCost, typeLine, oracleText) is CardBehavior gift) return gift;
             var behavior = Read(name, manaCost ?? "", typeLine, oracleText, null, out var missed);
             if (missed.Count == 0) return behavior;

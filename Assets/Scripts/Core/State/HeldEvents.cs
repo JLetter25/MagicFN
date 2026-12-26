@@ -223,6 +223,18 @@ namespace Commander.Core.State
         /// <param name="umbra">The Aura with umbra armor that is destroyed instead, or null for the two above.</param>
         public Substitute(CardInstance umbra) => Umbra = umbra;
 
+        /// <param name="source">The ability that says so.</param>
+        /// <param name="counters">The kind of counters of which the permanent loses all.</param>
+        public Substitute(ActiveStatic source, string counters)
+        {
+            Source = source;
+            Counters = counters;
+        }
+
         public CardInstance Umbra { get; }
+
+        /// <summary>For "instead remove all +1/+1 counters from it and all damage already dealt to it is healed". Null for the others.</summary>
+        public ActiveStatic Source { get; }
+        public string Counters { get; }
     }
 }

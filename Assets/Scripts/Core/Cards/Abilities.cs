@@ -635,7 +635,9 @@ namespace Commander.Core.Cards
         /// <summary>How many cards a player draws at once, whatever the number.</summary>
         DrawSeveral,
         /// <summary>Whoever controls the permanent may put it on top of its owner's library instead of into a graveyard.</summary>
-        MayGoToLibrary
+        MayGoToLibrary,
+        /// <summary>A permanent that would be destroyed loses its counters of <see cref="ReplacementEffect.CounterType"/> and its damage instead.</summary>
+        LosesCountersInstead
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>

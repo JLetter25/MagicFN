@@ -67,6 +67,15 @@ namespace Commander.Core.Cards
                 new[] { new StaticAbility(m.Value) { CreaturesElsewhereGet = (int.Parse(m.Groups["p"].Value), int.Parse(m.Groups["t"].Value)) } }),
             new StaticRule(@"once during each of your turns, you may pay \{0\} rather than pay the mana cost for a spell you cast from exile", (p, m) => Once(m, Condition.YourTurn,
                 new RuleChange(RuleType.PlayFromZone) { Zone = ZoneType.Exile, OfAnyOwner = true, ForSpells = true, IsFree = true, OnlyIfCastable = true })),
+            // Also for lethal damage, but not when it is sacrificed or has no toughness left.
+            new StaticRule(@"if (?<what>an?(?:other)? [^,.]+?) with an? (?<type>[+-]1/[+-]1|[a-z]+) counter on it would be destroyed, instead remove all \k<type> counters from it and all damage already dealt to it is healed", (p, m) =>
+            {
+                var type = m.Groups["type"].Value.ToLowerInvariant();
+                return p.ParseRuleCards(m.Groups["what"].Value) is CardFilter what ? Replace(m, new ReplacementEffect(ReplacementType.LosesCountersInstead)
+                {
+                    Player = Side.Any, CounterType = type, Cards = new CardFilter($"{what.Text} with {Wording.AddArticle(type)} counter on it") { Where = (card, c) => card.GetCounters(type) > 0 && what.Matches(card, c) }
+                }) : null;
+            }),
             new StaticRule("if (?<who>enchanted (?:player|opponent)) would lose life, they lose twice that much life instead", (p, m) =>
                 Replace(m, new ReplacementEffect(ReplacementType.LoseLife) { Player = Side.Any, IsOnlyForEnchanted = true, Times = 2 })),
             new StaticRule("each creature you control with toughness greater than its power stations permanents using its toughness rather than its power", (p, m) =>

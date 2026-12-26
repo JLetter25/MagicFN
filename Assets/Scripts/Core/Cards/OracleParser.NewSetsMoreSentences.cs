@@ -81,6 +81,45 @@ namespace Commander.Core.Cards
                 return new Script(c => RemainingScripts.OwnersPutAway(c, cards.Find(c).ToList()));
             }),
 
+            // Whose loyalty it was does not matter when it is gone as the spell resolves: then no damage is dealt.
+            new Rule("(?<cards>target planeswalker you control) deals damage equal to its loyalty to (?<to>target .+)", (p, m) =>
+            {
+                var from = p.ParseCards(m.Groups["cards"].Value);
+                var to = from == null ? null : p.ParseCards(m.Groups["to"].Value);
+                return to == null ? null : new DealDamage(new Amount("its loyalty", c => from.Find(c).Sum(o => o.GetCounters(CounterType.Loyalty))), to) { From = from };
+            }),
+            new Rule("(?<does>(?<cards>target .+?) becomes an? [^.,]+? with base power and toughness) each equal to X plus (?<n>\\d+) until end of turn", (p, m) =>
+            {
+                if (p._scope.X != null) return null;
+                p._scope.UsesX = true;
+                p._scope.X = Amount.X.Plus(int.Parse(m.Groups["n"].Value));
+                var does = p.ParseSentence(m.Groups["does"].Value + " X/X until end of turn");
+                p._scope.X = null;
+                return does;
+            }),
+            new Rule("(?<does>(?:~|it) deals damage equal to its power to each of up to) X targets(?:, where X is (?<x>.+))?", (p, m) =>
+            {
+                var x = m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : p._scope.X;
+                if (x == null || p._isSpell) return null;
+                p._scope.UsesX = true;
+                var start = p._scope.Targets.Count;
+                var does = p.DamageEach(Amount.PowerOf(CardSet.Source), MaximumTargets, true);
+                foreach (var target in p._scope.Targets.Skip(start)) target.Number = x;
+                return does;
+            }),
+            new Rule("(?<tap>for each opponent, tap up to one target creature that player controls) with lesser power and goad it", (p, m) =>
+            {
+                var start = p._scope.Targets.Count;
+                if (p._isSpell || !(p.ParseClause(m.Groups["tap"].Value) is Effect tap) || !(p._scope.Those is CardSet those)) return null;
+                for (var i = start; i < p._scope.Targets.Count; i++)
+                {
+                    var text = p._scope.Targets[i].Text;
+                    p._scope.Targets[i] = p._scope.Targets[i].Narrow(new CardFilter("creature with lesser power") { Where = (card, c) => card.Power < c.Remember(c.Source).Power });
+                    p._scope.Targets[i].Text = text + " with lesser power";
+                }
+                return new Sequence(tap, new Goad(those));
+            }),
+
             // ---------------------------------------------------------------- Rules for this turn
 
             // It changes the rules and not the creatures, so it counts for those that come later as well (611.2c).
@@ -129,7 +168,23 @@ namespace Commander.Core.Cards
             new Rule("whenever (?<cards>that creature|it) attacks (?<whom>a player|the monarch) this turn, (?<then>.+)", (p, m) => p.WatchWithTargets(m.Value, p.FindMeant(m.Groups["cards"].Value), TriggerType.Attacks,
                 m.Groups["then"].Value, Duration.EndOfTurn, true, (e, c) => e.DoneTo is int player && (m.Groups["whom"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase) || c.State.MonarchId == player))),
 
+            new Rule("whenever (?:either|any) of those creatures deals combat damage to a player this combat, (?<then>.+)", (p, m) =>
+            {
+                if (!(p.WatchWithTargets(m.Value, p._scope.Those, TriggerType.DealsCombatDamage, m.Groups["then"].Value, Duration.EndOfTurn, true) is SetUpTrigger watch)) return null;
+                watch.IsOnlyThisCombat = true;
+                return watch;
+            }),
+            new Rule("until your next turn, whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value, Duration.UntilYourNextTurn)),
             new Rule("(?:until end of turn, )?whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value)),
+            new Rule("at the beginning of the end step (?:on|of) your next turn, (?<then>.+)", (p, m) =>
+                p.ParseSentence(m.Groups["then"].Value) is Effect then ? new Script(c => MoreNewSetScripts.AtEndOfNextTurn(c, Wording.Capitalize(m.Value) + ".", then)) : null),
+            new Rule("(?<who>it|that creature|that permanent) (?<what>can't become untapped|doesn't untap during its controller's untap step) for as long as (?<while>you control ~|~ remains on the battlefield)", (p, m) =>
+            {
+                if (p._isSpell || !(p.FindMeant(m.Groups["who"].Value) is CardSet cards)) return null;
+                var keyword = m.Groups["what"].Value.StartsWith("can't", StringComparison.OrdinalIgnoreCase) ? Keyword.CannotBecomeUntapped : Keyword.DoesNotUntap;
+                var isYours = m.Groups["while"].Value.StartsWith("you", StringComparison.OrdinalIgnoreCase);
+                return new ForAsLongAs(new ChangeUntilEot(cards, _ => new Modification { Keywords = new[] { keyword } }), (source, controllerId) => !isYours || source.ControllerId == controllerId);
+            }),
 
             // ---------------------------------------------------------------- Cards that go somewhere
 
@@ -142,6 +197,28 @@ namespace Commander.Core.Cards
                 if (!(p.ParsePileCards(m.Groups["what"].Value) is CardFilter what)) return null;
                 p.MentionMilled();
                 return new Script(c => MoreNewSetScripts.TakeMilled(c, what, null));
+            }),
+
+            new Rule("put (?<cards>up to one target [^.]+?) onto the battlefield under its owner's control", (p, m) => p.On(m, cards =>
+            {
+                p._scope.Mention(CardSet.Selected);
+                return new MoveToZone(cards, ZoneType.Battlefield) { SelectsCards = true };
+            })),
+            // Nothing is targeted. All of them enter together.
+            new Rule("(?:then )?for each opponent, put an? (?<what>[^.]+? card) from that player's graveyard(?<when> that was put there from their library this turn)? onto the battlefield under your control", (p, m) =>
+            {
+                var noun = p.ParseNoun($"{m.Groups["what"].Value} from an opponent's graveyard{m.Groups["when"].Value}");
+                if (noun?.Filter == null || !noun.IsCard) return null;
+                p._scope.Mention(CardSet.Selected);
+                p._scope.Those = CardSet.Selected;
+                return new Sequence(new Script(c => MoreNewSetScripts.ChooseFromEachGraveyard(c, noun.Filter)), new MoveToZone(CardSet.Selected, ZoneType.Battlefield) { UnderYourControl = true, SelectsCards = true });
+            }),
+            // One more of each kind, all at the same time.
+            new Rule("for each kind of counter on target permanent or player, give that permanent or player another counter of that kind", (p, m) =>
+            {
+                p._scope.Targets.Add(new TargetSpec("target permanent or player", new CardFilter("permanent")) { Players = Side.Any });
+                var index = p._scope.Targets.Count - 1;
+                return new Act(c => MoreNewSetScripts.GiveOneOfEach(c, c.Targets[index])) { Needs = c => MoreNewSetScripts.FindKinds(c, c.Targets[index]).Any() };
             }),
 
             // Names with a comma.

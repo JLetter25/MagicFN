@@ -46,7 +46,203 @@ namespace Commander.Core.Effects
             if (copy.Zone == ZoneType.Exile) c.State.StrayTokens.Add(copy);
         }
 
+        /// <summary>For Cmdr. Troi. Whoever casts nothing, or cannot, does not do it.</summary>
+        /// <param name="who">Whose hand it is, and who casts.</param>
+        /// <param name="otherwise">What happens when nothing is cast.</param>
+        public static IEnumerable<ChoiceRequest> LetCastAndCopy(EffectContext c, PlayerSet who, Effect otherwise)
+        {
+            c.LastAmount = 0;
+            var hand = new CardSet("the cards in their hand", x => who.Find(x).SelectMany(p => p.Hand).ToList());
+            foreach (var request in new CastNow(hand) { Who = who }.Run(c)) yield return request;
+            var spell = c.LastAmount > 0 ? c.State.Stack.LastOrDefault(i => i.Kind == StackItemKind.Spell) : null;
+            var then = c.LastAmount > 0 ? new CopyOnStack(_ => spell) { MayChooseTargets = true } : otherwise;
+            foreach (var request in then.Run(c)) yield return request;
+        }
+
+        /// <summary>For Kuroki, Thief of Talents.</summary>
+        /// <param name="who">Who may draw, and whose hand is looked at then.</param>
+        /// <param name="otherwise">What happens when that player does not draw.</param>
+        /// <param name="threat">The same in words.</param>
+        public static IEnumerable<ChoiceRequest> DrawAndLend(EffectContext c, PlayerSet who, int count, Effect otherwise, Question threat)
+        {
+            if (!(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
+            var draws = new DrawCards(who, count);
+            var isYes = false;
+            if (draws.IsPossible(c))
+            {
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: draw {Wording.Count(count, "card")}? Then {c.Controller.Name} looks at your hand and may cast a spell from it without paying its mana cost. " +
+                    $"If you don't, this happens: {threat.For(c, player)}", c.Source.InstanceId, "Draw", "Don't");
+                yield return ask;
+                isYes = ask.IsYes;
+            }
+            if (!isYes)
+            {
+                foreach (var request in otherwise.Run(c)) yield return request;
+                yield break;
+            }
+            foreach (var request in draws.Run(c)) yield return request;
+            c.Game.Write($"{c.Controller.Name} looks at the hand of {player.Name}.");
+            c.Game.LookAt(c.ControllerId, player.Hand);
+            foreach (var request in new CastNow(new CardSet("the cards in their hand", _ => player.Hand.ToList())).Run(c)) yield return request;
+        }
+
+        /// <summary>
+        /// For Itazura, Lingering Wick. The opponents choose in turn order, but nobody hears a number before all of them have chosen. Whoever has the
+        /// highest one is hurt first, and casts a spell only then.
+        /// </summary>
+        public static IEnumerable<ChoiceRequest> HighestBid(EffectContext c, int count)
+        {
+            foreach (var request in new ExileTop(PlayerSet.You, count).Run(c)) yield return request;
+            var cards = c.FindSelected().Where(o => o.Zone == ZoneType.Exile).ToDictionary(o => o, o => o.ZoneChangeCount);
+            IEnumerable<CardInstance> Left() => cards.Where(o => o.Key.Zone == ZoneType.Exile && o.Key.ZoneChangeCount == o.Value).Select(o => o.Key).ToList();
+
+            var opponents = PlayerSet.Opponents.Find(c).ToList();
+            var chosen = new List<(PlayerState Player, int Number)>();
+            // A higher number than everybody's life changes nothing.
+            var most = Math.Max(20, opponents.Select(p => p.Life).DefaultIfEmpty(0).Max() + 1);
+            foreach (var opponent in opponents)
+            {
+                var ask = new ChoiceRequest(ChoiceType.X, opponent.PlayerId, $"{c.Source.Name}: secretly choose a number. Whoever has the highest number is dealt that much damage, and may cast one of the exiled cards without paying its mana cost.",
+                    Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId).Showing(cards.Keys);
+                yield return ask;
+                if (!ask.WasLeftOpen) chosen.Add((opponent, ask.Value));
+            }
+            foreach (var (player, number) in chosen) c.Game.Write($"{player.Name} chose {number}.");
+            if (chosen.Count > 0)
+            {
+                var highest = chosen.Max(o => o.Number);
+                var leader = chosen.First(o => o.Number == highest).Player;
+                if (chosen.Count(o => o.Number == highest) > 1)
+                {
+                    var ask = new ChoiceRequest(ChoiceType.Player, c.ControllerId, $"{c.Source.Name}: which opponent with the highest number, {highest}?",
+                        chosen.Where(o => o.Number == highest).Select(o => new ChoiceOption(o.Player.Name, value: o.Player.PlayerId) { Target = GameTarget.Player(o.Player.PlayerId) }), c.Source.InstanceId);
+                    yield return ask;
+                    leader = c.State.GetPlayer(ask.Value);
+                }
+                c.Game.DealDamage(c.Source.InstanceId, new[] { GameTarget.Player(leader.PlayerId) }, highest);
+                if (c.State.IsMoveOpen) yield return null;
+                foreach (var request in new CastNow(new CardSet("those cards", _ => Left())) { Who = new PlayerSet("that player", _ => new[] { leader }) }.Run(c)) yield return request;
+            }
+            var rest = Left().ToList();
+            if (rest.Count == 0) yield break;
+            var take = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card do you put into your hand?", rest, "Take {0}").Showing(rest);
+            if (rest.Count > 1) yield return take;
+            c.Game.MoveCard(rest.Count > 1 ? take.CardId.Value : rest[0].InstanceId, ZoneType.Hand);
+        }
+
+        // ---------------------------------------------------------------- Later
+
+        /// <summary>
+        /// "At the beginning of the end step on your next turn, ..." This turn is not the next one, and a turn without that step does not put it off.
+        /// </summary>
+        public static IEnumerable<ChoiceRequest> AtEndOfNextTurn(EffectContext c, string text, Effect then)
+        {
+            var (turn, before, you) = (c.State.TurnNumber, c.State.PastTurns.Count, c.ControllerId);
+            var when = new TriggerCondition(TriggerType.EndStep)
+            {
+                Player = Side.You, Fits = (_, x) => x.State.TurnNumber > turn && !x.State.PastTurns.Skip(before + 1).Any(t => t.PlayerId == you)
+            };
+            return new SetUpTrigger(text, when, then).Run(c);
+        }
+
+        /// <summary>
+        /// "Each player may create ... Each opponent who does can't attack you during their next turn." They decide in turn order, and then everything is
+        /// created at the same time. Your planeswalkers and battles can still be attacked.
+        /// </summary>
+        /// <param name="what">What they may do, for the question.</param>
+        /// <param name="create">Does it for everybody who has voted 1.</param>
+        public static IEnumerable<ChoiceRequest> OfferForPeace(EffectContext c, string what, Effect create)
+        {
+            c.Votes.Clear();
+            foreach (var player in PlayerSet.Everyone.Find(c).ToList())
+            {
+                var isYou = player.PlayerId == c.ControllerId;
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: {what}?{(isYou ? "" : $" If you do, you can't attack {c.Controller.Name} during your next turn.")}", c.Source.InstanceId, "Create", "Don't");
+                yield return ask;
+                c.Votes.Add((player.PlayerId, ask.IsYes ? 1 : 0));
+            }
+            if (c.Votes.All(v => v.Choice == 0)) yield break;
+            foreach (var request in create.Run(c)) yield return request;
+            foreach (var (playerId, _) in c.Votes.Where(v => v.Choice == 1 && v.PlayerId != c.ControllerId).ToList()) MiddleScripts.KeepAway(c, playerId, onlyYou: true);
+        }
+
+        // ---------------------------------------------------------------- Colors and counters
+
+        /// <summary>"Becomes the color of your choice and gains hexproof from that color": one color for both.</summary>
+        /// <param name="keyword">Protection or hexproof, without the color.</param>
+        public static IEnumerable<ChoiceRequest> BecomeColorSafely(EffectContext c, CardSet cards, string keyword)
+        {
+            var colors = new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+            var ask = new ChoiceRequest(ChoiceType.Color, c.ControllerId, $"{c.Source.Name}: choose a color.", colors.Select((o, i) => new ChoiceOption(ManaCost.NameColor(o), value: i)), c.Source.InstanceId);
+            yield return ask;
+            var color = colors[ask.Value];
+            c.Game.AddContinuousEffect(new ContinuousEffect(cards.Find(c).ToList(), new Modification { SetColors = new[] { color }, Keywords = new[] { keyword + ManaCost.NameColor(color) } }, Duration.EndOfTurn, c.ControllerId));
+        }
+
+        /// <summary>The kinds of counters on a permanent or player. Null is poison.</summary>
+        public static IEnumerable<string> FindKinds(EffectContext c, GameTarget target)
+        {
+            if (target.PlayerId is int id)
+            {
+                var player = c.State.GetPlayer(id);
+                return player.Counters.Where(o => o.Value > 0).Select(o => o.Key).Concat(player.PoisonCounters > 0 ? new string[] { null } : Array.Empty<string>()).ToList();
+            }
+            return target.CardId is int cardId ? c.State.GetCard(cardId).Counters.Where(o => o.Value > 0).Select(o => o.Key).ToList() : new List<string>();
+        }
+
+        /// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
+        public static void GiveOneOfEach(EffectContext c, GameTarget target)
+        {
+            var kinds = FindKinds(c, target).ToList();
+            c.Game.PutTogether(() =>
+            {
+                foreach (var kind in kinds)
+                {
+                    if (target.CardId is int cardId) c.Game.AddCounters(cardId, kind, 1);
+                    else if (kind == null) c.Game.AddPoison(target.PlayerId.Value, 1);
+                    else c.Game.AddPlayerCounters(target.PlayerId.Value, kind, 1);
+                }
+            });
+        }
+
         // ---------------------------------------------------------------- Cards
+
+        /// <summary>One card from the graveyard of each opponent who has such a card. Nothing is targeted, and all of them are chosen before any of them moves.</summary>
+        public static IEnumerable<ChoiceRequest> ChooseFromEachGraveyard(EffectContext c, CardFilter filter)
+        {
+            var chosen = new List<int>();
+            foreach (var opponent in PlayerSet.Opponents.Find(c).ToList())
+            {
+                var cards = opponent.Graveyard.Where(o => filter.Matches(o, c)).ToList();
+                if (cards.Count == 0) continue;
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card from {opponent.Name}'s graveyard do you put onto the battlefield?", cards, "{0}").Showing(cards);
+                if (cards.Count > 1) yield return ask;
+                chosen.Add(cards.Count > 1 ? ask.CardId.Value : cards[0].InstanceId);
+            }
+            c.Selected.Clear();
+            c.Selected.AddRange(chosen);
+        }
+
+        /// <summary>For Cloak and Dagger, Entwined. A card returns to the hand from which it came, and a creature to the battlefield.</summary>
+        /// <param name="who">Whose hand is revealed.</param>
+        /// <param name="held">What can be exiled from it.</param>
+        /// <param name="chosen">What can be exiled from the battlefield instead.</param>
+        public static IEnumerable<ChoiceRequest> ExileFromHandOrBoard(EffectContext c, PlayerSet who, CardFilter held, CardSet chosen)
+        {
+            foreach (var request in new ShowHand(who).Run(c)) yield return request;
+            // If the permanent is gone already, nothing is exiled (610.3b).
+            if (!c.IsSourceStillThere) yield break;
+            var hand = who.Find(c).SelectMany(p => p.Hand).ToList();
+            var options = hand.Where(o => held.Matches(o, c)).Select(o => new ChoiceOption($"Exile {o.Name} from the hand", o.InstanceId))
+                .Concat(chosen.Find(c).Select(o => new ChoiceOption($"Exile {o.Name} from the battlefield", o.InstanceId))).ToList();
+            if (options.Count == 0) yield break;
+            var ask = new ChoiceRequest(ChoiceType.Card, c.ControllerId, $"{c.Source.Name}: exile one of these until {c.Source.Name} leaves the battlefield?", options.Append(new ChoiceOption("Nothing")), c.Source.InstanceId).Showing(hand);
+            yield return ask;
+            if (!(ask.CardId is int id)) yield break;
+            c.Game.MoveCards(new[] { id }, ZoneType.Exile);
+            if (c.State.IsMoveOpen) yield return null;
+            if (c.State.GetCard(id).Zone == ZoneType.Exile) c.Game.LinkExiledCards(c.Item, new[] { id }, true);
+        }
 
         /// <summary>
         /// "Target opponent reveals X cards from their hand. You choose one of those cards. That player exiles it." They choose what they reveal, and

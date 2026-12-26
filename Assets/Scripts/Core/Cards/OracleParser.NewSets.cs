@@ -240,6 +240,12 @@ namespace Commander.Core.Cards
                 (cost.Reveal, cost.RevealCount, cost.IsBeheld) = (new CardFilter(type, type), WordIn(m, "n"), true);
                 return true;
             }),
+            new Reading<Func<Cost, bool>>("behold an? (?<type>[A-Z][a-z]+) creature", (p, m) => cost =>
+            {
+                if (cost.Reveal != null || ParseType(m.Groups["type"].Value) is not string type) return false;
+                (cost.Reveal, cost.RevealCount, cost.IsBeheld) = (new CardFilter(type + " creature", type) { Where = (card, _) => card.Effective.HasType("Creature") }, 1, true);
+                return true;
+            }),
             // "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs."
             new Reading<Func<Cost, bool>>("exile any number of (?<what>[a-z ]+ cards) from your graveyard with (?<n>#) or more (?<color>white|blue|black|red|green) mana symbols among their mana costs", (p, m) => cost =>
             {
@@ -308,6 +314,9 @@ namespace Commander.Core.Cards
             // Zero is even.
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) with mana value of the chosen quality", (p, m) => (card, c) =>
                 c.Source.ChosenType is string half && card.ManaValue % 2 == (half == OddAndEven[0] ? 1 : 0)),
+            // Whoever controls the Equipment.
+            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) with an? (?<what>[A-Z][a-z]+) attached to (?:it|them)", (p, m) =>
+                p.ParsePermanents(m.Groups["what"].Value) is CardFilter what ? (card, c) => c.State.Battlefield.Any(o => o.AttachedToId == card.InstanceId && what.Matches(o, c)) : null),
         };
     }
 }

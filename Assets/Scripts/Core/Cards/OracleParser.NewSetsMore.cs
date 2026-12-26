@@ -54,6 +54,20 @@ namespace Commander.Core.Cards
             (@"~ deal (?=(?:\d+|X|damage|that much|twice)\b)", "~ deals "),
             (@"\bdraw a card for each card type among\b", "draw cards equal to the number of card types among"),
             (@"\bThat nonland card (gains "".+"")", "That card $1"),
+            (@"\b(Put one) (into your hand and the other into your graveyard)\.", "$1 of them $2."),
+            (@"\byou may pay ((?:\{[^}]+\})+)\. If you don't, (blight [a-z0-9]+)\.", "$2 unless you pay $1."),
+            (@"^For every ([a-z]+ [A-Z][a-z]+ you control), (.+? get \+\d+/\+\d+)\.$", "$2 for every $1."),
+            (@"\bif ([a-z]+ or more cards) are in your graveyard\b", "if there are $1 in your graveyard"),
+            (@"\bget \+1/\+0 until end of turn for each color of mana spent to cast that spell\b", "get +X/+0 until end of turn, where X is the number of colors of mana spent to cast it"),
+            (@"~'s base power and toughness become (\d+/\d+) and (?:they|it) gains? ", "~ has base power and toughness $1 and gains "),
+            (@"\bEach of those creatures has ("".+?"" for as long as)\b", "Each of those creatures gains $1"),
+            (@"\bfor each time (?:he|she) was kicked\b", "for each time it was kicked"),
+            // Names that stand for several people.
+            (@"\buntil ~ leave the battlefield\b", "until ~ leaves the battlefield"),
+            (@"\bwhere X is the number of times (?:he|she) was kicked\b", "where X is the number of times it was kicked"),
+            (@"\bif there are ([a-z]+ or more ([a-z]+) counters) on ~, remove them\.", "if there are $1 on it, remove all $2 counters from it."),
+            // The mana comes at once, so nothing can change between the two moments at which it is checked.
+            (@"^Whenever (you tap [^,.]+ for mana), if (there are [^,.]+ counters on ~), (add an additional [^.]+)\.$", "As long as $2, whenever $1, $3."),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Conditions and numbers
@@ -82,6 +96,13 @@ namespace Commander.Core.Cards
             new Reading<Condition>("~ dealt damage to (?:it|that creature) this turn", (p, m) => (p._scope.That ?? p._scope.It) is CardSet cards && cards.Text != CardSet.Source.Text
                 ? new Condition(m.Value, c => cards.Recall(c).Any(o => c.State.History.Any(e => e.Type == TriggerType.IsDealtDamage && c.WasDoneBySource(e) && c.HappenedTo(o, e)))) : null),
             new Reading<Condition>("~ didn't enter this turn", (p, m) => p.ParseCondition("~ entered this turn")?.Not),
+            // What attacked counts as it was then, whatever has become of it since.
+            new Reading<Condition>(@"you attacked with (?<n>#) or more (?<what>[^.,]+?) this turn", (p, m) =>
+            {
+                var (least, what) = (WordIn(m, "n"), p.ParsePermanents(m.Groups["what"].Value));
+                return least < 1 || what == null ? null : new Condition(m.Value, c => c.State.History.Where(e => e.Type == TriggerType.Attacks && e.Card != null && e.Snapshot.ControllerId == c.ControllerId && what.MatchesSnapshot(e.Snapshot, c))
+                    .Select(e => (e.Snapshot.CardId, e.Snapshot.ZoneChangeCount)).Distinct().Count() >= least);
+            }),
             new Reading<Condition>("you've activated a loyalty ability this turn", (p, m) =>
                 new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == c.ControllerId && IsLoyaltyAbility(e)))),
             // Of creatures that have left meanwhile it counts what they were then.
@@ -145,6 +166,33 @@ namespace Commander.Core.Cards
                 return p.DemandOfSpell("you cast a spell", (e, _) => e.Card != null && (e.Card.ManaValue == n || (e.Card.IsCreature && (e.Card.Power == n || e.Card.Toughness == n))));
             }),
             new Reading<List<TriggerCondition>>("you discard ~", (p, m) => One(new TriggerCondition(TriggerType.Discards, TriggerSubject.Source) { Player = Side.You })),
+            new Reading<List<TriggerCondition>>("(?<who>~|equipped creature|enchanted creature) deals damage to an? (?<what>[a-z ]*creature|[A-Z][a-z]+)", (p, m) =>
+            {
+                if (!(p.ParsePermanents(m.Groups["what"].Value) is CardFilter what)) return null;
+                var isAttached = m.Groups["who"].Value != "~";
+                p._scope.Mention(CardSet.TriggerCard);
+                return One(new TriggerCondition(TriggerType.IsDealtDamage)
+                {
+                    IsForEachSource = true, Fits = (e, c) => e.Card.IsCreature && e.Source != null && (isAttached ? e.Source.InstanceId == c.Source.AttachedToId : e.Source == c.Source) && what.Matches(e.Card, c)
+                });
+            }),
+            new Reading<List<TriggerCondition>>("you attack with exactly (?<n>one|two|three) (?<what>creatures?)", (p, m) =>
+            {
+                var (n, what) = (WordIn(m, "n"), p.ParsePermanents(m.Groups["what"].Value));
+                if (n < 1 || what == null) return null;
+                p._scope.Those = p._scope.Mention(Together("those creatures", ZoneType.Battlefield, c => FindTogether(c, TriggerType.Attacks, what)));
+                return One(new TriggerCondition(TriggerType.Attacks) { Player = Side.You, Fits = (_, c) => c.State.Combat?.Attackers.Count == n });
+            }),
+            // Once for each of these libraries, however many cards it were.
+            new Reading<List<TriggerCondition>>("a spell or ability you control causes one or more cards to be exiled from an opponent's library", (p, m) =>
+            {
+                p._scope.ThatPlayer = PlayerSet.TriggerPlayer;
+                p._scope.Those = p._scope.Mention(Together("those cards", ZoneType.Exile, c => FindTogether(c, TriggerType.PutIntoExile, null).Where(e => e.CameFrom == ZoneType.Library && e.PlayerId == c.Trigger.PlayerId)));
+                return One(new TriggerCondition(TriggerType.PutIntoExile)
+                {
+                    Player = Side.Opponent, IsOncePerMoment = true, IsOncePerPlayer = true, Fits = (e, c) => e.CameFrom == ZoneType.Library && c.State.Resolving?.ControllerId == c.ControllerId
+                });
+            }),
         };
     }
 }

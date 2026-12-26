@@ -141,6 +141,7 @@ namespace Commander.Core.Engine
             if (canRegenerate && card.RegenerationShields > 0) found.Add(Substitute.Regeneration);
             if (isByEffect && card.GetCounters(CounterType.Shield) > 0) found.Add(Substitute.ShieldCounter);
             found.AddRange(State.Battlefield.Where(c => c.AttachedToId == card.InstanceId && c.HasKeyword(Keyword.UmbraArmor)).GroupBy(c => (c.Name, c.ControllerId)).Select(g => new Substitute(g.First())));
+            found.AddRange(FindReplacers(ReplacementType.LosesCountersInstead, card.ControllerId, card).GroupBy(s => s.Ability.Replacement.CounterType).Select(g => new Substitute(g.First(), g.Key)));
             return found;
         }
 
@@ -158,6 +159,7 @@ namespace Commander.Core.Engine
             var (card, substitutes) = open.First(c => c.Card.ControllerId == player.PlayerId);
             // An Aura of somebody else can have the same name.
             string Describe(Substitute s) => s == Substitute.Regeneration ? "Regenerate it. It becomes tapped and leaves combat" : s == Substitute.ShieldCounter ? "Remove a shield counter from it"
+                : s.Counters != null ? $"{s.Source.Source.Name}: remove all {s.Counters} counters from it"
                 : $"Destroy {(s.Umbra.ControllerId == player.PlayerId ? s.Umbra.Name : $"{State.GetPlayer(s.Umbra.ControllerId).Name}'s {s.Umbra.Name}")} instead";
             return new HeldQuestion(ChoiceType.InsteadOfDestruction, player, $"{card.Name} would be destroyed. What happens instead?", substitutes.Select((s, i) => new ChoiceOption(Describe(s), value: i)),
                 answer => chosen[card] = substitutes[answer.Value], card.InstanceId);
@@ -174,9 +176,16 @@ namespace Commander.Core.Engine
                 UseShieldCounter(card);
                 return;
             }
-            WriteLog(substitute == Substitute.Regeneration ? $"{card.Name} regenerates." : $"{substitute.Umbra.Name} protects {card.Name}.");
+            WriteLog(substitute == Substitute.Regeneration ? $"{card.Name} regenerates." : substitute.Counters != null ? $"{substitute.Source.Source.Name} saves {card.Name}, which loses all {substitute.Counters} counters."
+                : $"{substitute.Umbra.Name} protects {card.Name}.");
             card.DamageMarked = 0;
             card.HasDeathtouchDamage = false;
+            if (substitute.Counters != null)
+            {
+                ChangeCounters(card, substitute.Counters, -card.GetCounters(substitute.Counters));
+                State.Touch();
+                return;
+            }
             if (substitute != Substitute.Regeneration)
             {
                 Begin(new Destruction(new[] { substitute.Umbra }, true, moment));

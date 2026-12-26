@@ -115,6 +115,53 @@ namespace Commander.Core.Cards
                 var count = new Amount("the players who controlled them", c => c.MovedCards.Where(o => o.Card.Cause == MoveCause.Destroyed).Select(o => o.Card.ControllerId).Distinct().Count());
                 return new Sequence(destroy, new SearchForAmount(any, count, ZoneType.Battlefield, m.Groups["tapped"].Success));
             }),
+            new Rule(@"(?<search>You may search your library for an? [^.]+? card, reveal it, put it into your hand, then shuffle)\. If you don't put a card into your hand this way, (?<else>[^.]+)\.", (p, m) =>
+                p.ParseSentence(m.Groups["search"].Value) is Effect search && p.ParseSentence(m.Groups["else"].Value) is Effect otherwise ? new Sequence(search,
+                    new Conditional(new Condition("no card was put into your hand", c => !c.MovedCards.Any(o => o.From == ZoneType.Library && o.To == ZoneType.Hand)), otherwise)) : null),
+            new Rule(@"Search your library and/or graveyard for an? (?<one>[^.,]+? card) or a card named (?<name>[A-Z][^.,]+), reveal it, and put it into your hand\. If you search your library this way, shuffle\.", (p, m) =>
+            {
+                var (one, name) = (p.ParsePileCards(m.Groups["one"].Value), m.Groups["name"].Value);
+                if (one == null) return null;
+                p._scope.Mention(CardSet.Selected);
+                return new SearchLibraryAndGraveyard(new CardFilter($"{m.Groups["one"].Value} or a card named {name}") { Where = (card, c) => one.Matches(card, c) || card.IsNamed(name) }, ZoneType.Hand);
+            }),
+            new Rule(@"choose (?<who>target opponent) and (?<what>up to one target creature) they control\. They reveal their hand\. You may exile an? (?<held>[a-z ]*?card) from their hand or the chosen creature until ~ leaves the battlefield\.", (p, m) =>
+            {
+                if (p._isSpell || !(p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who) || !(p.ParsePileCards(m.Groups["held"].Value) is CardFilter held)) return null;
+                p._scope.ThatPlayer = who;
+                return p.ParseCards(m.Groups["what"].Value + " that player controls") is CardSet chosen ? new Script(c => MoreNewSetScripts.ExileFromHandOrBoard(c, who, held, chosen)) : null;
+            }),
+            new Rule(@"target opponent may draw (?<n>[a-z]+) cards\. If they do, look at that player's hand and you may cast a spell from their hand without paying its mana cost\. If they don't, (?<else>[^.]+)\.", (p, m) =>
+            {
+                var (who, count, otherwise) = (p.ParsePlayers("target opponent"), WordIn(m, "n"), p.ParseSentence(m.Groups["else"].Value));
+                if (who == null || count < 1 || otherwise == null) return null;
+                var question = p.AskWhether(who, m.Groups["else"].Value);
+                return new Script(c => MoreNewSetScripts.DrawAndLend(c, who, count, otherwise, question));
+            }),
+            // The opponent casts it while this resolves, whatever its types say about when that is possible, and it is copied before anything else happens.
+            new Rule(@"target opponent whose turn it is may cast a spell from their hand without paying its mana cost\. If they do, you copy that spell(?:\. You| and you) may choose new targets for the copy\. If they don't, (?<else>[^.]+)\.", (p, m) =>
+            {
+                if (!(p.ParseSentence(m.Groups["else"].Value) is Effect otherwise)) return null;
+                p._scope.Targets.Add(new TargetSpec("target opponent whose turn it is", null) { Players = Side.Opponent, PlayersWho = (player, c) => c.State.ActivePlayerId == player.PlayerId });
+                var who = PlayerSet.Target(p._scope.Targets.Count - 1);
+                return new Script(c => MoreNewSetScripts.LetCastAndCopy(c, who, otherwise));
+            }),
+            // It becomes that color only, but keeps hexproof from other colors that were chosen earlier in the turn.
+            new Rule(@"until end of turn, (?<cards>[^.,]+?) becomes the color of your choice and gains (?<kind>hexproof|protection) from that color\.", (p, m) => p.On(m, cards => new Script(c =>
+                MoreNewSetScripts.BecomeColorSafely(c, cards, m.Groups["kind"].Value.StartsWith("p", StringComparison.OrdinalIgnoreCase) ? Keyword.ProtectionFrom : Keyword.HexproofFrom)))),
+            new Rule(@"exile the top (?<n>[a-z]+) cards of your library\. Each opponent secretly chooses a number 0 or greater\. Then those numbers are revealed\. Choose an opponent with the highest number\. ~ deals that much damage to them, then they may cast a spell from among those cards without paying its mana cost\. " +
+                @"You put a card from among them that wasn't cast this way into your hand\.", (p, m) => WordIn(m, "n") is var count && count > 0 ? new Script(c => MoreNewSetScripts.HighestBid(c, count)) : null),
+            new Rule(@"each player may (?<token>create an? [^."",]+? token(?: named [A-Z][a-z]+)?)(?<with> with ""[^""]+"")\.? Each opponent who does can't attack you during their next turn\.", (p, m) =>
+            {
+                var takers = new PlayerSet("each player who does", c => c.Votes.Where(v => v.Choice == 1).Select(v => c.State.GetPlayer(v.PlayerId)).ToList());
+                return p.ParsePredicate(takers, m.Groups["token"].Value + m.Groups["with"].Value) is Effect create ? new Script(c => MoreNewSetScripts.OfferForPeace(c, Wording.Capitalize(m.Groups["token"].Value), create)) : null;
+            }),
+            // As ~ is while this resolves, with everything that changes it. What changes later makes no difference.
+            new Rule(@"choose (?<cards>up to one other target creature you control)\. Its base power and toughness become equal to ~'s power and toughness until end of turn\.", (p, m) => p._isSpell ? null : p.On(m, cards => new Act(c =>
+            {
+                var size = c.Remember(c.Source);
+                c.Game.AddContinuousEffect(new ContinuousEffect(cards.Find(c).ToList(), new Modification { SetPower = size.Power, SetToughness = size.Toughness }, Duration.EndOfTurn, c.ControllerId));
+            }))),
             // An effect that ends together with the turn is still seen by the ability, so the Equipment comes off then.
             new Rule(@"Choose (?<host>target creature you control) and (?<what>target Equipment)\. Gain control of that Equipment until end of turn\. Attach it to the chosen creature\. When you lose control of that Equipment this turn, if it's attached to a creature you control, unattach it\.", (p, m) =>
             {

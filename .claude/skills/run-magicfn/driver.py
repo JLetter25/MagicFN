@@ -192,7 +192,11 @@ def start(app, size):
         build()
     os.makedirs(app.home, exist_ok=True)
     quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "start_new_session": True}
-    if not os.path.exists(f"/tmp/.X11-unix/X{DISPLAY[1:]}"):
+    if subprocess.run(["xdotool", "getdisplaygeometry"], env=app.environment(), capture_output=True).returncode != 0:
+        # A paused container ends the screen, but leaves these behind.
+        for left in (f"/tmp/.X11-unix/X{DISPLAY[1:]}", f"/tmp/.X{DISPLAY[1:]}-lock"):
+            if os.path.exists(left):
+                os.remove(left)
         subprocess.Popen(["Xvfb", DISPLAY, "-screen", "0", "3840x2160x24"], **quiet)
         time.sleep(1)
         subprocess.Popen(["openbox"], env=app.environment(), **quiet)

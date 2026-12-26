@@ -330,7 +330,10 @@ namespace Commander.Core.Effects
         public TriggerEvent Trigger { get; internal set; }
 
         /// <summary>The value chosen for {X}.</summary>
-        public int X => Item?.X ?? AnnouncedX;
+        public int X => KnowsNoX ? 0 : Item?.X ?? AnnouncedX;
+
+        /// <summary>For what a permanent does as it enters only because it is a copy: the X of its own spell is not meant there, and counts as 0 (107.3j).</summary>
+        internal bool KnowsNoX { get; set; }
 
         /// <summary>What already took the place of the draw that this is about. It does not do so again (614.5).</summary>
         internal List<object> UsedDraws { get; } = new List<object>();

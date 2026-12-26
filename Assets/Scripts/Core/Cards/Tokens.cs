@@ -44,6 +44,7 @@ namespace Commander.Core.Cards
                 case "Tarmogoyf": return OfColors(Being(name, "Token Creature — Lhurgoyf", "*", "1+*", "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.", "{1}{G}"), "G");
                 case "Gingerbrute": return Being(name, "Token Artifact Creature — Food Golem", "1", "1", "Haste\n{1}: This creature can't be blocked this turn except by creatures with haste.\n{2}, {T}, Sacrifice this creature: You gain 3 life.", "{1}");
                 case "Vibranium": return Create(name, "Token Artifact — Vibranium", "Indestructible\n{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.");
+                case "Walker": return OfColors(Being(name, "Token Creature — Zombie", "2", "2", "", null), "B");
                 default: return null;
             }
         }

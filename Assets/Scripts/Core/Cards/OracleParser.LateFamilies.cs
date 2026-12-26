@@ -212,11 +212,11 @@ namespace Commander.Core.Cards
                 var rule = p.CreateGraveyardRule(m, null, Keyword.Flashback);
                 return rule == null ? null : Only(m, rule);
             }),
-            new StaticRule(@"(?<if>If you control a creature, )?damage that would reduce your life total to less than 1 reduces it to 1 instead", (p, m) => new[]
+            new StaticRule(@"(?<if>If you control a creature, )?damage that would reduce your life total to less than (?<n>\d+) reduces it to \k<n> instead", (p, m) => new[]
             {
                 new StaticAbility(m.Value)
                 {
-                    Rule = new RuleChange(RuleType.DamageLeavesOneLife) { Player = Side.You },
+                    Rule = new RuleChange(RuleType.DamageLeavesLife) { Player = Side.You, Number = int.Parse(m.Groups["n"].Value) },
                     Condition = m.Groups["if"].Success ? new Condition("you control a creature", c => c.Controller.Battlefield.Any(o => o.IsCreature)) : null
                 }
             }),

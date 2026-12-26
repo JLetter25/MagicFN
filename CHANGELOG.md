@@ -58,6 +58,9 @@ Changes are first listed under Unreleased. To make a version:
     twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.
   - Life that is paid in the middle of an effect is paid, and not only lost (119.4). So Font of Agonies sees what you pay for Sylvan Library, Killing Wave, Lim-Dûl's Vault, Plague of Vermin and Protection
     Racket.
+  - A copy knows no X (107.3j). Mockingbird and Altered Ego no longer enter with counters for their own X when they copy Walking Ballista or another card with X.
+  - Angel's Grace, Worship and others that leave you at 1 life look at everything that happens to your life at that moment (120.4d). Life from a blocker with lifelink is not added to the 1 that is left, and life that
+    you gain for prevented damage can save you from needing them. Elderscale Wurm, which leaves you at 7, works, and so do Walker tokens.
   - **Counters that are put somewhere at the same time are one event** (603.2c), also when they are of several kinds or come from several creatures with toxic or wither. So All Will Be One deals its
     damage once for all of them, and Generous Patron, Hapatra, Vizier of Poisons, Nest of Scarabs, The Great Goblin and about 35 others trigger once. Call the Spirit Dragons and Vastwood Hydra put all of
     theirs somewhere at the same time.

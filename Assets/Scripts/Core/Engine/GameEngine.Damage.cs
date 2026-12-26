@@ -542,6 +542,9 @@ namespace Commander.Core.Engine
             var dealtToCards = new Dictionary<CardInstance, (int Amount, int Excess, CardInstance Source, CardSnapshot Then)>();
             var lost = _lostTogether = new Dictionary<int, int>();
             _rescued.Clear();
+            var keepers = _lossOfKeepers = damage.Parts.Where(p => p.Target.PlayerId != null).Select(p => p.Target.PlayerId.Value).Distinct()
+                .Where(id => FindLeastLife(State.GetPlayer(id)) != null).ToDictionary(id => id, id => 0);
+            var least = keepers.Keys.ToDictionary(id => id, id => FindLeastLife(State.GetPlayer(id)).Value);
             var sources = damage.Parts.Where(p => p.Amount > 0 && IsStillThere(p.Target)).GroupBy(p => p.Source).Select(own => (Card: own.Key, Then: own.First().LastKnown ?? new CardSnapshot(own.Key), own.First().Keywords,
                 Hits: own.GroupBy(p => p.Target).Select(same => (Target: same.Key, Amount: same.Sum(p => p.Amount))).ToList())).ToList();
             HealFirst(sources.SelectMany(s => s.Hits).Where(h => h.Target.CardId != null).Select(h => State.GetCard(h.Target.CardId.Value)));
@@ -605,10 +608,34 @@ namespace Commander.Core.Engine
                 });
             }
             _lostTogether = null;
+            _lossOfKeepers = null;
+            if (keepers.Count > 0)
+            {
+                // Life that they gain for prevented damage counts as well.
+                FinishPrevention(damage.Prevented);
+                _lostTogether = lost;
+                foreach (var keeper in keepers)
+                {
+                    var player = State.GetPlayer(keeper.Key);
+                    var loss = ReplaceAmount(ReplacementType.LoseLife, keeper.Key, keeper.Value, wantsFew: true);
+                    ChangeLife(player, -Math.Min(loss, Math.Max(0, player.Life - least[keeper.Key])), isReplaced: true);
+                }
+                _lostTogether = null;
+            }
             foreach (var pair in lost) Trigger(new TriggerEvent(TriggerType.LoseLife) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment });
             foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
-            FinishPrevention(damage.Prevented);
+            if (keepers.Count == 0) FinishPrevention(damage.Prevented);
         }
+
+        /// <summary>
+        /// What damage of this moment costs the players who keep some life of it, while it is dealt. They lose it at the end, because all that happens to
+        /// their life at the same time counts, such as life that they gain with lifelink (120.4d).
+        /// </summary>
+        private Dictionary<int, int> _lossOfKeepers;
+
+        /// <summary>For "damage that would reduce your life total to less than 1 reduces it to 1 instead". Null without it, or for a player who has less already.</summary>
+        private int? FindLeastLife(PlayerState player) =>
+            State.FindRules(RuleType.DamageLeavesLife, player).Select(r => (int?)r.Ability.Rule.Number).Where(least => least <= player.Life).Max();
 
         /// <summary>Removes the damage that is already on a creature which heals as it is dealt more (701.69a).</summary>
         private void HealFirst(IEnumerable<CardInstance> harmed)
@@ -668,7 +695,11 @@ namespace Commander.Core.Engine
 
                 var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
                 if (Has(Keyword.Infect)) poison += amount;
-                else if (!State.FindRules(RuleType.DamageCostsNoLife, player).Any()) ChangeLife(player, -(player.Life - amount < 1 && player.Life > 0 && State.FindRules(RuleType.DamageLeavesOneLife, player).Any() ? player.Life - 1 : amount));
+                else if (!State.FindRules(RuleType.DamageCostsNoLife, player).Any())
+                {
+                    if (_lossOfKeepers != null && _lossOfKeepers.TryGetValue(playerId, out var already)) _lossOfKeepers[playerId] = Numbers.Add(already, amount);
+                    else ChangeLife(player, -amount);
+                }
                 if (poison > 0) DoAs(source.ControllerId, () => AddPoison(player, poison));
                 return;
             }

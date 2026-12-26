@@ -488,7 +488,8 @@ namespace Commander.Core.Engine
 
             var rule = hasOwnRules ? face.Behavior.Enters : null;
             var enterContext = spell != null ? new EffectContext(this, spell, spell.LegalTargets) : rule?.First != null || rule?.MayTapFor != null ? ContextOf(card, controllerId) : new EffectContext(State, card, controllerId);
-            enterContext.ChosenType = chosenType;
+            var isCopy = copied.Count > 0 || mirrors.Count > 0;
+            (enterContext.ChosenType, enterContext.KnowsNoX) = (chosenType, isCopy);
             if (entered != null) enterContext.EntersWith = entered;
             foreach (var request in rule?.First?.Run(enterContext) ?? Enumerable.Empty<ChoiceRequest>()) yield return request;
             isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true || CastingOption.Includes(spell?.CastingOption, "Sneak");
@@ -600,7 +601,7 @@ namespace Commander.Core.Engine
             card.Convokers = spell != null && !card.IsToken ? spell.Convokers : Array.Empty<(CardInstance, int)>();
             card.TreasureMana = spell != null && !card.IsToken ? spell.TreasureMana : 0;
             card.ArtifactMana = spell != null && !card.IsToken ? spell.ArtifactMana : 0;
-            card.SpellX = spell?.X ?? 0;
+            card.SpellX = isCopy ? 0 : spell?.X ?? 0;
             if (enchantedPlayerId is int enchantedId)
             {
                 card.AttachedToPlayerId = enchantedId;

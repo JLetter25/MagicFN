@@ -181,8 +181,8 @@ namespace Commander.Core.Cards
         /// </summary>
         KeepsLastLoyalty,
 
-        /// <summary>"Damage that would reduce your life total to less than 1 reduces it to 1 instead."</summary>
-        DamageLeavesOneLife,
+        /// <summary>"Damage that would reduce your life total to less than 1 reduces it to 1 instead", with that number in <see cref="RuleChange.Number"/>.</summary>
+        DamageLeavesLife,
 
         /// <summary>"Players can't untap more than one land during their untap steps."</summary>
         UntapLimit,

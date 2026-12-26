@@ -1065,6 +1065,11 @@ namespace Commander.Tests
                 Card("Atzal, Cave of Eternity", "", "Legendary Land",
                     "(Transforms from Journey to Eternity.)\n{T}: Add one mana of any color.\n{3}{B}{G}, {T}: Return target creature card from your graveyard to " +
                     "the battlefield.")),
+            TestCards.TwoFaced("flip",
+                Card("Jushi Apprentice", "{1}{U}", "Creature — Human Wizard",
+                    "{2}{U}, {T}: Draw a card. If you have nine or more cards in hand, flip this creature.", "1", "2"),
+                Card("Tomoya the Revealer", "", "Legendary Creature — Human Wizard",
+                    "{3}{U}{U}, {T}: Target player draws X cards, where X is the number of cards in your hand.", "2", "3")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Jwari Disruption", "{1}{U}", "Instant",
                     "Counter target spell unless its controller pays {1}."),

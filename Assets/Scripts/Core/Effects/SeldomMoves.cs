@@ -75,7 +75,7 @@ namespace Commander.Core.Effects
         /// <param name="then">What happens if the player did it.</param>
         public static IEnumerable<ChoiceRequest> Forage(EffectContext c, Effect then)
         {
-            bool IsFood(CardInstance o) => o.Effective.HasType("Food") && !o.HasKeyword(Keyword.CannotBeSacrificed);
+            bool IsFood(CardInstance o) => o.Effective.HasType("Food") && o.CanBeSacrificed;
             var foods = c.Controller.Battlefield.Where(IsFood).ToList();
             var options = new List<ChoiceOption>();
             if (c.Controller.Graveyard.Count >= 3) options.Add(new ChoiceOption("Exile three cards from your graveyard", value: 1));

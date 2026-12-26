@@ -39,15 +39,12 @@ namespace Commander.Core.Engine
                 var seen = new TriggerEvent(TriggerType.RevealsFirstDraw) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = player.PlayerId };
                 foreach (var source in player.Battlefield.ToList())
                 {
-                    State.Miracles.AddRange(source.Effective.Triggers.Where(t => IsTriggered(t, source, seen)).Select(t => (card, card.ZoneChangeCount, t, source)));
+                    var looks = source.Effective;
+                    State.Miracles.AddRange(looks.Triggers.Where((t, i) => IsTriggered(t, source, seen, looks.FindGrant(i))).Select(t => (card, card.ZoneChangeCount, t, source)));
                 }
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
-
-        /// <summary>"Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents."</summary>
-        private bool IsProtectedFromOpponents(PlayerState player, string what) => _resolving != null && _resolving.ControllerId != player.PlayerId &&
-            State.FindRules(RuleType.OpponentsCannotMakeYou, player).Any(r => r.Ability.Rule.Keyword == what);
 
         /// <summary>Miracle: the ability only triggers when the card is revealed as it is drawn, so nobody else has to know about it (702.94a).</summary>
         private void AskAboutMiracle()
@@ -68,17 +65,18 @@ namespace Commander.Core.Engine
         /// <param name="player">Who discards.</param>
         /// <param name="cards">What is discarded.</param>
         /// <param name="onTop">Those of them that go on top of the library, the last one last. Null for none.</param>
-        private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards, IReadOnlyList<CardInstance> onTop = null)
+        /// <param name="isCost">Whether they are paid for something, which no effect can forbid any more.</param>
+        private void DiscardCards(PlayerState player, IReadOnlyList<CardInstance> cards, IReadOnlyList<CardInstance> onTop = null, bool isCost = false)
         {
             var discarded = cards.Where(c => c.Zone == ZoneType.Hand && !c.HasLeftGame).ToList();
-            if (discarded.Count == 0 || IsProtectedFromOpponents(player, "discard")) return;
+            if (discarded.Count == 0 || (!isCost && State.IsKeptFrom(player, "discard"))) return;
             // Nobody gets to see what goes on top of the library.
             var hidden = onTop == null ? new List<CardInstance>() : onTop.Where(discarded.Contains).ToList();
             WriteLog($"{player.Name} discards {string.Join(", ", discarded.Where(c => !hidden.Contains(c)).Select(c => c.Name).Concat(hidden.Count == 0 ? new string[0] : new[] { Wording.Count(hidden.Count, "card") }))}.");
-            var doneBy = _resolving?.ControllerId;
+            var doneBy = State.Resolving?.ControllerId;
             var move = new CardMove(discarded, ZoneType.Graveyard)
             {
-                IsDiscard = true,
+                Cause = MoveCause.Discarded,
                 WhenDone = () =>
                 {
                     foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded, DoneBy = doneBy, IsUnknown = hidden.Contains(card) });
@@ -88,22 +86,24 @@ namespace Commander.Core.Engine
             Begin(move);
         }
 
-        private void SacrificeCards(IReadOnlyList<CardInstance> cards)
+        /// <param name="cards">What is sacrificed, if that is possible.</param>
+        /// <param name="isByEffect">Whether the spell or ability that resolves asks for it. Otherwise it is a cost, a rule, or an ability of what enters the battlefield.</param>
+        private void SacrificeCards(IReadOnlyList<CardInstance> cards, bool isByEffect = false)
         {
-            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && !c.HasKeyword(Keyword.CannotBeSacrificed) && !IsProtectedFromOpponents(State.GetPlayer(c.ControllerId), "sacrifice")).ToList();
+            var sacrificed = cards.Where(c => c.Zone == ZoneType.Battlefield && !c.HasLeftGame && (isByEffect ? c.CanBeSacrificed : !c.HasKeyword(Keyword.CannotBeSacrificed))).ToList();
             foreach (var card in sacrificed)
             {
                 WriteLog($"{State.GetPlayer(card.ControllerId).Name} sacrifices {card.Name}.");
                 Trigger(new TriggerEvent(TriggerType.Sacrificed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, Moment = sacrificed });
             }
-            MoveTogether(sacrificed, ZoneType.Graveyard);
+            MoveTogether(sacrificed, ZoneType.Graveyard, cause: MoveCause.Sacrificed);
         }
 
         // Who does something that is not said by the spell or ability that resolves, if there is one: who pays, and whose creature deals damage.
         private int? _acting;
 
         /// <summary>Whose spell or ability is doing something right now, or whose turn it is when none is.</summary>
-        private int ActingPlayerId => _acting ?? _resolving?.ControllerId ?? State.ActivePlayerId;
+        private int ActingPlayerId => _acting ?? State.Resolving?.ControllerId ?? State.ActivePlayerId;
 
         private void DoAs(int playerId, Action action)
         {
@@ -124,7 +124,7 @@ namespace Commander.Core.Engine
             }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
-            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? _resolving ?? (State.Step == TurnStep.Untap ? (object)State.TurnNumber : null) });
+            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? State.Resolving ?? (State.Step == TurnStep.Untap ? (object)State.TurnNumber : null) });
         }
 
         /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying. The untap step is one moment too.</summary>
@@ -161,7 +161,7 @@ namespace Commander.Core.Engine
                 _lostTogether[player.PlayerId] = already - change;
                 return;
             }
-            Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change), Moment = change < 0 ? _resolving : null });
+            Trigger(new TriggerEvent(change > 0 ? TriggerType.GainLife : TriggerType.LoseLife) { PlayerId = player.PlayerId, Amount = Math.Abs(change), Moment = change < 0 ? State.Resolving : null });
         }
 
         /// <summary>What each player loses by damage that is dealt at the same time. For "whenever a player loses life" that is one loss.</summary>
@@ -223,7 +223,7 @@ namespace Commander.Core.Engine
 
             if (after > before)
             {
-                var isByEvolve = _resolving?.Ability is TriggeredAbility { IsEvolve: true } && _resolving.SourceCardId == card.InstanceId;
+                var isByEvolve = State.Resolving?.Ability is TriggeredAbility { IsEvolve: true } && State.Resolving.SourceCardId == card.InstanceId;
                 Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, IsByEvolve = isByEvolve });
             }
             else
@@ -292,6 +292,8 @@ namespace Commander.Core.Engine
 
             void MoveTo(CardInstance card, int controllerId)
             {
+                // It is still an ability of whoever loses control.
+                Trigger(new TriggerEvent(TriggerType.LosesControl) { Card = card, PlayerId = card.ControllerId });
                 State.Combat?.Remove(card.InstanceId);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Remove(card);
                 State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield).Add(card);
@@ -351,8 +353,8 @@ namespace Commander.Core.Engine
         /// </summary>
         private CardSnapshot FindLastKnown(CardInstance source)
         {
-            var then = _resolving?.SourceSnapshot?.CardId == source.InstanceId ? _resolving.SourceSnapshot
-                : _resolving?.Trigger?.Snapshot?.CardId == source.InstanceId ? _resolving.Trigger.Snapshot : null;
+            var then = State.Resolving?.SourceSnapshot?.CardId == source.InstanceId ? State.Resolving.SourceSnapshot
+                : State.Resolving?.Trigger?.Snapshot?.CardId == source.InstanceId ? State.Resolving.Trigger.Snapshot : null;
             if (then == null || then.ZoneChangeCount == source.ZoneChangeCount) return null;
             // It may have changed between being used and leaving.
             return source.LastKnown?.ZoneChangeCount == then.ZoneChangeCount ? source.LastKnown : then;
@@ -369,7 +371,7 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> IGameEffects.DiscardByEffect(int playerId, IReadOnlyList<int> cardIds)
         {
             var (player, onTop) = (State.GetPlayer(playerId), new List<CardInstance>());
-            var why = State.FindRules(RuleType.DiscardsOntoLibrary, player).FirstOrDefault(r => !r.Ability.Rule.OnlyByOpponents || (_resolving != null && _resolving.ControllerId != playerId));
+            var why = State.FindRules(RuleType.DiscardsOntoLibrary, player).FirstOrDefault(r => !r.Ability.Rule.OnlyByOpponents || (State.Resolving != null && State.Resolving.ControllerId != playerId));
             while (why.Source != null)
             {
                 var options = FindCards(cardIds).Where(c => c.Zone == ZoneType.Hand && !onTop.Contains(c)).ToList();
@@ -382,10 +384,24 @@ namespace Commander.Core.Engine
             DiscardCards(player, FindCards(cardIds), onTop);
         }
 
+        /// <summary>
+        /// While a mana ability happens whose amount was not known before: the mana that it makes, what that is like, and for whom it is. It
+        /// only goes into the pool afterwards, together with what other cards do to it. Empty at any other time.
+        /// </summary>
+        private (List<ManaUnit> Mana, ManaUnit Like, int PlayerId) _making;
+
         void IGameEffects.AddMana(int playerId, ManaType[] mana, bool isKept, ManaRestriction restriction)
         {
-            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, restriction: restriction, isKept: isKept));
-            if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
+            if (mana.Length == 0) return;
+            if (_making.Mana != null && _making.PlayerId == playerId)
+            {
+                var like = _making.Like;
+                _making.Mana.AddRange(mana.Select(type => like.As(type, restriction, isKept)));
+                return;
+            }
+            var source = State.Resolving == null ? null : State.GetCard(State.Resolving.SourceCardId);
+            foreach (var type in mana) State.GetPlayer(playerId).ManaPool.Add(new ManaUnit(type, source?.Effective.HasType("Snow") == true, restriction, isKept, from: source));
+            Raise(new ManaAdded(playerId, null, mana));
         }
 
         void IGameEffects.AddCounters(int cardId, string counterType, int amount, int? byPlayerId)
@@ -451,10 +467,12 @@ namespace Commander.Core.Engine
         void IGameEffects.MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom, bool isInOrder)
         {
             if (destination == ZoneType.Stack) throw new ArgumentException("Cards get onto the stack by being cast.", nameof(destination));
-            Begin(new CardMove(FindCards(cardIds), destination) { ToBottom = toLibraryBottom, IsInOrder = isInOrder });
+            Begin(new CardMove(FindCards(cardIds).Where(c => destination != ZoneType.Exile || c.CanBeExiled), destination) { ToBottom = toLibraryBottom, IsInOrder = isInOrder });
             // Whatever an ability of a permanent exiles is "exiled with" it (607.2a).
-            if (destination == ZoneType.Exile && _resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(_resolving)) ((IGameEffects)this).LinkExiledCards(_resolving, cardIds, false);
+            if (destination == ZoneType.Exile && State.Resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(State.Resolving)) ((IGameEffects)this).LinkExiledCards(State.Resolving, cardIds, false);
         }
+
+        void IGameEffects.DeclineMadness(int cardId) => MoveTogether(FindCards(new[] { cardId }), ZoneType.Graveyard, cause: MoveCause.NotCast);
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex)
         {
@@ -466,7 +484,7 @@ namespace Commander.Core.Engine
         /// <summary>For "the creature put onto the battlefield with ~", if an ability of a permanent does it that is still there.</summary>
         private void RememberPutOntoBattlefield(IEnumerable<CardInstance> cards)
         {
-            if (!(_resolving?.SourceSnapshot is CardSnapshot source) || State.GetCard(source.CardId).ZoneChangeCount != source.ZoneChangeCount) return;
+            if (!(State.Resolving?.SourceSnapshot is CardSnapshot source) || State.GetCard(source.CardId).ZoneChangeCount != source.ZoneChangeCount) return;
             State.GetCard(source.CardId).HasPutOntoBattlefield.AddRange(cards.Select(c => (c.InstanceId, c.ZoneChangeCount)));
         }
 
@@ -487,7 +505,7 @@ namespace Commander.Core.Engine
 
         void IGameEffects.Destroy(IReadOnlyList<int> cardIds, bool canRegenerate) => DestroyCards(FindCards(cardIds), canRegenerate);
 
-        void IGameEffects.Sacrifice(IReadOnlyList<int> cardIds) => SacrificeCards(FindCards(cardIds));
+        void IGameEffects.Sacrifice(IReadOnlyList<int> cardIds, bool isByEffect) => SacrificeCards(FindCards(cardIds), isByEffect);
 
         void IGameEffects.CounterSpell(int cardId) =>
             Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId));
@@ -499,18 +517,6 @@ namespace Commander.Core.Engine
             Counter(State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == cardId), zone);
 
         void IGameEffects.CounterStackItem(int stackItemId) => Counter(State.Stack.FirstOrDefault(i => i.Id == stackItemId));
-
-        IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>
-            ((IGameEffects)this).CreateTokens(new[] { (playerId, token, count, isTapped) });
-
-        IReadOnlyList<int> IGameEffects.CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens, int counters) =>
-            CreateTokens(tokens, counters).Select(c => c.InstanceId).ToList();
-
-        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
-            CreateTokenCopies(new[] { State.GetPlayer(playerId) }, originals, count, isTapped, changes, created);
-
-        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(IReadOnlyList<PlayerState> players, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
-            CreateTokenCopies(players, originals, count, isTapped, changes, created);
 
         void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
         {
@@ -544,7 +550,7 @@ namespace Commander.Core.Engine
             if (effect.IsEmpty) return;
             effect.Timestamp = State.NextId++;
             effect.Turn = State.TurnNumber;
-            effect.SourceCardId = effect.SourceCardId ?? _resolving?.SourceCardId;
+            effect.SourceCardId = effect.SourceCardId ?? State.Resolving?.SourceCardId;
             foreach (var card in State.Battlefield.Where(effect.Affects))
             {
                 foreach (var keyword in effect.Change.Keywords.Where(card.Effective.CannotHave)) effect.LeaveOut(card, keyword);
@@ -592,7 +598,7 @@ namespace Commander.Core.Engine
                     if (card.IsToken) RemoveCopy(card);
                     else MoveCard(card, ZoneType.Exile);
                 }
-                State.MutableStack.Remove(item);
+                TakeOffStack(item);
             }
         }
 
@@ -642,7 +648,7 @@ namespace Commander.Core.Engine
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return false;
             // An ability only turns its own permanent over if that has not happened since the ability went on the stack, and a delayed one if not since it was made (701.27g).
-            var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
+            var then = State.Resolving?.Kind == StackItemKind.Ability && State.Resolving.SourceCardId == cardId ? State.Resolving.SourceSnapshot : null;
             if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.TimesTurnedOver != card.TimesTurnedOver) return false;
             return !card.HasKeyword(Keyword.Daybound) && !card.HasKeyword(Keyword.Nightbound); // Only day and night turn these over.
         }

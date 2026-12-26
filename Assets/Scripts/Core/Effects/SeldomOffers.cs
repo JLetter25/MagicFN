@@ -161,7 +161,7 @@ namespace Commander.Core.Effects
         {
             foreach (var card in cards.Find(c).ToList())
             {
-                c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, SpendsAnyMana = true, Duration = Duration.EndOfTurn });
+                c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, Spends = ManaUse.AnyColor, Duration = Duration.EndOfTurn });
                 var changes = card.ZoneChangeCount;
                 var when = new TriggerCondition(TriggerType.CastSpell) { Player = Side.You, Fits = (happened, _) => happened.Card == card && card.ZoneChangeCount == changes + 1 };
                 foreach (var _ in new SetUpTrigger("When you cast a spell this way, its owner loses life equal to its mana value.", when, new Act(x => x.Game.ChangeLife(card.OwnerId, -x.Remember(card).ManaValue))) { IsOnlyThisTurn = true }.Run(c)) { }
@@ -232,7 +232,7 @@ namespace Commander.Core.Effects
             var chosen = new List<(PlayerState Player, CardInstance Card)>();
             foreach (var player in players)
             {
-                var options = player.Hand.Concat(player.Battlefield).ToList();
+                var options = player.Hand.Where(_ => !c.State.IsKeptFrom(player, "discard")).Concat(player.Battlefield.Where(o => o.CanBeSacrificed)).ToList();
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: discard a card or sacrifice a permanent.", options, "{0}");
                 yield return ask;
@@ -251,10 +251,10 @@ namespace Commander.Core.Effects
         /// <summary>One card of each kind from among those that were milled.</summary>
         public static IEnumerable<ChoiceRequest> TakeEach(EffectContext c, IReadOnlyList<CardFilter> kinds, bool toHand)
         {
-            var (milled, taken) = (c.Selected.Select(c.State.GetCard).ToList(), new List<CardInstance>());
+            var (milled, taken) = (c.FindSelected(), new List<CardInstance>());
             foreach (var kind in kinds)
             {
-                var options = milled.Where(o => (o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile) && kind.Matches(o, c)).Except(taken).ToList();
+                var options = milled.Where(o => kind.Matches(o, c)).Except(taken).ToList();
                 if (options.Count == 0) continue;
                 var ask = Ask(c, $"which {kind.Text} do you put {(toHand ? "into your hand" : "onto the battlefield")}?", options, "Take {0}", "None");
                 yield return ask;
@@ -267,7 +267,7 @@ namespace Commander.Core.Effects
         /// <summary>For Shadow Kin.</summary>
         public static IEnumerable<ChoiceRequest> BecomeMilled(EffectContext c)
         {
-            var options = c.Selected.Select(c.State.GetCard).Where(o => (o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile) && o.Face.HasType("Creature")).ToList();
+            var options = c.FindSelected().Where(o => o.Face.HasType("Creature")).ToList();
             if (options.Count == 0) yield break;
             var ask = Ask(c, "which creature card do you exile, to become a copy of it?", options, "Exile {0}", "None");
             yield return ask;
@@ -362,7 +362,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeSome(EffectContext c, CardFilter filter, int most, Effect then)
         {
             var chosen = new List<CardInstance>();
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which {filter.Text} do you sacrifice?", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
+            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which {filter.Text} do you sacrifice?", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => o.CanBeSacrificed && filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
             if (chosen.Count == 0) yield break;
             c.Game.Sacrifice(Ids(chosen));
             if (c.State.IsMoveOpen) yield return null;
@@ -439,8 +439,10 @@ namespace Commander.Core.Effects
             c.Game.MoveCard(dead.InstanceId, ZoneType.Exile);
             if (dead.Zone != ZoneType.Exile) yield break;
             var changes = dead.ZoneChangeCount;
+            var created = new List<int>();
+            foreach (var request in c.CreateTokens(c.ControllerId, token, 1, created: created)) yield return request;
             // All Bats get it, but not what somebody else's effect creates along with them.
-            var bats = c.Game.CreateTokens(c.ControllerId, token, 1, false).Select(c.State.GetCard).Where(o => o.Name == token.Name).ToList();
+            var bats = created.Select(c.State.GetCard).Where(o => o.Name == token.Name).ToList();
             const string text = "When this token deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped.";
             var back = new Script(Return);
             var ability = new CardBehavior();
@@ -502,9 +504,8 @@ namespace Commander.Core.Effects
             yield return ask;
             if (ask.Value == 0) foreach (var request in c.Game.PutOntoBattlefield(c.Source.InstanceId, c.ControllerId, false)) yield return request;
             if (ask.Value != 1) yield break;
-            foreach (var request in c.Game.PutFaceDown(c.Source.InstanceId, c.ControllerId, false)) yield return request;
-            // It was not manifested, so only its megamorph cost turns it up.
-            c.Source.IsManifested = false;
+            // It is not manifested, so only its megamorph cost turns it up.
+            foreach (var request in c.Game.PutFaceDownAs(c.Source.InstanceId, c.ControllerId, SpecialFace.FaceDown)) yield return request;
         }
 
         /// <summary>For Shirei, Shizo's Caretaker.</summary>
@@ -652,7 +653,8 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>The controller looks at the top card and may reveal it if it fits.</summary>
-        public static IEnumerable<ChoiceRequest> ShowTop(EffectContext c, CardFilter filter, Effect then)
+        /// <param name="otherwise">What happens when it is not revealed, if anything.</param>
+        public static IEnumerable<ChoiceRequest> ShowTop(EffectContext c, CardFilter filter, Effect then, Effect otherwise = null)
         {
             if (c.Controller.Library.Count == 0) yield break;
             var card = c.Controller.Library[0];
@@ -660,9 +662,9 @@ namespace Commander.Core.Effects
             var ask = new ChoiceRequest(ChoiceType.YesOrNo, c.ControllerId, $"{c.Source.Name}: the top card of your library is {card.Name}.{(canShow ? " Reveal it?" : "")}",
                 canShow ? new[] { new ChoiceOption("Reveal it", value: 1), new ChoiceOption("Keep it hidden", value: 0) } : new[] { new ChoiceOption("OK", value: 0) }, card.InstanceId);
             yield return ask;
-            if (ask.Value != 1) yield break;
-            c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
-            foreach (var request in then.Run(c)) yield return request;
+            if (ask.Value == 1) c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
+            else if (otherwise == null) yield break;
+            foreach (var request in (ask.Value == 1 ? then : otherwise).Run(c)) yield return request;
         }
 
         /// <summary>For Demonlord Belzenlok.</summary>

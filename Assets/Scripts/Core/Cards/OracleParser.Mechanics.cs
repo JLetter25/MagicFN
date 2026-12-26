@@ -139,15 +139,19 @@ namespace Commander.Core.Cards
             {
                 var count = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : ParseExpression(match.Groups["what"].Value);
                 if (count == null) return false;
-                AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Act(c => c.Game.AddCombatMana(c.ControllerId, ManaType.R, Math.Max(0, count.Evaluate(c)))));
+                AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Act(c =>
+                {
+                    c.Game.AddCombatMana(c.ControllerId, ManaType.R, Math.Max(0, count.Evaluate(c)));
+                    Bending.Report(c, "fire");
+                }));
                 return true;
             }
             match = Regex.Match(text, $@"^(?<name>[a-z]+(?: ninjutsu)?)(?: (?<n>\d+))?(?: (?<cost>{Mana})|—(?<cost>.+?)\.?)$", Options);
             if (!match.Success) return false;
             var cost = ParseCost(match.Groups["cost"].Value);
-            // X in a foretell cost is chosen as the spell is cast, so "it" can be used in the text of the spell.
-            var isForetellX = _isSeldom && cost?.Mana?.XCount > 0 && match.Groups["name"].Value.Equals("foretell", StringComparison.OrdinalIgnoreCase);
-            if (cost == null || (cost.HasX && !isForetellX) || cost.TapsSource || cost.SacrificesSource) return false;
+            // X in a foretell or miracle cost is chosen as the spell is cast, so "it" can be used in the text of the spell.
+            var isCastWithX = _isSeldom && cost?.Mana?.XCount > 0 && Regex.IsMatch(match.Groups["name"].Value, "^(?:foretell|miracle)$", Options);
+            if (cost == null || (cost.HasX && !isCastWithX) || cost.TapsSource || cost.SacrificesSource) return false;
             var isOnlyMana = WithoutManaIsEmpty(cost);
             var number = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 0;
             var isFast = _typeLine.Contains("Instant") || _behavior.Keywords.Contains(Keyword.Flash);
@@ -172,7 +176,8 @@ namespace Commander.Core.Cards
 
                 case "suspend":
                     if (number < 1) return false;
-                    AddSpecialAction(text, cost, new ExileWithTimeCounters(CardSet.Source, number), !isFast);
+                    AddSpecialAction(text, cost, new ExileWithTimeCounters(CardSet.Source, number), false);
+                    _behavior.Activated.Last().IsSuspend = true;
                     _behavior.HasSuspend = true;
                     _behavior.Triggers.AddRange(Suspend.CreateTriggers(text));
                     return true;
@@ -338,7 +343,12 @@ namespace Commander.Core.Cards
                     new ChangeUntilEot(land, _ => new Modification { AddTypes = new[] { "Creature" }, Keywords = new[] { Keyword.Haste }, SetPower = 0, SetToughness = 0 }) { Duration = Duration.Permanent },
                     new AddCounters(land, CounterType.PlusOnePlusOne, n),
                     new SetUpTrigger("Return it to the battlefield tapped.", new TriggerCondition(TriggerType.LeavesBattlefield) { Fits = (e, _) => e.MovesTo == ZoneType.Graveyard || e.MovesTo == ZoneType.Exile },
-                        new MoveToZone(CardSet.TriggerCard, ZoneType.Battlefield) { IsTapped = true, UnderYourControl = true }) { Cards = land }));
+                        new MoveToZone(CardSet.TriggerCard, ZoneType.Battlefield) { IsTapped = true, UnderYourControl = true }) { Cards = land },
+                    // Without the land there is no such trigger, and then nobody has earthbent (701.66b).
+                    new Act(c =>
+                    {
+                        if (land.Find(c).Count > 0) Bending.Report(c, "earth");
+                    })));
             }),
         };
 

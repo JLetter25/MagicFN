@@ -386,7 +386,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Exile the top card of (?<whose>[a-z' ]+?)'s library face down\. You may look at it for as long as it remains exiled\.", (p, m) => p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet whose ? new ExileTop(whose, 1) { IsHidden = true, KnownTo = PlayerSet.You } : null),
             new Rule(@"Exile the bottom card of each opponent's library face down\. For as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells\.", (p, m) =>
-                new Sequence(new Act(LateMiddleScripts.ExileBottomCards), new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, SpendsAnyMana = true, Spells = new CardFilter("permanent card") { Where = (card, _) => card.Face.IsPermanent } })),
+                new Sequence(new Act(LateMiddleScripts.ExileBottomCards), new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, Spends = ManaUse.AnyColor, Spells = new CardFilter("permanent card") { Where = (card, _) => card.Face.IsPermanent } })),
             new Rule(@"For each player, you choose a creature that player controls\. Then each player sacrifices all other creatures they control that don't share a creature type with the chosen creature they control\.", (p, m) => new Script(LateMiddleScripts.Winnow)),
             new Rule(@"(?<one>Create [^.]+?\.) If you rolled (?:an? )?(?<n>\d+) or higher, instead create that token and (?<two>[^.]+)\.", (p, m) =>
             {

@@ -108,23 +108,9 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Face down as something known
 
-        public static void MakeStranger(CardInstance card, IReadOnlyList<string> types)
-        {
-            // Nothing lets its controller turn it up for its mana cost.
-            card.IsManifested = false;
-            var changes = new CopyChanges();
-            changes.AddTypes.AddRange(types);
-            card.FaceDownLook = card.Face.With(changes);
-        }
-
-        public static IEnumerable<ChoiceRequest> EnterAsStrangers(EffectContext c, IReadOnlyList<CardInstance> cards, IReadOnlyList<string> types, bool isTapped)
-        {
-            foreach (var card in cards)
-            {
-                foreach (var request in c.Game.PutFaceDown(card.InstanceId, c.ControllerId, false, isTapped)) yield return request;
-                if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) MakeStranger(card, types);
-            }
-        }
+        /// <summary>They are not manifested, so nothing lets their controller turn them up for their mana cost.</summary>
+        public static IEnumerable<ChoiceRequest> EnterAsStrangers(EffectContext c, IReadOnlyList<CardInstance> cards, int faceIndex, bool isTapped) =>
+            cards.SelectMany(card => c.Game.PutFaceDownAs(card.InstanceId, c.ControllerId, faceIndex, isTapped));
 
         // ---------------------------------------------------------------- From a library or graveyard
 
@@ -382,7 +368,7 @@ namespace Commander.Core.Effects
                 }
                 if (sum == 0) break;
             }
-            c.Game.CreateTokens(players.Where(p => paid.ContainsKey(p.PlayerId)).Select(p => (p.PlayerId, token, paid[p.PlayerId], false)).ToList());
+            foreach (var request in c.CreateTokens(token, players.Where(p => paid.ContainsKey(p.PlayerId)).Select(p => (p.PlayerId, paid[p.PlayerId])))) yield return request;
         }
 
         // ---------------------------------------------------------------- Secrets and dice

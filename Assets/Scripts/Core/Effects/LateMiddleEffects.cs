@@ -210,7 +210,7 @@ namespace Commander.Core.Effects
                 c.Game.AddDelayedTrigger(new DelayedTrigger
                 {
                     Ability = new TriggeredAbility("Cascade", new TriggerCondition(TriggerType.CastSpell) { Player = Side.You }, new Mode("Cascade", cascade)),
-                    Source = c.Source, SourceSnapshot = new CardSnapshot(c.Source), ControllerId = player.PlayerId, Memory = new EffectMemory(c) { KeepsNewEvent = true }, IsOnlyThisTurn = true
+                    Source = c.Source, SourceSnapshot = new CardSnapshot(c.Source), ControllerId = player.PlayerId, Memory = new EffectMemory(c) { KeepsNewEvent = true }, Lasts = Duration.EndOfTurn
                 });
             }
         }

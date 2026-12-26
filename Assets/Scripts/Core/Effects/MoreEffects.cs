@@ -112,7 +112,8 @@ namespace Commander.Core.Effects
                 var own = player.Battlefield.Where(c => _filter.Matches(c, context)).ToList();
                 if (own.Count == 0) continue;
                 var greatest = own.Max(_size);
-                var options = own.Where(c => _size(c) == greatest).ToList();
+                var options = own.Where(c => _size(c) == greatest && (IsExile ? c.CanBeExiled : c.CanBeSacrificed)).ToList();
+                if (options.Count == 0) continue;
                 if (options.Count == 1)
                 {
                     chosen.Add(options[0].InstanceId);
@@ -239,7 +240,7 @@ namespace Commander.Core.Effects
             var chosen = new List<int>();
             while (true)
             {
-                var options = context.Controller.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && _filter.Matches(c, context)).ToList();
+                var options = context.Controller.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && c.CanBeSacrificed && _filter.Matches(c, context)).ToList();
                 if (options.Count == 0) break;
                 var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: sacrifice how many ({chosen.Count} so far)?", options, "Sacrifice {0}", "Done");
                 yield return ask;

@@ -259,11 +259,12 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Oversimplify.</summary>
-        public static void CreateGrown(EffectContext c, CardDefinition token)
+        public static IEnumerable<ChoiceRequest> CreateGrown(EffectContext c, CardDefinition token)
         {
             var exiled = c.MovedCards.Where(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile && m.Card.Looks.HasType("Creature")).Select(m => m.Card).ToList();
-            // The counters are only for these tokens, and not for others that something adds to them.
-            foreach (var made in c.Game.CreateTokens(PlayerSet.Everyone.Find(c).Select(p => (p.PlayerId, token, 1, false)).ToList()).Select(c.State.GetCard).Where(o => o.IsNamed(token.Name)).ToList())
+            var created = new List<int>();
+            foreach (var request in c.CreateTokens(token, PlayerSet.Everyone.Find(c).Select(p => (p.PlayerId, 1)), created)) yield return request;
+            foreach (var made in created.Select(c.State.GetCard))
             {
                 var power = exiled.Where(o => o.ControllerId == made.ControllerId).Sum(o => o.Power);
                 if (power > 0) c.Game.AddCounters(made.InstanceId, CounterType.PlusOnePlusOne, power);
@@ -477,9 +478,9 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Return a creature card exiled with ~ to the battlefield under your control."</summary>
-        public static IEnumerable<ChoiceRequest> ReturnExiled(EffectContext c, CardFilter filter, bool isAll, bool isYours)
+        public static IEnumerable<ChoiceRequest> ReturnExiled(EffectContext c, CardFilter filter, bool isAll, bool isYours, bool isTapped = false, bool notThis = false)
         {
-            var cards = CardSet.ExiledWithSource.Find(c).Where(o => filter.Matches(o, c)).ToList();
+            var cards = CardSet.ExiledWithSource.Find(c).Where(o => filter.Matches(o, c) && !(notThis && o == c.Source)).ToList();
             c.Selected.Clear();
             if (cards.Count == 0) yield break;
             if (!isAll)
@@ -488,7 +489,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 cards = cards.Where(o => o.InstanceId == ask.CardId).ToList();
             }
-            foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), o => isYours ? c.ControllerId : o.OwnerId, false)) yield return request;
+            foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), o => isYours ? c.ControllerId : o.OwnerId, isTapped)) yield return request;
             c.Selected.AddRange(cards.Select(o => o.InstanceId));
         }
 
@@ -506,7 +507,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeForPower(EffectContext c, int power)
         {
             var isThere = c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield;
-            var prey = c.Controller.Battlefield.Where(o => o.IsCreature && !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+            var prey = c.Controller.Battlefield.Where(o => o.IsCreature && o.CanBeSacrificed).ToList();
             var chosen = new List<CardInstance>();
             if (prey.Sum(o => Math.Max(0, o.Power)) >= power)
             {

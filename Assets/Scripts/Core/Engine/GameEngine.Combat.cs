@@ -85,6 +85,7 @@ namespace Commander.Core.Engine
             foreach (var card in attackers.Select(a => State.GetCard(a.CardId)).Where(c => c.HasKeyword(Keyword.Decayed))) SacrificeAfterCombat(card);
 
             player.AttackedInLastTurn.UnionWith(action.Attacks.Where(a => a.Target.PlayerId != null).Select(a => a.Target.PlayerId.Value));
+            player.AttacksInThisCombat.AddRange(action.Attacks.Where(a => a.Target.PlayerId != null).Select(a => (a.AttackerId, State.GetCard(a.AttackerId).ZoneChangeCount, a.Target.PlayerId.Value)));
             // Once for "whenever you attack", and once for each creature.
             Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId, Moment = attackers });
             foreach (var attack in attackers)

@@ -116,6 +116,8 @@ namespace Commander.Core.Effects
             {
                 foreach (var request in CatchUp(context.Game)) yield return request;
                 foreach (var request in step.Run(context)) yield return request;
+                // What a permanent does as something happens to it does not wait for the other steps.
+                foreach (var request in context.Game?.DoWhatHappened() ?? Enumerable.Empty<ChoiceRequest>()) yield return request;
             }
         }
     }

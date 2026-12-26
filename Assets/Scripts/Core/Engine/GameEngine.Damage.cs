@@ -112,7 +112,8 @@ namespace Commander.Core.Engine
             if (fitting.Count == 0 && !isProtected && !isShielded) return changes;
 
             var isSure = CannotBePrevented(source, damage.IsCombat);
-            changes.AddRange(fitting.Select(by => Read(by, part, target, isSure)).Where(c => c != null));
+            // The same ability can be there more than once, such as when an effect has given it to a creature two times. Each of them counts.
+            changes.AddRange(fitting.GroupBy(r => (r.Ability, r.Source)).SelectMany(same => same.Select((by, number) => Read(by, number, part, target, isSure))).Where(c => c != null));
             if (isProtected && !isSure) changes.Add(new DamageChange { Name = "Protection", Key = "Protection", Kind = AllPrevented, Change = _ => 0, IsPrevention = true, IsForEachSource = true, Rank = 1 });
             // One counter is enough for everything that is dealt at the same time. It is lost even if the damage cannot be prevented.
             if (isShielded) changes.Add(new DamageChange { Name = "A shield counter", Key = CounterType.Shield, Kind = CounterType.Shield, Change = n => isSure ? n : 0, IsPrevention = true, IsUsedUp = !damage.Shielded.Contains(card), Rank = 3 });
@@ -148,7 +149,7 @@ namespace Commander.Core.Engine
         private bool IsSure(StackItem item) => item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId).Face.Behavior.IsSureIf is Condition isSure && isSure.IsMet(new EffectContext(this, item, item.Targets));
 
         /// <summary>615.12</summary>
-        private bool CannotBePrevented(CardInstance source, bool isCombatDamage) => (_resolving != null && _resolving.SourceCardId == source.InstanceId && (_resolving.DamageIsSure || IsSure(_resolving))) || State.FindRules(RuleType.DamageCannotBePrevented).Any(r =>
+        private bool CannotBePrevented(CardInstance source, bool isCombatDamage) => (State.Resolving != null && State.Resolving.SourceCardId == source.InstanceId && (State.Resolving.DamageIsSure || IsSure(State.Resolving))) || State.FindRules(RuleType.DamageCannotBePrevented).Any(r =>
             (!r.Ability.Rule.OnlyCombat || isCombatDamage) && r.IsAbout(State.GetPlayer(source.ControllerId)) && r.Fits(r.Ability.Rule.Cards, source));
 
         private int ApplyTo(int damage, ActiveStatic active, int? left)
@@ -162,8 +163,9 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>What an ability would do with this damage. Null for nothing.</summary>
+        /// <param name="number">Tells apart those that are the same ability of the same permanent.</param>
         /// <param name="isSure">The damage can't be prevented.</param>
-        private DamageChange Read(ActiveStatic by, DamagePart part, GameTarget target, bool isSure)
+        private DamageChange Read(ActiveStatic by, int number, DamagePart part, GameTarget target, bool isSure)
         {
             var rule = by.Ability.Rule;
             // Whoever has divided "the next 3 damage" among several sources can only use that much of it here.
@@ -171,7 +173,7 @@ namespace Commander.Core.Engine
             if (left <= 0) return null;
             var change = new DamageChange
             {
-                By = by, Name = by.Source?.Name, Key = (by.Ability, by.Source), Kind = (by.Ability, by.Source), Change = n => ApplyTo(n, by, left), IsUsedUp = rule.Shield != null, Left = left, IsForEachSource = rule.IsForEachSource
+                By = by, Name = by.Source?.Name, Key = (by.Ability, by.Source, number), Kind = (by.Ability, by.Source), Change = n => ApplyTo(n, by, left), IsUsedUp = rule.Shield != null, Left = left, IsForEachSource = rule.IsForEachSource
             };
             if (rule.Taker != null)
             {
@@ -564,7 +566,7 @@ namespace Commander.Core.Engine
                     var harmed = State.GetCard(hit.Target.CardId.Value);
                     dealtToCards.TryGetValue(harmed, out var sum);
                     dealtToCards[harmed] = (sum.Amount + hit.Amount, sum.Excess + excess[hit.Target], sum.Source ?? card, sum.DoneBy ?? card.ControllerId);
-                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId, SourceItem = isCombatDamage ? null : _resolving });
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId, SourceItem = isCombatDamage ? null : State.Resolving });
                 }
             }
             foreach (var (harmed, sum) in dealtToCards.Select(p => (p.Key, p.Value)))

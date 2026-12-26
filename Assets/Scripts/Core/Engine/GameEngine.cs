@@ -40,9 +40,6 @@ namespace Commander.Core.Engine
         private int _processOwnerId;
         private ChoiceRequest _request;
 
-        // The spell or ability that resolves, or null.
-        private StackItem _resolving;
-
         /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
         /// <param name="seats">2 to 4 players in turn order.</param>
         /// <param name="options">Leave out for the default rules.</param>
@@ -225,6 +222,7 @@ namespace Commander.Core.Engine
                 else if (State.OpenOrders.Count > 0) AskAboutOrder();
                 else if (State.Miracles.Count > 0) AskAboutMiracle();
                 else if (_process != null) ContinueProcess();
+                else if (State.AsItHappened.Count > 0) StartProcess(State.GetPlayer(State.AsItHappened.Peek().PlayerId), ((IGameEffects)this).DoWhatHappened());
                 else if (HasCardsToReturn()) StartProcess(State.GetPlayer(State.GetCard(State.CardsToReturn[0].CardId).OwnerId), ReturnNextExiledCards());
                 else if (State.Step == TurnStep.Setup) AdvanceSetup();
                 else if (!State.HasTakenTurnBasedActions) TakeTurnBasedActions();
@@ -277,7 +275,7 @@ namespace Commander.Core.Engine
         /// <returns>How to go on, or null when the game is over.</returns>
         private Action SkipFault(Exception fault, bool isLast)
         {
-            var item = _process != null && _resolving != null && State.Stack.Contains(_resolving) ? _resolving : null;
+            var item = _process != null && State.Resolving != null && State.Stack.Contains(State.Resolving) ? State.Resolving : null;
             StopProcess();
             Raise(new FaultSkipped(item?.Name, fault), $"{item?.Name ?? "Something"} could not be carried out because of a mistake in the program.");
             if (isLast)
@@ -290,7 +288,7 @@ namespace Commander.Core.Engine
             {
                 State.Touch();
                 if (item == null) return;
-                State.MutableStack.Remove(item);
+                TakeOffStack(item);
                 var card = State.GetCard(item.SourceCardId);
                 if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card, item);
             };
@@ -306,14 +304,14 @@ namespace Commander.Core.Engine
             _processOwnerId = owner.PlayerId;
         }
 
-        private void StopProcess() => (_process, _request, _resolving, _acting) = (null, null, null, null);
+        private void StopProcess() => (_process, _request, State.Resolving, _acting) = (null, null, null, null);
 
         private void ContinueProcess()
         {
             if (_request == null)
             {
                 if (_process.MoveNext()) _request = _process.Current;
-                else (_process, _resolving) = (null, null);
+                else (_process, State.Resolving) = (null, null);
                 return; // If a commander has to be moved, its owner is asked about that first.
             }
 

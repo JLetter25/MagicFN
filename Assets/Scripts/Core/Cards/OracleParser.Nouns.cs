@@ -503,14 +503,21 @@ namespace Commander.Core.Cards
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
         /// before the effect.
         /// </summary>
-        private CardSet ParseCards(string text)
+        private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim());
+
+        private static readonly Regex BuriedCard = new Regex("^(?:it|that card) from (?:your|their|that player's|its owner's|a) graveyard$", Options);
+
+        /// <summary>"That card from your graveyard" is nothing when it is somewhere else, such as a discarded card that went into exile or on top of a library.</summary>
+        private static CardSet InGraveyard(CardSet cards) => new CardSet(cards.Text + " in a graveyard", c => cards.Find(c).Where(o => o.Zone == ZoneType.Graveyard), cards.Recall);
+
+        private CardSet ParseKnownCards(string text)
         {
-            text = text.Trim();
             var lower = text.ToLowerInvariant();
             if (ParseMoreCards(text) is CardSet more) return more;
             if (text == "~") return _scope.It = _scope.This;
             if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
             if (lower == "that spell") return _scope.It = ThatSpell;
+            if (BuriedCard.IsMatch(lower)) return (lower.StartsWith("it ", StringComparison.Ordinal) ? _scope.It : _scope.It = _scope.That) is CardSet buried ? InGraveyard(buried) : null;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
             if ((lower == "that land" || lower == "that enchantment") && FindEventCard(lower.Substring(5)) is CardSet ofEvent) return _scope.It = ofEvent;
             if (_scope.Original != null && Regex.IsMatch(lower, "^that (?:creature|permanent|card|land|artifact|enchantment|planeswalker)$")) return _scope.It = _scope.Original;
@@ -818,7 +825,8 @@ namespace Commander.Core.Cards
                 case "basic land types among lands you control":
                     return new Amount(text, c => BasicLandTypes.Count(type => c.Controller.Battlefield.Any(card => card.Effective.HasType("Land") && card.Effective.HasType(type))));
                 case "card discarded this way":
-                case "cards discarded this way": return _scope.DiscardedBy == null && _scope.DiscardedTogether != null ? _scope.DiscardedTogether : CountDiscarded(text);
+                // Other cards may have been drawn since, so this is not always "that many".
+                case "cards discarded this way": return _scope.DiscardedBy == null && _scope.DiscardedTogether != null ? _scope.DiscardedTogether : ParseThisWayAmount(text);
                 case "life lost this way": return Amount.ThatMany;
                 // What really was drawn: a draw can be replaced, and a library can be empty.
                 case "card drawn this way": return new Amount(text, c => DrawnThisWay(c).Count());

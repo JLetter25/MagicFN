@@ -53,11 +53,7 @@ namespace Commander.Core.Cards
                 p._scope.Those = p._scope.Chosen = cards;
                 return new Nothing();
             }),
-            new Rule(@"destroy all tokens created with ~", (p, m) =>
-            {
-                var made = new CardSet("tokens created with it", c => c.State.Battlefield.Where(o => o.IsToken && o.CreatedBy is (int CardId, int ZoneChanges) by && by.CardId == c.Source.InstanceId && by.ZoneChanges == c.Remember(c.Source).ZoneChangeCount));
-                return p._scope.Destroyed = new DestroyPermanent(made);
-            }),
+            new Rule(@"destroy all tokens created with ~", (p, m) => p._scope.Destroyed = new DestroyPermanent(CreatedWithSource)),
             new Rule(@"any number of target players other than that player each draw cards equal to (?<n>.+)", (p, m) =>
             {
                 var (n, that) = (p.ParseExpression(m.Groups["n"].Value), p._scope.ThatPlayer);

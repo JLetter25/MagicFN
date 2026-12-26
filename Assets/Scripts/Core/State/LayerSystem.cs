@@ -107,11 +107,13 @@ namespace Commander.Core.State
             {
                 foreach (var (source, ability) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId))
                 {
+                    if (ability.OnlySpellsElsewhere && card.Zone != ZoneType.Stack) continue;
                     if (ability.CardsElsewhere?.Invoke(looks) ?? looks.HasType("Creature")) looks.ChangeTypes(ability.Change, source.ChosenType);
                 }
             }
+            if (card.ChangeAsSpell != null) looks.ChangeTypes(card.ChangeAsSpell, null);
             if (card.HasGainedSuspend && !card.Face.Behavior.HasSuspend) looks.AddAbilities(Suspend.WhileExiled, state.Version);
-            if ((card.Zone == ZoneType.Hand || card.Zone == ZoneType.Graveyard) && !card.HasLeftGame)
+            if ((card.Zone == ZoneType.Hand || card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Library) && !card.HasLeftGame)
             {
                 foreach (var (source, given) in state.GivenElsewhere.Where(g => g.Given.Zone == card.Zone && (g.Given.IsForEverybody || g.Source.ControllerId == card.OwnerId)))
                 {
@@ -245,7 +247,7 @@ namespace Commander.Core.State
                 case Layer.SetStats: return change.SetPower != null || change.SetToughness != null;
                 case Layer.ChangeStats: return change.Power != null || change.Toughness != null;
                 case Layer.SwitchStats: return change.SwitchesStats;
-                default: return change.Goads || change.Keywords.Any(Keyword.IsRestriction);
+                default: return change.Goads || change.LifeForMana > 0 || change.Keywords.Any(Keyword.IsRestriction);
             }
         }
 
@@ -269,7 +271,7 @@ namespace Commander.Core.State
                     foreach (var keyword in change.RemoveKeywords) looks.RemoveKeyword(keyword, change.RemovesForGood);
                     foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k) && effect.Lasting?.NeverGives(card, k) != true)) looks.AddKeyword(keyword);
                     if (change.Abilities != null) looks.AddAbilities(change.Abilities, effect.Timestamp);
-                    if (change.ActivatedOf != null) foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other, change.OnlyLoyaltyOf, change.OnceEachOf, change.AlsoTriggeredOf);
+                    if (change.ActivatedOf != null) foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other, effect.Timestamp, change.OnlyLoyaltyOf, change.OnceEachOf, change.AlsoTriggeredOf);
                     if (change.KeywordsOf != null) foreach (var keyword in change.KeywordsOf(context).Distinct().ToList()) looks.AddKeyword(keyword);
                     break;
                 case Layer.SetStats:
@@ -287,6 +289,7 @@ namespace Commander.Core.State
                     break;
                 default:
                     foreach (var keyword in change.Keywords.Where(Keyword.IsRestriction)) looks.AddKeyword(keyword);
+                    if (change.LifeForMana > 0) looks.ChargeLifeForMana(change.LifeForMana);
                     if (change.Goads && (context?.ControllerId ?? effect.Lasting?.ControllerId) is int goader) looks.AddKeyword(Keyword.GoadedBy + goader);
                     break;
             }

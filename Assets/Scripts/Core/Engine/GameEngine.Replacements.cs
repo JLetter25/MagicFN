@@ -118,8 +118,8 @@ namespace Commander.Core.Engine
                 Save(card, substitute, destruction.Moment);
             }
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
-            foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, DoneBy = _resolving?.ControllerId, Moment = destruction.Moment });
-            MoveTogether(destroyed, ZoneType.Graveyard, moment: destruction.Moment);
+            foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, DoneBy = State.Resolving?.ControllerId, Moment = destruction.Moment });
+            MoveTogether(destroyed, ZoneType.Graveyard, moment: destruction.Moment, cause: MoveCause.Destroyed);
         }
 
         /// <summary>What can be lost instead of a permanent. Two Auras with the same name are as good as each other.</summary>

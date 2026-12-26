@@ -58,7 +58,7 @@ namespace Commander.Core.Cards
         private static readonly Regex Renowns = new Regex(@"^Renown (?<n>\d+)\.?$", Options);
         private static readonly Regex Poisons = new Regex(@"^Poisonous (?<n>\d+)\.?$", Options);
         private static readonly Regex Flanks = new Regex(@"^Flanking\.?$", Options);
-        private const string GivenNames = "prowl|evoke|replicate|emerge|blitz|dash|spectacle|buyback|offspring|warp|flashback|mayhem|ninjutsu|foretell|miracle|encore|freerunning";
+        private const string GivenNames = "prowl|evoke|replicate|emerge|blitz|dash|spectacle|buyback|offspring|warp|flashback|mayhem|ninjutsu|foretell|miracle|encore|freerunning|sneak";
         private static readonly Regex GivenToSpells = new Regex($@"^(?:Each )?(?<what>[A-Za-z ,-]*?spells?(?: with mana value \d+ or (?:greater|less))?) you cast(?<from> from your hand)? (?:has|have|gains?) (?<name>{GivenNames})(?: (?<cost>\{{[^. ]+\}}))?(?: as you cast (?:it|them))?\." +
             @"(?<equal> (?:The|Its) \k<name> cost is equal to (?:its|that card's) mana cost(?: reduced by \{(?<less>\d+)\})?\.)?$", Options);
         private static readonly Regex GivenToCards = new Regex($@"^(?<turn>During your turn, )?(?:each )?(?<what>[A-Za-z ,-]+? cards?)(?: and (?<other>[A-Za-z ,-]+? cards?))? in your (?<where>hand|graveyard)(?: without (?<without>[a-z]+))? (?:has|have) (?<name>{GivenNames})" +
@@ -75,7 +75,7 @@ namespace Commander.Core.Cards
             if (_alsoFromGraveyard == null) return;
             var option = _behavior.CastingOptions.FirstOrDefault(o => o.Name == _alsoFromGraveyard);
             if (option == null) _behavior.UnimplementedLines.Add($"You may cast this card from your graveyard using its {_alsoFromGraveyard.ToLowerInvariant()} ability.");
-            else _behavior.CastingOptions.Add(new CastingOption(option.Name) { InsteadOfMana = option.InsteadOfMana, IsWithoutMana = option.IsWithoutMana, Extra = option.Extra, Condition = option.Condition, IsFromGraveyard = true, StaysAfterwards = true });
+            else _behavior.CastingOptions.Add(option.FromGraveyard());
         }
 
         /// <summary>What a keyword with a cost does on a card that gets it from another one. Null if it does nothing on such a card.</summary>
@@ -83,6 +83,12 @@ namespace Commander.Core.Cards
         {
             var parser = new OracleParser("", "", key.IsSpell ? "Instant" : "Creature");
             parser.ParseLine(key.Text);
+            // A cost with X, such as for the miracle of The Meathook Massacre.
+            if (parser._behavior.UnimplementedLines.Count > 0)
+            {
+                parser = new OracleParser("", "", key.IsSpell ? "Instant" : "Creature") { _seldomLines = new HashSet<string> { key.Text } };
+                parser.ParseLine(key.Text);
+            }
             WriteNames(parser._behavior, "that card");
             if (parser._behavior.UnimplementedLines.Count > 0) return null;
             foreach (var option in parser._behavior.CastingOptions) option.Given = parser._behavior;
@@ -370,7 +376,7 @@ namespace Commander.Core.Cards
         private static readonly Regex MiddleQualifier = new Regex("^(?<noun>.+?) (?:with an? (?<parity>even|odd) mana value|(?<exiled>exiled with ~))$", Options);
 
         private static readonly Regex MilledThisTurn = new Regex("^(?<noun>.+?) that (?:was|were) milled this turn$", Options);
-        private static readonly Regex SharesWithSacrificed = new Regex("^(?<noun>.+?) that shares a creature type with the sacrificed creature(?<and> and (?<more>with .+))?$", Options);
+        private static readonly Regex SharesWithSacrificed = new Regex("^(?<noun>.+?) that shares a creature type with the sacrificed creature(?: and(?<more> with .+)?)?$", Options);
         private static readonly Regex AtMostAmount = new Regex("^(?<noun>.+?) with mana value less than or equal to (?<what>the (?:number|amount|total|greatest) .+)$", Options);
         private static readonly Regex OtherThanTypes = new Regex("^(?<noun>[a-z ]*creatures?) other than (?<one>[A-Z][a-z]+)(?: and (?<two>[A-Z][a-z]+))?$", Options);
         private bool AddMiddleQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
@@ -387,7 +393,8 @@ namespace Commander.Core.Cards
             if (shares.Success)
             {
                 conditions.Add((card, c) => c.Paid.Any(o => o.Kind == CostKind.Sacrifice && LibraryPiles.Share(card.Effective, o.Card.Looks, "creature type")));
-                text = shares.Groups["noun"].Value + (shares.Groups["and"].Success ? " " + shares.Groups["more"].Value : "");
+                // What follows "and" may have been understood already.
+                text = shares.Groups["noun"].Value + shares.Groups["more"].Value;
                 return true;
             }
             var most = AtMostAmount.Match(text);

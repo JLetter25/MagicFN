@@ -23,7 +23,12 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var ability in _abilities) context.Game.AddRule(context.Source, context.ControllerId, ability, _duration);
+            var limit = new PlayLimit { Left = 1 };
+            foreach (var ability in _abilities)
+            {
+                var now = ability.Rule?.IsForOneCard == true ? new StaticAbility(ability.Text) { Rule = ability.Rule.WithLimit(limit), Condition = ability.Condition } : ability;
+                context.Game.AddRule(context.Source, context.ControllerId, now, _duration);
+            }
         }
     }
 
@@ -44,6 +49,7 @@ namespace Commander.Core.Effects
 
         /// <summary>For "cast": lands stay where they are.</summary>
         public bool OnlySpells { get; set; }
+        internal bool OnlyLands { get; set; }
 
         // For airbend, foretell and plot.
         internal ManaCost InsteadOfMana { get; set; }
@@ -54,7 +60,7 @@ namespace Commander.Core.Effects
         public bool IsForLaterTurns { get; set; }
 
         // Sentences after the permission can add these.
-        public bool SpendsAnyMana { get; set; }
+        public ManaUse Spends { get; set; }
         public bool ExilesAfterwards { get; set; }
         internal bool GoesUnderLibrary { get; set; }
         public bool IsFree { get; set; }
@@ -88,8 +94,8 @@ namespace Commander.Core.Effects
                 {
                     context.Game.AllowPlaying(new PlayPermission
                     {
-                        PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
-                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
+                        PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, ForSpells = !OnlyLands, From = context.Source.Name, Duration = _duration,
+                        Spends = Spends, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
                         PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
@@ -137,7 +143,7 @@ namespace Commander.Core.Effects
         internal ManaGift Gift { get; set; }
         internal bool GoesUnderLibrary { get; set; }
         public bool ExilesAfterwards { get; set; }
-        internal bool SpendsAnyMana { get; set; }
+        internal ManaUse Spends { get; set; }
 
         /// <summary>For "you may play it", which can also be a land.</summary>
         internal bool IncludesLands { get; set; }
@@ -156,14 +162,15 @@ namespace Commander.Core.Effects
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            var maximum = MaximumManaValue?.Evaluate(context);
+            // The side that is cast counts, which has a mana value of its own.
+            var spells = MaximumManaValue?.Evaluate(context) is int maximum ? new CardFilter(_spells?.Text ?? "spells") { Where = (card, c) => card.ManaValue <= maximum && _spells?.Matches(card, c) != false } : _spells;
             var cards = _cards.Find(context).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             var most = Most?.Evaluate(context) ?? int.MaxValue;
             foreach (var player in Who.Find(context))
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, Spends = Spends, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
@@ -175,8 +182,8 @@ namespace Commander.Core.Effects
                 }
                 while (most > 0)
                 {
-                    var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count && !(c.Card.ManaValue > maximum)).Select(c => c.Card)
-                        .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), _spells)).ToList();
+                    var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count).Select(c => c.Card)
+                        .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), spells)).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: cast {(IsTransformed ? options[0].GetFace(1).Name : "a spell")}{(IsFree ? " without paying its mana cost" : "")}?", options,
                         IsTransformed ? "Cast " + options[0].GetFace(1).Name : "Cast {0}", "Cast nothing");
@@ -184,7 +191,7 @@ namespace Commander.Core.Effects
                     if (ask.CardId == null) break;
                     var card = context.State.GetCard(ask.CardId.Value);
                     var outcome = new Outcome();
-                    foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, Permit(card), _spells, outcome)) yield return request;
+                    foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, Permit(card), spells, outcome)) yield return request;
                     if (outcome.IsSuccess) (context.LastAmount, most) = (1, most - 1);
                     if (outcome.IsSuccess && !IsAnyNumber) break;
                     // Somebody who takes a spell back can still choose another one, but is not asked about the same one for ever.

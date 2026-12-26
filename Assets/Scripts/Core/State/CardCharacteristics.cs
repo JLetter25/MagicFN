@@ -31,9 +31,16 @@ namespace Commander.Core.State
 
         /// <summary>For "return it to the battlefield face down. It's a Forest land."</summary>
         public const int FaceDownForest = First + 5;
-        public const int Count = 6;
 
-        public static bool IsFaceDown(int faceIndex) => faceIndex == FaceDown || faceIndex == FaceDownWithWard || faceIndex == FaceDownForest;
+        /// <summary>For "They're 2/2 Cyberman artifact creatures.": what the effect says is what the card is from the start (708.2a).</summary>
+        public const int FaceDownCyberman = First + 6;
+
+        /// <summary>For "They're 2/2 Horror creatures."</summary>
+        public const int FaceDownHorror = First + 7;
+        public const int Count = 8;
+
+        public static bool IsFaceDown(int faceIndex) =>
+            faceIndex == FaceDown || faceIndex == FaceDownWithWard || faceIndex == FaceDownForest || faceIndex == FaceDownCyberman || faceIndex == FaceDownHorror;
 
         /// <summary>What a Room is on the battlefield. A locked half has no name, mana cost or rules text (709.5).</summary>
         public static int OfRoom(UnlockedHalves unlocked) =>
@@ -109,6 +116,22 @@ namespace Commander.Core.State
             (OracleText, Behavior, HasVariableToughness) = (text.OracleText, text.Behavior, text.Behavior.Toughness != null);
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
+
+        /// <summary>The same card after "change the text by replacing all instances of one creature type" (612.2). Its name stays.</summary>
+        private CardCharacteristics(CardCharacteristics original, string from, string to)
+        {
+            (Name, Names, ManaCost, _costOfHalves, Colors) = (original.Name, original.Names, original.ManaCost, original._costOfHalves, original.Colors);
+            (Power, Toughness, Loyalty, Defense) = (original.Power, original.Toughness, original.Loyalty, original.Defense);
+            (HasLoyaltyX, HasVariableToughness, IsEveryCreatureType) = (original.HasLoyaltyX, original.HasVariableToughness, original.IsEveryCreatureType);
+            _types = original._types.Select(t => t == from ? to : t).Distinct().ToArray();
+            (TypeLine, OracleText, Behavior) = (WriteTypeLine(_types), OracleParser.ReplaceType(original.OracleText, original.Name, from, to), original.Behavior);
+            if (OracleText == original.OracleText) return;
+            var behavior = OracleParser.Parse(Name, ManaCost?.Text, TypeLine, OracleText);
+            // The new word is one of the same kind, so what could be read before can be read now.
+            if (behavior.UnimplementedLines.Count <= original.Behavior.UnimplementedLines.Count) Behavior = behavior;
+        }
+
+        internal CardCharacteristics WithType(string from, string to) => new CardCharacteristics(this, from, to);
 
         /// <summary>
         /// All faces of the card that has this one. Null for what a card is while it is face down, and for a card with an exchanged text box.
@@ -201,7 +224,7 @@ namespace Commander.Core.State
         {
             if (faceIndex == SpecialFace.FaceDownForest) return Build(FaceDown.LandName, "", "Land — Forest", "", Array.Empty<string>(), FaceDown.CreateForest(up));
             var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
-            return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(up, hasWard), "2", "2");
+            return Build(FaceDown.Name, "", FaceDown.FindTypeLine(faceIndex), hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(up, hasWard), "2", "2");
         }
 
         private static CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null, params string[] names) =>

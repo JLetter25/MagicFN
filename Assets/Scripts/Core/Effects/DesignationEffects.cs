@@ -11,7 +11,7 @@ namespace Commander.Core.Effects
     {
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            var creatures = context.Controller.Battlefield.Where(c => c.IsCreature && !c.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+            var creatures = context.Controller.Battlefield.Where(c => c.IsCreature && c.CanBeSacrificed).ToList();
             if (creatures.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: sacrifice a creature?", creatures, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;

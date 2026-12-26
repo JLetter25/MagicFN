@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSceneCondition(string text)
         {
-            if ((ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ReadFrom(MoreMiddleConditions, text) ?? ReadFrom(LateMiddleConditions, text) ?? ParseGapCondition(text) ?? ParseLastCondition(text) ?? ParseLastTextCondition(text) ?? (_isSeldom ? ParseSeldomCondition(text) : null)) is Condition shared) return shared;
+            if ((ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ReadFrom(MoreMiddleConditions, text) ?? ReadFrom(LateMiddleConditions, text) ?? ParseGapCondition(text) ?? ParseLastCondition(text) ?? ParseLastTextCondition(text) ?? (_isSeldom ? ReadFrom(LastMiddleConditions, text) ?? ParseSeldomCondition(text) : null)) is Condition shared) return shared;
             if (SpentLess.IsMatch(text)) return new Condition(text, c => c.Trigger?.Card is CardInstance card && card.ManaSpent.Count < card.ManaValue);
             return null;
         }
@@ -330,7 +330,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Choose (?<cards>up to two target creatures)\. Until your next turn, whenever either of those creatures deals combat damage, (?<then>[^.]+)\.", (p, m) =>
                 p.On(m, cards => p.ParseSentence(m.Groups["then"].Value) is Effect then
-                    ? new SetUpTrigger("Whenever either of those creatures deals combat damage, " + m.Groups["then"].Value + ".", new TriggerCondition(TriggerType.DealsCombatDamage) { Fits = (e, _) => e.IsAllDamage || e.PlayerId == null }, then) { Cards = cards, IsRepeated = true, IsUntilYourNextTurn = true }
+                    ? new SetUpTrigger("Whenever either of those creatures deals combat damage, " + m.Groups["then"].Value + ".", new TriggerCondition(TriggerType.DealsCombatDamage) { Fits = (e, _) => e.IsAllDamage || e.PlayerId == null }, then) { Cards = cards, IsRepeated = true, Lasts = Duration.UntilYourNextTurn }
                     : null)),
             new Rule(@"(?<first>Look at a card at random in target player's hand)\.(?<rest>.*)", (p, m) =>
             {

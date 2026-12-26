@@ -13,7 +13,7 @@ namespace Commander.Core.Effects
     {
         private static readonly string[] KindsToKeep = { "Artifact", "Creature", "Enchantment", "Planeswalker" };
 
-        private static ChoiceRequest AskForNumber(EffectContext c, int playerId, string question, int from, int to) =>
+        internal static ChoiceRequest AskForNumber(EffectContext c, int playerId, string question, int from, int to) =>
             new ChoiceRequest(ChoiceType.X, playerId, $"{c.Source.Name}: {question}", Enumerable.Range(from, to - from + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
 
         /// <summary>For Squee's Revenge.</summary>
@@ -86,8 +86,19 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CopyForToken(EffectContext c, Effect create)
         {
             foreach (var request in create.Run(c)) yield return request;
-            var tokens = CardSet.Selected.Find(c);
-            foreach (var request in new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = _ => tokens.FirstOrDefault() }.Run(c)) yield return request;
+            var spell = StackTargets.OfTrigger(c);
+            if (spell == null) yield break;
+            // Of several tokens one is chosen (707.10e). Those that the spell could not target are no choice.
+            var tokens = c.Selected.Select(c.State.GetCard).Where(o => o.IsToken && c.Game.CouldOnlyTarget(spell, c.ControllerId, GameTarget.Card(o.InstanceId))).ToList();
+            var target = tokens.FirstOrDefault();
+            if (tokens.GroupBy(o => (o.Name, o.Power, o.Toughness)).Count() > 1)
+            {
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which token does the copy of {spell.Name} target?", tokens, "Target {0}");
+                yield return ask;
+                target = c.State.GetCard(ask.CardId.Value);
+            }
+            if (target == null) yield break;
+            foreach (var request in new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = _ => target }.Run(c)) yield return request;
         }
 
         /// <summary>For Midnight Crusader Shuttle.</summary>

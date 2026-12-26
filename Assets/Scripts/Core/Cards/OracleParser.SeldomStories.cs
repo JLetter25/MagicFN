@@ -113,7 +113,7 @@ namespace Commander.Core.Cards
             if (NoneLost.IsMatch(text)) return new Condition(text, c => !c.State.History.Skip(c.EventsBefore).Any(e => e.Type == TriggerType.LoseLife && e.Amount > 0));
             if (DrewNothing.IsMatch(text)) return new Condition(text, c => !c.State.History.Skip(c.EventsBefore).Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == c.ControllerId));
             match = HasKeywordNow.Match(text);
-            if (match.Success) return _scope.It is CardSet card ? new Condition(text, c => card.Recall(c).Any(o => o.Face.Behavior.Madness != null)) : null;
+            if (match.Success) return _scope.It is CardSet card ? new Condition(text, c => c.Trigger?.IsUnknown != true && card.Recall(c).Any(o => o.Face.Behavior.Madness != null)) : null;
             return null;
         }
 
@@ -208,8 +208,8 @@ namespace Commander.Core.Cards
                 var onlyCreatures = match.Groups["what"].Value.StartsWith("creature", StringComparison.OrdinalIgnoreCase);
                 return new Amount(text, c =>
                 {
-                    var moved = c.MovedCards.Where(m => (verb == "exiled" ? m.To == ZoneType.Exile : m.To == ZoneType.Graveyard) &&
-                        (verb == "discarded" ? m.From == ZoneType.Hand : verb == "milled" ? m.From == ZoneType.Library : verb == "exiled" || m.From == ZoneType.Battlefield) &&
+                    var moved = c.MovedCards.Where(m => (verb == "exiled" ? m.To == ZoneType.Exile : verb == "discarded" ? m.Card.Cause == MoveCause.Discarded : verb == "milled" ? m.Card.Cause == MoveCause.Milled && EffectContext.IsPublic(m.To)
+                            : m.From == ZoneType.Battlefield && (m.To == ZoneType.Graveyard || m.Card.Cause == (verb == "destroyed" ? MoveCause.Destroyed : MoveCause.Sacrificed))) &&
                         (!onlyCreatures || m.Card.Looks.HasType("Creature"))).Select(m => stat == "power" ? m.Card.Power : stat == "toughness" ? m.Card.Toughness : m.Card.ManaValue).ToList();
                     return moved.Count == 0 ? 0 : isTotal ? moved.Sum() : moved.Max();
                 });

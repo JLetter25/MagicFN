@@ -81,6 +81,12 @@ namespace Commander.Core.Cards
         /// <summary>Matching cards can be cast in the ways that <see cref="RuleChange.Gives"/> has, such as for a prowl cost.</summary>
         SpellsHaveAbilities,
 
+        /// <summary>"You may cast creature spells from your graveyard using their sneak abilities": <see cref="RuleChange.Keyword"/> is the name of the option.</summary>
+        GraveyardSpellsUse,
+
+        /// <summary>"You may plot nonland cards from the top of your library": <see cref="RuleChange.Cards"/>.</summary>
+        PlotsFromLibrary,
+
         /// <summary>The next matching spell gets <see cref="RuleChange.Gift"/>, such as a counter that it enters with.</summary>
         SpellsGetMore,
 
@@ -261,8 +267,11 @@ namespace Commander.Core.Cards
         /// <summary>"Sagas you control have read ahead."</summary>
         SagasReadAhead,
 
-        /// <summary>What opponents control can't make the player discard cards or sacrifice permanents, as the Keyword says.</summary>
-        OpponentsCannotMakeYou,
+        /// <summary>What opponents control can't make the player discard cards or sacrifice permanents, as the Keyword says. See also <see cref="RuleChange.OnlyOwnTriggers"/>.</summary>
+        CannotMakeYou,
+
+        /// <summary>"The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature."</summary>
+        NextEnterAsCopies,
 
         /// <summary>"Stun counters can't be removed from permanents your opponents control."</summary>
         KeepsCounters,
@@ -348,6 +357,9 @@ namespace Commander.Core.Cards
         /// <summary>For CannotActivate: only loyalty abilities.</summary>
         internal bool OnlyLoyalty { get; set; }
 
+        /// <summary>For LoyaltyOnceMore: only the ability with this text, and none that the planeswalker has from somewhere else. Null for all of them.</summary>
+        internal string OnlyAbility { get; set; }
+
         /// <summary>For SpellsCannotBeCountered: abilities can't be countered either.</summary>
         internal bool AlsoAbilities { get; set; }
 
@@ -383,6 +395,15 @@ namespace Commander.Core.Cards
 
         /// <summary>For DiscardsOntoLibrary: only what opponents control.</summary>
         internal bool OnlyByOpponents { get; set; }
+
+        /// <summary>For NextEnterAsCopies: what they become copies of, as it is now or as it last was.</summary>
+        internal System.Func<CardCharacteristics> Original { get; set; }
+
+        /// <summary>For NextEnterAsCopies: the permanents that entered together when it was used, or null as long as it waits. It is about all of them and nothing later.</summary>
+        internal object UsedFor { get; set; }
+
+        /// <summary>For "triggered abilities you control can't cause you to ...", and not what opponents control.</summary>
+        internal bool OnlyOwnTriggers { get; set; }
 
         /// <summary>For "Target player can't cast spells this turn": the players it is about, or null.</summary>
         internal System.Collections.Generic.IReadOnlyList<int> OnlyPlayerIds { get; set; }
@@ -432,14 +453,31 @@ namespace Commander.Core.Cards
         /// <summary>For PlayFromZone: only cards exiled with the permanent, whoever owns them.</summary>
         internal bool OnlyExiledWithIt { get; set; }
 
-        /// <summary>For PlayFromZone: mana of any type can be spent to cast it.</summary>
-        internal bool SpendsAnyMana { get; set; }
+        /// <summary>For PlayFromZone: "mana of any type can be spent to cast it". For SpendsManaAsAnyColor: as which mana.</summary>
+        internal ManaUse Spends { get; set; }
 
         /// <summary>For PlayFromZone: "If you cast a spell this way, it gains ...".</summary>
         internal ManaGift Gift { get; set; }
 
         /// <summary>For PlayFromZone: only spells that something else lets the player cast from there for their mana cost.</summary>
         internal bool OnlyIfCastable { get; set; }
+
+        /// <summary>For PlayFromZone in an effect: "you may cast a creature spell from your graveyard this turn" is about one card each time it happens.</summary>
+        internal bool IsForOneCard { get; set; }
+
+        /// <summary>The same rule with a limit of its own, for this one time.</summary>
+        internal RuleChange WithLimit(State.PlayLimit limit)
+        {
+            var rule = (RuleChange)MemberwiseClone();
+            rule.SharedLimit = limit;
+            return rule;
+        }
+
+        /// <summary>For PlayFromZone: "During each player's turn, that player may ...".</summary>
+        internal bool OnlyInOwnTurn { get; set; }
+
+        /// <summary>For PlayFromZone: "When they do, ...". It is an ability of whoever controls the permanent.</summary>
+        internal TriggeredAbility WhenPlayed { get; set; }
 
         /// <summary>For PlayFromZone: "from any graveyard".</summary>
         internal bool OfAnyOwner { get; set; }
@@ -574,6 +612,18 @@ namespace Commander.Core.Cards
 
         /// <summary>For "taps a permanent for {C}".</summary>
         public ManaType? OnlyFor { get; internal set; }
+
+        /// <summary>For "whenever a land's ability causes you to add ...": also when {T} is not in the cost of that ability.</summary>
+        internal bool CountsUntapped { get; set; }
+
+        /// <summary>
+        /// The damage to that player, for "that player adds one mana of any type that land produced, and ~ deals 1 damage to the player". It is
+        /// a part of the mana ability, so nobody can respond to it (605.4a).
+        /// </summary>
+        internal int DamageWithMana { get; set; }
+
+        /// <summary>For "Then that land deals 1 damage to that player": the land deals it, and not this card.</summary>
+        internal bool IsDamageOfTapped { get; set; }
 
         internal static bool IsAbout(Side side, int controllerId, int playerId) => side == Side.Any || (controllerId == playerId) == (side == Side.You);
     }

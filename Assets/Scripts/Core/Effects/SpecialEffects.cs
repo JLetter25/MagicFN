@@ -596,7 +596,7 @@ namespace Commander.Core.Effects
             var others = new List<PlayerState>();
             foreach (var player in _who.Find(context))
             {
-                var options = player.Battlefield.Where(c => _filter.Matches(c, context)).ToList();
+                var options = player.Battlefield.Where(c => c.CanBeSacrificed && _filter.Matches(c, context)).ToList();
                 if (options.Count == 0)
                 {
                     others.Add(player);

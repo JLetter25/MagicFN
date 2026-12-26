@@ -20,6 +20,27 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Corrected:**
+  - **What was really lost counts, and not what somebody was meant to lose** (608.2c). Gray Merchant of Asphodel, Exsanguinate, Kokusho, the Evening Star, extort, Debt to the Deathless and others give you
+    twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.
+  - Life that is paid in the middle of an effect is paid, and not only lost (119.4). So Font of Agonies sees what you pay for Sylvan Library, Killing Wave, Lim-Dûl's Vault, Plague of Vermin and Protection
+    Racket.
+  - **Counters that are put somewhere at the same time are one event** (603.2c), also when they are of several kinds or come from several creatures with toxic or wither. So All Will Be One deals its
+    damage once for all of them, and Generous Patron, Hapatra, Vizier of Poisons, Nest of Scarabs, The Great Goblin and about 35 others trigger once. Call the Spirit Dragons and Vastwood Hydra put all of
+    theirs somewhere at the same time.
+  - The copies of Renewed Solidarity are created together, so each of them sees the others enter.
+  - The mana of Thieving Varmint pays for spells that you don't own. Before, it could not pay for anything. Nightkin Ambusher looks at the protector of a battle that it attacks (508.5), and Mangara, the
+    Diplomat still counts attackers that have died since.
+  - Eumidian Wastewaker draws no card for a token that is a land. Wheel of Potential asks only players who can draw that many cards (121.3), and the cascade of Bigger on the Inside knows the X of a spell
+    that has left the stack.
+
+## 0.18.0 - 2026-12-26
+
+- **Play mats and card backs.** Choose them under Mats & Backs, in the main menu, in the lobby and in the settings, also in the middle of a game.
+  - Six mats come with the game, one for each color and one for colorless decks, and seven card backs that were drawn for it. Until you choose, you get what fits your commander, and so do the bots.
+  - You can add your own pictures (JPEG or PNG). They are made smaller, and what a camera has noted in them, such as the place, is left out.
+  - Online, everybody sees everybody's mat and back, also their own pictures. A switch hides the pictures that others have added.
+- **Face-down cards show the back of their owner's deck** in place of a gray frame, with their power and toughness on it. Only you see the name of your own ones there, and pointing at one still shows you the card.
 - **You call heads or tails yourself, and everybody sees the coin.** Before, the game called for you and told the result only in the log.
   - The coin turns in the middle of the table, between the card that says so and the creature it is for, with who called what and whether the flip was won. The game waits until it can be read.
   - "Won" or "Lost" then appears on the creature, and as long as it matters, the creature says "next damage doubled" or "next damage prevented" (Impulsive Maneuvers). The side panel tells it, too.
@@ -125,10 +146,6 @@ Changes are first listed under Unreleased. To make a version:
   - Green Slime also counters an ability whose artifact was sacrificed for it, whatever it looked like last (113.7a), and Scourge of the Throne attacks again when it is gone before its ability resolves (608.2h).
   - What Legion Loyalist says about blocks also counts for creatures that come later in the turn (611.2c), the price of Champions of Minas Tirith is for one combat, and Shiko and Narset, Unified copies only
     spells that target a permanent or a player. Aurora Phoenix also sees cascade that another card has given.
-  - The mana of Thieving Varmint pays for spells that you don't own. Before, it could not pay for anything. Nightkin Ambusher looks at the protector of a battle that it attacks (508.5), and Mangara, the
-    Diplomat still counts attackers that have died since.
-  - **Counters that are put somewhere at the same time are one event** (603.2c), also when they are of several kinds or come from several creatures with toxic or wither. So All Will Be One deals its
-    damage once for all of them, and Generous Patron, Hapatra, Vizier of Poisons, Nest of Scarabs, The Great Goblin and about 35 others trigger once.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
   card is the reason when its ability cannot be used.
   - When you look at the top card of your library, one question shows the card and names everything that can happen to it: "Forest is on top of your library", with "Put it onto the battlefield tapped"

@@ -32,9 +32,12 @@ namespace Commander.Table3D
             foreach (var seat in view.Seats)
             {
                 if (_commanders.ContainsKey(seat.PlayerId)) continue;
-                if (seat.CommandZone.FirstOrDefault(c => c.IsCommander && c.Definition != null)?.Definition is CardDefinition card) _commanders[seat.PlayerId] = card;
+                if (!(seat.CommandZone.FirstOrDefault(c => c.IsCommander && c.Definition != null) is TableCard card)) continue;
+                _commanders[seat.PlayerId] = card.Definition;
+                _commanderCards[seat.PlayerId] = card;
             }
-            if (_commanders.TryGetValue(TableGame.You, out var yours)) _playMat.SetColors(yours.ColorIdentity.Count > 0 ? yours.ColorIdentity : yours.Colors);
+            // A guest does not get the color identity.
+            if (_commanders.TryGetValue(TableGame.You, out var yours)) _playMat.SetColors(yours.ColorIdentity.Count > 0 ? yours.ColorIdentity : TableStyles.FindColors(_commanderCards[TableGame.You]));
         }
 
         private void BuildHurt() => _hurt = _tableArea.Add(new VisualElement { name = "hurt", pickingMode = PickingMode.Ignore }, "hurt");

@@ -18,6 +18,8 @@ namespace Commander.Network
         private readonly GameSetup _setup;
         private readonly string _version;
         private bool _stopsEverywhere;
+        private PlayerStyle _style = PlayerStyle.Automatic;
+        private bool _showsPictures = true;
         private readonly Func<DeckList, CancellationToken, Task<IReadOnlyDictionary<string, CardDefinition>>> _findCards;
         private readonly string _usualName;
         private CancellationTokenSource _closing;
@@ -119,6 +121,8 @@ namespace Commander.Network
             _setup.SelectPlayer(TableGame.You);
             _guest = new GuestSession(token => Start(() => service.JoinAsync(code, token)), name, key, _version);
             _guest.SetStopsEverywhere(_stopsEverywhere);
+            _guest.SetStyle(_style);
+            _guest.ShowsPictures = _showsPictures;
             if (_setup.GetDeck(TableGame.You) is DeckList deck) _guest.ChooseDeck(deck);
             _isChanged = true;
         }
@@ -138,6 +142,33 @@ namespace Commander.Network
         {
             _stopsEverywhere = value;
             _guest?.SetStopsEverywhere(value);
+        }
+
+        /// <summary>Your mat and card back, which everybody in the game sees. They are remembered for the next game, too.</summary>
+        public void SetStyle(PlayerStyle style)
+        {
+            _style = style;
+            _host?.SetStyle(style);
+            _guest?.SetStyle(style);
+        }
+
+        /// <summary>False hides the pictures that others have added themselves. What comes with the game is still shown.</summary>
+        public bool ShowsPictures
+        {
+            get => _showsPictures;
+            set
+            {
+                _showsPictures = value;
+                if (_guest != null) _guest.ShowsPictures = value;
+                _isChanged = true;
+            }
+        }
+
+        /// <summary>What a player at the online table has chosen. Null for a bot, and for everybody when there is no online game.</summary>
+        public PlayerStyle GetStyle(int player)
+        {
+            var style = _host != null ? _host.GetStyle(player) : _guest?.GetStyle(player);
+            return style != null && !_showsPictures && player != TableGame.You ? style.WithoutPictures() : style;
         }
 
         /// <summary>See <see cref="HostSession.Start"/>.</summary>
@@ -179,6 +210,7 @@ namespace Commander.Network
             if (opening.Status == TaskStatus.RanToCompletion)
             {
                 _host = new HostSession(opening.Result, _setup, _version, _findCards);
+                _host.SetStyle(_style);
                 return;
             }
             Problem = opening.Exception?.GetBaseException() is OnlineException e ? e.Message : "The game could not be opened. Check your internet connection and try again.";

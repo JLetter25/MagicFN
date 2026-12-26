@@ -71,6 +71,12 @@ Bots take the free places, and are there to test against. They only have to play
   both say what it is for (`ChanceSubject`). `TableChance` is what the table shows of it, and `TableMotion` lets everything that follows wait until it was seen. New effects that flip or roll have to go through these two.
 - **The board of a player who has lost stays on the table** (the same test game). With one player left nothing leaves the game (104.2a). Otherwise the cards are gone for the engine, and `TableGame` keeps the last
   `SeatView` of that player (`GameEngine.PlayersLeaving`), over which `GameTable.ShowVeils` lays gray glass. The pictures themselves are not changed.
+- **Mats and card backs** (Javon, 2026-12-26: some that come with the game, own pictures, and everybody online sees them). `TableStyles` lists them, and their ids are saved and sent, so they never change. Javon's six mats
+  are in `Resources/Mats`. The backs in `Resources/Backs` are our own drawings, because the official back of the cards must not be used. Without a choice, `FindAutomatic` takes what fits the commander, from what
+  guests know as well. Every mat is darkened by its brightness (`MatShape.FindShade`), so that cards can be read on all of them.
+- **Pictures of other players are not trusted.** `PictureFile.Check` accepts only a small, plain JPEG file with one picture in it, before Unity reads any of it, and `PictureExchange` gets it in small parts
+  that the receiver asks for. The host passes them on. The own pictures of others can be hidden, and then guests do not even fetch them. `OnlineTests.Styles.cs` tries what a changed app could send.
+- **A face-down card shows its owner's back** (`TableCard.IsTurned`), also to its controller, who reads the name on it.
 - **Stats do not stop the game.** `TableStats` counts from the events of the engine. One line under the turn banner and in the side panel sums up a turn, S opens `StatsPanel`, and the end screen has the
   whole game. That it does not stop is Claude's reading of the friend's wish for "a stats screen at the end of turn" (2026-12-26). Javon has not confirmed it.
 - **Cards you can play glow**, and one click plays them. Lands are tapped for mana automatically.
@@ -149,7 +155,7 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 | --- | --- |
 | Camera views with hotkeys: full board, one player, free view | Done |
 | Play mat with marked card areas | Done |
-| Play mat background image | Play Mat Picture on the Game Table object. Choosing one in the game: later |
+| Play mat background image | Done, with card backs: see "Mats and card backs". Play Mat Picture on the Game Table object is what lies behind all mats |
 | Avatar (profile picture) | The art of the player's commander, or a picture (Player Pictures on the Game Table object). The 2D avatars themselves: later |
 | Life counter large enough for 100 | Done as a plain number. |
 | Life counter themes: Swamp, a human skull with the counter in its eyes; Forest, a brown squirrel holding an acorn with the numbers on it; Island, an orange or pale crab with its pinchers up, snapping at the life; Mountain, a flaming torch with a brown oak handle; Plains, a rectangular green and black banner hanging from a bright silver handle | Later |
@@ -244,7 +250,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 107 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 109 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -336,7 +342,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
   cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-manafn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
 - Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-manafn`. It shares `Protocol.Version` 12 with pull request 98.
-- Version 0.17.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
+- Version 0.18.0 has pull requests 102 to 107 and 109. `Protocol.Version` is 14, so it cannot play with 0.17.0.
 - Pull request 103 lets players make mana in the middle of a payment (601.2g, 605.3a, 508.1i, 509.1e) with what the game never uses by itself, such as Ashnod's Altar and storage lands, also for costs
   while something resolves and for attacks and blocks (`ManaByHandTests`). Automatic payment uses Vivi Ornitier, Pentad Prism and other cards that make mana without being tapped, and Treasures next to a
   sacrifice. The plays that need this are offered by `TableGame.PlaysByHand`. They were looked at with the skill `run-manafn`, and random games play them, too. Guests answer with the same offers and questions as
@@ -352,7 +358,13 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 107 corrects about 180 finished cards, and words that were not clear in about 200 more. Everything that was written for one card or a few was read next to the texts of the cards, and so was
   the first third of the text reader. `QuietPartTests.Second.cs` and `.Third.cs` have a test for every kind of mistake (more than 200). New are extra turns that remember who gave them (`ExtraTurn`), crewing with
   more creatures than necessary, and questions that name what they are about. Guests get them as text, so `Protocol.Version` stays 13. Not looked at on the screen, and not compiled in Unity yet.
-- On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
+- Pull request 109 adds mats and card backs (`TableStyleTests`, `OnlineTests.Styles.cs`): `Protocol.Version` is 14, because guests are sent what everybody has chosen. Looked at with the skill `run-manafn`, also online between two copies and with the
+  file window of Windows in Wine. A built Mac app was looked at with scripted clicks: the menu, the settings and a game with three bots. The file window of macOS has not been tried.
+- Version 0.18.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
+- Pull request 110 gives a test to every part of a finished card that no test had run at all, and to many decisions that had always gone the same way (about 170 tests in `QuietPartTests.Third.cs`). A throwaway
+  build that noted for each condition in `Core` whether it was ever true and ever false found those. Counters that are put somewhere together are one event now, and "the life lost this way" is what was really
+  lost. It changes only `Core` and tests, and guests are sent nothing of a new kind, so `Protocol.Version` stays 14. Not compiled in Unity yet.
+- On 2026-12-26 everything up to pull request 109 compiled in Unity 6000.7.1f1 on the Mac, and all 18,840 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -396,7 +408,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, `PlayerStats` the numbers of a turn and a game, and `TableMotion` moves the cards by it and finds the `TableEffect`s. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, the lobby, where decks and players are chosen, with `MatchPanel` for the rules of the match. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowObjects`. `GameTable.Story.cs` shows the animations and what happened, `GameTable.Effects.cs` with `EffectLayer` the light and sparks (drawn by `EffectMesh` and `TableEffects.shader`), and `GameTable.Help.cs` has the help and the keys for the buttons. `StatsPanel` is the window with the numbers. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, the lobby, where decks and players are chosen, with `MatchPanel` for the rules of the match. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowObjects`. `GameTable.Story.cs` shows the animations and what happened, `GameTable.Effects.cs` with `EffectLayer` the light and sparks (drawn by `EffectMesh` and `TableEffects.shader`), and `GameTable.Help.cs` has the help and the keys for the buttons. `StatsPanel` is the window with the numbers. `StylePicker` is for choosing mats and backs, `StylePictures` loads them, and `PictureImport` opens the file window of Windows or macOS and makes a chosen picture smaller. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
@@ -439,6 +451,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   prevented, `IGameEffects.DoAtOnce` starts an effect, and from its first question on it waits until there is time for it.
 - **Counters that are put somewhere at the same time are one event,** also of several kinds: use `EffectContext.PutCounters`, or `IGameEffects.PutTogether` around several `AddCounters`. "One or more
   counters are put on" is `IsOncePerMoment`, and its "that many" is `OracleParser.CountersPlaced`.
+- **Count what really happened.** "The life lost this way", "that many" and the like are about what became of it after everything that changes it, so an effect sets `EffectContext.LastAmount` afterwards.
+  Whoever *pays* life while something resolves does it with `IGameEffects.PayLife`, and not with `ChangeLife`.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - **A question names what it is about:** "Copy Lightning Bolt?" and not "Copy it?". `OracleParser.Questions.cs` makes it from the sentence on the card (`AskWhether`, `WithNames`), and `Question` fills in the

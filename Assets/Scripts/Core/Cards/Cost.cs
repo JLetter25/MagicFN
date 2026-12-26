@@ -6,7 +6,7 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>What a player has to pick cards for.</summary>
-    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal }
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal, Unattach }
 
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
@@ -168,6 +168,9 @@ namespace Commander.Core.Cards
         /// <summary>For "unattach this Equipment".</summary>
         internal bool UnattachesSource { get; set; }
 
+        /// <summary>For an ability that an Equipment gives, "unattach Toralf's Hammer": the name of what is attached to the source. Null for none.</summary>
+        internal string UnattachesNamed { get; set; }
+
         /// <summary>For "put this creature on the bottom of its owner's library".</summary>
         internal bool PutsSourceOnBottom { get; set; }
 
@@ -240,6 +243,7 @@ namespace Commander.Core.Cards
                 if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
                 if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {RevealCount} {Reveal.Text}");
                 if (UnattachesSource) parts.Add("unattach this");
+                if (UnattachesNamed != null) parts.Add("unattach " + UnattachesNamed);
                 if (Also != null) parts.Add(Also.Text);
                 if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
                 return string.Join(", ", parts);

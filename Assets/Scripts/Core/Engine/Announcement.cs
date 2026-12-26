@@ -374,6 +374,9 @@ namespace Commander.Core.Engine
             return available < price ? $"{name} costs {price} mana, and you have {available} left." : $"Your mana is not of the right kind for {name}.";
         }
 
+        /// <summary>The Equipment that gave the ability and is unattached for it.</summary>
+        internal CardInstance FindUnattached(Cost cost) => State.Battlefield.FirstOrDefault(o => o.AttachedToId == Card.InstanceId && o.Name == cost.UnattachesNamed);
+
         /// <summary>Checks everything about the costs except mana.</summary>
         public string FindCostProblem()
         {
@@ -382,6 +385,7 @@ namespace Commander.Core.Engine
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.UnattachesSource && Card.AttachedToId == null) return $"{Card.Name} is not attached to anything.";
+                if (cost.UnattachesNamed != null && FindUnattached(cost) == null) return $"{cost.UnattachesNamed} is not attached to {Card.Name}.";
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
@@ -501,7 +505,7 @@ namespace Commander.Core.Engine
 
         private int _leastX;
 
-        internal int MinimumX => Ability?.MinimumX ?? Math.Max(Option?.MinimumX ?? 0, _leastX);
+        internal int MinimumX => Math.Max(Math.Max(Ability?.MinimumX ?? 0, Option?.MinimumX ?? 0), _leastX);
 
         /// <summary>The values of X that can be paid and that leave legal targets.</summary>
         public IEnumerable<int> GetPossibleX()

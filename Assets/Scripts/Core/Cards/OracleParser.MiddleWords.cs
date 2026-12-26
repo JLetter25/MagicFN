@@ -588,7 +588,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var dies = ParseEvent(match.Groups["who"].Value + " dies");
-                var leaves = dies == null ? null : Demand(ParseEvent(match.Groups["who"].Value + " leaves the battlefield"), (e, _) => e.Card?.Zone == ZoneType.Command);
+                var leaves = dies == null ? null : Demand(ParseEvent(match.Groups["who"].Value + " leaves the battlefield"), (e, _) => e.MovesTo == ZoneType.Command);
                 return leaves == null ? null : dies.Concat(leaves).ToList();
             }
             match = SacrificesThisOr.Match(text);

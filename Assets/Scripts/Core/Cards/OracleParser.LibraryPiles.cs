@@ -30,6 +30,8 @@ namespace Commander.Core.Cards
         private static readonly Regex PileFound = new Regex($@"^(?:reveal (?:it|that card) and )?put (?:it|that card|them|those (?:[A-Za-z]+ )*cards|the revealed cards?|the exiled card|the chosen cards?) (?<to>{Place})(?:,? and {TheRest} (?<rest>{Place}))?$", Options);
         private static readonly Regex PileExileIt = new Regex($@"^exile (?:it|that card|them|those cards)(?<hidden> face down)?(?: and put {TheRest} (?<rest>{Place}))?$", Options);
         private static readonly Regex PileCastSome = new Regex(@"^you may cast up to (?<n>[a-z]+|X) (?<what>[a-z/ ]*spells) from among them without paying their mana costs$", Options);
+        // It counts whether you control it when you play the card, and not when it was exiled.
+        private static readonly Regex PlayIfControlled = new Regex("^you may (?<verb>play|cast) (?:that card|those cards) for as long as (?:it remains|they remain) exiled if (?<if>you control [^,.]+)$", Options);
         private static readonly Regex PlayWhile = new Regex(@"^(?:during any turn (?<if>[^,]+), )?you may (?<verb>play|cast) (?:it|that card|them|those cards)(?: (?:for as long as (?<control>you control ~)|until you exile (?<another>another card with ~)))?$", Options);
         private static readonly Regex PileRest = new Regex($@"^(?:(?<who>that player|the player|they|you) )?(?:puts? {TheRest} (?<to>{Place})|(?<exile>exile) {TheRest}|(?<shuffle>shuffles?) {TheRest} into (?:your|their) library)$", Options);
         private static readonly Regex PileChoose = new Regex(@"^(?:then )?choose one(?: of (?:them|those cards))?$", Options);
@@ -278,6 +280,12 @@ namespace Commander.Core.Cards
                     : match.Groups["another"].Success ? new Condition("nothing else was exiled with it", c => FindExiledLast(c) is int last && c.Selected.Contains(last))
                     : ParseCondition(match.Groups["if"].Value + " this turn");
                 return usable == null || _isSpell ? null : _scope.Permission = new AllowPlaying(CardSet.Selected, Duration.Permanent) { Whenever = usable, OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase) };
+            }
+            match = PlayIfControlled.Match(text);
+            if (match.Success)
+            {
+                var control = ParseCondition(match.Groups["if"].Value);
+                return control == null ? null : _scope.Permission = new AllowPlaying(CardSet.Selected, Duration.Permanent) { Whenever = control, OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase) };
             }
             match = PilePermission.Match(text);
             if (match.Success && ParsePilePermission(match) is Effect permission) return permission;

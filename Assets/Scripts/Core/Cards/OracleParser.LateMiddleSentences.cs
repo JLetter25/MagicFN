@@ -15,6 +15,23 @@ namespace Commander.Core.Cards
     // Sentences with the words of OracleParser.LateMiddleWords.cs. What they do is in Effects/LateMiddleEffects.cs when it takes more than a few lines.
     internal sealed partial class OracleParser
     {
+        private static readonly Regex OwnerAndOthers = new Regex("^its owner (?<one>(?:draws?|loses?|gains?|discards?|mills?) [^.]+?) and each other player (?<two>[^.]+)$", Options);
+
+        /// <summary>"Its owner draws a card and each other player loses 1 life": everybody but the owner, and not the opponents of whoever controlled it.</summary>
+        private Effect ParseOwnerAndOthers(string text)
+        {
+            var match = OwnerAndOthers.Match(text);
+            if (!match.Success || !((_scope.It ?? _scope.That) is CardSet card)) return null;
+            var owner = PlayerSet.OwnerOf(card);
+            var others = new PlayerSet("each other player", c =>
+            {
+                var ids = owner.Find(c).Select(o => o.PlayerId).ToList();
+                return PlayerSet.Everyone.Find(c).Where(o => !ids.Contains(o.PlayerId)).ToList();
+            });
+            var (one, two) = (ParsePredicate(owner, ToBaseVerb(match.Groups["one"].Value)), ParsePredicate(others, ToBaseVerb(match.Groups["two"].Value)));
+            return one == null || two == null ? null : new Sequence(one, two);
+        }
+
         private static readonly Rule[] LateMiddleSentences =
         {
             new Rule("shuffle your graveyard into your library", (p, m) => new Act(c =>
@@ -48,14 +65,6 @@ namespace Commander.Core.Cards
                 var index = p._scope.Targets.Count - 1;
                 p._scope.Mention(CardSet.Target(index));
                 return p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, index)) { MayChooseTargets = m.Groups["new"].Success };
-            }),
-            new Rule("(?<who>its owner) (?<one>draws?|loses?|gains?|discards?|mills?) (?<what>[^.]+?) and each other player (?<two>[^.]+)", (p, m) =>
-            {
-                if (!((p._scope.It ?? p._scope.That) is CardSet card)) return null;
-                var owner = PlayerSet.OwnerOf(card);
-                var others = new PlayerSet("each other player", c => { var ids = owner.Find(c).Select(o => o.PlayerId).ToList(); return PlayerSet.Everyone.Find(c).Where(o => !ids.Contains(o.PlayerId)).ToList(); });
-                var (one, two) = (p.ParsePredicate(owner, ToBaseVerb($"{m.Groups["one"].Value} {m.Groups["what"].Value}")), p.ParsePredicate(others, ToBaseVerb(m.Groups["two"].Value)));
-                return one == null || two == null ? null : new Sequence(one, two);
             }),
             new Rule("(?:it|that creature) gains (?<a>[a-z ]+?) if (?<ifa>[^,.]+?) and (?<b>[a-z ]+?) if (?<ifb>[^,.]+) until your next turn", (p, m) =>
             {
@@ -405,7 +414,7 @@ namespace Commander.Core.Cards
                     }
                 });
             }),
-            new Rule(@"Exile the top card of (?<whose>[a-z' ]+?)'s library face down\. You may look at it for as long as it remains exiled\.", (p, m) => p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet whose ? new ExileTop(whose, 1) { IsHidden = true } : null),
+            new Rule(@"Exile the top card of (?<whose>[a-z' ]+?)'s library face down\. You may look at it for as long as it remains exiled\.", (p, m) => p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet whose ? new ExileTop(whose, 1) { IsHidden = true, IsKnownToYou = true } : null),
             new Rule(@"Exile the bottom card of each opponent's library face down\. For as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells\.", (p, m) =>
                 new Sequence(new Act(LateMiddleScripts.ExileBottomCards), new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, SpendsAnyMana = true, Spells = new CardFilter("permanent card") { Where = (card, _) => card.Face.IsPermanent } })),
             new Rule(@"For each player, you choose a creature that player controls\. Then each player sacrifices all other creatures they control that don't share a creature type with the chosen creature they control\.", (p, m) => new Script(LateMiddleScripts.Winnow)),

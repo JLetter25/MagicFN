@@ -310,7 +310,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.UsesX = true;
                 var more = ParseWord(m.Groups["n"].Value.ToLowerInvariant());
-                return (card, c) => card.ManaValue == c.X + more;
+                return (card, c) => c.IsXOpen || card.ManaValue == c.X + more; // While X is open, some X will fit.
             }),
         };
 

@@ -569,7 +569,7 @@ namespace Commander.Core.Cards
             new Rule("lose life equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => p.Remembering(new LoseLife(p._who, n)))),
             new Rule("discard (?<n>#) cards?", (p, m) => p.With(m, n => p.Remembering(new DiscardCards(p._who, n)))),
             new Rule("discard (?:your|their) hand", (p, m) => p.Remembering(new DiscardCards(p._who, null))),
-            new Rule("mill (?<n>#) cards?", (p, m) => { p._scope.HasMilled = true; return p.With(m, n => new Mill(p._who, n)); }),
+            new Rule("mill (?<n>#) cards?", (p, m) => { p._scope.HasMilled = true; return p.With(m, n => (p._scope.Milled = (new Mill(p._who, n), p._scope.It)).Mill); }),
             new Rule("put the top (?<n>#) cards of (?:your|their) library into (?:your|their) graveyard", (p, m) => p.With(m, n => new Mill(p._who, n))),
             new Rule("scry (?<n>#)", (p, m) => p.With(m, n => new Scry(n) { Who = p._who })),
             new Rule("surveil (?<n>#)", (p, m) => p.With(m, n => new Scry(n, isSurveil: true) { Who = p._who })),

@@ -203,7 +203,7 @@ namespace Commander.Core.Cards
 
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
         {
-            if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend || cost.Also != null || cost.Reveal != null || cost.UnattachesSource || cost.HasDifferentNames) return false;
+            if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend || cost.Also != null || cost.Reveal != null || cost.UnattachesSource || cost.UnattachesNamed != null || cost.HasDifferentNames) return false;
 
             var ofOneColor = AddOneColorEqual.Match(text);
             var sentences = SplitSentences(text).ToList();

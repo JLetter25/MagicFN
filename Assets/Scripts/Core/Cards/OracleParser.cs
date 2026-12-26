@@ -122,6 +122,9 @@ namespace Commander.Core.Cards
             /// <summary>Cards were milled, so that "those cards" can be them.</summary>
             public bool HasMilled;
 
+            /// <summary>The last "mill", which remembers its cards when a later sentence is about them, and what "it" was before that.</summary>
+            public (Mill Mill, CardSet Before) Milled;
+
             /// <summary>The player tapped any number of permanents, so that "tapped this way" means something.</summary>
             public bool HasTappedSome;
 
@@ -321,7 +324,7 @@ namespace Commander.Core.Cards
 
         /// <summary>In quotes is what a token or another card can do, so there "~" is not this card.</summary>
         private static string WithNames(string text, string name) =>
-            Regex.Replace(text, "\"[^\"]*\"", quote => quote.Value.Replace("~", Regex.IsMatch(text, @"\btokens?\b", Options) ? "this token" : "this permanent")).Replace("~", name);
+            Regex.Replace(text, "\"[^\"]*\"", quote => quote.Value.Replace("~", Regex.IsMatch(text, @"\btokens?\b", Options) ? "this token" : "this permanent")).Replace("~", name).Replace("the permanent named ", "");
 
         /// <summary>In the order of <see cref="ManaType"/>, because each makes one color.</summary>
         private static string[] BasicLandTypes => Subtypes.BasicLandTypes;
@@ -414,7 +417,7 @@ namespace Commander.Core.Cards
                 // What the equipped creature can do is not done by this card, so "Sacrifice Rock" there is not its own sacrifice.
                 if (_typeLine.Contains("Equipment")) line = Regex.Replace(line, $"(?<=^Equipped creature .*\"[^\"]*)Sacrifice {Regex.Escape(_name)}(?=[:,])", "Sacrifice the attached \u0001", RegexOptions.CultureInvariant);
                 // "This creature" there is the one that got the ability, so the name is this card and not the same.
-                line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
+                line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) || quote.Value.Contains("Unattach " + _name) ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
                 line = !_typeLine.Contains("Creature") || !_typeLine.Split(' ').Contains(_name) ? line.Replace(_name, "~")
                     : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.

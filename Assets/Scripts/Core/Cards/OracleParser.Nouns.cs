@@ -478,7 +478,7 @@ namespace Commander.Core.Cards
                 _scope.Before.Add(new ChooseCards(PlayerSet.You, noun.Filter, noun.Zone, count));
                 return _scope.Mention(CardSet.Selected);
             }
-            return _isSeldom ? ParseSeldomCards(text) : null;
+            return _isSeldom || GiverByName.IsMatch(text) ? ParseSeldomCards(text) : null;
         }
 
         /// <summary>For "any number of target creatures". More than this is never needed in practice.</summary>
@@ -528,7 +528,7 @@ namespace Commander.Core.Cards
                     IsOptional = target.Groups["upto"].Success || isX || isAnyNumber || (isSome && i > 0),
                     NeedsX = isX || isThatMany ? i + 1 : 0,
                     Number = isX ? _scope.X : thatMany,
-                    DependsOnX = noun.LimitIsX || (total.Success && total.Groups["n"].Value == "X"),
+                    DependsOnX = noun.LimitIsX || target.Groups["noun"].Value.Contains("mana value X plus ") || (total.Success && total.Groups["n"].Value == "X"),
                     Total = limit,
                     CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),
                     IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0)

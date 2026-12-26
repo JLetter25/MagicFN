@@ -33,9 +33,8 @@ namespace Commander.Tests
             var game = Start();
             game.Put(1, Bolt, ZoneType.Graveyard);
             var nemesis = game.Resolve(0, Real("Sewer Nemesis"), "CCCB");
-            game.Choose(1);
+            game.Say("P1");
             Assert.That(game.State.PendingChoice, Is.Null);
-            if (nemesis.Zone != ZoneType.Battlefield) Assert.Inconclusive("another player was chosen");
             Assert.That(nemesis.Power, Is.EqualTo(1));
             game.AdvanceTo(TurnStep.PrecombatMain, 1);
             game.Cast(1, Healing, "W");

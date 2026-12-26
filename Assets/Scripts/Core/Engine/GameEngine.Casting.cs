@@ -273,6 +273,7 @@ namespace Commander.Core.Engine
                 yield break;
             }
             var item = PutOnStack(announcement, StackItemKind.Ability);
+            item.Payment = payment.Where(u => !u.IsHelp).ToList();
             item.ManaSpent = payment.Select(u => u.Type).ToList();
             if (ability.IsLoyalty || card.Effective.IsOnceEachTurn(ability)) ActionRules.UseUp(card, ability);
             var isPermanent = card.Zone == ZoneType.Battlefield;
@@ -659,6 +660,7 @@ namespace Commander.Core.Engine
             if (a.Costs.Any(c => c.SacrificesSource)) a.CostCards.Add((CostKind.Sacrifice, a.Card.InstanceId));
             if (a.Costs.Any(c => c.DiscardsSource)) a.CostCards.Add((CostKind.Discard, a.Card.InstanceId));
             if (a.Costs.Any(c => c.DiscardsHand)) a.CostCards.AddRange(a.Player.Hand.Where(c => c != a.Card).Select(c => (CostKind.Discard, c.InstanceId)));
+            a.CostCards.AddRange(a.Costs.Where(c => c.UnattachesNamed != null).Select(c => (CostKind.Unattach, a.FindUnattached(c).InstanceId)));
             var paid = a.CostCards.Select(c => (c.Kind, new CardSnapshot(State.GetCard(c.CardId)))).ToList();
             if (item != null) item.PaidCards = paid;
             if (outcome != null) outcome.PaidCards = paid;
@@ -678,6 +680,7 @@ namespace Commander.Core.Engine
             foreach (var card in CardsFor(CostKind.Tap)) SetTapped(card, true);
             _tapping = null;
             foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
+            foreach (var card in CardsFor(CostKind.Unattach)) ((IGameEffects)this).Unattach(card.InstanceId);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
             foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.IsBlightX ? a.X : c.Blight));
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);

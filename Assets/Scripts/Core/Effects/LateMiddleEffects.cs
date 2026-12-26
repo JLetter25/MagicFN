@@ -210,7 +210,7 @@ namespace Commander.Core.Effects
                 c.Game.AddDelayedTrigger(new DelayedTrigger
                 {
                     Ability = new TriggeredAbility("Cascade", new TriggerCondition(TriggerType.CastSpell) { Player = Side.You }, new Mode("Cascade", cascade)),
-                    Source = c.Source, SourceSnapshot = new CardSnapshot(c.Source), ControllerId = player.PlayerId, Memory = new EffectMemory(c), IsOnlyThisTurn = true
+                    Source = c.Source, SourceSnapshot = new CardSnapshot(c.Source), ControllerId = player.PlayerId, Memory = new EffectMemory(c) { KeepsNewEvent = true }, IsOnlyThisTurn = true
                 });
             }
         }
@@ -260,21 +260,19 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>The friends or the foes, once <see cref="ChooseFriends"/> has asked.</summary>
-        public static PlayerSet SideOf(string text, bool isFriend) => new PlayerSet(text, c => c.State.TurnOrderFrom(c.ControllerId).Where(o => c.AmountByPlayer.TryGetValue(o.PlayerId, out var side) && (side == 1) == isFriend).ToList());
+        public static PlayerSet SideOf(string text, bool isFriend) => new PlayerSet(text, c => c.State.TurnOrderFrom(c.ControllerId).Where(o => c.IsFriend.TryGetValue(o.PlayerId, out var side) && side == isFriend).ToList());
 
         /// <summary>"For each player, choose friend or foe."</summary>
         public static IEnumerable<ChoiceRequest> ChooseFriends(EffectContext c)
         {
-            c.AmountByPlayer.Clear();
-            var sides = new Dictionary<int, int>();
+            c.IsFriend.Clear();
             foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
             {
                 var name = player.PlayerId == c.ControllerId ? "you" : player.Name;
                 var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: friend or foe for {name}?", c.Source.InstanceId, "Friend", "Foe");
                 yield return ask;
-                sides[player.PlayerId] = ask.IsYes ? 1 : 0;
+                c.IsFriend[player.PlayerId] = ask.IsYes;
             }
-            foreach (var (id, side) in sides.Select(o => (o.Key, o.Value))) c.AmountByPlayer[id] = side;
         }
 
         /// <summary>"Copy any number of target instant and/or sorcery spells. You may choose new targets for the copies."</summary>

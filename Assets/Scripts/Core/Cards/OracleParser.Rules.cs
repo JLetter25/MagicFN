@@ -381,6 +381,11 @@ namespace Commander.Core.Cards
                 if (spells == null || match.Groups["if"].Success) return null;
                 filter = spells.Value.Filter;
                 var from = match.Groups["from"].Value.ToLowerInvariant();
+                if (from.StartsWith("among", StringComparison.Ordinal) && _scope.Milled.Mill != null && _scope.Milled.Before == _scope.It)
+                {
+                    _scope.Milled.Mill.SelectsCards = true;
+                    _scope.Mention(CardSet.Selected);
+                }
                 cards = from.StartsWith("among", StringComparison.Ordinal) ? OtherCards()
                     : CardSet.All(new CardFilter("cards") { Side = Side.You }, from == "your hand" ? ZoneType.Hand : ZoneType.Graveyard);
             }

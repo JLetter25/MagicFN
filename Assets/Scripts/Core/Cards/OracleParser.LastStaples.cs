@@ -31,10 +31,18 @@ namespace Commander.Core.Cards
         private static readonly Regex OfDifferentNames = new Regex("^(?<what>sacrifice [a-z]+ [^.,]+?) with different names$", Options);
         private static readonly Regex TwoSacrifices = new Regex("^sacrifice (?<one>an? [a-z ]+?) and (?<two>an? [a-z ]+)$", Options);
 
+        private static readonly Regex UnattachesGiver = new Regex("^unattach the permanent named (?<name>.+)$", Options);
+
         /// <summary>Null when it is no cost of these kinds, and otherwise whether it was understood.</summary>
         private bool? AddLastCost(Cost cost, string part)
         {
             if (part.Equals("unattach ~", StringComparison.OrdinalIgnoreCase)) return cost.UnattachesSource = true;
+            if (UnattachesGiver.Match(part) is var giver && giver.Success)
+            {
+                // "It" is the Equipment then, and not the creature that has the ability.
+                _scope.It = ParseGiver(giver.Groups["name"].Value);
+                return (cost.UnattachesNamed = giver.Groups["name"].Value) != null;
+            }
             var match = OfValueX.Match(part);
             if (match.Success && (!match.Groups["other"].Success || _isSeldom))
             {

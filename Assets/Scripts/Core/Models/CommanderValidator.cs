@@ -79,6 +79,7 @@ namespace Commander.Core.Models
             CheckSingleton(resolved, issues);
             CheckColorIdentity(deck, commanders, resolved, issues);
             CheckLegality(resolved, issues);
+            CheckOutsideTheGame(resolved, issues);
             if (deck.Companion != null && cards.TryGetValue(deck.Companion.LookupKey, out var companion) && companion != null)
             {
                 var others = resolved.Where(r => r.Entry != deck.Companion && !deck.Commanders.Contains(r.Entry)).SelectMany(r => Enumerable.Repeat(r.Card, Math.Max(0, r.Entry.Quantity))).ToList();
@@ -223,6 +224,17 @@ namespace Commander.Core.Models
                             $"{card.Name} is not legal in Commander.", card.Name));
                         break;
                 }
+            }
+        }
+
+        /// <summary>These cards are allowed, but a Commander game has no cards outside the game for them (903.11).</summary>
+        private static void CheckOutsideTheGame(List<ResolvedEntry> resolved, List<ValidationIssue> issues)
+        {
+            foreach (var card in resolved.GroupBy(r => OracleKey(r.Card)).Select(g => g.First().Card))
+            {
+                // Companions and "learn" only mention it in their reminder text.
+                if (Regex.Replace(card.OracleText, @"\([^)]*\)", "").IndexOf("outside the game", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                issues.Add(Warning(ValidationRule.OutsideTheGame, $"{card.Name} looks for cards outside the game. A Commander game has none, so that part does nothing.", card.Name));
             }
         }
 

@@ -9,8 +9,33 @@ using Commander.Core.State;
 namespace Commander.Core.Effects
 {
     /// <summary>What the sentences in OracleParser.LastMiddleSentences.cs do when it takes more than a few lines.</summary>
+    /// <summary>
+    /// "Put a card you own from outside the game into your hand." A Commander game has no such cards (903.11), so nobody is asked and nothing
+    /// happens. CommanderValidator warns about cards that look for them.
+    /// </summary>
+    internal sealed class OutsideTheGame : SimpleEffect
+    {
+        internal override bool IsPossible(EffectContext context) => false;
+
+        protected override void Apply(EffectContext context) { }
+    }
+
     internal static class LastMiddleScripts
     {
+        /// <summary>Face-up cards that you own in exile, whoever exiled them.</summary>
+        internal static IEnumerable<CardInstance> FindOwnInExile(EffectContext c, CardFilter what) =>
+            c.State.Cards.Where(o => o.Zone == ZoneType.Exile && o.OwnerId == c.ControllerId && !o.IsHidden && !o.IsFaceDown && what.Matches(o, c));
+
+        /// <summary>"You may choose a face-up artifact card you own in exile. Put that card into your hand."</summary>
+        public static IEnumerable<ChoiceRequest> TakeFromExile(EffectContext c, CardFilter what)
+        {
+            var options = FindOwnInExile(c, what).ToList();
+            if (options.Count == 0) yield break;
+            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card do you put into your hand?", options, "Take {0}", "None");
+            yield return ask;
+            if (ask.CardId is int chosen) c.Game.MoveCard(chosen, ZoneType.Hand);
+        }
+
         /// <summary>What was put onto the battlefield this way and is still there.</summary>
         internal static List<CardInstance> FindEntered(EffectContext c, CardFilter what) => c.MovedCards.Where(m => m.To == ZoneType.Battlefield)
             .Select(m => (Card: c.State.GetCard(m.Card.CardId), Count: m.Card.ZoneChangeCount + 1)).Where(o => o.Card.Zone == ZoneType.Battlefield && o.Card.ZoneChangeCount == o.Count && what.Matches(o.Card, c))

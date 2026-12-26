@@ -25,12 +25,18 @@ namespace Commander.Core.Cards
                 p.On(m, cards => ParseType(m.Groups["to"].Value) is string to ? new Script(c => LastMiddleScripts.ReplaceType(c, cards, to)) : null)),
             new Rule("remove all counters from any number of (?<what>[a-z, ]+)", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter ? new Script(c => LastMiddleScripts.RemoveAllCounters(c, filter)) : null),
             new Rule("until the end of your next turn, whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value, Duration.UntilEndOfYourNextTurn)),
+            new Rule(@"(?:you may )?(?:reveal an? [^.""]*?cards? you own(?: [^.""]*?)? from outside the game and put it into your hand|put a card you own from outside the game (?:into your hand|on top of your library)|" +
+                @"play a card you own from outside the game this turn|shuffle up to [a-z]+ cards you own from outside the game into your library|" +
+                @"cast any number of [^.""]*?spells from among cards you own outside the game without paying their mana costs)", (p, m) => new OutsideTheGame()),
         };
 
         // ---------------------------------------------------------------- Several sentences
 
         private static readonly Rule[] LastMiddlePassages =
         {
+            new Rule(@"You may reveal exactly [a-z]+ cards you own with different names from outside the game\. An opponent chooses one of them\. You put that card into your hand\.", (p, m) => new OutsideTheGame()),
+            new Rule(@"You may choose an? face-up (?<what>[^.""]*?card) you own in exile\. Put that card into your hand\.", (p, m) =>
+                p.ParseCardFilter(m.Groups["what"].Value) is CardFilter filter ? new Script(c => LastMiddleScripts.TakeFromExile(c, filter)) { Needs = c => LastMiddleScripts.FindOwnInExile(c, filter).Any() } : null),
             new Rule(@"You may have ~ become an? (?<look>[A-Za-z ]+) named (?<name>[^.""]+)\. If you do, (?:it|~) gains (?<all>.+) and loses all other abilities\.", (p, m) =>
             {
                 var types = m.Groups["look"].Value.Split(' ').Select(ParseType).ToArray();

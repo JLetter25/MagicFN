@@ -335,11 +335,11 @@ namespace Commander.Tests
             Finish(game);
             var chosen = int.Parse(hellkite.Effective.Keywords.Single(k => k.StartsWith("Attacks player")).Split(' ').Last());
             // It has to attack that player, and somebody other than that player: one of the two is as good as the other.
-            game.State.GetPlayer(chosen);
             while (game.State.PriorityPlayerId != chosen) game.Pass();
             game.Resolve(chosen, Taunt, "R", On(hellkite));
             game.AdvanceTo(TurnStep.DeclareAttackers, 0);
-            Assert.That((FindWhomToAttack(game, hellkite), HasToAttack(game, hellkite)), Is.EqualTo((new[] { "P1", "P2" }, true)));
+            Assert.That(FindWhomToAttack(game, hellkite), Is.EqualTo(new[] { "P1", "P2" }));
+            Assert.That(HasToAttack(game, hellkite), Is.True);
         }
 
         // ---------------------------------------------------------------- Omnath, Locus of All

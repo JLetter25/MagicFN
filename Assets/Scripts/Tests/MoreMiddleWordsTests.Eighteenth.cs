@@ -498,5 +498,90 @@ namespace Commander.Tests
             Assert.That(dead.Take(4).All(c => c.Zone == ZoneType.Battlefield && c.ControllerId == 0 && c.OwnerId == 1), Is.True);
             Assert.That((dead[4].Zone, other.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, ZoneType.Graveyard, 35)));
         }
+
+        // ---------------------------------------------------------------- Outside the game
+
+        // 903.11: "traditional cards from outside the game cannot be brought into a Commander game."
+
+        [Test]
+        public void KarnTakesAnArtifactFromExile()
+        {
+            var game = Start(2);
+            var karn = game.Put(0, Real("Karn, the Great Creator"));
+            var mine = game.Put(0, MockDecks.Card("Mine", "{1}", "Artifact", ""), ZoneType.Exile);
+            game.Put(0, TestGame.Bear, ZoneType.Exile);
+            game.Put(1, MockDecks.Card("Theirs", "{1}", "Artifact", ""), ZoneType.Exile);
+            // "Karn's last ability can't get a face-down card in exile, even if you know it's an artifact card."
+            var hidden = game.PutOnTop(0, MockDecks.Card("Hidden", "{1}", "Artifact", ""));
+            game.Use(0, game.Put(0, Real("Necropotence")), "Pay 1 life");
+            game.ResolveStack();
+            Assert.That(hidden.Zone, Is.EqualTo(ZoneType.Exile));
+            game.Use(0, karn, "You may choose");
+            game.ResolveStack();
+            Assert.That(game.Options, Is.EqualTo(new[] { "Take Mine", "None" }));
+            game.Say("Take");
+            Assert.That((mine.Zone, karn.GetCounters("loyalty")), Is.EqualTo((ZoneType.Hand, 3)));
+        }
+
+        [Test]
+        public void KarnAsksNobodyWithoutAnArtifactInExile()
+        {
+            var game = Start(2);
+            var karn = game.Put(0, Real("Karn, the Great Creator"));
+            game.Use(0, karn, "You may choose");
+            game.ResolveStack();
+            Assert.That((game.State.PendingChoice, karn.GetCounters("loyalty")), Is.EqualTo(((PendingChoice)null, 3)));
+        }
+
+        [Test]
+        public void MastermindsAcquisitionSearchesTheLibrary()
+        {
+            var game = Start(2);
+            var wanted = game.PutOnTop(0, Creature("Wanted", "{1}", 1, 1));
+            var spell = game.Put(0, Real("Mastermind's Acquisition"), ZoneType.Hand);
+            game.GiveMana(0, "BBBB");
+            game.Submit(new CastSpell(0, spell.InstanceId));
+            Assert.That(game.Options.Take(2), Is.EqualTo(new[] { "Search your library for a card, put it into your hand, then shuffle.", "Put a card you own from outside the game into your hand. (A Commander game has no such cards.)" }));
+            game.Say("Search");
+            game.ResolveStack();
+            game.Say("Wanted");
+            Assert.That(wanted.Zone, Is.EqualTo(ZoneType.Hand));
+        }
+
+        [TestCase("You may reveal a sorcery card you own from outside the game and put it into your hand. Exile ~.")]
+        [TestCase("You may reveal a creature or land card you own from outside the game and put it into your hand. Exile ~.")]
+        [TestCase("You may put a card you own from outside the game into your hand. You lose half your life, rounded up. Exile ~.", 20)]
+        public void WishesFindNothing(string text, int life = 40)
+        {
+            var game = Start(2);
+            var hand = game.Player(0).Hand.Count;
+            var wish = game.Resolve(0, MockDecks.Card("Wish", "{R}", "Sorcery", text.Replace("~", "Wish")), "R");
+            Assert.That((game.State.PendingChoice, game.Player(0).Hand.Count, wish.Zone, game.Player(0).Life), Is.EqualTo(((PendingChoice)null, hand, ZoneType.Exile, life)));
+        }
+
+        [TestCase("Sorcery", "You may play a card you own from outside the game this turn.")]
+        [TestCase("Sorcery", "You may reveal exactly two cards you own with different names from outside the game. An opponent chooses one of them. You put that card into your hand.")]
+        [TestCase("Instant", "Shuffle up to four cards you own from outside the game into your library.")]
+        [TestCase("Creature", "{20}: Cast any number of Eldrazi spells from among cards you own outside the game without paying their mana costs.")]
+        [TestCase("Creature", "When this creature enters, if you cast it, you may put a card you own from outside the game into your hand.")]
+        [TestCase("Creature", "When this creature enters, you may reveal a card you own named Legion Angel from outside the game and put it into your hand.")]
+        [TestCase("Legendary Planeswalker", "\u22125: You may reveal a creature card you own from outside the game and put it into your hand.")]
+        public void WhateverElseLooksOutsideTheGameIsUnderstood(string type, string text)
+        {
+            Assert.That(DeckCoverageReport.Create("One card", new[] { MockDecks.Card("Other", "{1}", type, text, 1, 1, 5) }).Cards.Single().UnimplementedLines, Is.Empty);
+        }
+
+        [Test]
+        public void OtherPlacesBesidesOutsideTheGameCount()
+        {
+            // Like Invasion of Arcavios.
+            var game = Start(2);
+            var old = game.Put(0, MockDecks.Card("Old", "{U}", "Instant", "You gain 1 life."), ZoneType.Graveyard);
+            game.Resolve(0, MockDecks.Card("Scholar", "{U}", "Creature", "When this creature enters, search your library, graveyard, and/or outside the game for an instant or sorcery card you own, reveal it, and put it into your hand. If you search your library this way, shuffle.", 1, 1), "U");
+            game.ResolveStack();
+            game.Say("Only graveyard", "Old");
+            Finish(game);
+            Assert.That(old.Zone, Is.EqualTo(ZoneType.Hand));
+        }
     }
 }

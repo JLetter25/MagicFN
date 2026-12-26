@@ -142,6 +142,18 @@ namespace Commander.Tests
             Assert.That(report.Warnings.Any(w => w.Rule == ValidationRule.CommanderEligibility), Is.EqualTo(!isEligible));
         }
 
+        // 903.11: a Commander game has no cards outside the game.
+        [TestCase("You may reveal a sorcery card you own from outside the game and put it into your hand. Exile Burning Wish.", true)]
+        [TestCase("Learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)", false)]
+        [TestCase("Draw a card.", false)]
+        public void CardsThatLookOutsideTheGameGetAWarning(string oracleText, bool isWarned)
+        {
+            Swap("Test Card", 1, "Sorcery", "G", oracleText);
+            var report = Validate();
+            Assert.That(report.IsValid, Is.True);
+            Assert.That(report.Warnings.Any(w => w.Rule == ValidationRule.OutsideTheGame && w.CardName == "Test Card"), Is.EqualTo(isWarned));
+        }
+
         [TestCase("banned", "is banned")]
         [TestCase("not_legal", "is not legal")]
         public void IllegalCardIsAnError(string status, string expected)

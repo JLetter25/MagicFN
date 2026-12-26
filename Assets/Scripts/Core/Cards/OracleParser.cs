@@ -706,7 +706,7 @@ namespace Commander.Core.Cards
                 usesX |= _scope.UsesX && _scope.X == null;
                 if (choose.Groups["own"].Success && _scope.Targets.Count(t => t.Players != null) != 1) return null;
                 foreach (var target in choose.Groups["own"].Success ? _scope.Targets.Where(t => t.Players != null) : Array.Empty<TargetSpec>()) target.IsDistinct = true;
-                modes.Add(new Mode(option, effect, _scope.Targets.ToArray()));
+                modes.Add(new Mode(effect is OutsideTheGame ? option + " (A Commander game has no such cards.)" : option, effect, _scope.Targets.ToArray()));
             }
             (_scope.UsesX, _scope.X) = (usesX, usesX ? null : _scope.X);
             switch (choose.Groups["count"].Value.ToLowerInvariant())

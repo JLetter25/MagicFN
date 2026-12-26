@@ -7470,6 +7470,10 @@ namespace Commander.Tests
                 "+1: Reveal the top two cards of your library. An opponent chooses one of them. Put that card into your hand and exile the other with a silver " +
                 "counter on it.\n−1: Put a card you own with a silver counter on it from exile into your hand.\n−2: Create a 0/0 colorless Construct artifact " +
                 "creature token with \"This token gets +1/+1 for each artifact you control.\"", loyalty: 5),
+            Card("Karn, the Great Creator", "{4}", "Legendary Planeswalker — Karn",
+                "Activated abilities of artifacts your opponents control can't be activated.\n+1: Until your next turn, up to one target noncreature artifact " +
+                "becomes an artifact creature with power and toughness each equal to its mana value.\n−2: You may reveal an artifact card you own from outside the " +
+                "game or choose a face-up artifact card you own in exile. Put that card into your hand.", loyalty: 5),
             Card("Karplusan Minotaur", "{2}{R}{R}", "Creature — Minotaur Warrior",
                 "Cumulative upkeep—Flip a coin. (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay " +
                 "its upkeep cost for each age counter on it.)\nWhenever you win a coin flip, this creature deals 1 damage to any target.\nWhenever you " +
@@ -8729,6 +8733,8 @@ namespace Commander.Tests
                 "Whenever Mastermind Plum attacks, exile up to one target card from a graveyard. If an artifact card was exiled this way, create a Treasure token. " +
                 "(It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nWhenever you cast a spell, if mana from a Treasure was spent " +
                 "to cast it, you draw a card and you lose 1 life.", "2", "2"),
+            Card("Mastermind's Acquisition", "{2}{B}{B}", "Sorcery",
+                "Choose one —\n• Search your library for a card, put it into your hand, then shuffle.\n• Put a card you own from outside the game into your hand."),
             Card("Mathemagics", "{X}{X}{U}{U}", "Sorcery",
                 "Target player draws 2ˣ cards. (2⁰ = 1, 2¹ = 2, 2² = 4, 2³ = 8, 2⁴ = 16, 2⁵ = 32, and so on.)"),
             Card("Matter Reshaper", "{2}{C}", "Creature — Eldrazi",

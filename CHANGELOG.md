@@ -74,6 +74,8 @@ Changes are first listed under Unreleased. To make a version:
   - When several cards change the mana of a land (Damping Sphere, Contamination, Mana Reflection), you get the order that gives the most.
   - Fellwar Stone, Reflecting Pool and their like see what the lands would make right now, also with Contamination.
   - Roaming Throne doubles these abilities, too.
+- **Cards that look for others outside the game** do everything else that they say, such as Karn, the Great Creator and Mastermind's Acquisition. The official rules give a
+  Commander game no cards outside the game, so they find none there. The deck check says so for every such card.
 - With Gaddock Teeg in the game, a card without a mana cost, such as Ancestral Vision, no longer causes an error.
 - **An ability that moves a card to or from a library is no mana ability any more,** as in the rules of 2026: Millikin, Deranged Assistant, Chromatic Sphere and Selvala, Explorer
   Returned use the stack, and cannot be used while something is paid.

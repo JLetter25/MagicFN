@@ -29,6 +29,9 @@ namespace Commander.Core.Cards
             (@"(?<=— |, then )\[[-\u2212](\d+)\](?!:)", "remove $1 loyalty counters from ~"),
             (@"(?<=~ deals damage equal to the number of loyalty counters on )it\b", "~"),
             (@"(?<=^Whenever you waterbend, earthbend, firebend, or airbend, .+ if you've )done all four\b", "waterbent and earthbent and firebent and airbent"),
+            // A Commander game has no cards outside the game (903.11), so only the other places are left.
+            (@"\bYou may reveal an? [^.""]*?card you own from outside the game or (choose an? face-up [^.""]*?card you own in exile\.)", "You may $1"),
+            (@"\b(search your library), graveyard, and/or outside the game for (an? [^.,""]*?card) you own\b", "$1 and/or graveyard for $2"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines

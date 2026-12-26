@@ -291,7 +291,7 @@ namespace Commander.Tests
             game.Resolve(0, MockDecks.Card("Trade", "{U}", "Instant", "Exchange control of target noncreature spell and target creature."), "U", On(gift), On(bear));
             Assert.That((bear.ControllerId, game.State.Stack.Single().ControllerId), Is.EqualTo((1, 0)));
             game.ResolveStack();
-            Assert.That((game.State.Players.Select(p => p.Life).ToArray(), gift.OwnerId, gift.Zone), Is.EqualTo((new[] { 45, 40 }, 1, ZoneType.Graveyard)));
+            Assert.That((game.Player(0).Life, game.Player(1).Life, gift.OwnerId, gift.Zone), Is.EqualTo((45, 40, 1, ZoneType.Graveyard)));
         }
 
         // ---------------------------------------------------------------- Mana

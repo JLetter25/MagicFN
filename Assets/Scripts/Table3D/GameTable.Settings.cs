@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using Commander.Client;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -18,7 +19,7 @@ namespace Commander.Table3D
         /// <summary>For how long, in seconds, the game waits until the window has its new size.</summary>
         private const float ResizeTime = 2;
 
-        private Coroutine _centering;
+        private Coroutine _placing;
         private LocalSettings _local;
         private GameAudio _audio;
         private SettingsPanel _settings;
@@ -31,7 +32,7 @@ namespace Commander.Table3D
             _local = LocalSettings.FromText(PlayerPrefs.GetString(LocalKey));
             _audio = new GameAudio(_local, gameObject);
             ApplyLocalSettings();
-            if (_local.Width > 0) ApplyDisplay();
+            if (_local.Width > 0 || FindOtherMonitor() != null) ApplyDisplay();
         }
 
         private void UnloadSettings()
@@ -76,6 +77,7 @@ namespace Commander.Table3D
             if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
             if (_settings.IsOpen) _settings.Close();
             else if (_help.IsOpen) _help.Close();
+            else if (_stats.IsOpen) _stats.Close();
             else if (_onlinePanel.IsOpen) _onlinePanel.Close();
             else if (!_isAtTable && _match.IsOpen) OpenMainMenu();
             else OpenSettings();
@@ -92,27 +94,47 @@ namespace Commander.Table3D
             ShowEveryStep();
         }
 
+        /// <summary>The monitor that was chosen, if the game is on another one now. Null when it is there already or not connected.</summary>
+        private DisplayInfo? FindOtherMonitor()
+        {
+            if (Application.isEditor) return null;
+            var monitors = SettingsPanel.FindMonitors();
+            return _local.FindMonitor(monitors.Select(m => m.name).ToList()) is int place && !monitors[place].Equals(Screen.mainWindowDisplayInfo) ? monitors[place] : (DisplayInfo?)null;
+        }
+
         private void ApplyDisplay()
         {
             if (Application.isEditor) return; // The editor decides the size.
+            if (_placing != null) StopCoroutine(_placing);
+            _placing = StartCoroutine(PlaceWindow());
+        }
+
+        /// <summary>Goes to the chosen monitor and takes the chosen size there. Both take several frames.</summary>
+        private IEnumerator PlaceWindow()
+        {
+            // The size has to fit the monitor that the game is on in the end, so moving comes first. Unity keeps full screen on the way.
+            if (FindOtherMonitor() is DisplayInfo other)
+            {
+                yield return Screen.MoveMainWindowTo(other, new Vector2Int(Mathf.Max(0, other.workArea.x), Mathf.Max(0, other.workArea.y)));
+                yield return null;
+            }
             // Of the monitor that the game is on, which need not be the main one.
             var monitor = Screen.mainWindowDisplayInfo;
             var (width, height) = _local.FindSize(monitor.width, monitor.height);
             Screen.SetResolution(width, height, _local.IsFullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
-            if (_centering != null) StopCoroutine(_centering);
-            _centering = _local.IsFullscreen ? null : StartCoroutine(CenterWindow(width, height));
+            // The size changes at the end of the frame, or later when the game enters or leaves the full screen.
+            var until = Time.unscaledTime + ResizeTime;
+            do yield return null;
+            while (Time.unscaledTime < until && (Screen.fullScreen != _local.IsFullscreen || Screen.width != width || Screen.height != height));
+            yield return null;
+            if (!Screen.fullScreen) yield return CenterWindow(width, height);
+            _placing = null;
+            if (_settings?.IsOpen == true) _settings.ShowDisplay(); // It says which monitor and sizes there are.
         }
 
         /// <summary>A window grows from where it is, and its edges could leave the screen, with the button that closes it.</summary>
-        private IEnumerator CenterWindow(int width, int height)
+        private static IEnumerator CenterWindow(int width, int height)
         {
-            // The size changes at the end of the frame, or later when the game leaves the full screen.
-            var until = Time.unscaledTime + ResizeTime;
-            do yield return null;
-            while (Time.unscaledTime < until && (Screen.fullScreen || Screen.width != width || Screen.height != height));
-            yield return null;
-            _centering = null;
-            if (Screen.fullScreen) yield break;
             var monitor = Screen.mainWindowDisplayInfo;
             var free = monitor.workArea;
             yield return Screen.MoveMainWindowTo(monitor, new Vector2Int(free.x + Mathf.Max(0, (free.width - width) / 2), free.y + Mathf.Max(0, (free.height - height) / 2)));

@@ -25,6 +25,7 @@ namespace Commander.Table3D
         private const float ButtonGuard = 0.35f;
 
         private HelpPanel _help;
+        private StatsPanel _stats;
         private Label _wordHelp;
         private Button _everyStep;
         private TableCard _explainedCard;
@@ -33,12 +34,14 @@ namespace Commander.Table3D
         private float _mainTextSince;
 
         /// <summary>A window covers the table, so keys and clicks are not for the game.</summary>
-        private bool IsWindowOpen => _settings.IsOpen || _help.IsOpen;
+        private bool IsWindowOpen => _settings.IsOpen || _help.IsOpen || _stats.IsOpen;
 
         private void AddHelp(VisualElement root)
         {
             _help = new HelpPanel();
             root.Add(_help);
+            _stats = new StatsPanel();
+            root.Add(_stats);
 
             _wordHelp = _tableArea.Add(new Label { name = "word-help", pickingMode = PickingMode.Ignore }, "word-help");
             _wordHelp.styleSheets.Add(Resources.Load<StyleSheet>(HelpPanel.StyleSheetResource));
@@ -48,6 +51,8 @@ namespace Commander.Table3D
 
             _turnBar.Insert(_turnBar.IndexOf(_logButton), new Button(_help.Open) { text = "Help (H)", name = "open-help" });
             _turnBar.Q<Button>("open-help").AddToClassList("quiet-button");
+            _turnBar.Insert(_turnBar.IndexOf(_logButton), new Button(OpenStats) { text = "Stats (S)", name = "open-stats", tooltip = "What everybody did in numbers, in a turn and in the whole game." });
+            _turnBar.Q<Button>("open-stats").AddToClassList("quiet-button");
             // Only there while it is on, so that nobody wonders why the game stops so often.
             _everyStep = new Button(ToggleEveryStep) { text = "Every step (E)", name = "every-step", tooltip = "The game stops at every step in which you can do something." };
             _everyStep.AddToClassList("view");
@@ -66,6 +71,8 @@ namespace Commander.Table3D
             PlayerPrefs.SetInt(HelpSeenKey, 1);
             _help.Open();
         }
+
+        private void OpenStats() => _stats.Open(_game.GetStats(), NameOf);
 
         private void ToggleEveryStep()
         {

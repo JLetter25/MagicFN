@@ -132,14 +132,15 @@ namespace Commander.Core.Effects
             var open = new List<CardInstance>();
             foreach (var card in cards)
             {
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: where does {card.Name} go? An opponent takes one pile for your hand and sees only the face-up one.", card.InstanceId, "Into the face-up pile", "Into the face-down pile");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: where does {card.Name} go? An opponent takes one pile for your hand and sees only the face-up one.", card.InstanceId, "Into the face-up pile", "Into the face-down pile")
+                    .Showing(cards, o => cards.IndexOf(o) >= cards.IndexOf(card) ? null : open.Contains(o) ? "face up" : "face down");
                 yield return ask;
                 if (ask.IsYes) open.Add(card);
             }
             var hidden = cards.Except(open).ToList();
             var names = open.Count == 0 ? "nothing" : string.Join(", ", open.Select(o => o.Name));
             c.Game.Write($"{c.Controller.Name} makes a face-up pile with {names}, and a face-down pile with {Wording.Count(hidden.Count, "card")}.");
-            var pick = ChoiceRequest.YesOrNo(chooser, $"{c.Source.Name}: which pile goes into {c.Controller.Name}'s hand? The other goes into the graveyard.", c.Source.InstanceId, $"Face up: {names}", $"Face down: {Wording.Count(hidden.Count, "card")}").OrSomebodyElse();
+            var pick = ChoiceRequest.YesOrNo(chooser, $"{c.Source.Name}: which pile goes into {c.Controller.Name}'s hand? The other goes into the graveyard.", c.Source.InstanceId, $"Face up: {names}", $"Face down: {Wording.Count(hidden.Count, "card")}").Showing(open, _ => "face up").OrSomebodyElse();
             yield return pick;
             c.Game.MoveCards((pick.IsYes ? open : hidden).Select(o => o.InstanceId).ToList(), ZoneType.Hand);
             c.Game.MoveCards((pick.IsYes ? hidden : open).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
@@ -180,7 +181,7 @@ namespace Commander.Core.Effects
             c.Game.Write($"{c.Controller.Name} looks at the top {Wording.Count(cards.Count, "card")} of their library.");
             var options = cards.Where(o => filter.Matches(o, c)).ToList();
             var ask = new ChoiceRequest(ChoiceType.Card, c.ControllerId, $"{c.Source.Name}: you see {string.Join(", ", cards.Select(o => o.Name).DefaultIfEmpty("nothing"))}. Which one do you put onto the battlefield?",
-                options.Select(o => new ChoiceOption("Put " + o.Name, cardId: o.InstanceId)).Append(new ChoiceOption("None")), c.Source.InstanceId);
+                options.Select(o => new ChoiceOption("Put " + o.Name, cardId: o.InstanceId)).Append(new ChoiceOption("None")), c.Source.InstanceId).Showing(cards);
             yield return ask;
             if (ask.CardId is int id)
             {

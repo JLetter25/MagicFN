@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -114,6 +115,20 @@ namespace Commander.Core.State
         public int? SubjectCardId { get; }
 
         /// <summary>
+        /// The cards that the player looks at while they answer, with a word on each, such as those of a scry. Whoever is asked may know all of
+        /// them. Empty when the question is only about its subject or about its options.
+        /// </summary>
+        public IReadOnlyList<(int CardId, string Note)> Shown { get; private set; } = Array.Empty<(int, string)>();
+
+        /// <param name="cards">Only cards that the player may look at.</param>
+        /// <param name="note">What to say about each, such as what was decided about it, or null.</param>
+        internal ChoiceRequest Showing(IEnumerable<CardInstance> cards, Func<CardInstance, string> note = null)
+        {
+            Shown = cards.Select(c => (c.InstanceId, note?.Invoke(c) ?? "")).ToList();
+            return this;
+        }
+
+        /// <summary>
         /// True when the question tells the player something. It is then asked even if there is only one answer.
         /// </summary>
         public bool IsAlwaysAsked { get; internal set; }
@@ -186,6 +201,9 @@ namespace Commander.Core.State
 
         /// <summary>The card the question is about, if there is a single one.</summary>
         public int? CardId { get; }
+
+        /// <summary>See <see cref="ChoiceRequest.Shown"/>.</summary>
+        public IReadOnlyList<(int CardId, string Note)> Shown => Request?.Shown ?? Array.Empty<(int, string)>();
 
         /// <summary>Set when an effect asked, and null for questions from the rules of the game.</summary>
         internal ChoiceRequest Request { get; set; }

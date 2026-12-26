@@ -309,7 +309,7 @@ namespace Commander.Core.Cards
                 return ParseType(type) == null ? null : new Condition(text, c => c.State.History.Any(e => e.Type == TriggerType.DealsDamage && e.Moment == c.Trigger?.Moment && e.PlayerId is int id && id != c.ControllerId &&
                     (e.Snapshot?.Looks ?? e.Card.Effective).HasType(type)));
             }
-            if (NotAttacking.IsMatch(text)) return new Condition(text, c => !(c.State.Step == TurnStep.DeclareAttackers && c.State.Combat?.Attackers.Any(a => a.CardId == c.Trigger?.Card?.InstanceId) == true && c.State.Stack.Count == 0));
+            if (NotAttacking.IsMatch(text)) return new Condition(text, c => c.Trigger?.IsByAttacking != true);
             match = OpponentWithHand.Match(text);
             if (match.Success && _scope.ThatPlayer is PlayerSet player)
             {

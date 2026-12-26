@@ -744,7 +744,7 @@ namespace Commander.Core.Effects
             var from = _from.Find(context).FirstOrDefault();
             var to = _to.Find(context).FirstOrDefault();
             if (from == null || to == null || from == to) yield break;
-            var types = from.Counters.Where(c => c.Value > 0 && (Type == null || c.Key == Type) && context.Game.CanGetCounters(to.InstanceId, c.Key)).Select(c => c.Key).ToList();
+            var types = CounterMoves.FindRemovable(context, from).Select(c => c.Name).Where(type => (Type == null || type == Type) && context.Game.CanGetCounters(to.InstanceId, type)).ToList();
             if (types.Count == 0) yield break;
             var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: which counter moves?", types.Select((t, i) => new ChoiceOption(t, value: i)), context.Source.InstanceId);
             yield return ask;

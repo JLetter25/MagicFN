@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -33,7 +34,15 @@ namespace Commander.Table3D
                 var prompt = name != null && choice.Prompt.StartsWith(name, StringComparison.Ordinal) ? choice.Prompt.Substring(name.Length) : choice.Prompt;
                 lines.AddRange(WordHelp.ExplainWords(prompt + " " + cause, 2));
             }
+            if (FindOtherSide(state, choice) is string side) lines.Add($"The other side is {side}");
             return string.Join(" ", lines);
+        }
+
+        /// <summary>For "Transform Dowsing Dagger?": what it becomes, because only the side that is up now can be seen on the table.</summary>
+        private static string FindOtherSide(GameState state, PendingChoice choice)
+        {
+            if (!((choice.CardId ?? FindAsking(state, choice)?.SourceCardId) is int id) || !state.TryGetCard(id, out var card) || !card.IsKnownTo(choice.PlayerId)) return null;
+            return choice.Prompt.IndexOf("ransform " + card.Name, StringComparison.Ordinal) < 0 ? null : ActionFacts.DescribeOtherSide(card);
         }
 
         /// <summary>The ability that asks, in its own words, or null when the question has them already.</summary>

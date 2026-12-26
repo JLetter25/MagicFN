@@ -94,6 +94,14 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- How it was cast
 
+        /// <summary>The mana that was spent on the spell that an ability triggered for, also when that spell has been countered (608.2h).</summary>
+        private static IReadOnlyList<ManaType> FindManaSpent(EffectContext c) =>
+            c.Trigger?.Item?.ManaSpent ?? (c.Trigger?.Card is CardInstance card ? c.Remember(card).ManaSpent : Array.Empty<ManaType>());
+
+        /// <summary>How much less that was than the mana value, which is the one that the spell had on the stack.</summary>
+        private static int CountManaSaved(EffectContext c) =>
+            c.Trigger?.Card is CardInstance card ? Math.Max(0, c.Remember(card).ManaValue - FindManaSpent(c).Count) : 0;
+
         private Condition ParseConditionOfCasting(string text)
         {
             var lower = text.ToLowerInvariant();

@@ -256,6 +256,19 @@ namespace Commander.Core.State
         internal List<TurnStep> ExtraPhases { get; } = new List<TurnStep>();
         internal TurnStep? StepAfterExtraPhases { get; set; }
 
+        /// <summary>How many combat phases are still to come this turn, seen from a main phase. Cards add some (500.8) and skip others (500.11).</summary>
+        public int CombatsAhead
+        {
+            get
+            {
+                if (!Step.IsMainPhase()) return 0;
+                var active = GetPlayer(ActivePlayerId);
+                if (FindRules(RuleType.SkipsStep, active).Any(r => r.Ability.Rule.Step == TurnStep.BeginningOfCombat)) return 0;
+                var combats = ExtraPhases.Append(StepAfterExtraPhases ?? Step + 1).Count(s => s == TurnStep.BeginningOfCombat);
+                return Math.Max(0, combats - active.StepsToSkip.Count(s => s == TurnStep.BeginningOfCombat));
+            }
+        }
+
         /// <summary>How many more upkeep steps follow this one, for "an additional upkeep step after this step".</summary>
         internal int MoreUpkeeps { get; set; }
 

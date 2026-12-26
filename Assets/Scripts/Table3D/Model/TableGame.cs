@@ -132,6 +132,7 @@ namespace Commander.Table3D
         private IReadOnlyList<GameAction> _plays;
         private IReadOnlyList<PlayByHand> _playsByHand;
         private IReadOnlyList<CastSpell> _playsWithHelp;
+        private bool? _canGoToCombat;
         private string _loopStop;
         private string _notice;
 
@@ -420,6 +421,7 @@ namespace Commander.Table3D
             _plays = null;
             _playsByHand = null;
             _playsWithHelp = null;
+            _canGoToCombat = null;
             Combat = null;
             _next = null;
             _isResponse = _isHeld = false;
@@ -582,7 +584,7 @@ namespace Commander.Table3D
                     // Whoever may respond is told with the name of what they may respond to.
                     return State.Stack.Count > 0 && State.Decision != DecisionType.Priority ? $"{DescribeMoment()} {WaitingFor}." : $"{WaitingFor}.";
                 }
-                var turn = Actor == _seat ? "Your turn." : $"You control {NameOf(Actor)} this turn.";
+                var turn = (Actor == _seat ? "Your turn." : $"You control {NameOf(Actor)} this turn.") + DescribeAddedCombats();
                 if (_isResponse) return $"{DescribeMoment()} Click a glowing card to {(State.ActivePlayerId == Actor ? "use it now" : "respond")}.";
                 if (_next != null || !IsYourTurnToDecide) return DescribeMoment();
                 switch (State.Decision)
@@ -605,7 +607,7 @@ namespace Commander.Table3D
                 if (CanPlaySomething) return $"{turn} Click a glowing card to play it.";
                 if (CanPlayByHand) return $"{turn} {DescribePlaysByHand()}";
                 if (PlaysWithHelp.Count > 0) return $"{turn} You can still play {State.GetCard(PlaysWithHelp[0].CardId).Name} if another player helps to pay for it. Click it to ask.";
-                return State.Step == TurnStep.PrecombatMain && CanAttack ? $"{turn} There is nothing left to play, but you can attack." : $"{turn} There is nothing left to do.";
+                return CanGoToCombat ? $"{turn} There is nothing left to play, but you can {(CanAttack ? "attack" : "go to combat")}." : $"{turn} There is nothing left to do.";
             }
         }
 
@@ -698,7 +700,7 @@ namespace Commander.Table3D
                         return Combat.ConfirmText is string text ? new TableButton(text, ConfirmPicks) : null;
                     case DecisionType.AssignDamage: return new TableButton("Deal Damage", () => Submit(LegalActionGenerator.GetLegalActions(State, Actor)[0]));
                 }
-                if (State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("Go to Combat", () => Submit(new PassPriority(Actor)));
+                if (CanGoToCombat) return new TableButton("Go to Combat", () => Submit(new PassPriority(Actor)));
                 return State.Step == TurnStep.DeclareBlockers ? new TableButton("Deal Damage", () => Submit(new PassPriority(Actor))) : new TableButton("End Turn", EndTurn);
             }
         }
@@ -731,12 +733,23 @@ namespace Commander.Table3D
                 if (IsOver || !IsYourTurnToDecide) return null;
                 if (_isResponse) return _isHeld ? null : new TableButton("Wait", Hold);
                 if (_next != null) return null;
-                if (State.Decision == DecisionType.Priority && State.Step == TurnStep.PrecombatMain && CanAttack) return new TableButton("End Turn", EndTurn);
+                if (State.Decision == DecisionType.Priority && CanGoToCombat) return new TableButton("End Turn", EndTurn);
                 return Combat?.SecondButton;
             }
         }
 
         private bool CanAttack => LegalActionGenerator.GetPossibleAttacks(State, Actor).Count > 0;
+
+        /// <summary>In your main phases, also after the first combat when a card such as Aggravated Assault gives you another one.</summary>
+        private bool CanGoToCombat => (bool)(_canGoToCombat ?? (_canGoToCombat = LegalActionGenerator.CanGoToCombat(State, Actor)));
+
+        /// <summary>Combats that a card has given you besides the usual one, so that nobody ends the turn without them by mistake.</summary>
+        private string DescribeAddedCombats()
+        {
+            var combats = State.CombatsAhead;
+            if (State.Step == TurnStep.PrecombatMain) return combats > 1 ? $" You have {combats} combats." : "";
+            return combats == 0 ? "" : combats == 1 ? " You have another combat." : $" You have {combats} more combats.";
+        }
 
         /// <summary>Goes through the rest of the turn without attacking, unless a creature has to.</summary>
         private ActionResult EndTurn()

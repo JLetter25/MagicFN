@@ -114,9 +114,10 @@ namespace Commander.Core.Engine
 
         private static int FindWhoDecides(CardInstance card) => card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Stack ? card.ControllerId : card.OwnerId;
 
-        /// <summary>903.9b. Of a merged permanent only the card that is the commander goes there (903.9c).</summary>
+        /// <summary>903.9b. Of a merged permanent only the card that is the commander goes there (903.9c). One that Command Beacon takes out of the command zone could only stay there, so nobody is asked.</summary>
         private HeldQuestion AskAboutCommander(CardMove move, CardInstance card, CardInstance part)
         {
+            if (card.Zone == ZoneType.Command) return null;
             var destination = FindDestination(move, card).Zone;
             if (destination != ZoneType.Hand && destination != ZoneType.Library) return null;
             var place = destination == ZoneType.Hand ? "hand" : "library";

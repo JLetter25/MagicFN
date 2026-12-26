@@ -366,7 +366,7 @@ namespace Commander.Core.Cards
                 if (Regex.IsMatch(where.Groups["rest"].Value, "^return ~ to the battlefield with X ", Options)) x = x?.Once();
                 // "Look at the top X cards, where X is the number of lands you control": "those cards" are not the lands.
                 (_scope.It, _scope.That, _scope.Those) = (after, those, named);
-                return x == null ? null : effect;
+                return x == null ? null : AfterChoices(effect, sentence);
             });
         }
 

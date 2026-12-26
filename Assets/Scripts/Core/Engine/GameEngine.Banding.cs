@@ -81,7 +81,9 @@ namespace Commander.Core.Engine
         {
             foreach (var block in blocks)
             {
-                Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = State.GetCard(block.AttackerId), Source = State.GetCard(block.BlockerId), PlayerId = playerId, IsEntering = isEntering });
+                var (attacker, blocker) = (State.GetCard(block.AttackerId), State.GetCard(block.BlockerId));
+                Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = attacker, Source = blocker, PlayerId = playerId });
+                if (!isEntering) Trigger(new TriggerEvent(TriggerType.BlocksCreature) { Card = blocker, Source = attacker, PlayerId = playerId });
             }
             foreach (var attacker in becameBlocked.Distinct().Select(State.GetCard))
             {

@@ -44,7 +44,8 @@ namespace Commander.Core.Cards
             {
                 if (!(p.ParseSentence(m.Groups["first"].Value) is DestroyPermanent destroy)) return null;
                 destroy.SelectsCards = true;
-                return new Sequence(destroy, new SplitInHalf(new CardSet("what died", c => c.Selected.Select(c.State.GetCard).Where(x => x.Zone == ZoneType.Graveyard || x.IsToken))));
+                // It did not die when it was destroyed and went somewhere else than into the graveyard (700.4).
+                return new Sequence(destroy, new SplitInHalf(new CardSet("what died", c => c.MovedCards.Where(moved => moved.To == ZoneType.Graveyard && c.Selected.Contains(moved.Card.CardId)).Select(moved => c.State.GetCard(moved.Card.CardId)).Distinct())));
             }),
             new Rule(@"Sacrifice (?<what>an? [^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
@@ -523,7 +524,7 @@ namespace Commander.Core.Cards
             new Rule("(?<cards>target .+?|that creature|it|that token|those tokens|those creatures|they) attacks? (?:this turn|this combat) if able", (p, m) =>
                 p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }) { IsOnlyThisCombat = m.Value.Contains("this combat") }, allowGroups: true)),
             new Rule("(?<cards>.+? your opponents control) attack each combat if able and attack a player other than you if able until your next turn", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
-                ? new ChangeEvenLater(filter, c => new Modification { Keywords = new[] { Keyword.GoadedBy + c.ControllerId } }, Duration.UntilYourNextTurn) : null),
+                ? new ChangeEvenLater(filter, c => new Modification { Keywords = new[] { Keyword.MustAttack, Keyword.AttacksOthersThan + c.ControllerId } }, Duration.UntilYourNextTurn) : null),
             new Rule("(?<cards>.+?) gains? (?<keywords>[a-z, ]+?),? and \"(?<quoted>[^\"]+)\" until end of turn", (p, m) =>
             {
                 var (keywords, abilities) = (ParseKeywords(m.Groups["keywords"].Value), ParseQuoted(m.Groups["quoted"].Value));
@@ -547,7 +548,9 @@ namespace Commander.Core.Cards
                 var target = p.AddStackTarget(m.Groups["what"].Value);
                 return target < 0 ? null : new Retarget(target) { To = p._scope.This };
             }),
-            new Rule("put your commander into your hand from the command zone", (p, m) => new MoveToZone(new CardSet("your commander", c => c.Controller.GetZone(ZoneType.Command).Where(x => x.IsCommander).Take(1)), ZoneType.Hand)),
+            // With two commanders there, you choose one.
+            new Rule("put your commander into your hand from the command zone", (p, m) => new Sequence(
+                new ChooseCards(PlayerSet.You, new CardFilter("commander you own") { Where = (card, _) => card.IsCommander }, ZoneType.Command, 1) { IsFromOwn = true, Sentence = m.Value }, new MoveToZone(CardSet.Selected, ZoneType.Hand))),
             new Rule("copy (?:~|this spell)(?<times> twice)?(?:(?:\\.| and) (?:you )?may choose (?:a )?new targets? for the cop(?:y|ies))?", (p, m) =>
                 // In "When you cast this spell, ... you may copy it" the spell is what was cast, and not the ability that is resolving.
                 !p._isSpell ? null : new CopyOnStack(StackTargets.ThisSpell, m.Groups["times"].Success ? 2 : 1) { MayChooseTargets = m.Value.Contains("choose") })

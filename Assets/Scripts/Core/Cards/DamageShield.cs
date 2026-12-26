@@ -31,10 +31,10 @@ namespace Commander.Core.Cards
             _isPermanentSpell = then == null && card.Zone == Models.ZoneType.Stack && card.Effective.IsPermanent;
         }
 
-        /// <summary>Whether this is what deals the damage. A permanent spell is also the permanent that it becomes.</summary>
-        /// <summary>Whether it is this card as it is now.</summary>
+        /// <summary>Whether it is this card as it is now. A permanent spell is also the permanent that it becomes.</summary>
         public bool Is(CardInstance card) => card == _card && (card.ZoneChangeCount == _zoneChanges || (_isPermanentSpell && card.ZoneChangeCount == _zoneChanges + 1));
 
+        /// <summary>Whether this is what deals the damage.</summary>
         public bool Deals(DamagePart part) => part.Source == _card && (part.ZoneChangeCount == _zoneChanges || (_isPermanentSpell && part.ZoneChangeCount == _zoneChanges + 1));
     }
 

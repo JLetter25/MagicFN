@@ -109,7 +109,7 @@ namespace Commander.Core.Cards
                 var filter = ParseMoved(match.Groups["what"].Value);
                 return filter == null ? null : new Condition(text, c => c.MovedCards.Any(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Hand && m.Card.CardId != c.Source.InstanceId && filter.MatchesSnapshot(m.Card, c)));
             }
-            if (NoneAttackedYou.IsMatch(text)) return new Condition(text, c => c.State.Combat?.Attackers.Any(a => a.Target.PlayerId == c.ControllerId) != true);
+            if (NoneAttackedYou.IsMatch(text)) return new Condition(text, c => !FindAttacks(c, null, false, onSamePlayer: false).Any(e => e.DoneTo == c.ControllerId));
             match = WasHurtBy.Match(text);
             if (match.Success)
             {

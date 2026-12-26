@@ -92,10 +92,10 @@ namespace Commander.Core.Cards
         public int TapCount { get; internal set; }
         public CardFilter Tap { get; internal set; }
 
-        /// <summary>For "return a land you control to its owner's hand".</summary>
         /// <summary>For crew: tap any number of creatures with at least this much power together.</summary>
         public int TapPower { get; internal set; }
 
+        /// <summary>For "return a land you control to its owner's hand".</summary>
         public int ReturnCount { get; internal set; }
         public CardFilter Return { get; internal set; }
 

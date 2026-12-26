@@ -109,7 +109,7 @@ namespace Commander.Core.Cards
                 return new CastNow(new CardSet("those cards", c => hand ? c.Controller.Hand.Concat(c.Controller.Graveyard) : c.Controller.Graveyard), spells) { IsFree = false, PaysLifeInstead = m.Groups["life"].Success };
             }),
             new Rule("you may cast a (?<what>[a-z ]*?spell) from your hand, from your graveyard, or from among cards you own in exile without paying its mana cost", (p, m) => p.ParseSpells(m.Groups["what"].Value)?.Filter is CardFilter spells
-                ? new CastNow(new CardSet("those cards", c => c.Controller.Hand.Concat(c.Controller.Graveyard).Concat(c.State.Cards.Where(o => o.Zone == ZoneType.Exile && o.OwnerId == c.ControllerId))), spells) : null),
+                ? new CastNow(new CardSet("those cards", c => c.Controller.Hand.Concat(c.Controller.Graveyard).Concat(c.State.Cards.Where(o => o.Zone == ZoneType.Exile && o.OwnerId == c.ControllerId && !o.IsHidden))), spells) : null),
             new Rule(@"(?<may>you may )?return (?<what>(?:up to one )?target [^.]*? cards?) with mana value (?<how>equal to|less than or equal to) (?<n>that spell's mana value|the number of [^.]+? in your graveyard) from your graveyard to (?<to>your hand|the battlefield)", (p, m) =>
             {
                 var before = p._scope.Targets.Count;

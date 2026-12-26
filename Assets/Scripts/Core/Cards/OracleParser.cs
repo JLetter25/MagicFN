@@ -82,12 +82,13 @@ namespace Commander.Core.Cards
         {
             public List<TargetSpec> Targets = new List<TargetSpec>();
 
-            /// <summary>Things to do before the current effect, such as choosing a card.</summary>
             /// <summary>What players have just voted for, such as "time" and "money".</summary>
             public string[] Votes = new string[0];
 
             /// <summary>Whether players have voted for players.</summary>
             public bool IsVoteForPlayer;
+
+            /// <summary>Things to do before the current effect, such as choosing a card.</summary>
             public List<Effect> Before = new List<Effect>();
             public CardSet This = CardSet.Source;
 

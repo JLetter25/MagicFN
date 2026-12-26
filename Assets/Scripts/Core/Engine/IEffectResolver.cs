@@ -105,6 +105,9 @@ namespace Commander.Core.Engine
 
         /// <summary>False while something says that it cannot get counters of this kind.</summary>
         bool CanGetCounters(int cardId, string counterType);
+
+        /// <summary>False while something says that counters of this kind can't be removed from it.</summary>
+        bool CanLoseCounters(int cardId, string counterType);
         void AddPoison(int playerId, int amount);
 
         /// <summary>Energy, experience and the like.</summary>
@@ -368,7 +371,6 @@ namespace Commander.Core.Engine
         /// <summary>Sets up an ability that triggers later.</summary>
         void AddDelayedTrigger(DelayedTrigger trigger);
 
-        /// <summary>Puts a creature into the current combat as an attacker, which does not count as declaring it.</summary>
         /// <summary>For "when you do": puts an ability on the stack the next time that somebody would get priority.</summary>
         void AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened);
 
@@ -388,6 +390,7 @@ namespace Commander.Core.Engine
         /// <summary>For things that only abilities take notice of, such as scrying.</summary>
         void Report(TriggerEvent happened);
 
+        /// <summary>Puts a creature into the current combat as an attacker, which does not count as declaring it.</summary>
         void PutIntoAttack(int cardId, GameTarget target);
 
         /// <summary>Lets an attacking creature attack somebody else, which does not count as attacking again.</summary>

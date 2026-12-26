@@ -120,7 +120,7 @@ namespace Commander.Core.Cards
             var match = PowerOfFallen.Match(text);
             if (match.Success && ParseType(match.Groups["what"].Value) is string type)
             {
-                return new Amount(text, c => c.State.History.Where(e => e.Type == TriggerType.Dies && e.Snapshot?.Looks.HasType(type) == true).Sum(e => Math.Max(0, e.Snapshot.Power)));
+                return new Amount(text, c => Math.Max(0, c.State.History.Where(e => e.Type == TriggerType.Dies && e.Snapshot?.Looks.HasType(type) == true).Sum(e => e.Snapshot.Power)));
             }
             return null;
         }

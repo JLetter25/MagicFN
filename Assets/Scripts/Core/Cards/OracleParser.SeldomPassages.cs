@@ -45,8 +45,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex SacrificesOthers = new Regex(@"\b(?:sacrifice|discard|exile) an?\b", Options);
 
-        /// <summary>A card from a pile or library, "with different names" and the like: what may not be the same twice.</summary>
-        /// <summary>Says of two cards whether they differ in this.</summary>
+        /// <summary>For cards "with different names" and the like: says of two cards whether they differ in this.</summary>
         private static Func<CardInstance, CardInstance, bool> FindDifference(string what)
         {
             switch (what.ToLowerInvariant())

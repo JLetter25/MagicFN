@@ -194,10 +194,10 @@ namespace Commander.Core.Cards
                     return new Amount(text, c => which.Recall(c).Sum(c.CountManaSpent));
                 }
                 if (!isSource && which?.Text != CardSet.TriggerCard.Text) return null;
-                return new Amount(text, c => ((isSource ? c.Source.ManaSpent : c.Trigger?.Item?.ManaSpent ?? c.Trigger?.Card?.ManaSpent) ?? Array.Empty<ManaType>()).Count);
+                return new Amount(text, c => (isSource ? c.Remember(c.Source).ManaSpent : FindManaSpent(c)).Count);
             }
             match = Regex.Match(text, "^the difference between (?:its|that creature's) power and (?:its )?toughness$", Options);
-            if (match.Success && (_scope.That ?? _scope.It) is CardSet it) return new Amount(text, c => it.Recall(c).Select(o => Math.Abs(o.Power - o.Toughness)).FirstOrDefault());
+            if (match.Success && (_scope.That ?? _scope.It) is CardSet it) return new Amount(text, c => it.Recall(c).Select(c.Remember).Select(o => Math.Abs(o.Power - o.Toughness)).FirstOrDefault());
             match = Regex.Match(text, "^one plus (?<rest>.+)$", Options);
             return match.Success ? ParseExpression(match.Groups["rest"].Value)?.Plus(1) : null;
         }

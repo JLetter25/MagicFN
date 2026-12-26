@@ -70,8 +70,8 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var n = ParseWord(match.Groups["n"].Value.ToLowerInvariant());
-                _scope.ThatMuch = new Amount("the mana spent", c => c.Trigger?.Card?.ManaSpent?.Count ?? 0);
-                return n < 1 ? null : new Condition(text, c => c.Trigger?.Card?.ManaSpent?.Count >= n);
+                _scope.ThatMuch = new Amount("the mana spent", c => FindManaSpent(c).Count);
+                return n < 1 ? null : new Condition(text, c => FindManaSpent(c).Count >= n);
             }
             match = DifferentValuesExiled.Match(text);
             if (match.Success)

@@ -41,7 +41,8 @@ Bots take the free places, and are there to test against. They only have to play
 - **Bots spread their attacks.** They attack the opponent with the most life, so that they do not all go for the person.
 - **You set the pace of your own turn, and nobody passes priority by hand.** One button, named after what it does ("Go to
   Combat", "End Turn"), goes to the next part. Parts in which you can do nothing go by themselves, and a bar at the top
-  always shows the current part.
+  always shows the current part. In every main phase it says Go to Combat as long as a combat is still to come, also one that a card has added (`GameState.CombatsAhead`,
+  `LegalActionGenerator.CanGoToCombat`). Only the other button, End Turn, may go past a combat.
 - **Responses are timed, and only asked for when an answer makes sense:** to counter something, when it is about your own
   things or everybody (`LegalActionGenerator.IsUsefulAnswer`), after the blocks when you are attacked, and at the end of the
   turn before yours. The cards you can use glow for 6 seconds and the game goes on by itself after that. Wait stops the time.
@@ -258,7 +259,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 115 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 116 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -384,6 +385,11 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   have not been seen in Unity yet. Not compiled in Unity yet.
 - Pull request 115 gives every official keyword but Attractions tests of its own (`KeywordTests`, five files, and a row for each in `RULES.md`), and builds rule 201.5a, which says what a name in quotation marks means
   (`GivenByNameTests`). It changes only `Core` and tests, and guests are sent nothing of a new kind, so `Protocol.Version` stays 15. Not compiled in Unity yet.
+- Pull request 116 lets the button lead to every combat that a card adds (`TableTests.Combats.cs`). Friends of Javon could not use Aggravated Assault, because End Turn was the only button
+  after it. The rules were right and had tests, and only clicking through the app showed it. It also reads the last third of the text reader next to the cards (`QuietPartTests.Fourth.cs`,
+  with tests for abilities that cards only have because something gives them to them), says what is on the other side of a card that may transform, and tells in the side panel what it
+  became. Guests are sent one new kind of `TableEvent`, for which `Protocol.Version` 15 is enough, because no version with 15 is out yet. Looked at with the skill `run-manafn`, also online.
+  Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

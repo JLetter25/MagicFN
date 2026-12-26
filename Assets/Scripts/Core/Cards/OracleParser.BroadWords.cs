@@ -221,7 +221,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^the total life lost by all players this turn$", Options)) return new Amount(text, c => c.State.History.Where(e => e.Type == TriggerType.LoseLife).Sum(e => e.Amount));
             if (Regex.IsMatch(text, "^the number of colors that (?:spell|permanent|creature) is$", Options) && (_scope.That ?? _scope.It) is CardSet colored)
             {
-                return new Amount(text, c => colored.Recall(c).Take(1).Sum(o => o.Effective.Colors.Count(color => color != ManaType.C)));
+                return new Amount(text, c => colored.Recall(c).Take(1).Sum(o => c.Remember(o).Looks.Colors.Count(color => color != ManaType.C)));
             }
             return null;
         }

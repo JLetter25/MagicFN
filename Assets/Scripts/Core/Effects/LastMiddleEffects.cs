@@ -8,7 +8,6 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
-    /// <summary>What the sentences in OracleParser.LastMiddleSentences.cs do when it takes more than a few lines.</summary>
     /// <summary>
     /// "Put a card you own from outside the game into your hand." A Commander game has no such cards (903.11), so nobody is asked and nothing
     /// happens. CommanderValidator warns about cards that look for them.
@@ -20,6 +19,7 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context) { }
     }
 
+    /// <summary>What the sentences in OracleParser.LastMiddleSentences.cs do when it takes more than a few lines.</summary>
     internal static class LastMiddleScripts
     {
         /// <summary>Face-up cards that you own in exile, whoever exiled them.</summary>
@@ -137,18 +137,10 @@ namespace Commander.Core.Effects
         {
             var chosen = new List<CardInstance>();
             foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, "remove all counters from which", "Remove all counters from {0}",
-                _ => filter.FindIn(ZoneType.Battlefield, c).Where(o => !c.EntersWith.Contains(o) && o.Counters.Any(n => n.Value > 0)), chosen)) yield return request;
-            var removed = 0;
-            foreach (var card in chosen)
-            {
-                foreach (var (type, count) in card.Counters.Where(n => n.Value > 0).Select(n => (n.Key, n.Value)).ToList())
-                {
-                    c.Game.AddCounters(card.InstanceId, type, -count);
-                    // Some counters can't be removed.
-                    removed += count - card.GetCounters(type);
-                }
-            }
-            c.LastAmount = removed;
+                _ => filter.FindIn(ZoneType.Battlefield, c).Where(o => !c.EntersWith.Contains(o) && CounterMoves.FindRemovable(c, o).Count > 0), chosen)) yield return request;
+            var removed = chosen.SelectMany(card => CounterMoves.FindRemovable(c, card).Select(n => (card.InstanceId, n.Name, n.Count))).ToList();
+            foreach (var (id, name, count) in removed) c.Game.AddCounters(id, name, -count);
+            c.LastAmount = removed.Sum(n => n.Count);
         }
 
         /// <summary>"An opponent of your choice gains control of it", also in the middle of a spell or ability.</summary>

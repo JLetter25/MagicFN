@@ -134,6 +134,9 @@ namespace Commander.Core.Cards
                 {
                     continue;
                 }
+                // "~ blocks or becomes blocked by a creature with deathtouch" is about such creatures in both cases.
+                var blocker = Regex.Match(right, " becomes blocked by (?<whom>an? .+)$", Options);
+                if (blocker.Success && left.EndsWith(" blocks", StringComparison.OrdinalIgnoreCase)) left += " " + blocker.Groups["whom"].Value;
                 ForgetEvent();
                 var first = ParseEvent(left);
                 if (first == null) continue;
@@ -356,13 +359,9 @@ namespace Commander.Core.Cards
                 var whom = ParsePermanents(Regex.Replace(match.Groups["whom"].Value, "^an? ", "", Options));
                 if (subject == TriggerSubject.Anything || whom == null) return null;
                 var isBlocker = match.Groups["how"].Value.Equals("blocks", StringComparison.OrdinalIgnoreCase);
-                bool IsSubject(CardInstance card, EffectContext c) => subject == TriggerSubject.Source ? card == c.Source : subject == TriggerSubject.Attached ? card.InstanceId == c.Source.AttachedToId : cards.Matches(card, c);
-                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : isBlocker ? CardSet.TriggerSource : CardSet.TriggerCard);
-                _scope.That = isBlocker ? CardSet.TriggerCard : CardSet.TriggerSource;
-                return One(new TriggerCondition(TriggerType.IsBlockedBy, TriggerSubject.Matching, new CardFilter("creatures"))
-                {
-                    Fits = (e, c) => !(isBlocker && e.IsEntering) && IsSubject(isBlocker ? e.Source : e.Card, c) && whom.Matches(isBlocker ? e.Card : e.Source, c)
-                });
+                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
+                _scope.That = CardSet.TriggerSource;
+                return One(new TriggerCondition(isBlocker ? TriggerType.BlocksCreature : TriggerType.IsBlockedBy, subject, cards) { Fits = (e, c) => whom.Matches(e.Source, c) });
             }
             return null;
         }
@@ -377,7 +376,7 @@ namespace Commander.Core.Cards
             bool IsEnough(IEnumerable<AttackingCreature> attacks, EffectContext c)
             {
                 var cards = attacks.Select(a => c.State.GetCard(a.CardId)).Where(card => what == null || what.Matches(card, c)).ToList();
-                return cards.Count >= n && cards.Sum(card => Math.Max(0, card.Power)) >= total;
+                return cards.Count >= n && (total == 0 || cards.Sum(card => card.Power) >= total);
             }
             if (!match.Groups["whom"].Success)
             {

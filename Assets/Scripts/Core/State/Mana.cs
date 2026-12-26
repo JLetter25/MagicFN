@@ -182,19 +182,23 @@ namespace Commander.Core.State
             IsHelp = isHelp;
         }
 
-        private ManaUnit(ManaUnit like, ManaType type, ManaRestriction restriction, bool isKept)
+        private ManaUnit(ManaUnit like, ManaType type, ManaRestriction restriction, bool isKept, bool isForCombat)
         {
             this = like;
             Type = type;
             Restriction = restriction;
             IsKept = isKept;
+            IsForCombat = isForCombat;
         }
 
         /// <summary>Mana of another type that is the same in everything else.</summary>
-        internal ManaUnit As(ManaType type) => new ManaUnit(this, type, Restriction, IsKept);
+        internal ManaUnit As(ManaType type) => new ManaUnit(this, type, Restriction, IsKept, IsForCombat);
 
         /// <summary>Mana from the same permanent, with what an effect says about it.</summary>
-        internal ManaUnit As(ManaType type, ManaRestriction restriction, bool isKept) => new ManaUnit(this, type, restriction, isKept);
+        internal ManaUnit As(ManaType type, ManaRestriction restriction, bool isKept) => new ManaUnit(this, type, restriction, isKept, IsForCombat);
+
+        /// <summary>What it is after another card has kept it at the end of a step. From then on it lasts only as long as that card keeps it.</summary>
+        internal ManaUnit AfterStep(ManaType type) => new ManaUnit(this, type, Restriction, false, false);
 
         public ManaType Type { get; }
 
@@ -254,7 +258,7 @@ namespace Commander.Core.State
             {
                 var unit = _units[i];
                 if (!isEndOfTurn && (unit.IsKept || (unit.IsForCombat && !isEndOfCombat))) continue;
-                if (keep(unit.Type) is ManaType type) _units[i] = new ManaUnit(type, unit.IsSnow, unit.Restriction);
+                if (keep(unit.Type) is ManaType type) _units[i] = unit.AfterStep(type);
                 else _units.RemoveAt(i);
             }
         }

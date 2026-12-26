@@ -221,15 +221,19 @@ namespace Commander.Core.Cards
         internal bool IsNoAbility => IsByRules || (IsSpecialAction && (Zone == ZoneType.Hand || IsForOthers));
         public bool IsLoyalty => Cost.IsLoyalty;
 
-        /// <summary>Where the card has to be. Cycling works from the hand.</summary>
-        /// <summary>Who may activate it besides its controller: nobody, "any player", or instead of the controller "only your opponents".</summary>
         /// <summary>"Activate only once." It works again only when the card becomes a new object.</summary>
         internal bool IsOnlyOnceEver { get; set; }
 
         /// <summary>For an X in the cost that nobody chooses, because the ability says what it is.</summary>
         internal Amount OnlyX { get; set; }
+
+        /// <summary>For "any player may activate this ability".</summary>
         internal bool IsForOthers { get; set; }
+
+        /// <summary>For "only your opponents may activate this ability", and not its controller.</summary>
         internal bool IsOnlyForOthers { get; set; }
+
+        /// <summary>Where the card has to be. Cycling works from the hand.</summary>
         public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
 
         /// <summary>For "Activate only if ...". Null means always.</summary>
@@ -404,6 +408,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Once for each pair: the card is the attacker, and the source the blocker.</summary>
         IsBlockedBy,
+
+        /// <summary>The same seen from the other side: the card is the blocker, and the source the attacker. Not for what is put onto the battlefield blocking (509.4).</summary>
+        BlocksCreature,
 
         /// <summary>All damage that a player was dealt at one moment.</summary>
         PlayerIsDealtDamage,

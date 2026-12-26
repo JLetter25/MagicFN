@@ -110,6 +110,31 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"X is the mana value of a commander you own": with several of them, the player chooses first which one counts.</summary>
+    internal sealed class ChooseCommander : Effect
+    {
+        private readonly Amount _value;
+
+        /// <param name="value">What the mana value of the chosen one settles.</param>
+        public ChooseCommander(Amount value) => _value = value;
+
+        public static IEnumerable<CardInstance> Find(EffectContext c) => Find(c, c.ControllerId);
+
+        /// <summary>The commanders that a player owns on the battlefield, whoever controls them, and in the command zone.</summary>
+        public static IEnumerable<CardInstance> Find(EffectContext c, int playerId) =>
+            c.State.Cards.Where(o => o.IsCommander && o.OwnerId == playerId && (o.Zone == ZoneType.Battlefield || o.Zone == ZoneType.Command));
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            var options = Find(context).ToList();
+            if (options.Select(o => o.ManaValue).Distinct().Count() < 2) yield break;
+            var ask = new ChoiceRequest(ChoiceType.Card, context.ControllerId, $"{context.Source.Name}: X is the mana value of one of your commanders. Which one?",
+                options.Select(o => new ChoiceOption($"{o.Name} (mana value {o.ManaValue})", o.InstanceId)));
+            yield return ask;
+            context.Settled[_value] = context.State.GetCard(ask.CardId.Value).ManaValue;
+        }
+    }
+
     /// <summary>"For each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter" (701.56).</summary>
     internal sealed class TimeTravel : Effect
     {

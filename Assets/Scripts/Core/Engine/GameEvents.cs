@@ -243,14 +243,18 @@ namespace Commander.Core.Engine
 
     public sealed class CardTransformed : GameEvent
     {
-        internal CardTransformed(int cardId, int faceIndex)
+        internal CardTransformed(int cardId, int faceIndex, string before)
         {
             CardId = cardId;
             FaceIndex = faceIndex;
+            Before = before;
         }
 
         public int CardId { get; }
         public int FaceIndex { get; }
+
+        /// <summary>Its name until then. Null for a face-down permanent that was turned face up.</summary>
+        public string Before { get; }
     }
 
     /// <summary>Something could not be carried out because of a mistake in this program, and the game goes on without it.</summary>

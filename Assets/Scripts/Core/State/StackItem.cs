@@ -287,8 +287,8 @@ namespace Commander.Core.State
         /// <summary>For a permanent that is dealt damage outside of combat: the spell or ability that did it.</summary>
         internal StackItem SourceItem { get; set; }
 
-        /// <summary>For IsBlockedBy: the blocker was put onto the battlefield blocking, so it never "blocked" anything (509.4).</summary>
-        internal bool IsEntering { get; set; }
+        /// <summary>For BecomesTapped: the creature was tapped because it was declared as an attacker, and not by a cost or an effect.</summary>
+        internal bool IsByAttacking { get; set; }
 
         /// <summary>For counters: who put them there, which need not be the controller of the permanent.</summary>
         internal int? DoneBy { get; set; }

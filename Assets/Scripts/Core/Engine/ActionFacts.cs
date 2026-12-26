@@ -366,6 +366,17 @@ namespace Commander.Core.Engine
             return Wording.Shorten(text, MostOfCard);
         }
 
+        /// <summary>What a permanent becomes when it transforms, such as "Lost Vale, a land. It says: ...". Null when it has no other side.</summary>
+        public static string DescribeOtherSide(CardInstance card)
+        {
+            if (!card.IsDoubleFaced || card.CurrentFaceIndex > 1) return null;
+            var other = card.GetFace(1 - card.CurrentFaceIndex);
+            var types = other.TypeLine.Split('\u2014')[0].Trim().ToLowerInvariant();
+            var kind = Wording.AddArticle(other.HasType("Creature") ? $"{other.Power}/{other.Toughness} {types}" : types);
+            var text = Reminder.Replace(other.OracleText ?? "", "").Replace('\n', ' ').Trim();
+            return $"{other.Name}, {kind}." + (text.Length == 0 ? "" : $" It says: \"{Wording.Shorten(text, MostOfCard)}\"");
+        }
+
         /// <summary>What a card does when it is cast for its mana cost, and what is different with another way to cast it.</summary>
         private static (string Usual, string WithOption) SplitFace(CardCharacteristics face)
         {

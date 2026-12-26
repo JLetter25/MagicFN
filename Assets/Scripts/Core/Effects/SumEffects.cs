@@ -57,10 +57,10 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         private readonly CardFilter _spells;
 
-        /// <param name="who">Who can't.</param>
-        /// <param name="spells">Which spells, or null for all.</param>
         internal Duration Duration { get; set; } = Duration.EndOfTurn;
 
+        /// <param name="who">Who can't.</param>
+        /// <param name="spells">Which spells, or null for all.</param>
         public ForbidSpells(PlayerSet who, CardFilter spells)
         {
             _who = who;

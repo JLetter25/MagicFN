@@ -44,11 +44,12 @@ namespace Commander.Core.Effects
         public static Amount CountOf(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>
             new Amount("the number of " + filter.Text, c => filter.FindIn(zone, c).Count());
 
+        /// <summary>The power of a card, or the total power of several. One that is less than 0 takes away from the others, and only a total below that counts as 0.</summary>
         public static Amount PowerOf(CardSet cards) =>
-            new Amount("power of " + cards.Text, c => cards.Recall(c).Select(card => Math.Max(0, c.Remember(card).Power)).DefaultIfEmpty(0).Sum());
+            new Amount("power of " + cards.Text, c => Math.Max(0, cards.Recall(c).Sum(card => c.Remember(card).Power)));
 
         public static Amount ToughnessOf(CardSet cards) =>
-            new Amount("toughness of " + cards.Text, c => cards.Recall(c).Select(card => Math.Max(0, c.Remember(card).Toughness)).DefaultIfEmpty(0).Sum());
+            new Amount("toughness of " + cards.Text, c => Math.Max(0, cards.Recall(c).Sum(card => c.Remember(card).Toughness)));
 
         public static Amount CountersOn(CardSet cards, string type) =>
             new Amount($"{type} counters on {cards.Text}", c => cards.Recall(c).Sum(card => c.Remember(card).Counters.TryGetValue(type, out var n) ? n : 0));

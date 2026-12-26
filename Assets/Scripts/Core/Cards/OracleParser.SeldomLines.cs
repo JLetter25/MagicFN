@@ -455,7 +455,7 @@ namespace Commander.Core.Cards
                 });
             }),
             new Rule(@"(?<who>Target player) draws (?<n>X|#) cards plus an additional card for each time they've cast a commander from the command zone this game\.", (p, m) =>
-                p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who ? p.With(m, n => new Script(c => new DrawCards(who, n.Evaluate(c) + who.Find(c).Sum(o => o.CommanderTaxByCardId.Values.Sum() / 2)).Run(c))) : null),
+                p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who ? p.With(m, n => new Script(c => new DrawCards(who, n.Evaluate(c) + who.Find(c).Sum(o => o.CommanderTaxByCardId.Values.Sum() / GameEngine.CommanderTaxStep)).Run(c))) : null),
             new Rule(@"that player copies that spell for each other creature they control that the spell could target\. Each copy targets a different one of those creatures\.", (p, m) => new Script(SeldomLine.CopyForTheirOthers)),
             new Rule(@"that player reveals a card at random from their hand\. If it's a land card, the player puts it onto the battlefield\. Otherwise, the player casts it without paying its mana cost if able\.", (p, m) => p._scope.ThatPlayer is PlayerSet who ? new Script(c => SeldomLine.Evoke(c, who)) : null),
             new Rule(@"Copy target creature spell you control\. The copy gains haste and (?<quote>""[^""]+"")", (p, m) =>

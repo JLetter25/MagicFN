@@ -51,26 +51,28 @@ namespace Commander.Core.Effects
         /// <summary>For Eventide's Shadow. Later parts find the number as "that many".</summary>
         public static IEnumerable<ChoiceRequest> RemoveAnywhere(EffectContext c)
         {
-            var count = 0;
+            // All of them are removed at the same time, after the player has chosen.
+            var picked = new List<(CardInstance Card, string Name, int Count)>();
+            List<(string Name, int Count)> FindLeft(CardInstance card) => CounterMoves.FindRemovable(c, card)
+                .Select(k => (k.Name, k.Count - picked.Where(p => p.Card == card && p.Name == k.Name).Sum(p => p.Count))).Where(k => k.Item2 > 0).ToList();
             while (true)
             {
-                var options = c.State.Battlefield.Where(o => o.Counters.Any(k => k.Value > 0)).ToList();
+                var options = c.State.Battlefield.Where(o => FindLeft(o).Count > 0).ToList();
                 if (options.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: remove counters from which permanent ({count} so far)?", options, "{0}", "Done");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: remove counters from which permanent ({picked.Sum(p => p.Count)} so far)?", options, "{0}", "Done");
                 yield return ask;
                 if (!(ask.CardId is int id)) break;
                 var card = c.State.GetCard(id);
-                foreach (var (type, most) in card.Counters.Where(k => k.Value > 0).Select(k => (k.Key, k.Value)).ToList())
+                foreach (var (name, most) in FindLeft(card))
                 {
-                    var number = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many {type} counters do you remove from {card.Name}?",
+                    var number = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many {name} counters do you remove from {card.Name}?",
                         Enumerable.Range(0, most + 1).Reverse().Select(n => new ChoiceOption(n == 0 ? "None" : n.ToString(), value: n)), c.Source.InstanceId);
                     yield return number;
-                    if (number.Value == 0) continue;
-                    c.Game.AddCounters(id, type, -number.Value);
-                    count += number.Value;
+                    if (number.Value > 0) picked.Add((card, name, number.Value));
                 }
             }
-            c.LastAmount = count;
+            foreach (var (card, name, count) in picked) c.Game.AddCounters(card.InstanceId, name, -count);
+            c.LastAmount = picked.Sum(p => p.Count);
         }
 
         public static IEnumerable<ChoiceRequest> DrawAndLose(EffectContext c, int count)

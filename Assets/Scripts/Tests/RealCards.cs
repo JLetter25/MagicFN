@@ -3171,6 +3171,9 @@ namespace Commander.Tests
             Card("Cinder Seer", "{3}{R}", "Creature — Human Wizard",
                 "{2}{R}, {T}: Reveal any number of red cards in your hand. This creature deals X damage to any target, where X is the number of cards " +
                 "revealed this way.", "1", "1"),
+            Card("Cinderclasm", "{1}{R}", "Instant",
+                "Kicker {R} (You may pay an additional {R} as you cast this spell.)\nCinderclasm deals 1 damage to each creature. If it was kicked, it deals 2 " +
+                "damage to each creature instead."),
             Card("Circle of Flame", "{1}{R}", "Enchantment",
                 "Whenever a creature without flying attacks you or a planeswalker you control, this enchantment deals 1 damage to that creature."),
             Card("Circle of Protection: Red", "{1}{W}", "Enchantment",
@@ -7106,6 +7109,9 @@ namespace Commander.Tests
                 "creature you control fights target creature an opponent controls."),
             Card("Goblin Assault", "{2}{R}", "Enchantment",
                 "At the beginning of your upkeep, create a 1/1 red Goblin creature token with haste.\nGoblin creatures attack each combat if able."),
+            Card("Goblin Barrage", "{3}{R}", "Sorcery",
+                "Kicker—Sacrifice an artifact or Goblin. (You may sacrifice an artifact or Goblin in addition to any other costs as you cast this spell.)\nGoblin " +
+                "Barrage deals 4 damage to target creature. If this spell was kicked, it also deals 4 damage to target player or planeswalker."),
             Card("Goblin Bushwhacker", "{R}", "Creature — Goblin Warrior",
                 "Kicker {R} (You may pay an additional {R} as you cast this spell.)\nWhen this creature enters, if it was kicked, creatures you control get " +
                 "+1/+0 and gain haste until end of turn.", "1", "1"),
@@ -8800,6 +8806,10 @@ namespace Commander.Tests
             Card("Ill-Timed Explosion", "{2}{U}{R}", "Sorcery",
                 "Draw two cards. Then you may discard two cards. When you do, Ill-Timed Explosion deals X damage to each creature, where X is the greatest " +
                 "mana value among cards discarded this way."),
+            Card("Illuminate", "{X}{R}", "Sorcery",
+                "Kicker {2}{R} and/or {3}{U} (You may pay an additional {2}{R} and/or {3}{U} as you cast this spell.)\nIlluminate deals X damage to target " +
+                "creature. If this spell was kicked with its {2}{R} kicker, it deals X damage to that creature's controller. If this spell was kicked with its " +
+                "{3}{U} kicker, you draw X cards."),
             Card("Illuna, Apex of Wishes", "{2}{G}{U}{R}", "Legendary Creature — Beast Elemental Dinosaur",
                 "Mutate {3}{R/G}{U}{U} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the " +
                 "creature on top plus all abilities from under it.)\nFlying, trample\nWhenever this creature mutates, exile cards from the top of your library " +
@@ -9415,6 +9425,9 @@ namespace Commander.Tests
                 "Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You " +
                 "put that card onto the battlefield under your control and lose life equal to that permanent's mana value. That player puts the rest of the " +
                 "revealed cards on the bottom of their library in a random order. (Artifacts, legendaries, and Sagas are historic.)", "4", "5"),
+            Card("Jilt", "{1}{U}", "Instant",
+                "Kicker {1}{R} (You may pay an additional {1}{R} as you cast this spell.)\nReturn target creature to its owner's hand. If this spell was kicked, " +
+                "it deals 2 damage to another target creature."),
             Card("Jin Sakai, Ghost of Tsushima", "{1}{W}{U}{B}", "Legendary Creature — Human Samurai",
                 "Whenever Jin Sakai deals combat damage to a player, draw a card.\nWhenever a creature you control attacks a player, if no other creatures are " +
                 "attacking that player, choose one —\n• Standoff — It gains double strike until end of turn.\n• Ghost — It can't be blocked this turn.", "2", "4"),
@@ -12826,6 +12839,9 @@ namespace Commander.Tests
                 "{T}, Sacrifice a Forest: Add three mana in any combination of {R} and/or {G}.", "1", "1"),
             Card("Ori, Plate Stacker", "{5}{W}{W}", "Legendary Creature — Dwarf Bard",
                 "When Ori enters, destroy all artifacts and enchantments your opponents control. You gain 1 life for each permanent destroyed this way.", "3", "3"),
+            Card("Orim's Thunder", "{2}{W}", "Instant",
+                "Kicker {R} (You may pay an additional {R} as you cast this spell.)\nDestroy target artifact or enchantment. If this spell was kicked, it deals " +
+                "damage equal to that permanent's mana value to target creature."),
             Card("Oriq Loremage", "{2}{B}{B}", "Creature — Human Warlock",
                 "{T}: Search your library for a card, put it into your graveyard, then shuffle. If it's an instant or sorcery card, put a +1/+1 counter on this " +
                 "creature.", "3", "3"),
@@ -13081,6 +13097,9 @@ namespace Commander.Tests
                 "{T}: Add {C}.\n{1}, {T}: Add one mana of any color."),
             Card("Prismite", "{2}", "Artifact Creature — Golem",
                 "{2}: Add one mana of any color.", "2", "1"),
+            Card("Probe", "{2}{U}", "Sorcery",
+                "Kicker {1}{B} (You may pay an additional {1}{B} as you cast this spell.)\nDraw three cards, then discard two cards. If this spell was kicked, " +
+                "target player discards two cards."),
             Card("Profane Memento", "{1}", "Artifact",
                 "Whenever a creature card is put into an opponent's graveyard from anywhere, you gain 1 life."),
             Card("Profane Transfusion", "{6}{B}{B}{B}", "Sorcery",
@@ -13525,6 +13544,9 @@ namespace Commander.Tests
                 "This land enters tapped.\nWhen this land enters, sacrifice it unless you pay {1}.\n{T}: Add one mana of any color."),
             Card("Rush of Knowledge", "{4}{U}", "Sorcery",
                 "Draw cards equal to the greatest mana value among permanents you control."),
+            Card("Rushing River", "{2}{U}", "Instant",
+                "Kicker—Sacrifice a land. (You may sacrifice a land in addition to any other costs as you cast this spell.)\nReturn target nonland permanent to " +
+                "its owner's hand. If this spell was kicked, return another target nonland permanent to its owner's hand."),
             Card("Saavik, Stoic Student", "{4}{W}", "Legendary Creature — Vulcan Advisor",
                 "Flash\nFederation — When Saavik enters, she deals X damage to target attacking or blocking creature an opponent controls, where X is the " +
                 "number of creature types among non-Borg creatures you control.", "2", "2"),
@@ -14914,9 +14936,15 @@ namespace Commander.Tests
                 "long as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
                 "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
                 "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
+            Card("Unstable Footing", "{R}", "Instant",
+                "Kicker {3}{R} (You may pay an additional {3}{R} as you cast this spell.)\nDamage can't be prevented this turn. If this spell was kicked, it deals " +
+                "5 damage to target player or planeswalker."),
             Card("Unstoppable Slasher", "{2}{B}", "Creature — Zombie Assassin",
                 "Deathtouch\nWhenever this creature deals combat damage to a player, they lose half their life, rounded up.\nWhen this creature dies, if it had " +
                 "no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it.", "2", "3"),
+            Card("Urborg Repossession", "{B}", "Sorcery",
+                "Kicker {1}{G} (You may pay an additional {1}{G} as you cast this spell.)\nReturn target creature card from your graveyard to your hand. You gain " +
+                "2 life. If this spell was kicked, return another target permanent card from your graveyard to your hand."),
             Card("Urza's Avenger", "{6}", "Artifact Creature — Shapeshifter",
                 "{0}: This creature gets -1/-1 and gains your choice of banding, flying, first strike, or trample until end of turn. (Any creatures with " +
                 "banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are " +

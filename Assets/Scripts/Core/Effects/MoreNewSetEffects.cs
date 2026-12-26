@@ -11,6 +11,16 @@ namespace Commander.Core.Effects
     /// <summary>What cards of the newest sets do when it takes more than a few lines. See OracleParser.NewSetsMore.cs.</summary>
     internal static class MoreNewSetScripts
     {
+        /// <summary>"Each of those creatures has ... for as long as it has an odor counter on it": each of them looks at its own counters.</summary>
+        public static IEnumerable<ChoiceRequest> EachWhileItHasCounter(EffectContext c, CardSet cards, Modification change, string type)
+        {
+            foreach (var card in cards.Find(c).ToList())
+            {
+                var one = new CardSet(card.Name, _ => new[] { card });
+                foreach (var request in new WhileItHasCounter(new ChangeUntilEot(one, _ => change), one, type).Run(c)) yield return request;
+            }
+        }
+
         /// <summary>
         /// "Put ten charge counters on it. If you do, remove ten charge counters from it at the beginning of the next end step." When it gets none, there
         /// is nothing to do later.

@@ -69,14 +69,14 @@ namespace Commander.Core.Engine
 
         /// <summary>Whether it can still be paid for when no more targets are added than those that are needed.</summary>
         internal bool CanStopAddingTargets() =>
-            CanPayTargets(Targets.Concat(TargetSpecs.Skip(Targets.Count).TakeWhile(t => t.IsOptional).Select(_ => GameTarget.None)).ToList());
+            CanPayTargets(Targets.Concat(TargetSpecs.Skip(Targets.Count).TakeWhile(t => t.IsOptional || t.IsUnpaid(Context)).Select(_ => GameTarget.None)).ToList());
 
         /// <summary>Why these cannot be all the targets, or null. None is open then, so what they cost together is known.</summary>
         internal string FindTargetError(IReadOnlyList<GameTarget> targets)
         {
             var asksForEach = Context.CanPayWithTarget;
             Context.CanPayWithTarget = null;
-            var error = Targeting.GetError(TargetSpecs, Targeting.FillUp(TargetSpecs, targets), Context);
+            var error = Targeting.GetError(TargetSpecs, Targeting.FillUp(TargetSpecs, targets, Context), Context);
             Context.CanPayWithTarget = asksForEach;
             return error ?? (CanPayTargets(targets) ? null : "There is not enough mana for these targets.");
         }
@@ -88,12 +88,12 @@ namespace Commander.Core.Engine
             var isLess = _reductionForEachTarget > 0;
             if (Ability != null && Modes.Count == 0)
             {
-                var counts = Ability.Modes.Select(m => m.Targets.Count(t => isLess || !t.IsOptional)).DefaultIfEmpty(0).ToList();
+                var counts = Ability.Modes.Select(m => m.Targets.Count(t => (isLess || !t.IsOptional) && !t.IsUnpaid(Context))).DefaultIfEmpty(0).ToList();
                 return _reductionForEachTarget * (!isLess ? counts.Min() : Ability.MaximumModes > 1 ? counts.Sum() : counts.Max());
             }
             var count = Targets.Count(t => !t.IsNone) + (_candidate == null ? 0 : 1);
             var open = TargetSpecs.Skip(Targets.Count + (_candidate == null ? 0 : 1));
-            return _reductionForEachTarget * (count + open.Count(t => isLess || !t.IsOptional));
+            return _reductionForEachTarget * (count + open.Count(t => (isLess || !t.IsOptional) && !t.IsUnpaid(Context)));
         }
 
         private int TargetReduction
@@ -143,7 +143,7 @@ namespace Commander.Core.Engine
         private List<(bool IsNeeded, List<GameTarget> Targets)> FindOpenTargets(IEnumerable<TargetSpec> specs)
         {
             _isWorkingOutTargets = true;
-            var open = specs.Select(s => (!s.IsOptional, Targeting.GetLegalTargets(s, Context).ToList())).ToList();
+            var open = specs.Where(s => !s.IsUnpaid(Context)).Select(s => (!s.IsOptional, Targeting.GetLegalTargets(s, Context).ToList())).ToList();
             _isWorkingOutTargets = false;
             return open;
         }

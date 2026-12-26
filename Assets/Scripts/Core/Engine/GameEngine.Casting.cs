@@ -620,7 +620,7 @@ namespace Commander.Core.Engine
 
             // What somebody else chooses cannot come along with the action.
             if (a.TargetSpecs.Any(s => s.ChosenBy != null)) targets = Array.Empty<GameTarget>();
-            a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets);
+            a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets, a.Context);
             var specs = targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs;
             // Nobody is asked for the first targets when one of the others cannot be chosen.
             if (specs.Any(s => s.IsRequired != null) && !Targeting.CanChooseAll(specs, a.Context)) yield break;
@@ -628,7 +628,7 @@ namespace Commander.Core.Engine
             {
                 // "Any number of" and "X" targets have a specification for each of them.
                 var spec = specs[a.Targets.Count];
-                if (spec.IsBeyondX(a.Context) || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && specs[a.Targets.Count - 1].Cards == spec.Cards))
+                if (spec.IsLeftOut(a.Context) || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && specs[a.Targets.Count - 1].Cards == spec.Cards))
                 {
                     a.Targets.Add(GameTarget.None);
                     continue;

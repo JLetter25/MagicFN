@@ -323,7 +323,7 @@ namespace Commander.Core.Cards
 
         private Amount ParsePopularCount(string text)
         {
-            if (Regex.IsMatch(text, "^colors of mana spent to cast (?:~|it|this spell)$", Options)) return new Amount(text, c => c.Item?.ManaSpent.Where(m => m != ManaType.C).Distinct().Count() ?? 0);
+            if (ParseColorsSpent(text) is Amount colors) return colors;
             var match = Regex.Match(text, "^opponents? who controls? (?<what>.+)$", Options);
             if (match.Success)
             {

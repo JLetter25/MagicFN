@@ -363,8 +363,8 @@ namespace Commander.Core.Cards
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
                 var named = _scope.Those;
                 x = ParseExpression(where.Groups["what"].Value);
-                // "Return ~ to the battlefield with X +1/+1 counters on it and draw X cards": both are about ~ as it was before.
-                if (Regex.IsMatch(where.Groups["rest"].Value, "^return ~ to the battlefield with X ", Options)) x = x?.Once();
+                // "Return ~ to the battlefield with X +1/+1 counters on it and draw X cards": both are about ~ as it was before. What is drawn first can change the second X.
+                if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:return ~ to the battlefield with X |draw X cards, then you may put up to X )", Options)) x = x?.Once();
                 // "Look at the top X cards, where X is the number of lands you control": "those cards" are not the lands.
                 (_scope.It, _scope.That, _scope.Those) = (after, those, named);
                 return x == null ? null : effect;
@@ -464,8 +464,11 @@ namespace Commander.Core.Cards
             if (match.Success && !aboutTarget.Success && Try(() =>
             {
                 var condition = ParseCondition(match.Groups["condition"].Value);
+                var targets = _scope.Targets.Count;
                 var rest = condition == null ? null : ParseClause(match.Groups["rest"].Value);
-                return rest == null ? null : new Conditional(condition, rest);
+                if (rest == null) return null;
+                foreach (var target in _scope.Targets.Skip(targets).Where(_ => condition.IsAboutPayment)) target.OnlyIf = condition;
+                return new Conditional(condition, rest);
             }) is Effect conditional) return conditional;
             // "Counter target spell if it's blue": the condition is about what comes before it.
             match = aboutTarget.Success ? aboutTarget : Condition2.Match(text);

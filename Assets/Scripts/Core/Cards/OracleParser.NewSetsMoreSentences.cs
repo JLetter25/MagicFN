@@ -28,6 +28,23 @@ namespace Commander.Core.Cards
             }),
         };
 
+        /// <summary>A sentence whose targets have to fit one more demand, which the usual words for them do not know.</summary>
+        /// <param name="text">The sentence without it.</param>
+        /// <param name="also">The demand, or null when it is not understood.</param>
+        /// <param name="words">How the player reads it.</param>
+        private Effect ParseWithNarrowTargets(string text, CardFilter also, string words)
+        {
+            var start = _scope.Targets.Count;
+            if (also == null || !(ParseClause(text) is Effect does)) return null;
+            for (var i = start; i < _scope.Targets.Count; i++)
+            {
+                var name = _scope.Targets[i].Text;
+                _scope.Targets[i] = _scope.Targets[i].Narrow(also);
+                _scope.Targets[i].Text = $"{name} {words}";
+            }
+            return does;
+        }
+
         private static readonly Rule[] MoreNewSetSentences =
         {
             // ---------------------------------------------------------------- Two things in one sentence
@@ -107,18 +124,16 @@ namespace Commander.Core.Cards
                 foreach (var target in p._scope.Targets.Skip(start)) target.Number = x;
                 return does;
             }),
-            new Rule("(?<tap>for each opponent, tap up to one target creature that player controls) with lesser power and goad it", (p, m) =>
+            new Rule("(?<tap>for each opponent, tap up to one target creature that player controls) (?<with>with lesser power) and goad it", (p, m) =>
             {
-                var start = p._scope.Targets.Count;
-                if (p._isSpell || !(p.ParseClause(m.Groups["tap"].Value) is Effect tap) || !(p._scope.Those is CardSet those)) return null;
-                for (var i = start; i < p._scope.Targets.Count; i++)
-                {
-                    var text = p._scope.Targets[i].Text;
-                    p._scope.Targets[i] = p._scope.Targets[i].Narrow(new CardFilter("creature with lesser power") { Where = (card, c) => card.Power < c.Remember(c.Source).Power });
-                    p._scope.Targets[i].Text = text + " with lesser power";
-                }
-                return new Sequence(tap, new Goad(those));
+                var lesser = new CardFilter("creature with lesser power") { Where = (card, c) => card.Power < c.Remember(c.Source).Power };
+                return p._isSpell || !(p.ParseWithNarrowTargets(m.Groups["tap"].Value, lesser, m.Groups["with"].Value) is Effect tap) || !(p._scope.Those is CardSet those) ? null : new Sequence(tap, new Goad(those));
             }),
+            new Rule("(?<does>for each opponent, [^,.]*?up to one target (?<what>[^,.]+?) that player controls) (?<with>with(?:out)? an? [a-z]+ counter on it)", (p, m) =>
+                p.ParseWithNarrowTargets(m.Groups["does"].Value, p.ParsePermanents($"{m.Groups["what"].Value} {m.Groups["with"].Value}"), m.Groups["with"].Value)),
+            new Rule("each of those creatures (?:has|gains) \"(?<what>[^\"]+)\" for as long as it has an? (?<type>[a-z]+) counter on it", (p, m) =>
+                p._scope.Those is CardSet each && ParseQuoted(m.Groups["what"].Value) is CardBehavior gained
+                    ? new Script(c => MoreNewSetScripts.EachWhileItHasCounter(c, each, new Modification { Abilities = gained }, m.Groups["type"].Value.ToLowerInvariant())) : null),
 
             // ---------------------------------------------------------------- Rules for this turn
 

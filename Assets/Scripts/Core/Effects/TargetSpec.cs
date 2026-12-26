@@ -120,8 +120,14 @@ namespace Commander.Core.Effects
         /// <summary>For "target creature with mana value X".</summary>
         internal bool DependsOnX { get; set; }
 
-        /// <summary>True for the fourth target when X is 3.</summary>
-        internal bool IsBeyondX(EffectContext context) => NeedsX > 0 && NeedsX > (Number?.Evaluate(context) ?? context.X);
+        /// <summary>For "if this spell was kicked, destroy target land": without the kicker there is no such target (601.2c, 702.33g). Null when it does not depend on what is paid.</summary>
+        internal Condition OnlyIf { get; set; }
+
+        /// <summary>Whether it belongs to a cost that was not chosen.</summary>
+        internal bool IsUnpaid(EffectContext context) => OnlyIf?.IsMet(context) == false;
+
+        /// <summary>Whether there is no such target: it is unpaid, or it is the fourth one when X is 3.</summary>
+        internal bool IsLeftOut(EffectContext context) => IsUnpaid(context) || (NeedsX > 0 && NeedsX > (Number?.Evaluate(context) ?? context.X));
 
         /// <summary>For "up to X" and "any number of": the player may stop here even though X allows more.</summary>
         internal bool CanStop { get; set; }
@@ -208,9 +214,10 @@ namespace Commander.Core.Effects
         private static string FindError(TargetSpec spec, GameTarget target, EffectContext context)
         {
             var state = context.State;
-            if (target.IsNone) return spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop || spec.IsBeyondX(context)) ? null : $"Choose {spec.Text}.";
+            if (target.IsNone) return (spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop)) || spec.IsLeftOut(context) ? null : $"Choose {spec.Text}.";
             // On the stack there are as many targets as were chosen, whatever became of the number since then (608.2b).
-            if (context.TargetsOf == null && spec.IsBeyondX(context)) return $"X is {spec.Number?.Evaluate(context) ?? context.X}, so there are not that many targets.";
+            if (context.TargetsOf == null && spec.IsUnpaid(context)) return $"{Wording.Capitalize(spec.Text)} is only chosen when the cost for it is paid.";
+            if (context.TargetsOf == null && spec.IsLeftOut(context)) return $"X is {spec.Number?.Evaluate(context) ?? context.X}, so there are not that many targets.";
             if (target.PlayerId is int playerId)
             {
                 if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";
@@ -297,8 +304,8 @@ namespace Commander.Core.Effects
             for (var i = 0; i < specs.Count; i++)
             {
                 // "X target creatures" are needed as soon as it is known how many there are.
-                var isNeeded = !specs[i].IsOptional || specs[i].IsRequired?.Invoke(context) == true || (specs[i].Number != null && !specs[i].CanStop && !specs[i].IsNeededIfPossible && !specs[i].IsBeyondX(context));
-                if (!isNeeded) continue;
+                var isNeeded = !specs[i].IsOptional || specs[i].IsRequired?.Invoke(context) == true || (specs[i].Number != null && !specs[i].CanStop && !specs[i].IsNeededIfPossible && !specs[i].IsLeftOut(context));
+                if (!isNeeded || specs[i].IsUnpaid(context)) continue;
                 // Distinct targets with the same wording share one pool, so it has to be large enough for all of them.
                 var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text && s.Start == specs[i].Start) : 1;
                 if (GetLegalTargets(specs[i], context).Take(needed).Count() < needed) return false;
@@ -314,15 +321,21 @@ namespace Commander.Core.Effects
         {
             if (!specs.Skip(chosen.Count).Any(s => s.HasToFit && !s.IsOptional)) return true;
             var spec = specs[chosen.Count];
-            if (spec.IsOptional) return CanChooseRest(specs, chosen.Append(GameTarget.None).ToList(), context);
+            if (spec.IsOptional || spec.IsUnpaid(context)) return CanChooseRest(specs, chosen.Append(GameTarget.None).ToList(), context);
             return GetLegalTargets(spec, context, chosen).ToList().Any(t => CanChooseRest(specs, chosen.Append(t).ToList(), context));
         }
 
-        /// <summary>Whoever names fewer targets than "any number of" or "X" allows does not have to spell out the rest.</summary>
-        internal static List<GameTarget> FillUp(IReadOnlyList<TargetSpec> specs, IReadOnlyList<GameTarget> targets)
+        /// <summary>
+        /// Whoever names fewer targets than "any number of" or "X" allows does not have to spell out the rest, and nobody has to say that there is none
+        /// for a cost that is not paid.
+        /// </summary>
+        internal static List<GameTarget> FillUp(IReadOnlyList<TargetSpec> specs, IReadOnlyList<GameTarget> targets, EffectContext context)
         {
             var all = targets.ToList();
-            while (all.Count < specs.Count && specs[all.Count].IsOptional) all.Add(GameTarget.None);
+            for (var i = 0; i < specs.Count && all.Count < specs.Count; i++)
+            {
+                if (specs[i].IsUnpaid(context) ? i >= all.Count || !all[i].IsNone : i >= all.Count && specs[i].IsOptional) all.Insert(i, GameTarget.None);
+            }
             return all;
         }
 

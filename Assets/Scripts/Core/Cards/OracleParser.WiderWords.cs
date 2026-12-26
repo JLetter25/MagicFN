@@ -118,19 +118,30 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Amounts and conditions
 
-        private static Amount ParseWiderCount(string text)
+        /// <summary>
+        /// "The number of colors of mana spent to cast it": of this card, or of another spell in "whenever you cast a creature spell, ..." and "that spell".
+        /// </summary>
+        private Amount ParseColorsSpent(string text)
+        {
+            var match = Regex.Match(text, "^colors? of mana spent to cast (?<what>~|it|this spell|that spell)$", Options);
+            if (!match.Success) return null;
+            var what = match.Groups["what"].Value.ToLowerInvariant();
+            var isOther = what == "that spell" || (what == "it" && _scope.It?.Text == CardSet.TriggerCard.Text);
+            IReadOnlyList<ManaType> Find(EffectContext c) => isOther ? c.Trigger?.Item?.ManaSpent ?? c.Trigger?.Card?.ManaSpent
+                : c.Item?.Kind == StackItemKind.Spell && c.Item.SourceCardId == c.Source.InstanceId ? c.Item.ManaSpent : c.Remember(c.Source).ManaSpent;
+            return new Amount(text, c => Find(c)?.Where(m => m != ManaType.C).Distinct().Count() ?? 0);
+        }
+
+        private Amount ParseWiderCount(string text)
         {
             if (Regex.IsMatch(text, "^times (?:~|it) has mutated$", Options)) return new Amount(text, c => c.Source.TimesMutated);
             if (Regex.IsMatch(text, "^cards? exiled with (?:~|it)$", Options)) return new Amount(text, c => FindExiledWith(c).Count(o => o.Zone == ZoneType.Exile));
-            if (Regex.IsMatch(text, "^colors? of mana spent to cast (?:~|it)$", Options))
-            {
-                return new Amount(text, c => (c.Item?.Kind == StackItemKind.Spell && c.Item.SourceCardId == c.Source.InstanceId ? c.Item.ManaSpent : c.Source.ManaSpent)?.Where(m => m != ManaType.C).Distinct().Count() ?? 0);
-            }
+            if (ParseColorsSpent(text) is Amount colors) return colors;
             var match = Regex.Match(text, "^unspent (?<color>white|blue|black|red|green) mana you have$", Options);
             return match.Success && ManaCost.TryParseColor(match.Groups["color"].Value, out var color) ? new Amount(text, c => c.Controller.ManaPool[color]) : null;
         }
 
-        private static Amount ParseWiderAmount(string text)
+        private Amount ParseWiderAmount(string text)
         {
             if (Regex.IsMatch(text, "^that excess damage|the excess$", Options)) return new Amount(text, c => c.Trigger?.Excess ?? 0);
             return text.StartsWith("the number of ", StringComparison.OrdinalIgnoreCase) ? ParseWiderCount(text.Substring("the number of ".Length)) : null;

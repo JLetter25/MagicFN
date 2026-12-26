@@ -509,7 +509,7 @@ namespace Commander.Core.Cards
             line = Regex.Replace(line, ",\"(?= )", ".\",");
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
             var printed = AbilityWord.Replace(line, "");
-            line = Reword(printed);
+            line = Reword(_isSpell ? KickedSpellDeals.Replace(printed, "${if}~ deals") : printed);
             line = RewordCraftAndMeld(_isSeldom ? RewordSeldom(_isLast ? RewordNewSets(RewordMoreMiddle(line)) : RewordMoreMiddle(line)) : line);
             NotePrinted(line, printed);
             return line;

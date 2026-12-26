@@ -102,7 +102,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var name = match.Groups["name"].Value;
-                return new Condition(text, c => CastingOption.Split(Condition.FindOption(c)).Contains(name, StringComparer.OrdinalIgnoreCase));
+                return Condition.OfPayment(text, paid => CastingOption.Split(paid).Contains(name, StringComparer.OrdinalIgnoreCase));
             }
             return null;
         }

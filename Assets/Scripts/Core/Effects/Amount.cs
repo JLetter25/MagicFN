@@ -113,22 +113,28 @@ namespace Commander.Core.Effects
             new Condition($"{number} or fewer {filter.Text}", c => filter.FindIn(ZoneType.Battlefield, c).Take(number + 1).Count() <= number);
 
         /// <summary>The spell was cast with this <see cref="Cards.CastingOption"/>. For the spell itself while it resolves, and for abilities of the permanent it has become.</summary>
-        public static Condition CastWith(string option) => new Condition("cast with " + option,
-            c => Cards.CastingOption.Includes(FindOption(c), option));
+        public static Condition CastWith(string option) => OfPayment("cast with " + option, paid => Cards.CastingOption.Includes(paid, option));
+
+        /// <param name="text">What it asks.</param>
+        /// <param name="fits">Gets what was paid for the spell, or null.</param>
+        internal static Condition OfPayment(string text, Func<string, bool> fits) => new Condition(text, c => fits(FindOption(c))) { IsAboutPayment = true };
+
+        /// <summary>It only asks which costs were chosen for a spell, and that is known before the targets are chosen (601.2b, 601.2c).</summary>
+        internal bool IsAboutPayment { get; private set; }
 
         /// <summary>Nobody has put the counters of tribute on it, also when it is gone by now (702.104b).</summary>
         internal static readonly Condition TributeWasNotPaid = new Condition("tribute wasn't paid", c => !(c.IsSourceStillThere ? c.Source.IsTributePaid : c.Remember(c.Source).IsTributePaid));
 
         /// <summary>Also for a card with two kickers, whichever of them was paid.</summary>
-        internal static Condition WasKicked => new Condition("it was kicked", c => IsKicked(FindOption(c)));
+        internal static Condition WasKicked => OfPayment("it was kicked", IsKicked);
 
         /// <param name="options">What was paid for a spell, or null.</param>
         internal static bool IsKicked(string options) =>
             Cards.CastingOption.Split(options).Any(o => o == Keyword.Kicker || o.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal));
 
         /// <summary>"It was kicked with its {G} kicker."</summary>
-        internal static Condition WasKickedWith(string mana) => new Condition($"it was kicked with its {mana} kicker",
-            c => Cards.CastingOption.Includes(FindOption(c), Cards.OracleParser.KickedWith + mana));
+        internal static Condition WasKickedWith(string mana) => OfPayment($"it was kicked with its {mana} kicker",
+            paid => Cards.CastingOption.Includes(paid, Cards.OracleParser.KickedWith + mana));
 
         /// <summary>The card itself only knows it once it is a permanent. "When you cast this spell" happens before that.</summary>
         internal static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.AnnouncedOption != null ? c.AnnouncedOption() :
@@ -136,7 +142,7 @@ namespace Commander.Core.Effects
 
         public static Condition YourTurn => new Condition("it is your turn", c => c.State.ActivePlayerId == c.ControllerId);
 
-        public Condition Not => new Condition("not: " + Text, c => !_isMet(c));
+        public Condition Not => new Condition("not: " + Text, c => !_isMet(c)) { IsAboutPayment = IsAboutPayment };
 
         public override string ToString() => Text;
     }

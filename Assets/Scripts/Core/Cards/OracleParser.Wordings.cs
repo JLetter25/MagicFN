@@ -18,6 +18,9 @@ namespace Commander.Core.Cards
 
         private static readonly Regex TokenWithQuote = new Regex(@"(?<create>\bcreates? [^.""]*?\btokens?)(?<with> with [a-z ,]+)?\. (?:It has|They have|Those tokens have|That token has) (?="")", Options);
 
+        /// <summary>"If this spell was kicked, it deals 2 damage to another target creature": the spell deals it, and not the creature that the sentence before is about.</summary>
+        private static readonly Regex KickedSpellDeals = new Regex(@"\b(?<if>if (?:~(?:'s [^,.]+?)? was [^,.]+|it was (?:kicked|bargained)[^,.]*), (?:instead )?)it (?:also )?deals\b", Options);
+
         /// <summary>Writes some rare wordings the way that most cards do.</summary>
         private static string Reword(string line)
         {

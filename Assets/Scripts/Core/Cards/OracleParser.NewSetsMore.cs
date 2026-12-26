@@ -60,7 +60,6 @@ namespace Commander.Core.Cards
             (@"\bif ([a-z]+ or more cards) are in your graveyard\b", "if there are $1 in your graveyard"),
             (@"\bget \+1/\+0 until end of turn for each color of mana spent to cast that spell\b", "get +X/+0 until end of turn, where X is the number of colors of mana spent to cast it"),
             (@"~'s base power and toughness become (\d+/\d+) and (?:they|it) gains? ", "~ has base power and toughness $1 and gains "),
-            (@"\bEach of those creatures has ("".+?"" for as long as)\b", "Each of those creatures gains $1"),
             (@"\bfor each time (?:he|she) was kicked\b", "for each time it was kicked"),
             // Names that stand for several people.
             (@"\buntil ~ leave the battlefield\b", "until ~ leaves the battlefield"),

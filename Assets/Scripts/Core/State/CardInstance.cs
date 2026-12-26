@@ -88,7 +88,7 @@ namespace Commander.Core.State
         public CardDefinition Definition { get; }
 
         /// <summary>The faces of the card. A token or the copy of a spell that was made with exceptions, such as "except it's 1/1", has others than its card.</summary>
-        internal FaceSet OwnFaces { get => _ownFaces ?? FaceSet.Of(Definition); set => _ownFaces = value; }
+        internal FaceSet OwnFaces { get => _ownFaces ?? FaceSet.Of(Definition); set => Change(ref _ownFaces, value); }
         private FaceSet _ownFaces;
         public int OwnerId { get; }
 
@@ -370,6 +370,19 @@ namespace Commander.Core.State
 
         /// <summary>For "tokens created with this enchantment": the permanent whose ability created this token.</summary>
         internal (int CardId, int ZoneChanges)? CreatedBy { get; set; }
+
+        /// <summary>
+        /// The abilities that this permanent gives to others. An ability that names it means only this one, and not another permanent with the same name (201.5a),
+        /// so every permanent gives such an ability of its own.
+        /// </summary>
+        internal CardBehavior Give(CardBehavior abilities)
+        {
+            if (!abilities.NamesGiver) return abilities;
+            if (!_gives.TryGetValue((abilities, ZoneChangeCount), out var own)) _gives[(abilities, ZoneChangeCount)] = own = abilities.GivenBy(this);
+            return own;
+        }
+
+        private readonly Dictionary<(CardBehavior, int), CardBehavior> _gives = new Dictionary<(CardBehavior, int), CardBehavior>();
 
         /// <summary>How a permanent was cast, for "if it was kicked". Null if it was cast normally or not at all.</summary>
         internal string CastingOption { get; set; }

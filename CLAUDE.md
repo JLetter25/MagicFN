@@ -258,7 +258,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 114 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 115 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -382,6 +382,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 114 shows what abilities, ways to cast and modes do before you choose them, why others are not possible, and unspent mana (`ActionFacts`, `ActionDetails`, `ActionRow`, `SymbolText`, `FloatingMana`,
   `TableTests.Details.cs`). `Protocol.Version` is 15, because guests are sent all of this, so `main` cannot play with 0.18.0. Looked at with the skill `run-manafn`, with the new styles put in by hand, so the styles themselves
   have not been seen in Unity yet. Not compiled in Unity yet.
+- Pull request 115 gives every official keyword but Attractions tests of its own (`KeywordTests`, five files, and a row for each in `RULES.md`), and builds rule 201.5a, which says what a name in quotation marks means
+  (`GivenByNameTests`). It changes only `Core` and tests, and guests are sent nothing of a new kind, so `Protocol.Version` stays 15. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -480,6 +482,8 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   permanent did something, `StackItem.FindSource` finds what an ability came from, and `OracleParser.Together` which creatures attacked together with this trigger. Do not look at what is there now.
 - **Lasting effects change only permanents** (`ChangeUntilEot`), and colors of spells. What gives something to cards in a hand or a graveyard for a while adds a rule for exactly the cards that are
   there now, as `OracleParser.GiveInGraveyard` does.
+- **A name in quotation marks is what gives the ability** (201.5a). `Normalize` writes it as "the permanent named X" and not as "~", which means the new owner of the ability. `CardInstance.Give` binds such an ability
+  to the one permanent that gives it (`Ability.Giver`), and `CardBehavior.Giver` a token to what has created it. `OracleParser.FindGiver` finds it.
 - **Players must never read "~",** which stands for the card's name in the parser. `TestGame.CheckWords` makes every test look for it in questions, answers and the log.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On
   all others it may mean something else, so those lines stay unsupported. `CreatureTypeTests` checks this.

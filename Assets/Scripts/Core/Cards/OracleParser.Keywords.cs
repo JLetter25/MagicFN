@@ -61,11 +61,17 @@ namespace Commander.Core.Cards
                 case "exalted": return costText == null && Expand("Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.");
                 case "evolve":
                     if (costText != null || !Expand("Whenever a creature you control enters, if that creature has greater power or toughness than ~, put a +1/+1 counter on ~.")) return false;
-                    return _behavior.Triggers[_behavior.Triggers.Count - 1].IsEvolve = true;
+                    _behavior.Triggers[_behavior.Triggers.Count - 1].Keyword = name;
+                    return true;
                 case "battle cry": return costText == null && Expand("Whenever ~ attacks, each other attacking creature gets +1/+0 until end of turn.");
                 case "living weapon": return Expand("When ~ enters, create a 0/0 black Phyrexian Germ creature token, then attach ~ to it.");
                 case "for mirrodin!": return Expand("When ~ enters, create a 2/2 red Rebel creature token, then attach ~ to it.");
-                case "mentor": return costText == null && Expand("Whenever ~ attacks, put a +1/+1 counter on target attacking creature with lesser power.");
+                case "mentor":
+                    if (costText != null || !Expand("Whenever ~ attacks, put a +1/+1 counter on target attacking creature with lesser power.")) return false;
+                    var mentor = _behavior.Triggers[_behavior.Triggers.Count - 1];
+                    var mode = mentor.Modes[0];
+                    _behavior.Triggers[_behavior.Triggers.Count - 1] = new TriggeredAbility(mentor.Text, mentor.When, new Mode(mode.Text, new Sequence(mode.Effect, Mentoring), mode.Targets.ToArray()));
+                    return true;
                 case "myriad":
                     AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Myriad());
                     return true;
@@ -75,6 +81,7 @@ namespace Commander.Core.Cards
                     {
                         Fits = (e, c) => c.State.Combat?.Attackers.Any(a => a.CardId != c.Source.InstanceId && c.State.GetCard(a.CardId).Power > c.Source.Power) == true
                     }, new AddCounters(CardSet.Source, CounterType.PlusOnePlusOne, 1));
+                    _behavior.Triggers[_behavior.Triggers.Count - 1].Keyword = name;
                     return true;
                 case "dethrone":
                     AddTrigger(text, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source)
@@ -212,8 +219,14 @@ namespace Commander.Core.Cards
         private static readonly Amount SpellsBefore = new Amount("the spells cast before it this turn",
             c => c.State.History.TakeWhile(e => e != c.Trigger).Count(e => e.Type == TriggerType.CastSpell));
 
-        private static readonly Amount AttackedOpponents = new Amount("the opponents you attacked this combat",
-            c => c.State.Combat?.Attackers.Where(a => a.Target.PlayerId != null).Select(a => a.Target.PlayerId).Distinct().Count() ?? 0);
+        /// <summary>For melee. Only what was declared counts, but also when the attacker or that player is gone by now.</summary>
+        private static readonly Amount AttackedOpponents = new Amount("the opponents you attacked this combat", c => c.Controller.AttacksInThisCombat.Select(a => a.PlayerId).Distinct().Count());
+
+        /// <summary>"Whenever equipped creature mentors a creature" (702.134c).</summary>
+        private static readonly Effect Mentoring = new Act(c =>
+        {
+            foreach (var card in CardSet.Target(0).Find(c)) c.Game.Report(new TriggerEvent(TriggerType.Mentors) { Card = c.Source, Source = card, PlayerId = c.ControllerId });
+        });
 
         /// <summary>Reads the sentences that a keyword stands for.</summary>
         private bool Expand(params string[] lines) => lines.All(line =>

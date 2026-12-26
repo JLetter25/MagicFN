@@ -2058,7 +2058,7 @@ namespace Commander.Tests
                     "My First Friend — When Zenos yae Galvus enters, choose a creature an opponent controls. Until end of turn, creatures other than Zenos yae Galvus " +
                     "and the chosen creature get -2/-2.\nWhen the chosen creature leaves the battlefield, transform Zenos yae Galvus.", "4", "4"),
                 Card("Shinryu, Transcendent Rival", "", "Legendary Creature — Dragon",
-                    "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", "8", "8"))
+                    "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", "8", "8")),
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

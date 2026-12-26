@@ -886,10 +886,10 @@ namespace Commander.Core.Cards
                 if (cards == null || cards.IsSpell || (cards.IsCard && !cards.HasZone)) return null;
                 return new Amount(text, c => CardNames.CountDifferent(cards.Filter.FindIn(cards.Zone, c)));
             }
-            var counters = Regex.Match(text, @"^(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?<what>~|it)$", Options);
+            var counters = Regex.Match(text, @"^(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?<what>~|it|the permanent named (?<name>.+))$", Options);
             if (counters.Success)
             {
-                var cards = counters.Groups["what"].Value == "~" ? _scope.This : _scope.It;
+                var cards = counters.Groups["name"].Success ? ParseGiver(counters.Groups["name"].Value) : counters.Groups["what"].Value == "~" ? _scope.This : _scope.It;
                 return cards == null ? null : Amount.CountersOn(cards, counters.Groups["type"].Value);
             }
             if (ParseHistory(text) is Amount past) return past;

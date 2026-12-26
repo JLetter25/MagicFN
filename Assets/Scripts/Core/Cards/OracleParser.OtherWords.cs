@@ -294,14 +294,14 @@ namespace Commander.Core.Cards
 
         private static readonly Regex TwoPartEmblem = new Regex(@"^you get an emblem with ""(?<one>[^""]+)"" and ""(?<two>[^""]+)""$", Options);
 
-        private static readonly Regex AttachesTo = new Regex("^attach (?:it|that Equipment|that Aura) to an? (?<to>(?!target ).+)$", Options);
+        private static readonly Regex AttachesTo = new Regex("^attach (?<what>it|that Equipment|that Aura|the permanent named .+?) to an? (?<to>(?!target ).+)$", Options);
 
         private Effect ParseOtherClause(string text)
         {
             // Both the Equipment and the creature are chosen as this happens, so one choice may not replace the other.
             if (AttachesTo.Match(text) is var attaches && attaches.Success)
             {
-                var (what, to) = (ParseCards("it"), ParsePermanents(attaches.Groups["to"].Value));
+                var (what, to) = (ParseCards(attaches.Groups["what"].Value.StartsWith("the ", StringComparison.OrdinalIgnoreCase) ? attaches.Groups["what"].Value : "it"), ParsePermanents(attaches.Groups["to"].Value));
                 return what == null || to == null ? null : new Script(c => OtherScripts.AttachToOne(c, what, to));
             }
             var match = NextAttack.Match(text);

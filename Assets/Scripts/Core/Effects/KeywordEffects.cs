@@ -94,24 +94,44 @@ namespace Commander.Core.Effects
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            foreach (var card in _cards.Recall(context))
+            var left = _cards.Recall(context).ToList();
+            // One after the other: the active player's first, and each player chooses which of theirs is next (701.50c).
+            foreach (var player in context.State.TurnOrderFrom(context.State.ActivePlayerId).ToList())
             {
-                var player = context.State.GetPlayer(context.Remember(card).ControllerId);
-                var count = _count.Evaluate(context);
-                foreach (var _ in context.State.FindRules(RuleType.DrawsBeforeConniving, player).ToList()) foreach (var request in Draws.Take(context, player.PlayerId, 1)) yield return request;
-                foreach (var request in Draws.Take(context, player.PlayerId, count)) yield return request;
-                var discarded = new List<CardInstance>();
-                while (discarded.Count < count && player.Hand.Count > discarded.Count)
+                var own = left.Where(c => context.Remember(c).ControllerId == player.PlayerId).ToList();
+                while (own.Count > 0)
                 {
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Remember(card).Name} connives: choose a card to discard.", player.Hand.Except(discarded), "Discard {0}");
-                    yield return ask;
-                    discarded.Add(context.State.GetCard(ask.CardId.Value));
+                    var next = own[0];
+                    if (own.Count > 1)
+                    {
+                        var ask = ChoiceRequest.ForCards(player.PlayerId, "Which creature connives next?", own, "{0}");
+                        yield return ask;
+                        next = context.State.GetCard(ask.CardId.Value);
+                    }
+                    own.Remove(next);
+                    foreach (var request in Connives(context, next, player)) yield return request;
                 }
-                var nonlands = discarded.Count(c => !c.Effective.HasType("Land"));
-                foreach (var request in context.Game.DiscardByEffect(player.PlayerId, discarded.Select(c => c.InstanceId).ToList())) yield return request;
-                if (nonlands > 0 && card.Zone == ZoneType.Battlefield) context.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, nonlands);
-                context.Game.Report(new TriggerEvent(TriggerType.Connives) { Card = card, Snapshot = context.Remember(card), PlayerId = player.PlayerId });
             }
+        }
+
+        private IEnumerable<ChoiceRequest> Connives(EffectContext context, CardInstance card, PlayerState player)
+        {
+            var count = _count.Evaluate(context);
+            // Nothing connives 0 (701.50e).
+            if (count <= 0) yield break;
+            foreach (var _ in context.State.FindRules(RuleType.DrawsBeforeConniving, player).ToList()) foreach (var request in Draws.Take(context, player.PlayerId, 1)) yield return request;
+            foreach (var request in Draws.Take(context, player.PlayerId, count)) yield return request;
+            var discarded = new List<CardInstance>();
+            while (discarded.Count < count && player.Hand.Count > discarded.Count)
+            {
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Remember(card).Name} connives: choose a card to discard.", player.Hand.Except(discarded), "Discard {0}");
+                yield return ask;
+                discarded.Add(context.State.GetCard(ask.CardId.Value));
+            }
+            var nonlands = discarded.Count(c => !c.Effective.HasType("Land"));
+            foreach (var request in context.Game.DiscardByEffect(player.PlayerId, discarded.Select(c => c.InstanceId).ToList())) yield return request;
+            if (nonlands > 0 && card.Zone == ZoneType.Battlefield) context.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, nonlands);
+            context.Game.Report(new TriggerEvent(TriggerType.Connives) { Card = card, Snapshot = context.Remember(card), PlayerId = player.PlayerId });
         }
     }
 

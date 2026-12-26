@@ -302,7 +302,11 @@ namespace Commander.Core.Effects
             if (!IsInAddition) context.Selected.Clear();
             foreach (var request in context.Game.CreateTokens(tokens, context.Selected)) yield return request;
             var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
-            foreach (var card in created) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
+            foreach (var card in created)
+            {
+                card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
+                if (card.Face.Behavior.NamesGiver) card.OwnFaces = card.OwnFaces.With(new CopyChanges { Giver = card.CreatedBy });
+            }
         }
     }
 

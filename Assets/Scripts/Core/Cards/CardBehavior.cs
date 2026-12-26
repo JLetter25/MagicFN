@@ -120,6 +120,9 @@ namespace Commander.Core.Cards
         internal bool KeepsName { get; set; }
         internal bool LosesSoulbond { get; set; }
 
+        /// <summary>For a token whose abilities name what has created it, which is not really a copy: see <see cref="CardBehavior.Giver"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Giver { get; set; }
+
         /// <summary>For the copies that epic makes: "except for its epic ability".</summary>
         internal bool LosesEpic { get; set; }
 
@@ -323,6 +326,24 @@ namespace Commander.Core.Cards
         public List<ActivatedAbility> Activated { get; } = new List<ActivatedAbility>();
         public List<StaticAbility> Statics { get; } = new List<StaticAbility>();
         public List<ManaOption> ManaOptions { get; } = new List<ManaOption>();
+
+        /// <summary>For abilities in quotation marks that name the permanent which gives them to others, or which creates a token with them.</summary>
+        internal bool NamesGiver { get; set; }
+
+        /// <summary>For a token whose abilities name what has created it: that permanent. Everything that copies the token means the same one (201.5a).</summary>
+        internal (int CardId, int ZoneChanges)? Giver { get; private set; }
+
+        /// <summary>The same abilities, given by this permanent. Only what a permanent can give to others is in it.</summary>
+        internal CardBehavior GivenBy(CardInstance giver)
+        {
+            var given = new CardBehavior();
+            given.Keywords.AddRange(Keywords);
+            given.Triggers.AddRange(Triggers.Select(t => (TriggeredAbility)t.GivenBy(giver)));
+            given.Activated.AddRange(Activated.Select(a => (ActivatedAbility)a.GivenBy(giver)));
+            given.Statics.AddRange(Statics);
+            given.ManaOptions.AddRange(ManaOptions);
+            return given;
+        }
 
         /// <summary>Whether something of it is a mana ability, either activated (605.1a) or triggered (605.1b).</summary>
         internal bool HasManaAbility => IsAnyForMana(ManaOptions, Activated, Statics);
@@ -584,11 +605,20 @@ namespace Commander.Core.Cards
                 CastOnlyIf = CastOnlyIf,
                 ColoredCostsLess = ColoredCostsLess,
                 IsSureIf = IsSureIf, GreatestX = GreatestX,
-                ElsewhereIs = ElsewhereIs
+                ElsewhereIs = ElsewhereIs,
+                NamesGiver = NamesGiver, Giver = Giver
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);
             result.Include(more);
+            return result;
+        }
+
+        /// <summary>The same with the exceptions of a copy.</summary>
+        internal CardBehavior With(CopyChanges changes)
+        {
+            var result = With(changes.Abilities);
+            if (changes.Giver != null) result.Giver = changes.Giver;
             return result;
         }
 

@@ -230,7 +230,9 @@ namespace Commander.Core.Cards
             {
                 var other = Find(match.Groups["what"].Value);
                 var orToughness = match.Groups["or"].Success;
-                return other == null ? null : new Condition(text, c => other.Recall(c).Select(c.Remember).Any(s => s.Power > c.Remember(c.Source).Power || (orToughness && s.Toughness > c.Remember(c.Source).Toughness)));
+                // No creature has a greater power or toughness than something that is no creature (702.100c).
+                return other == null ? null : new Condition(text, c => c.Remember(c.Source) is var self && self.Looks.HasType("Creature") &&
+                    other.Recall(c).Select(c.Remember).Any(s => s.Power > self.Power || (orToughness && s.Toughness > self.Toughness)));
             }
             match = AboutIt.Match(text);
             if (!match.Success) return null;

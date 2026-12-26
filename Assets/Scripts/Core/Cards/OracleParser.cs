@@ -291,6 +291,8 @@ namespace Commander.Core.Cards
             parser.AddBackup(oracleText);
             parser.AddAwaken(oracleText);
             parser._behavior.ManaWishes = FindManaWishes(oracleText);
+            // Only the text of a token has these words, see Normalize.
+            parser._behavior.NamesGiver = oracleText?.Contains("the permanent named ") == true;
             return parser.Finish();
         }
 
@@ -312,6 +314,7 @@ namespace Commander.Core.Cards
             var line = loyalty.Success ? $"{loyalty.Groups["cost"].Value}: {loyalty.Groups["text"].Value}" : text;
             seldomLines?.Add(line);
             parser.ParseLine(line);
+            parser._behavior.NamesGiver = line.Contains("the permanent named ");
             parser.WriteNames("this permanent");
             return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
                 ? parser._behavior : null;
@@ -459,19 +462,22 @@ namespace Commander.Core.Cards
 
         private static readonly Regex GivenAbilityOwner = new Regex(@"\bthis (?:creature|permanent|artifact|enchantment|land|token)\b", Options);
 
+        /// <summary>What comes before an ability in quotation marks that something else gets.</summary>
+        private static readonly Regex GivesToAnother = new Regex(@"\b(?:equipped|enchanted) [^.""]+(?:\. It [^.""]+)?$", Options);
+
         /// <summary>Removes reminder text and ability words, and writes "~" for the card itself.</summary>
         private string Normalize(string line)
         {
             line = Reminder.Replace(line, "").Replace('\u2212', '-').Replace('’', '\'').Replace('“', '"').Replace('”', '"').Trim();
             if (_name.Length > 0)
             {
+                // What the equipped creature can do is not done by this card, so "Sacrifice Rock" there is not its own sacrifice. "This creature" there is the one that
+                // got the ability, so the name is this card and not the same. "Target card named Rekindling Phoenix" is any card with that name.
+                line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) || GivesToAnother.IsMatch(Regex.Replace(line.Substring(0, quote.Index), "\"[^\"]*\"", ""))
+                    ? quote.Value.Replace("named " + _name, "named \u0001").Replace(_name, "the permanent named \u0001") : quote.Value);
                 // A Rat token is called Rat, but "each other Rat" is not about its name.
-                // What the equipped creature can do is not done by this card, so "Sacrifice Rock" there is not its own sacrifice.
-                if (_typeLine.Contains("Equipment")) line = Regex.Replace(line, $"(?<=^Equipped creature .*\"[^\"]*)Sacrifice {Regex.Escape(_name)}(?=[:,])", "Sacrifice the attached \u0001", RegexOptions.CultureInvariant);
-                // "This creature" there is the one that got the ability, so the name is this card and not the same.
-                line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) || quote.Value.Contains("Unattach " + _name) ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
                 line = !_typeLine.Contains("Creature") || !_typeLine.Split(' ').Contains(_name) ? line.Replace(_name, "~")
-                    : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
+                    : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target|the permanent named) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
                 var shortName = _typeLine.Contains("Legendary") && FindTitledName(line) is string titled ? titled : comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;

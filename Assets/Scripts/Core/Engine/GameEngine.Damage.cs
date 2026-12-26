@@ -544,6 +544,7 @@ namespace Commander.Core.Engine
             _rescued.Clear();
             var sources = damage.Parts.Where(p => p.Amount > 0 && IsStillThere(p.Target)).GroupBy(p => p.Source).Select(own => (Card: own.Key, Then: own.First().LastKnown ?? new CardSnapshot(own.Key), own.First().Keywords,
                 Hits: own.GroupBy(p => p.Target).Select(same => (Target: same.Key, Amount: same.Sum(p => p.Amount))).ToList())).ToList();
+            HealFirst(sources.SelectMany(s => s.Hits).Where(h => h.Target.CardId != null).Select(h => State.GetCard(h.Target.CardId.Value)));
             foreach (var (card, then, keywords, hits) in sources)
             {
                 bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword)) || GivesDamageKeyword(card, keyword);
@@ -607,6 +608,18 @@ namespace Commander.Core.Engine
             foreach (var pair in lost) Trigger(new TriggerEvent(TriggerType.LoseLife) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment });
             foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
             FinishPrevention(damage.Prevented);
+        }
+
+        /// <summary>Removes the damage that is already on a creature which heals as it is dealt more (701.69a).</summary>
+        private void HealFirst(IEnumerable<CardInstance> harmed)
+        {
+            var rules = State.FindRules(RuleType.HealsFirst).ToList();
+            if (rules.Count == 0) return;
+            foreach (var card in harmed.Distinct().Where(c => c.DamageMarked > 0 && rules.Any(r => r.Fits(r.Ability.Rule.Cards, c))).ToList())
+            {
+                WriteLog($"{card.DamageMarked} damage on {card.Name} is healed.");
+                card.DamageMarked = 0;
+            }
         }
 
         /// <summary>615.5: what else happens for prevented damage, right after the rest of it has been dealt.</summary>

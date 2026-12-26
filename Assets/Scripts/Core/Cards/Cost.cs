@@ -68,7 +68,7 @@ namespace Commander.Core.Cards
         public CardFilter Sacrifice { get; internal set; }
         public int SacrificeCount { get; internal set; } = 1;
 
-        /// <summary>For emerge and offering: the way to cast the spell already says which card it is.</summary>
+        /// <summary>For emerge, offering and "Sacrifice Blazing Torch": the way to cast the spell, or the ability, already says which card it is.</summary>
         internal bool IsNamed { get; set; }
 
         /// <summary>For "sacrifice X Treasures".</summary>
@@ -220,10 +220,10 @@ namespace Commander.Core.Cards
         /// <summary>For "put a card from your hand on top of your library".</summary>
         internal int LibraryCount { get; set; }
 
-        /// <summary>For an ability that an Equipment gives, "unattach Toralf's Hammer" or "exile The Dominion Bracelet": the name of what is attached to the source. Null for none.</summary>
+        /// <summary>For an ability that an Equipment gives, "unattach Toralf's Hammer", "exile The Dominion Bracelet" or "tap Fishing Pole": the name of that Equipment. Null for none.</summary>
         internal string UsesGiver { get; set; }
 
-        /// <summary>What happens to <see cref="UsesGiver"/>: it is unattached or exiled.</summary>
+        /// <summary>What happens to <see cref="UsesGiver"/>: it is unattached, exiled or tapped.</summary>
         internal CostKind GiverKind { get; set; }
 
         /// <summary>For "put this creature on the bottom of its owner's library".</summary>
@@ -289,14 +289,14 @@ namespace Commander.Core.Cards
             if (IsLifeX) parts.Add("X life");
             if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
             if (SacrificesSource) parts.Add("sacrifice this");
-            if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Wording.Several(Sacrifice.Text) : Count(SacrificeCount, Sacrifice))}");
+            if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Wording.Several(Sacrifice.Text) : IsNamed ? Sacrifice.Text : Count(SacrificeCount, Sacrifice))}");
             if (DiscardsSource) parts.Add("discard this");
             if (IsDiscardX) parts.Add($"discard X {Discard?.Text ?? "cards"}");
             if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? DiscardCount == 1 ? "a card" : Wording.Number(DiscardCount) + " cards" : Count(DiscardCount, Discard))}");
             if (ExileCount > 0) parts.Add($"exile {Count(ExileCount, Exile)}");
             if (GraveyardExileCount > 0) parts.Add($"exile {Count(GraveyardExileCount, GraveyardExile)}");
             if (PermanentExileCount > 0) parts.Add($"exile {Count(PermanentExileCount, PermanentExile)}");
-            if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Wording.Several(Tap.Text) : Count(TapCount, Tap))}");
+            if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Wording.Several(Tap.Text) : IsNamed ? Tap.Text : Count(TapCount, Tap))}");
             if (UntapCount > 0) parts.Add($"untap {Count(UntapCount, Untap)}");
             if (IsGraveyardExileX) parts.Add($"exile X {Wording.Several(GraveyardExile.Text)}");
             if (Blight > 0) parts.Add($"blight {Blight}");
@@ -320,7 +320,7 @@ namespace Commander.Core.Cards
             if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
             if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {Count(RevealCount, Reveal)}");
             if (UnattachesSource) parts.Add("unattach this");
-            if (UsesGiver != null) parts.Add((GiverKind == CostKind.Unattach ? "unattach " : "exile ") + UsesGiver);
+            if (UsesGiver != null) parts.Add((GiverKind == CostKind.Unattach ? "unattach " : GiverKind == CostKind.Tap ? "tap " : "exile ") + UsesGiver);
             if (Also != null) parts.Add(Also.Describe(withMana));
             if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
             return string.Join(", ", parts);

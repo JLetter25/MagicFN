@@ -2985,6 +2985,9 @@ namespace Commander.Tests
                 "player, put that many +1/+1 counters on it.", "4", "4"),
             Card("Condemn", "{W}", "Instant",
                 "Put target attacking creature on the bottom of its owner's library. Its controller gains life equal to its toughness."),
+            Card("Condescend", "{X}{U}", "Instant",
+                "Counter target spell unless its controller pays {X}. Scry 2. (Look at the top two cards of your library, then put any number of them on the " +
+                "bottom and the rest on top in any order.)"),
             Card("Conduit of Ruin", "{6}", "Creature — Eldrazi",
                 "When you cast this spell, you may search your library for a colorless creature card with mana value 7 or greater, reveal it, then shuffle and " +
                 "put that card on top.\nThe first creature spell you cast each turn costs {2} less to cast.", "5", "5"),
@@ -3010,9 +3013,14 @@ namespace Commander.Tests
             Card("Confounding Conundrum", "{1}{U}", "Enchantment",
                 "When this enchantment enters, draw a card.\nWhenever a land an opponent controls enters, if that player had another land enter the " +
                 "battlefield under their control this turn, they return a land they control to its owner's hand."),
+            Card("Confounding Riddle", "{2}{U}", "Instant",
+                "Choose one —\n• Look at the top four cards of your library. Put one of them into your hand and the rest into your graveyard.\n• Counter target " +
+                "spell unless its controller pays {4}."),
             Card("Confusion in the Ranks", "{3}{R}{R}", "Enchantment",
                 "Whenever an artifact, creature, or enchantment enters, its controller chooses target permanent another player controls that shares a card " +
                 "type with it. Exchange control of those permanents."),
+            Card("Confusticate and Bebother", "{2}{U}", "Instant",
+                "Choose one —\n• Counter target spell unless its controller pays {4}.\n• Draw two cards, then discard a card."),
             Card("Congregation at Dawn", "{G}{G}{W}", "Instant",
                 "Search your library for up to three creature cards, reveal them, then shuffle and put those cards on top in any order."),
             Card("Conjurer's Closet", "{5}", "Artifact",
@@ -5745,6 +5753,8 @@ namespace Commander.Tests
                 "Haste\nAll creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.", "5", "4"),
             Card("Freya Crescent", "{R}", "Legendary Creature — Rat Knight",
                 "Jump — During your turn, Freya Crescent has flying.\n{T}: Add {R}. Spend this mana only to cast an Equipment spell or activate an equip ability.", "1", "1"),
+            Card("Frilled Mystic", "{G}{G}{U}{U}", "Creature — Elf Lizard Wizard",
+                "Flash\nWhen this creature enters, you may counter target spell.", "3", "2"),
             Card("Frodo, Adventurous Hobbit", "{W}{B}", "Legendary Creature — Halfling Scout",
                 "Partner with Sam, Loyal Attendant\nVigilance\nWhenever Frodo attacks, if you gained 3 or more life this turn, the Ring tempts you. Then if Frodo " +
                 "is your Ring-bearer and the Ring has tempted you two or more times this game, draw a card.", "1", "3"),
@@ -10767,6 +10777,9 @@ namespace Commander.Tests
             Card("Oblivion Ring", "{2}{W}", "Enchantment",
                 "When this enchantment enters, exile another target nonland permanent.\nWhen this enchantment leaves the battlefield, return the exiled card to " +
                 "the battlefield under its owner's control."),
+            Card("Obscura Charm", "{W}{U}{B}", "Instant",
+                "Choose one —\n• Return target multicolored permanent card with mana value 3 or less from your graveyard to the battlefield tapped.\n• Counter " +
+                "target instant or sorcery spell.\n• Destroy target creature or planeswalker with mana value 3 or less."),
             Card("Obscuring Haze", "{2}{G}", "Instant",
                 "If you control a commander, you may cast this spell without paying its mana cost.\nPrevent all damage that would be dealt this turn by " +
                 "creatures your opponents control."),
@@ -11027,6 +11040,9 @@ namespace Commander.Tests
             Card("Pyrogoyf", "{3}{R}", "Creature — Lhurgoyf",
                 "Pyrogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.\n" +
                 "Whenever this creature or another Lhurgoyf creature you control enters, that creature deals damage equal to its power to any target.", "*", "1+*"),
+            Card("Quandrix Charm", "{G}{U}", "Instant",
+                "Choose one —\n• Counter target spell unless its controller pays {2}.\n• Destroy target enchantment.\n• Target creature has base power and " +
+                "toughness 5/5 until end of turn."),
             Card("Quick Sliver", "{1}{G}", "Creature — Sliver",
                 "Flash\nAny player may cast Sliver spells as though they had flash.", "1", "1"),
             Card("Quickling", "{1}{U}", "Creature — Faerie Rogue",
@@ -11419,6 +11435,8 @@ namespace Commander.Tests
             Card("Southern Air Temple", "{3}{W}", "Legendary Enchantment — Shrine",
                 "When Southern Air Temple enters, put X +1/+1 counters on each creature you control, where X is the number of Shrines you control.\nWhenever " +
                 "another Shrine you control enters, put a +1/+1 counter on each creature you control."),
+            Card("Spectral Denial", "{X}{U}", "Instant",
+                "This spell costs {1} less to cast for each creature you control with power 4 or greater.\nCounter target spell unless its controller pays {X}."),
             Card("Spell Pierce", "{U}", "Instant",
                 "Counter target noncreature spell unless its controller pays {2}."),
             Card("Spell Snare", "{U}", "Instant",
@@ -11427,6 +11445,9 @@ namespace Commander.Tests
                 "Vigilance\nAt the beginning of combat on your turn, you may pay {1}. When you do, create a Sorcerer Role token attached to target creature you " +
                 "control. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has \"Whenever this creature " +
                 "attacks, scry 1.\")", "2", "2"),
+            Card("Spellgyre", "{2}{U}{U}", "Instant",
+                "Choose one —\n• Counter target spell.\n• Surveil 2, then draw two cards. (To surveil 2, look at the top two cards of your library, then put " +
+                "any number of them into your graveyard and the rest on top of your library in any order.)"),
             Card("Sphere of Resistance", "{2}", "Artifact",
                 "Spells cost {1} more to cast."),
             Card("Sphinx of the Final Word", "{5}{U}{U}", "Creature — Sphinx",
@@ -11553,6 +11574,9 @@ namespace Commander.Tests
                 "a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.", "4", "4"),
             Card("Supreme Phantom", "{1}{U}", "Creature — Spirit",
                 "Flying\nOther Spirits you control get +1/+1.", "1", "3"),
+            Card("Supreme Will", "{2}{U}", "Instant",
+                "Choose one —\n• Counter target spell unless its controller pays {3}.\n• Look at the top four cards of your library. Put one of them into your " +
+                "hand and the rest on the bottom of your library in any order."),
             Card("Surgespanner", "{2}{U}{U}", "Creature — Merfolk Wizard",
                 "Whenever this creature becomes tapped, you may pay {1}{U}. If you do, return target permanent to its owner's hand.", "2", "2"),
             Card("Surrak Dragonclaw", "{2}{G}{U}{R}", "Legendary Creature — Human Warrior",
@@ -11903,6 +11927,8 @@ namespace Commander.Tests
             Card("Ureni, the Song Unending", "{5}{G}{U}{R}", "Legendary Creature — Spirit Dragon",
                 "Flying, protection from white and from black\nWhen Ureni enters, it deals X damage divided as you choose among any number of target creatures " +
                 "and/or planeswalkers your opponents control, where X is the number of lands you control.", "10", "10"),
+            Card("Urza's Rebuff", "{1}{U}{U}", "Instant",
+                "Choose one —\n• Counter target spell.\n• Tap up to two target creatures."),
             Card("Uurg, Spawn of Turg", "{B}{B}{G}", "Legendary Creature — Frog Beast",
                 "Uurg's power is equal to the number of land cards in your graveyard.\nAt the beginning of your upkeep, surveil 1. (Look at the top card of " +
                 "your library. You may put that card into your graveyard.)\n{B}{G}, Sacrifice a land: You gain 2 life.", "*", "5"),
@@ -12130,6 +12156,8 @@ namespace Commander.Tests
                 "Flying\nWhen Yosei dies, target player skips their next untap step. Tap up to five target permanents that player controls.", "5", "5"),
             Card("You Are Already Dead", "{B}", "Instant",
                 "Destroy target creature that was dealt damage this turn.\nDraw a card."),
+            Card("You Find the Villains' Lair", "{1}{U}{U}", "Instant",
+                "Choose one —\n• Foil Their Scheme — Counter target spell.\n• Learn Their Secrets — Draw two cards, then discard two cards."),
             Card("Yuma, Proud Protector", "{5}{R}{G}{W}", "Legendary Creature — Human Ranger",
                 "This spell costs {1} less to cast for each land card in your graveyard.\nWhenever Yuma enters or attacks, you may sacrifice a land. If you do, " +
                 "draw a card.\nWhenever a Desert card is put into your graveyard from anywhere, create a 4/2 green Plant Warrior creature token with reach.", "6", "6"),

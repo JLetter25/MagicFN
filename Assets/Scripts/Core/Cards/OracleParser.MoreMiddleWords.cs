@@ -45,6 +45,9 @@ namespace Commander.Core.Cards
             return null;
         }
 
+        /// <summary>For the words in the files OracleParser.NewSets*.cs. They come first, but only count for a line that also the seldom ones do not explain.</summary>
+        private T ReadLast<T>(IEnumerable<Reading<T>> table, string text) where T : class => _isLast ? ReadFrom(table, text) : null;
+
         /// <summary>What a text says about the mana that can be spent.</summary>
         private static ManaUse FindManaUse(string text)
         {
@@ -141,7 +144,7 @@ namespace Commander.Core.Cards
             foreach (var (from, to) in MoreMiddleRewords) line = from.Replace(line, to);
             foreach (var (from, to) in LateMiddleRewords) line = from.Replace(line, to);
             foreach (var (from, to) in LastMiddleRewords) line = from.Replace(line, to);
-            return RewordNewSets(line);
+            return line;
         }
 
         // ---------------------------------------------------------------- Whole lines
@@ -215,7 +218,7 @@ namespace Commander.Core.Cards
             }),
         };
 
-        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(LastMiddleLines, line) ?? ReadFrom(LastMiddleCastingLines, line) ?? ReadFrom(LastMiddleStackLines, line) ?? ReadFrom(LastMiddleSingleLines, line) ?? ReadFrom(NewSetLines, line)) is bool isDone && isDone;
+        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(LastMiddleLines, line) ?? ReadFrom(LastMiddleCastingLines, line) ?? ReadFrom(LastMiddleStackLines, line) ?? ReadFrom(LastMiddleSingleLines, line)) is bool isDone && isDone;
 
         // ---------------------------------------------------------------- Rules
 
@@ -508,7 +511,7 @@ namespace Commander.Core.Cards
         private bool AddMoreMiddleQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             if (!_isSeldom) return false;
-            foreach (var reading in MoreMiddleQualifiers.Concat(LateMiddleQualifiers).Concat(LastMiddleQualifiers).Concat(NewSetQualifiers))
+            foreach (var reading in MoreMiddleQualifiers.Concat(LateMiddleQualifiers).Concat(LastMiddleQualifiers).Concat(_isLast ? NewSetQualifiers : Array.Empty<Reading<Func<CardInstance, EffectContext, bool>>>()))
             {
                 if (!reading.TryApply(this, text, out var fits, out var match) || fits == null) continue;
                 conditions.Add(fits);

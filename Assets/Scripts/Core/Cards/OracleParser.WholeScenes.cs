@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSceneCondition(string text)
         {
-            if ((ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ReadFrom(MoreMiddleConditions, text) ?? ReadFrom(LateMiddleConditions, text) ?? ParseGapCondition(text) ?? ParseLastCondition(text) ?? ParseLastTextCondition(text) ?? (_isSeldom ? ReadFrom(LastMiddleConditions, text) ?? ParseSeldomCondition(text) ?? ReadFrom(UnusualConditions, text) ?? ReadFrom(RareKeywordConditions, text) ?? ReadFrom(OldFamilyConditions, text) ?? ReadFrom(ExtractionConditions, text) ?? ReadFrom(AbilityWordConditions, text) ?? ReadFrom(NewSetConditions, text) : null)) is Condition shared) return shared;
+            if ((ReadLast(NewSetConditions, text) ?? ParseSharedCondition(text) ?? ParseMiddleCondition(text) ?? ReadFrom(MoreMiddleConditions, text) ?? ReadFrom(LateMiddleConditions, text) ?? ParseGapCondition(text) ?? ParseLastCondition(text) ?? ParseLastTextCondition(text) ?? (_isSeldom ? ReadFrom(LastMiddleConditions, text) ?? ParseSeldomCondition(text) ?? ReadFrom(UnusualConditions, text) ?? ReadFrom(RareKeywordConditions, text) ?? ReadFrom(OldFamilyConditions, text) ?? ReadFrom(ExtractionConditions, text) ?? ReadFrom(AbilityWordConditions, text) : null)) is Condition shared) return shared;
             if (SpentLess.IsMatch(text)) return new Condition(text, c => c.Trigger?.Card is CardInstance card && card.ManaSpent.Count < card.ManaValue);
             return null;
         }

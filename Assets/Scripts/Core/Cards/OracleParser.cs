@@ -260,19 +260,28 @@ namespace Commander.Core.Cards
             // Hundreds of patterns are written right where they are used, as in Regex.IsMatch(text, "..."). .NET keeps 15 of those and builds all others anew each time.
             if (Regex.CacheSize < KeptPatterns) Regex.CacheSize = KeptPatterns;
             if (oracleText?.Contains("Gift a") == true && ParseWithGift(name, manaCost, typeLine, oracleText) is CardBehavior gift) return gift;
-            var behavior = Read(name, manaCost ?? "", typeLine, oracleText, null, out var missed);
+            var behavior = Read(name, manaCost ?? "", typeLine, oracleText, null, out var first);
+            var missed = first;
             if (missed.Count == 0) return behavior;
             // Only the lines that nothing else explains are read once more with the wordings of seldom played cards, so those can never
-            // change what the lines of other cards mean.
-            var again = Read(name, manaCost ?? "", typeLine, oracleText, missed, out var stillMissed);
-            // One long line can hold more than two short ones that were missed before.
-            int CountMissing(CardBehavior read) => read.UnimplementedLines.Sum(line => line.Length);
-            return stillMissed.Count < missed.Count && CountMissing(again) < CountMissing(behavior) ? again : behavior;
+            // change what the lines of other cards mean. The words of the newest sets are for what is still left then.
+            var seldom = Read(name, manaCost ?? "", typeLine, oracleText, missed, out var stillMissed);
+            if (IsBetter(seldom, stillMissed, behavior, missed)) (behavior, missed) = (seldom, stillMissed);
+            if (missed.Count == 0) return behavior;
+            var last = Read(name, manaCost ?? "", typeLine, oracleText, first, out var leftOver, missed);
+            return IsBetter(last, leftOver, behavior, missed) ? last : behavior;
         }
 
-        private static CardBehavior Read(string name, string manaCost, string typeLine, string oracleText, HashSet<string> seldomLines, out HashSet<string> missed)
+        /// <summary>One long line can hold more than two short ones that were missed before.</summary>
+        private static bool IsBetter(CardBehavior again, HashSet<string> stillMissed, CardBehavior before, HashSet<string> missed)
         {
-            var parser = new OracleParser(name, manaCost, typeLine) { _seldomLines = seldomLines };
+            int CountMissing(CardBehavior read) => read.UnimplementedLines.Sum(line => line.Length);
+            return stillMissed.Count < missed.Count && CountMissing(again) < CountMissing(before);
+        }
+
+        private static CardBehavior Read(string name, string manaCost, string typeLine, string oracleText, HashSet<string> seldomLines, out HashSet<string> missed, HashSet<string> lastLines = null)
+        {
+            var parser = new OracleParser(name, manaCost, typeLine) { _seldomLines = seldomLines, _lastLines = lastLines };
             missed = parser._missedLines;
             // "If this spell was foretold, create X of those tokens instead" is about the X in that other cost.
             if (seldomLines != null && oracleText != null && XInOtherCost.IsMatch(oracleText)) parser._hasX = true;
@@ -302,16 +311,17 @@ namespace Commander.Core.Cards
 
         private static CardBehavior ParseQuoted(string text)
         {
-            return ParseQuoted(text, null) ?? ParseQuoted(text, new HashSet<string> { text });
+            return ParseQuoted(text, null, null) ?? ParseQuoted(text, new HashSet<string> { text }, null) ?? ParseQuoted(text, new HashSet<string> { text }, new HashSet<string> { text });
         }
 
-        private static CardBehavior ParseQuoted(string text, HashSet<string> seldomLines)
+        private static CardBehavior ParseQuoted(string text, HashSet<string> seldomLines, HashSet<string> lastLines)
         {
             // "[+1]: Draw a card" is for planeswalkers.
             var loyalty = GivenLoyalty.Match(text);
-            var parser = new OracleParser("", "", loyalty.Success ? "Planeswalker" : "Creature") { _seldomLines = seldomLines };
+            var parser = new OracleParser("", "", loyalty.Success ? "Planeswalker" : "Creature") { _seldomLines = seldomLines, _lastLines = lastLines };
             var line = loyalty.Success ? $"{loyalty.Groups["cost"].Value}: {loyalty.Groups["text"].Value}" : text;
             seldomLines?.Add(line);
+            lastLines?.Add(line);
             parser.ParseLine(line);
             parser.WriteNames("this permanent");
             return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
@@ -400,13 +410,20 @@ namespace Commander.Core.Cards
         /// <summary>The line that is read now is one of them. See the files OracleParser.Seldom*.cs.</summary>
         private bool _isSeldom;
 
+        /// <summary>The seldom words did not explain these lines either, so they are read for the last time, with those in the files OracleParser.NewSets*.cs.</summary>
+        private HashSet<string> _lastLines;
+        private bool _isLast;
+
         /// <summary>For a part of the line that is read as a card of its own.</summary>
         private HashSet<string> SeldomLikeThis(string line) => _isSeldom ? new HashSet<string> { line } : null;
+
+        private HashSet<string> LastLikeThis(string line) => _isLast ? new HashSet<string> { line } : null;
 
         private void ParseLine(string original)
         {
             _saysStill = StillWhatItWas.IsMatch(original);
             _isSeldom = _seldomLines?.Contains(original) == true;
+            _isLast = _lastLines?.Contains(original) == true;
             var missing = _behavior.UnimplementedLines.Count;
             ReadLine(original);
             if (_behavior.UnimplementedLines.Count > missing) _missedLines.Add(original);
@@ -435,7 +452,7 @@ namespace Commander.Core.Cards
                 return;
             }
             _scope = new Scope();
-            if ((Reinforces.IsMatch(line) && TrySharedLine(line)) || (LandMayhem.IsMatch(line) && TryLastTextLine(line)) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)) || (_isSeldom && (LateKeyword.IsMatch(line) || NewSetKeyword.IsMatch(line)) && TryMoreMiddleLine(line)))
+            if ((Reinforces.IsMatch(line) && TrySharedLine(line)) || (LandMayhem.IsMatch(line) && TryLastTextLine(line)) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)) || (_isSeldom && LateKeyword.IsMatch(line) && TryMoreMiddleLine(line)) || (_isLast && NewSetKeyword.IsMatch(line) && ReadFrom(NewSetLines, line) is true))
             {
                 _behavior.ImplementedLines.Add(original);
                 return;
@@ -491,7 +508,7 @@ namespace Commander.Core.Cards
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
             var printed = AbilityWord.Replace(line, "");
             line = Reword(printed);
-            line = RewordCraftAndMeld(_isSeldom ? RewordSeldom(RewordMoreMiddle(line)) : line);
+            line = RewordCraftAndMeld(_isSeldom ? RewordSeldom(_isLast ? RewordNewSets(RewordMoreMiddle(line)) : RewordMoreMiddle(line)) : line);
             NotePrinted(line, printed);
             return line;
         }
@@ -544,6 +561,7 @@ namespace Commander.Core.Cards
             // Spells first, because "Whenever ... this turn" on a spell is not a triggered ability of the card.
             var chapter = ChapterLine.Match(line);
             if (chapter.Success && _typeLine.Contains("Saga")) return TryChapter(chapter);
+            if (ReadLast(NewSetLines, line) is true) return true;
             if (TryCompanion(line) || TryBroadLine(line) || TryRemainingLine(line) || TrySharedLine(line) || TryMiddleLine(line) || TryMoreMiddleLine(line) || TryGapLine(line) || TryLastLine(line) || TryLastWordLine(line) || TryLastTextLine(line) || (_isSeldom && TrySeldomLine(line)) || TryCastingLine(line) || TryMoreLines(line)) return true;
             if (_isSpell) return TrySpellLine(line);
 

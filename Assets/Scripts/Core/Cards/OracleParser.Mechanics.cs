@@ -68,7 +68,7 @@ namespace Commander.Core.Cards
                 return true;
             }
 
-            var added = new OracleParser(_name, "", _typeLine) { _seldomLines = SeldomLikeThis(line) };
+            var added = new OracleParser(_name, "", _typeLine) { _seldomLines = SeldomLikeThis(line), _lastLines = LastLikeThis(line) };
             added.ParseLine(line);
             var behavior = added._behavior;
             if (behavior.UnimplementedLines.Count > 0 || behavior.Enters != null || behavior.EntersAsCopy != null || behavior.Keywords.Count > 0 || behavior.CastingOptions.Count > 0 || behavior.Spell != null) return false;

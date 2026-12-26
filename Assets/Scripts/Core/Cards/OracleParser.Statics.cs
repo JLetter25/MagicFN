@@ -260,9 +260,9 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>A cost on its own, for ward.</summary>
-        internal static Cost ParseCostText(string text, bool isSeldom = false)
+        internal static Cost ParseCostText(string text, bool isSeldom = false, bool isLast = false)
         {
-            var parser = new OracleParser("", "", "Creature") { _scope = new Scope(), _isSeldom = isSeldom };
+            var parser = new OracleParser("", "", "Creature") { _scope = new Scope(), _isSeldom = isSeldom, _isLast = isLast };
             return parser.ParseCost(parser.Normalize(text));
         }
 

@@ -86,10 +86,11 @@ namespace Commander.Core.Cards
             var parser = new OracleParser("", "", key.IsSpell ? "Instant" : "Creature");
             parser.ParseLine(key.Text);
             // A cost with X, such as for the miracle of The Meathook Massacre.
-            if (parser._behavior.UnimplementedLines.Count > 0)
+            for (var isLast = false; parser._behavior.UnimplementedLines.Count > 0; isLast = true)
             {
-                parser = new OracleParser("", "", key.IsSpell ? "Instant" : "Creature") { _seldomLines = new HashSet<string> { key.Text } };
+                parser = new OracleParser("", "", key.IsSpell ? "Instant" : "Creature") { _seldomLines = new HashSet<string> { key.Text }, _lastLines = isLast ? new HashSet<string> { key.Text } : null };
                 parser.ParseLine(key.Text);
+                if (isLast) break;
             }
             parser.WriteNames("that card");
             if (parser._behavior.UnimplementedLines.Count > 0) return null;

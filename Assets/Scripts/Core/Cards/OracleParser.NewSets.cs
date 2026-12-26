@@ -12,8 +12,9 @@ using Commander.Core.State;
 
 namespace Commander.Core.Cards
 {
-    // Words of the sets that came out since the middle of 2025. Like the rules for seldom played cards, these are only used for lines that nothing
-    // else explains. Whole lines are in OracleParser.NewSetsLines.cs, and sentences in OracleParser.NewSetsSentences.cs and OracleParser.NewSetsPassages.cs.
+    // Words of the sets that came out since the middle of 2025. They are only used for lines that nothing else explains, also not the rules for
+    // seldom played cards, so they cannot change a card that works (_isLast). Whole lines are in OracleParser.NewSetsLines.cs, and sentences in
+    // OracleParser.NewSetsSentences.cs and OracleParser.NewSetsPassages.cs.
     internal sealed partial class OracleParser
     {
         // ---------------------------------------------------------------- The same in other words
@@ -180,7 +181,7 @@ namespace Commander.Core.Cards
             }),
         };
 
-        private bool? AddNewSetCost(Cost cost, string part) => ReadFrom(NewSetCosts, part) is Func<Cost, bool> add ? add(cost) : (bool?)null;
+        private bool? AddNewSetCost(Cost cost, string part) => ReadLast(NewSetCosts, part) is Func<Cost, bool> add ? add(cost) : (bool?)null;
 
         // ---------------------------------------------------------------- Later
 

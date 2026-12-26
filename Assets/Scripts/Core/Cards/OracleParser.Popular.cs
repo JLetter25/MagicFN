@@ -18,7 +18,7 @@ namespace Commander.Core.Cards
         /// <summary>Reads a line as a card of its own, which gives it a condition or a new owner more easily.</summary>
         private CardBehavior ParseAlone(string line)
         {
-            var parser = new OracleParser(_name, "", _typeLine) { _seldomLines = SeldomLikeThis(line) };
+            var parser = new OracleParser(_name, "", _typeLine) { _seldomLines = SeldomLikeThis(line), _lastLines = LastLikeThis(line) };
             parser.ParseLine(line);
             var behavior = parser._behavior;
             return behavior.UnimplementedLines.Count > 0 || behavior.Enters != null || behavior.EntersAsCopy != null || behavior.Keywords.Count > 0 || behavior.CastingOptions.Count > 0 || behavior.Spell != null ? null : behavior;

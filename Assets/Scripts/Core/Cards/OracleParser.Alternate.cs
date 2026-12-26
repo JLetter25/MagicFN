@@ -105,7 +105,7 @@ namespace Commander.Core.Cards
         {
             if (_backups.Count == 0) return;
             var below = SplitLines(oracleText).SkipWhile(l => !l.StartsWith("Backup", StringComparison.Ordinal)).Skip(1).ToList();
-            var given = new OracleParser("", "", "Creature") { _seldomLines = _seldomLines };
+            var given = new OracleParser("", "", "Creature") { _seldomLines = _seldomLines, _lastLines = _lastLines };
             foreach (var line in below) given.ParseLine(line);
             given.WriteNames("this creature");
             foreach (var count in _backups)

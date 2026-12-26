@@ -111,7 +111,7 @@ namespace Commander.Core.Cards
                 if (filter == null || m.Groups["each"].Success != where.StartsWith("their", StringComparison.Ordinal) || ((where[0] == 'a' || where.EndsWith("s", StringComparison.Ordinal)) && !m.Groups["yours"].Success)) return null;
                 p._scope.Mention(CardSet.Selected);
                 bool? onlyDead = m.Groups["from"].Success ? !m.Groups["from"].Value.Equals("anywhere", StringComparison.OrdinalIgnoreCase) : (bool?)null;
-                return new Script(c => SeldomMoves.ReturnTheDead(c, filter, where[0] == 'y' && where.EndsWith("y", StringComparison.Ordinal) ? Side.You : where[0] == 'y' ? Side.Opponent : Side.Any, onlyDead, m.Groups["hand"].Success, m.Groups["tapped"].Success, m.Groups["yours"].Success));
+                return new Script(c => SeldomMoves.ReturnTheDead(c, filter, where == "your graveyard" ? Side.You : where[0] == 'y' ? Side.Opponent : Side.Any, onlyDead, m.Groups["hand"].Success, m.Groups["tapped"].Success, m.Groups["yours"].Success));
             }),
             new Rule(@"at the beginning of the next combat, (?<then>.+)", (p, m) =>
             {

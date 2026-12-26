@@ -20,6 +20,20 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **You can make mana in the middle of paying for something** (601.2g, 605.3a), also with what the game never uses by itself because it costs you something else: Ashnod's Altar, Phyrexian Altar,
+  Krark-Clan Ironworks, Spirit Guides, storage lands, Urza, Lord High Artificer and others.
+  - What a spell costs stays as it is, whatever you give up for it, as the official rulings say. With three creatures on the battlefield Blasphemous Act costs {5}{R}, and you can still sacrifice them for
+    it. The same goes for Ghalta, affinity, and what makes spells dearer.
+  - A card that the game cannot pay for says "Click it to make the rest of the mana yourself". An altar offers what would cost more after a sacrifice, and an answer to a spell that needs an altar glows.
+  - Only mana that the cost still needs is offered. When there is enough, the game taps your lands for the rest. Cancel takes the spell back, but not what you have given up.
+  - It works for Rhystic Study and Mana Leak, too, and for what attacks and blocks cost (Propaganda, Archangel of Tithes), even with one of the creatures that attack or block. Before, whoever could
+    only pay in this way was not asked at all.
+- **The automatic payment uses more cards:**
+  - Cards that make mana without being tapped, or that do something besides, are used when nothing else is enough: Vivi Ornitier, Pentad Prism, Druids' Repository, Grove of the Burnwillows, Yuna,
+    Grand Summoner, Energy Refractor, Blood Celebrant and others. Before, you had to use them yourself.
+  - Treasures pay for spells and abilities that also need a sacrifice, such as Deadly Dispute, Village Rites and Trading Post, and only the Treasures that are left over. Before, you had to use
+    them yourself first. What you cannot do without is not offered as the sacrifice. A creature that is sacrificed anyway is tapped for its mana before that.
+
 ## 0.17.0 - 2026-12-26
 
 - **The game is called ManaFN now,** with a logo of its own: a crown of three crystals. It was MagicFN before.
@@ -52,18 +66,6 @@ Changes are first listed under Unreleased. To make a version:
   - Spells get the mana that they do more with: as many colors as possible for converge and sunburst, three mana of one color for adamant, {B}{R} for Mythos of Snapdax, and that of Cavern of Souls,
     Path of Ancestry or Pyromancer's Goggles when it helps them.
   - It never kills you. The damage of City of Brass, Manabarbs and Burning Earth counts, also when something doubles or triples it.
-  - Cards that make mana without being tapped, or that do something besides, are used when nothing else is enough: Vivi Ornitier, Pentad Prism, Druids' Repository, Grove of the Burnwillows, Yuna,
-    Grand Summoner, Energy Refractor, Blood Celebrant and others. Before, you had to use them yourself.
-  - Treasures pay for spells and abilities that also need a sacrifice, such as Deadly Dispute, Village Rites and Trading Post, and only the Treasures that are left over. Before, you had to use
-    them yourself first. What you cannot do without is not offered as the sacrifice. A creature that is sacrificed anyway is tapped for its mana before that.
-- **You can make mana in the middle of paying for something** (601.2g, 605.3a), also with what the game never uses by itself because it costs you something else: Ashnod's Altar, Phyrexian Altar,
-  Krark-Clan Ironworks, Spirit Guides, storage lands, Urza, Lord High Artificer and others.
-  - What a spell costs stays as it is, whatever you give up for it, as the official rulings say. With three creatures on the battlefield Blasphemous Act costs {5}{R}, and you can still sacrifice them for
-    it. The same goes for Ghalta, affinity, and what makes spells dearer.
-  - A card that the game cannot pay for says "Click it to make the rest of the mana yourself". An altar offers what would cost more after a sacrifice, and an answer to a spell that needs an altar glows.
-  - Only mana that the cost still needs is offered. When there is enough, the game taps your lands for the rest. Cancel takes the spell back, but not what you have given up.
-  - It works for Rhystic Study and Mana Leak, too, and for what attacks and blocks cost (Propaganda, Archangel of Tithes), even with one of the creatures that attack or block. Before, whoever could
-    only pay in this way was not asked at all.
 - **Other cards change what mana abilities cost** (605.3, 601.2f), such as Training Grounds, Heartstone, Blossoming Tortoise, Forensic Gadgeteer, Tezzeret, Betrayer of Flesh for the first ability of
   an artifact in a turn, and K'rrik for {B}. The buttons show the price and the mana as they are now, such as "Tap Cabal Coffers for {B} x 4 (pay {1})".
 - **What a spell costs is certain before the mana is made for it** (601.2f), so a Treasure that makes it cheaper can still be sacrificed for it.

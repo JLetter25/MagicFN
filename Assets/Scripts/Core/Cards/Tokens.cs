@@ -59,6 +59,29 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>The cards that Garth One-Eye makes copies of, with their official text. A copy of one that is a permanent becomes a token.</summary>
+        /// <returns>Null for a name that is not known.</returns>
+        internal static CardDefinition FindCopiedCard(string name)
+        {
+            CardDefinition Card(string cost, string typeLine, string text, string color, string power = null, string toughness = null)
+            {
+                var card = Being(name, typeLine, power, toughness, text, cost);
+                (card.Layout, card.Colors) = ("normal", color == null ? Array.Empty<string>() : new[] { color });
+                return card;
+            }
+
+            switch (name)
+            {
+                case "Disenchant": return Card("{1}{W}", "Instant", "Destroy target artifact or enchantment.", "W");
+                case "Braingeyser": return Card("{X}{U}{U}", "Sorcery", "Target player draws X cards.", "U");
+                case "Terror": return Card("{1}{B}", "Instant", "Destroy target nonartifact, nonblack creature. It can't be regenerated.", "B");
+                case "Shivan Dragon": return Card("{4}{R}{R}", "Creature — Dragon", "Flying\n{R}: This creature gets +1/+0 until end of turn.", "R", "5", "5");
+                case "Regrowth": return Card("{1}{G}", "Sorcery", "Return target card from your graveyard to your hand.", "G");
+                case "Black Lotus": return Card("{0}", "Artifact", "{T}, Sacrifice this artifact: Add three mana of any one color.", null);
+                default: return null;
+            }
+        }
+
         /// <summary>Role tokens, which are Auras.</summary>
         /// <returns>Null for a name that is not known.</returns>
         internal static CardDefinition FindRole(string name)
@@ -103,6 +126,9 @@ namespace Commander.Core.Cards
                 return token;
             }
         }
+
+        /// <summary>An Aura token that is no Role.</summary>
+        internal static CardDefinition Aura(string name, State.ManaType color, string text) => OfColors(Create(name, "Token Enchantment — Aura", text), color.ToString());
 
         /// <summary>A token that is no creature.</summary>
         internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);

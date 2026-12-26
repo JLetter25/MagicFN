@@ -48,6 +48,12 @@ namespace Commander.Core.State
         /// <summary>For "if you've paid or lost four or more {E} this turn", whoever's turn it is.</summary>
         internal int EnergyLostThisTurn { get; set; }
 
+        /// <summary>The turn in which this player last would have drawn a card, also when something else happened instead. Zero for never.</summary>
+        internal int LastDrawTurn { get; set; }
+
+        /// <summary>The names of all cards that this player has cycled this game.</summary>
+        internal List<string> Cycled { get; } = new List<string>();
+
         /// <summary>For ascend: true for the rest of the game once this player has controlled ten permanents.</summary>
         public bool HasCitysBlessing { get; internal set; }
 
@@ -130,8 +136,9 @@ namespace Commander.Core.State
                 if (BeginOf(change) > since) (size, since) = (null, null);
                 var (ability, isYours) = (change.Ability, change.ControllerId == PlayerId);
                 if (ability.RemovesMaximumHandSize) size = isYours || ability.IsForEveryone ? null : size;
-                else if (ability.SetsHandSize is int set) size = isYours ? set : size;
-                else if (Cards.RuleChange.IsAbout(ability.HandSizeOf, change.ControllerId, PlayerId)) size += ability.MaximumHandSize;
+                else if (!Cards.RuleChange.IsAbout(ability.HandSizeOf, change.ControllerId, PlayerId)) continue;
+                else if (ability.SetsHandSize != null) size = ability.SetsHandSize.Evaluate(new Effects.EffectContext(Game, change.Source, change.ControllerId));
+                else size += ability.MaximumHandSize;
             }
             return size == null || since != null ? null : (int?)Math.Max(0, size.Value);
         }
@@ -181,6 +188,25 @@ namespace Commander.Core.State
         internal bool HasDecidedMulligan { get; set; }
         internal int CardsToPutOnBottom { get; set; }
         internal bool HasPassedPriority { get; set; }
+
+        /// <summary>Forgets the game so far, because it begins anew. Whoever has lost it does not come back.</summary>
+        internal void Restart(int life)
+        {
+            (Life, PoisonCounters, EnergyLostThisTurn, LastDrawTurn, Speed, TimesTempted, LandsPlayedThisTurn, SpellsCastThisGame, TurnsTaken, TurnsToSkip, MulligansTaken, CardsToPutOnBottom) = (life, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            (HasCitysBlessing, HasEnduringStory, AttemptedDrawFromEmptyLibrary, HasKeptHand, HasDecidedMulligan, HasPassedPriority, LosesToWinner) = (false, false, false, false, false, false, false);
+            (RingBearerChoice, ReasonToLose, NoMaximumHandSizeSince) = (null, null, null);
+            foreach (var zone in _zones.Values) zone.Clear();
+            _commanderTax.Clear();
+            _commanderDamage.Clear();
+            _counters.Clear();
+            Cycled.Clear();
+            CompletedDungeons.Clear();
+            AttackedInLastTurn.Clear();
+            TurnControls.Clear();
+            StepsToSkip.Clear();
+            StayTapped.Clear();
+            ManaPool.Clear();
+        }
 
         /// <summary>The stack is shared by all players, so it is not available here.</summary>
         public IReadOnlyList<CardInstance> GetZone(ZoneType zone) => _zones[zone];

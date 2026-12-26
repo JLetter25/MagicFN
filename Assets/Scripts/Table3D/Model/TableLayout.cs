@@ -98,7 +98,7 @@ namespace Commander.Table3D
     /// <summary>
     /// Puts the cards on the table for the person at the screen. Their own cards take up most of it, with the hand at the
     /// bottom. The opponents are next to each other at the top, smaller, in turn order from the left. Their hands and
-    /// libraries are only numbers in their labels, because there is nothing to see. When one player is looked at closely,
+    /// libraries are only numbers in their labels as long as there is nothing to see. When one player is looked at closely,
     /// the table belongs to that player, and of the others only the labels and your own hand stay.
     /// </summary>
     public sealed class TableLayout
@@ -197,6 +197,7 @@ namespace Commander.Table3D
         private readonly List<CardPlacement> _cards = new List<CardPlacement>();
         private readonly List<SeatPlacement> _seats = new List<SeatPlacement>();
         private readonly List<AreaPlacement> _areas = new List<AreaPlacement>();
+        private readonly int _nearSeat;
 
         /// <param name="view">What to show.</param>
         /// <param name="width">How wide the table is when it is <see cref="TableDepth"/> deep.</param>
@@ -205,6 +206,7 @@ namespace Commander.Table3D
         public TableLayout(TableView view, float width, int? closeSeat = null, bool isAsking = false)
         {
             Width = Math.Max(MinimumWidth, width);
+            _nearSeat = view.NearSeat;
             var edge = Width / 2;
             var you = view.Seats[view.NearSeat];
             var large = view.Seats[closeSeat ?? view.NearSeat];
@@ -279,7 +281,7 @@ namespace Commander.Table3D
 
         private void AddLands(SeatView seat, float left, float right, Row row)
         {
-            var landsRight = AddPiles(seat, right, row, MatArea.Library, MatArea.Graveyard, MatArea.Exile);
+            var landsRight = AddPiles(seat, right, row, WithOpenHand(seat, MatArea.Library, MatArea.Graveyard, MatArea.Exile));
             AddArea(MatArea.Lands, seat, left, landsRight, row, seat.BackRow.Count == 0);
             AddRow(seat.BackRow, left, landsRight, row, middle: 0);
         }
@@ -306,8 +308,13 @@ namespace Commander.Table3D
             _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap, creatures.Z - CardDepth * creatures.Scale / 2 - Gap, TableDepth / 2, false));
             AddCreatureRows(seat.FrontRow, left, right, creatures, SmallestOpponentCreature, 1);
             var landsLeft = AddCommandZone(seat, left, lands);
-            AddRow(seat.BackRow, landsLeft, AddPiles(seat, right, lands, MatArea.Graveyard, MatArea.Exile), lands);
+            // Their deck is only a number, unless you may look at its top card and perhaps play it.
+            var piles = seat.Library?.IsFaceUp == true ? new[] { MatArea.Library, MatArea.Graveyard, MatArea.Exile } : new[] { MatArea.Graveyard, MatArea.Exile };
+            AddRow(seat.BackRow, landsLeft, AddPiles(seat, right, lands, WithOpenHand(seat, piles)), lands);
         }
+
+        /// <summary>A hand that you may look at has a place in front of the other piles. That of whoever is nearest lies at the bottom anyway.</summary>
+        private MatArea[] WithOpenHand(SeatView seat, params MatArea[] piles) => seat.PlayerId != _nearSeat && seat.OpenHand != null ? piles.Prepend(MatArea.Hand).ToArray() : piles;
 
         /// <summary>
         /// In several rows when there are too many for one. Otherwise they would cover each other's power and toughness.
@@ -360,7 +367,7 @@ namespace Commander.Table3D
             var left = right - piles.Length * width + Gap;
             for (var i = 0; i < piles.Length; i++)
             {
-                var pile = piles[i] == MatArea.Library ? seat.Library : piles[i] == MatArea.Graveyard ? seat.Graveyard : seat.Exile;
+                var pile = piles[i] == MatArea.Library ? seat.Library : piles[i] == MatArea.Graveyard ? seat.Graveyard : piles[i] == MatArea.Hand ? seat.OpenHand : seat.Exile;
                 AddArea(piles[i], seat, left + i * width, left + i * width + row.CardWidth, row, pile == null);
                 if (pile != null) AddRow(new[] { pile }, left + i * width, left + i * width + row.CardWidth, row);
             }

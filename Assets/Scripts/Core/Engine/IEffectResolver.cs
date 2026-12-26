@@ -37,6 +37,9 @@ namespace Commander.Core.Engine
         /// <summary>While something enters that "has no abilities": they do not change how it enters (614.12). False most of the time.</summary>
         bool IsEnteringWithoutAbilities { get; set; }
 
+        /// <summary>For "It's an Aura enchantment with enchant creature you control": what the card that enters now can enchant. Null most of the time.</summary>
+        TargetSpec EntersEnchanting { get; set; }
+
         GameState State { get; }
 
         void DealDamage(int sourceCardId, GameTarget target, int amount);
@@ -120,7 +123,7 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
 
         /// <summary>Nothing happens to a permanent that is face up already. Instants and sorceries stay face down.</summary>
-        void TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
+        IEnumerable<ChoiceRequest> TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
         void TurnFaceDown(int cardId);
 
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
@@ -194,7 +197,7 @@ namespace Commander.Core.Engine
 
         /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
         void RemoveMaximumHandSize(int playerId);
-        void CreateEmblem(int playerId, CardDefinition emblem);
+        void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false);
 
         /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
         /// <param name="playerId">Who would cast it.</param>
@@ -216,6 +219,11 @@ namespace Commander.Core.Engine
         /// <summary>Exiles cards face down.</summary>
         void ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo = null);
 
+        /// <summary>Ends this game and begins a new one with the same cards.</summary>
+        /// <param name="playerId">Who goes first, and who gets the cards that stay in exile.</param>
+        /// <param name="staysInExile">These come onto the battlefield before the first turn.</param>
+        void RestartGame(int playerId, IReadOnlyList<int> staysInExile);
+
         /// <summary>For "Level 2" on a Class.</summary>
         void SetClassLevel(int cardId, int level);
 
@@ -224,7 +232,17 @@ namespace Commander.Core.Engine
         /// <param name="controllerId">Who gets the copy.</param>
         /// <param name="mayChooseTargets">For "You may choose new targets for the copy."</param>
         /// <param name="changes">What is different about the copy, or null.</param>
-        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null);
+        /// <param name="onlyTarget">
+        /// For a copy that is made for one player or object: all of its targets become this one. When that is not legal for each of them,
+        /// there is no copy (707.10d, 707.10e).
+        /// </param>
+        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null, GameTarget? onlyTarget = null);
+
+        /// <summary>Whether a player or object is legal for each target that a spell or ability has.</summary>
+        /// <param name="item">The spell or ability.</param>
+        /// <param name="controllerId">Who would control it, or a copy of it.</param>
+        /// <param name="target">What it would be about.</param>
+        bool CouldOnlyTarget(StackItem item, int controllerId, GameTarget target);
 
         /// <summary>For "You may choose new targets for target spell."</summary>
         IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false);
@@ -243,7 +261,7 @@ namespace Commander.Core.Engine
         void PhaseOut(IReadOnlyList<int> cardIds, CardInstance until = null, bool returnsTapped = false);
 
         /// <summary>Makes a permanent a copy, without it leaving the battlefield.</summary>
-        void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn, Duration? lasts = null, int playerId = 0);
+        void BecomeCopy(int cardId, CardCharacteristics face, Duration lasts = Duration.Permanent, int playerId = 0, Func<bool> isOver = null);
 
         /// <summary>Counters a spell and exiles it instead of putting it into a graveyard.</summary>
         void CounterAndExile(int cardId);
@@ -280,10 +298,16 @@ namespace Commander.Core.Engine
         void SetPrepared(int cardId, bool isPrepared);
 
         /// <summary>For paradigm: puts a copy of a card into exile, from where it can be cast. It is gone soon if nobody does.</summary>
-        CardInstance CopyInExile(int cardId, int playerId);
+        CardInstance CopyCard(int cardId, int playerId, ZoneType zone = ZoneType.Exile);
+
+        /// <summary>A copy of a card that nobody has. It is outside the game until it is cast (707.13).</summary>
+        CardInstance CopyCardByName(CardDefinition card, int playerId);
 
         /// <summary>Unlocks one half of a Room. Nothing happens when it is unlocked already.</summary>
         void UnlockDoor(int cardId, int half);
+
+        /// <summary>Locks one half of a Room. Nothing happens when it is locked already.</summary>
+        void LockDoor(int cardId, int half);
 
         /// <summary>Puts the counters on it and makes it monstrous, unless it is already.</summary>
         void BecomeMonstrous(int cardId, int counters);

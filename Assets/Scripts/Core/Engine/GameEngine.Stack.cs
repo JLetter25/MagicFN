@@ -270,7 +270,16 @@ namespace Commander.Core.Engine
                 foreach (var request in _effects.Resolve(item, this)) yield return request;
             }
             // An effect may have moved the card already. A permanent that cannot enter goes to the graveyard, too.
-            if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card, item);
+            if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame)
+            {
+                foreach (var end in card.Ends.Where(e => e.AskedPlayerId != null && !card.IsToken).ToList())
+                {
+                    var ask = ChoiceRequest.YesOrNo(end.AskedPlayerId.Value, $"{end.With?.Name ?? card.Name}: exile {card.Name} instead of putting it into its owner's graveyard?", card.InstanceId, "Exile it", "Put it into the graveyard");
+                    yield return ask;
+                    if (!ask.IsYes) card.Ends.Remove(end);
+                }
+                FinishSpell(card, item);
+            }
             State.MutableStack.Remove(item);
             State.Touch();
             if (item.Ability is TriggeredAbility done && done.When.Type == TriggerType.ChapterReached && done.When.Chapter == (item.SourceSnapshot?.Face ?? card.Face).Behavior.LastChapter)
@@ -309,10 +318,13 @@ namespace Commander.Core.Engine
                 MoveCard(card, ZoneType.Library);
                 Shuffle(State.GetPlayer(card.OwnerId));
             }
-            else if (item.ExiledAsItResolves.FirstOrDefault(e => !e.OnlyOwn || card.OwnerId == item.ControllerId).Then is Action<CardInstance> then)
+            else if (card.Ends.FirstOrDefault(e => e.OnlyAsItResolves && !(e.OnlyOwn && card.OwnerId != item.ControllerId)) is SpellEnd end && !card.IsExiledFromStack)
             {
-                MoveCard(card, ZoneType.Exile, text: $"{card.Name} is exiled.");
-                if (card.Zone == ZoneType.Exile) then(card);
+                MoveCard(card, end.Zone, toBottom: end.Zone == ZoneType.Library, text: end.Zone == ZoneType.Exile ? $"{card.Name} is exiled." : null);
+                if (card.Zone != ZoneType.Exile) return;
+                if (end.CounterType != null) ((IGameEffects)this).AddCounters(card.InstanceId, end.CounterType, 1);
+                if (end.With != null) State.LinkedExiles.Add(new LinkedExile(end.With, card, false));
+                end.Then?.Invoke(card);
             }
             else
             {

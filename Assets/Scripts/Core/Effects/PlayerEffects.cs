@@ -296,6 +296,9 @@ namespace Commander.Core.Effects
         /// <summary>For cards that enter the battlefield.</summary>
         public bool IsTapped { get; internal set; }
 
+        /// <summary>For "if ..., put that card onto the battlefield instead": where else a card goes, or null to leave it.</summary>
+        internal Func<CardInstance, EffectContext, ZoneType?> Instead { get; set; }
+
         /// <summary>For "two basic land cards that share a land type".</summary>
         internal bool MustShareLandType { get; set; }
 
@@ -325,7 +328,7 @@ namespace Commander.Core.Effects
                     var options = Searching.FindCards(context, searcher, player).Except(found).Where(c => _filter.Matches(c, context) &&
                         (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
-                    var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
+                    var place = Instead != null ? "into your hand or onto the battlefield" : _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
                     var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, searcher, player), $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", HasToFind ? null : "Find nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
@@ -333,12 +336,13 @@ namespace Commander.Core.Effects
                 }
 
                 Searching.GiveAway(context, searcher, player, found);
-                var toTop = found.Where((_, i) => _destinations[i] == ZoneType.Library).ToList();
-                var toBattlefield = found.Where((_, i) => _destinations[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
+                var places = found.Select((card, i) => Instead?.Invoke(card, context) ?? _destinations[i]).ToList();
+                var toTop = found.Where((_, i) => places[i] == ZoneType.Library).ToList();
+                var toBattlefield = found.Where((_, i) => places[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
                 foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => searcher.PlayerId, IsTapped)) yield return request;
                 for (var i = 0; i < found.Count; i++)
                 {
-                    if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
+                    if (places[i] != ZoneType.Library && places[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, places[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
                 context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
@@ -390,6 +394,7 @@ namespace Commander.Core.Effects
                 context.Game.ArrangeLibraryTop(player.PlayerId, order);
                 // Also with an empty library, but not for "scry 0" (701.22b, 701.22d).
                 if (count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
+                if (away.Count > 0 && !_isSurveil) context.Game.Report(new TriggerEvent(TriggerType.ScriesToBottom) { PlayerId = player.PlayerId, Amount = away.Count });
             }
         }
     }
@@ -469,14 +474,17 @@ namespace Commander.Core.Effects
         internal static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, IEnumerable<string> types)
         {
             if (types.First().StartsWith(ChooseCardName.Prefix, StringComparison.Ordinal)) return ChooseCardName.CreateRequest(state, playerId, card, name, types.First().Substring(ChooseCardName.Prefix.Length));
-            if (!types.All(Subtypes.IsCreatureType))
+            var isWalker = types.All(Subtypes.AllPlaneswalkerTypes.Contains);
+            if (!isWalker && !types.All(Subtypes.IsCreatureType))
             {
                 // Colors and card types. The colors of the deck come first.
-                var isColor = types.All(t => ManaCost.TryParseColor(t, out _));
+                var isPair = types.All(t => ColorPair.Split(t).Count > 0);
+                var isColor = isPair || types.All(t => ManaCost.TryParseColor(t, out _));
+                var what = isPair ? "two colors" : isColor ? "a color" : types.Contains("Artifact") || types.Contains("Creature") ? "a card type" : "one";
                 var deck = state.GetPlayer(playerId).CommanderColorIdentity;
-                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {(isColor ? "a color" : types.Contains("Artifact") || types.Contains("Creature") ? "a card type" : "one")}.",
-                    types.OrderBy(t => isColor && ManaCost.TryParseColor(t, out var color) && deck.Contains(color.ToString()) ? 0 : 1)
-                        .Select(t => new ChoiceOption(t, value: ManaCost.TryParseColor(t, out var color) ? (int)color : 0)), card.InstanceId);
+                int CountInDeck(string type) => isPair ? ColorPair.Split(type).Count(c => deck.Contains(c.ToString())) : isColor && ManaCost.TryParseColor(type, out var color) && deck.Contains(color.ToString()) ? 1 : 0;
+                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {what}.",
+                    types.OrderByDescending(CountInDeck).Select(t => new ChoiceOption(t, value: ManaCost.TryParseColor(t, out var color) ? (int)color : 0)), card.InstanceId);
             }
 
             // All own cards count, wherever they are, so that the order says nothing about a hand or library.
@@ -484,11 +492,11 @@ namespace Commander.Core.Effects
             var others = CountTypes(state.Battlefield);
             int In(Dictionary<string, int> counts, string type) => counts.TryGetValue(type, out var count) ? count : 0;
             var sorted = types.OrderByDescending(t => In(own, t)).ThenByDescending(t => In(others, t)).ThenBy(t => t, StringComparer.Ordinal);
-            return new ChoiceRequest(ChoiceType.CreatureType, playerId, $"{name}: choose a creature type.", sorted.Select(t => new ChoiceOption(t)), card.InstanceId);
+            return new ChoiceRequest(ChoiceType.CreatureType, playerId, $"{name}: choose a {(isWalker ? "planeswalker" : "creature")} type.", sorted.Select(t => new ChoiceOption(t)), card.InstanceId);
         }
 
         private static Dictionary<string, int> CountTypes(IEnumerable<CardInstance> cards) =>
-            cards.SelectMany(c => c.Face.Types).Where(Subtypes.IsCreatureType).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
+            cards.SelectMany(c => c.Face.Types).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
     }
 
     /// <summary>"Look at the top card of your library. If it's a creature card, you may reveal it and put it into your hand."</summary>

@@ -17,7 +17,7 @@ namespace Commander.Core.Engine
         private void EndTemporaryRules(Func<Duration, int, int, bool> isOver)
         {
             State.PlayPermissions.RemoveAll(p => isOver(p.Duration, p.PlayerId, p.Turn));
-            EndLastingCopies(isOver);
+            EndCopies(o => isOver(o.Lasts, o.PlayerId, 0));
             if (State.RuleEffects.RemoveAll(e => isOver(e.Duration, e.ControllerId, e.Turn)) > 0) State.Touch();
             EndEffects(e => isOver(e.Duration, e.ControllerId, e.Turn));
         }
@@ -62,12 +62,12 @@ namespace Commander.Core.Engine
 
         void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;
 
-        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem)
+        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn)
         {
             var card = CreateCard(playerId, emblem, ZoneType.Command);
-            card.IsEmblem = true;
+            (card.IsEmblem, card.IsOnlyThisTurn) = (true, onlyThisTurn);
             State.Touch();
-            WriteLog($"{State.GetPlayer(playerId).Name} gets an emblem: {emblem.OracleText}");
+            WriteLog($"{State.GetPlayer(playerId).Name} {(onlyThisTurn ? "can use this until end of turn" : "gets an emblem")}: {emblem.OracleText}");
         }
 
         // ---------------------------------------------------------------- Casting while something resolves
@@ -97,7 +97,7 @@ namespace Commander.Core.Engine
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
             foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.")) yield return request;
-            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = from });
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = AsSeenBy(playerId, card, from) });
         }
 
         void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo)
@@ -130,7 +130,7 @@ namespace Commander.Core.Engine
         /// <summary>
         /// Copies a spell or ability with all choices that were made for it. The copy was not cast or activated.
         /// </summary>
-        IEnumerable<ChoiceRequest> IGameEffects.CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes)
+        IEnumerable<ChoiceRequest> IGameEffects.CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes, GameTarget? onlyTarget)
         {
             if (State.GetPlayer(controllerId).HasLost) yield break;
             _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
@@ -140,6 +140,13 @@ namespace Commander.Core.Engine
                 WriteLog($"{card.Name} can't be copied.");
                 yield break;
             }
+            var (targets, zoneChanges) = (original.Targets, original.TargetZoneChanges);
+            if (onlyTarget is GameTarget aim)
+            {
+                if (!CouldOnlyTarget(original, controllerId, aim)) yield break;
+                targets = targets.Select(t => t.IsNone ? t : aim).ToList();
+                zoneChanges = targets.Select(t => t.CardId is int id ? State.GetCard(id).ZoneChangeCount : 0).ToList();
+            }
             if (original.Kind == StackItemKind.Spell)
             {
                 var spell = card;
@@ -148,7 +155,8 @@ namespace Commander.Core.Engine
                     Zone = ZoneType.Stack,
                     CurrentFaceIndex = spell.CurrentFaceIndex,
                     CopiedFace = changes == null ? spell.CopiedFace : spell.Face.With(changes),
-                    SpellX = original.X
+                    SpellX = original.X,
+                    ChosenType = spell.ChosenType
                 };
                 State.AddCard(card);
             }
@@ -161,10 +169,10 @@ namespace Commander.Core.Engine
                 CastingOption = original.CastingOption,
                 GiftedPlayerId = original.GiftedPlayerId,
                 Given = original.Given,
-                Targets = original.Targets,
+                Targets = targets,
                 Shares = original.Shares,
                 TargetSpecs = original.TargetSpecs,
-                TargetZoneChanges = original.TargetZoneChanges,
+                TargetZoneChanges = zoneChanges,
                 Trigger = original.Trigger,
                 SourceSnapshot = original.SourceSnapshot,
                 Memory = original.Memory,
@@ -180,6 +188,15 @@ namespace Commander.Core.Engine
             WriteLog($"{State.GetPlayer(controllerId).Name} copies {copy.Describe()}{DescribeTargets(copy)}.");
             if (copy.Kind == StackItemKind.Spell) Trigger(new TriggerEvent(TriggerType.CopiesSpell) { Card = card, PlayerId = controllerId, Item = copy });
             TriggerTargets(copy);
+        }
+
+        bool IGameEffects.CouldOnlyTarget(StackItem item, int controllerId, GameTarget target) => CouldOnlyTarget(item, controllerId, target);
+
+        private bool CouldOnlyTarget(StackItem item, int controllerId, GameTarget target)
+        {
+            var context = CreateTargetContext(item, State.GetCard(item.SourceCardId), controllerId);
+            var specs = item.TargetSpecs.Where((_, i) => i < item.Targets.Count && !item.Targets[i].IsNone).ToList();
+            return specs.Count > 0 && specs.All(s => Targeting.GetError(s, target, context) == null);
         }
 
         IEnumerable<ChoiceRequest> IGameEffects.ChooseNewTargets(StackItem item, int playerId, bool mustChange)
@@ -202,10 +219,14 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>What decides whether something is a legal target of a spell or ability that is on the stack already.</summary>
-        private EffectContext CreateTargetContext(StackItem item, CardInstance source)
+        private EffectContext CreateTargetContext(StackItem item, CardInstance source, int? controllerId = null)
         {
-            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            var context = new EffectContext(State, source, controllerId ?? item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            // How a spell was cast can decide how many targets it has, as with "if it was kicked, instead choose any number of targets".
+            if (item.Kind == StackItemKind.Spell) context.AnnouncedOption = () => item.CastingOption;
             item.Memory?.RestoreAmounts(context);
+            context.Origin = item.Origin;
+            context.Pay(item.PaidCards);
             return context;
         }
 

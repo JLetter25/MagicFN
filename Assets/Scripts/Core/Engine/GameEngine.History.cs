@@ -81,7 +81,8 @@ namespace Commander.Core.Engine
         {
             foreach (var delayed in State.DelayedTriggers.Where(d => IsReady(d, happened)).ToList())
             {
-                if (!delayed.IsRepeated) State.DelayedTriggers.Remove(delayed);
+                if (!State.DelayedTriggers.Contains(delayed)) continue;
+                if (!delayed.IsRepeated) State.DelayedTriggers.RemoveAll(d => d == delayed || (d.Shared != null && d.Shared == delayed.Shared));
                 _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
                 State.PendingTriggers.Add(new PendingTrigger(delayed.Ability, delayed.Source, delayed.ControllerId, happened) { SourceSnapshot = delayed.SourceSnapshot, Memory = delayed.Memory });
             }
@@ -121,7 +122,7 @@ namespace Commander.Core.Engine
             var card = State.GetCard(cardId);
             if (State.Combat == null || card.Zone != ZoneType.Battlefield || !card.IsCreature || card.ControllerId != State.ActivePlayerId) return;
             if (State.Combat.Attackers.Any(a => a.CardId == cardId) || !(ActionRules.GetDefendingPlayer(State, target) is int defender)) return;
-            State.Combat.AddAttacker(new AttackingCreature(cardId, target, defender), canStillBlock: State.Step <= TurnStep.DeclareAttackers);
+            State.Combat.AddAttacker(new AttackingCreature(cardId, target, defender, IsPlaneswalker(target)), canStillBlock: State.Step <= TurnStep.DeclareAttackers);
             State.Touch();
         }
 
@@ -129,7 +130,7 @@ namespace Commander.Core.Engine
         {
             var attack = State.Combat?.Attackers.FirstOrDefault(a => a.CardId == cardId);
             if (attack == null || !(ActionRules.GetDefendingPlayer(State, target) is int defender) || defender == State.GetCard(cardId).ControllerId) return;
-            State.Combat.Redirect(attack, target, defender, State.Step <= TurnStep.DeclareAttackers);
+            State.Combat.Redirect(attack, target, defender, IsPlaneswalker(target), State.Step <= TurnStep.DeclareAttackers);
             State.Touch();
             WriteLog($"{State.GetCard(cardId).Name} now attacks {(target.CardId is int id ? State.GetCard(id).Name : State.GetPlayer(defender).Name)}.");
         }

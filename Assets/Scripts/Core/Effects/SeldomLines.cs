@@ -79,8 +79,8 @@ namespace Commander.Core.Effects
                     yield return ask;
                     isUp = ask.IsYes;
                 }
-                if (isUp) c.Game.TurnFaceUp(card.InstanceId);
-                else c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
+                if (!isUp) c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
+                else foreach (var request in c.Game.TurnFaceUp(card.InstanceId)) yield return request;
             }
         }
 
@@ -415,7 +415,7 @@ namespace Commander.Core.Effects
             if (opponents.Count == 0) yield break;
             var ask = new ChoiceRequest(ChoiceType.Player, c.ControllerId, $"{c.Source.Name}: which opponent do you choose? Nobody else is told.", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), c.Source.InstanceId);
             yield return ask;
-            if (c.IsSourceStillThere) c.Source.NotedNumber = ask.Value + 1;
+            if (c.IsSourceStillThere) (c.Source.NotedNumber, c.Source.NotedBy) = (ask.Value + 1, c.ControllerId);
             c.Game.Write($"{c.Controller.Name} secretly chooses an opponent for {c.Source.Name}.");
         }
 
@@ -460,31 +460,29 @@ namespace Commander.Core.Effects
             if (!(who.Find(c).FirstOrDefault() is PlayerState player) || player.Hand.Count == 0) yield break;
             var card = player.Hand[c.State.Random.Next(player.Hand.Count)];
             c.Game.Write($"{player.Name} reveals {card.Name}.");
-            if (card.GetFace(0).IsLand)
-            {
-                foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false)) yield return request;
-                yield break;
-            }
-            // They have to cast it if they can, so there is no question whether they want to.
-            var permission = new PlayPermission { PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = true, IsAnyTime = true, ForLands = false };
-            if (!c.Game.CanCast(player.PlayerId, card.InstanceId, permission, null)) yield break;
-            foreach (var request in c.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome())) yield return request;
+            foreach (var request in MakePlay(c, player, card)) yield return request;
+        }
+
+        /// <summary>For Omen Machine.</summary>
+        public static IEnumerable<ChoiceRequest> PlayFromTop(EffectContext c, PlayerSet who)
+        {
+            if (!(who.Find(c).FirstOrDefault() is PlayerState player) || !(player.Library.FirstOrDefault() is CardInstance card)) yield break;
+            c.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+            c.Game.LinkExiledCards(c.Item, new[] { card.InstanceId }, false);
+            if (card.Zone == ZoneType.Exile) foreach (var request in MakePlay(c, player, card)) yield return request;
+        }
+
+        /// <summary>"If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able."</summary>
+        private static IEnumerable<ChoiceRequest> MakePlay(EffectContext c, PlayerState player, CardInstance card)
+        {
+            if (card.GetFace(0).IsLand) return c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false);
+            var permission = new PlayPermission { PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = true, IsAnyTime = true, IsForced = true, ForLands = false };
+            return c.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome());
         }
 
         /// <summary>For Mirrorwing Dragon: the copies belong to whoever cast the spell.</summary>
-        public static IEnumerable<ChoiceRequest> CopyForTheirOthers(EffectContext c)
-        {
-            var spell = c.Trigger?.Item;
-            var index = spell == null ? -1 : spell.Targets.ToList().FindIndex(t => !t.IsNone);
-            if (index < 0 || index >= spell.TargetSpecs.Count) yield break;
-            var context = new EffectContext(c.State, c.State.GetCard(spell.SourceCardId), spell.ControllerId, spell.SourceSnapshot) { AnnouncedX = spell.X };
-            var others = c.State.GetPlayer(spell.ControllerId).Battlefield.Where(o => o.IsCreature && o != c.Source && Targeting.GetError(spell.TargetSpecs[index], GameTarget.Card(o.InstanceId), context) == null).ToList();
-            foreach (var other in others)
-            {
-                foreach (var request in c.Game.CopyStackItem(spell, spell.ControllerId, false)) yield return request;
-                c.Game.ChangeTarget(c.State.Stack[c.State.Stack.Count - 1], GameTarget.Card(other.InstanceId));
-            }
-        }
+        public static IEnumerable<ChoiceRequest> CopyForTheirOthers(EffectContext c) =>
+            c.Trigger?.Item is StackItem spell ? CopyOnStack.ForOthers(c, spell.ControllerId) : Enumerable.Empty<ChoiceRequest>();
 
         public static IEnumerable<ChoiceRequest> PayUpkeep(EffectContext c, int price)
         {

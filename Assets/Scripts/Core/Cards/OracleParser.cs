@@ -43,7 +43,7 @@ namespace Commander.Core.Cards
         private bool _choosesColor;
 
         /// <summary>Whether the card chooses a creature type or card type as it enters, and not a color.</summary>
-        private bool ChoosesType => _behavior.ChoosesTypeFrom != null && !_choosesColor && !_choosesName;
+        private bool ChoosesType => _behavior.ChoosesTypeFrom != null && !_choosesColor && !_choosesTwoColors && !_choosesName;
         private readonly CardBehavior _behavior = new CardBehavior();
         private readonly List<Mode> _spellModes = new List<Mode>();
         private Scope _scope = new Scope();
@@ -246,6 +246,8 @@ namespace Commander.Core.Cards
         {
             var parser = new OracleParser(name, manaCost, typeLine) { _seldomLines = seldomLines };
             missed = parser._missedLines;
+            // "If this spell was foretold, create X of those tokens instead" is about the X in that other cost.
+            if (seldomLines != null && oracleText != null && XInOtherCost.IsMatch(oracleText)) parser._hasX = true;
             parser.AddBasicLandTypes();
             if (typeLine.Contains("Siege"))
             {
@@ -264,6 +266,8 @@ namespace Commander.Core.Cards
             return parser.Finish();
         }
 
+        private static readonly Regex XInOtherCost = new Regex(@"^(?:Foretell|Madness) (?:\{[^}]+\})*\{X\}", Options | RegexOptions.Multiline);
+
         /// <summary>Abilities in quotation marks, as in "Creatures you control have '{T}: Add {G}.'"</summary>
         private static readonly Regex GivenLoyalty = new Regex(@"^\[(?<cost>[+\-\u2212]?(?:\d+|X))\]: (?<text>.+)$", Options);
 
@@ -277,7 +281,9 @@ namespace Commander.Core.Cards
             // "[+1]: Draw a card" is for planeswalkers.
             var loyalty = GivenLoyalty.Match(text);
             var parser = new OracleParser("", "", loyalty.Success ? "Planeswalker" : "Creature") { _seldomLines = seldomLines };
-            parser.ParseLine(loyalty.Success ? $"{loyalty.Groups["cost"].Value}: {loyalty.Groups["text"].Value}" : text);
+            var line = loyalty.Success ? $"{loyalty.Groups["cost"].Value}: {loyalty.Groups["text"].Value}" : text;
+            seldomLines?.Add(line);
+            parser.ParseLine(line);
             WriteNames(parser._behavior, "this permanent");
             return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
                 ? parser._behavior : null;
@@ -316,18 +322,24 @@ namespace Commander.Core.Cards
             }
             KeepRest();
             AddGraveyardOption();
-            WriteNames(_behavior, _name);
+            WriteNames(_behavior, _name, _nameInTokens);
             return _behavior;
         }
 
         /// <summary>Players read these texts, so they get the name back that was replaced by "~".</summary>
-        private static void WriteNames(CardBehavior behavior, string name)
+        private static void WriteNames(CardBehavior behavior, string name, string shortName = null)
         {
+            // "Volo's Journal" of Volo, Itinerant Scholar is not called after the whole name.
+            string Fill(string text) => WithNames(Regex.Replace(text, "~(?='s [A-Z])", shortName ?? name, RegexOptions.CultureInvariant), name);
             var abilities = new Ability[] { behavior.Spell }.Concat(behavior.CastingOptions.Select(o => o.Ability)).Concat(behavior.Activated).Concat(behavior.Triggers);
             foreach (var ability in abilities.Where(a => a != null))
             {
-                ability.Text = WithNames(ability.Text, name);
-                foreach (var mode in ability.Modes) mode.Text = WithNames(mode.Text, name);
+                ability.Text = Fill(ability.Text);
+                foreach (var mode in ability.Modes)
+                {
+                    mode.Text = Fill(mode.Text);
+                    foreach (var target in mode.Targets.Where(t => t.Text.Contains("~"))) target.Text = Fill(target.Text);
+                }
             }
         }
 
@@ -436,7 +448,13 @@ namespace Commander.Core.Cards
                 var comma = _name.IndexOf(',');
                 var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 _nameInTokens = shortName ?? _name;
-                if (shortName != null && shortName.Length > 1 && shortName != "The") line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b", "~", RegexOptions.CultureInvariant);
+                if (shortName != null && shortName.Length > 1 && shortName != "The")
+                {
+                    // "A green Lizard creature" is not about the legend that is called Lizard.
+                    var isType = _typeLine.Contains("Creature") && _typeLine.Split(' ').Contains(shortName);
+                    // To empower Jace is what every card calls it (701.71), also one that is a Jace itself.
+                    line = Regex.Replace(line, $@"(?<!mpower )\b{Regex.Escape(shortName)}\b{(isType ? "(?! (?:creature|card|spell))" : "")}", "~", RegexOptions.CultureInvariant);
+                }
                 line = line.Replace("\u0001", _name);
             }
             // Writers put the comma of a list inside the quotation marks.
@@ -544,9 +562,13 @@ namespace Commander.Core.Cards
         {
             var text = match.Groups["cost"].Value;
             var cost = text == "-X" ? new Cost { IsLoyaltyX = true } : new Cost { Loyalty = int.Parse(text) };
-            var modes = ParseModes(match.Groups["text"].Value, out var minimum, out var maximum);
+            var does = match.Groups["text"].Value;
+            var only = _isSeldom ? OnlyIf.Match(does) : Match.Empty;
+            var condition = only.Success ? ParseCondition(only.Groups["condition"].Value) : null;
+            if (only.Success && condition == null) return false;
+            var modes = ParseModes(only.Success ? OnlyIf.Replace(does, "") : does, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.IsLoyaltyX && _scope.X == null)) return false;
-            _behavior.Activated.Add(WithModes(new ActivatedAbility(line, cost, modes.ToArray()), minimum, maximum));
+            _behavior.Activated.Add(WithModes(new ActivatedAbility(line, cost, modes.ToArray()) { Condition = condition }, minimum, maximum));
             return true;
         }
 
@@ -584,8 +606,10 @@ namespace Commander.Core.Cards
             if (Take(OnlyThen, out var then) && (condition = ParseTiming(then.Groups["when"].Value)) == null) return false;
             if (Take(OnlyIf, out var only))
             {
-                condition = ParseCondition(only.Groups["condition"].Value);
-                if (condition == null) return false;
+                // "Activate only during your turn and only if ..." has both limits.
+                var also = ParseCondition(only.Groups["condition"].Value);
+                if (also == null) return false;
+                condition = And(condition, also);
             }
 
             // "This ability can't be copied and X can't be 0."

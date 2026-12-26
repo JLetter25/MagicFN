@@ -32,15 +32,16 @@ namespace Commander.Core.Engine
             var wasFaceDown = host.IsFaceDown;
             WriteLog($"{part.Name} mutates {(isOnTop ? "over" : "under")} {host.Name}.");
 
-            CardCharacteristics Merge(CardCharacteristics old) => isOnTop ? Combine(part, old) : Combine(old, part);
-            // A copy that ends this turn leaves the rest of the merged permanent as it is.
-            for (var i = 0; i < State.TemporaryCopies.Count; i++)
-            {
-                var (copy, zoneChanges, before) = State.TemporaryCopies[i];
-                if (copy == host && zoneChanges == host.ZoneChangeCount) State.TemporaryCopies[i] = (copy, zoneChanges, Merge(before ?? host.GetFace(host.CurrentFaceIndex)));
-            }
             var printed = wasFaceDown ? host.GetFace(host.FaceWhenUp) : host.GetFace(host.CurrentFaceIndex);
-            var merged = Merge(host.CopiedFace ?? printed);
+            var results = new Dictionary<CardCharacteristics, CardCharacteristics>();
+            CardCharacteristics Merge(CardCharacteristics old)
+            {
+                if (!results.TryGetValue(old ?? printed, out var result)) results[old ?? printed] = result = isOnTop ? Combine(part, old ?? printed) : Combine(old ?? printed, part);
+                return result;
+            }
+            // A copy that ends later leaves the rest of the merged permanent as it is.
+            foreach (var copy in State.CopiesForAWhile.Where(o => o.Card == host && !o.IsGone)) (copy.Before, copy.Face) = (Merge(copy.Before), Merge(copy.Face));
+            var merged = Merge(host.CopiedFace);
             Relocate(card, ZoneType.Merged, false, 0, card.OwnerId);
             // Only the card on top decides whether the permanent is face down (731.2e).
             if (wasFaceDown && isOnTop) host.CurrentFaceIndex = host.FaceWhenUp;

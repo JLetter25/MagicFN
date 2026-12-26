@@ -19,6 +19,9 @@ namespace Commander.Core.State
         public bool ForSpells { get; set; } = true;
         public bool IsFree { get; set; }
 
+        /// <summary>For "casts it if able": there is no way to take it back.</summary>
+        internal bool IsForced { get; set; }
+
         /// <summary>"As though it had flash."</summary>
         public bool IsAnyTime { get; set; }
 
@@ -27,6 +30,9 @@ namespace Commander.Core.State
 
         /// <summary>For "If that spell would be put into a graveyard, exile it instead."</summary>
         public bool ExilesAfterwards { get; set; }
+
+        /// <summary>For "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead."</summary>
+        internal bool GoesUnderLibrary { get; set; }
 
         /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
         public bool PaysLifeInstead { get; set; }

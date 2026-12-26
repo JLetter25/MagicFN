@@ -38,7 +38,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Tokens and copies
 
         private static readonly Regex TokenThatCounts = new Regex(@"^(?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) (?<types>[A-Z][A-Za-z ]*?) (?<artifact>artifact )?creature tokens?(?: with (?<keywords>[a-z ,]+?))?,?(?: with| and) ""(?<quote>(?:This token|This creature|~)'s power and toughness are each equal to [^""]+)""$", RegexOptions.CultureInvariant);
-        private static readonly Regex ObjectToken = new Regex(@"^(?<legendary>legendary )?colorless (?<snow>snow )?(?:(?<type>[A-Z][a-z]+) )?artifact tokens? named (?<name>[^""]+?) with ""(?<quote>[^""]+)""$", RegexOptions.CultureInvariant);
+        private static readonly Regex ObjectToken = new Regex(@"^(?<legendary>legendary )?colorless (?<snow>snow )?(?:(?<type>[A-Z][a-z]+) )?artifact tokens? named (?<name>[^""]+?) with (?:(?<keywords>[a-z][a-z ,]*?) and )?""(?<quote>[^""]+)""$", RegexOptions.CultureInvariant);
 
         /// <summary>Tokens without fixed power and toughness, and tokens that are no creatures.</summary>
         private static Func<EffectContext, CardDefinition> ParseOtherToken(string what)
@@ -53,7 +53,7 @@ namespace Commander.Core.Cards
             {
                 if (thing.Groups["type"].Success && ParseType(thing.Groups["type"].Value) == null) return null;
                 var kinds = $"{(thing.Groups["snow"].Success ? "Snow " : "")}Token {(thing.Groups["legendary"].Success ? "Legendary " : "")}Artifact{(thing.Groups["type"].Success ? " — " + thing.Groups["type"].Value : "")}";
-                token = Tokens.Thing(thing.Groups["name"].Value, kinds, thing.Groups["quote"].Value);
+                token = Tokens.Thing(thing.Groups["name"].Value, kinds, (thing.Groups["keywords"].Success ? thing.Groups["keywords"].Value + "\n" : "") + thing.Groups["quote"].Value);
             }
             else
             {

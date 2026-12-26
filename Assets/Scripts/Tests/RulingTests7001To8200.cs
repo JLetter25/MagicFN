@@ -1193,7 +1193,7 @@ namespace Commander.Tests
             Assert.That((Stats(lazav), lazav.HasKeyword(Keyword.Flying)), Is.EqualTo(((2, 2), false)));
             // A creature that was a copy is only itself in the graveyard.
             var (mage, model) = (game.Put(1, Creature(0, 1)), game.Put(2, Creature(6, 6)));
-            Effects(game).BecomeCopy(mage.InstanceId, model.Face, false);
+            Effects(game).BecomeCopy(mage.InstanceId, model.Face);
             Assert.That(Stats(mage), Is.EqualTo((6, 6)));
             Effects(game).Destroy(new[] { mage.InstanceId });
             Finish(game, "Become", "Copy", "copy", "Yes");
@@ -3798,7 +3798,7 @@ namespace Commander.Tests
         {
             var game = new TestGame().Main();
             var (boon, other, bear) = (game.Put(1, Real("Kindred Boon")), game.Put(0, RulesText.Enchantment("You have no maximum hand size.")), game.Put(0, Bear));
-            Effects(game).BecomeCopy(other.InstanceId, boon.Face, false);
+            Effects(game).BecomeCopy(other.InstanceId, boon.Face);
             game.GiveMana(0, "WC");
             Assert.That(CanUse(game, other), Is.False);
             Effects(game).AddCounters(bear.InstanceId, "divinity", 1);
@@ -3993,7 +3993,7 @@ namespace Commander.Tests
             var game = new TestGame().Main();
             game.Put(0, Real("Bilbo, Fellow Conspirator"));
             var second = game.Put(0, Artifact("Mirror"));
-            Effects(game).BecomeCopy(second.InstanceId, CardCharacteristics.Of(Real("Bilbo, Fellow Conspirator"), 0).With(new CopyChanges { IsNotLegendary = true }), false);
+            Effects(game).BecomeCopy(second.InstanceId, CardCharacteristics.Of(Real("Bilbo, Fellow Conspirator"), 0).With(new CopyChanges { IsNotLegendary = true }));
             Assert.That(second.Name, Does.StartWith("Bilbo"));
             game.Resolve(0, Sorcery("Create two Food tokens."), "G");
             game.Notice();
@@ -6391,7 +6391,7 @@ namespace Commander.Tests
             Effects(game).AddCounters(arsenal.InstanceId, "charge", 2);
             game.GiveMana(0, "RCCCC");
             game.Use(0, arsenal, "copy");
-            if (isCopyOfAnother) Effects(game).BecomeCopy(arsenal.InstanceId, CardCharacteristics.Of(Real("Colossus Hammer"), 0), false);
+            if (isCopyOfAnother) Effects(game).BecomeCopy(arsenal.InstanceId, CardCharacteristics.Of(Real("Colossus Hammer"), 0));
             Effects(game).Destroy(new[] { arsenal.InstanceId });
             Finish(game);
             var token = game.Player(0).Battlefield.Single();

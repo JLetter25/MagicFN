@@ -361,7 +361,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.UsesX = true;
                 var first = p._scope.Targets.Count;
-                for (var i = 0; i < MaximumTargets; i++) p._scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = true, CanStop = true });
+                p.AddAnyTargets(MaximumTargets, 0);
                 return new Act(c =>
                 {
                     var targets = c.Targets.Skip(first).Where(t => !t.IsNone).ToList();
@@ -550,9 +550,13 @@ namespace Commander.Core.Cards
                 var n = int.Parse(m.Groups["n"].Value);
                 return then == null ? null : new Script(c => MiddleScripts.ReachPower(c, pump, n, then));
             }),
-            new Rule(@"(?<may>you may )?copy that spell\. The copy targets ~\.", (p, m) => !p._scope.IsAboutCastSpell ? null
-                : m.Groups["may"].Success ? (Effect)new OptionalMay("Copy that spell?", new Script(MiddleScripts.CopyForItself)) : new Script(MiddleScripts.CopyForItself)),
-            new Rule(@"(?<before>.+? )?Whenever that creature (?<event>deals combat damage(?: to a player)?|deals damage|is dealt damage|attacks|dies) this turn, (?<then>.+)", (p, m) =>
+            new Rule(@"(?<may>you may )?copy that spell\. The copy targets ~\.", (p, m) =>
+            {
+                if (!p._scope.IsAboutCastSpell) return null;
+                var copy = new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = c => c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield ? c.Source : null };
+                return m.Groups["may"].Success ? (Effect)new OptionalMay("Copy that spell?", copy) : copy;
+            }),
+            new Rule(@"(?<before>.+? )?When(?:ever)? that creature (?<event>deals combat damage(?: to a player)?|deals damage|is dealt damage|attacks|dies) this turn, (?<then>.+)", (p, m) =>
             {
                 var before = m.Groups["before"].Success ? p.ParseEffect(m.Groups["before"].Value.Trim()) : new Sequence();
                 if (before == null || !((p._scope.That ?? p._scope.It) is CardSet that)) return null;

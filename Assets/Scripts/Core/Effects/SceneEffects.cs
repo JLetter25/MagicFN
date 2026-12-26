@@ -17,7 +17,7 @@ namespace Commander.Core.Effects
         public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c)
         {
             if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card) || IsNoLongerAttachable(card)) return false;
-            return IsAura(card) ? card.Face.Behavior.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature && GameEngine.MayAttachTo(card, host);
+            return IsAura(card) ? card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature && GameEngine.MayAttachTo(card, host);
         }
 
         /// <summary>Whether this is an Aura that could be on this player.</summary>
@@ -40,7 +40,7 @@ namespace Commander.Core.Effects
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
                 {
                     // What it enchants is not a choice here.
-                    var there = fits && card.Zone != ZoneType.Battlefield && request.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
+                    var there = fits && card.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
                     if (there != null) request.Answer = there;
                     else yield return request;
                 }
@@ -407,19 +407,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Zada: one copy for each other creature that could be the target.</summary>
-        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c)
-        {
-            var spell = c.Trigger?.Item;
-            var index = spell == null ? -1 : spell.Targets.ToList().FindIndex(t => !t.IsNone);
-            if (index < 0 || index >= spell.TargetSpecs.Count) yield break;
-            var context = new EffectContext(c.State, c.State.GetCard(spell.SourceCardId), c.ControllerId, spell.SourceSnapshot) { AnnouncedX = spell.X };
-            var others = c.Controller.Battlefield.Where(o => o.IsCreature && o != c.Source && Targeting.GetError(spell.TargetSpecs[index], GameTarget.Card(o.InstanceId), context) == null).ToList();
-            foreach (var other in others)
-            {
-                foreach (var request in c.Game.CopyStackItem(spell, c.ControllerId, false)) yield return request;
-                c.Game.ChangeTarget(c.State.Stack[c.State.Stack.Count - 1], GameTarget.Card(other.InstanceId));
-            }
-        }
+        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c) => CopyOnStack.ForOthers(c, c.ControllerId);
 
         /// <summary>For Counterbalance and Powerbalance: the top card and the spell that was cast.</summary>
         public static IEnumerable<ChoiceRequest> CompareTop(EffectContext c, bool isCast)

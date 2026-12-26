@@ -483,7 +483,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> UginSearch(EffectContext c)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Search(c, c.Controller, c.Controller, "colorless nonland cards", o => !o.Face.IsLand && !o.Face.Colors.Any(color => color != ManaType.C), int.MaxValue, found)) yield return request;
+            foreach (var request in Search(c, c.Controller, c.Controller, "colorless nonland cards", o => !o.Face.IsLand && !o.Effective.Colors.Any(color => color != ManaType.C), int.MaxValue, found)) yield return request;
             c.Game.MoveCards(Ids(found), ZoneType.Exile);
             c.Game.Shuffle(c.ControllerId);
             new AllowPlaying(These(found), Duration.EndOfTurn) { OnlySpells = true, IsFree = true }.Run(c).ToList();

@@ -44,7 +44,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Whole lines
 
-        private static readonly Regex DrawsOtherwise = new Regex(@"^If you would draw a card(?<empty> while your library has no cards in it)?, (?:(?<may>you may )?instead (?<does>.+)|(?<does>[^.]+?) instead\.(?<rest>.*))$", Options);
+        private static readonly Regex DrawsOtherwise = new Regex(@"^(?:If you would draw a card(?<empty> while your library has no cards in it)?|(?<first>The first time you would draw a card each turn)), (?:(?<may>you may )?instead (?<does>.+)|(?<does>[^.]+?) instead\.(?<rest>.*))$", Options);
         private static readonly Regex ActivateOnlyIt = new Regex(@"^(?<start>.+ Activate only if )it(?<rest> has .+)$", Options);
 
         private static readonly Regex FromExileToo = new Regex(@"^You may cast ~ from (?<grave>your graveyard or from )?exile\.$", Options);
@@ -60,7 +60,7 @@ namespace Commander.Core.Cards
                 var isUsable = does != null && _scope.Targets.Count == 0 && !_scope.UsesX;
                 _scope = scope;
                 if (!isUsable) return false;
-                var rule = new RuleChange(RuleType.DrawsOtherwise) { Player = Side.You, Instead = does, IsChoice = match.Groups["may"].Success, OnlyWithoutLibrary = match.Groups["empty"].Success };
+                var rule = new RuleChange(RuleType.DrawsOtherwise) { Player = Side.You, Instead = does, IsChoice = match.Groups["may"].Success, OnlyWithoutLibrary = match.Groups["empty"].Success, OnlyFirstDraw = match.Groups["first"].Success };
                 _behavior.Statics.Add(new StaticAbility(line) { Rule = rule });
                 return true;
             }
@@ -280,7 +280,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex NextAttack = new Regex(@"^when you next attack this turn, (?<then>.+)$", Options);
         private static readonly Regex OthersMana = new Regex(@"^(?<who>target player|target opponent|a player of your choice|that player|each player) adds (?:one mana of (?<any>any color)|(?<mana>(?:\{[WUBRGC]\})+))$", Options);
-        private static readonly Regex ExilesMarked = new Regex(@"^exile (?<what>it|that card|~|target [^,.]+?) with (?<n>an?|two|three|four) (?<type>[a-z]+) counters? on it$", Options);
+        private static readonly Regex ExilesMarked = new Regex(@"^exile (?<what>it|that card|~|(?:up to one )?target [^,.]+?) with (?<n>an?|two|three|four) (?<type>[a-z]+) counters? on it$", Options);
         private static readonly Regex MovesOne = new Regex(@"^move (?:a|one) (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counter from (?<from>~|(?:another )?target .+?) (?:on)?to (?<to>~|that creature|(?:a second |another )?target .+)$", Options);
         private static readonly Regex MayPutOnOwn = new Regex(@"^(?<who>each player|each opponent) may put (?<n>an?|two|three) (?<type>[+-]1/[+-]1|[a-z]+) counters? on an? (?<what>[a-z ]+?) they control$", Options);
         private static readonly Regex PutsExiled = new Regex(@"^(?<may>you may )?put an? (?<what>(?:[a-z]+ )?card) exiled with ~ (?<where>onto the battlefield under your control(?<attacks> tapped and attacking)?|into its owner's (?:graveyard|hand))$", Options);

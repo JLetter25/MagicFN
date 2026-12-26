@@ -21,7 +21,7 @@ namespace Commander.Core.Cards
             // Nothing happens without a planar deck.
             (@" and chaos ensues\b", ""),
             (@"\bif you control ([a-z]+) or more ([A-Z][a-z]+), create that many ([^.""]+ tokens)\.", "if you control $1 or more $2, create X $3, where X is the number of $2 you control."),
-            (@"\b(create an? [^.""]*?Aura enchantment token named [A-Z][A-Za-z]+) attached to ([^.""]+)\. The token has enchant creature and (""[^""]+"")", "$1 with enchant creature and $3 attached to $2."),
+            (@"\b(create an? [^.""]*?Aura enchantment token named [A-Z][A-Za-z ]+?) attached to ([^.""]+)\. The token has enchant creature and (""[^""]+"")", "$1 with enchant creature and $3 attached to $2."),
             (@"\ban? ([a-z]+) card or an? ([A-Z][a-z]+) card\b", "a $1 or $2 card")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
@@ -55,12 +55,6 @@ namespace Commander.Core.Cards
                 if (cards == null) return null;
                 p._scope.Those = p._scope.Chosen = cards;
                 return new Nothing();
-            }),
-            new Rule(@"create (?<token>an? [^.""]*?Aura enchantment token named [A-Z][A-Za-z]+ with enchant creature and ""[^""]+"") attached to (?<host>.+)", (p, m) =>
-            {
-                var token = p.ParseTokenDefinition(Regex.Replace(Regex.Replace(m.Groups["token"].Value, "^an? ", "", Options), "with enchant creature and ", "with ", Options));
-                var host = token == null ? null : p.ParseCards(m.Groups["host"].Value);
-                return host == null ? null : new CreateRole(token(null), host);
             }),
             new Rule(@"destroy all tokens created with ~", (p, m) =>
             {

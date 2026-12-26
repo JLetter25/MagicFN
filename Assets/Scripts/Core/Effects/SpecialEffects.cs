@@ -366,7 +366,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For "until your next turn", or "until the next end step" of any player.</summary>
-        internal Duration? Lasts { get; set; }
+        internal Duration Lasts { get; set; } = Duration.Permanent;
 
         internal override bool IsPossible(EffectContext context) => _cards.Find(context).Count > 0 && _original.Recall(context).Count > 0;
 
@@ -377,7 +377,7 @@ namespace Commander.Core.Effects
             foreach (var original in there.DefaultIfEmpty(_original.Recall(context).FirstOrDefault()).Where(o => o != null).Take(1).ToList())
             {
                 var face = there.Contains(original) ? original.FaceToCopy : context.Remember(original).Face;
-                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, face.With(_changes, card.Face.Name), _isUntilEndOfTurn, Lasts, context.ControllerId);
+                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, face.With(_changes, card.Face), _isUntilEndOfTurn ? Duration.EndOfTurn : Lasts, context.ControllerId);
             }
         }
     }
@@ -646,14 +646,14 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Roll a d20." The result is "that much" for what comes after it.</summary>
-    internal sealed class RollDie : SimpleEffect
+    internal sealed class RollDie : Effect
     {
         private readonly int _sides;
         public RollDie(int sides) => _sides = sides;
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            RollDice.Roll(context, 1, _sides);
+            foreach (var request in RollDice.Roll(context, 1, _sides)) yield return request;
             context.LastAmount = context.DieResult;
         }
     }

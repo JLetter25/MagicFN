@@ -22,7 +22,7 @@ namespace Commander.Core.Engine
                 return;
             }
             if (card.Definition.Layout != "prepare" || card.CopiedFace != null) return;
-            var copy = AddCopyToExile(card, card.ControllerId);
+            var copy = AddCopy(card.Definition, card.ControllerId);
             (copy.CurrentFaceIndex, copy.OnlyFace) = (1, 1);
             card.PreparedCopyId = copy.InstanceId;
             State.PlayPermissions.Add(new PlayPermission { PlayerId = card.ControllerId, CardId = copy.InstanceId, ZoneChanges = copy.ZoneChangeCount, ForLands = false, Duration = Duration.Permanent });
@@ -30,16 +30,22 @@ namespace Commander.Core.Engine
             WriteLog($"{card.Name} is prepared: its controller may cast {copy.Name}.");
         }
 
-        private CardInstance AddCopyToExile(CardInstance card, int playerId)
+        private CardInstance AddCopy(CardDefinition definition, int playerId, ZoneType zone = ZoneType.Exile)
         {
-            var copy = new CardInstance(State, State.NextId++, card.Definition, playerId, isCommander: false, isToken: true) { Zone = ZoneType.Exile };
+            var copy = new CardInstance(State, State.NextId++, definition, playerId, isCommander: false, isToken: true) { Zone = zone };
             State.AddCard(copy);
-            State.GetPlayer(playerId).MutableZone(ZoneType.Exile).Add(copy);
+            State.GetPlayer(playerId).MutableZone(zone).Add(copy);
             State.Touch();
             return copy;
         }
 
-        CardInstance IGameEffects.CopyInExile(int cardId, int playerId) => AddCopyToExile(State.GetCard(cardId), playerId);
+        CardInstance IGameEffects.CopyCard(int cardId, int playerId, ZoneType zone) => AddCopy(State.GetCard(cardId).Definition, playerId, zone);
+
+        CardInstance IGameEffects.CopyCardByName(CardDefinition card, int playerId)
+        {
+            AddPicture(card);
+            return AddCopy(card, playerId, ZoneType.Outside);
+        }
 
         /// <summary>The creature is not prepared any more once the copy has been cast.</summary>
         private void ForgetPreparedCopy(CardInstance copy)
@@ -79,6 +85,17 @@ namespace Commander.Core.Engine
             AnnounceDoor(card, half, isFull);
         }
 
+        /// <summary>That half has no name, cost or rules text any more. Nothing triggers for it (709.5g).</summary>
+        void IGameEffects.LockDoor(int cardId, int half)
+        {
+            var card = State.GetCard(cardId);
+            var isFull = card.CurrentFaceIndex == SpecialFace.RoomWithBothDoors;
+            if (card.Zone != ZoneType.Battlefield || !card.IsRoom || (!isFull && card.CurrentFaceIndex != half)) return;
+            WriteLog($"{State.GetPlayer(card.ControllerId).Name} locks {card.GetFace(half).Name}.");
+            card.CurrentFaceIndex = isFull ? 1 - half : SpecialFace.RoomWithoutDoors;
+            State.Touch();
+        }
+
         private void AnnounceDoor(CardInstance card, int half, bool isFull) =>
             Trigger(new TriggerEvent(TriggerType.UnlocksDoor) { Card = card, PlayerId = card.ControllerId, Door = card.GetFace(half).Name, IsFullyUnlocked = isFull });
 
@@ -116,7 +133,7 @@ namespace Commander.Core.Engine
             State.IsNight = isNight;
             State.Touch();
             WriteLog(isNight ? "It becomes night." : "It becomes day.");
-            foreach (var card in State.Battlefield.Where(c => c.HasKeyword(isNight ? Keyword.Daybound : Keyword.Nightbound)).ToList()) TurnOver(card);
+            foreach (var card in State.Battlefield.Where(c => c.CurrentFaceIndex == (isNight ? 0 : 1) && c.HasKeyword(isNight ? Keyword.Daybound : Keyword.Nightbound)).ToList()) TurnOver(card);
             if (!isFirst) Trigger(new TriggerEvent(TriggerType.DayChanges) { PlayerId = State.ActivePlayerId });
         }
 

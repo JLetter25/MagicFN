@@ -13,7 +13,8 @@ namespace Commander.Core.Effects
     /// </summary>
     /// <remarks>
     /// Run is an iterator so that an effect can stop in the middle to ask a player something: it yields the
-    /// question, and reads the answer from it when the engine continues.
+    /// question, and reads the answer from it when the engine continues. Null only lets the engine finish what it
+    /// has begun, such as asking where a commander goes.
     /// </remarks>
     public abstract class Effect
     {
@@ -55,7 +56,15 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context) =>
             Steps.Count == 0 || Steps[0].IsPossible(context) || (Steps[0] is SimpleEffect && Steps.Skip(1).Any(step => step.IsPossible(context)));
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Steps.SelectMany(step => step.Run(context));
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var step in Steps)
+            {
+                // Whoever has to decide where a card goes does so before the next part, which can depend on it.
+                if (context.State.IsMoveOpen) yield return null;
+                foreach (var request in step.Run(context)) yield return request;
+            }
+        }
     }
 
     /// <summary>
@@ -86,6 +95,8 @@ namespace Commander.Core.Effects
                 // Who has to do it does as much as possible, but that is not enough for the rest.
                 var isPossible = part.IsPossible(context);
                 foreach (var request in part.Run(context)) yield return request;
+                // Whoever has to decide where a card goes does so before the next part, as in a Sequence.
+                if (context.State.IsMoveOpen) yield return null;
                 if (!isPossible) yield break;
             }
             foreach (var request in _then.Run(context)) yield return request;
@@ -120,7 +131,7 @@ namespace Commander.Core.Effects
                 var before = context.Selected.ToList();
                 context.Selected.Clear();
                 context.Selected.Add(card.InstanceId);
-                foreach (var _ in _change.Run(context)) throw new InvalidOperationException("Nothing can be asked while a card enters.");
+                foreach (var request in _change.Run(context)) if (request != null) throw new InvalidOperationException("Nothing can be asked while a card enters.");
                 context.Selected.Clear();
                 context.Selected.AddRange(before);
             };
@@ -352,9 +363,12 @@ namespace Commander.Core.Effects
                 // "The amount of {E} paid this way" can be in the next line of the same spell.
                 if (paid != null) context.ChosenNumber = paid.Value;
                 start += mode.Targets.Count;
+                if (game.State.IsMoveOpen) yield return null;
                 foreach (var request in mode.Effect.Run(context)) yield return request;
                 paid = context.ChosenNumber;
             }
+            // All of it happens before the spell or ability is over.
+            if (game.State.IsMoveOpen) yield return null;
         }
     }
 }

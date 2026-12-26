@@ -226,7 +226,9 @@ namespace Commander.Tests
             Assert.That(view.Seats[1].Details, Does.Contain("Controlled by P0"));
             Assert.That(table.Prompt, Is.EqualTo("You control P1 this turn. You can still play a land. Click a glowing card to play it."));
             var layout = new TableLayout(view, 16);
-            Assert.That(layout.Cards.Where(c => c.Card.Zone == ZoneType.Hand).Select(c => c.Card.SeatId).Distinct(), Is.EqualTo(new[] { 1 }), "Their hand lies in front of you.");
+            Assert.That(layout.Cards.Where(c => c.Card.Zone == ZoneType.Hand && !c.Card.IsPile).Select(c => c.Card.SeatId).Distinct(), Is.EqualTo(new[] { 1 }), "Their hand lies in front of you.");
+            var own = layout.Cards.Single(c => c.Card.Zone == ZoneType.Hand && c.Card.IsPile).Card;
+            Assert.That((own.SeatId, own.Count, view.Seats[0].DescribePile(ZoneType.Hand, true).Text), Is.EqualTo((0, game.Player(0).Hand.Count, "Your hand")), "Yours can be looked through.");
             var land = view.Seats[1].Hand.First(c => c.Name == "Forest");
             var before = game.Player(1).Battlefield.Count;
             Assert.That(table.Submit(table.GetActions(land).First()).IsAccepted, Is.True);

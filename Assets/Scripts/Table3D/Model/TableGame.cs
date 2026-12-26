@@ -145,6 +145,9 @@ namespace Commander.Table3D
         private int _timedTurn = -1;
         private float _turnTimeLeft;
         private int _timedOutTurn = -1;
+
+        /// <summary>For cards that restart the game, because its turns are counted anew then.</summary>
+        private int _restarts;
         private int _timeOutsLeft;
 
         private readonly SoundCues _sounds = new SoundCues();
@@ -374,6 +377,7 @@ namespace Commander.Table3D
             _isResponse = _isHeld = false;
             var look = GetTimeToLook();
             if (State.IsGameOver || (IsOver && _table.Count == 1)) return;
+            if (_restarts != State.Restarts) (_restarts, _timedTurn, _timedOutTurn, _endedTurn) = (State.Restarts, -1, -1, 0);
             if (_timedTurn != State.TurnNumber)
             {
                 _timedTurn = State.TurnNumber;
@@ -440,7 +444,7 @@ namespace Commander.Table3D
             var isAttacked = State.Combat?.Attackers.Any(a => a.DefendingPlayerId == Actor) == true;
             var isBeforeBlocks = isAttacked && State.Step == TurnStep.DeclareAttackers;
             var isBeforeDamage = isAttacked && State.Step == TurnStep.DeclareBlockers;
-            _isResponse = (isLastChance && CanPlaySomething) || (isBeforeDamage && CanAnswer) || (isBeforeBlocks && Plays.Any(IsCreatureSpell));
+            _isResponse = (isLastChance && CanPlaySomething) || (isBeforeDamage && CanAnswer) || (isBeforeBlocks && Plays.Any(p => IsCreatureSpell(p) || LegalActionGenerator.IsOnlyForThisStep(State, p)));
             return pass;
         }
 
@@ -539,6 +543,7 @@ namespace Commander.Table3D
                     case DecisionType.AssignDamage:
                         var fighter = State.GetCard(State.AssigningCardId.Value);
                         var isAttacker = State.Combat.Attackers.Any(a => a.CardId == fighter.InstanceId);
+                        if (LegalActionGenerator.CanTrampleOverPlaneswalker(State)) return $"{fighter.Name} tramples over a planeswalker. Who gets its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage?";
                         var isOne = isAttacker && State.Combat.Attackers.First(a => a.CardId == fighter.InstanceId).BlockerIds.Count < 2;
                         if (isOne) return $"{fighter.Name} is blocked, but may deal its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage as though it was not. Who gets it?";
                         return $"{fighter.Name} {(isAttacker ? "is blocked by" : "blocks")} several creatures. Who gets its {LegalActionGenerator.GetCombatDamage(State, fighter)} damage?";
@@ -556,6 +561,7 @@ namespace Commander.Table3D
             {
                 if (IsOver) return "";
                 if (YourDecision == DecisionType.Choice) return QuestionHelp.Explain(State);
+                if (YourDecision == DecisionType.AssignDamage && LegalActionGenerator.CanTrampleOverPlaneswalker(State)) return "Deal Damage gives blockers enough to die, the planeswalker as much as its loyalty, and its player the rest.";
                 if (YourDecision == DecisionType.AssignDamage) return LegalActionGenerator.CanDamageAsUnblocked(State) ? "Deal Damage hits the blockers. Or choose whom it attacks, and the blockers get none of it." : "Deal Damage gives each creature enough to die, one after the other.";
                 if (!_isResponse) return "";
                 var what = State.Stack.Count > 0 ? "it happens" : "the game goes on";

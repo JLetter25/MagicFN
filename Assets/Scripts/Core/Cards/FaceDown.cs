@@ -89,7 +89,7 @@ namespace Commander.Core.Cards
         internal static bool IsHeldDown(GameState state, CardInstance card) => state.FindRules(RuleType.CannotTurnFaceUp).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         private static ActivatedAbility CreateTurn(string text, Cost cost, bool withCounter, Condition condition) =>
-            new ActivatedAbility(text, cost, new Mode(text, new Act(c => c.Game.TurnFaceUp(c.Source.InstanceId, c.X, withCounter))))
+            new ActivatedAbility(text, cost, new Mode(text, new Script(c => c.Game.TurnFaceUp(c.Source.InstanceId, c.X, withCounter))))
             {
                 IsSpecialAction = true, IsTurnUp = true, Condition = condition
             };

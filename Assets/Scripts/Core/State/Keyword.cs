@@ -18,6 +18,7 @@ namespace Commander.Core.State
         public const string DoubleStrike = "Double strike";
         public const string Deathtouch = "Deathtouch";
         public const string Trample = "Trample";
+        public const string TrampleOverPlaneswalkers = "Trample over planeswalkers";
         public const string Lifelink = "Lifelink";
         public const string Infect = "Infect";
         public const string Wither = "Wither";
@@ -96,7 +97,7 @@ namespace Commander.Core.State
         /// <summary>Can't block, and is sacrificed at end of combat when it attacks.</summary>
         public const string Decayed = "Decayed";
 
-        /// <summary>For encore, with the number of the player that it has to attack.</summary>
+        /// <summary>For encore, with the number of the player that it has to attack, or the numbers of several of whom it attacks one.</summary>
         internal const string MustAttackPlayer = "Attacks player ";
         /// <summary>For "target creature blocks it this turn if able", with the number of the attacking card.</summary>
         internal const string MustBlockCard = "Blocks card ";
@@ -109,7 +110,7 @@ namespace Commander.Core.State
         /// <summary>Keywords without any further text, in the way cards write them.</summary>
         internal static readonly string[] Simple =
         {
-            Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, Lifelink, Infect, Wither, Vigilance, Haste,
+            Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
             NonbasicLandwalk, SplitSecond, Rebound, Riot, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
         };
@@ -136,6 +137,9 @@ namespace Commander.Core.State
         }
 
         internal static bool Is(string text, string keyword) => string.Equals(text, keyword, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Ward is a triggered ability (702.21a), although the engine keeps it as a word. Other such abilities are triggers here as well.</summary>
+        internal static bool IsTriggered(string keyword) => keyword.StartsWith(Ward, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>What comes after "protection from" and "hexproof from".</summary>
@@ -200,6 +204,12 @@ namespace Commander.Core.State
                     {
                         var limit = int.Parse(number.Groups[1].Value);
                         return number.Groups[2].Value == "less" ? (Func<CardInstance, int, bool>)((c, _) => c.ManaValue <= limit) : (c, _) => c.ManaValue >= limit;
+                    }
+                    var exact = System.Text.RegularExpressions.Regex.Match(quality, @"^mana value (\d+)$");
+                    if (exact.Success)
+                    {
+                        var value = int.Parse(exact.Groups[1].Value);
+                        return (c, _) => c.ManaValue == value;
                     }
                     var marked = System.Text.RegularExpressions.Regex.Match(quality, "^permanents with ([a-z]+) counters on them$");
                     if (marked.Success) return (c, _) => c.Zone == ZoneType.Battlefield && c.GetCounters(marked.Groups[1].Value) > 0;

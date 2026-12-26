@@ -137,6 +137,7 @@ namespace Commander.Table3D
 
             switch (gameEvent)
             {
+                case GameRestarted _: _turn = 0; break;
                 case PhaseChanged phase:
                     _isDrawStep = phase.Step == TurnStep.Draw;
                     if (phase.TurnNumber == _turn) yield break;

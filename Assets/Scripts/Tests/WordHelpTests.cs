@@ -27,6 +27,11 @@ namespace Commander.Tests
         public void OnlyWholeWordsCountAndNoNames() => Assert.That(FindWords(Show("Storm Reach", "Haste\nWhen Storm Reach dies, flashbacks count.")), Is.EqualTo(new[] { "Haste", "Flashback" }));
 
         [Test]
+        public void TheNameOfAnAbilityIsNotExplained() =>
+            Assert.That(FindWords(Show("Test", "Sneak Attack — When Test enters, scry 2.\nLandfall — Whenever a land you control enters, you gain 1 life.\nSneak {1}{U}")),
+                Is.EqualTo(new[] { "Scry", "Landfall", "Sneak" }));
+
+        [Test]
         public void ACreatureThatIsNewSaysSo()
         {
             var test = new TestGame(2);

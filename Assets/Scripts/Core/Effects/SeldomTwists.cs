@@ -85,13 +85,8 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CopyForToken(EffectContext c, Effect create)
         {
             foreach (var request in create.Run(c)) yield return request;
-            var tokens = c.Selected.ToList();
-            var spell = StackTargets.OfTrigger(c);
-            if (spell == null) yield break;
-            var before = c.State.Stack.Select(o => o.Id).ToList();
-            foreach (var request in new CopyOnStack(StackTargets.OfTrigger).Run(c)) yield return request;
-            if (tokens.Count == 0) yield break;
-            foreach (var copy in c.State.Stack.Where(o => !before.Contains(o.Id)).ToList()) c.Game.ChangeTarget(copy, GameTarget.Card(tokens[0]));
+            var tokens = CardSet.Selected.Find(c);
+            foreach (var request in new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = _ => tokens.FirstOrDefault() }.Run(c)) yield return request;
         }
 
         /// <summary>For Midnight Crusader Shuttle.</summary>
@@ -246,11 +241,9 @@ namespace Commander.Core.Effects
             var card = c.State.GetCard(ask.CardId.Value);
             c.Game.ExileFaceDown(new[] { card.InstanceId }, c.ControllerId);
             if (card.Zone != ZoneType.Exile || card.Face.IsLand) yield break;
-            c.Game.AllowPlaying(new PlayPermission
-            {
-                PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, Duration = Duration.Permanent, Name = "Foretell",
-                InsteadOfMana = card.Face.ManaCost.Minus(ManaCost.Parse("{" + less + "}"), false), FirstTurn = c.State.TurnNumber + 1
-            });
+            SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.ManaCost?.Minus(ManaCost.Parse("{" + less + "}")));
+            // It can also be cast for a foretell cost of its own.
+            SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.Behavior.ForetellCost);
         }
 
         /// <summary>For Master of Predicaments. The card stays unknown to the others until it is cast.</summary>

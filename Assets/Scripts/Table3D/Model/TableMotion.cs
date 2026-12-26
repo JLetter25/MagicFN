@@ -151,7 +151,7 @@ namespace Commander.Table3D
         public bool IsBeforeHit => _time < _hitTime;
 
         /// <summary>Raises the card of your hand that is pointed at, so that all of it can be seen, or none.</summary>
-        public void Raise(TableCard card) => _raised = card != null && card.Zone == ZoneType.Hand && card.IsFaceUp ? card.CardIds[0] : (int?)null;
+        public void Raise(TableCard card) => _raised = card != null && card.Zone == ZoneType.Hand && card.IsFaceUp && !card.IsPile ? card.CardIds[0] : (int?)null;
 
         /// <summary>Forgets where the cards were, for a new game.</summary>
         public void Reset()
@@ -183,7 +183,7 @@ namespace Commander.Table3D
                 _flashes.Clear();
                 _busyTime = _hitTime = _time;
             }
-            foreach (var card in next.Where(c => c.Card.Zone == ZoneType.Hand && c.Card.IsFaceUp))
+            foreach (var card in next.Where(c => c.Card.Zone == ZoneType.Hand && c.Card.IsFaceUp && !c.Card.IsPile))
             {
                 card.Raised = _cards.FirstOrDefault(c => c.Raised > 0 && c.Card.Zone == ZoneType.Hand && c.Card.CardIds[0] == card.Card.CardIds[0])?.Raised ?? 0;
             }

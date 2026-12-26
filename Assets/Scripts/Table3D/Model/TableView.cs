@@ -31,6 +31,10 @@ namespace Commander.Table3D
         public IReadOnlyList<int> CardIds { get; }
         public bool IsFaceUp => CardIds.Count > 0;
 
+        /// <summary>Selecting it shows its cards one by one: a graveyard, what is in exile, or the open hand of an opponent.</summary>
+        public bool IsPile => Zone == ZoneType.Graveyard || Zone == ZoneType.Exile || _isHand;
+        private bool _isHand;
+
         public string Name { get; internal set; } = "";
         public string TypeLine { get; internal set; } = "";
         public string Text { get; internal set; } = "";
@@ -62,6 +66,17 @@ namespace Commander.Table3D
 
         internal static TableCard FaceDown(int seatId, ZoneType zone, int count = 1) =>
             new TableCard(seatId, zone, count, Array.Empty<int>());
+
+        /// <summary>A hand that lies open, as one pile with its first card on top.</summary>
+        internal static TableCard PileUp(IReadOnlyList<TableCard> hand)
+        {
+            var top = hand[0];
+            return new TableCard(top.SeatId, top.Zone, hand.Count, hand.SelectMany(c => c.CardIds).ToList())
+            {
+                Name = top.Name, TypeLine = top.TypeLine, Text = top.Text, ManaCost = top.ManaCost, Stats = top.Stats, Notes = top.Notes, Reasons = top.Reasons, StatsTrend = top.StatsTrend,
+                Colors = top.Colors, IsCommander = top.IsCommander, Definition = top.Definition, ImageIndex = top.ImageIndex, _isHand = true
+            };
+        }
 
         /// <param name="state">The game.</param>
         /// <param name="seatId">Whose card it is.</param>
@@ -168,6 +183,13 @@ namespace Commander.Table3D
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
         public IReadOnlyList<TableCard> Hand { get; internal set; }
 
+        /// <summary>
+        /// The hand as a pile, for the table of somebody else who may look at it. Null when it is hidden or empty. The hand of whoever
+        /// has the table lies in front of them card by card, so theirs is not needed.
+        /// </summary>
+        public TableCard OpenHand => _openHand ?? (_openHand = Hand.Count > 0 && Hand.All(c => c.IsFaceUp) ? TableCard.PileUp(Hand) : null);
+        private TableCard _openHand;
+
         /// <summary>The battlefield without the back row. Auras and Equipment follow what they are attached to.</summary>
         public IReadOnlyList<TableCard> FrontRow { get; internal set; }
 
@@ -178,6 +200,22 @@ namespace Commander.Table3D
         public TableCard Library { get; internal set; }
         public TableCard Graveyard { get; internal set; }
         public TableCard Exile { get; internal set; }
+
+        /// <summary>The pile that can be looked through in this zone, as it is now. Null when there is none.</summary>
+        public TableCard FindPile(ZoneType zone) => zone == ZoneType.Graveyard ? Graveyard : zone == ZoneType.Exile ? Exile : zone == ZoneType.Hand ? OpenHand : null;
+
+        /// <summary>What to say above the cards of such a pile.</summary>
+        /// <param name="isYours">Whether it is the pile of whoever looks at it.</param>
+        public (string Title, string Text, string Help) DescribePile(ZoneType zone, bool isYours)
+        {
+            var owner = isYours ? "Your" : Name + "'s";
+            switch (zone)
+            {
+                case ZoneType.Graveyard: return ("Graveyard", $"{owner} graveyard, the newest first", "Cards that were used, destroyed or discarded.");
+                case ZoneType.Exile: return ("Exile", $"{owner} exiled cards, the newest first", "Cards that are out of the game, unless a card says something else.");
+                default: return ("Hand", $"{owner} hand", isYours ? "Your own cards, while those of the player whom you control lie in front of you." : "You see these cards because a card in the game says so.");
+            }
+        }
 
         private static TableCard Pile(GameState state, int seatId, IReadOnlyList<CardInstance> cards, int viewerId)
         {

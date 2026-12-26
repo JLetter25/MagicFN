@@ -270,7 +270,7 @@ namespace Commander.Table3D
             Refresh();
         }
 
-        private static bool IsPile(TableCard card) => card.Zone == ZoneType.Graveyard || card.Zone == ZoneType.Exile;
+        private static bool IsPile(TableCard card) => card.IsPile;
 
         /// <summary>Chooses the player as a target or to attack when that is the question, and otherwise looks at them closely.</summary>
         private void SelectPlayer(int playerId)
